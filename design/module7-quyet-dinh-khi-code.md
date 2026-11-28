@@ -77,3 +77,6 @@
 ## Câu chỉ dành cho form nội bộ (27/11/2026, sửa lỗi bảo mật)
 
 - Một hàm luật: ops.ts isInternalOnly/internalOnlyIssues (fill_self, input user, input relation). Gọi ở checkPublish khi access public, form.form.update khi đổi sang public (kiểm nháp và bản đã xuất bản; reason internal_only_public) và submitResponse (form công khai: bỏ giá trị trình duyệt gửi cho các câu này, không ghi vào dòng).
+
+## Bài làm của tôi nằm trong Cài đặt (Opus quyết thay Dương, 29/11/2026, 12H-34)
+- Admin và Guest có `form:response:submit` nhưng không có `form:form:create` nên không thấy menu Dynamic Form. Thêm "Bài làm của tôi" vào Cài đặt nhóm Cá nhân (`SETTINGS_LINKS` ở `shell.tsx`, cạnh "Góp ý của tôi", icon `ClipboardCheck`, `permission: null`: ai đăng nhập cũng thấy). Route `/form/bai-lam` vẫn cần `form:response:submit` (`ROUTE_PERMISSIONS`, đứng trước `/form`). Trang hiện trong khung Cài đặt hai cột, breadcrumb "Cài đặt / Bài làm của tôi". Nút "Bài làm của tôi" ở trang Dynamic Form giữ, trỏ cùng route.
