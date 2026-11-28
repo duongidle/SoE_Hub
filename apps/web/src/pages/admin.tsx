@@ -1070,7 +1070,6 @@ export function DealDefaultsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle>Template Quản lý Deal</PageTitle>
-      <p className="text-sm text-muted-foreground">{def?.description}</p>
       <ErrorText error={catalog.error ?? rows.error} />
       <Card>
         <CardContent className="flex flex-col gap-2 pt-5 text-sm" data-testid="deal-defaults">
@@ -1083,6 +1082,7 @@ export function DealDefaultsPage() {
           <div className="flex flex-wrap gap-2">
             <Button onClick={submit} disabled={!def || save.isPending || text === null} loading={save.isPending}>Lưu bộ mặc định</Button>
             <Button variant="secondary" disabled={!def || save.isPending} onClick={() => setText(JSON.stringify(def?.default ?? [], null, 2))}>Đặt lại về bộ dựng sẵn</Button>
+            <span className="self-center text-xs text-muted-foreground">Chỉ áp cho cây tạo sau; cây đang chạy sửa ở trang Template.</span>
           </div>
           <ErrorText error={localError ?? save.error} />
           {save.isSuccess && text === null && !localError && <p className="text-xs text-ok">Đã lưu. Chỉ cây tạo sau này nhận bộ mới.</p>}
