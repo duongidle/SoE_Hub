@@ -18,14 +18,15 @@ const Group = ({ title, children }: { title: string; children: React.ReactNode }
 const Label = ({ children }: { children: React.ReactNode }) => <span className="mb-1 block text-[13px] font-medium">{children}</span>;
 
 /** A URL box with a small preview once the address looks valid and the image loads. */
-function ImageField({ label, value, onChange, testid, shape }: { label: string; value: string; onChange: (v: string) => void; testid: string; shape: "wide" | "square" }) {
+function ImageField({ label, value, onChange, testid, shape, note }: { label: string; value: string; onChange: (v: string) => void; testid: string; shape: "wide" | "square"; note: string }) {
   const [broken, setBroken] = useState<string | null>(null);
   const show = isUrl(value) && broken !== value;
   return (
     <div>
       <Label>{label}</Label>
       <Input value={value} placeholder="https://…" aria-label={`${label} (URL)`} data-testid={testid} onChange={(e) => onChange(e.target.value)} />
-      {show && <img src={value} alt="" onError={() => setBroken(value)} className={cn("mt-2 rounded-lg border border-border-soft bg-muted object-cover", shape === "wide" ? "h-16 w-full" : "size-12 object-contain")} data-testid={`${testid}-preview`} />}
+      {show && <img src={value} alt="" onError={() => setBroken(value)} className={cn("mt-2 rounded-lg border border-border-soft bg-muted", shape === "wide" ? "aspect-[4/1] w-full object-cover" : "size-12 object-contain")} data-testid={`${testid}-preview`} />}
+      <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>
     </div>
   );
 }
@@ -39,8 +40,8 @@ export function AppearancePanel({ cfg, change }: { cfg: FormConfig; change: (c: 
   return (
     <div data-testid="appearance-panel">
       <Group title="Hình ảnh">
-        <ImageField label="Ảnh bìa" value={ap.cover ?? ""} shape="wide" testid="appearance-cover" onChange={(v) => setAp({ cover: v || undefined })} />
-        <ImageField label="Logo" value={ap.logo ?? ""} shape="square" testid="appearance-logo" onChange={(v) => setAp({ logo: v || undefined })} />
+        <ImageField label="Ảnh bìa" value={ap.cover ?? ""} shape="wide" note="Tỉ lệ 4:1, nên rộng từ 1600px (vd 1600×400)" testid="appearance-cover" onChange={(v) => setAp({ cover: v || undefined })} />
+        <ImageField label="Logo" value={ap.logo ?? ""} shape="square" note="Ảnh vuông, từ 128×128px" testid="appearance-logo" onChange={(v) => setAp({ logo: v || undefined })} />
       </Group>
       <Group title="Kiểu hiển thị">
         <div>

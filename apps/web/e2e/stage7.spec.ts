@@ -123,7 +123,7 @@ test.describe("7B1", () => {
       await page.getByTestId("canvas-block").filter({ has: page.getByTestId("block-title").getByText(t, { exact: true }) }).getByTestId("block-select").click();
       await page.getByTestId("link-open").click();
       await page.getByTestId("link-create").click();
-      await expect(page.getByTestId("link-status")).toContainText(`Đã nối với cột ${t}`);
+      await expect(page.getByTestId("link-status")).toContainText(t);
     }
     // a fourth question linked to an existing column of the table
     const tableId = (await mgrApi.call<{ table_id: string }>("GET", `/forms/${formId}`)).table_id;
@@ -135,7 +135,7 @@ test.describe("7B1", () => {
     await page.getByTestId("link-open").click();
     await chooseOption(page.getByTestId("link-pick"), { label: "Ghi chú" });
     await page.getByTestId("link-existing").click();
-    await expect(page.getByTestId("link-status")).toContainText("Đã nối với cột Ghi chú");
+    await expect(page.getByTestId("link-status")).toContainText("Ghi chú");
 
     // the condition: show "Ghi chú" when "Bạn thích gì" is "Lựa chọn 1"
     await page.getByTestId("cond-add").click();

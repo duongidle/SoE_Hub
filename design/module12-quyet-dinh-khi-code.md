@@ -483,3 +483,11 @@ Nguồn: `design/giao_dien_mau/soe_hub_cai_dat_template.html`. Ảnh trước/sa
 
 - Nguyên nhân: lưới `1fr_auto_1fr` chia đều hai bên nên cột phải bị bóp, nhóm nút `flex-wrap` làm "Xuất bản" rớt dòng.
 - Sửa (`form/editor.tsx`, chỉ class): cột `minmax(0,1fr)_auto_minmax(max-content,1fr)` (cột phải không nhỏ hơn nội dung), nhóm phải `lg:flex-nowrap`. Từ 1024 đến 1399px: nhãn "Xem trước" chỉ còn icon (`sr-only` + `title`), "Có thay đổi chưa xuất bản" thành chấm cam (chữ `sr-only`, `title`). Từ 1400px hiện đủ. Dưới 1024px giữ nguyên. Testid, chức năng không đổi.
+
+
+## 12H-31 Panel thuộc tính form, phiếu tiêu chí chỉ câu điền, ảnh bìa 4:1 (29/11)
+
+- Panel phải (`form/props.tsx`, `editor.tsx`): rộng 360px từ 1280px (320 ở 1024–1279), padding 20px. Đầu panel: icon, tên câu 16px/600, dưới là "Câu n · loại". Nhãn nằm trái cùng hàng với ô (cột 64px, `Line`) cho ô ngắn; ô dài (lựa chọn, đáp án, phiếu tiêu chí) nhãn trên. Nhóm theo mẫu Dương gửi: Dữ liệu (Ghi vào, nối cột) → Nội dung → Lựa chọn / Thang đo → Cài đặt (ô tick Bắt buộc, Trường ẩn) → Bài kiểm tra (khi bật) → Hiện khi → Nâng cao (gập: mã link, mặc định). Giải thích dài vào tooltip "?". Khung nét đứt (i) hiện khi câu là trường ẩn. Lựa chọn: Enter thêm dòng mới, dán nhiều dòng thành nhiều lựa chọn; chưa có kéo đổi thứ tự (không hỗ trợ sẵn). Chưa chọn câu: "Chọn một câu để sửa."
+- `link-status` chỉ còn tên cột (không "Đã nối với cột"); spec `stage7` đổi theo. Mọi `data-testid` khác giữ.
+- Phiếu tiêu chí chỉ cho câu điền: UI ẩn với câu chọn; server `checkQuiz` (`ops.ts`) báo `quiz_rubric_select` khi xuất bản nếu câu chọn có `rubric`. Không xoá dữ liệu cũ: câu chọn cũ có phiếu hiện dòng báo đỏ kèm nút "Bỏ phiếu".
+- Ảnh bìa hiển thị cố định `aspect-[4/1] object-cover` (trang điền, xem trước, ảnh nhỏ trong tab Giao diện); logo vuông `object-contain`. Dưới ô URL có dòng chữ phụ về kích thước.

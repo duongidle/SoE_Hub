@@ -299,6 +299,7 @@ function checkQuiz(cfg: FormConfig, access: string | undefined, disabled: Set<st
       if (q.rubric.every((c) => (c.weight ?? 1) <= 0)) bad("quiz_rubric", "phiếu chấm cần ít nhất một tiêu chí có trọng số.");
       for (const c of q.rubric) if ((c.floor ?? 0) > (c.max ?? 5) || (c.min ?? 1) > (c.max ?? 5)) bad("quiz_rubric", `tiêu chí "${c.label}" có thang hoặc điểm sàn không hợp lệ.`);
     }
+    if (isSelect(q.input) && q.rubric?.length) bad("quiz_rubric_select", "phiếu tiêu chí chỉ dùng cho câu điền, không dùng cho câu chọn. Hãy bỏ phiếu này.");
     if (!AUTO_INPUTS.has(q.input) && q.input !== "long_text" && q.input !== "attachment") bad("quiz_input", "loại câu này không chấm điểm được.");
   }
   return issues;

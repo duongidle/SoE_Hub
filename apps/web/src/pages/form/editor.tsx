@@ -256,14 +256,14 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
             )}
           </section>
           {!previewing && (
-            <aside className={cn(scroller, "w-full shrink-0 border-t border-border bg-card p-4 lg:w-[320px] lg:border-l lg:border-t-0")} aria-label="Thuộc tính" data-testid="props-panel">
+            <aside className={cn(scroller, "w-full shrink-0 border-t border-border bg-card p-4 lg:w-[320px] xl:w-[360px] xl:p-5 lg:border-l lg:border-t-0")} aria-label="Thuộc tính" data-testid="props-panel">
               <div role="tablist" aria-label="Bảng bên phải" className="-mx-1 mb-4 flex gap-1 border-b border-border-soft">
                 {([["props", "Thuộc tính"], ["toc", "Mục lục"], ["look", "Giao diện"]] as const).map(([v, l]) => (
                   <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} data-testid={`side-${v}`} className={cn("-mb-px min-h-11 cursor-pointer border-b-2 px-3 text-xs sm:min-h-8", side === v ? "border-primary font-medium text-primary" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>{l}</button>
                 ))}
               </div>
               {side === "look" ? <AppearancePanel cfg={cfg} change={change} /> : side === "toc" ? toc : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} num={numbers.get(chosen.id) ?? null} change={change} formId={id} tableId={d.table_id} flush={flush} reload={reload} /> : (
-                <p className="text-sm text-muted-foreground">Chọn một câu trên tờ form để sửa nhãn, mô tả, lựa chọn và công tắc của câu đó.</p>
+                <p className="text-sm text-muted-foreground">Chọn một câu để sửa.</p>
               )}
             </aside>
           )}

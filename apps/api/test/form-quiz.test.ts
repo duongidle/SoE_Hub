@@ -206,12 +206,18 @@ describe("quiz: versions and visibility", () => {
     const mine = await u("form.quiz.mine", { code: x.code });
     expect(mine.attempts[0].correct_answers).toEqual({ s: "A" }); // the answers of the version it was graded by
     expect(mine.attempts[1].correct_answers).toEqual({ s: "B" });
+    expect(mine.attempts[0].items[0]).toMatchObject({ question_id: "s", label: "Câu s", answer: "A", correct: true });
+    const forms = await u("form.quiz.forms", {});
+    expect(forms.items.find((i: { code: string }) => i.code === x.code)).toMatchObject({ name: expect.any(String), state: "closed", attempts_used: 2, last: { score: 0, max: 1 } });
+    const g = await a("form.grade.list", { status: "all" });
+    expect(g.items.find((i: { form_id: string }) => i.form_id === x.id)).toMatchObject({ owner: true, table_id: x.tableId, datahub_id: x.dh.id });
   });
 
   it("'show nothing' returns no score to the person", async () => {
     const x = await quizForm([q("s", "text", { answer: ["x"], points: 1 })], { show: "none" });
     expect((await submit(x.code, { s: "x" })).quiz).toBeNull();
     expect(await u("form.quiz.mine", { code: x.code })).toMatchObject({ attempts_used: 1, attempts: [] });
+    expect((await u("form.quiz.forms", {})).items.find((i: { code: string }) => i.code === x.code)).toMatchObject({ attempts_used: 1, last: null });
   });
 });
 
@@ -236,6 +242,10 @@ describe("quiz: not for AI, not for public", () => {
     await a("form.form.save_draft", { form_id: z.id, config: cfgOf([q("s", "single_select", { options: [{ label: "A" }], answer: "Z", points: 1 })], {}) });
     await a("form.question.create_columns", { form_id: z.id });
     expect((await fails(a("form.form.publish", { form_id: z.id }))).details.issues.some((i: { code: string }) => i.code === "quiz_answer_invalid")).toBe(true);
+    const w = await newForm();
+    await a("form.form.save_draft", { form_id: w.id, config: cfgOf([q("s", "single_select", { options: [{ label: "A" }, { label: "B" }], answer: "A", points: 1, rubric: [{ id: "c1", label: "Ý", min: 1, max: 5, weight: 1 }] })], {}) });
+    await a("form.question.create_columns", { form_id: w.id });
+    expect((await fails(a("form.form.publish", { form_id: w.id }))).details.issues.some((i: { code: string }) => i.code === "quiz_rubric_select")).toBe(true);
   });
 });
 

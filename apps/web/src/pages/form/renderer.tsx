@@ -383,17 +383,17 @@ export function FormRenderer(p: RendererProps) {
     </div>
   );
 
-  // The cover card: a 72px strip in the accent color (or the cover image), title, description, who is filling.
+  // The cover card: a 72px strip in the accent color, or the cover image at a fixed 4:1, title, description, who is filling.
   const hero = (
     <section className={cn(CARD, "overflow-hidden")}>
-      {ap.cover ? <img src={ap.cover} alt="" className="h-[72px] w-full object-cover" /> : (
+      {ap.cover ? <img src={ap.cover} alt="" className="aspect-[4/1] w-full object-cover" /> : (
         <div className="relative h-[72px] overflow-hidden" style={{ background: `linear-gradient(125deg, ${accent} 0%, color-mix(in srgb, ${accent} 80%, #6366f1) 48%, color-mix(in srgb, ${accent} 45%, #0ea5e9) 100%)` }} aria-hidden>
           <div className="absolute inset-0 [background-image:linear-gradient(to_right,rgba(255,255,255,.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.12)_1px,transparent_1px)] [background-size:22px_22px]" />
         </div>
       )}
       <div className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          {ap.logo && <img src={ap.logo} alt="" className="size-12 rounded object-contain" />}
+          {ap.logo && <img src={ap.logo} alt="" className="size-12 shrink-0 rounded object-contain" />}
           <div className="min-w-0">
             <h1 className="text-[21px] font-extrabold leading-snug tracking-tight [overflow-wrap:anywhere] sm:text-[23px]">{config.title || p.fallbackTitle || "Form chưa có tiêu đề"}</h1>
             {config.description && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{config.description}</p>}
