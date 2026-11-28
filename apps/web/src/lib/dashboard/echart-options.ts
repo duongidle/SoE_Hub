@@ -22,6 +22,19 @@ function hitArea(values: (number | null)[]): Record<string, unknown> {
   return values.some((v) => v === 0) ? {} : { barMinHeight: 4, barMinWidth: 4 };
 }
 
+/** Tooltip of every chart: a white card with a thin border, 10px corners and a soft shadow (12H-20, after the dashboard mockup). */
+const tooltipBox = () => ({
+  backgroundColor: "#ffffff",
+  borderColor: "#E6E8F0",
+  borderWidth: 1,
+  padding: [8, 12],
+  textStyle: { color: token("--foreground"), fontSize: 12, fontFamily: FONT_STACK },
+  extraCssText: "border-radius:10px;box-shadow:0 8px 24px -8px rgba(30,27,58,0.18);",
+});
+
+const GRID_LINE = { color: "#EEF0F6", type: "dashed" as const };
+const TRACK = "#F4F5FA";
+
 function base() {
   const text = token("--foreground");
   const muted = token("--muted-foreground");
@@ -60,6 +73,9 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
   const rightAxis = chart.type === "combo" && data.series.some((s) => s.axis === "right");
   const showLegend = o.legend ?? (data.series.length > 1 || compare.some(Boolean));
 
+  // Few categories on a single series: the value is written on the mark (end of the bar, above the point).
+  const labelled = o.labels ?? (data.series.length === 1 && !compare.some(Boolean) && data.categories.length <= 12 && !stackName);
+  const hollow = !showLegend;
   const pale = immatureCategories(picks, data.categories.length, matureThrough);
   const firstPale = pale.indexOf(true);
   const series: Record<string, unknown>[] = [];
@@ -75,14 +91,22 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
       type: isLine ? "line" : "bar",
       ...(chart.type === "combo" ? { yAxisIndex: s.axis === "right" ? 1 : 0 } : {}),
       ...(stackName ? { stack: stackName } : {}),
-      ...(isLine ? { smooth: !!o.smooth, symbolSize: 6, ...(chart.type === "area" ? { areaStyle: { opacity: 0.25 } } : {}) } : { barMaxWidth: 40, ...hitArea(values) }),
-      data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(pale[k] ? { itemStyle: { color, opacity: 0.35 } } : {}) })),
+      ...(isLine
+        ? {
+            smooth: !!o.smooth,
+            symbol: "circle",
+            symbolSize: hollow ? 10 : 7,
+            showSymbol: data.categories.length <= 24,
+            ...(chart.type === "area" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}2e` }, { offset: 1, color: `${color}00` }] } } } : {}),
+          }
+        : { barMaxWidth: 28, ...(stackName ? {} : { showBackground: true, backgroundStyle: { color: TRACK, borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] } }), ...hitArea(values) }),
+      data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(pale[k] ? { itemStyle: { color, opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
       ...(i === 0 && firstPale >= 0 && !horizontal
         ? { markArea: { silent: true, itemStyle: { color: t.muted, opacity: 0.12 }, label: { show: true, position: "insideTop", color: t.muted, fontSize: 11 }, data: [[{ name: "Tạm tính, chưa chín", xAxis: data.categories[firstPale] }, { xAxis: data.categories[data.categories.length - 1] }]] } }
         : {}),
-      itemStyle: { color },
-      lineStyle: { color, width: 2 },
-      label: { show: !!o.labels, position: horizontal ? "right" : stackName ? "inside" : "top", color: t.text, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
+      itemStyle: isLine ? { color: hollow ? "#ffffff" : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color, borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
+      lineStyle: { color, width: 2.5 },
+      label: { show: !!labelled, position: horizontal ? "right" : stackName ? "inside" : "top", color: stackName ? t.text : color, fontWeight: 600, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
       emphasis: { focus: "series" },
     });
     if (compare[i]) {
@@ -113,16 +137,16 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     type: o.log && !percent ? "log" : "value",
     ...(percent ? { max: 100 } : {}),
     position: right ? "right" : "left",
-    splitLine: { show: !right, lineStyle: { color: t.line } },
-    axisLabel: { color: t.muted, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
+    splitLine: { show: !right, lineStyle: GRID_LINE },
+    axisLabel: { color: t.muted, fontSize: 11, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
     axisLine: { show: false },
     ...(right ? { alignTicks: true } : {}),
   });
   const categoryAxis = {
     type: "category",
     data: data.categories,
-    axisLabel: { color: t.muted, hideOverlap: true, ...(horizontal ? {} : { interval: "auto" }) },
-    axisLine: { lineStyle: { color: t.line } },
+    axisLabel: { color: horizontal ? t.text : t.muted, fontSize: 11, hideOverlap: true, ...(horizontal ? {} : { interval: "auto" }) },
+    axisLine: { show: !horizontal, lineStyle: { color: "#DCE0EC" } },
     axisTick: { show: false },
     ...(horizontal ? { inverse: true } : {}),
   };
@@ -131,12 +155,13 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     textStyle: t.textStyle,
     color: colors.length ? [...new Set([...colors, ...PALETTE])] : PALETTE,
     animation: false,
-    grid: { left: 8, right: rightAxis ? 8 : 16, top: showLegend ? 36 : 16, bottom: 8, containLabel: true },
+    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : 16, top: showLegend ? 36 : labelled && !horizontal ? 28 : 16, bottom: 8, containLabel: true },
     legend: { show: showLegend, top: 0, type: "scroll", textStyle: { color: t.text }, icon: "roundRect" },
     tooltip: {
+      ...tooltipBox(),
       trigger: "axis",
       confine: true,
-      axisPointer: { type: horizontal ? "shadow" : "line" },
+      axisPointer: { type: horizontal ? "shadow" : "line", ...(horizontal ? { shadowStyle: { color: "rgba(91,92,230,0.05)" } } : { lineStyle: { color: "#DCE0EC", type: "dashed" } }) },
       formatter: (params: unknown) => {
         const list = (Array.isArray(params) ? params : [params]) as { axisValueLabel?: string; dataIndex?: number; marker?: string; seriesName?: string; data?: { real?: number | null } | null }[];
         const tentative = pale[list[0]?.dataIndex ?? -1] ? " (tạm tính, chưa chín)" : "";
@@ -166,6 +191,7 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
     animation: false,
     legend: { show: o.legend ?? true, bottom: 0, type: "scroll", textStyle: { color: t.text }, icon: "roundRect" },
     tooltip: {
+      ...tooltipBox(),
       trigger: "item",
       confine: true,
       formatter: (p: { marker?: string; name?: string; value?: number; percent?: number }) =>

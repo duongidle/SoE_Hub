@@ -202,7 +202,8 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách dashboard" />;
 
   return (
-    <div className="flex shrink-0 flex-col gap-3 rounded-card border border-border-soft bg-workspace p-4 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:20px_20px]" data-testid="dashboard-canvas">
+    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="dashboard-canvas">
+    <div className="flex flex-col gap-3.5 pb-2">
       <div role="tablist" aria-label="Dashboard" className="flex shrink-0 items-center gap-1 overflow-x-auto pb-1">
         {list.map((d, i) => {
           const on = d.id === dashboardId;
@@ -249,6 +250,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
       {dialog?.kind === "share" && <DashboardShareDialog dashboard={dialog.d} ownerId={dh.owner_id} datahubId={dh.id} onClose={() => setDialog(null)} />}
       {dialog?.kind === "import" && <ImportDialog dhId={dh.id} onClose={() => setDialog(null)} onDone={(d) => { setDialog(null); refresh(); go(d.id); }} />}
       {dialog?.kind === "trash" && <TrashDialog dhId={dh.id} onClose={() => setDialog(null)} />}
+    </div>
     </div>
   );
 }

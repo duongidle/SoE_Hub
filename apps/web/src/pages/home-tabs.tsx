@@ -153,7 +153,7 @@ function PinnedPane({ tab, menu }: { tab: PinnedTab; menu: React.ReactNode }) {
           {menu}
         </div>
       </div>
-      <div className="rounded-card border border-border-soft bg-workspace p-3 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:20px_20px] sm:p-4" data-testid="home-dashboard-canvas">
+      <div data-testid="home-dashboard-canvas">
         <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} />
       </div>
     </div>

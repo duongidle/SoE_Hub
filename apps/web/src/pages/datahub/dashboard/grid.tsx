@@ -3,8 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { COLS, MAX_ROWS, compact, place, readingOrder, sameLayout, type Item } from "@/lib/dashboard/layout";
 import { cn } from "@/lib/utils";
 
-const ROW_H = 76;
-const GAP = 12;
+/** One grid row is 52px tall; a row holding only KPI cards is 28px, so a KPI card (3 rows) is about 112px. Only the picture: the saved layout stays in grid cells. */
+const ROW_H = 52;
+const KPI_ROW_H = 28;
+const GAP = 14;
 
 export interface GridCard {
   id: string;
@@ -13,6 +15,8 @@ export interface GridCard {
   title: string;
   /** Small line under the title: the table(s) the chart reads. */
   subtitle?: string;
+  /** A KPI card: short, the title and the menu on top of the number (the menu shows on hover or focus). */
+  compact?: boolean;
   /** Menu button of the card (view actions for everyone; Sửa, Nhân bản, Xoá for the owner). */
   menu: React.ReactNode;
   body: React.ReactNode;
@@ -52,6 +56,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   const colW = wide ? (width - GAP * (COLS - 1)) / COLS : width;
   const stepX = colW + GAP;
   const stepY = ROW_H + GAP;
+  const compactOf = useMemo(() => new Map(cards.map((c) => [c.id, !!c.compact])), [cards]);
 
   const move = (id: string, mode: Drag["mode"], dx: number, dy: number, base: Item[]) => {
     const cur = base.find((i) => i.id === id)!;
@@ -83,39 +88,46 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   };
 
   const rows = shown.reduce((m, i) => Math.max(m, i.y + i.h), 0);
+  // Top of every grid row: a row where only KPI cards sit is shorter.
+  const tops: number[] = [0];
+  for (let r = 0; r < rows; r++) {
+    const on = shown.filter((i) => i.y <= r && r < i.y + i.h);
+    tops.push(tops[r]! + (on.length > 0 && on.every((i) => compactOf.get(i.id)) ? KPI_ROW_H : ROW_H) + GAP);
+  }
   const ordered = wide ? cards : readingOrder(cards.map((c) => ({ ...c, ...c.layout }))).map((c) => cards.find((x) => x.id === c.id)!);
 
   return (
-    <div ref={box} className="relative w-full" style={wide ? { height: Math.min(rows, MAX_ROWS * 4) * stepY - GAP } : undefined} data-testid="dashboard-grid">
+    <div ref={box} className="relative w-full" style={wide ? { height: tops[Math.min(rows, MAX_ROWS * 4)]! - GAP } : undefined} data-testid="dashboard-grid">
       {ordered.map((c) => {
         const it = shown.find((i) => i.id === c.id)!;
         const dragging = drag?.id === c.id;
         const style: React.CSSProperties = wide
-          ? { position: "absolute", left: it.x * stepX, top: it.y * stepY, width: it.w * colW + (it.w - 1) * GAP, height: it.h * ROW_H + (it.h - 1) * GAP, transition: dragging ? "none" : undefined }
-          : { height: Math.max(it.h, 3) * ROW_H + (Math.max(it.h, 3) - 1) * GAP, marginBottom: GAP };
+          ? { position: "absolute", left: it.x * stepX, top: tops[it.y]!, width: it.w * colW + (it.w - 1) * GAP, height: tops[Math.min(it.y + it.h, rows)]! - tops[it.y]! - GAP, transition: dragging ? "none" : undefined }
+          : c.compact ? { minHeight: 112, marginBottom: GAP } : { height: Math.max(it.h, 3) * ROW_H + (Math.max(it.h, 3) - 1) * GAP, marginBottom: GAP };
+        const handle = wide && !readOnly && (
+            <button
+              type="button"
+              aria-label={`Di chuyển biểu đồ ${c.title} (kéo, hoặc dùng phím mũi tên)`}
+              className="-ml-1 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-muted active:cursor-grabbing"
+              onPointerDown={(e) => start(e, c.id, "move")}
+              onPointerMove={onMove}
+              onPointerUp={end}
+              onPointerCancel={end}
+              onKeyDown={(e) => key(e, c.id, "move")}
+              data-testid="chart-move"
+            >
+              <GripVertical size={16} aria-hidden />
+            </button>
+        );
         return (
-          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("flex min-h-0 flex-col rounded-card border border-border-soft bg-card p-4 shadow-card", dragging && "z-10 ring-2 ring-ring")}>
-            <header className="mb-2 flex shrink-0 items-start gap-1">
-              {wide && !readOnly && (
-                <button
-                  type="button"
-                  aria-label={`Di chuyển biểu đồ ${c.title} (kéo, hoặc dùng phím mũi tên)`}
-                  className="-ml-1 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-muted active:cursor-grabbing"
-                  onPointerDown={(e) => start(e, c.id, "move")}
-                  onPointerMove={onMove}
-                  onPointerUp={end}
-                  onPointerCancel={end}
-                  onKeyDown={(e) => key(e, c.id, "move")}
-                  data-testid="chart-move"
-                >
-                  <GripVertical size={16} aria-hidden />
-                </button>
-              )}
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate text-sm font-semibold" title={c.title}>{c.title}</h3>
-                {c.subtitle && <p className="truncate text-xs text-muted-foreground" title={c.subtitle}>{c.subtitle}</p>}
+          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col rounded-card border border-[#E6E8F0] bg-card p-4", dragging && "z-10 ring-2 ring-ring")}>
+            <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1" : "mb-3")}>
+              {!c.compact && handle}
+              <div className={cn("min-w-0 flex-1", c.compact && "pr-16")}>
+                <h3 className={cn("truncate", c.compact ? "text-[13px] font-medium text-muted-foreground" : "text-sm font-semibold")} title={c.title}>{c.title}</h3>
+                {c.subtitle && !c.compact && <p className="truncate text-xs text-muted-foreground" title={c.subtitle}>{c.subtitle}</p>}
               </div>
-              {c.menu}
+              <div className={cn("flex shrink-0 items-center", c.compact && "absolute right-2 top-2 z-10 rounded-md bg-card opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100")}>{c.compact && handle}{c.menu}</div>
             </header>
             <div className="min-h-0 flex-1">{c.body}</div>
             {wide && !readOnly && (

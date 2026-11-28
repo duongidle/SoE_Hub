@@ -91,9 +91,9 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
       >
         Quản lý Deal
       </PageTitle>
-      <DealTabs home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} extra={dashboard ? <PeriodButton state={period} scope={scope} showRule={false} /> : null} />
+      <DealTabs home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} extra={null} />
       {dashboard ? (
-        period.loading ? <Skeleton className="h-64 w-full" /> : <DealDashboard home={home} period={period} />
+        period.loading ? <Skeleton className="h-64 w-full" /> : <DealDashboard home={home} period={period} periodButton={<PeriodButton state={period} scope={scope} showRule={false} />} />
       ) : home.tables.length === 0 ? (
         <EmptyState title="Chưa có bảng nào" hint="Bảng mặc định (Deals, Index...) do Manager của cây dựng ở trang Template. Bạn vẫn tạo được bảng riêng của mình." />
       ) : !current ? (

@@ -31,7 +31,7 @@ function readMilestone(): CycleMilestone {
  * The dashboard of Quản lý Deal (module4 13): the default "Deals" dashboard of the tree, numbers of the person who reads it, in the shared period of the bar
  * above (module4 11a). The cohort milestone is each person's choice; the cut-off date and the forecast of the team are the server's numbers.
  */
-export function DealDashboard({ home, period }: { home: DealHome; period: ReturnType<typeof useSharedPeriodState> }) {
+export function DealDashboard({ home, period, periodButton }: { home: DealHome; period: ReturnType<typeof useSharedPeriodState>; periodButton: React.ReactNode }) {
   const me = useMe().data;
   const isManager = !!me?.user.roles.includes("manager");
   const datahubId = home.tables.find((t) => t.role_set === "deals")?.datahub_id ?? home.datahub_id;
@@ -64,9 +64,11 @@ export function DealDashboard({ home, period }: { home: DealHome; period: Return
   const c = cycle.data;
 
   return (
-    <div className="flex min-h-0 flex-col gap-3" data-testid="deal-dashboard">
-      {can(me, "deal:forecast:read") && <ForecastPanel from={all ? "1900-01-01" : info.data.from} to={all ? "2200-12-31" : info.data.to} name={all ? "Toàn bộ thời gian" : rangeName(period.value!.range, info.data.fiscal_start_month)} />}
-      <section aria-label="Mốc cohort chín" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border bg-card px-4 py-3 text-sm shadow-card">
+    // The page itself does not scroll (the table pages fill the window), so the dashboard has its own vertical scroller.
+    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="deal-dashboard">
+    <div className="flex flex-col gap-3.5 pb-2">
+      {can(me, "deal:forecast:read") && <ForecastPanel periodButton={periodButton} from={all ? "1900-01-01" : info.data.from} to={all ? "2200-12-31" : info.data.to} name={all ? "Toàn bộ thời gian" : rangeName(period.value!.range, info.data.fiscal_start_month)} />}
+      <section aria-label="Mốc cohort chín" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-soft bg-card px-4 py-3 text-sm">
         <label className="flex items-center gap-2">
           <span className="font-medium">Mốc cohort chín</span>
           <Select aria-label="Mốc cohort chín" data-testid="cycle-milestone" className="!w-auto" value={milestone} onChange={(e) => pick(e.target.value as CycleMilestone)}>
@@ -86,9 +88,10 @@ export function DealDashboard({ home, period }: { home: DealHome; period: Return
             </>
           )}
         </p>
+        {!can(me, "deal:forecast:read") && <span className="ml-auto">{periodButton}</span>}
       </section>
-      {/* The bento canvas of 12C: white cards on the soft dotted workspace, one frame for the whole dashboard. */}
-      <div className="rounded-card border border-border-soft bg-workspace p-3 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:20px_20px] sm:p-4" data-testid="deal-dashboard-canvas">
+      {/* 12H-20: no frame around the cards; the head card of the dashboard and the chart cards sit straight on the page. */}
+      <div data-testid="deal-dashboard-canvas">
         <DashboardView
           key={idQ.data}
           dashboardId={idQ.data}
@@ -99,26 +102,27 @@ export function DealDashboard({ home, period }: { home: DealHome; period: Return
         />
       </div>
     </div>
+    </div>
   );
 }
 
 const TYPE_DOTS = ["bg-primary", "bg-ok-dot", "bg-warn-dot", "bg-info-dot", "bg-ai-dot"];
 
 /** Forecast of the whole tree (Manager) or of the team (Leader) for the period: `deal.forecast`, the server's two parts. */
-function ForecastPanel({ from, to, name }: { from: string | null; to: string | null; name: string }) {
+function ForecastPanel({ from, to, name, periodButton }: { from: string | null; to: string | null; name: string; periodButton: React.ReactNode }) {
   const q = useQuery({ queryKey: dealCycleKeys.forecast(from ?? "", to ?? ""), enabled: !!from && !!to, queryFn: () => getForecast(from!, to!), staleTime: 30_000 });
   if (!from || !to) return null;
   const f = q.data;
   const money = (v: number) => formatValue(v, "money");
   return (
-    <section aria-label="Forecast của team" className="rounded-card border border-border bg-card p-4 shadow-card" data-testid="forecast-panel">
+    <section aria-label="Forecast của team" className="rounded-card border border-border-soft bg-card p-4" data-testid="forecast-panel">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span aria-hidden className="size-2 rounded-full bg-primary" />
           <h2 className="text-base font-semibold">Forecast của team trong kỳ</h2>
           <Badge tone="muted">{name}</Badge>
         </div>
-        <p className="text-xs text-muted-foreground">Cập nhật tự động từ bảng Deals và Đợt thanh toán</p>
+        {periodButton}
       </div>
       {q.isLoading ? <Skeleton className="mt-3 h-20 w-full" /> : q.error || !f ? <p className="mt-2 text-sm text-bad">Không tải được forecast.</p> : (
         <>

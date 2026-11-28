@@ -12,7 +12,9 @@ const show = (v: DashCondition["value"]) => (Array.isArray(v) ? v.join(", ") : v
  * charts. A change is saved as the viewer's own copy by the caller; "Về mặc định" drops that copy. The owner may also make the current
  * filters the default for everyone.
  */
-export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefault, exactText, rangeLocked, picks, onClearPick, onClearPicks, trailing }: {
+export function FilterBar({ head, fields, value, onChange, custom, onReset, onSaveDefault, exactText, rangeLocked, picks, onClearPick, onClearPicks, trailing }: {
+  /** The first row of the card (name of the dashboard and its owner), when the page does not already show them. */
+  head?: React.ReactNode;
   fields: FilterField[];
   value: DashFilters;
   onChange: (v: DashFilters) => void;
@@ -55,10 +57,11 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
   const tok = rangeToken(value.range);
 
   return (
-    <section aria-label="Bộ lọc chung" className="mb-4 flex flex-col gap-2 rounded-card border border-border-soft bg-card p-2.5 shadow-sm" data-testid="filter-bar">
+    <section aria-label="Bộ lọc chung" className="flex flex-col gap-3 rounded-card border border-border-soft bg-card p-4" data-testid="filter-bar">
+      {head}
       <div className="flex flex-wrap items-center gap-2">
         {rangeLocked ? (
-          <p className="flex min-h-9 items-center gap-2 text-sm" data-testid="filter-range-locked">
+          <p className="flex min-h-9 items-center gap-2 rounded-lg border border-border-soft px-3 text-sm" data-testid="filter-range-locked">
             <span className="sr-only">Khoảng thời gian</span>
             <span className="text-muted-foreground">Theo kỳ chung ở đầu trang</span>
           </p>
