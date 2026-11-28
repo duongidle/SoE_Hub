@@ -52,7 +52,7 @@ export function PersonCard({ person }: { person: PersonInfo }) {
  * The one way to show a person: avatar and name; hover (mouse) or tap/Enter opens the card. `person` may be only {id, full_name};
  * the card then asks the server for the rest. `label` replaces the name (the disambiguated text of a list).
  */
-export function PersonChip({ person, label, className }: { person: PersonInfo; label?: string; className?: string }) {
+export function PersonChip({ person, label, className, avatarClassName }: { person: PersonInfo; label?: string; className?: string; avatarClassName?: string }) {
   const [open, setOpen] = useState(false);
   const byHover = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -93,7 +93,7 @@ export function PersonChip({ person, label, className }: { person: PersonInfo; l
           }}
           className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-left text-sm hover:bg-muted", className)}
         >
-          <Avatar name={person.full_name} />
+          <Avatar name={person.full_name} className={avatarClassName} />
           <span className="min-w-0 [overflow-wrap:anywhere]">{label ?? person.full_name}</span>
         </button>
       }

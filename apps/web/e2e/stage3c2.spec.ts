@@ -373,7 +373,8 @@ test("chia sẻ dashboard: người nhận thấy số mà không có quyền b�
   await pg.reload();
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Chia sẻ thử/ }).click();
   await pg.getByRole("menuitem", { name: "Chia sẻ…" }).click();
-  await pg.getByRole("dialog").getByRole("button", { name: /Bỏ chia sẻ với/ }).click();
+  await pg.getByRole("dialog").getByRole("button", { name: /Quyền của Người xem 3C2/ }).click();
+  await pg.getByRole("menuitem", { name: "Thu hồi quyền" }).click();
   await expect(pg.getByRole("dialog").getByTestId("dshare-row")).toHaveCount(0);
   await vp.goto("/dashboard");
   await expect(vp.getByTestId("shared-dashboard").filter({ hasText: "Chia sẻ thử" })).toHaveCount(0);

@@ -121,6 +121,7 @@ test("khoá phân chia: chủ bật trong hộp thoại Chia sẻ; thành viên 
   const d = dialog(pg, /^Chia sẻ/);
   const sec = d.getByTestId("split-options");
   await expect(sec).toBeVisible();
+  await sec.getByRole("button", { name: "Phân quyền theo dòng" }).click();
   // No user column is chosen yet: the key list offers only Người dùng columns.
   await sec.getByTestId("split-enabled").check();
   const keysBox = sec.getByTestId("split-keys");
@@ -128,9 +129,9 @@ test("khoá phân chia: chủ bật trong hộp thoại Chia sẻ; thành viên 
   await expect(keysBox.getByRole("checkbox", { name: "Phụ trách" })).toBeVisible();
   await expect(keysBox.getByRole("checkbox", { name: "Tên" })).toHaveCount(0);
   await keysBox.getByRole("checkbox", { name: "Phụ trách" }).check();
-  await sec.getByTestId("split-bulk").uncheck();
-  await sec.getByTestId("split-save").click();
   await toast(pg, "Đã lưu phân quyền theo dòng");
+  await sec.getByTestId("split-bulk").uncheck();
+  await expect.poll(async () => (await ownerApi.call<{ members_bulk_create: boolean }>("GET", `/tables/${tableId}`)).members_bulk_create).toBe(false);
   await ownerS.shot("split-share-dialog");
   const tb = await ownerApi.call<{ key_split: { enabled: boolean; key_columns: { name: string }[] }; members_bulk_create: boolean }>("GET", `/tables/${tableId}`);
   expect(tb.key_split.enabled).toBe(true);
@@ -223,7 +224,8 @@ test("gỡ thành viên đang được tag: hộp thoại cảnh báo số dòng
   await openTable(ownerS);
   await pg.getByRole("button", { name: "Chia sẻ" }).first().click();
   const d = dialog(pg, /^Chia sẻ/);
-  await d.getByRole("button", { name: new RegExp(`Thu hồi quyền của Người Lạ 4D ${p}`) }).click();
+  await d.getByRole("button", { name: new RegExp(`Quyền của Người Lạ 4D ${p}`) }).click();
+  await pg.getByRole("menuitem", { name: "Thu hồi quyền" }).click();
   const w = dialog(pg, "Thu hồi quyền của người đang được tag?");
   await expect(w).toBeVisible();
   await expect(w.getByText(/đang được ghi tên ở 1 dòng/)).toBeVisible();

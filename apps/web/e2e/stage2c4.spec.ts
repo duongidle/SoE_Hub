@@ -168,15 +168,18 @@ test("chia sẻ: chủ chia sẻ Xem cả datahub và Sửa một bảng; quyề
   await expectMore(editor.page, "Thêm cột", false);
 
   // Change the editor's permission to Xem: the write stops at once.
-  await chooseOption(d.getByLabel(new RegExp(`Quyền của Người Sửa 4C ${p} với Deals`)), { label: "Xem" });
+  await d.getByRole("button", { name: new RegExp(`Quyền của Người Sửa 4C ${p} với Deals`) }).click();
+  await pg.getByRole("menuitemcheckbox", { name: "Xem" }).click();
   await toast(pg, "Đã đổi quyền");
   await expect.poll(() => statusOf(() => editorApi.call("POST", `/tables/${dealsId}/rows`, { data: { Tên: "sau khi đổi" } }))).toBe(403);
-  await chooseOption(d.getByLabel(new RegExp(`Quyền của Người Sửa 4C ${p} với Deals`)), { label: "Sửa dữ liệu" });
+  await d.getByRole("button", { name: new RegExp(`Quyền của Người Sửa 4C ${p} với Deals`) }).click();
+  await pg.getByRole("menuitemcheckbox", { name: "Sửa dữ liệu" }).click();
   await expect.poll(() => statusOf(() => editorApi.call("POST", `/tables/${dealsId}/rows`, { data: { Tên: "lại được" } }))).toBe(200);
 
   // Revoke both: they lose access.
   for (const [name, scope] of [[`Người Xem 4C ${p}`, "Cả datahub"], [`Người Sửa 4C ${p}`, "Deals"]] as const) {
-    await d.getByRole("button", { name: new RegExp(`Thu hồi quyền của ${name} với ${scope}`) }).click();
+    await d.getByRole("button", { name: new RegExp(`Quyền của ${name} với ${scope}`) }).click();
+    await pg.getByRole("menuitem", { name: "Thu hồi quyền" }).click();
     await toast(pg, `Đã thu hồi quyền của ${name}`);
   }
   await expect(d.getByText("Chưa chia sẻ cho ai")).toBeVisible();
