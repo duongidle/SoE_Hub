@@ -97,19 +97,20 @@ export const isSettingsPath = (path: string) => path === "/cai-dat" || settingsL
 const reviewKind = () => new URLSearchParams(window.location.search).get("kind") === "skill" ? "skill" : "article";
 
 /** Breadcrumb from the path: the menu item it belongs to (longest prefix), under "Cài đặt" for settings pages. */
-function crumbs(path: string): string[] {
-  if (path === "/cai-dat") return ["Cài đặt"];
-  if (path === "/duyet") return reviewKind() === "skill" ? ["AI Hub", "Duyệt skill"] : ["Knowledge", "Duyệt bài"];
+type Crumb = { label: string; to?: string };
+function crumbs(path: string): Crumb[] {
+  if (path === "/cai-dat") return [{ label: "Cài đặt" }];
+  if (path === "/duyet") return reviewKind() === "skill" ? [{ label: "AI Hub", to: "/ai-hub" }, { label: "Duyệt skill" }] : [{ label: "Knowledge", to: "/knowledge" }, { label: "Duyệt bài" }];
   const setting = settingsLinkFor(path);
-  if (setting) return ["Cài đặt", setting.label];
+  if (setting) return [{ label: "Cài đặt", to: "/cai-dat" }, { label: setting.label, to: setting.to }];
   const item = NAV.filter((n) => (n.to === "/" ? path === "/" : path === n.to || path.startsWith(`${n.to}/`))).sort((x, y) => y.to.length - x.to.length)[0];
-  if (item) return [item.label];
+  if (item) return [{ label: item.label, to: item.to }];
   // The shared-dashboard list moved into the home page (its first tab); the route stays for old links.
-  if (path === "/dashboard" || path.startsWith("/dashboard/")) return ["Tổng quan", "Dashboard được chia sẻ"];
-  if (path === "/nhac-hen") return ["Thông báo", "Nhắc hẹn"];
-  if (path === "/thong-bao-chung") return ["Thông báo", "Thông báo chung"];
-  if (path.startsWith("/thong-bao")) return ["Thông báo"];
-  return [BRAND_NAME];
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) return [{ label: "Tổng quan", to: "/" }, { label: "Dashboard được chia sẻ" }];
+  if (path === "/nhac-hen") return [{ label: "Thông báo", to: "/thong-bao" }, { label: "Nhắc hẹn" }];
+  if (path === "/thong-bao-chung") return [{ label: "Thông báo", to: "/thong-bao" }, { label: "Thông báo chung" }];
+  if (path.startsWith("/thong-bao")) return [{ label: "Thông báo", to: "/thong-bao" }];
+  return [{ label: BRAND_NAME, to: "/" }];
 }
 
 const SIDEBAR_KEY = "soe.sidebar.collapsed";
@@ -254,7 +255,7 @@ export function Shell() {
   const baseTrail = crumbs(shown);
   const reviewActive = shown === "/duyet" ? (reviewKind() === "skill" ? "/ai-hub" : "/knowledge") : null;
   // A name the menu does not know (datahub, form...) ends the breadcrumb; settings pages already carry their label.
-  const trail = !leaf || isSettingsPath(shown) || baseTrail[baseTrail.length - 1] === leaf ? baseTrail : baseTrail[0] === BRAND_NAME ? [leaf] : [...baseTrail, leaf];
+  const trail = !leaf || isSettingsPath(shown) || baseTrail.at(-1)?.label === leaf ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
   const initials = initialsOf(me.user.full_name);
   return (
     <div className="h-dvh md:p-3">
@@ -305,12 +306,19 @@ export function Shell() {
                   </Button>
                 </Dialog.Trigger>
                 <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[15px]">
-                  {trail.map((t, i) => (
-                    <span key={t} className={cn("flex items-center gap-1.5", i === trail.length - 1 ? "min-w-0" : "max-w-40 shrink-0")}>
-                      {i > 0 && <ChevronRight size={14} aria-hidden className="shrink-0 text-faint" />}
-                      <span className={cn("truncate", i === trail.length - 1 ? "font-medium text-foreground" : "text-muted-foreground")} aria-current={i === trail.length - 1 ? "page" : undefined}>{t}</span>
-                    </span>
-                  ))}
+                  {trail.map((t, i) => {
+                    const last = i === trail.length - 1;
+                    return (
+                      <span key={t.label} className={cn("flex items-center gap-1.5", last ? "min-w-0" : "max-w-40 shrink-0")}>
+                        {i > 0 && <ChevronRight size={14} aria-hidden className="shrink-0 text-faint" />}
+                        {!last && t.to ? (
+                          <Link to={t.to} className="truncate rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.label}</Link>
+                        ) : (
+                          <span className={cn("truncate", last ? "font-medium text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
+                        )}
+                      </span>
+                    );
+                  })}
                 </nav>
                 <div className="ml-auto flex items-center gap-1">
                   {actionCount > 0 && (

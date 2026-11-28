@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { DhNameSchema, formatCount, formatDate, formatDateTime } from "@soe/shared";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Table } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -77,9 +76,6 @@ export function TrashPage() {
   };
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/datahub" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:min-h-9">
-        <ArrowLeft size={16} aria-hidden /> Datahub
-      </Link>
       <PageTitle>Thùng rác datahub</PageTitle>
       {q.isLoading ? (
         <Skeleton className="h-40 w-full" aria-busy="true" />

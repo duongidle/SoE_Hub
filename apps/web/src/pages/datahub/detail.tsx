@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, BarChart3, Check, ChevronLeft, ChevronRight, Layers, MoreHorizontal, Pencil, Plus, Rows3, Share2, Table2, Trash2, Upload } from "lucide-react";
+import { BarChart3, Check, ChevronLeft, ChevronRight, Layers, MoreHorizontal, Pencil, Plus, Rows3, Share2, Table2, Trash2, Upload } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePageChrome } from "@/lib/page-chrome";
@@ -197,9 +197,6 @@ function TableTabs({ dh, currentId, dashboardOn }: { dh: DatahubBrief; currentId
   return (
     <>
       <div className={cn(STRIP_CLS, dashboardOn && "border-b-0")}>
-        <Link to="/datahub" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-8 sm:min-w-8" aria-label="Về danh sách datahub" title="Về danh sách datahub">
-          <ArrowLeft size={16} aria-hidden />
-        </Link>
         {!dashboardOn && (
         <div role="tablist" aria-label="Các bảng" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
           <TableList dh={dh} currentId={currentId} />
