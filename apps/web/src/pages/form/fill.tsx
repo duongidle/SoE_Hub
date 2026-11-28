@@ -2,14 +2,13 @@
 // (design module7 3, 4, 5). The page asks the internal door first when someone is logged in and falls back to the public one.
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Check, CheckCircle2, User } from "lucide-react";
+import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/form";
-import { PersonChip } from "@/components/ui/person";
 import { ApiError, api } from "@/lib/api";
 import { useMe } from "@/lib/session";
-import { accentOf, FormRenderer, formProgress } from "./renderer";
+import { accentOf, Elapsed, fmtElapsed, FormRenderer, formProgress } from "./renderer";
 import { flat, type FormConfig, isSelect, type Question } from "./model";
 
 interface FillView {
@@ -27,7 +26,7 @@ interface FillView {
   quiz?: { max_attempts: number; attempts_used: number; show: string } | null;
 }
 interface QuizOut { score: number; max: number; result: string | null; pending: boolean }
-interface Done { thank_you: { text?: string; redirect_url?: string; again?: boolean } | null; quiz: QuizOut | null }
+interface Done { thank_you: { text?: string; redirect_url?: string; again?: boolean } | null; quiz: QuizOut | null; /** Quiz: how long the person took (ms), counted on their own device. */ took?: number }
 
 async function loadView(code: string, loggedIn: boolean): Promise<FillView | { notFound: true }> {
   if (loggedIn) {
@@ -86,6 +85,22 @@ const writeLocal = (key: string, value: Record<string, unknown> | null) => {
   }
 };
 
+/** The quiz attempt on this device: when it started and which questions the person marked "Xem lại". Never sent to the server (design module7 6, Dương 29/11/2026). */
+interface QuizLocal { start: number; flags: string[] }
+const quizKey = (code: string, attempt: number) => `soe-quiz:${code}:${attempt}`;
+function useQuizLocal(enabled: boolean, key: string) {
+  const [state, setState] = useState<QuizLocal>(() => {
+    const saved = enabled ? (readLocal(key) as Partial<QuizLocal> | null) : null;
+    return { start: typeof saved?.start === "number" ? saved.start : Date.now(), flags: Array.isArray(saved?.flags) ? saved.flags.filter((x): x is string => typeof x === "string") : [] };
+  });
+  useEffect(() => {
+    if (enabled) writeLocal(key, state as unknown as Record<string, unknown>);
+  }, [enabled, key, state]);
+  const flags = useMemo(() => new Set(state.flags), [state.flags]);
+  const toggle = useCallback((id: string) => setState((s) => ({ ...s, flags: s.flags.includes(id) ? s.flags.filter((x) => x !== id) : [...s.flags, id] })), []);
+  return { startedAt: state.start, flags, toggle };
+}
+
 /** The file box of an `attachment` question on a public form: asks for an upload link, sends the file, confirms it. */
 function FileBox({ code, token, attemptId, q, value, set }: { code: string; token: string; attemptId: string; q: Question; value: unknown; set: (v: unknown) => void }) {
   const ids = Array.isArray(value) ? (value as string[]) : [];
@@ -130,29 +145,38 @@ function FileBox({ code, token, attemptId, q, value, set }: { code: string; toke
   );
 }
 
-/** The page outside the app shell: a soft two-glow background, a frosted bar pinned to the top, the content below (module 12: public form). */
-function Shell({ bar, children }: { bar: React.ReactNode; children: React.ReactNode }) {
+/** The page outside the app shell: a soft glow background, a frosted bar pinned to the top, the content below (module 12: public form). `--form-accent` is the form's accent color. */
+function Shell({ bar, children, accent }: { bar: React.ReactNode; children: React.ReactNode; accent?: string }) {
   return (
-    <div className="min-h-dvh bg-background" style={{ backgroundImage: "radial-gradient(48rem 26rem at 8% -8%, rgb(79 70 229 / 0.12), transparent 65%), radial-gradient(44rem 26rem at 100% 4%, rgb(16 185 129 / 0.10), transparent 65%)" }} data-testid="fill-page">
+    <div className="min-h-dvh bg-background" style={{ ...(accent ? { ["--form-accent" as string]: accent } : {}), backgroundImage: "radial-gradient(circle at 12% 8%, rgb(165 180 252 / 0.30), transparent 36%), radial-gradient(circle at 88% 12%, rgb(167 243 208 / 0.26), transparent 38%), radial-gradient(circle at 50% 92%, rgb(221 214 254 / 0.28), transparent 44%)" }} data-testid="fill-page">
       {bar}
       <div className="mx-auto w-full px-[max(0.75rem,env(safe-area-inset-left))] py-4 sm:px-6 sm:py-6">{children}</div>
     </div>
   );
 }
 
-function TopBar({ name, chip, progress, draft, accent }: { name: string; chip?: string; progress?: { done: number; total: number } | null; draft?: string | null; accent?: string }) {
+function TopBar({ name, chip, progress, accent, startedAt }: { name: string; chip?: string; progress?: { done: number; total: number } | null; accent?: string; startedAt?: number }) {
   const pct = progress && progress.total > 0 ? (progress.done / progress.total) * 100 : 0;
+  const a = accent ?? "var(--primary)";
   return (
-    <header className="sticky top-0 z-30 border-b border-border-soft bg-card/80 pt-[env(safe-area-inset-top)] backdrop-blur-md" data-testid="fill-bar">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-3 sm:px-6">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-primary text-sm font-medium text-primary-foreground" aria-hidden>S</span>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold sm:flex-none sm:text-base" title={name}>{name}</span>
-        {chip && <Badge tone="primary" className="hidden shrink-0 sm:inline-flex">{chip}</Badge>}
-        <span className="hidden flex-1 sm:block" />
-        {draft && <span className="hidden shrink-0 items-center gap-1 text-xs text-ok sm:inline-flex lg:hidden"><Check size={14} aria-hidden />Đã lưu nháp</span>}
-        {progress && progress.total > 0 && <Badge tone="primary" className="shrink-0 tabular-nums" data-testid="fill-progress">{progress.done}/{progress.total} câu</Badge>}
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-[14px]" data-testid="fill-bar">
+      <div className="mx-auto flex h-[51px] w-full max-w-[1140px] items-center justify-between gap-3 px-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] text-[13px] font-bold text-white shadow-2xs" style={{ background: a }} aria-hidden>S</span>
+          <span className="min-w-0 truncate text-[13.5px] font-bold sm:text-sm" title={name}>{name}</span>
+          {chip && <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold md:inline-flex" style={{ background: "color-mix(in srgb, " + a + " 10%, white)", color: a }}>{chip}</span>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {startedAt !== undefined && (
+            <span className="flex h-7 items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 font-mono text-xs font-semibold tabular-nums text-amber-800" title="Thời gian đã làm">
+              <span className="size-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none" aria-hidden />
+              <Elapsed since={startedAt} testid="bar-clock" />
+            </span>
+          )}
+          {progress && progress.total > 0 && <span className="flex h-7 items-center rounded-full px-2.5 text-xs font-semibold tabular-nums" style={{ background: "color-mix(in srgb, " + a + " 10%, white)", color: a }} data-testid="fill-progress">{progress.done}/{progress.total} câu</span>}
+        </div>
       </div>
-      {progress && <div className="h-[3px] bg-border-soft"><div className="h-full transition-[width] duration-300" style={{ width: pct + "%", background: "linear-gradient(90deg, " + (accent ?? "var(--primary)") + ", color-mix(in srgb, " + (accent ?? "var(--primary)") + " 55%, #38bdf8))" }} /></div>}
+      {progress && <div className="h-[3px] overflow-hidden bg-slate-200/60"><div className="h-full transition-[width] duration-300" style={{ width: pct + "%", background: "linear-gradient(90deg, " + a + ", color-mix(in srgb, " + a + " 50%, #22d3ee))" }} /></div>}
     </header>
   );
 }
@@ -207,6 +231,9 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const touched = useRef(false);
   const meQ = useMe();
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const quizOn = !!view.quiz;
+  const qlKey = quizKey(view.code, view.quiz?.attempts_used ?? 0);
+  const ql = useQuizLocal(quizOn, qlKey);
   const [restored] = useState(() => Object.keys(initial).length > 0 && (internal ? !!view.draft : readLocal(key) !== null));
 
   // The draft: the browser keeps a public one, the server an internal one (after each change, a moment later).
@@ -249,12 +276,13 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
         : await api<{ thank_you: Done["thank_you"]; quiz: QuizOut | null }>("POST", `/public/forms/${view.code}/submit`, { ...body, fill_token: view.fill_token, website: trap.current?.value ?? "" });
       if (internal) await api("DELETE", `/fill/${view.code}/draft`).catch(() => undefined);
       else writeLocal(key, null);
+      if (quizOn) writeLocal(qlKey, null);
       const url = out.thank_you?.redirect_url;
       if (url && /^https?:\/\//i.test(url)) {
         window.location.href = url;
         return;
       }
-      setDone({ thank_you: out.thank_you, quiz: out.quiz });
+      setDone({ thank_you: out.thank_you, quiz: out.quiz, took: quizOn ? Date.now() - ql.startedAt : undefined });
     } catch (e) {
       if (e instanceof ApiError) {
         const issues = (e.details?.issues as { question_id: string | null; message: string }[] | undefined) ?? [];
@@ -275,16 +303,31 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   if (done) {
     const ty = done.thank_you ?? {};
     const qz = done.quiz;
+    const acc = accentOf(cfg);
+    const title = ty.text || (qz ? "Hoàn thành bài kiểm tra!" : "Cảm ơn bạn đã gửi phản hồi!");
+    const who = internal ? meQ.data?.user.full_name : null;
     return (
-      <Notice title={ty.text || "Cảm ơn bạn đã gửi phản hồi."} icon={<span className="flex size-14 items-center justify-center rounded-full bg-ok-bg text-ok ring-8 ring-ok-bg/60"><CheckCircle2 size={30} aria-hidden /></span>}>
-        {qz && (
-          <p className="flex flex-wrap items-center justify-center gap-2 text-sm" data-testid="quiz-result">
-            {qz.pending ? <><Badge tone="warn">Chờ chấm</Badge>Bài của bạn đang chờ chấm.</> : <><span className="text-2xl font-semibold tabular-nums">{qz.score}/{qz.max}</span>{qz.result && <Badge tone={/^đạt$/i.test(qz.result) ? "ok" : "bad"}>{qz.result}</Badge>}<span className="sr-only">Điểm: {qz.score}/{qz.max}{qz.result ? " · " + qz.result : ""}</span></>}
-          </p>
-        )}
-        {internal && view.quiz && <a className="text-sm text-primary underline" href={`/form/bai-lam?code=${view.code}`} data-testid="my-quiz-link">Bài làm của tôi</a>}
-        {!view.quiz && ty.again !== false && <Button variant="secondary" onClick={reload} data-testid="fill-again">Gửi phản hồi khác</Button>}
-      </Notice>
+      <Shell accent={acc} bar={<TopBar name={cfg.title || view.name} accent={acc} />}>
+        <div className="mx-auto mt-4 max-w-[640px] overflow-hidden rounded-[20px] border border-slate-200/90 bg-card shadow-[0_4px_20px_-4px_rgba(30,27,58,0.05)] sm:mt-8" data-testid="fill-notice">
+          <div className="px-6 py-7 text-center text-white" style={{ background: `linear-gradient(125deg, ${acc} 0%, color-mix(in srgb, ${acc} 80%, #6366f1) 48%, color-mix(in srgb, ${acc} 45%, #0ea5e9) 100%)` }}>
+            <span className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl border border-white/30 bg-white/20"><Check size={24} strokeWidth={2.5} aria-hidden /></span>
+            <h1 className="text-[22px] font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-[25px]">{title}</h1>
+            <p className="mt-1 text-[13px] text-white/90">{who ? <>Kết quả của <b>{who}</b> đã được ghi nhận.</> : "Ý kiến của bạn đã được ghi nhận."}</p>
+          </div>
+          {(qz || (internal && view.quiz) || (!view.quiz && ty.again !== false)) && (
+            <div className="flex flex-col items-center gap-3 p-6">
+              {qz && (
+                <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="quiz-result">
+                  {qz.pending ? <><Badge tone="warn">Chờ chấm</Badge>Bài của bạn đang chờ chấm.</> : <>Điểm <b className="text-2xl font-bold tabular-nums text-foreground">{qz.score}/{qz.max}</b>{qz.result && <Badge tone={/^đạt$/i.test(qz.result) ? "ok" : "bad"}>{qz.result}</Badge>}<span className="sr-only">Điểm: {qz.score}/{qz.max}{qz.result ? " · " + qz.result : ""}</span></>}
+                  {done.took !== undefined && <span data-testid="quiz-took">Thời gian làm bài <b className="font-mono tabular-nums text-foreground">{fmtElapsed(done.took)}</b></span>}
+                </p>
+              )}
+              {internal && view.quiz && <a className="text-sm text-primary underline" href={`/form/bai-lam?code=${view.code}`} data-testid="my-quiz-link">Bài làm của tôi</a>}
+              {!view.quiz && ty.again !== false && <Button variant="secondary" onClick={reload} data-testid="fill-again">Gửi phản hồi khác</Button>}
+            </div>
+          )}
+        </div>
+      </Shell>
     );
   }
 
@@ -296,23 +339,30 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const me = meQ.data?.user;
   const today = new Date().toLocaleDateString("vi-VN");
   const progress = formProgress(cfg, answers);
-  const quizOn = !!cfg.quiz?.enabled;
-  const kind = quizOn ? "Bài kiểm tra" : undefined;
+  const accent = accentOf(cfg);
   const draftNote = savedAt ? "Đã lưu nháp lúc " + savedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : restored ? "Đã khôi phục bản nháp" : null;
-  const filler = (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-soft bg-muted/60 px-4 py-3" data-testid="fill-who">
+  const initials = (me?.full_name ?? "").split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]!.toUpperCase()).join("");
+  // Only a signed-in person is named; a guest on a public form is not shown a row.
+  const filler = internal && me ? (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-indigo-100/90 bg-[#FAF9FE] p-3.5" data-testid="fill-who">
       <div className="flex min-w-0 items-center gap-3">
-        {internal && me ? <PersonChip person={{ id: me.id, full_name: me.full_name }} /> : <span className="flex items-center gap-2 text-sm"><span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary"><User size={16} aria-hidden /></span>Khách, không cần đăng nhập</span>}
-        <span className="text-xs text-muted-foreground">Ngày {today}</span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full text-[12.5px] font-bold text-white" style={{ background: accent }} aria-hidden>{initials}</span>
+        <div className="min-w-0 text-[12.5px]">
+          <div className="[overflow-wrap:anywhere]"><span className="text-muted-foreground">Đang điền với tên </span><b className="font-bold">{me.full_name}</b></div>
+          <div className="mt-0.5 text-[11.5px] text-muted-foreground">Ngày {today}</div>
+        </div>
       </div>
-      <Badge tone="ok">Đang điền</Badge>
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"><i className="size-1.5 rounded-full bg-emerald-600" aria-hidden />{quizOn ? "Đang làm bài" : "Đang điền"}</span>
     </div>
-  );
+  ) : null;
   return (
-    <Shell bar={<TopBar name={cfg.title || view.name} chip={kind} progress={progress} draft={quizOn ? draftNote : null} accent={accentOf(cfg)} />}>
+    <Shell accent={accent} bar={<TopBar name={cfg.title || view.name} chip={quizOn ? "Bài kiểm tra" : undefined} progress={progress} accent={accent} startedAt={quizOn ? ql.startedAt : undefined} />}>
       <FormRenderer
         mode="fill"
-        chip={kind}
+        quizMode={quizOn}
+        startedAt={quizOn ? ql.startedAt : undefined}
+        flags={quizOn ? ql.flags : undefined}
+        onFlag={quizOn ? ql.toggle : undefined}
         filler={filler}
         draftNote={draftNote}
         submitLabel={quizOn ? "Nộp bài" : "Gửi"}

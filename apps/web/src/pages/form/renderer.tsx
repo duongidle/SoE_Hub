@@ -1,7 +1,8 @@
 // The filler: one renderer for the editor preview and (7B2) the public page and the internal fill page.
 // It shows the form from a `soe-form/1` config and a map of answers (question id -> value). The server decides what is kept (design module7 2.4).
-import { ArrowRight, Check, Star } from "lucide-react";
+import { ArrowRight, Check, Flag, LayoutGrid, Star } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Drawer } from "@/components/ui/drawer";
 import { Button, Input, Select, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { ACCENTS, type Block, type FormConfig, isEmptyAnswer, isSelect, type Question, visibleIds } from "./model";
@@ -24,12 +25,33 @@ export interface RendererProps {
   fallbackTitle?: string;
   /** "fill" is the real page (aside with the question map and the submit button, pinned to the bottom on a phone); "preview" is the editor's frame. */
   mode?: "fill" | "preview";
-  /** Chip on the cover strip (fill): what kind of form this is. */
-  chip?: string;
+  /** "Đã lưu nháp lúc …" (fill): shown beside the submit row (a plain form) or in the navigator (a quiz). */
+  draftNote?: string | null;
   /** Card under the description: who is filling. */
   filler?: React.ReactNode;
-  /** "Đã lưu nháp lúc …" (fill). */
-  draftNote?: string | null;
+  /** The page is a quiz. The public config has no `quiz` part (the server strips it), so the fill page says it here; the editor preview reads `config.quiz`. */
+  quizMode?: boolean;
+  /** Quiz only (fill): when the person started (ms), and the questions they marked "Xem lại". Both live on their own device. */
+  startedAt?: number;
+  flags?: ReadonlySet<string>;
+  onFlag?: (id: string) => void;
+}
+
+/** `mm:ss` (or `h:mm:ss`) of a time span. */
+export function fmtElapsed(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${two(m)}:${two(sec)}`;
+}
+/** Counts up from `since`, once a second. */
+export function Elapsed({ since, className, testid }: { since: number; className?: string; testid?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <span className={cn("tabular-nums", className)} data-testid={testid}>{fmtElapsed(now - since)}</span>;
 }
 
 /** The accent color of a form (a fixed palette, design module7 2). */
@@ -42,9 +64,15 @@ export function formProgress(config: FormConfig, answers: Record<string, unknown
   return { done: qs.filter((q) => !isEmptyAnswer(answers[q.id])).length, total: qs.length };
 }
 
-/** Wide, tappable row of a choice (the whole row is the label). */
-const ROW = "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-border bg-card px-3.5 py-2.5 text-sm transition-colors hover:border-primary-border has-[:checked]:border-(--form-accent) has-[:checked]:bg-primary-soft";
+/** Wide, tappable row of a choice (the whole row is the label; the real input covers it, invisible). The letter at the right is a keyboard shortcut. */
+const OPT = "group relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[11px] border border-slate-200/90 bg-card px-3.5 py-2.5 text-[13px] font-medium leading-snug transition-colors hover:border-primary-border hover:bg-[#FAF9FE] has-[:checked]:border-(--form-accent) has-[:checked]:bg-[color-mix(in_srgb,var(--form-accent)_8%,white)] has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--form-accent)";
+const HIDDEN_INPUT = "absolute inset-0 size-full cursor-pointer opacity-0";
+const mark = (round: boolean) => cn("flex size-4 shrink-0 items-center justify-center border border-slate-300 bg-card text-white transition-colors group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent)", round ? "rounded-full" : "rounded-[5px]");
+const KEY = "shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent) group-has-[:checked]:text-white";
 const TICK = "size-5 shrink-0 accent-(--form-accent)";
+const LETTERS = "ABCDEFGH";
+/** The number of choices that get a letter (a choice list longer than this is a drop-down). */
+const LETTERED_MAX = 6;
 
 /** `dd/mm/yyyy` <-> `YYYY-MM-DD` (the filler never uses the browser's date box, design module7 2.3). */
 function DateText({ value, onChange, withTime, id }: { value: unknown; onChange: (v: string) => void; withTime: boolean; id: string }) {
@@ -77,7 +105,7 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
   const id = `q-${q.id}`;
   const opts = q.options ?? [];
   switch (q.input) {
-    case "long_text": return <Textarea id={id} rows={4} value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
+    case "long_text": return <Textarea id={id} rows={4} className="rounded-[12px] border-slate-200 bg-[#FAF9FE] p-3.5 text-[13px] leading-relaxed focus:bg-card" value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
     case "number": case "currency": case "percent":
       return <Input id={id} inputMode="decimal" value={value === undefined || value === null ? "" : String(value)} placeholder={q.hint} onChange={(e) => { const t = e.target.value.replace(",", "."); set(t === "" ? "" : Number.isFinite(Number(t)) ? Number(t) : t); }} />;
     case "date": return <DateText id={id} value={value} onChange={set} withTime={false} />;
@@ -87,24 +115,26 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
       const min = q.input === "rating" ? 1 : (q.scale?.min ?? 1);
       const max = q.input === "rating" ? 5 : (q.scale?.max ?? 5);
       const items = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+      const on = (n: number) => (q.input === "rating" ? typeof value === "number" && n <= value : value === n);
+      const rating = q.input === "rating";
       return (
         <div>
-          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={q.label}>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.label}>
             {items.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-sm sm:min-h-9 sm:min-w-9", (q.input === "rating" ? typeof value === "number" && n <= value : value === n) ? "border-(--form-accent) bg-(--form-accent) text-white" : "bg-card hover:bg-primary-soft")}>
-                {q.input === "rating" ? <Star size={16} aria-label={`${n} sao`} /> : n}
+              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[13px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:max-w-16", on(n) ? (rating ? "border-amber-300 bg-amber-50 text-amber-800" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-slate-200 bg-card text-muted-foreground hover:border-primary-border hover:bg-[#FAF9FE]")}>
+                {rating ? <><Star size={20} aria-label={`${n} sao`} className={on(n) ? "fill-amber-400 text-amber-400" : "text-slate-300"} /><span className="text-[11px]">{n} sao</span></> : n}
               </button>
             ))}
           </div>
-          {q.input === "scale" && (q.scale?.min_label || q.scale?.max_label) && <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{q.scale?.min_label}</span><span>{q.scale?.max_label}</span></div>}
+          {q.input === "scale" && (q.scale?.min_label || q.scale?.max_label) && <div className="mt-1.5 flex justify-between px-1 text-[11px] text-muted-foreground"><span>{q.scale?.min_label}</span><span>{q.scale?.max_label}</span></div>}
         </div>
       );
     }
     case "single_select":
-      return opts.length <= 6 ? (
+      return opts.length <= LETTERED_MAX ? (
         <div className="flex flex-col gap-2" role="radiogroup" aria-label={q.label}>
-          {opts.map((o) => (
-            <label key={o.id ?? o.label} className={ROW}><input type="radio" className={TICK} name={id} checked={value === (o.id ?? o.label)} onChange={() => set(o.id ?? o.label)} /><span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span></label>
+          {opts.map((o, i) => (
+            <label key={o.id ?? o.label} className={OPT}><input type="radio" className={HIDDEN_INPUT} name={id} checked={value === (o.id ?? o.label)} onChange={() => set(o.id ?? o.label)} /><span className="flex min-w-0 items-center gap-3"><span aria-hidden className={mark(true)}><i className="hidden size-1.5 rounded-full bg-white group-has-[:checked]:block" /></span><span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span></span><kbd aria-hidden className={KEY}>{LETTERS[i]}</kbd></label>
           ))}
         </div>
       ) : (
@@ -112,10 +142,11 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
       );
     case "multi_select": {
       const cur = Array.isArray(value) ? (value as string[]) : [];
+      const toggle = (key: string) => set(cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]);
       return (
         <div className="flex flex-col gap-2">
-          {opts.map((o) => (
-            <label key={o.id ?? o.label} className={ROW}><input type="checkbox" className={TICK} checked={cur.includes(o.id ?? o.label)} onChange={(e) => set(e.target.checked ? [...cur, o.id ?? o.label] : cur.filter((x) => x !== (o.id ?? o.label)))} /><span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span></label>
+          {opts.map((o, i) => (
+            <label key={o.id ?? o.label} className={OPT}><input type="checkbox" className={HIDDEN_INPUT} checked={cur.includes(o.id ?? o.label)} onChange={() => toggle(o.id ?? o.label)} /><span className="flex min-w-0 items-center gap-3"><span aria-hidden className={mark(false)}><Check size={11} strokeWidth={3} className="hidden group-has-[:checked]:block" /></span><span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span></span>{i < LETTERS.length && <kbd aria-hidden className={KEY}>{LETTERS[i]}</kbd>}</label>
           ))}
         </div>
       );
@@ -131,13 +162,17 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
 
 interface Ctx extends RendererProps {
   nums: Map<string, number>;
-  /** Quiz forms number their questions ("Câu 3"); plain forms show the label alone. */
+  /** Quiz forms number their questions ("Câu 3"); plain forms show the number alone. */
   quiz: boolean;
   active: string | null;
   setActive: (id: string) => void;
   groups: Map<string, number>;
   groupTotal: number;
 }
+
+const mix = (pct: number, to = "white") => `color-mix(in srgb, var(--form-accent) ${pct}%, ${to})`;
+/** The card look of the page (white, soft border, light shadow). */
+const CARD = "rounded-[16px] border border-slate-200/90 bg-card shadow-[0_4px_20px_-4px_rgba(30,27,58,0.05),0_1px_3px_rgba(30,27,58,0.03)]";
 
 function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
   if (!visible.has(b.id)) return null;
@@ -148,16 +183,17 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
     case "divider": return <hr className="border-border" />;
     case "group": {
       const kids = (b.blocks as Block[]) ?? [];
-      const n = questionsIn(kids).filter((q) => !q.hidden && visible.has(q.id)).length;
       const idx = p.groups.get(b.id);
+      const n = questionsIn(kids).filter((q) => !q.hidden && visible.has(q.id)).length;
       return (
         <section className="flex flex-col gap-4" data-group={b.id}>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card border border-border bg-card/80 px-4 py-3">
-            <div className="min-w-0">
-              {idx !== undefined && <div className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--form-accent)" }}>Phần {idx} / {p.groupTotal}</div>}
-              {b.title ? <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{String(b.title)}</h3> : null}
+          <div className="relative flex items-center justify-between gap-2 overflow-hidden rounded-[13px] border border-slate-200/80 bg-card/85 px-4 py-3">
+            <span className="absolute inset-y-0 left-0 w-1" style={{ background: "var(--form-accent)" }} aria-hidden />
+            <div className="min-w-0 pl-1">
+              {idx !== undefined && <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--form-accent)" }}>Phần {idx} / {p.groupTotal}</div>}
+              {b.title ? <h3 className="text-[14.5px] font-bold [overflow-wrap:anywhere]">{String(b.title)}</h3> : null}
             </div>
-            <span className="text-xs text-muted-foreground">{n} câu</span>
+            <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{n} câu</span>
           </div>
           {kids.map((c) => <Render key={c.id} b={c} p={p} visible={visible} />)}
         </section>
@@ -167,22 +203,35 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
       const q = b as Question;
       if (q.hidden) return null;
       const err = p.errors?.[q.id];
+      const answered = !isEmptyAnswer(p.answers[q.id]);
+      const flagged = p.flags?.has(q.id) ?? false;
+      const focus = p.active === q.id && !err;
       return (
-        <div
-          className={cn("flex scroll-mb-28 scroll-mt-24 flex-col gap-2 rounded-card border bg-card p-4 shadow-card transition-colors sm:p-5", err ? "border-bad-border" : p.active === q.id ? "border-primary-border ring-2 ring-primary/10" : "border-border")}
+        <article
+          className={cn(CARD, "relative flex scroll-mb-28 scroll-mt-24 flex-col p-5 transition-[border-color,box-shadow] sm:p-6", err && "border-bad-border")}
+          style={focus ? { borderColor: mix(45, "transparent"), boxShadow: `0 10px 28px -6px ${mix(12, "transparent")}, 0 0 0 3px ${mix(8, "transparent")}` } : undefined}
           data-question={q.id}
           onFocusCapture={() => p.setActive(q.id)}
+          onClick={() => p.setActive(q.id)}
         >
-          <label htmlFor={"q-" + q.id} className="flex items-baseline gap-2 text-[15px] font-semibold leading-snug">
-            {p.quiz && <span className="shrink-0 rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium tabular-nums text-primary">Câu {p.nums.get(q.id)}</span>}
-            <span className="min-w-0 [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{q.required && <span className="ml-0.5 text-bad" aria-label="bắt buộc">*</span>}</span>
-          </label>
-          {q.description && <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{q.description}</span>}
-          <div className="mt-1 flex flex-col gap-2">
+          {p.quiz && (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="rounded-md px-2 py-0.5 font-mono text-[11.5px] font-bold tabular-nums transition-colors" style={answered ? { background: "var(--form-accent)", color: "#fff" } : { background: mix(10), color: "var(--form-accent)" }} data-testid={`qn-${q.id}`}>Câu {p.nums.get(q.id)}</span>
+              <div className="flex items-center gap-2">
+                {p.onFlag && (
+                  <button type="button" aria-pressed={flagged} data-testid={`flag-${q.id}`} onClick={() => p.onFlag?.(q.id)} className={cn("inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors", flagged ? "bg-amber-50 text-amber-800" : "text-muted-foreground hover:bg-muted")}><Flag size={12} aria-hidden />Xem lại</button>
+                )}
+                {q.required ? <span className="text-[11px] font-semibold text-rose-500">Bắt buộc *</span> : <span className="text-[11px] font-medium text-muted-foreground">Tùy chọn</span>}
+              </div>
+            </div>
+          )}
+          <label htmlFor={"q-" + q.id} className="text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{!p.quiz && q.required && <span className="ml-0.5 text-rose-500" aria-label="bắt buộc">*</span>}</label>
+          {q.description && <span className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{q.description}</span>}
+          <div className="mt-3.5 flex flex-col gap-2">
             <QuestionInput q={q} value={p.answers[q.id]} set={(v) => p.onChange({ ...p.answers, [q.id]: v })} renderAttachment={p.renderAttachment} />
           </div>
-          {err && <span role="alert" className="text-sm text-bad">{err}</span>}
-        </div>
+          {err && <span role="alert" className="mt-2 text-sm text-bad">{err}</span>}
+        </article>
       );
     }
     default: return null;
@@ -201,9 +250,35 @@ function pagesOf(blocks: Block[]): Block[][] {
 const questionsIn = (list: Block[]): Question[] => list.flatMap((b) => (b.type === "question" ? [b as Question] : b.type === "group" ? questionsIn((b.blocks as Block[]) ?? []) : []));
 
 /** Container widths of the real page (the main column plus the aside); the editor preview keeps the narrow frame. */
-const FILL_WIDTHS = { narrow: "lg:max-w-3xl", medium: "lg:max-w-4xl", wide: "lg:max-w-6xl" } as const;
-const PLAIN_WIDTHS = { narrow: "lg:max-w-2xl", medium: "lg:max-w-3xl", wide: "lg:max-w-5xl" } as const;
+const FILL_WIDTHS = { narrow: "lg:max-w-[880px]", medium: "lg:max-w-[960px]", wide: "lg:max-w-[1080px]" } as const;
+const PLAIN_WIDTHS = { narrow: "max-w-[560px]", medium: "max-w-[680px]", wide: "max-w-[860px]" } as const;
 const PREVIEW_WIDTHS = { narrow: "max-w-md", medium: "max-w-2xl", wide: "max-w-4xl" } as const;
+
+/** Answered / being viewed / empty / marked for review, a 3-column grid of numbered buttons; a tap goes to the question. */
+function QuestionMap({ qs, nums, answers, active, flags, onGo }: { qs: Question[]; nums: Map<string, number>; answers: Record<string, unknown>; active: string | null; flags?: ReadonlySet<string>; onGo: (id: string) => void }) {
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2" data-testid="question-map">
+        {qs.map((q) => {
+          const answered = !isEmptyAnswer(answers[q.id]);
+          const cur = active === q.id;
+          return (
+            <button key={q.id} type="button" onClick={() => onGo(q.id)} aria-label={"Tới câu " + nums.get(q.id) + (answered ? " (đã làm)" : "") + (flags?.has(q.id) ? " (xem lại)" : "")} aria-current={cur ? "true" : undefined} data-state={cur ? "current" : answered ? "done" : "empty"}
+              className={cn("relative h-8 cursor-pointer rounded-[8px] border text-xs font-semibold tabular-nums transition-colors", cur ? "border-2 border-(--form-accent) bg-[color-mix(in_srgb,var(--form-accent)_8%,white)] text-foreground" : answered ? "border-(--form-accent) bg-(--form-accent) text-white" : "border-slate-200 bg-slate-50 text-muted-foreground hover:border-primary-border")}>
+              {nums.get(q.id)}
+              {flags?.has(q.id) && <i aria-hidden className="absolute right-[3px] top-[3px] size-1.5 rounded-full bg-amber-500" />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-1 border-t border-border-soft pt-2 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] bg-(--form-accent)" />Đã làm</span>
+        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border-2 border-(--form-accent)" />Đang xem</span>
+        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border border-slate-200 bg-slate-100" />Trống</span>
+      </div>
+    </>
+  );
+}
 
 export function FormRenderer(p: RendererProps) {
   const { config } = p;
@@ -214,17 +289,20 @@ export function FormRenderer(p: RendererProps) {
   const [pageErr, setPageErr] = useState<Record<string, string>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [jump, setJump] = useState<{ id: string } | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const handled = useRef<object | null>(null);
   const cur = Math.min(page, pages.length - 1);
   const last = cur === pages.length - 1;
   const ap = config.appearance ?? {};
   const accent = accentOf(config);
+  const quiz = p.quizMode ?? !!config.quiz?.enabled;
   const qs = useMemo(() => questionsIn(config.blocks).filter((q) => !q.hidden && visible.has(q.id)), [config.blocks, visible]);
   const nums = useMemo(() => new Map(qs.map((q, i) => [q.id, i + 1] as const)), [qs]);
   const groupIds = useMemo(() => config.blocks.filter((b) => b.type === "group"), [config.blocks]);
   const groups = useMemo(() => new Map(groupIds.map((g, i) => [g.id, i + 1] as const)), [groupIds]);
   const active = activeId ?? qs[0]?.id ?? null;
   const done = qs.filter((q) => !isEmptyAnswer(p.answers[q.id])).length;
+  const flagged = qs.filter((q) => p.flags?.has(q.id)).length;
   const pageOf = (id: string) => pages.findIndex((pg) => questionsIn(pg).some((q) => q.id === id));
 
   // A tap on the question map (or a missing answer) shows the page of that question, scrolls to it and puts the cursor in it.
@@ -243,7 +321,6 @@ export function FormRenderer(p: RendererProps) {
     if (pg >= 0) setPage(pg);
     jumpTo(id);
   };
-
   const missing = (list: Block[]) => {
     const e: Record<string, string> = {};
     for (const q of questionsIn(list)) if (q.required && !q.hidden && visible.has(q.id) && isEmptyAnswer(p.answers[q.id]) && q.input !== "checkbox") e[q.id] = "Câu này bắt buộc.";
@@ -267,41 +344,68 @@ export function FormRenderer(p: RendererProps) {
       if (first) jumpTo(first);
     }
   };
+  // Keyboard shortcut (fill): a letter picks that choice of the question being worked on, unless the person is typing.
+  const { answers: curAnswers, onChange: setAnswers } = p;
+  useEffect(() => {
+    if (!fill) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["radio", "checkbox"].includes((t as HTMLInputElement).type)))) return;
+      const i = LETTERS.indexOf(e.key.toUpperCase());
+      const q = qs.find((x) => x.id === (activeId ?? qs[0]?.id));
+      const o = i >= 0 && q ? (q.options ?? [])[i] : undefined;
+      if (!q || !o || !pages[cur]!.some((b) => b.id === q.id || (b.type === "group" && questionsIn((b.blocks as Block[]) ?? []).some((x) => x.id === q.id)))) return;
+      const key = o.id ?? o.label;
+      const now = curAnswers;
+      if (q.input === "single_select" && (q.options ?? []).length <= LETTERED_MAX) setAnswers({ ...now, [q.id]: key });
+      else if (q.input === "multi_select") {
+        const c = Array.isArray(now[q.id]) ? (now[q.id] as string[]) : [];
+        setAnswers({ ...now, [q.id]: c.includes(key) ? c.filter((x) => x !== key) : [...c, key] });
+      } else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [fill, qs, activeId, pages, cur, curAnswers, setAnswers]);
   const errors = { ...pageErr, ...(p.errors ?? {}) };
-  const ctx: Ctx = { ...p, errors, nums, quiz: !!config.quiz?.enabled, active, setActive: setActiveId, groups, groupTotal: groupIds.length };
+  const ctx: Ctx = { ...p, errors, nums, quiz, active: activeId, setActive: setActiveId, groups, groupTotal: groupIds.length };
 
-  const quiz = !!config.quiz?.enabled;
+  const submitText = p.submitLabel ?? "Gửi";
   const actions = (
-    <div className={cn("flex gap-2", !quiz && "lg:justify-end")}>
-      {cur > 0 && <Button variant="secondary" onClick={() => setPage(cur - 1)} data-testid="form-back">Quay lại</Button>}
+    <div className="flex items-center gap-2">
+      {cur > 0 && <Button variant="secondary" className="rounded-[10px]" onClick={() => setPage(cur - 1)} data-testid="form-back">Quay lại</Button>}
       {last ? (
-        <Button className={cn(quiz ? "flex-1" : "flex-1 lg:flex-none")} onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit">{p.submitLabel ?? "Gửi"}{fill && <ArrowRight size={16} aria-hidden />}</Button>
+        <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit">{submitText}{fill && <ArrowRight size={16} aria-hidden />}</Button>
       ) : (
-        <Button className={cn(quiz ? "flex-1" : "flex-1 lg:flex-none")} onClick={next} style={{ background: accent }} data-testid="form-next">Tiếp<ArrowRight size={16} aria-hidden /></Button>
+        <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={next} style={{ background: accent }} data-testid="form-next">Tiếp<ArrowRight size={16} aria-hidden /></Button>
       )}
     </div>
   );
 
+  // The cover card: a 72px strip in the accent color (or the cover image), title, description, who is filling.
   const hero = (
-    <div className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className="relative">
-        {ap.cover ? <img src={ap.cover} alt="" className="h-32 w-full object-cover" /> : <div className="h-[72px]" style={{ background: "linear-gradient(120deg, " + accent + ", color-mix(in srgb, " + accent + " 55%, #ffffff))" }} aria-hidden />}
-        {p.chip && <span className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/25 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/40">{p.chip}</span>}
-      </div>
-      <div className="flex flex-col gap-4 p-4 sm:p-6">
+    <section className={cn(CARD, "overflow-hidden")}>
+      {ap.cover ? <img src={ap.cover} alt="" className="h-[72px] w-full object-cover" /> : (
+        <div className="relative h-[72px] overflow-hidden" style={{ background: `linear-gradient(125deg, ${accent} 0%, color-mix(in srgb, ${accent} 80%, #6366f1) 48%, color-mix(in srgb, ${accent} 45%, #0ea5e9) 100%)` }} aria-hidden>
+          <div className="absolute inset-0 [background-image:linear-gradient(to_right,rgba(255,255,255,.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.12)_1px,transparent_1px)] [background-size:22px_22px]" />
+        </div>
+      )}
+      <div className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex items-start gap-3">
           {ap.logo && <img src={ap.logo} alt="" className="size-12 rounded object-contain" />}
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]" style={{ color: accent }}>{config.title || p.fallbackTitle || "Form chưa có tiêu đề"}</h1>
-            {config.description && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground [overflow-wrap:anywhere]">{config.description}</p>}
+            <h1 className="text-[21px] font-extrabold leading-snug tracking-tight [overflow-wrap:anywhere] sm:text-[23px]">{config.title || p.fallbackTitle || "Form chưa có tiêu đề"}</h1>
+            {config.description && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{config.description}</p>}
           </div>
         </div>
         {p.filler}
         {p.banner}
       </div>
-    </div>
+    </section>
   );
 
+  const count = <>Đã trả lời <b className="font-semibold tabular-nums text-foreground" data-testid="form-foot-count">{done}/{qs.length}</b> câu hỏi.</>;
   const body = (
     <div className="flex min-w-0 flex-col gap-4">
       {hero}
@@ -312,7 +416,19 @@ export function FormRenderer(p: RendererProps) {
         </div>
       )}
       <div className="flex flex-col gap-4">{pages[cur]!.map((b) => <Render key={b.id} b={b} p={ctx} visible={visible} />)}</div>
-      {!fill && <div className="flex justify-end">{actions}</div>}
+      {!fill ? <div className="flex justify-end">{actions}</div> : (
+        // the submit card: pinned to the bottom on a phone, the last card of the stream from lg
+        <aside className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/90 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur", "lg:static lg:rounded-[16px] lg:border lg:border-slate-200/90 lg:bg-card lg:p-5 lg:shadow-[0_4px_20px_-4px_rgba(30,27,58,0.05)] lg:backdrop-blur-none")} data-testid="form-aside">
+          <div className="flex items-center gap-3">
+            <div className="hidden min-w-0 flex-1 text-[12.5px] text-muted-foreground lg:block">
+              <p>{count}</p>
+              {!quiz && p.draftNote && <p className="mt-0.5 flex items-center gap-1 text-xs text-ok" data-testid="draft-note"><Check size={13} aria-hidden />{p.draftNote}</p>}
+            </div>
+            {quiz && <Button variant="secondary" className="lg:hidden" onClick={() => setMapOpen(true)} aria-label="Bản đồ câu hỏi" data-testid="map-open"><LayoutGrid size={16} aria-hidden />Bản đồ</Button>}
+            <div className="flex-1 lg:flex-none">{actions}</div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 
@@ -321,30 +437,28 @@ export function FormRenderer(p: RendererProps) {
       <div className={cn("mx-auto w-full", PREVIEW_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">{body}</div>
     );
   }
+  const map = <QuestionMap qs={qs} nums={nums} answers={p.answers} active={active} flags={p.flags} onGo={(id) => { setMapOpen(false); goTo(id); }} />;
   return (
-    <div className={cn("mx-auto grid w-full items-start gap-4 pb-28 lg:pb-0", quiz ? ["lg:grid-cols-[minmax(0,1fr)_240px]", FILL_WIDTHS[ap.width ?? "medium"]] : PLAIN_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">
+    <div className={cn("mx-auto grid w-full items-start gap-6 pb-28 lg:pb-8", quiz ? ["lg:grid-cols-[minmax(0,1fr)_240px]", FILL_WIDTHS[ap.width ?? "medium"]] : PLAIN_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">
       {body}
-      <aside className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/90 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur", quiz ? "lg:sticky lg:inset-x-auto lg:bottom-auto lg:top-20 lg:rounded-card lg:border lg:bg-card lg:p-4 lg:shadow-card lg:backdrop-blur-none" : "lg:static lg:flex lg:items-center lg:justify-end lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none")} data-testid="form-aside">
-        {!quiz && p.draftNote && <span className="hidden items-center gap-1 text-xs text-ok lg:inline-flex" data-testid="draft-note"><Check size={14} aria-hidden />{p.draftNote}</span>}
-        {quiz && <div className="mb-3 hidden flex-col gap-3 lg:flex">
-          {p.draftNote && <p className="flex items-center gap-1.5 rounded-control border border-ok-border bg-ok-bg px-2.5 py-1.5 text-xs text-ok" data-testid="draft-note"><Check size={14} aria-hidden />{p.draftNote}</p>}
-          <div className="flex items-baseline justify-between"><h2 className="text-sm font-semibold">Bản đồ câu hỏi</h2><span className="text-xs font-medium text-primary tabular-nums">{done}/{qs.length}</span></div>
-          <div className="grid grid-cols-4 gap-1.5" data-testid="question-map">
-            {qs.map((q) => {
-              const answered = !isEmptyAnswer(p.answers[q.id]);
-              return (
-                <button key={q.id} type="button" onClick={() => goTo(q.id)} aria-label={"Tới câu " + nums.get(q.id) + (answered ? " (đã làm)" : "")} aria-current={active === q.id ? "true" : undefined} className={cn("h-9 rounded-md border text-sm font-medium tabular-nums transition-colors", active === q.id ? "border-2 border-(--form-accent) bg-card text-foreground" : answered ? "border-transparent bg-(--form-accent) text-white" : "border-border bg-muted text-muted-foreground hover:border-primary-border")}>{nums.get(q.id)}</button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-(--form-accent)" />Đã làm</span>
-            <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full border-2 border-(--form-accent)" />Đang xem</span>
-            <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full border border-border bg-muted" />Trống</span>
-          </div>
-        </div>}
-        {actions}
-      </aside>
+      {quiz && (
+        <>
+          <aside className="hidden lg:sticky lg:top-[74px] lg:block" data-testid="quiz-side">
+            <div className={cn(CARD, "flex flex-col gap-3.5 p-4")}>
+              {p.draftNote && <p className="flex items-center gap-1 rounded-[9px] border border-emerald-200/70 bg-emerald-50/80 px-2.5 py-1.5 text-[11.5px] font-medium text-emerald-700" data-testid="draft-note"><Check size={13} aria-hidden />{p.draftNote}</p>}
+              <div>
+                <div className="mb-2 flex items-center justify-between"><h2 className="text-[12.5px] font-bold">Bản đồ câu hỏi</h2><span className="text-[11.5px] font-semibold tabular-nums" style={{ color: "var(--form-accent)" }} data-testid="quiz-done">{done}/{qs.length}</span></div>
+                {map}
+              </div>
+              <p className="text-[11.5px] text-muted-foreground">Cần xem lại: <b className="font-semibold tabular-nums text-foreground" data-testid="quiz-flagged">{flagged}</b></p>
+              <Button className="w-full rounded-[10px] font-semibold" onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit-side">{submitText}<ArrowRight size={16} aria-hidden /></Button>
+            </div>
+          </aside>
+          <Drawer title="Bản đồ câu hỏi" open={mapOpen} onClose={() => setMapOpen(false)}>
+            <div data-testid="map-drawer" style={{ ["--form-accent" as string]: accent }}>{map}</div>
+          </Drawer>
+        </>
+      )}
     </div>
   );
 }
