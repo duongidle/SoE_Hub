@@ -133,7 +133,7 @@ function SideNav({ items, collapsed, label, onLogout, settingsActive, onNavigate
     <nav aria-label={label} className="flex min-h-0 flex-1 flex-col px-2 pb-3">
       <div className="contain-scroll-y no-scrollbar flex flex-1 flex-col gap-1.5 overflow-y-auto">
         {items.map((n) => (
-          <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" }} title={collapsed ? n.label : undefined} className={cn(linkBase, linkActive, n.to === forceActive && "active", collapsed && "justify-center px-0")}>
+          <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} title={collapsed ? n.label : undefined} className={cn(linkBase, linkActive, n.to === forceActive && "active", collapsed && "justify-center px-0")}>
             <n.icon size={16} aria-hidden className="shrink-0" />
             <span className={text}>{n.label}</span>
           </Link>

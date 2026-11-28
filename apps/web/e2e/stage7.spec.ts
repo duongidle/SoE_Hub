@@ -224,7 +224,7 @@ test.describe("7B1", () => {
     await page.getByTestId("grade-submit").click();
     await page.getByTestId("grade-filter-pending").click();
     await expect(page.getByTestId("grade-row").filter({ hasText: `Bài thi ${p}` })).toHaveCount(0);
-    await page.getByRole("button", { name: "Tất cả" }).click();
+    await page.getByRole("radio", { name: "Tất cả" }).click();
     await expect(page.getByTestId("grade-row").filter({ hasText: `Bài thi ${p}` })).toContainText("Đạt");
 
     // what the person sees: the score and Đạt
