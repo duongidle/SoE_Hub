@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Bell, Bot, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BRAND_NAME } from "@/components/brand";
@@ -34,22 +34,22 @@ const NAV: NavItem[] = [
 ];
 
 /** Admin pages. Not in the sidebar: they are listed on the Cài đặt page (/cai-dat), by permission. */
-export const SETTINGS_LINKS: { to: string; label: string; hint: string; permission: string | null }[] = [
-  { to: "/tai-khoan", label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
-  { to: "/tai-khoan/thong-bao", label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
-  { to: "/gop-y", label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
-  { to: "/to-chuc", label: "Org chart", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
-  { to: "/quan-tri/quyen-bo-sung", label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant" },
-  { to: "/cap-du-lieu", label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage" },
-  { to: "/quan-tri/token", label: "Kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve" },
-  { to: "/quan-tri/feedback", label: "Feedback", hint: "Góp ý của người dùng", permission: "feedback:inbox:manage" },
-  { to: "/quan-tri/tai-khoan-he-thong", label: "Tài khoản hệ thống", hint: "Tài khoản dịch vụ và key API", permission: "auth:service_account:manage" },
-  { to: "/quan-tri/nhat-ky", label: "Nhật ký", hint: "Nhật ký thao tác của Admin", permission: "system:audit:read" },
-  { to: "/quan-tri/chuyen-giao", label: "Chuyển giao", hint: "Chuyển dữ liệu của một người sang người khác", permission: "data:transfer" },
-  { to: "/quan-tri/datahub-gioi-han", label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write" },
-  { to: "/quan-tri/cai-dat", label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write" },
-  { to: "/quan-tri/he-thong", label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write" },
-  { to: "/quan-tri/template-deal", label: "Template Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write" },
+export const SETTINGS_LINKS: { to: string; label: string; hint: string; permission: string | null; icon: LucideIcon }[] = [
+  { to: "/tai-khoan", icon: UserRound, label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
+  { to: "/tai-khoan/thong-bao", icon: Bell, label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
+  { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
+  { to: "/to-chuc", icon: Network, label: "Org chart", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
+  { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant" },
+  { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage" },
+  { to: "/quan-tri/token", icon: Plug, label: "Kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve" },
+  { to: "/quan-tri/feedback", icon: Inbox, label: "Feedback", hint: "Góp ý của người dùng", permission: "feedback:inbox:manage" },
+  { to: "/quan-tri/tai-khoan-he-thong", icon: Bot, label: "Tài khoản hệ thống", hint: "Tài khoản dịch vụ và key API", permission: "auth:service_account:manage" },
+  { to: "/quan-tri/nhat-ky", icon: ScrollText, label: "Nhật ký", hint: "Nhật ký thao tác của Admin", permission: "system:audit:read" },
+  { to: "/quan-tri/chuyen-giao", icon: ArrowRightLeft, label: "Chuyển giao", hint: "Chuyển dữ liệu của một người sang người khác", permission: "data:transfer" },
+  { to: "/quan-tri/datahub-gioi-han", icon: Gauge, label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write" },
+  { to: "/quan-tri/cai-dat", icon: Settings, label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write" },
+  { to: "/quan-tri/he-thong", icon: HeartPulse, label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write" },
+  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Template Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write" },
 ];
 
 /** Pages that need a permission when opened by URL (same permissions the API checks). */
@@ -249,6 +249,7 @@ export function Shell() {
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
   const wide = shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal");
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
+  const settingsPage = isSettingsPath(shown);
   const formEdit = /^\/form\/[^/]+$/.test(shown) && shown !== "/form/cham-bai" && shown !== "/form/bai-lam";
   const baseTrail = crumbs(shown);
   const reviewActive = shown === "/duyet" ? (reviewKind() === "skill" ? "/ai-hub" : "/knowledge") : null;
@@ -296,7 +297,7 @@ export function Shell() {
           </Dialog.Portal>
 
           <div className="flex min-w-0 flex-1 flex-col bg-workspace">
-            <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
+            <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
               <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border-soft bg-card/85 px-4 backdrop-blur-md lg:px-6">
                 <Dialog.Trigger asChild>
                   <Button variant="ghost" className="shrink-0 !px-2 lg:hidden" aria-label="Mở menu" aria-expanded={open}>
@@ -338,7 +339,7 @@ export function Shell() {
                   </Button>
                 </div>
               </header>
-              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-8"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
+              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-8"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
           </div>
         </Dialog.Root>

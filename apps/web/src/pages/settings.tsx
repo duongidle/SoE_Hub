@@ -29,36 +29,43 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
   ].filter((g) => g.links.length > 0);
   const atList = path === "/cai-dat";
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:gap-8">
-      <nav aria-label="Menu cài đặt" className={cn("shrink-0 md:block md:w-56", atList ? "block" : "hidden")}>
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:flex-row md:gap-0">
+      <nav aria-label="Menu cài đặt" className={cn("shrink-0 md:block md:w-[232px] md:overflow-y-auto md:border-r md:border-border-soft md:bg-card md:p-3.5", atList ? "block" : "hidden")}>
         <h1 className="mb-3 text-xl font-semibold tracking-tight md:sr-only">Cài đặt</h1>
-        <div className="flex flex-col gap-5 md:sticky md:top-4">
+        <div className="flex flex-col gap-5">
           {groups.map((g) => (
-            <div key={g.name} role="group" aria-label={g.name} className="flex flex-col gap-0.5">
-              <div className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.name}</div>
-              {g.links.map((l) => (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  aria-label={l.label}
-                  aria-current={l.to === current ? "page" : undefined}
-                  className={cn("flex min-h-10 items-center rounded-control px-3 text-sm transition-colors hover:bg-primary-soft", l.to === current ? "bg-primary-soft font-medium text-primary" : "text-foreground")}
-                >
-                  {l.label}
-                </Link>
-              ))}
+            <div key={g.name} role="group" aria-label={g.name} className="flex flex-col gap-1">
+              <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.name}</div>
+              {g.links.map((l) => {
+                const active = l.to === current;
+                return (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    aria-label={l.label}
+                    title={l.label}
+                    aria-current={active ? "page" : undefined}
+                    className={cn("flex min-h-10 items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] transition-colors hover:bg-[#F4F5FA] md:min-h-0", active ? "bg-primary-soft font-semibold text-primary" : "font-medium text-[#4B5068]")}
+                  >
+                    <l.icon size={16} aria-hidden className={cn("shrink-0", active ? "text-primary" : "text-faint")} />
+                    <span className="truncate">{l.label}</span>
+                  </Link>
+                );
+              })}
             </div>
           ))}
         </div>
       </nav>
-      {!atList && (
-        <div className="min-w-0 flex-1">
-          <Link to="/cai-dat" className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm text-primary md:hidden">
-            <ChevronLeft size={16} aria-hidden /> Cài đặt
-          </Link>
+      <div className={cn("min-w-0 flex-1 md:overflow-y-auto md:p-4 lg:p-6", atList && "hidden md:block")}>
+        <div className="mx-auto w-full max-w-[1040px]">
+          {!atList && (
+            <Link to="/cai-dat" className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm text-primary md:hidden">
+              <ChevronLeft size={16} aria-hidden /> Cài đặt
+            </Link>
+          )}
           {children}
         </div>
-      )}
+      </div>
     </div>
   );
 }

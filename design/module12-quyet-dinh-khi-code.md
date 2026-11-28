@@ -417,3 +417,8 @@ Nguồn: `design/giao_dien_mau/soe_hub_cai_dat_template.html`. Ảnh trước/sa
 - **Mockup có, ta không có và không thêm**: chip "Áp dụng ngay cho 5 người" ở top bar; nút lọc "Cơ bản/Công thức" (ta lọc theo lớp Cơ bản/Theo vai trò/Theo team); chữ "Đã chuyển bảng vào kho lưu trữ nháp".
 - **Lệch thang chữ mockup**: 19px→18px, 14.5px→15px, 16px→15px, 12.5px→13px.
 - Lỗi không phải của bước này: `stage2c3` test "cột Liên kết, Lookup, Rollup…" dừng ở bước bấm nút "Chi tiết dòng" (dòng 352), nút đó đã đổi trong `table-view.tsx` (12H-13/15); các spec còn lại pass.
+
+### 12H-19 trang Cài đặt hai cột theo mockup
+- Cột menu 232px cao hết vùng dưới top bar, nền thẻ (trắng), viền phải `border-soft`, padding 14px, nhóm cách 20px, cuộn riêng. Mục: icon lucide 16px (`SETTINGS_LINKS[].icon`; `faint`, đang chọn primary), chữ 13px/500 #4B5068, bo 9px, rê #F4F5FA; đang chọn nền primary-soft, 600. Tiêu đề nhóm 11px/600 uppercase tracking-wider. Tên dài cắt "…" kèm `title`.
+- Vùng phải cuộn riêng (`md:overflow-y-auto`, nền workspace), padding 16/24px, khung tối đa 1040px căn giữa. `<main>` của trang cài đặt full-bleed từ 768px (`settingsPage` ở `shell.tsx`); điện thoại giữ danh sách ở /cai-dat và link quay lại.
+- Sửa lỗi: `SettingsLayout` không render `children` ở /cai-dat nên `SettingsHubPage` (Navigate) không chạy; nay khung nội dung luôn render, ẩn ở điện thoại khi đang ở danh sách. Màn rộng /cai-dat vào thẳng "Tài khoản của tôi".
