@@ -74,7 +74,9 @@ Cập nhật: 28/11/2026
 
 ## Lỗi điện thoại để sau
 
-(Trống; lỗi chưa rõ nguyên nhân ở `design/chua-ro-nguyen-nhan.md`.)
+- e2e phone `stage2c1` "menu Datahub, danh sách…" hết giờ ("Target page… closed"); có từ trước 12H-19 (tái hiện ở cc5e61d), không do 12H-19…25. Chưa tìm nguyên nhân.
+
+(Còn lại trống; lỗi chưa rõ nguyên nhân ở `design/chua-ro-nguyen-nhan.md`.)
 
 ## Câu hỏi còn mở (chờ Dương)
 
