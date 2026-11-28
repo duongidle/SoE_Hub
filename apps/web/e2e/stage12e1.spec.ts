@@ -112,7 +112,7 @@ for (const [w, h] of [[1440, 900], [1280, 800]] as const) {
     await page.getByTestId("add-url").click();
     await expect(page.getByTestId("canvas-block").nth(2)).toContainText("Đường dẫn");
     // the four steps, and the tool buttons of the chosen block
-    for (const [tab, text] of [["Thiết lập", "Chế độ Bài kiểm tra"], ["Chia sẻ", "Ai điền được"], ["Phản hồi", "phản hồi"], ["Thiết kế", "Thuộc tính"]] as const) {
+    for (const [tab, text] of [["Thiết lập", "Nhận phản hồi"], ["Chia sẻ", "Ai điền được"], ["Phản hồi", "phản hồi"], ["Thiết kế", "Thuộc tính"]] as const) {
       await page.getByRole("tab", { name: tab }).click();
       await expect(page.getByText(text).first()).toBeVisible();
     }
