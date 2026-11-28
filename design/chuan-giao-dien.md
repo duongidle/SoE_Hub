@@ -56,6 +56,7 @@ Giới hạn khi dùng skill trong dự án này:
 - **Khoảng cách:** bội số 4px (4, 8, 12, 16, 24, 32, 48). Không dùng giá trị tuỳ tiện như `mt-[13px]`. Nhóm liên quan thì gần, phần khác nhau thì xa; khoảng trên tiêu đề lớn hơn khoảng dưới.
 - **Icon:** chỉ `lucide-react`, một độ dày nét, cỡ 16 hoặc 20px. Không dùng emoji hay ký tự Unicode thay icon. Icon trang trí cạnh chữ thì `aria-hidden`; nút chỉ có icon phải có `aria-label` và tooltip.
 - **Thành phần dùng chung** đặt ở `apps/web/src/components/ui` (kiểu shadcn). Không tự viết lại nút, ô nhập, hộp thoại, bảng ở từng trang. Cùng một hành động ("Lưu") phải trông giống nhau ở mọi nơi.
+- **Nút phân đoạn** (kiểu viên thuốc trong rãnh xám: chọn một giá trị, đổi chế độ xem, bước, lọc ít lựa chọn): chỉ dùng `Segmented` (`components/ui/segmented.tsx`), một kiểu giống thanh bước Dynamic Form (Dương chốt 29/11/2026). Không tự viết lại bằng `bg-muted p-*`. Tab gạch chân (`Tabs`, hàng tab bảng, tab panel phải) là kiểu khác, giữ; chip lọc nhiều lựa chọn (`ChipFilter`) cũng giữ.
 - **Không làm:** chữ gradient, hiệu ứng kính mờ để trang trí, viền màu dày bên trái thẻ, thẻ lồng thẻ, nhãn nhỏ phía trên tiêu đề, đánh số 01/02/03 cho mục, bóng đổ cứng không mờ.
 
 ## Trạng thái thành phần

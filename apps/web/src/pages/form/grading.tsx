@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ErrorText, Input, PageTitle, Select, Textarea } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, fmtTime } from "@/lib/api";
@@ -137,10 +138,10 @@ export function GradingPage() {
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className="flex flex-col overflow-hidden rounded-card border border-border bg-card shadow-card lg:max-h-[calc(100dvh-8rem)]">
             <div className="flex flex-col gap-2 border-b border-border-soft p-3">
-              <div className="inline-flex gap-1 rounded-control border border-border bg-muted/50 p-1" role="group" aria-label="Lọc">
-                <Button variant={status === "pending" ? "primary" : "ghost"} className="flex-1" onClick={() => setStatus("pending")} data-testid="grade-filter-pending">Chờ chấm{pendingN !== null && <span className="tabular-nums"> ({pendingN})</span>}</Button>
-                <Button variant={status === "all" ? "primary" : "ghost"} className="flex-1" onClick={() => setStatus("all")}>Tất cả</Button>
-              </div>
+              <Segmented role="radio" fill label="Lọc" value={status} onChange={setStatus} items={[
+                { value: "pending", label: pendingN !== null ? `Chờ chấm (${pendingN})` : "Chờ chấm", testid: "grade-filter-pending" },
+                { value: "all", label: "Tất cả" },
+              ]} />
               {forms.length > 1 && <Select value={formId} onChange={(e) => setFormId(e.target.value)} aria-label="Lọc theo form" data-testid="grade-form-filter"><option value="">Tất cả form</option>{forms.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>}
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto" data-testid="grade-list">

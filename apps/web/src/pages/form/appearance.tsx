@@ -2,6 +2,7 @@
 // It edits `cfg.appearance` of the draft (same autosave as a question's properties), so the sheet in the middle follows at once.
 import { useState } from "react";
 import { Input, Textarea } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { ACCENTS, type Appearance, type FormConfig } from "./model";
 import { Toggle } from "./props";
@@ -55,12 +56,8 @@ export function AppearancePanel({ cfg, change }: { cfg: FormConfig; change: (c: 
         </div>
         <div>
           <Label>Độ rộng</Label>
-          <div role="radiogroup" aria-label="Độ rộng" className="inline-flex w-full rounded-lg bg-muted p-0.5" data-testid="appearance-width">
-            {WIDTH_OPTIONS.map(([v, l]) => (
-              <button key={v} type="button" role="radio" aria-checked={width === v} onClick={() => setAp({ width: v })} data-testid={`width-${v}`}
-                className={cn("min-h-8 flex-1 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors", width === v ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>
-            ))}
-          </div>
+          <Segmented label="Độ rộng" fill testid="appearance-width" value={width} onChange={(v) => setAp({ width: v })}
+            items={WIDTH_OPTIONS.map(([v, l]) => ({ value: v, label: l, testid: `width-${v}` }))} />
         </div>
       </Group>
       <Group title="Sau khi gửi">

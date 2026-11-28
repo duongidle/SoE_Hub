@@ -6,6 +6,7 @@ import { ArrowUpRight, Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Tabs, Textarea } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -52,7 +53,6 @@ const optionName = (col: Column | undefined, v: unknown): string => {
 type Tone = "ok" | "info" | "warn" | "bad" | "ai" | "muted";
 const STATUS_TONE: Record<string, Tone> = { "Đã về": "ok", "Về thiếu": "warn", "Quá hạn": "bad", "Sắp đến hạn": "warn", "Chưa đến hạn": "info", "Tạm tính": "warn", "Đã chốt": "ok", "Điều chỉnh": "ai" };
 const toneOf = (s: string): Tone => STATUS_TONE[s] ?? "muted";
-const SEG = (on: boolean) => cn("min-h-8 rounded-md px-3 text-sm", on ? "bg-card font-medium text-primary shadow-card" : "text-muted-foreground hover:text-foreground");
 const TH_NUM = "text-right";
 const TD_NUM = "text-right tabular-nums";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -193,13 +193,7 @@ function InstalmentsTab({ manager, dealId = "" }: { manager: boolean; dealId?: s
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {!dealId && (
-          <div role="group" aria-label="Chế độ xem" className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5">
-            {DOT_VIEWS.map((v) => (
-              <button key={v.value} type="button" aria-pressed={view === v.value} data-testid={`dot-view-${v.value}`} onClick={() => setView(v.value)} className={SEG(view === v.value)}>
-                {v.label}
-              </button>
-            ))}
-          </div>
+          <Segmented role="pressed" label="Chế độ xem" value={view} onChange={setView} items={DOT_VIEWS.map((v) => ({ value: v.value, label: v.label, testid: `dot-view-${v.value}` }))} />
         )}
         {!dealId && view === "month" && (
           <Select aria-label="Kỳ của các đợt đã về" data-testid="dot-period" className="!w-auto" value={period} onChange={(e) => setPeriod(e.target.value as DotPeriod)}>
@@ -578,11 +572,10 @@ function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: str
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Phạm vi" className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5">
-          {[{ v: true, l: "Com của tôi" }, { v: false, l: "Tất cả trong phạm vi" }].map((o) => (
-            <button key={String(o.v)} type="button" aria-pressed={mine === o.v} data-testid={o.v ? "ledger-mine" : "ledger-all"} onClick={() => setMine(o.v)} className={SEG(mine === o.v)}>{o.l}</button>
-          ))}
-        </div>
+        <Segmented role="pressed" label="Phạm vi" value={mine ? "mine" : "all"} onChange={(v) => setMine(v === "mine")} items={[
+          { value: "mine", label: "Com của tôi", testid: "ledger-mine" },
+          { value: "all", label: "Tất cả trong phạm vi", testid: "ledger-all" },
+        ]} />
         <Select aria-label="Kỳ" value={period} onChange={(e) => setPeriod(e.target.value)} className="!w-auto">
           <option value="">Mọi kỳ</option>
           {periods.map((p) => <option key={p} value={p}>Tháng {p.slice(5)}/{p.slice(0, 4)}</option>)}

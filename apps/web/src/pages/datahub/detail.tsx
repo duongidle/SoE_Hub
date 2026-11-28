@@ -8,6 +8,7 @@ import { usePageChrome } from "@/lib/page-chrome";
 import { formatCount, SHARE_PERMISSION_LABELS } from "@soe/shared";
 import { Popover } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
+import { Segmented } from "@/components/ui/segmented";
 import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, PageTitle } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,12 +66,10 @@ function DatahubBody({ dh, tableId, current, dashboard }: { dh: DatahubBrief; ta
       {/* The name is the last breadcrumb; "Nhập dữ liệu" and "Chia sẻ" sit in the top bar, both secondary: the one main button of the screen is "Thêm dòng". */}
       {dh.access === "owner" && (
         <ModeSwitch>
-          <Link to="/datahub/$datahubId" params={{ datahubId: dh.id }} aria-current={dashboard ? undefined : "page"} className={segCls(!dashboard)}>
-            <Table2 size={14} aria-hidden /> Dữ liệu
-          </Link>
-          <Link to="/datahub/$datahubId/dashboard" params={{ datahubId: dh.id }} aria-current={dashboard ? "page" : undefined} data-testid="dashboard-tab" className={segCls(!!dashboard)}>
-            <BarChart3 size={14} aria-hidden /> Dashboard
-          </Link>
+          <Segmented role="nav" size="sm" label="Chế độ xem" value={dashboard ? "dashboard" : "data"} items={[
+            { value: "data", label: "Dữ liệu", icon: Table2, link: { to: "/datahub/$datahubId", params: { datahubId: dh.id } } },
+            { value: "dashboard", label: "Dashboard", icon: BarChart3, testid: "dashboard-tab", link: { to: "/datahub/$datahubId/dashboard", params: { datahubId: dh.id } } },
+          ]} />
         </ModeSwitch>
       )}
       <PageTitle
@@ -158,7 +157,6 @@ export function ScrollStrip({ children, activeKey }: { children: React.ReactNode
   );
 }
 
-export const segCls = (on: boolean) => cn("inline-flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-[13px] sm:min-h-6", on ? "bg-primary-soft font-medium text-primary" : "font-medium text-muted-foreground hover:text-foreground");
 /** One tab of the strip, underline style (Airtable/Lark): muted 13px/500; the open one is ink 600 with a 2px primary line under it. */
 export const tabCls = (on: boolean) => cn("relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-[13px] sm:min-h-9", on ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary" : "font-medium text-muted-foreground hover:text-foreground");
 /** The strip line: a 1px line under it that the underline of the open tab sits on. */
@@ -173,8 +171,7 @@ export function ModeSwitch({ children }: { children: React.ReactNode }) {
     add(1);
     return () => add(-1);
   }, [add]);
-  const box = <div role="group" aria-label="Chế độ xem" className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">{children}</div>;
-  return chrome?.actionsEl ? createPortal(box, chrome.actionsEl) : box;
+  return chrome?.actionsEl ? createPortal(children, chrome.actionsEl) : <>{children}</>;
 }
 
 /** The strip above a table: the "Dữ liệu | Dashboard" switch pinned on the left (the mode is in the address); in Dữ liệu then "+" and the tables as tabs that scroll sideways. */

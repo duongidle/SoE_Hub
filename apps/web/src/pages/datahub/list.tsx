@@ -6,6 +6,7 @@ import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plu
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
@@ -158,28 +159,12 @@ export function DatahubListPage() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <div role="tablist" aria-label="Lọc datahub" className="flex items-center gap-1 rounded-[11px] border border-border bg-card p-1 shadow-2xs">
-              {(
-                [
-                  ["all", `Tất cả${q.data ? ` (${all.length})` : ""}`],
-                  ["mine", `Của tôi${q.data ? ` (${mine.length})` : ""}`],
-                  ["shared", `Được chia sẻ${q.data ? ` (${shared.length})` : ""}`],
-                  ["pinned", "Đã ghim"],
-                ] as const
-              ).map(([v, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === v}
-                  onClick={() => setTab(v)}
-                  className={cn("inline-flex min-h-8 items-center gap-1 rounded-lg px-3 text-[13px] font-medium transition-colors", tab === v ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:text-foreground")}
-                >
-                  {v === "pinned" && <Star size={14} aria-hidden className="fill-warn text-warn" />}
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented role="tab" label="Lọc datahub" value={tab} onChange={setTab} items={[
+              { value: "all", label: `Tất cả${q.data ? ` (${all.length})` : ""}` },
+              { value: "mine", label: `Của tôi${q.data ? ` (${mine.length})` : ""}` },
+              { value: "shared", label: `Được chia sẻ${q.data ? ` (${shared.length})` : ""}` },
+              { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
+            ]} />
             {limits.data && (
               <div className="hidden items-center gap-3 rounded-[11px] border border-border bg-card px-3 py-2 text-xs shadow-2xs sm:flex" title={full ? "Xoá bớt hoặc nhờ Admin tăng giới hạn để tạo thêm." : undefined}>
                 <span className="font-semibold">{limits.data.used.datahubs} / {limits.data.limits.datahubs} datahub</span>
@@ -201,20 +186,10 @@ export function DatahubListPage() {
                 className="h-9 w-full rounded-[11px] border border-border bg-card pl-9 pr-3 text-[13px] shadow-2xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
               />
             </label>
-            <div className="flex items-center rounded-[11px] border border-border bg-card p-1 shadow-2xs">
-              {(
-                [
-                  ["grid", "Dạng thẻ", LayoutGrid],
-                  ["list", "Dạng danh sách", List],
-                ] as const
-              ).map(([v, label, Icon]) => (
-                <Tip key={v} label={label}>
-                  <button type="button" aria-label={label} aria-pressed={view === v} onClick={() => setView(v)} className={cn("inline-flex size-8 items-center justify-center rounded-lg transition-colors", view === v ? "bg-primary-soft text-primary" : "text-muted-foreground hover:text-foreground")}>
-                    <Icon size={16} aria-hidden />
-                  </button>
-                </Tip>
-              ))}
-            </div>
+            <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
+              { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
+              { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+            ]} />
           </div>
         </div>
 

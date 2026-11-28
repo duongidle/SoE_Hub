@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRightLeft, Bell, Bot, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BRAND_NAME } from "@/components/brand";
@@ -38,6 +38,7 @@ export const SETTINGS_LINKS: { to: string; label: string; hint: string; permissi
   { to: "/tai-khoan", icon: UserRound, label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
   { to: "/tai-khoan/thong-bao", icon: Bell, label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
   { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
+  { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null },
   { to: "/to-chuc", icon: Network, label: "Org chart", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
   { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant" },
   { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage" },

@@ -4,6 +4,7 @@ import { ArchiveRestore, Archive, ChevronDown, Info, Lock, Pencil, Plus, Search,
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -280,11 +281,7 @@ function TemplatePanel({ id, focusColumn, leaderName }: { id: string; focusColum
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-[15px] font-semibold">Cột của bảng</h3>
-            <div role="group" aria-label="Lọc cột theo lớp" className="inline-flex flex-wrap items-center gap-1 rounded-[9px] bg-muted p-0.5">
-              {([["all", "Tất cả", d.columns.length], ["basic", LAYER_LABEL.basic, count("basic")], ["role", LAYER_LABEL.role, count("role")], ["team", LAYER_LABEL.team, count("team")]] as const).map(([k, label, n]) => (
-                <button key={k} type="button" aria-pressed={layerTab === k} onClick={() => setLayerTab(k)} className={cn("min-h-7 rounded-[7px] px-2.5 text-[11px] transition-colors duration-[130ms]", layerTab === k ? "bg-card font-semibold text-primary shadow-2xs" : "font-medium text-muted-foreground hover:text-foreground")}>{label} ({n})</button>
-              ))}
-            </div>
+            <Segmented role="pressed" size="sm" label="Lọc cột theo lớp" value={layerTab} onChange={setLayerTab} items={([["all", "Tất cả", d.columns.length], ["basic", LAYER_LABEL.basic, count("basic")], ["role", LAYER_LABEL.role, count("role")], ["team", LAYER_LABEL.team, count("team")]] as const).map(([k, label, n]) => ({ value: k, label: `${label} (${n})` }))} />
           </div>
           <div className="flex items-center gap-2">
             <label className="relative block w-44 sm:w-52">

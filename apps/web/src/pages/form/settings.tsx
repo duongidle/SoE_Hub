@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Copy, Globe, HelpCircle, Lock, MoreHorizontal, RefreshCw, Users } from "lucide-react";
 import { useState } from "react";
 import { Button, ConfirmDialog, ErrorText, Input, Select, Textarea } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { PeopleField } from "@/components/ui/people-field";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -126,12 +127,8 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush }: {
       <Card title="Chung">
         <Row label="Tên form" wide><Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== form.name && upd.mutate({ name: name.trim() })} data-testid="settings-name" aria-label="Tên form" /></Row>
         <Row label="Trạng thái" hint={unpubHint}>
-          <div role="radiogroup" aria-label="Trạng thái" className="inline-flex w-fit rounded-lg bg-muted p-0.5" data-testid="status">
-            {STATUS.map(([v, l]) => (
-              <button key={v} type="button" role="radio" aria-checked={form.status === v} disabled={unpublished || status.isPending} onClick={() => form.status !== v && status.mutate(v)} data-testid={`status-${v}`}
-                className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50", form.status === v ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>
-            ))}
-          </div>
+          <Segmented label="Trạng thái" testid="status" className="w-fit" value={form.status} onChange={(v) => form.status !== v && status.mutate(v)}
+            items={STATUS.map(([v, l]) => ({ value: v, label: l, disabled: unpublished || status.isPending, testid: `status-${v}` }))} />
         </Row>
         <ErrorText error={upd.error ?? status.error} />
       </Card>

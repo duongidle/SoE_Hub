@@ -13,7 +13,8 @@ import { createTable, deleteTable, updateTable } from "@/lib/datahub/api";
 import { dealKeys, getDealHome, getPrefs, setPrefs, type DealTable } from "@/lib/datahub/deal-api";
 import { can, useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { ModeSwitch, ScrollStrip, segCls, STRIP_CLS, tabCls, TableNameDialog } from "../datahub/detail";
+import { Segmented } from "@/components/ui/segmented";
+import { ModeSwitch, ScrollStrip, STRIP_CLS, tabCls, TableNameDialog } from "../datahub/detail";
 import { TableView } from "../datahub/table-view";
 import { SharedPeriodContext, SharedPeriodControlContext, TableMenuExtraContext, useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { PeriodButton, type PeriodScope } from "./period-bar";
@@ -60,12 +61,10 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {home.tables.some((t) => t.role_set === "deals") && (
         <ModeSwitch>
-          <Link to="/quan-ly-deal" aria-current={dashboard ? undefined : "page"} className={segCls(!dashboard)}>
-            <Table2 size={14} aria-hidden /> Dữ liệu
-          </Link>
-          <Link to="/quan-ly-deal/dashboard" aria-current={dashboard ? "page" : undefined} data-testid="deal-dashboard-tab" className={segCls(dashboard)}>
-            <BarChart3 size={14} aria-hidden /> Dashboard
-          </Link>
+          <Segmented role="nav" size="sm" label="Chế độ xem" value={dashboard ? "dashboard" : "data"} items={[
+            { value: "data", label: "Dữ liệu", icon: Table2, link: { to: "/quan-ly-deal" } },
+            { value: "dashboard", label: "Dashboard", icon: BarChart3, testid: "deal-dashboard-tab", link: { to: "/quan-ly-deal/dashboard" } },
+          ]} />
         </ModeSwitch>
       )}
       <PageTitle

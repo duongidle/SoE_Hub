@@ -81,20 +81,6 @@ export const CP_TONE: Record<string, Tone> = { not_yet: "neutral", running: "inf
 export const KIND_TONE: Record<string, Tone> = { on_job: "ok", self_study: "neutral", session: "info", session_cs: "info", session_sale: "info", review_1_1: "ai", test: "warn", mockup: "ai", off: "neutral", other: "neutral" };
 export const isPassed = (s: string) => s === "passed" || s === "passed_late";
 
-/** Segmented control (role tab, so a screen reader and a test read it as tabs). */
-export function Segmented<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; label?: string }) {
-  return (
-    <div role="tablist" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-md bg-muted p-[3px]">
-      {items.map((i) => (
-        <button key={i.value} type="button" role="tab" aria-selected={value === i.value} onClick={() => onChange(i.value)}
-          className={cn("min-h-10 whitespace-nowrap rounded-[8px] px-3.5 text-sm font-medium transition-colors sm:min-h-8", value === i.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-          {i.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** True for a moment after a checkpoint turns to passed (a small reaction; the global reduced-motion rule shortens it). */
 export function useJustPassed(status: string): boolean {
   const prev = useRef(status);

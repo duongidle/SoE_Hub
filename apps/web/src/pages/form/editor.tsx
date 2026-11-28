@@ -5,6 +5,7 @@ import { useParams } from "@tanstack/react-router";
 import { Check, CircleAlert, Eye, Loader2, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Segmented } from "@/components/ui/segmented";
 import { Button, ConfirmDialog, ErrorText, PageTitle } from "@/components/ui/form";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -150,7 +151,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   );
 
   const showUnpub = published && hasUnpub;
-  const prevBtn = "inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 text-xs font-medium sm:min-h-7";
   const bar = (
     <div className="grid min-h-[46px] shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-1.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:px-5" data-testid="publish-bar">
       <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
@@ -159,23 +159,16 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
         </span>
         {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       </div>
-      <div role="tablist" aria-label="Các bước" className="order-last flex w-full items-center overflow-x-auto rounded-[11px] border border-border bg-muted p-1 lg:order-none lg:w-auto lg:justify-self-center">
-        {STEPS.map((s, n) => {
-          const on = step === s.value;
-          return (
-            <button key={s.value} type="button" role="tab" aria-selected={on} onClick={() => { setStep(s.value); if (s.value === "design") setView("edit"); }} data-testid={`step-${s.value}`}
-              className={cn("inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1 text-[13px] sm:min-h-7", on ? "border-border-soft bg-card font-semibold text-primary shadow-[0_1px_2px_rgba(30,27,58,0.07)]" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>
-              <span className="hidden min-[1400px]:inline-flex"><s.icon size={14} aria-hidden /></span>{n + 1}. {s.label}{s.value === "responses" && <span className="rounded-full bg-primary-soft px-1.5 text-[11px] font-medium text-primary">{d.response_count}</span>}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented role="tab" label="Các bước" value={step} onChange={(v) => { setStep(v); if (v === "design") setView("edit"); }} className="order-last w-full lg:order-none lg:w-auto lg:justify-self-center"
+        items={STEPS.map((s, n) => ({ value: s.value, label: `${n + 1}. ${s.label}`, icon: s.icon, iconClassName: "hidden min-[1400px]:inline-flex", count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
       <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-self-end">
         {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
-        <div className="inline-flex items-center rounded-[9px] border border-border bg-card p-0.5" role="group" aria-label="Xem trước">
-          <button type="button" className={cn(prevBtn, step === "design" && view === "desktop" ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")} aria-pressed={step === "design" && view === "desktop"} title="Xem trước giao diện máy tính" onClick={() => { setStep("design"); setView(view === "desktop" ? "edit" : "desktop"); }} data-testid="preview-toggle"><Monitor size={14} aria-hidden /><span className="lg:max-xl:sr-only">Xem trước</span></button>
-          <button type="button" className={cn(prevBtn, "px-2", step === "design" && view === "phone" ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")} aria-pressed={step === "design" && view === "phone"} aria-label="Xem trước trên điện thoại" title="Xem trước giao diện điện thoại" onClick={() => { setStep("design"); setView(view === "phone" ? "edit" : "phone"); }} data-testid="view-phone"><Smartphone size={14} aria-hidden /></button>
-        </div>
+        <Segmented role="pressed" size="sm" label="Xem trước" value={step === "design" && view !== "edit" ? view : null}
+          onChange={(v) => { setStep("design"); setView(view === v ? "edit" : v); }}
+          items={[
+            { value: "desktop", label: "Xem trước", icon: Monitor, labelClassName: "lg:max-xl:sr-only", title: "Xem trước giao diện máy tính", testid: "preview-toggle" },
+            { value: "phone", icon: Smartphone, ariaLabel: "Xem trước trên điện thoại", title: "Xem trước giao diện điện thoại", testid: "view-phone" },
+          ]} />
         <Button onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} data-testid="publish"><Check size={14} aria-hidden />Xuất bản</Button>
       </div>
     </div>

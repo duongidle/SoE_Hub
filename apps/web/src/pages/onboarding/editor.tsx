@@ -10,7 +10,8 @@ import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
 import { listForms, type FormBrief } from "../form/model";
-import { GROUP_LABEL, KIND_LABEL, KIND_TONE, Pill, Segmented, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
+import { Segmented } from "@/components/ui/segmented";
+import { GROUP_LABEL, KIND_LABEL, KIND_TONE, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
 
 const REPEAT_LABEL: Record<string, string> = { once: "Một lần", daily_workdays: "Mỗi ngày làm việc (T2-T7)", weekly: "Mỗi tuần" };
 const AGG_LABEL: Record<string, string> = { count: "Đếm dòng", sum: "Tổng", avg: "Trung bình", max: "Cao nhất", min: "Thấp nhất" };
@@ -206,7 +207,7 @@ function Editor({ p }: { p: PlanFull }) {
       <fieldset disabled={readOnly} className="mt-3 flex flex-col gap-6">
         <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-end gap-3 rounded-card border border-border bg-card/95 px-3 py-2 shadow-card backdrop-blur" data-testid="ed-toolbar">
           <div className="min-w-48 flex-1 sm:max-w-sm"><Field label="Tên lộ trình" required error={issueAt(e, "name")}><Input value={name} onChange={(ev) => setName(ev.target.value)} data-testid="ed-name" /></Field></div>
-          <Segmented label="Phần của lộ trình" value={section} onChange={(v) => setUrl({ muc: v })} items={[{ value: "cau-truc", label: "Cấu trúc" }, { value: "checkpoint", label: `Checkpoint (${cps.length})` }]} />
+          <Segmented role="tab" label="Phần của lộ trình" value={section} onChange={(v) => setUrl({ muc: v })} items={[{ value: "cau-truc", label: "Cấu trúc" }, { value: "checkpoint", label: `Checkpoint (${cps.length})` }]} />
           <span className="num ml-auto pb-2 text-xs text-muted-foreground">{weeks.length} tuần · {stages.reduce((a, s) => a + s.weeks.reduce((b, w) => b + w.items.length, 0), 0)} việc</span>
         </div>
 

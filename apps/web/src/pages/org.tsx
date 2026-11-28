@@ -9,7 +9,7 @@ import { disambiguate } from "@/lib/people";
 import { ChevronDown, ChevronRight, Maximize2, Minus, Plus, UserPlus } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Select, Table } from "@/components/ui/form";
-import { Segmented } from "./onboarding/common";
+import { Segmented } from "@/components/ui/segmented";
 import { Avatar } from "@/components/ui/person";
 import { api, apiList, fmtTime, qs } from "@/lib/api";
 import { can, useMe, type UserView } from "@/lib/session";
@@ -50,7 +50,7 @@ export function OrgPage() {
     <div className="mx-auto max-w-[1280px]">
       <PageTitle actions={writable && <Button onClick={() => setEditing("new")}><UserPlus size={14} aria-hidden />Thêm người</Button>}>Org chart</PageTitle>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Segmented value={tab} onChange={setTab} label="Cách xem" items={[{ value: "table", label: "Bảng" }, { value: "tree", label: "Dạng cây" }]} />
+        <Segmented role="tab" value={tab} onChange={setTab} label="Cách xem" items={[{ value: "table", label: "Bảng" }, { value: "tree", label: "Dạng cây" }]} />
       </div>
       {tab === "table" ? (
         <>

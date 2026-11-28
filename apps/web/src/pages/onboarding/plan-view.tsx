@@ -10,7 +10,8 @@ import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { CP_TONE, Chip, OPS, PLAN_STATUS, Pill, Segmented, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp } from "./common";
+import { Segmented } from "@/components/ui/segmented";
+import { CP_TONE, Chip, OPS, PLAN_STATUS, Pill, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp } from "./common";
 import { JourneyTab } from "./journey";
 import { ProgressBar, TaskRow, condLabel, cpLinks } from "./parts";
 
@@ -224,7 +225,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
         )}
       </div>
       {p.status === "stopped" && p.stop_reason && <p className="text-sm text-muted-foreground">Lý do dừng: {p.stop_reason}</p>}
-      <div><Segmented label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} /></div>
+      <div><Segmented role="tab" label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} /></div>
       {prog.error && <ErrorText error={prog.error} />}
       {tab === "journey" && <JourneyTab plan={p} prog={prog.data} manage={manage} canTick={canTick} canBreak={manage && p.can_edit && active} breakBusy={brk.isPending} onBreak={(no, isBreak) => brk.mutate({ week_no: no, is_break: isBreak })} onTick={onTick} goToday={() => setUrl({ muc: "today" })} who={me?.user.full_name ?? ""} />}
       {tab === "today" && <TodayTab plan={p} canTick={canTick} onTick={onTick} goJourney={() => setUrl({ muc: "journey" })} />}
