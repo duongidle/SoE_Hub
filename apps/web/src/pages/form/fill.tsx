@@ -5,7 +5,7 @@ import { useParams } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/form";
+import { Button, buttonClass } from "@/components/ui/form";
 import { ApiError, api } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { accentOf, Elapsed, fmtElapsed, FormRenderer, formProgress } from "./renderer";
@@ -194,6 +194,16 @@ function Notice({ title, text, children, icon }: { title: string; text?: string 
   );
 }
 
+/** A closed form: someone who took it (signed in) gets a way to their attempts, where the score and the right answers show when the owner allows it. */
+function ClosedNotice({ code, title, text, signedIn }: { code: string; title: string; text?: string | null; signedIn: boolean }) {
+  const mine = useQuery({ queryKey: ["quiz-mine-closed", code], queryFn: () => api<{ attempts_used: number }>("GET", `/fill/${code}/mine`), enabled: signedIn, retry: false, refetchOnWindowFocus: false });
+  return (
+    <Notice title={title} text={text && text.replace(/\.$/, "") !== title ? text : null}>
+      {(mine.data?.attempts_used ?? 0) > 0 && <a className={buttonClass()} href={`/form/bai-lam?code=${code}`} data-testid="closed-my-quiz">Xem bài làm và đáp án</a>}
+    </Notice>
+  );
+}
+
 export function FillPage() {
   const { code } = useParams({ strict: false }) as { code: string };
   const meQ = useMe();
@@ -255,8 +265,11 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     setBanner(null);
   }, [internal, key]);
 
-  if (view.state !== "open" || !cfg) return <Notice title={view.state === "closed" ? "Form đã đóng" : view.state === "paused" ? "Form đang tạm dừng" : "Form chưa mở"} text={closed ?? view.message ?? "Form này hiện không nhận phản hồi."} />;
-  if (closed) return <Notice title="Form đã đóng" text={closed} />;
+  if (view.state !== "open" || !cfg) {
+    const text = closed ?? view.message ?? "Form này hiện không nhận phản hồi.";
+    return view.state === "closed" ? <ClosedNotice code={view.code} title="Form đã đóng" text={text} signedIn={!!meQ.data} /> : <Notice title={view.state === "paused" ? "Form đang tạm dừng" : "Form chưa mở"} text={text} />;
+  }
+  if (closed) return <ClosedNotice code={view.code} title="Form đã đóng" text={closed} signedIn={!!meQ.data} />;
   if (internal && view.already_submitted) {
     return (
       <Notice title={view.quiz ? "Bạn đã làm hết số lần cho phép" : "Bạn đã gửi form này rồi"} text={view.name}>

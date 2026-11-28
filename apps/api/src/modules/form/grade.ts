@@ -123,7 +123,31 @@ const quizOfScore = async (db: Executor, sc: ScoreRow): Promise<{ cfg: FormConfi
 const CriteriaIn = z.record(z.string().max(60), z.number().min(0).max(100));
 const ItemIn = z.object({ question_id: z.string().max(60), points: z.number().min(0).max(1000).optional(), criteria: CriteriaIn.optional(), comment: z.string().max(2000).optional() });
 const GradeItemOut = z.object({ question_id: z.string(), label: z.string(), input: z.string(), manual: z.boolean(), graded: z.boolean(), max: z.number(), points: z.number(), answer: z.unknown(), expected: z.unknown(), correct: z.boolean().nullable(), comment: z.string().nullable(), criteria: z.record(z.string(), z.number()).nullable(), rubric: z.array(z.unknown()).nullable() });
-const ListItemOut = z.object({ response_id: Id, form_id: Id, form_name: z.string(), user_id: Id.nullable(), user_name: z.string().nullable(), attempt: z.number().int(), result: z.string().nullable(), score: z.number(), max: z.number(), submitted_at: z.string(), graded_at: z.string().nullable() });
+const LinkOut = { owner: z.boolean(), table_id: Id.nullable(), datahub_id: Id.nullable() };
+const ListItemOut = z.object({ ...LinkOut, response_id: Id, form_id: Id, form_name: z.string(), user_id: Id.nullable(), user_name: z.string().nullable(), attempt: z.number().int(), result: z.string().nullable(), score: z.number(), max: z.number(), submitted_at: z.string(), graded_at: z.string().nullable() });
+
+/** Shortcuts for the grading page: only the owner gets the editor and the response table (the same table the form list links to); another grader gets none. */
+async function linkOf(db: Executor, f: FormRow, me: string): Promise<{ owner: boolean; table_id: string | null; datahub_id: string | null }> {
+  if (f.ownerId !== me || !f.tableId) return { owner: f.ownerId === me, table_id: null, datahub_id: null };
+  const r = await db.execute(sql`SELECT t.datahub_id FROM dh_tables t JOIN dh_datahubs d ON d.id = t.datahub_id WHERE /*scope:system*/ t.id = ${f.tableId}::uuid AND t.deleted_at IS NULL AND d.deleted_at IS NULL`);
+  const row = r.rows[0] as { datahub_id: string } | undefined;
+  return { owner: true, table_id: row ? f.tableId : null, datahub_id: row?.datahub_id ?? null };
+}
+
+/** What the person answered, by question id, read from their own row (the owner's table access, as the grader view does). */
+async function ownAnswers(ctx: Ctx, f: FormRow, responseId: string): Promise<Record<string, unknown>> {
+  const sc = await loadScore(ctx.db, responseId);
+  if (!sc.row_id || !f.tableId) return {};
+  try {
+    const { acc, schema } = await ownerAccess(ctx, f);
+    const data = (await getRow(ctx.db, acc, schema, sc.row_id, { labels: true })).data;
+    const cfg = await versionConfig(ctx.db, f.id, sc.form_version);
+    return Object.fromEntries(questionsOf(cfg!).filter((q) => q.column_id).map((q) => [q.id, data[q.column_id!] ?? null]));
+  } catch (e) {
+    if (e instanceof AppError && (e.code === "not_found" || e.code === "conflict")) return {};
+    throw e;
+  }
+}
 
 export const gradeOperations = [
   defineQuery({
@@ -144,14 +168,16 @@ export const gradeOperations = [
           ${i.form_id ? sql`AND s.form_id = ${i.form_id}::uuid` : sql``} ${i.status === "pending" ? sql`AND s.result = 'pending'` : sql``}
         ORDER BY s.created_at, s.response_id LIMIT ${i.limit}`);
       const quizzes = new Map<string, Quiz | undefined>();
+      const links = new Map<string, Awaited<ReturnType<typeof linkOf>>>();
       const items = [];
       for (const s of r.rows as Raw[]) {
         const key = `${s.form_id}:${s.form_version}`;
         if (!quizzes.has(key)) quizzes.set(key, (await versionConfig(ctx.db, s.form_id as string, s.form_version as number))?.quiz);
+        if (!links.has(s.form_id as string)) links.set(s.form_id as string, await linkOf(ctx.db, await formOf(ctx.db, s.form_id as string), me));
         const quiz = quizzes.get(key);
         const sum = quiz ? summarize(quiz, { score: s.score as number, max: s.max_score as number, pending: s.result === "pending", floorFailed: !!s.floor_failed }) : { score: s.score as number, max: s.max_score as number };
         items.push({
-          response_id: s.response_id as string, form_id: s.form_id as string, form_name: s.form_name as string, user_id: (s.user_id as string | null) ?? null, user_name: (s.user_name as string | null) ?? null, attempt: s.attempt_no as number,
+          ...links.get(s.form_id as string)!, response_id: s.response_id as string, form_id: s.form_id as string, form_name: s.form_name as string, user_id: (s.user_id as string | null) ?? null, user_name: (s.user_name as string | null) ?? null, attempt: s.attempt_no as number,
           result: RESULT_LABEL[s.result as Result], score: sum.score, max: sum.max, submitted_at: iso(s.created_at as Date)!, graded_at: iso(s.graded_at as Date | null),
         });
       }
@@ -167,7 +193,7 @@ export const gradeOperations = [
     aiAllowed: true,
     menu: "form",
     input: z.object({ response_id: Id }),
-    output: z.object({ response_id: Id, form_id: Id, form_name: z.string(), user_id: Id.nullable(), user_name: z.string().nullable(), attempt: z.number().int(), result: z.string().nullable(), score: z.number(), max: z.number(), pending: z.boolean(), comment: z.string().nullable(), items: z.array(GradeItemOut), submitted_at: z.string() }),
+    output: z.object({ ...LinkOut, response_id: Id, form_id: Id, form_name: z.string(), user_id: Id.nullable(), user_name: z.string().nullable(), attempt: z.number().int(), result: z.string().nullable(), score: z.number(), max: z.number(), pending: z.boolean(), comment: z.string().nullable(), items: z.array(GradeItemOut), submitted_at: z.string() }),
     http: { method: "GET", path: "/grading/:response_id" },
     handler: async (ctx, i) => {
       const sc = await loadScore(ctx.db, i.response_id);
@@ -192,7 +218,7 @@ export const gradeOperations = [
         });
       const sum = summarize(quiz, { score: sc.score, max: sc.max_score, pending: sc.result === "pending", floorFailed: sc.floor_failed });
       const [u] = sc.user_id ? ((await ctx.db.execute(sql`SELECT full_name FROM users WHERE /*scope:system*/ id = ${sc.user_id}::uuid`)).rows as { full_name: string | null }[]) : [];
-      return { response_id: sc.response_id, form_id: f.id, form_name: f.name, user_id: sc.user_id, user_name: u?.full_name ?? null, attempt: sc.attempt_no, result: RESULT_LABEL[sc.result], score: sum.score, max: sum.max, pending: sc.result === "pending", comment: sc.comment, items, submitted_at: iso(sc.created_at)! };
+      return { ...(await linkOf(ctx.db, f, ctx.actor.userId)), response_id: sc.response_id, form_id: f.id, form_name: f.name, user_id: sc.user_id, user_name: u?.full_name ?? null, attempt: sc.attempt_no, result: RESULT_LABEL[sc.result], score: sum.score, max: sum.max, pending: sc.result === "pending", comment: sc.comment, items, submitted_at: iso(sc.created_at)! };
     },
   }),
 
@@ -272,7 +298,7 @@ export const gradeOperations = [
     aiAllowed: true,
     menu: "form",
     input: z.object({ code: z.string().min(4).max(40) }),
-    output: z.object({ attempts_used: z.number().int(), max_attempts: z.number().int().nullable(), attempts: z.array(z.unknown()) }),
+    output: z.object({ name: z.string(), state: z.string(), attempts_used: z.number().int(), max_attempts: z.number().int().nullable(), attempts: z.array(z.unknown()) }),
     http: { method: "GET", path: "/fill/:code/mine" },
     handler: async (ctx, i) => {
       const f = await loadFormRow(ctx.db, sql`code = ${i.code}`);
@@ -282,9 +308,42 @@ export const gradeOperations = [
       const attempts = [];
       for (const r of rs) {
         const v = await quizView(ctx.db, f, r.response_id);
-        if (v) attempts.push({ ...v, submitted_at: iso(r.created_at) });
+        if (!v) continue;
+        // With the answers shown (closed form): each item also carries the question and what this person answered.
+        if (v.items && cfg) {
+          const mine = await ownAnswers(ctx, f, r.response_id);
+          const sc = await loadScore(ctx.db, r.response_id);
+          const qs = new Map(questionsOf((await versionConfig(ctx.db, f.id, sc.form_version)) ?? cfg).map((q) => [q.id, q]));
+          attempts.push({ ...v, items: v.items.map((i) => ({ ...i, label: qs.get(i.question_id)?.label ?? i.question_id, answer: mine[i.question_id] ?? null })), submitted_at: iso(r.created_at) });
+        } else attempts.push({ ...v, submitted_at: iso(r.created_at) });
       }
-      return { attempts_used: rs.length, max_attempts: cfg?.quiz?.enabled ? cfg.quiz.max_attempts : null, attempts };
+      const state = stateOf(f, { now: new Date(), responses: await responseCount(ctx.db, f.id), tableAlive: f.tableId ? await tableAlive(ctx.db, f.tableId) : true }).state;
+      return { name: f.name, state, attempts_used: rs.length, max_attempts: cfg?.quiz?.enabled ? cfg.quiz.max_attempts : null, attempts };
+    },
+  }),
+
+  defineQuery({
+    name: "form.quiz.forms",
+    summary: "Các bài kiểm tra tôi đã làm: mỗi form một dòng (tên, mã link, trạng thái, số lần, lần gần nhất theo mức chủ cho xem).",
+    description: "Dùng cho trang \"Bài làm của tôi\"; chi tiết từng lần ở `form.quiz.mine`.",
+    permission: "form:response:submit",
+    aiAllowed: true,
+    menu: "form",
+    list: true,
+    input: z.object({}),
+    output: z.object({ form_id: Id, code: z.string(), name: z.string(), state: z.string(), attempts_used: z.number().int(), max_attempts: z.number().int().nullable(), last: z.unknown() }),
+    http: { method: "GET", path: "/quiz/mine" },
+    handler: async (ctx) => {
+      const rs = (await ctx.db.execute(sql`/*scope:system*/ SELECT s.form_id, count(*)::int AS n, (array_agg(s.response_id ORDER BY s.attempt_no DESC))[1] AS last_id, max(s.created_at) AS last_at FROM form_scores s JOIN forms f ON f.id = s.form_id WHERE s.user_id = ${ctx.actor.userId}::uuid AND f.deleted_at IS NULL GROUP BY s.form_id ORDER BY max(s.created_at) DESC LIMIT 200`)).rows as { form_id: string; n: number; last_id: string; last_at: Date }[];
+      const items = [];
+      for (const r of rs) {
+        const f = await formOf(ctx.db, r.form_id);
+        const cfg = await versionConfig(ctx.db, f.id, f.publishedVersion);
+        const v = await quizView(ctx.db, f, r.last_id);
+        const state = stateOf(f, { now: new Date(), responses: await responseCount(ctx.db, f.id), tableAlive: f.tableId ? await tableAlive(ctx.db, f.tableId) : true }).state;
+        items.push({ form_id: f.id, code: f.code, name: f.name, state, attempts_used: r.n, max_attempts: cfg?.quiz?.enabled ? cfg.quiz.max_attempts : null, last: v ? { score: v.score, max: v.max, result: v.result, pending: v.pending, submitted_at: iso(r.last_at) } : null });
+      }
+      return { items, nextCursor: null, total: items.length };
     },
   }),
 

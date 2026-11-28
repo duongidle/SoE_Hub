@@ -353,6 +353,22 @@ test.describe("7B2", () => {
     await expect(u.page.getByTestId("quiz-result")).toContainText("chờ chấm");
     // a Guest is not in "every account"
     await expect(guestApi.call("GET", `/fill/${auto.code}`)).rejects.toThrow();
+    // a closed quiz that shows the answers: the closed page leads to the attempt with the right answer; the list of my quizzes; the entry on the form list
+    const shown = await makeForm(`Đáp án ${p}`, [{ id: "c", type: "question", input: "single_select", label: "Thủ đô của Việt Nam", options: [{ id: "oa", label: "Hà Nội" }, { id: "ob", label: "Huế" }], answer: "Hà Nội", points: 5 }], "all_accounts", { ...quiz, show: "score_answers" });
+    await u.page.goto(`/f/${shown.code}`);
+    await u.page.getByRole("radio", { name: "Huế" }).check();
+    await u.page.getByTestId("form-submit").click();
+    await expect(u.page.getByTestId("quiz-result")).toBeVisible();
+    await mgrApi.call("POST", `/forms/${shown.id}/status`, { status: "closed" });
+    await u.page.goto(`/f/${shown.code}`);
+    await expect(u.page.getByRole("heading", { name: "Form đã đóng" })).toBeVisible();
+    await u.page.getByTestId("closed-my-quiz").click();
+    await expect(u.page.getByTestId("my-quiz-items")).toContainText("Thủ đô của Việt Nam");
+    await expect(u.page.getByTestId("my-quiz-right")).toHaveText("Hà Nội");
+    await u.page.goto("/form/bai-lam");
+    await expect(u.page.getByTestId("my-quiz-form").filter({ hasText: `Đáp án ${p}` })).toBeVisible();
+    await mgr.page.goto("/form");
+    await expect(mgr.page.getByTestId("my-quizzes")).toBeVisible();
   });
 });
 
