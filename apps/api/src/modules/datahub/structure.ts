@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, DhNameSchema } from "@soe/shared";
+import { AppError, DatahubIconSchema, DhNameSchema } from "@soe/shared";
 import { newId, type Executor } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
@@ -31,6 +31,7 @@ export const DatahubOut = z.object({
   id: Id,
   name: z.string(),
   description: z.string().nullable(),
+  icon: DatahubIconSchema.nullable().describe("Icon do chủ chọn; null = icon mặc định."),
   owner_id: Id,
   owner_name: z.string().nullable(),
   /** Your level on this datahub. For a person who got only some tables it is the best level among them. */
@@ -74,6 +75,7 @@ function datahubOut(r: Raw, tables: z.infer<typeof TableBrief>[], me: string): z
     id: r.id as string,
     name: r.name as string,
     description: (r.description as string | null) ?? null,
+    icon: (r.icon as z.infer<typeof DatahubIconSchema> | null) ?? null,
     owner_id: r.owner_id as string,
     owner_name: (r.owner_name as string | null) ?? null,
     access,
@@ -194,7 +196,7 @@ export const structureOperations = [
     permission: "datahub:datahub:create",
     aiAllowed: true,
     emits: [STRUCTURE_EVENT],
-    input: z.object({ name: DhNameSchema, description: z.string().trim().max(1000).optional() }),
+    input: z.object({ name: DhNameSchema, description: z.string().trim().max(1000).optional(), icon: DatahubIconSchema.optional().describe("Icon của datahub, chọn trong danh sách cố định.") }),
     output: DatahubOut,
     http: { method: "POST", path: "/datahubs", status: 201 },
     handler: async (ctx, i) => {
@@ -204,7 +206,7 @@ export const structureOperations = [
       if ((cnt.rows[0] as { n: number }).n >= limits.datahubs) quotaExceeded("datahub", limits.datahubs);
       const id = newId();
       try {
-        await ctx.db.execute(sql`INSERT INTO dh_datahubs (id, owner_id, name, description, created_by, updated_by) VALUES (${id}::uuid, ${me}::uuid, ${i.name}, ${i.description ?? null}, ${me}::uuid, ${me}::uuid)`);
+        await ctx.db.execute(sql`INSERT INTO dh_datahubs (id, owner_id, name, description, icon, created_by, updated_by) VALUES (${id}::uuid, ${me}::uuid, ${i.name}, ${i.description ?? null}, ${i.icon ?? null}, ${me}::uuid, ${me}::uuid)`);
       } catch (e) {
         rethrowNameConflict(e);
       }
@@ -258,11 +260,11 @@ export const structureOperations = [
 
   defineCommand({
     name: "datahub.datahub.update",
-    summary: "Đổi tên hoặc mô tả datahub (chỉ chủ).",
+    summary: "Đổi tên, mô tả hoặc icon datahub (chỉ chủ). Gửi `icon: null` để về icon mặc định.",
     permission: "datahub:datahub:use",
     aiAllowed: true,
     emits: [STRUCTURE_EVENT],
-    input: z.object({ datahub_id: Id, name: DhNameSchema.optional(), description: z.string().trim().max(1000).nullable().optional(), version: z.number().int().min(1).optional() }),
+    input: z.object({ datahub_id: Id, name: DhNameSchema.optional(), description: z.string().trim().max(1000).nullable().optional(), icon: DatahubIconSchema.nullable().optional(), version: z.number().int().min(1).optional() }),
     output: DatahubOut,
     http: { method: "PATCH", path: "/datahubs/:datahub_id" },
     handler: async (ctx, i) => {
@@ -270,12 +272,12 @@ export const structureOperations = [
       if (acc.systemKey && i.name !== undefined && i.name !== acc.name) throw protectedDatahub("đổi tên");
       if (i.version !== undefined && i.version !== acc.version) throw new AppError("conflict", undefined, { current_version: acc.version, sent_version: i.version });
       try {
-        await ctx.db.execute(sql`UPDATE dh_datahubs SET name = coalesce(${i.name ?? null}, name), description = ${i.description === undefined ? sql`description` : sql`${i.description}`},
+        await ctx.db.execute(sql`UPDATE dh_datahubs SET name = coalesce(${i.name ?? null}, name), description = ${i.description === undefined ? sql`description` : sql`${i.description}`}, icon = ${i.icon === undefined ? sql`icon` : sql`${i.icon}`},
           version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE /*scope*/ id = ${acc.id}::uuid AND version = ${acc.version}`);
       } catch (e) {
         rethrowNameConflict(e);
       }
-      ctx.audit({ type: "datahub", id: acc.id, details: { name: i.name, description_changed: i.description !== undefined } });
+      ctx.audit({ type: "datahub", id: acc.id, details: { name: i.name, description_changed: i.description !== undefined, icon: i.icon } });
       await emitStructure(ctx, acc.id, null, "datahub_updated");
       const res = await ctx.db.execute(sql`SELECT d.*, u.full_name AS owner_name FROM dh_datahubs d JOIN users u ON u.id = d.owner_id WHERE /*scope*/ d.id = ${acc.id}::uuid`);
       const tables = await tablesOf(ctx.db, ctx.actor.userId, [acc.id]);
@@ -354,6 +356,7 @@ export const structureOperations = [
     http: { method: "GET", path: "/tables/:table_id" },
     handler: async (ctx, i) => {
       const acc = await loadTableAccess(ctx, i.table_id, "view", { guest: true });
+      await noteOpened(ctx, "table", acc.tableId);
       const cols = await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE ${acc.scope()} AND deleted_at IS NULL ORDER BY position, created_at, id`);
       const limits = await getLimits(ctx.db, acc.datahub.ownerId);
       return { ...(await tableOut(ctx.db, acc)), datahub_name: acc.datahub.name, owner_id: acc.datahub.ownerId, columns: await (async () => {

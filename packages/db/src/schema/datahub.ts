@@ -24,6 +24,8 @@ export const dhDatahubs = pgTable(
     systemKey: text("system_key"),
     /** Built by the system for the person (the sample onboarding plan, module 9): not counted in the datahub limit, but otherwise an ordinary datahub. */
     quotaExempt: boolean("quota_exempt").notNull().default(false),
+    /** Icon chosen by the owner: a name of `DATAHUB_ICONS` (packages/shared). Null = the default icon. */
+    icon: text("icon"),
   },
   (t) => [
     uniqueIndex("dh_datahubs_system_uq").on(t.ownerId, t.systemKey).where(sql`${t.systemKey} IS NOT NULL AND ${t.deletedAt} IS NULL`),

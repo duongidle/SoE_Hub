@@ -32428,6 +32428,36 @@
                   "description": {
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "icon": {
+                    "description": "Icon của datahub, chọn trong danh sách cố định.",
+                    "type": "string",
+                    "enum": [
+                      "database",
+                      "table",
+                      "users",
+                      "briefcase",
+                      "chart",
+                      "target",
+                      "megaphone",
+                      "headset",
+                      "package",
+                      "wallet",
+                      "calendar",
+                      "clipboard",
+                      "graduation-cap",
+                      "building",
+                      "file-text",
+                      "shopping-cart",
+                      "truck",
+                      "heart-handshake",
+                      "lightbulb",
+                      "rocket",
+                      "shield",
+                      "globe",
+                      "layers",
+                      "star"
+                    ]
                   }
                 },
                 "required": [
@@ -32464,6 +32494,43 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "icon": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "database",
+                                "table",
+                                "users",
+                                "briefcase",
+                                "chart",
+                                "target",
+                                "megaphone",
+                                "headset",
+                                "package",
+                                "wallet",
+                                "calendar",
+                                "clipboard",
+                                "graduation-cap",
+                                "building",
+                                "file-text",
+                                "shopping-cart",
+                                "truck",
+                                "heart-handshake",
+                                "lightbulb",
+                                "rocket",
+                                "shield",
+                                "globe",
+                                "layers",
+                                "star"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Icon do chủ chọn; null = icon mặc định."
                         },
                         "owner_id": {
                           "type": "string",
@@ -32565,6 +32632,7 @@
                         "id",
                         "name",
                         "description",
+                        "icon",
                         "owner_id",
                         "owner_name",
                         "access",
@@ -32717,6 +32785,43 @@
                               "null"
                             ]
                           },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "database",
+                                  "table",
+                                  "users",
+                                  "briefcase",
+                                  "chart",
+                                  "target",
+                                  "megaphone",
+                                  "headset",
+                                  "package",
+                                  "wallet",
+                                  "calendar",
+                                  "clipboard",
+                                  "graduation-cap",
+                                  "building",
+                                  "file-text",
+                                  "shopping-cart",
+                                  "truck",
+                                  "heart-handshake",
+                                  "lightbulb",
+                                  "rocket",
+                                  "shield",
+                                  "globe",
+                                  "layers",
+                                  "star"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Icon do chủ chọn; null = icon mặc định."
+                          },
                           "owner_id": {
                             "type": "string",
                             "format": "uuid",
@@ -32817,6 +32922,7 @@
                           "id",
                           "name",
                           "description",
+                          "icon",
                           "owner_id",
                           "owner_name",
                           "access",
@@ -32945,6 +33051,43 @@
                             "null"
                           ]
                         },
+                        "icon": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "database",
+                                "table",
+                                "users",
+                                "briefcase",
+                                "chart",
+                                "target",
+                                "megaphone",
+                                "headset",
+                                "package",
+                                "wallet",
+                                "calendar",
+                                "clipboard",
+                                "graduation-cap",
+                                "building",
+                                "file-text",
+                                "shopping-cart",
+                                "truck",
+                                "heart-handshake",
+                                "lightbulb",
+                                "rocket",
+                                "shield",
+                                "globe",
+                                "layers",
+                                "star"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Icon do chủ chọn; null = icon mặc định."
+                        },
                         "owner_id": {
                           "type": "string",
                           "format": "uuid",
@@ -33045,6 +33188,7 @@
                         "id",
                         "name",
                         "description",
+                        "icon",
                         "owner_id",
                         "owner_name",
                         "access",
@@ -33133,7 +33277,7 @@
       },
       "patch": {
         "operationId": "datahub.datahub.update",
-        "summary": "Đổi tên hoặc mô tả datahub (chỉ chủ).",
+        "summary": "Đổi tên, mô tả hoặc icon datahub (chỉ chủ). Gửi `icon: null` để về icon mặc định.",
         "tags": [
           "datahub"
         ],
@@ -33186,6 +33330,42 @@
                       }
                     ]
                   },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "database",
+                          "table",
+                          "users",
+                          "briefcase",
+                          "chart",
+                          "target",
+                          "megaphone",
+                          "headset",
+                          "package",
+                          "wallet",
+                          "calendar",
+                          "clipboard",
+                          "graduation-cap",
+                          "building",
+                          "file-text",
+                          "shopping-cart",
+                          "truck",
+                          "heart-handshake",
+                          "lightbulb",
+                          "rocket",
+                          "shield",
+                          "globe",
+                          "layers",
+                          "star"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 1,
@@ -33223,6 +33403,43 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "icon": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "database",
+                                "table",
+                                "users",
+                                "briefcase",
+                                "chart",
+                                "target",
+                                "megaphone",
+                                "headset",
+                                "package",
+                                "wallet",
+                                "calendar",
+                                "clipboard",
+                                "graduation-cap",
+                                "building",
+                                "file-text",
+                                "shopping-cart",
+                                "truck",
+                                "heart-handshake",
+                                "lightbulb",
+                                "rocket",
+                                "shield",
+                                "globe",
+                                "layers",
+                                "star"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Icon do chủ chọn; null = icon mặc định."
                         },
                         "owner_id": {
                           "type": "string",
@@ -33324,6 +33541,7 @@
                         "id",
                         "name",
                         "description",
+                        "icon",
                         "owner_id",
                         "owner_name",
                         "access",
@@ -76553,6 +76771,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "datahub.pins",
                 "home.dashboard_tabs"
               ]
             }
@@ -76661,7 +76880,7 @@
       },
       "put": {
         "operationId": "home.prefs.set",
-        "summary": "Ghi một tuỳ chọn của chính mình. Hiện có `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự.",
+        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub.",
         "tags": [
           "home"
         ],
@@ -76676,6 +76895,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "datahub.pins",
                 "home.dashboard_tabs"
               ]
             }
@@ -77026,6 +77246,139 @@
                           "datahub_id",
                           "datahub_name",
                           "role"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/recent-tables": {
+      "get": {
+        "operationId": "home.recent.tables",
+        "summary": "Các bảng mình mở gần đây trên web (tối đa 12), mới nhất trước, kèm tên bảng và datahub. Bảng không còn quyền mở hoặc đã xoá bị lọc.",
+        "tags": [
+          "home"
+        ],
+        "x-command-name": "home.recent.tables",
+        "x-ai-allowed": false,
+        "x-permission": "system:whoami",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "datahub_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "datahub_name": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "datahub_id",
+                          "datahub_name",
+                          "at"
                         ],
                         "additionalProperties": false
                       }

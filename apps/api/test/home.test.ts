@@ -18,6 +18,7 @@ let dash2Id: string;
 let formId: string;
 
 const ids = (r: { items: { id: string }[] }) => r.items.map((x) => x.id);
+const recentIds = async (who: ReturnType<typeof as>) => ids(await who("home.recent.list"));
 
 beforeAll(async () => {
   t = await makeApp();
@@ -153,5 +154,49 @@ describe("recent (written by the read commands, listed by home.recent.list)", ()
     expect((await recent(w1)).find((e) => e.id === post)?.name).toBe("Bài trang chủ thử");
     expect((await fails(w2("knowledge.article.get", { id: post }))).code).toBe("not_found");
     expect((await recent(w2)).map((e) => e.id)).not.toContain(post);
+  });
+});
+
+describe("recent tables and datahub pins", () => {
+  let w1: ReturnType<typeof as>;
+  let w2: ReturnType<typeof as>;
+  let tableId: string;
+  let sharedDh: string;
+  beforeAll(async () => {
+    w1 = as(t, org.userA1.id, "web");
+    w2 = as(t, org.userA2.id, "web");
+    const x = await makeTable(a1, { name: "Kho bảng gần đây", columns: [{ name: "Mã", type: "text" }] });
+    tableId = x.tableId;
+    sharedDh = x.dhId;
+  });
+  const tables = async (who: ReturnType<typeof as>) => (await who("home.recent.tables")).items as { id: string; name: string; datahub_id: string; datahub_name: string }[];
+
+  it("opening a table on the web records it in its own list, not in the home \"recent\" list", async () => {
+    await w1("datahub.table.get", { table_id: tableId });
+    expect(await tables(w1)).toMatchObject([{ id: tableId, name: "Bảng 1", datahub_id: sharedDh, datahub_name: "Kho bảng gần đây" }]);
+    expect((await recentIds(w1)).includes(tableId)).toBe(false);
+    // an API read records nothing; the list keeps one entry per table
+    await a1("datahub.table.get", { table_id: tableId });
+    await w1("datahub.table.get", { table_id: tableId });
+    expect(await tables(w1)).toHaveLength(1);
+  });
+
+  it("a table whose right was withdrawn or that was deleted is filtered out", async () => {
+    await a1("datahub.share.set", { datahub_id: sharedDh, grantee_id: org.userA2.id, permission: "view" });
+    await w2("datahub.table.get", { table_id: tableId });
+    expect((await tables(w2)).map((x) => x.id)).toEqual([tableId]);
+    const shares = (await a1("datahub.share.list", { datahub_id: sharedDh })) as { id: string }[];
+    for (const s of shares) await a1("datahub.share.remove", { datahub_id: sharedDh, share_id: s.id });
+    expect(await tables(w2)).toEqual([]);
+  });
+
+  it("pins: stored per person, only datahubs the person may open, at most 50", async () => {
+    expect((await a1("home.prefs.get", { key: "datahub.pins" })).value).toEqual([]);
+    expect((await a1("home.prefs.set", { key: "datahub.pins", value: [sharedDh, sharedDh] })).value).toEqual([sharedDh]);
+    expect((await a2("home.prefs.get", { key: "datahub.pins" })).value).toEqual([]);
+    expect((await fails(a2("home.prefs.set", { key: "datahub.pins", value: [sharedDh] }))).details.reason).toBe("pin_not_visible");
+    expect((await fails(a1("home.prefs.set", { key: "datahub.pins", value: Array.from({ length: 51 }, () => sharedDh) }))).code).toBe("validation_error");
+    await a1("datahub.share.set", { datahub_id: sharedDh, grantee_id: org.userA2.id, permission: "view" });
+    expect((await a2("home.prefs.set", { key: "datahub.pins", value: [sharedDh] })).value).toEqual([sharedDh]);
   });
 });

@@ -5,9 +5,9 @@ import type { Db } from "@soe/db";
 import { ownedBy } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
 import { defineCommand, defineQuery } from "../../core/registry";
-import { asRecent, RECENT_TYPES, type RecentType } from "./recent";
+import { asRecent, RECENT_TABLES_KEY, RECENT_TYPES, type RecentType } from "./recent";
 import type { HandlerCtx } from "../../core/types";
-import { loadDatahubAccess } from "../datahub/access";
+import { loadDatahubAccess, loadTableAccess } from "../datahub/access";
 import { Id, Ts } from "../datahub/shared";
 import { loadOwnForm } from "../form/shared";
 import { articleKind } from "../knowledge/kind";
@@ -23,7 +23,9 @@ registerOwnedTable("user_prefs");
 export const TABS_MAX = 20;
 
 /** Keys a person may write with `home.prefs.set`. `recent` is kept by the server only (`noteOpened`, called by the read commands). */
+export const PINS_MAX = 50;
 export const PREF_SCHEMAS = {
+  "datahub.pins": z.array(Id).max(PINS_MAX).describe("Id các datahub người dùng ghim ở trang Datahub (của mình hoặc được chia sẻ)."),
   "home.dashboard_tabs": z.array(Id).max(TABS_MAX).describe("Id các dashboard của mình được ghim làm tab ở trang Tổng quan, theo thứ tự."),
 } as const;
 export type PrefKey = keyof typeof PREF_SCHEMAS;
@@ -87,6 +89,7 @@ async function tryResolve(ctx: HomeCtx, type: RecentType, id: string): Promise<R
 
 const TabOut = z.object({ id: Id, name: z.string(), datahub_id: Id, datahub_name: z.string(), role: z.enum(["owner", "shared", "guest"]) });
 const MineOut = z.object({ id: Id, name: z.string(), datahub_id: Id, datahub_name: z.string(), updated_at: Ts });
+const RecentTableOut = z.object({ id: Id, name: z.string(), datahub_id: Id, datahub_name: z.string(), at: z.string() });
 const RecentOut = z.object({
   type: z.enum(RECENT_TYPES),
   id: Id,
@@ -109,7 +112,7 @@ export const homeOperations = [
 
   defineCommand({
     name: "home.prefs.set",
-    summary: "Ghi một tuỳ chọn của chính mình. Hiện có `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự.",
+    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub.",
     permission: "system:whoami",
     aiAllowed: false,
     audit: "none",
@@ -120,7 +123,17 @@ export const homeOperations = [
       const parsed = PREF_SCHEMAS[i.key].safeParse(i.value);
       if (!parsed.success) throw new AppError("validation_error", "Giá trị tuỳ chọn không hợp lệ.", { reason: "pref_invalid", key: i.key });
       const ids = [...new Set(parsed.data)];
-      if (ids.length) {
+      if (i.key === "datahub.pins") {
+        // Every id must be a datahub the person may open (own or shared): a refused one stops the whole write.
+        for (const id of ids) {
+          try {
+            await loadDatahubAccess(ctx, id, "view");
+          } catch (e) {
+            if (e instanceof AppError && (e.code === "not_found" || e.code === "forbidden")) throw new AppError("validation_error", "Chỉ ghim được datahub mình xem được.", { reason: "pin_not_visible" });
+            throw e;
+          }
+        }
+      } else if (ids.length) {
         const own = await ctx.db.execute(sql`SELECT d.id FROM mt_dashboards d JOIN dh_datahubs h ON h.id = d.datahub_id
           WHERE /*scope*/ d.id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND h.owner_id = ${ctx.actor.userId}::uuid AND d.deleted_at IS NULL AND h.deleted_at IS NULL`);
         if (own.rows.length !== ids.length) throw new AppError("validation_error", "Chỉ ghim được dashboard của chính mình.", { reason: "pin_not_own" });
@@ -162,6 +175,29 @@ export const homeOperations = [
       for (const id of ids) {
         const r = await tryResolve(ctx, "dashboard", id);
         if (r) items.push({ id, name: r.name, datahub_id: r.meta.datahub_id!, datahub_name: r.meta.datahub_name!, role: r.meta.role as "owner" | "shared" | "guest" });
+      }
+      return { items, nextCursor: null };
+    },
+  }),
+
+  defineQuery({
+    name: "home.recent.tables",
+    summary: "Các bảng mình mở gần đây trên web (tối đa 12), mới nhất trước, kèm tên bảng và datahub. Bảng không còn quyền mở hoặc đã xoá bị lọc.",
+    permission: "system:whoami",
+    aiAllowed: false,
+    list: true,
+    input: z.object({}),
+    output: RecentTableOut,
+    http: { method: "GET", path: "/me/recent-tables" },
+    handler: async (ctx) => {
+      const items: z.output<typeof RecentTableOut>[] = [];
+      for (const e of asRecent(await readPref(ctx.db, ctx.actor.userId, RECENT_TABLES_KEY), ["table"])) {
+        try {
+          const acc = await loadTableAccess(ctx, e.id, "view");
+          items.push({ id: e.id, name: acc.table.name, datahub_id: acc.datahub.id, datahub_name: acc.datahub.name, at: e.at });
+        } catch (err) {
+          if (!(err instanceof AppError && (err.code === "not_found" || err.code === "forbidden"))) throw err;
+        }
       }
       return { items, nextCursor: null };
     },

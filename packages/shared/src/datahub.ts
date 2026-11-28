@@ -16,6 +16,14 @@ export const DhNameSchema = z
   .max(DH_NAME_MAX, `Tên tối đa ${DH_NAME_MAX} ký tự.`)
   .refine((s) => !/[[\]]/.test(s), "Tên không được chứa dấu [ hoặc ].");
 
+/** Icons a datahub may carry (chosen when creating it). Fixed list: the web draws each name with the lucide icon of the same name and a fixed soft colour. */
+export const DATAHUB_ICONS = [
+  "database", "table", "users", "briefcase", "chart", "target", "megaphone", "headset", "package", "wallet", "calendar", "clipboard",
+  "graduation-cap", "building", "file-text", "shopping-cart", "truck", "heart-handshake", "lightbulb", "rocket", "shield", "globe", "layers", "star",
+] as const;
+export type DatahubIcon = (typeof DATAHUB_ICONS)[number];
+export const DatahubIconSchema = z.enum(DATAHUB_ICONS);
+
 /** Column types (design module2 section 4). Computed types are reserved here and implemented in Stage 2B. */
 export const COLUMN_TYPES = [
   "text", "long_text", "number", "currency", "percent", "date", "datetime", "checkbox", "rating",

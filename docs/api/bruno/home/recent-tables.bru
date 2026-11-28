@@ -1,0 +1,20 @@
+meta {
+  name: home.recent.tables
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me/recent-tables
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các bảng mình mở gần đây trên web (tối đa 12), mới nhất trước, kèm tên bảng và datahub. Bảng không còn quyền mở hoặc đã xoá bị lọc.
+  Quyền: `system:whoami`. Không mở cho AI.
+}
