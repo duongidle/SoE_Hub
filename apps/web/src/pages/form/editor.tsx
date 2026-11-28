@@ -229,7 +229,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
                   <div className="h-1" style={{ background: `linear-gradient(90deg, ${accent}, #34d399)` }} aria-hidden />
                   <div className="border-b border-border-soft px-6 pb-4 pt-5">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      {d.table_name ? <span className="inline-flex items-center rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-medium text-primary" data-testid="source-chip">Datahub · {d.table_name}</span> : <span />}
+                      {d.table_name ? <span className="block min-w-0 max-w-full truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-medium text-primary" data-testid="source-chip" title={d.table_name}>Datahub · {d.table_name}</span> : <span />}
                       <span className="text-xs text-muted-foreground">{numbers.size} câu hỏi · Tự động đồng bộ bảng</span>
                     </div>
                     <input value={cfg.title} placeholder="Tiêu đề form" aria-label="Tiêu đề form" onChange={(e) => change({ ...cfg, title: e.target.value })} data-testid="form-title" className="-ml-2 w-full rounded-[9px] border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold tracking-tight outline-none hover:border-border focus:border-primary" />

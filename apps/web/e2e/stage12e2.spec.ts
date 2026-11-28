@@ -185,7 +185,7 @@ test("Chấm bài và bảng chọn loại câu (máy tính)", async ({ browser 
   await page.getByTestId("grade-submit").click();
   await expect(page.getByText("Đã lưu điểm")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Tất cả" }).click();
+  await page.getByRole("radio", { name: "Tất cả" }).click();
   await expect(page.getByTestId("grade-row").filter({ hasText: `Bài thi 12E2 ${RUN}`})).toContainText("Đạt");
 
   // the response tab in the new look
