@@ -491,3 +491,17 @@ Nguồn: `design/giao_dien_mau/soe_hub_cai_dat_template.html`. Ảnh trước/sa
 - `link-status` chỉ còn tên cột (không "Đã nối với cột"); spec `stage7` đổi theo. Mọi `data-testid` khác giữ.
 - Phiếu tiêu chí chỉ cho câu điền: UI ẩn với câu chọn; server `checkQuiz` (`ops.ts`) báo `quiz_rubric_select` khi xuất bản nếu câu chọn có `rubric`. Không xoá dữ liệu cũ: câu chọn cũ có phiếu hiện dòng báo đỏ kèm nút "Bỏ phiếu".
 - Ảnh bìa hiển thị cố định `aspect-[4/1] object-cover` (trang điền, xem trước, ảnh nhỏ trong tab Giao diện); logo vuông `object-contain`. Dưới ô URL có dòng chữ phụ về kích thước.
+'
+
+## 12H-33 Trang danh sách Datahub theo mockup "split studio" và chọn icon datahub (29/11)
+
+- Bố cục (`apps/web/src/pages/datahub/list.tsx`): khối "Truy cập nhanh bảng gần đây" (4 thẻ, ẩn khi chưa có mục) → hàng điều khiển (phân đoạn Tất cả / Của tôi / Được chia sẻ / Đã ghim, ô hạn mức có thanh mảnh, ô tìm, công tắc thẻ/danh sách) → lưới thẻ hoặc bảng gọn. Tiêu đề khối 13px/600 hoa, vạch màu nhỏ, bỏ chữ phụ bên phải (Dương không thích dòng gợi ý). Nhãn tab "Được chia sẻ với tôi" thành "Được chia sẻ" theo mockup; `stage2c1`, `stage2e` đổi selector theo nhãn mới.
+- Thẻ datahub giữ nguyên, chỉ đổi icon theo icon đã chọn. Thêm ngoài thẻ cũ: dấu ★ nhỏ cạnh tên khi đã ghim; người được chia sẻ (không có menu "•••") có nút sao ghim ở góc thẻ.
+- Bảng gần đây: lệnh mới `home.recent.tables` (`GET /me/recent-tables`). Bảng mở trên web (`datahub.table.get`, cùng quy tắc 60 giây) ghi vào khoá riêng `recent_tables` (tối đa 12), **không** vào "Mở gần đây" của trang Tổng quan: bảng mở nhiều hơn rất nhiều và sẽ đẩy mọi trang khác ra khỏi danh sách 20 mục. Lọc theo quyền hiện tại bằng `loadTableAccess`. Trang chỉ hiện bảng của datahub có trong danh sách (datahub Quản lý Deal không có ở đây). Số dòng lấy từ danh sách datahub (một nơi tính, có tính khoá chia dòng), không từ lệnh này.
+- Đã ghim: khoá `datahub.pins` của `home.prefs` (tối đa 50; mọi id phải là datahub người đó mở được, nếu không `pin_not_visible`). Trang lọc bỏ id không còn trong danh sách và bỏ luôn ở lần ghim kế tiếp.
+- Tìm theo tên datahub hoặc tên bảng (lọc phía client, danh sách đã có tên bảng; không phân biệt hoa thường, giữ dấu). Chế độ lưới/danh sách lưu ở localStorage `soe.datahub.list-view`.
+- Icon datahub: cột `dh_datahubs.icon` (migration 0039), một trong 24 tên cố định `DATAHUB_ICONS` (`packages/shared/src/datahub.ts`). `datahub.datahub.create` nhận `icon`, `datahub.datahub.update` nhận `icon` (null về mặc định), chỉ chủ đổi. Web: `pages/datahub/dh-icon.tsx` vẽ icon lucide cùng tên với màu nền nhạt cố định theo icon (không lưu màu). Hộp Tạo/Đổi tên có ô chọn icon (popover lưới 6 cột); menu thẻ "Đổi tên và icon". Chưa có icon thì hiện icon cơ sở dữ liệu như cũ.
+- Không làm: khối "Khởi tạo nhanh từ mẫu chuẩn SoE" (hệ thống chưa có cơ chế tạo datahub từ mẫu; ghi `update_v1.md`). Icon ở tiêu đề trang chi tiết datahub: tiêu đề là chữ breadcrumb của top bar nên không thêm.
+- Test: `apps/api/test/datahub-icon.test.ts`, `apps/api/test/home.test.ts` (bảng gần đây, ghim).
+'
+- Rà 12H-31: đầu panel theo 12H-29 ("Câu n" chỉ khi bật Bài kiểm tra, còn lại "n · loại"; tờ form `sheet.tsx` không bị 12H-31 đụng, ảnh cũ là form có bật bài kiểm tra). Rẽ nhánh gom thành nhóm gập "Rẽ nhánh" (mở khi đã có quy tắc): mỗi quy tắc "Nếu chọn “lựa chọn” thì hiện" + tick các câu/nhóm đứng sau, chọn "+ Thêm quy tắc" để thêm; bỏ hết tick thì quy tắc bị xoá (không lưu mảng rỗng). Danh sách lựa chọn chỉ còn ô + ✕, nút "Thêm lựa chọn". Dữ liệu `reveal` không đổi.

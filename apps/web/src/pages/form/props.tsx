@@ -167,11 +167,11 @@ const Tip = ({ text }: { text: string }) => (
 );
 
 /** A group of the panel: small title, fields under it. `fold` makes it a closed-by-default disclosure. */
-function Section({ title, children, fold, testid }: { title: string; children: React.ReactNode; fold?: boolean; testid?: string }) {
+function Section({ title, children, fold, open, testid }: { title: string; children: React.ReactNode; fold?: boolean; open?: boolean; testid?: string }) {
   const cls = "text-[13px] font-semibold text-foreground";
   if (fold) {
     return (
-      <details className="group border-t border-border-soft py-4" data-testid={testid}>
+      <details className="group border-t border-border-soft py-4" open={open} data-testid={testid}>
         <summary className={cn(cls, "flex cursor-pointer list-none items-center justify-between")}>{title}<ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180" /></summary>
         <div className="mt-3 flex flex-col gap-3">{children}</div>
       </details>
@@ -215,7 +215,7 @@ function Stack({ label, tip, children }: { label: string; tip?: string; children
   );
 }
 
-function OptionsEditor({ q, set, after }: { q: Question; set: Patch; after: Block[] }) {
+function OptionsEditor({ q, set }: { q: Question; set: Patch }) {
   const opts = q.options ?? [];
   const setOpts = (list: { id?: string; label: string }[]) => set({ options: list });
   const focusOpt = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-opt="${id}"]`)?.focus());
@@ -238,15 +238,39 @@ function OptionsEditor({ q, set, after }: { q: Question; set: Patch; after: Bloc
               onPaste={(e) => { const t = e.clipboardData.getData("text"); if (/\r?\n/.test(t.trim())) { e.preventDefault(); paste(i, t); } }} />
             <Button variant="ghost" aria-label="Bỏ lựa chọn" onClick={() => setOpts(opts.filter((_, j) => j !== i))}><X size={14} aria-hidden /></Button>
           </div>
-          {o.id && after.length > 0 && (
-            <details className="pl-1">
-              <summary className={cn("cursor-pointer text-xs font-medium", (q.reveal?.[o.id]?.length ?? 0) > 0 ? "text-primary" : "text-muted-foreground hover:text-primary")}>↳ {(q.reveal?.[o.id]?.length ?? 0) > 0 ? `Đang bật rẽ nhánh (${q.reveal?.[o.id]?.length})` : "Thêm logic rẽ nhánh"}</summary>
-              {after.map((b) => { const cur = q.reveal?.[o.id!] ?? []; const lab = b.type === "group" ? `Nhóm: ${b.title ?? b.id}` : (b as Question).label || b.id; return <Check key={b.id} checked={cur.includes(b.id)} onChange={(v) => { const next = { ...(q.reveal ?? {}), [o.id!]: v ? [...cur, b.id] : cur.filter((x) => x !== b.id) }; if (next[o.id!]!.length === 0) delete next[o.id!]; set({ reveal: Object.keys(next).length ? next : undefined }); }}>{lab}</Check>; })}
-            </details>
-          )}
         </div>
       ))}
-      <button type="button" className="flex min-h-9 cursor-pointer items-center gap-1.5 self-start text-[13px] font-medium text-primary hover:underline" onClick={() => setOpts([...opts, { id: rid("o_"), label: `Lựa chọn ${opts.length + 1}` }])}><Plus size={14} aria-hidden />Thêm đáp án</button>
+      <button type="button" className="flex min-h-9 cursor-pointer items-center gap-1.5 self-start text-[13px] font-medium text-primary hover:underline" onClick={() => setOpts([...opts, { id: rid("o_"), label: `Lựa chọn ${opts.length + 1}` }])}><Plus size={14} aria-hidden />Thêm lựa chọn</button>
+    </div>
+  );
+}
+
+/** "Nếu chọn <lựa chọn> → hiện <câu / nhóm>" for each option that has a rule (data: `q.reveal`). */
+function RevealEditor({ q, set, after }: { q: Question; set: Patch; after: Block[] }) {
+  const opts = (q.options ?? []).filter((o) => o.id);
+  const reveal = q.reveal ?? {};
+  const ruled = opts.filter((o) => reveal[o.id!] !== undefined);
+  const free = opts.filter((o) => reveal[o.id!] === undefined);
+  const put = (next: Record<string, string[]>) => set({ reveal: Object.keys(next).length ? next : undefined });
+  const nameOf = (b: Block) => (b.type === "group" ? `Nhóm: ${b.title ?? b.id}` : (b as Question).label || b.id);
+  if (after.length === 0) return <p className="text-xs text-muted-foreground">Cần có câu hỏi đứng sau để rẽ nhánh.</p>;
+  return (
+    <div className="flex flex-col gap-3" data-testid="reveal-editor">
+      {ruled.map((o) => {
+        const cur = reveal[o.id!] ?? [];
+        return (
+          <div key={o.id} className="flex flex-col gap-0.5 rounded-lg border border-border p-2.5" data-testid="reveal-rule">
+            <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-[13px] font-medium">Nếu chọn “{o.label || o.id}” thì hiện</span>
+              <Button variant="ghost" aria-label="Bỏ quy tắc" onClick={() => { const n = { ...reveal }; delete n[o.id!]; put(n); }}><X size={14} aria-hidden /></Button></div>
+            {after.map((b) => <Check key={b.id} checked={cur.includes(b.id)} onChange={(v) => { const list = v ? [...cur, b.id] : cur.filter((x) => x !== b.id); const n = { ...reveal }; if (list.length) n[o.id!] = list; else delete n[o.id!]; put(n); }}>{nameOf(b)}</Check>)}
+          </div>
+        );
+      })}
+      {free.length > 0 && (
+        <Select aria-label="Thêm quy tắc" value="" data-testid="reveal-add" onChange={(e) => { if (e.target.value) put({ ...reveal, [e.target.value]: [after[0]!.id] }); }}>
+          <option value="">+ Thêm quy tắc</option>{free.map((o) => <option key={o.id} value={o.id}>Nếu chọn “{o.label || o.id}”</option>)}
+        </Select>
+      )}
     </div>
   );
 }
@@ -275,7 +299,8 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
         <Line label="Mô tả"><Input placeholder="Ghi chú dưới câu hỏi" value={q.description ?? ""} onChange={(e) => set({ description: e.target.value || undefined })} /></Line>
         {!isSelect(q.input) && <Line label="Gợi ý"><Input placeholder="Ví dụ: Nhập câu trả lời" value={q.hint ?? ""} onChange={(e) => set({ hint: e.target.value || undefined })} /></Line>}
       </Section>
-      {isSelect(q.input) && <Section title="Lựa chọn"><OptionsEditor q={q} set={set} after={after} /></Section>}
+      {isSelect(q.input) && <Section title="Lựa chọn"><OptionsEditor q={q} set={set} /></Section>}
+      {isSelect(q.input) && (q.options ?? []).length > 0 && <Section title="Rẽ nhánh" fold open={Object.keys(q.reveal ?? {}).length > 0} testid="reveal-section"><RevealEditor q={q} set={set} after={after} /></Section>}
       {q.input === "scale" && (
         <Section title="Thang đo">
           <Line label="Thấp nhất"><Input type="number" value={sc.min} onChange={(e) => set({ scale: { ...sc, min: Number(e.target.value) } })} /></Line>
@@ -310,7 +335,7 @@ export function PropsPanel(p: { cfg: FormConfig; block: Block; num: number | nul
         <span className={cn("mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg", TONE_CLS[meta.tone])}><meta.icon size={15} aria-hidden /></span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold leading-7">{(b.type === "question" && q.label) || (b.type === "question" ? kindLabel(q.input) : BLOCK_NAME[b.type])}</h2>
-          <p className="text-xs text-muted-foreground">{num !== null ? `Câu ${num} · ` : ""}{b.type === "question" ? kindLabel(q.input) : BLOCK_NAME[b.type]}</p>
+          <p className="text-xs text-muted-foreground">{num !== null ? `${p.cfg.quiz?.enabled ? "Câu " : ""}${num} · ` : ""}{b.type === "question" ? kindLabel(q.input) : BLOCK_NAME[b.type]}</p>
         </div>
       </div>
       <PropsBody {...rest} />
