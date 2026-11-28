@@ -43,7 +43,7 @@ function FakeInput({ q }: { q: Question }) {
 }
 
 /** What one block looks like on the sheet. The title text sits alone in `block-title` (the label, no star). */
-function Face({ b, num }: { b: Block; num: number | null }) {
+function Face({ b, num, quiz }: { b: Block; num: number | null; quiz: boolean }) {
   if (b.type === "question") {
     const q = b as Question;
     if ((q as { fill_self?: boolean }).fill_self) {
@@ -63,7 +63,7 @@ function Face({ b, num }: { b: Block; num: number | null }) {
     return (
       <div className={cn("flex flex-col gap-1.5", q.hidden && "opacity-60")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className="font-medium text-primary">Câu {num}</span>
+          <span className={cn("font-medium", quiz ? "text-primary" : "text-muted-foreground")}>{quiz ? `Câu ${num}` : num}</span>
           <span aria-hidden className="text-faint">·</span>
           <span className="font-medium text-muted-foreground">{kindLabel(q.input)}</span>
           {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-[11px] font-medium text-warn">Trường ẩn</span>}
@@ -86,8 +86,8 @@ function Face({ b, num }: { b: Block; num: number | null }) {
 const ICON_BTN = "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:size-11";
 
 /** One block on the sheet. The chosen one shows its tools (move, copy, delete). A group holds its children below its own title. */
-export function BlockCard({ b, num, selected, issue, canUp, canDown, onSelect, onMove, onClone, onDelete, children }: {
-  b: Block; num: number | null; selected: boolean; issue: boolean; canUp: boolean; canDown: boolean;
+export function BlockCard({ b, num, quiz, selected, issue, canUp, canDown, onSelect, onMove, onClone, onDelete, children }: {
+  b: Block; num: number | null; quiz: boolean; selected: boolean; issue: boolean; canUp: boolean; canDown: boolean;
   onSelect: () => void; onMove: (d: -1 | 1) => void; onClone: () => void; onDelete: () => void; children?: React.ReactNode;
 }) {
   return (
@@ -101,7 +101,7 @@ export function BlockCard({ b, num, selected, issue, canUp, canDown, onSelect, o
           <button type="button" className={cn(ICON_BTN, "hover:!bg-bad-bg hover:!text-bad")} aria-label="Xoá khối" onClick={onDelete} data-testid="block-delete"><Trash2 size={13} aria-hidden /></button>
         </div>
       )}
-      <button type="button" className="block w-full cursor-pointer text-left" onClick={onSelect} data-testid="block-select" aria-pressed={selected}><Face b={b} num={num} /></button>
+      <button type="button" className="block w-full cursor-pointer text-left" onClick={onSelect} data-testid="block-select" aria-pressed={selected}><Face b={b} num={num} quiz={quiz} /></button>
       {children}
     </div>
   );

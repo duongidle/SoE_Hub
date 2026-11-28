@@ -134,7 +134,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       {blocks.map((b, i) => (
         <div key={b.id} className="contents">
           <InsertBar inGroup={!!parentId} testid={`insert-${parentId ?? "root"}-${i}`} onPick={(t) => addAt(t, parentId, i)} />
-          <BlockCard b={b} num={numbers.get(b.id) ?? null} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1}
+          <BlockCard b={b} num={numbers.get(b.id) ?? null} quiz={!!cfg.quiz?.enabled} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1}
             onSelect={() => { setSelected(b.id); setSide("props"); }} onMove={(dir) => change(moveBlock(cfg, b.id, dir))} onClone={() => clone(b)} onDelete={() => { change(removeBlock(cfg, b.id)); if (selected === b.id) setSelected(null); }}>
             {b.type === "group" && (
               <div className="mt-3 flex flex-col border-t border-dashed border-border pt-1">
