@@ -442,3 +442,10 @@ Nguồn: `design/giao_dien_mau/soe_hub_cai_dat_template.html`. Ảnh trước/sa
 - **Phân quyền theo dòng lưu ngay khi gạt** (Opus chốt): mục gập cuối hộp, mở sẵn khi bảng đang chọn có khoá bật; công tắc "Khoá phân chia" và "Thành viên được thêm dòng hàng loạt", giải thích dài để trong tooltip (i). Bỏ nút "Lưu phân quyền theo dòng"; lỗi thì công tắc trả về như cũ và hiện lỗi. Riêng bật khoá khi chưa chọn cột khoá: chỉ mở danh sách cột (server cần ít nhất một cột), lưu đi ngay khi tick cột đầu tiên.
 - Bỏ nút "Đóng" ở chân (đã có X) và chân hộp. Hộp dashboard: ô tick Guest thành công tắc, bỏ đoạn giải thích đầu hộp.
 - Spec sửa theo hành vi mới: `stage2c4` (đổi quyền/thu hồi qua menu), `stage4-1d` (mở mục gập, không còn nút Lưu), `stage3c2` (thu hồi qua menu).
+
+## 12H-24 Tài khoản của tôi gọn (29/11)
+- Dương: đổi mật khẩu hiện to đùng, danh sách thiết bị dài như cái sớ. Làm theo kiểu trang bảo mật Google/GitHub, chỉ đổi giao diện (`pages/account.tsx`), không đổi quyền, dữ liệu, lệnh server.
+- Một cột rộng tối đa 720px. Thẻ hồ sơ gọn (avatar 48px). Thẻ "Bảo mật": dòng "Mật khẩu" (chữ phụ "Tối thiểu 6 ký tự") + nút "Đổi mật khẩu" mở hộp thoại 420px chứa form cũ (ô, kiểm tra, thông báo, số thiết bị bị đăng xuất; hỏi trước khi đóng nếu đã nhập dở).
+- Thẻ "Thiết bị đang đăng nhập (n)": mỗi phiên một dòng min-h 48px (tên thiết bị, "IP · dùng gần nhất <giờ tương đối>" cắt "…", ngày đăng nhập trong title), thiết bị này đứng đầu, hiện 5 dòng, còn lại sau "Xem thêm n thiết bị" / "Thu gọn". Giờ tương đối dùng `formatRelative` của `@soe/shared`.
+- **Không thêm** nút "Đăng xuất các thiết bị khác": server chỉ có `DELETE /auth/sessions/:id` từng phiên và lệnh Admin theo người; chưa có lệnh tự đăng xuất mọi phiên khác. Thêm thì cần lệnh server mới, dời nếu Dương muốn.
+- Test: typecheck, lint sạch; e2e desktop `stage12f2` 4 pass / 0 fail (không e2e nào đụng nút đổi mật khẩu hay đăng xuất thiết bị). Ảnh scratchpad `account/`.

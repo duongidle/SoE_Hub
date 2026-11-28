@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, Field, Input, Modal, Notice, PageTitle, Select, Table } from "@/components/ui/form";
+import { formatRelative } from "@soe/shared";
 import { api, fmtTime } from "@/lib/api";
 import { useMe } from "@/lib/session";
 
@@ -13,14 +14,14 @@ export function AccountPage() {
   const me = useMe().data;
   const links = [{ to: "/tai-khoan/thong-bao", label: "Cài đặt thông báo", icon: Bell }, { to: "/nhac-hen", label: "Nhắc hẹn", icon: Clock }, { to: "/tai-khoan/token", label: "Kết nối AI", icon: Sparkles }] as const;
   return (
-    <div className="mx-auto flex max-w-[1000px] flex-col gap-4">
+    <div className="mx-auto flex max-w-[720px] flex-col gap-4">
       <PageTitle>Tài khoản của tôi</PageTitle>
       {me && (
-        <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-5 shadow-sm" data-testid="account-profile">
-          <Avatar name={me.user.full_name} size="md" className="!size-14 !text-lg" />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border bg-card p-4 shadow-sm" data-testid="account-profile">
+          <Avatar name={me.user.full_name} size="md" className="!size-12 !text-base" />
           <div className="min-w-0 flex-1 basis-60">
-            <div className="text-lg font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>
-            <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{me.user.email}</div>
+            <div className="text-base font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>
+            <div className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{me.user.email}</div>
           </div>
           <div className="flex w-full flex-wrap gap-2 border-t border-border-soft pt-3">
             {links.map((l) => (
@@ -29,15 +30,36 @@ export function AccountPage() {
           </div>
         </div>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <ChangePassword />
-        <Devices />
-      </div>
+      <Security />
+      <Devices />
     </div>
   );
 }
 
-function ChangePassword() {
+function Security() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Bảo mật</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium">Mật khẩu</div>
+            <div className="text-xs text-muted-foreground">Tối thiểu 6 ký tự</div>
+          </div>
+          <Button variant="secondary" className="shrink-0" onClick={() => setOpen(true)}>
+            Đổi mật khẩu
+          </Button>
+        </div>
+      </CardContent>
+      {open && <ChangePasswordDialog onClose={() => setOpen(false)} />}
+    </Card>
+  );
+}
+
+function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const m = useMutation({
@@ -48,32 +70,34 @@ function ChangePassword() {
     },
   });
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Đổi mật khẩu</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.mutate();
-          }}
-        >
-          <Field label="Mật khẩu hiện tại">
-            <Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
-          </Field>
-          <Field label="Mật khẩu mới" hint="Tối thiểu 6 ký tự. Đổi xong, các thiết bị khác bị đăng xuất.">
-            <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
-          </Field>
-          <ErrorText error={m.error} />
-          {m.data && <Notice>Đã đổi mật khẩu. {m.data.other_sessions_revoked} thiết bị khác đã bị đăng xuất.</Notice>}
-          <Button type="submit" disabled={m.isPending}>
-            Đổi mật khẩu
+    <Modal title="Đổi mật khẩu" open onClose={onClose} dirty={!m.data && (cur !== "" || next !== "")} maxWidth="max-w-[420px]">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        <Field label="Mật khẩu hiện tại">
+          <Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
+        </Field>
+        <Field label="Mật khẩu mới" hint="Tối thiểu 6 ký tự. Đổi xong, các thiết bị khác bị đăng xuất.">
+          <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
+        </Field>
+        <ErrorText error={m.error} />
+        {m.data && <Notice>Đã đổi mật khẩu. {m.data.other_sessions_revoked} thiết bị khác đã bị đăng xuất.</Notice>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {m.data ? "Đóng" : "Hủy"}
           </Button>
-        </form>
-      </CardContent>
-    </Card>
+          {!m.data && (
+            <Button type="submit" disabled={m.isPending}>
+              Đổi mật khẩu
+            </Button>
+          )}
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -87,35 +111,46 @@ interface SessionRow {
   last_seen_at: string;
 }
 
+const DEVICE_LIMIT = 5;
+
 function Devices() {
   const qc = useQueryClient();
+  const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ["sessions"], queryFn: () => api<SessionRow[]>("GET", "/auth/sessions") });
   const revoke = useMutation({ mutationFn: (id: string) => api("DELETE", `/auth/sessions/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ["sessions"] }) });
+  const rows = [...(q.data ?? [])].sort((x, y) => Number(y.current) - Number(x.current));
+  const shown = all ? rows : rows.slice(0, DEVICE_LIMIT);
+  const hidden = rows.length - DEVICE_LIMIT;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Thiết bị đang đăng nhập</CardTitle>
+        <CardTitle>Thiết bị đang đăng nhập{q.data ? ` (${rows.length})` : ""}</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 text-sm">
+      <CardContent className="flex flex-col text-sm">
         <ErrorText error={q.error ?? revoke.error} />
-        {q.data?.map((s) => (
-          <div key={s.id} className="flex items-start justify-between gap-2 border-t border-border-soft pt-2">
-            <Monitor size={18} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-            <div className="min-w-0 flex-1">
-              <div className="truncate">{s.user_agent ?? "Không rõ thiết bị"}</div>
-              <div className="text-xs text-muted-foreground">
-                IP {s.ip ?? "—"} · đăng nhập {fmtTime(s.created_at)} · dùng gần nhất {fmtTime(s.last_seen_at)}
+        {shown.map((s, i) => (
+          <div key={s.id} className={`flex min-h-12 items-center gap-3 py-1.5 ${i > 0 ? "border-t border-border-soft" : ""}`}>
+            <Monitor size={18} aria-hidden className="shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1" title={`Đăng nhập ${fmtTime(s.created_at)}`}>
+              <div className="truncate text-[13px] font-medium">{s.user_agent ?? "Không rõ thiết bị"}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {s.ip ?? "—"} · dùng gần nhất {formatRelative(s.last_seen_at).toLowerCase()}
               </div>
             </div>
             {s.current ? (
               <Badge tone="ok">Thiết bị này</Badge>
             ) : (
-              <Button variant="secondary" onClick={() => revoke.mutate(s.id)}>
+              <Button variant="ghost" className="shrink-0" onClick={() => revoke.mutate(s.id)}>
                 Đăng xuất
               </Button>
             )}
           </div>
         ))}
+        {hidden > 0 && (
+          <Button variant="ghost" className="mt-1 self-start" onClick={() => setAll((v) => !v)}>
+            {all ? "Thu gọn" : `Xem thêm ${hidden} thiết bị`}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
