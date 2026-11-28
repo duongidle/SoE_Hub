@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/components/ui/toast";
 import { api, fmtTime, parseVnDateTime } from "@/lib/api";
 import { AudiencePicker } from "./audience-picker";
-import { ACCENTS, type Appearance, type FormConfig, type FormDetail, type Quiz } from "./model";
+import { type FormConfig, type FormDetail, type Quiz } from "./model";
 
 const toIso = (t: string): string | null => parseVnDateTime(t)?.toISOString() ?? null;
 
@@ -113,9 +113,6 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush }: {
   const setQuiz = (p: Partial<Quiz>) => change({ ...cfg, quiz: { ...quiz, ...p } });
   const [quizErr, setQuizErr] = useState<string | null>(null);
   const graders = useMutation({ mutationFn: (ids: string[]) => api("PATCH", `/forms/${form.id}`, { options: { ...form.options, graders: ids } }), onSuccess: reload });
-  const ap = cfg.appearance ?? {};
-  const setAp = (p: Partial<Appearance>) => change({ ...cfg, appearance: { ...ap, ...p } });
-  const ty = ap.thank_you ?? {};
   const [json, setJson] = useState("");
   const exp = useMutation({ mutationFn: async () => { await flush(); return api<unknown>("GET", `/forms/export?form_id=${form.id}`); }, onSuccess: (r) => setJson(JSON.stringify(r, null, 2)) });
   const imp = useMutation({ mutationFn: async () => { let parsed: unknown; try { parsed = JSON.parse(json); } catch { throw new Error("JSON không hợp lệ."); } return api("PUT", `/forms/${form.id}/json`, { json: parsed }); }, onSuccess: async () => { notify.ok("Đã nhập JSON vào bản nháp"); await reloadDraft(); } });
@@ -177,16 +174,6 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush }: {
             <Row label="Đáp án và điểm từng câu" hint="Đặt ở bước Thiết kế, khi chọn câu hỏi." />
           </div>
         )}
-      </Card>
-
-      <Card title="Giao diện">
-        <Row label="Ảnh bìa" hint="Đường dẫn ảnh (URL)." wide><Input value={ap.cover ?? ""} aria-label="Ảnh bìa (URL)" onChange={(e) => setAp({ cover: e.target.value || undefined })} /></Row>
-        <Row label="Logo" hint="Đường dẫn ảnh (URL)." wide><Input value={ap.logo ?? ""} aria-label="Logo (URL)" onChange={(e) => setAp({ logo: e.target.value || undefined })} /></Row>
-        <Row label="Màu nhấn"><Select className={wide} aria-label="Màu nhấn" value={ap.accent ?? "blue"} onChange={(e) => setAp({ accent: e.target.value })}>{Object.entries(ACCENTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Row>
-        <Row label="Độ rộng"><Select className={wide} aria-label="Độ rộng" value={ap.width ?? "medium"} onChange={(e) => setAp({ width: e.target.value as Appearance["width"] })}><option value="narrow">Hẹp</option><option value="medium">Vừa</option><option value="wide">Rộng</option></Select></Row>
-        <Row label="Lời cảm ơn sau khi gửi" wide><Textarea rows={2} value={ty.text ?? ""} aria-label="Lời cảm ơn sau khi gửi" placeholder="Cảm ơn bạn đã gửi phản hồi." onChange={(e) => setAp({ thank_you: { ...ty, text: e.target.value || undefined } })} /></Row>
-        <Row label="Hoặc chuyển tới URL" hint="Có đặt thì chuyển tới đây thay cho lời cảm ơn." wide><Input value={ty.redirect_url ?? ""} aria-label="Chuyển tới URL" onChange={(e) => setAp({ thank_you: { ...ty, redirect_url: e.target.value || undefined } })} /></Row>
-        <Toggle checked={ty.again !== false} onChange={(v) => setAp({ thank_you: { ...ty, again: v } })} label="Nút “Gửi phản hồi khác”" hint="Hiện sau khi người điền gửi xong." />
       </Card>
 
       <Card title="Nâng cao" action={<button type="button" aria-expanded={adv} onClick={() => setAdv((a) => !a)} className="rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="advanced-toggle">{adv ? "Thu gọn" : "Mở"}</button>}>

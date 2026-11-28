@@ -108,6 +108,15 @@ test.describe("7B1", () => {
     await page.getByTestId("toc-item").filter({ hasText: "Bạn thích gì" }).click();
     await page.getByTestId("side-props").click();
     await expect(page.getByTestId("q-label")).toHaveValue("Bạn thích gì");
+    // the look of the form is a tab of this panel: the accent changes the strip of the sheet at once
+    await page.getByTestId("side-look").click();
+    await page.getByTestId("accent-green").click();
+    await expect(page.getByTestId("canvas").locator("div.h-1").first()).toHaveAttribute("style", /21, 128, 61|#15803d/);
+    await page.getByTestId("width-wide").click();
+    await expect(page.getByTestId("canvas").locator("div.max-w-4xl")).toHaveCount(1);
+    await page.getByTestId("accent-blue").click();
+    await page.getByTestId("width-medium").click();
+    await page.getByTestId("side-props").click();
 
     // link: make a new column for "Họ tên" and "Tuổi"
     for (const t of ["Họ tên", "Tuổi"]) {

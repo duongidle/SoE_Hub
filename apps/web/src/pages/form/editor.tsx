@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { BLOCK_NAME } from "./kinds";
 import { STATUS_LABEL, STATUS_TONE } from "./list";
 import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, moveBlock, type PublishIssue, type Question, removeBlock, rid, WIDTHS, ACCENTS } from "./model";
+import { AppearancePanel } from "./appearance";
 import { PropsPanel } from "./props";
 import { FormRenderer } from "./renderer";
 import { ResponsesTab } from "./responses";
@@ -59,7 +60,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("idle");
   const [savedAt, setSavedAt] = useState("");
-  const [side, setSide] = useState<"props" | "toc">("props");
+  const [side, setSide] = useState<"props" | "toc" | "look">("props");
   const stamp = () => setSavedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
   const [hasUnpub, setHasUnpub] = useState(d.has_unpublished);
   const [issues, setIssues] = useState<PublishIssue[]>([]);
@@ -257,11 +258,11 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
           {!previewing && (
             <aside className={cn(scroller, "w-full shrink-0 border-t border-border bg-card p-4 lg:w-[320px] lg:border-l lg:border-t-0")} aria-label="Thuộc tính" data-testid="props-panel">
               <div role="tablist" aria-label="Bảng bên phải" className="-mx-1 mb-4 flex gap-1 border-b border-border-soft">
-                {([["props", "Thuộc tính"], ["toc", "Mục lục"]] as const).map(([v, l]) => (
+                {([["props", "Thuộc tính"], ["toc", "Mục lục"], ["look", "Giao diện"]] as const).map(([v, l]) => (
                   <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} data-testid={`side-${v}`} className={cn("-mb-px min-h-11 cursor-pointer border-b-2 px-3 text-xs sm:min-h-8", side === v ? "border-primary font-medium text-primary" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>{l}</button>
                 ))}
               </div>
-              {side === "toc" ? toc : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} num={numbers.get(chosen.id) ?? null} change={change} formId={id} tableId={d.table_id} flush={flush} reload={reload} /> : (
+              {side === "look" ? <AppearancePanel cfg={cfg} change={change} /> : side === "toc" ? toc : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} num={numbers.get(chosen.id) ?? null} change={change} formId={id} tableId={d.table_id} flush={flush} reload={reload} /> : (
                 <p className="text-sm text-muted-foreground">Chọn một câu trên tờ form để sửa nhãn, mô tả, lựa chọn và công tắc của câu đó.</p>
               )}
             </aside>

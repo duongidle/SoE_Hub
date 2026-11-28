@@ -16,7 +16,7 @@ const Check = ({ checked, onChange, children, testid }: { checked: boolean; onCh
 );
 
 /** A switch row of the properties panel (mockup: name 13px/600, hint 12px muted). */
-function Toggle({ checked, onChange, label, hint, testid }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string; testid: string }) {
+export function Toggle({ checked, onChange, label, hint, testid }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string; testid: string }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-2.5 sm:min-h-0">
       <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
