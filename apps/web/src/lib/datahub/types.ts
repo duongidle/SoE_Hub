@@ -18,6 +18,8 @@ export interface DatahubBrief {
   id: string;
   name: string;
   description: string | null;
+  /** Icon chosen by the owner (a name of the fixed list); null = default. */
+  icon?: string | null;
   owner_id: string;
   owner_name: string | null;
   access: Level;

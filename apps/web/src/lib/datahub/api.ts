@@ -21,8 +21,8 @@ export const getDatahub = (id: string) => api<DatahubBrief>("GET", `/datahubs/${
 export const getTable = (id: string) => api<TableDetail>("GET", `/tables/${id}`);
 export const getLimits = () => api<Limits>("GET", "/datahub/limits");
 
-export const createDatahub = (name: string, description?: string) => api<DatahubBrief>("POST", "/datahubs", { name, description: description || undefined });
-export const updateDatahub = (id: string, body: { name?: string; description?: string | null; version?: number }) => api<DatahubBrief>("PATCH", `/datahubs/${id}`, body);
+export const createDatahub = (name: string, description?: string, icon?: string | null) => api<DatahubBrief>("POST", "/datahubs", { name, description: description || undefined, icon: icon || undefined });
+export const updateDatahub = (id: string, body: { name?: string; description?: string | null; icon?: string | null; version?: number }) => api<DatahubBrief>("PATCH", `/datahubs/${id}`, body);
 export const deleteDatahub = (id: string) => api("DELETE", `/datahubs/${id}`);
 export const restoreDatahub = (id: string, name?: string) => api("POST", `/datahubs/${id}/restore`, name ? { name } : {});
 

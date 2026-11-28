@@ -160,10 +160,10 @@ test("menu Datahub, danh sách: tạo, đổi tên, xoá và hoàn tác; 4 trạ
 
   // Shared with me: the owner's name and the permission, no menu of options.
   await viewer.page.goto("/datahub");
-  await viewer.page.getByRole("tab", { name: /Được chia sẻ với tôi/ }).click();
+  await viewer.page.getByRole("tab", { name: /Được chia sẻ/ }).click();
   await expect(viewer.page).toHaveURL(/[?&]tab=shared/);
   await viewer.page.reload();
-  await expect(viewer.page.getByRole("tab", { name: /Được chia sẻ với tôi/ })).toHaveAttribute("aria-selected", "true");
+  await expect(viewer.page.getByRole("tab", { name: /Được chia sẻ/ })).toHaveAttribute("aria-selected", "true");
   await expect(viewer.page.getByText(`Chủ: Đặng Thị Ngọc Hân ${p}`)).toBeVisible();
   await viewer.shot("12b2-datahub-owner-chip");
   await expect(viewer.page.getByText("Xem", { exact: true }).first()).toBeVisible();
@@ -512,7 +512,7 @@ test("10.000 dòng: nạp từng trang, cuộn xuống cuối, số dòng đúng
 test("dữ liệu xấu nhất: tên dài đúng giới hạn, ký tự đặc biệt, tên người rất dài, số lớn và âm", async () => {
   const pg = viewer.page;
   await pg.goto("/datahub");
-  await pg.getByRole("tab", { name: /Được chia sẻ với tôi/ }).click();
+  await pg.getByRole("tab", { name: /Được chia sẻ/ }).click();
   const card = pg.getByRole("link", { name: `Mở datahub ${worst.name}` });
   await expect(card).toBeVisible();
   await expect(pg.getByText("Chủ: Nguyễn Trần Bảo Khánh Linh Phương")).toBeVisible();
