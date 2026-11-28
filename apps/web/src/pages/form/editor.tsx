@@ -152,12 +152,12 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const showUnpub = published && hasUnpub;
   const prevBtn = "inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 text-xs font-medium sm:min-h-7";
   const bar = (
-    <div className="grid min-h-[46px] shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-1.5 lg:grid-cols-[1fr_auto_1fr] lg:px-5" data-testid="publish-bar">
+    <div className="grid min-h-[46px] shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-1.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:px-5" data-testid="publish-bar">
       <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-1.5 tabular-nums" data-testid="save-status" aria-live="polite">
+        <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5 tabular-nums lg:max-[1399px]:shrink" data-testid="save-status" aria-live="polite">
           {save === "saving" ? <><Loader2 size={14} className="shrink-0 animate-spin" aria-hidden /><span className="truncate">Đang lưu…</span></> : save === "error" ? <><CircleAlert size={14} className="shrink-0 text-bad" aria-hidden /><span className="truncate">Lỗi lưu, thử lại</span></> : <><Check size={14} className="shrink-0 text-ok" aria-hidden /><span className="truncate">Đã lưu nháp{savedAt && ` lúc ${savedAt}`}</span></>}
         </span>
-        {showUnpub && <span className="shrink-0 font-medium text-warn" data-testid="unpublished-note">Có thay đổi chưa xuất bản</span>}
+        {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       </div>
       <div role="tablist" aria-label="Các bước" className="order-last flex w-full items-center overflow-x-auto rounded-[11px] border border-border bg-muted p-1 lg:order-none lg:w-auto lg:justify-self-center">
         {STEPS.map((s, n) => {
@@ -170,10 +170,10 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-2 lg:justify-self-end">
+      <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-self-end">
         {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
         <div className="inline-flex items-center rounded-[9px] border border-border bg-card p-0.5" role="group" aria-label="Xem trước">
-          <button type="button" className={cn(prevBtn, step === "design" && view === "desktop" ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")} aria-pressed={step === "design" && view === "desktop"} title="Xem trước giao diện máy tính" onClick={() => { setStep("design"); setView(view === "desktop" ? "edit" : "desktop"); }} data-testid="preview-toggle"><Monitor size={14} aria-hidden />Xem trước</button>
+          <button type="button" className={cn(prevBtn, step === "design" && view === "desktop" ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")} aria-pressed={step === "design" && view === "desktop"} title="Xem trước giao diện máy tính" onClick={() => { setStep("design"); setView(view === "desktop" ? "edit" : "desktop"); }} data-testid="preview-toggle"><Monitor size={14} aria-hidden /><span className="lg:max-xl:sr-only">Xem trước</span></button>
           <button type="button" className={cn(prevBtn, "px-2", step === "design" && view === "phone" ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")} aria-pressed={step === "design" && view === "phone"} aria-label="Xem trước trên điện thoại" title="Xem trước giao diện điện thoại" onClick={() => { setStep("design"); setView(view === "phone" ? "edit" : "phone"); }} data-testid="view-phone"><Smartphone size={14} aria-hidden /></button>
         </div>
         <Button onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} data-testid="publish"><Check size={14} aria-hidden />Xuất bản</Button>
