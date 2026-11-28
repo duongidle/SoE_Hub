@@ -159,12 +159,12 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
         </span>
         {showUnpub && <span className="shrink-0 font-medium text-warn" data-testid="unpublished-note">Có thay đổi chưa xuất bản</span>}
       </div>
-      <div role="tablist" aria-label="Các bước" className="order-last flex w-full gap-0.5 overflow-x-auto rounded-[11px] border border-border bg-muted p-1 lg:order-none lg:w-auto lg:justify-self-center">
+      <div role="tablist" aria-label="Các bước" className="order-last flex w-full items-center overflow-x-auto rounded-[11px] border border-border bg-muted p-1 lg:order-none lg:w-auto lg:justify-self-center">
         {STEPS.map((s, n) => {
           const on = step === s.value;
           return (
             <button key={s.value} type="button" role="tab" aria-selected={on} onClick={() => { setStep(s.value); if (s.value === "design") setView("edit"); }} data-testid={`step-${s.value}`}
-              className={cn("inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-sm sm:min-h-7", on ? "bg-card font-medium text-primary shadow-2xs" : "font-medium text-muted-foreground hover:text-foreground")}>
+              className={cn("inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1 text-[13px] sm:min-h-7", on ? "border-border-soft bg-card font-semibold text-primary shadow-[0_1px_2px_rgba(30,27,58,0.07)]" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>
               <span className="hidden min-[1400px]:inline-flex"><s.icon size={14} aria-hidden /></span>{n + 1}. {s.label}{s.value === "responses" && <span className="rounded-full bg-primary-soft px-1.5 text-[11px] font-medium text-primary">{d.response_count}</span>}
             </button>
           );
