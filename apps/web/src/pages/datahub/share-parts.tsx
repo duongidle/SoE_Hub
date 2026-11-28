@@ -1,11 +1,11 @@
 import { ChevronDown, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import type * as React from "react";
 import { Button } from "@/components/ui/form";
 import { Menu, MenuCheckItem, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { PeoplePicker } from "@/components/ui/people-picker";
 import { PersonChip, usePersonInfo, type PersonInfo } from "@/components/ui/person";
 import { Popover } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 
 /** The width of both share boxes (datahub and dashboard). */
 export const SHARE_WIDTH = "max-w-[560px]";
@@ -77,7 +77,7 @@ export function AccessList({ children, testid }: { children: ReactNode; testid?:
   return (
     <section aria-label="Người đang được chia sẻ" className="flex flex-col gap-1">
       <h3 className="text-[13px] font-semibold">Người có quyền truy cập</h3>
-      <ul className="-mx-2 flex max-h-[280px] flex-col overflow-y-auto" data-testid={testid}>{children}</ul>
+      <ul className="-mx-2 flex max-h-[280px] flex-col gap-1 overflow-y-auto" data-testid={testid}>{children}</ul>
     </section>
   );
 }
@@ -94,39 +94,89 @@ export function OwnerRow({ id, name }: { id: string; name?: string | null }) {
   );
 }
 
-/** One person with access: avatar and name, one muted line "email · scope", and at the right the permission menu with "Thu hồi quyền" last. */
-export function AccessRow<P extends string>({ person, sub, permission, permissions, onPermission, onRevoke, busy, testid, menuLabel }: {
-  person: PersonInfo;
-  sub: string;
-  permission: P;
-  permissions: { value: P; label: string }[];
-  onPermission: (p: P) => void;
-  onRevoke: () => void;
-  busy?: boolean;
-  testid: string;
-  menuLabel: string;
-}) {
+type PermOption<P extends string> = { value: P; label: string };
+
+function PermMenu<P extends string>({ permission, permissions, menuLabel, busy, onPermission, onRevoke }: { permission: P; permissions: PermOption<P>[]; menuLabel: string; busy?: boolean; onPermission: (p: P) => void; onRevoke: () => void }) {
   const cur = permissions.find((x) => x.value === permission)?.label ?? permission;
   return (
-    <li className="flex min-h-12 items-center gap-2 rounded-lg px-2 hover:bg-muted/60" data-testid={testid}>
-      <div className="min-w-0 flex-1">
-        <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
-        <div className="truncate pl-9 text-xs text-muted-foreground -mt-0.5" title={sub}>{sub}</div>
+    <Menu trigger={<MenuButton label={menuLabel} disabled={busy}>{cur}</MenuButton>}>
+      {permissions.map((p) => (
+        <MenuCheckItem key={p.value} checked={p.value === permission} onSelect={() => p.value !== permission && onPermission(p.value)}>{p.label}</MenuCheckItem>
+      ))}
+      <MenuSeparator />
+      <MenuItem danger onSelect={onRevoke}>Thu hồi quyền</MenuItem>
+    </Menu>
+  );
+}
+
+const MenuButton = ({ label, disabled, children, ...rest }: { label: string; disabled?: boolean; children: ReactNode } & React.ComponentProps<"button">) => (
+  <button type="button" aria-label={label} disabled={disabled} className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-primary-soft hover:text-foreground disabled:opacity-50 sm:min-h-8" {...rest}>
+    {children}
+    <ChevronDown size={14} aria-hidden />
+  </button>
+);
+
+const ROW = "flex min-h-12 items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted/60";
+
+/** One grant of a person: scope name and its permission menu. */
+export interface Grant<P extends string> {
+  id: string;
+  scope: string;
+  permission: P;
+  menuLabel: string;
+  busy?: boolean;
+  onPermission: (p: P) => void;
+  onRevoke: () => void;
+}
+
+/**
+ * One person, one row. One grant: "email · scope" and the permission menu. Several grants: "email · 3 bảng" and a button (with the shared
+ * permission when all are equal) that unfolds the grants in place, each indented with its own permission menu.
+ */
+export function PersonAccess<P extends string>({ person, grants, permissions, testid, scopeNoun = "bảng" }: { person: PersonInfo; grants: Grant<P>[]; permissions: PermOption<P>[]; testid: string; scopeNoun?: string }) {
+  const [open, setOpen] = useState(false);
+  const name = person.full_name;
+  const email = person.email ?? "";
+  const first = grants[0]!;
+  if (grants.length === 1) {
+    const sub = first.scope ? `${email} · ${first.scope}` : email;
+    return (
+      <li className={ROW} data-testid={testid}>
+        <div className="min-w-0 flex-1">
+          <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
+          <div className="mt-0.5 truncate pl-9 text-xs text-muted-foreground" title={sub}>{sub}</div>
+        </div>
+        <PermMenu permission={first.permission} permissions={permissions} menuLabel={first.menuLabel} busy={first.busy} onPermission={first.onPermission} onRevoke={first.onRevoke} />
+      </li>
+    );
+  }
+  const hasAll = grants.some((g) => g.scope === ALL_SCOPE);
+  const sub = `${email} · ${hasAll ? ALL_SCOPE : `${grants.length} ${scopeNoun}`}`;
+  const same = grants.every((g) => g.permission === first.permission);
+  const count = `${grants.length} ${hasAll ? "phạm vi" : scopeNoun}`;
+  const summary = same ? `${permissions.find((x) => x.value === first.permission)?.label ?? first.permission} · ${count}` : count;
+  return (
+    <li className="flex flex-col" data-testid={testid}>
+      <div className={ROW}>
+        <div className="min-w-0 flex-1">
+          <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
+          <div className="mt-0.5 truncate pl-9 text-xs text-muted-foreground" title={sub}>{sub}</div>
+        </div>
+        <MenuButton label={`${name}: ${count}`} aria-expanded={open} onClick={() => setOpen(!open)}>{summary}</MenuButton>
       </div>
-      <Menu
-        trigger={
-          <button type="button" aria-label={menuLabel} disabled={busy} className={cn("inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-primary-soft hover:text-foreground disabled:opacity-50 sm:min-h-8")}>
-            {cur}
-            <ChevronDown size={14} aria-hidden />
-          </button>
-        }
-      >
-        {permissions.map((p) => (
-          <MenuCheckItem key={p.value} checked={p.value === permission} onSelect={() => p.value !== permission && onPermission(p.value)}>{p.label}</MenuCheckItem>
-        ))}
-        <MenuSeparator />
-        <MenuItem danger onSelect={onRevoke}>Thu hồi quyền</MenuItem>
-      </Menu>
+      {open && (
+        <ul className="flex flex-col">
+          {grants.map((g) => (
+            <li key={g.id} className="flex min-h-10 items-center gap-2 rounded-lg py-0.5 pl-11 pr-2 hover:bg-muted/60" data-testid={`${testid}-grant`}>
+              <span className="min-w-0 flex-1 truncate text-[13px]" title={g.scope}>{g.scope}</span>
+              <PermMenu permission={g.permission} permissions={permissions} menuLabel={g.menuLabel} busy={g.busy} onPermission={g.onPermission} onRevoke={g.onRevoke} />
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
+
+/** The scope text of a share that covers the whole datahub. */
+export const ALL_SCOPE = "Cả datahub";

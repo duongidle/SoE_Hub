@@ -10,9 +10,16 @@ import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { AccessList, AccessRow, AddPeopleRow, OwnerRow, SHARE_WIDTH } from "./share-parts";
+import { AccessList, AddPeopleRow, OwnerRow, PersonAccess, SHARE_WIDTH } from "./share-parts";
 import { dhKeys, getTable, listShares, removeShare, setShare, setShareOptions, sharedTagged, type Share, type ShareOptionsBody } from "@/lib/datahub/api";
 import type { DatahubBrief, TableDetail } from "@/lib/datahub/types";
+
+/** The shares of one person together, people in the order of their first share. */
+const groupByPerson = (shares: Share[]) => {
+  const m = new Map<string, Share[]>();
+  for (const s of shares) m.set(s.grantee_id, [...(m.get(s.grantee_id) ?? []), s]);
+  return [...m.values()];
+};
 
 const keyOf = (datahubId: string) => ["dh-shares", datahubId] as const;
 
@@ -57,23 +64,23 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
           ) : q.error ? (
             <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách chia sẻ" />
           ) : (
-            shares.map((s) => {
-              const name = s.grantee_name ?? "người này";
-              return (
-                <AccessRow
-                  key={s.id}
-                  testid="share-row"
-                  person={{ id: s.grantee_id, full_name: s.grantee_name ?? "—", email: s.grantee_email }}
-                  sub={`${s.grantee_email ?? ""} · ${tableName(s.table_id)}`}
-                  permission={s.permission}
-                  permissions={SHARE_PERMISSIONS.map((p) => ({ value: p, label: SHARE_PERMISSION_LABELS[p] }))}
-                  menuLabel={`Quyền của ${name} với ${tableName(s.table_id)}`}
-                  busy={change.isPending || (askRevoke.isPending && askRevoke.variables?.id === s.id) || (revoke.isPending && revoke.variables?.id === s.id)}
-                  onPermission={(permission) => change.mutate({ s, permission })}
-                  onRevoke={() => askRevoke.mutate(s)}
-                />
-              );
-            })
+            groupByPerson(shares).map((g) => (
+              <PersonAccess
+                key={g[0]!.grantee_id}
+                testid="share-row"
+                person={{ id: g[0]!.grantee_id, full_name: g[0]!.grantee_name ?? "—", email: g[0]!.grantee_email }}
+                permissions={SHARE_PERMISSIONS.map((p) => ({ value: p, label: SHARE_PERMISSION_LABELS[p] }))}
+                grants={g.map((s) => ({
+                  id: s.id,
+                  scope: tableName(s.table_id),
+                  permission: s.permission,
+                  menuLabel: `Quyền của ${s.grantee_name ?? "người này"} với ${tableName(s.table_id)}`,
+                  busy: change.isPending || (askRevoke.isPending && askRevoke.variables?.id === s.id) || (revoke.isPending && revoke.variables?.id === s.id),
+                  onPermission: (permission: SharePermission) => change.mutate({ s, permission }),
+                  onRevoke: () => askRevoke.mutate(s),
+                }))}
+              />
+            ))
           )}
         </AccessList>
         {!q.isLoading && !q.error && shares.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa chia sẻ cho ai</p>}
@@ -174,7 +181,7 @@ function SplitOptions({ dh }: { dh: DatahubBrief }) {
               <Select value={tableId} onChange={(e) => setTableId(e.target.value)} aria-label="Bảng cần đặt phân quyền">
                 {tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </Select>
-              {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.error || !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bảng" /> : <SplitForm key={`${q.data.id}:${q.data.version}`} table={q.data} />}
+              {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.error || !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bảng" /> : <SplitForm key={q.data.id} table={q.data} />}
             </>
           )}
         </div>

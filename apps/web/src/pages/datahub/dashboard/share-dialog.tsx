@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { addDashShare, dashKeys, getDashboard, listDashShares, removeDashShare, updateDashboard } from "@/lib/dashboard/api";
 import type { DashboardBrief } from "@/lib/dashboard/types";
-import { AccessList, AccessRow, AddPeopleRow, OwnerRow, SHARE_WIDTH } from "../share-parts";
+import { AccessList, AddPeopleRow, OwnerRow, PersonAccess, SHARE_WIDTH } from "../share-parts";
 
 const keyOf = (id: string) => ["mt-dash-shares", id] as const;
 
@@ -83,17 +83,12 @@ export function DashboardShareDialog({ dashboard, ownerId, datahubId, onClose }:
             <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách chia sẻ" />
           ) : (
             shares.map((s) => (
-              <AccessRow
+              <PersonAccess
                 key={s.id}
                 testid="dshare-row"
                 person={{ id: s.grantee_id, full_name: s.full_name ?? "—", email: s.email }}
-                sub={s.email ?? ""}
-                permission="view"
                 permissions={[{ value: "view", label: "Xem" }]}
-                menuLabel={`Quyền của ${s.full_name ?? "người này"}`}
-                busy={revoke.isPending && revoke.variables === s.id}
-                onPermission={() => undefined}
-                onRevoke={() => revoke.mutate(s.id)}
+                grants={[{ id: s.id, scope: "", permission: "view", menuLabel: `Quyền của ${s.full_name ?? "người này"}`, busy: revoke.isPending && revoke.variables === s.id, onPermission: () => undefined, onRevoke: () => revoke.mutate(s.id) }]}
               />
             ))
           )}
