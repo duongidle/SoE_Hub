@@ -27,9 +27,9 @@ function FakeInput({ q }: { q: Question }) {
       const min = q.scale?.min ?? 1, max = q.scale?.max ?? 5;
       const steps = Array.from({ length: Math.max(0, Math.min(11, max - min + 1)) }, (_, i) => min + i);
       return (
-        <div>
+        <div className="w-fit max-w-full">
           <div className="flex flex-wrap gap-2" aria-hidden>{steps.map((n) => <span key={n} className="inline-flex size-9 items-center justify-center rounded-full border border-border text-sm text-muted-foreground">{n}</span>)}</div>
-          {(q.scale?.min_label || q.scale?.max_label) && <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{q.scale?.min_label}</span><span>{q.scale?.max_label}</span></div>}
+          {(q.scale?.min_label || q.scale?.max_label) && <div className="mt-1 flex justify-between gap-3 text-xs text-muted-foreground"><span>{q.scale?.min_label}</span><span>{q.scale?.max_label}</span></div>}
         </div>
       );
     }

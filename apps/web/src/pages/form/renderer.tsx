@@ -118,15 +118,15 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
       const on = (n: number) => (q.input === "rating" ? typeof value === "number" && n <= value : value === n);
       const rating = q.input === "rating";
       return (
-        <div>
+        <div className={rating ? undefined : "w-fit max-w-full"}>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.label}>
             {items.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[13px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:max-w-16", on(n) ? (rating ? "border-amber-300 bg-amber-50 text-amber-800" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-slate-200 bg-card text-muted-foreground hover:border-primary-border hover:bg-[#FAF9FE]")}>
+              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[13px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:w-16 sm:flex-none", on(n) ? (rating ? "border-amber-300 bg-amber-50 text-amber-800" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-slate-200 bg-card text-muted-foreground hover:border-primary-border hover:bg-[#FAF9FE]")}>
                 {rating ? <><Star size={20} aria-label={`${n} sao`} className={on(n) ? "fill-amber-400 text-amber-400" : "text-slate-300"} /><span className="text-[11px]">{n} sao</span></> : n}
               </button>
             ))}
           </div>
-          {q.input === "scale" && (q.scale?.min_label || q.scale?.max_label) && <div className="mt-1.5 flex justify-between px-1 text-[11px] text-muted-foreground"><span>{q.scale?.min_label}</span><span>{q.scale?.max_label}</span></div>}
+          {q.input === "scale" && (q.scale?.min_label || q.scale?.max_label) && <div className="mt-1.5 flex justify-between gap-3 text-[11px] text-muted-foreground"><span>{q.scale?.min_label}</span><span>{q.scale?.max_label}</span></div>}
         </div>
       );
     }
