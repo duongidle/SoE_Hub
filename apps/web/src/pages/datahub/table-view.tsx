@@ -496,11 +496,11 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
   // What belongs to the rows: add a row (the one main button of the screen), undo and redo, actions on the selection, the groups.
   const rowTools = (
     <>
-      {canWrite && (
-        <>
-          <Button onClick={() => void addRow()} disabled={columnsEmpty} className={TOOL_BTN}><Plus size={14} aria-hidden /> Thêm dòng</Button>
-        </>
+      {canWrite && session.grouped && (
+        // The grouped grid has no line at its foot to add a row in, so the button stays here.
+        <Button onClick={() => void addRow()} disabled={columnsEmpty} className={TOOL_BTN}><Plus size={14} aria-hidden /> Thêm dòng</Button>
       )}
+      {!columnsEmpty && store.known && <span className="px-1 text-xs tabular-nums text-muted-foreground" data-testid="row-count">{formatCount(total, "dòng")}</span>}
       {session.grouped && (
         <>
           <Button variant="ghost" className={TOOL_BTN} title="Thu gọn tất cả nhóm" aria-label="Thu gọn tất cả" onClick={() => session.setAllCollapsed(true)} data-testid="groups-collapse-all"><ChevronsDownUp size={14} aria-hidden /><span aria-hidden>Thu gọn</span></Button>
@@ -534,11 +534,12 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
           </div>
         )}
       </div>
-      <div className={cn("flex min-h-4 flex-wrap items-center gap-x-3 text-xs text-muted-foreground", flush && "shrink-0 border-t border-border-soft px-4 py-1.5 lg:px-5")} aria-live="polite">
-        {!columnsEmpty && store.known && <span>{formatCount(total, "dòng")}</span>}
-        {saving > 0 ? <span>Đang lưu...</span> : null}
-        {statusText ? <span>{statusText}</span> : null}
-      </div>
+      {(saving > 0 || !!statusText || !flush) && (
+        <div className={cn("flex min-h-4 flex-wrap items-center gap-x-3 text-xs text-muted-foreground", flush && "shrink-0 border-t border-border-soft px-4 py-1.5 lg:px-5")} aria-live="polite">
+          {saving > 0 ? <span>Đang lưu...</span> : null}
+          {statusText ? <span>{statusText}</span> : null}
+        </div>
+      )}
       {openRow && <RowPanel session={session} rowId={openRow} level={level} onClose={() => setOpenRow(null)} onNavigate={setOpenRow} />}
       {bulk && <BulkEdit session={session} level={level} ids={sel.ids} onClose={() => setBulk(false)} />}
     </div>

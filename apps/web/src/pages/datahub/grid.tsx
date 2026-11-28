@@ -122,7 +122,9 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
   // While a column is being dragged wider the new width shows at once; the view saves it when the drag ends.
   const [drag, setDrag] = useState<Record<string, number>>({});
   const widthOf = useCallback((c: Column) => drag[c.id] ?? view.widths[c.key] ?? defaultWidth(c), [drag, view.widths]);
-  const gridColumns: GridColumn[] = useMemo(() => columns.map((c) => ({ id: c.id, title: c.name, width: widthOf(c), hasMenu: true })), [columns, widthOf]);
+  // The "+ Thêm dòng" line at the foot: primary text and plus, primary-soft on hover (the theme override goes on every column: the line is drawn per column).
+  const addLine = useMemo(() => (ready ? { themeOverride: { textMedium: token("--primary"), bgIconHeader: token("--primary"), bgHeaderHovered: token("--primary-soft") } } : undefined), [ready]);
+  const gridColumns: GridColumn[] = useMemo(() => columns.map((c) => ({ id: c.id, title: c.name, width: widthOf(c), hasMenu: true, trailingRowOptions: addLine })), [columns, widthOf, addLine]);
   const ROW_HEIGHT = view.rowHeight;
   const grouped = session.grouped;
   const groupCols = useMemo(() => (session.query.group ?? []).map((g) => session.table.columns.find((c) => c.key === g.field)), [session]);

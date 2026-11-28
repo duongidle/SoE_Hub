@@ -364,7 +364,7 @@ test("hoàn tác và làm lại (Ctrl+Z, nút), điền xuống (Ctrl+D)", async
   // A row added with the button: undo sends it to the trash, redo brings it back; Ctrl+Z does the same.
   const count = async () => Number(((await pg.getByText(/^[\d.]+ dòng$/).textContent()) ?? "0").replace(/\D/g, ""));
   const total = await count();
-  await pg.getByRole("button", { name: "Thêm dòng" }).first().click();
+  await g.clickAddRow();
   await expect.poll(count).toBe(total + 1);
   await moreAction(pg, "Hoàn tác");
   await expect.poll(count, { timeout: 15_000 }).toBe(total);
@@ -459,7 +459,7 @@ test("người chỉ có quyền Xem: không sửa được; server vẫn chặn
   const g = await openLead(viewer);
   const pg = viewer.page;
   await expect(pg.getByText("Chỉ xem", { exact: true })).toBeVisible();
-  await expect(pg.getByRole("button", { name: "Thêm dòng" })).toHaveCount(0);
+  await expect(pg.getByText(/^[\d.]+ dòng$/)).toBeVisible(); // the count is there, the "Thêm dòng" line at the foot is not drawn (the grid is a canvas: the server test below covers the refusal)
   await expectMore(pg, "Hoàn tác", false);
   if (!phone()) {
     const before = await g.read(COL.name, 0);
