@@ -113,7 +113,6 @@ export async function seedOps(e: Env): Promise<void> {
   const tests = readJson<{ test3: { title: string; sections: { name: string; questions: { t: "s" | "m" | "e"; q: string; o?: string[]; k?: number[] }[] }[] } }>("onboarding/tests.json");
   const quizFile = { ...tests.test3, title: "Kiểm tra kiến thức Request và Workflow quý 4" };
   const built = quizConfig(quizFile);
-  (built.config.blocks as Q[]).splice(1, 0, q("ten", "text", "Họ tên", { required: true }));
   const quiz = await mkForm(hubOps, quizFile.title, built.config, others);
   await privateTable(quiz.table_id);
   const quizRows: { key: string; ago: number; miss: number; grade: boolean }[] = [
@@ -122,7 +121,7 @@ export async function seedOps(e: Env): Promise<void> {
   ];
   const graded: { resp: string; ago: number }[] = [];
   for (const x of quizRows) {
-    const ans: Record<string, unknown> = { ten: e.names[x.key] };
+    const ans: Record<string, unknown> = {};
     const qs: Q[] = [];
     for (const g of built.config.blocks as Q[]) for (const b of (g.blocks ?? []) as Q[]) if (b.type === "question") qs.push(b);
     const choice = qs.filter((b) => b.options?.length);
@@ -249,7 +248,7 @@ async function dashboards(e: Env, t: { hubOps: string; hubLead: string; hubAcc: 
       { type: "kpi", title: "Người nộp báo cáo (30 ngày)", x: 6, y: 0, w: 3, h: 3, metric: { source: daily, agg: "count_distinct", field: "Người điền", time: { field: "Ngày", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, fmt: "number" },
       { type: "kpi", title: "Báo cáo có vướng mắc (30 ngày)", x: 9, y: 0, w: 3, h: 3, metric: { source: daily, agg: "count", time: { field: "Ngày", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, filter: { op: "is_not_empty", field: "Vướng mắc" }, fmt: "number" },
       { type: "column", title: "Số báo cáo theo ngày", x: 0, y: 3, w: 8, h: 5, metric: { source: daily, agg: "count", time: { field: "Ngày", bucket: "day", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, fmt: "number" },
-      { type: "donut", title: "Báo cáo theo người (30 ngày)", x: 8, y: 3, w: 4, h: 5, metric: { source: daily, agg: "count", time: { field: "Ngày", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, group: [{ field: "Họ tên" }] },
+      { type: "bar", title: "Báo cáo theo người (30 ngày)", x: 8, y: 3, w: 4, h: 5, metric: { source: daily, agg: "count", time: { field: "Ngày", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, group: [{ field: "Họ tên" }] },
       { type: "ranking", title: "Người báo cáo đều nhất (90 ngày)", x: 0, y: 8, w: 6, h: 5, metric: { source: daily, agg: "count", time: { field: "Ngày", range: { kind: "preset", preset: "last_n_days", n: 90 } } }, group: [{ field: "Họ tên" }] },
       { type: "heatmap", title: "Báo cáo theo người và tuần", x: 6, y: 8, w: 6, h: 5, metric: { source: daily, agg: "count", time: { field: "Ngày", range: { kind: "preset", preset: "last_n_days", n: 60 } } }, group: [{ field: "Họ tên" }, { field: "Ngày", bucket: "week" }] },
     ]],
@@ -258,7 +257,7 @@ async function dashboards(e: Env, t: { hubOps: string; hubLead: string; hubAcc: 
       { type: "bar", title: "Điểm trung bình từng câu thang 1-5", x: 0, y: 4, w: 7, h: 6, multi: scaleCols.map((z) => ({ source: survey, agg: "avg", field: z.x.q, label: z.x.q.length > 26 ? z.x.q.slice(0, 24) + "…" : z.x.q })), fmt: "number" },
       { type: "pie", title: "Bài kiểm tra kiến thức theo kết quả", x: 7, y: 4, w: 5, h: 6, metric: { source: tableName(t.quizTable), agg: "count" }, group: [{ field: "Kết quả" }] },
       { type: "histogram", title: "Phân bố điểm bài kiểm tra", x: 0, y: 10, w: 6, h: 5, metric: { source: tableName(t.quizTable), agg: "avg", field: "Điểm" }, bins: 8, fmt: "number" },
-      { type: "table", title: "Bài kiểm tra mới nộp", x: 6, y: 10, w: 6, h: 5, metric: { source: tableName(t.quizTable), agg: "count" }, group: [{ field: "Họ tên" }, { field: "Kết quả" }] },
+      { type: "bar", title: "Điểm trung vị theo kết quả", x: 6, y: 10, w: 6, h: 5, metric: { source: tableName(t.quizTable), agg: "median", field: "Điểm" }, group: [{ field: "Kết quả" }], fmt: "number" },
     ]],
     [t.hubLead, "Lead", [
       { type: "kpi", title: "Lead mới tháng này", x: 0, y: 0, w: 3, h: 3, metric: { source: "Lead", agg: "count", time: { field: "Ngày nhận", range: { kind: "preset", preset: "this_month" } } }, fmt: "number", spark: "week" },

@@ -29,8 +29,8 @@ export async function seedActivity(e: Env): Promise<void> {
     await e.owner.query(`DELETE FROM notifications n WHERE n.type = 'post.pending' AND NOT EXISTS (SELECT 1 FROM post_versions v WHERE v.post_id = (n.data->>'post_id')::uuid AND v.version = (n.data->>'version')::int AND v.status = 'pending')`);
   });
   // 2. bản tin buổi sáng và nhắc hạn: job thật của hệ thống chạy cho từng ngày làm việc
-  const stampSince = async (since: string, day: string, h: number): Promise<void> => {
-    await e.owner.query("UPDATE notifications SET created_at = $2::date + make_interval(mins => $3 + (abs(hashtext(id::text)) % 20)) - interval '7 hours' WHERE created_at >= $1::timestamptz", [since, day, h * 60]);
+  const stampSince = async (since: string, day: string, h: number, spread = 20): Promise<void> => {
+    await e.owner.query("UPDATE notifications SET created_at = $2::timestamptz + (abs(hashtext(id::text)) % $3) * interval '1 minute' WHERE created_at >= $1::timestamptz", [since, e.at(day, hhmm(h * 60)), spread]);
   };
   let nd = 0, nm = 0;
   for (const day of days(14)) {
@@ -58,7 +58,7 @@ export async function seedActivity(e: Env): Promise<void> {
       sourceEventId: stableId("seed.payment", ev.id),
       render: (u, by, ctx) => def.render({ payload: ev.payload } as never, u, by, ctx, deps) as never,
     });
-    await e.owner.query("UPDATE notifications SET created_at = $2::date + make_interval(mins => $3 + (abs(hashtext(id::text)) % 240)) - interval '7 hours' WHERE created_at >= $1::timestamptz", [t, day, 10 * 60]);
+    await stampSince(t, day, 10, 240);
   }
   log("Thông báo: " + np + " tiền về.");
   // 4. thông báo chung
@@ -73,8 +73,8 @@ export async function seedActivity(e: Env): Promise<void> {
     const t = (await e.sql<{ t: string }>("SELECT clock_timestamp() AS t"))[0]!.t;
     const res = await e.call(a.who)("announcement.send", { title: a.title, body: a.body, important: a.important, scope: a.scope });
     const day = addDays(e.today, -a.ago);
-    await e.owner.query("UPDATE notifications SET created_at = $2::date + interval '9 hours 5 minutes' - interval '7 hours' + (abs(hashtext(id::text)) % 90) * interval '1 minute' WHERE created_at >= $1::timestamptz", [t, day]);
-    await e.owner.query("UPDATE announcements SET created_at = $2::date + interval '9 hours 5 minutes' - interval '7 hours' WHERE id = $1", [res.id, day]);
+    await stampSince(t, day, 9, 90);
+    await e.owner.query("UPDATE announcements SET created_at = $2::timestamptz WHERE id = $1", [res.id, e.at(day, "09:05")]);
   }
   log("Thông báo chung: " + ann.length + ".");
   // 5. nhắc hẹn sắp tới
