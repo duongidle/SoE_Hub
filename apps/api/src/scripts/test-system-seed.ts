@@ -132,6 +132,13 @@ async function verify(mgr: Call, tables: Record<string, string>, ids: Record<str
     });
     log("Năm " + y + " — " + row.join("; "));
   }
+  // Thẻ "Doanh thu tính cho tôi" của dashboard Deals = tổng cột Doanh thu tính cho tôi của Deals (Doanh thu = Đã thu nếu Won, ngược lại Doanh thu dự kiến; nhân % doanh thu của người)
+  const dashRev = new Map<string, number>(), dashDeals = new Map<string, number>();
+  for (const d of plans) {
+    const base = d.outcome === "won" ? d.instalments.filter((x) => x.paidOn).reduce((s, x) => s + x.amount, 0) : d.forecast > 0 && !(d.clearForecast && (d.outcome === "lost" || d.outcome === "disq")) ? d.forecast : 0;
+    for (const p of d.people) { if (p.dt > 0) add(dashRev, p.key, base * p.dt); if (p.deal) add(dashDeals, p.key, 1); }
+  }
+  log("Kỳ vọng thẻ dashboard (Doanh thu tính cho tôi / Số deal của tôi): " + people.map((p) => p.name + " " + fmt(dashRev.get(p.key) ?? 0) + " / " + (dashDeals.get(p.key) ?? 0)).join("; "));
   // Deals: số dòng, Won khớp, tổng Đã thu
   const dl = await keys(tables.deals!), dealRows = await rowsOf(tables.deals!);
   const stat = new Map<string, number>();
@@ -155,6 +162,21 @@ async function verify(mgr: Call, tables: Record<string, string>, ids: Record<str
   }
 }
 
+/** Dọn dấu vết của lúc chạy: thông báo sinh ra từ các sự kiện lúc seed coi như đã đọc; snapshot mang ngày của tháng nó chụp. */
+async function tidy(db: Container["db"]["db"]): Promise<void> {
+  await db.execute(sql`UPDATE notifications SET read_at = now() WHERE /*scope:system*/ read_at IS NULL AND type IN ('deal.participant.added', 'deal.payment.confirmed')`);
+  // taken_at của snapshot là giờ chạy; đặt lại về ngày chụp (note.taken_on) để danh sách snapshot đi theo thời gian như đã chụp hằng tháng. Chỉ đổi mốc thời gian, không đụng số liệu (bảng chỉ-thêm nên cần chủ schema).
+  const owner = new pg.Client({ connectionString: process.env.DATABASE_MIGRATE_URL });
+  await owner.connect();
+  try {
+    await owner.query("BEGIN");
+    await owner.query("SET LOCAL session_replication_role = replica");
+    const r = await owner.query("UPDATE snapshots SET taken_at = ((note::jsonb ->> 'taken_on') || ' 23:55:00+07')::timestamptz WHERE kind = 'deal_forecast' AND note IS NOT NULL");
+    await owner.query("COMMIT");
+    log("Snapshot: đặt lại ngày chụp cho " + r.rowCount + " bản; thông báo seed đánh dấu đã đọc.");
+  } finally { await owner.end(); }
+}
+
 async function main(): Promise<void> {
   const people = loadSeedFile<PeopleFile>(SEED_DIR, "people.json");
   const policy = loadSeedFile<PolicyCfg>(SEED_DIR, "policy.json");
@@ -165,9 +187,10 @@ async function main(): Promise<void> {
   const plans = planDeals({ people: people.people, profile, vocab, policy, combos, today, target, seed: Number(arg("seed") ?? 20261129) });
   summarize(plans, today);
   if (has("plan-only")) return;
-  if (has("verify")) {
+  if (has("verify") || has("finish")) {
     const cv = createContainer({}, "test-system-verify");
     try {
+      if (has("finish")) await tidy(cv.db.db);
       const idsV: Record<string, string> = {};
       for (const p of people.people) idsV[p.key] = (await cv.db.db.select({ id: users.id }).from(users).where(eq(users.email, p.email)).limit(1))[0]!.id;
       const mv = as(cv, idsV[people.people.find((p) => p.role === "manager")!.key]!);
@@ -187,7 +210,7 @@ async function main(): Promise<void> {
     const [admin] = await db.select({ id: users.id }).from(users).where(and(sql`'admin' = ANY(${users.roles})`, eq(users.status, "active"))).limit(1);
     if (!admin) throw new Error("Cần một Admin đã kích hoạt trong DB (pnpm cli admin:create).");
     const exist = await db.execute(sql`SELECT count(*)::int AS n FROM dh_templates WHERE /*scope:system*/ scope = 'tree' AND deleted_at IS NULL`);
-    if ((exist.rows[0] as { n: number }).n > 0) throw new Error("DB đã có cây Deal. Chạy lại với --reset (làm sạch rồi dựng lại).");
+    if (!has("reset") && (exist.rows[0] as { n: number }).n > 0) throw new Error("DB đã có cây Deal. Chạy lại với --reset (làm sạch rồi dựng lại).");
 
     // 1. tài khoản ----------------------------------------------------------------------------------
     const ids: Record<string, string> = {};
@@ -213,8 +236,17 @@ async function main(): Promise<void> {
     const mgr = as(c, mgrId);
 
     // 2. cây Deal, chính sách com -------------------------------------------------------------------
-    await ensureAllTrees(db, mgrId);
+    // Worker của dev đang chạy thì nó tự dựng cây của Manager (vòng startDealDefaultsLoop, mỗi giây): chờ nó dựng xong thay vì dựng song song (hai giao dịch cùng dựng sẽ ra bảng đôi).
+    const alive = async (): Promise<boolean> => { const r = await db.execute(sql`SELECT (value #>> '{}') AS v FROM system_settings WHERE key = 'worker.last_heartbeat'`); const v = (r.rows[0] as { v: string } | undefined)?.v; return !!v && Date.now() - Date.parse(v) < 20_000; };
+    const treeBuilt = async (): Promise<number> => ((await db.execute(sql`SELECT count(*)::int AS n FROM dh_templates WHERE /*scope:system*/ manager_id = ${mgrId}::uuid AND scope = 'tree' AND deleted_at IS NULL`)).rows[0] as { n: number }).n;
+    if (await alive()) {
+      log("Worker đang chạy: chờ nó dựng cây Deal.");
+      for (let i = 0; i < 90 && (await treeBuilt()) === 0; i++) await new Promise((r) => setTimeout(r, 2000));
+    }
+    await ensureAllTrees(db, mgrId); // không làm gì nếu cây đã có
     await drain(c);
+    const dup = await db.execute(sql`SELECT name, count(*)::int AS n FROM dh_templates WHERE /*scope:system*/ manager_id = ${mgrId}::uuid AND scope = 'tree' AND deleted_at IS NULL GROUP BY name HAVING count(*) > 1`);
+    if (dup.rows.length) throw new Error("Cây Deal có bảng trùng tên (hai bên cùng dựng): " + JSON.stringify(dup.rows) + ". Chạy lại với --reset.");
     const tpls = (await mgr("datahub.template.list")) as { name: string; master_table_id: string }[];
     const T = (n: string): string => tpls.find((x) => x.name === n)!.master_table_id;
     const tables = { deals: T("Deals"), dots: T("Đợt thanh toán"), receipts: T("Tiền về"), ledger: T("Sổ com"), revenue: T("Doanh thu theo người"), kpi: T("Probation KPI"), params: T("Tham số com"), policy: T("Chính sách com") };
@@ -335,20 +367,7 @@ async function main(): Promise<void> {
     }
     await drain(c);
     log("Probation KPI xong.");
-    // 7. dọn dấu vết của lúc chạy: thông báo sinh ra từ các sự kiện lúc seed (người được thêm vào deal, tiền về) coi như đã đọc; snapshot mang ngày của tháng nó chụp ----------
-    await db.execute(sql`UPDATE notifications SET read_at = now() WHERE read_at IS NULL AND type IN ('deal.participant.added', 'deal.payment.confirmed')`);
-    if (limit >= months.length) {
-      // taken_at của snapshot là giờ chạy; đặt lại về ngày chụp (note.taken_on) để danh sách snapshot đi theo thời gian như đã chụp hằng tháng. Chỉ đổi mốc thời gian, không đụng số liệu (bảng chỉ-thêm nên cần chủ schema).
-      const owner = new pg.Client({ connectionString: process.env.DATABASE_MIGRATE_URL });
-      await owner.connect();
-      try {
-        await owner.query("BEGIN");
-        await owner.query("SET LOCAL session_replication_role = replica");
-        const r = await owner.query("UPDATE snapshots SET taken_at = ((note::jsonb ->> 'taken_on') || ' 23:55:00+07')::timestamptz WHERE kind = 'deal_forecast' AND note IS NOT NULL");
-        await owner.query("COMMIT");
-        log("Snapshot: đặt lại ngày chụp cho " + r.rowCount + " bản.");
-      } finally { await owner.end(); }
-    }
+    if (limit >= months.length) await tidy(db);
     await verify(mgr, tables, ids, plans, combos, policy, today, people.people);
     log("HOÀN TẤT (phần A). Tổng " + ((Date.now() - t0) / 60000).toFixed(1) + " phút.");
   } finally {

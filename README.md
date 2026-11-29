@@ -142,7 +142,20 @@ npx vitest run apps/api/test/datahub-formulas-perf.test.ts --reporter=verbose   
 npx vitest run apps/api/test/datahub-perf.test.ts --reporter=verbose
 ```
 
-## Dữ liệu demo
+## Dữ liệu hệ thống test (thay cho "Dữ liệu demo" bên dưới)
+
+DB dev là hệ thống test của team: dữ liệu phải như đang vận hành thật (yêu cầu: `design/du-lieu-he-thong-test.md`). Phần Deal, com, thanh toán, chốt kỳ, snapshot do hai lệnh sau dựng; **sao lưu trước** (`pg_dump` ra `../SoE_hub_backups/`) vì `--reset` xoá mọi dữ liệu nghiệp vụ (giữ tài khoản, cây tổ chức, cấu hình).
+
+```bash
+pnpm --filter @soe/api test-system:reset            # xem trước: chỉ đếm cái sẽ xoá (thêm --yes để xoá thật)
+pnpm --filter @soe/api test-system:seed --plan-only # sinh kế hoạch deal và in thống kê, không đụng DB
+pnpm --filter @soe/api test-system:seed --reset     # làm sạch + 5 tài khoản + cây Deal + ≥5.000 deal 01/2024 → hôm nay + com + chốt kỳ + snapshot (30-40 phút), cuối lệnh đối chiếu độc lập
+pnpm --filter @soe/api test-system:seed --verify    # chỉ đối chiếu số hệ thống với kế hoạch (DB đã seed)
+```
+
+Dữ liệu ngoài repo, đọc lúc chạy: `../SoE_hub_seed/people.json` (người, ngày vào làm, năng suất), `policy.json` (tham số com), `vocab.json` (từ vựng tên khách, tên liên hệ, sale; thư mục khác: `TEST_SYSTEM_SEED_DIR`) và file Excel thật trong `examples/` (phân bố, chính sách com). Seed ngẫu nhiên cố định nên chạy lại ra đúng bộ dữ liệu cũ. Mọi số tự tính đi qua lệnh của hệ thống (`datahub.row.batch`, `payment.schedule`, `payment.confirm`, `period.close`) theo thứ tự thời gian từng tháng. Nên chạy lúc worker dev đang chạy (nhanh gấp đôi; script tự chờ worker dựng cây Deal).
+
+## Dữ liệu demo (cũ, `demo:seed`; chỉ còn phần onboarding dùng lại)
 
 Dựng một cây mẫu trên database **dev** (không dùng cho test hay production): 1 Manager, 2 Leader, 2 User. Deal và chính sách com lấy từ file mẫu trên máy `examples/Quản lý Deal SoE (Dương TVD).xlsx` (sheet Raw PODPS, BC-ML Com Policy, BC-SH Com Policy; đường dẫn khác: biến `DEMO_DEALS_FILE`). Script **đọc file lúc chạy**, không chép số hay tên nào vào repo; thiếu file thì báo lỗi và dừng. Tên công ty, tên sale và tên đơn vị trả được thay bằng tên sinh tự động; người SoE trong file ánh xạ sang 5 tài khoản demo theo quy tắc cố định (in bảng ánh xạ ra màn hình). Số tiền, ngày, trạng thái giữ như file. Cột file không có (Nguồn lead, Level BC, Performance BC, BANT) được sinh ổn định theo mã dòng, luôn là tổ hợp có trong chính sách. Tiền về đi qua `payment.schedule` / `payment.confirm`, nên Sổ com do engine sinh (com sale theo chính sách tại Closing date, SoE Leading 15% và Associate 5% của com sale). Người SoE trong file ánh xạ theo tên: mỗi người trong file JSON ngoài repo có thêm `"source_usernames": [...]` (tên đăng nhập của file mẫu); thiếu ánh xạ thì rơi về quy tắc xếp theo số deal. Deal Won có Closing Day cách đây từ 6 tháng trở lên được xác nhận đủ mọi đợt (tiền về theo ngày đến hạn, đợt k = Closing Day + 30k ngày); deal Won gần hơn chỉ xác nhận đợt đầu. Tỉ lệ com PS lấy từ file JSON ngoài repo `SoE_hub_demo-policy.json` (hoặc `DEMO_POLICY_FILE`): `{"ps_pod_rate": 0.xx}` (số trong chính sách `examples/chinh_sach_base_crm_ver_2.0_01062026_.pdf` mục 4.1); thiếu file thì deal PS không có com. Cuối lệnh in bảng đối chiếu doanh thu theo tháng và kiểm 5 deal mẫu. Cần một Admin đã kích hoạt và migration mới nhất (`pnpm db:migrate`). Dựng đầy đủ mất vài chục phút. Cuối lệnh có phần **onboarding demo** (chạy cả khi cây đã có deal): lộ trình cho `us1` (bắt đầu 2026-09-07, có 30 bài on-job và 109 câu Q&A đọc từ `examples/Lộ trình onboard Dương.xlsx`, biến `DEMO_ONBOARD_FILE`) và `us2` (2026-11-16, không có bài nộp), cùng form bài test từ file JSON ngoài repo `SoE_hub_demo-test.json` (biến `DEMO_TEST_FILE`; chưa có trường `k` thì đáp án là tạm và không nộp bài làm).
 
