@@ -33,7 +33,6 @@ export const tooltipBox = () => ({
 });
 
 export const GRID_LINE = { color: "#ECEEF5", type: "dashed" as const };
-const TRACK = "#F4F5FA";
 /** Pale and strong bar of a series over time (mockup 12H-35: the latest period is the strong one). */
 const BAR_PALE = "#C7D2FE";
 const AXIS_TEXT = "#94A3B8";
@@ -106,21 +105,21 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
       ...(stackName ? { stack: stackName } : {}),
       ...(isLine
         ? {
-            smooth: o.smooth === false ? false : 0.3,
+            smooth: o.smooth === false || data.categories.length > 24 ? false : 0.3,
             smoothMonotone: "x",
             symbol: "circle",
             symbolSize: 8,
             showSymbol: false,
             ...(chart.type === "area" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }] } } } : {}),
           }
-        : { barMaxWidth: 28, ...(stackName || !horizontal ? {} : { showBackground: true, backgroundStyle: { color: TRACK, borderRadius: [0, 6, 6, 0] } }), ...hitArea(values) }),
+        : { barMaxWidth: horizontal ? 22 : 28, ...hitArea(values) }),
       data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(latestStrong && !pale[k] ? { itemStyle: { color: k === lastK ? color : BAR_PALE, borderRadius: [6, 6, 0, 0] } } : {}), ...(pale[k] ? { itemStyle: { color, opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
       ...(i === 0 && firstPale >= 0 && !horizontal
         ? { markArea: { silent: true, itemStyle: { color: t.muted, opacity: 0.12 }, label: { show: true, position: "insideTop", color: t.muted, fontSize: 11 }, data: [[{ name: "Tạm tính, chưa chín", xAxis: data.categories[firstPale] }, { xAxis: data.categories[data.categories.length - 1] }]] } }
         : {}),
       itemStyle: isLine ? { color: hollow ? "#ffffff" : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color, borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
-      lineStyle: { color, width: 2.5 },
-      label: { show: !!labelled, position: horizontal ? "right" : stackName ? "inside" : "top", color: stackName ? t.text : color, fontWeight: 600, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
+      lineStyle: { color, width: data.categories.length > 24 ? 1.75 : 2.5 },
+      label: { show: !!labelled, position: horizontal ? "right" : stackName ? "inside" : "top", color: stackName ? t.text : t.muted, fontWeight: 600, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
       emphasis: latestStrong ? { focus: "none", itemStyle: { color } } : isLine ? { focus: "series" } : { focus: "series" },
     });
     if (compare[i]) {
@@ -169,7 +168,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     textStyle: t.textStyle,
     color: colors.length ? [...new Set([...colors, ...PALETTE])] : PALETTE,
     ...ANIM,
-    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : 24, top: showLegend ? 36 : labelled && !horizontal ? 28 : 16, bottom: 8, containLabel: true },
+    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : 24, top: showLegend ? 36 : labelled && !horizontal ? 28 : 8, bottom: 4, containLabel: true },
     legend: { show: showLegend, top: 0, type: "scroll", textStyle: { color: t.muted, fontSize: 12 }, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 16 },
     tooltip: {
       ...tooltipBox(),
@@ -216,7 +215,7 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
     labelLine: { show: !!o.labels },
   };
   // The total in the middle of a donut (the sum of the server's slice values; nothing else is computed).
-  const centre = (left: string) => (donut && legend && total > 0 ? { text: formatValue(total, "compact"), subtext: "Tổng", left, top: "center", textAlign: "center", itemGap: 2, textStyle: { fontSize: 18, fontWeight: 600, color: t.text, fontFamily: FONT_STACK }, subtextStyle: { fontSize: 11, color: AXIS_TEXT, fontFamily: FONT_STACK } } : { show: false });
+  const centre = (left: string) => (donut && legend && total > 0 ? { text: "Tổng", subtext: formatValue(total, format === "days" ? "days" : "compact"), left, top: "center", textAlign: "center", itemGap: 8, textStyle: { fontSize: 11, fontWeight: 500, color: AXIS_TEXT, fontFamily: FONT_STACK }, subtextStyle: { fontSize: 18, fontWeight: 600, color: t.text, fontFamily: FONT_STACK } } : { show: false });
   const rightLegend = {
     show: legend,
     type: "scroll",

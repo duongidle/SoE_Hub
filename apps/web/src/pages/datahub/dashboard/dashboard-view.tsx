@@ -18,6 +18,7 @@ import { ChartBody, useChartData } from "./chart-body";
 import { ChartConfigPanel } from "./chart-config";
 import { EmptyDashboard } from "./empty-dashboard";
 import { FilterBar } from "./filter-bar";
+import { KpiSizeProvider } from "./kpi-size";
 import { DashboardGrid, type GridCard } from "./grid";
 import type { ChartExport } from "./echart";
 import { RowsDialog, downloadText } from "./rows-dialog";
@@ -378,7 +379,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
       ) : (
         <>
           <h2 className="sr-only">Các biểu đồ</h2>
-          <DashboardGrid cards={cards} onCommit={commit} readOnly={!owner} />
+          <KpiSizeProvider><DashboardGrid cards={cards} onCommit={commit} readOnly={!owner} /></KpiSizeProvider>
         </>
       )}
       {owner && editing && dh && <ChartConfigPanel key={editing.key} dh={dh} dashboardId={dashboardId} record={editing.record} startType={editing.type} siblings={d.charts} onClose={() => { setEditing(null); refresh(); }} />}

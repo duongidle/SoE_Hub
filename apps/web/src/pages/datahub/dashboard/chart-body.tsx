@@ -1,7 +1,7 @@
 import { formatPercent } from "@soe/shared";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -14,6 +14,7 @@ import type { ChartDataResult, ChartDef, FormatName, PickInfo, QueryResult, Seri
 import { cn } from "@/lib/utils";
 import type { ChartExport } from "./echart";
 import { DataTable, PivotTable } from "./data-views";
+import { useKpiSizes } from "./kpi-size";
 
 const EChart = lazy(() => import("./echart"));
 
@@ -315,7 +316,7 @@ function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef
   const sp = spark?.rows ?? [];
   const known = change !== null && change !== undefined;
   return (
-    <div className="flex h-full min-h-0 flex-col justify-center gap-1.5">
+    <div className="flex h-full min-h-0 flex-col justify-start gap-1.5">
       {onOpenRows ? (
         <button type="button" onClick={onOpenRows} className="w-full rounded text-left hover:bg-muted focus-visible:outline-2" aria-label={`${text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
           <FitText text={text} />
@@ -359,6 +360,13 @@ function FitText({ text }: { text: string }) {
   const box = useRef<HTMLDivElement>(null);
   const span = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState(FIT_SIZES[0]!);
+  const shared = useKpiSizes();
+  const id = useId();
+  const report = shared?.report;
+  useLayoutEffect(() => {
+    report?.(id, size);
+  }, [report, id, size]);
+  useLayoutEffect(() => () => report?.(id, null), [report, id]);
   useLayoutEffect(() => {
     const el = box.current!;
     const fit = () => {
@@ -385,7 +393,7 @@ function FitText({ text }: { text: string }) {
   }, [text]);
   return (
     <div ref={box} className="w-full overflow-x-auto">
-      <span ref={span} className="inline-block whitespace-nowrap font-semibold leading-tight tabular-nums" style={{ fontSize: size }} data-testid="kpi-value">{text}</span>
+      <span ref={span} className="inline-block whitespace-nowrap font-semibold leading-tight tabular-nums" style={{ fontSize: shared?.common ?? size }} data-testid="kpi-value">{text}</span>
     </div>
   );
 }
