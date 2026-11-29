@@ -77,7 +77,8 @@ export async function seedOnboarding(e: Env): Promise<void> {
   work.title = work.title.normalize("NFC");
   const sheets = await readSheets();
   const staffInfo = e.people.filter((p) => p.onboard);
-  for (const leaderKey of ["ld1", "ld2"]) {
+  for (const k of ["mgr", "ld1", "ld2", "ld3"]) await ensureSamplePlan(e.db, e.c.executor, e.ids[k]!); // lộ trình chuẩn của mọi Manager và Leader
+  for (const leaderKey of ["mgr", "ld1", "ld2", "ld3"]) {
     const L = e.call(leaderKey), lid = e.ids[leaderKey]!;
     await ensureSamplePlan(e.db, e.c.executor, lid);
     const hub = ((await e.db.execute(sql`SELECT id FROM dh_datahubs WHERE /*scope:system*/ owner_id = ${lid}::uuid AND name = 'Onboarding' AND deleted_at IS NULL`)).rows[0] as { id: string }).id;
@@ -108,13 +109,20 @@ export async function seedOnboarding(e: Env): Promise<void> {
     const testIds = new Set([quiz.test1!.id, quiz.test2!.id, quiz.test3!.id]);
     for (const s of structure.stages) for (const w of s.weeks) for (const it of w.items as Q[]) if (testIds.has(it.form_id)) { it.share_table = true; it.leader_columns = SCORE_COLUMNS; }
     const tpl = ((await e.db.execute(sql`SELECT id FROM onb_plans WHERE /*scope:system*/ owner_id = ${lid}::uuid AND builtin = 'sample'`)).rows[0] as { id: string });
-    await L("onboarding.plan.save", { plan_id: tpl.id, name: PLAN_NAME + " 18 tuần", structure, checkpoints });
+    await L("onboarding.plan.save", { plan_id: tpl.id, name: PLAN_NAME + " 18 tuần - " + e.names[leaderKey], structure, checkpoints });
     for (const n of ["Bài kiểm tra 1", "Bài kiểm tra 2", "Bài kiểm tra 3"]) { const f = formOf(n); if (f) { await L("form.form.delete", { form_id: f.id }); await L("datahub.table.delete", { table_id: f.table_id }); } }
     have = await forms();
     const mockup = formOf("Phiếu chấm mockup")!;
     // 3. từng nhân sự
     for (const p of staffInfo.filter((x) => x.leader === leaderKey)) await onboardOne(e, { p, L, lid, leaderKey, tplId: tpl.id, forms: have, quiz, mockupTable: mockup.table_id, sheets, pack });
   }
+  await renameSamples(e);
+}
+
+/** Lộ trình chuẩn của Manager và Leader chưa đổi tên: dùng tên của team. */
+async function renameSamples(e: Env): Promise<void> {
+  const rows = await e.sql<{ id: string; owner_id: string }>("SELECT id, owner_id FROM onb_plans WHERE builtin = 'sample' AND name LIKE 'Lộ trình mẫu%'");
+  for (const r of rows) { const key = Object.entries(e.ids).find(([, id]) => id === r.owner_id)?.[0]; if (key) await e.call(key)("onboarding.plan.save", { plan_id: r.id, name: PLAN_NAME + " 18 tuần - " + e.names[key] }); }
 }
 
 interface One { p: Env["people"][number]; L: Call; lid: string; leaderKey: string; tplId: string; forms: { id: string; name: string; code: string; table_id: string }[]; quiz: Record<string, { id: string; config: Q }>; mockupTable: string; sheets: Awaited<ReturnType<typeof readSheets>>; pack: Pack }

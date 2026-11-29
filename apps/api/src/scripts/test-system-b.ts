@@ -1,5 +1,6 @@
 import { closeEnv, has, log, openEnv, arg } from "./test-system-b/common";
 import { seedLibrary } from "./test-system-b/library";
+import { seedActivity } from "./test-system-b/activity";
 import { seedOps } from "./test-system-b/ops";
 import { seedOnboarding } from "./test-system-b/onboarding";
 
@@ -14,6 +15,7 @@ try {
   if (only.includes("onboarding")) await seedOnboarding(e);
   if (only.includes("ops")) await seedOps(e);
   if (only.includes("library")) await seedLibrary(e);
+  if (only.includes("activity")) await seedActivity(e);
   log("HOÀN TẤT phần B (" + only.join(", ") + ").");
 } finally {
   await closeEnv(e);

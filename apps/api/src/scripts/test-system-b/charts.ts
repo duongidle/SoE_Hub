@@ -1,4 +1,4 @@
-import type { Call } from "./common";
+import { log, type Call } from "./common";
 
 /** Mô tả gọn một biểu đồ; đổi thành JSON của metrics.chart.create (mọi số vẫn do engine chỉ số tính). */
 export interface MetricSpec { source: string; agg: string; field?: string; label?: string; time?: { field?: string; bucket?: string; range?: unknown } }
@@ -33,6 +33,13 @@ export async function dashboard(call: Call, datahubId: string, name: string, cha
   for (const c of charts) {
     try { await call("metrics.chart.create", { dashboard_id: d.id, chart: chartJson(c) }); }
     catch (err) { throw new Error("Biểu đồ \"" + c.title + "\" của dashboard " + name + ": " + (err instanceof Error ? err.message : String(err)) + " " + JSON.stringify((err as { details?: unknown }).details ?? "").slice(0, 400)); }
+  }
+  // mọi biểu đồ phải có số liệu: báo cái nào trống
+  const full = await call("metrics.dashboard.get", { dashboard_id: d.id });
+  for (const c of full.charts as { id: string; chart?: { title?: string } }[]) {
+    const data = await call("metrics.chart.data", { chart_id: c.id });
+    const empty = (data.series as { rows: unknown[] }[]).every((s) => s.rows.length === 0) && !data.view;
+    if (empty && data.type !== "note") log("CẢNH BÁO: biểu đồ trống: " + name + " / " + (c.chart?.title ?? c.id));
   }
   return d.id as string;
 }
