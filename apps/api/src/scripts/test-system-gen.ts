@@ -159,8 +159,11 @@ export interface DealPlan {
 export interface PlanInput { people: PersonCfg[]; profile: Profile; vocab: Vocab; policy: PolicyCfg; combos: PolicyRow[]; today: string; target: number; seed: number }
 
 const FIRST_MONTH = "2024-01";
+/** Hiệu chỉnh tỉ lệ thắng: nhận dưới mức file thật vì deal mở trong seed (11%) ít hơn file (21%), nên Won/đã đóng thấp hơn để Won/mọi deal ≈ file. */
+const WIN_SCALE = 0.88;
 const monthsTo = (today: string): string[] => { const out: string[] = []; for (let m = FIRST_MONTH; m <= monthOf(today); m = nextMonth(m)) out.push(m); return out; };
 const sample = (r: Rng, a: readonly number[]): number => a[Math.floor(r() * a.length)]!;
+const q99 = (a: readonly number[]): number => [...a].sort((x, y) => x - y)[Math.max(0, Math.floor(a.length * 0.99) - 1)]!;
 
 export function planDeals(inp: PlanInput): DealPlan[] {
   const { people, profile, vocab, policy, combos, today } = inp;
@@ -227,15 +230,11 @@ export function planDeals(inp: PlanInput): DealPlan[] {
     return { name: pick(r, vocab.surnames) + " " + pick(r, f ? vocab.middlesF : vocab.middlesM) + " " + pick(r, f ? vocab.givenF : vocab.givenM), title: pick(r, vocab.titles) };
   };
   const cycleOf = (o: "won" | "lost" | "disq", k2: "pod" | "ps"): number => Math.max(1, Math.round(sample(r, profile.cycle[o][k2]) * (0.8 + r() * 0.4)));
-  const wonRevenue = (k2: "pod" | "ps", size: number): number => {
-    if (k2 === "ps") {
-      const band = wpick(r, [[0, profile.psBands[0]], [1, profile.psBands[1]], [2, profile.psBands[2]]] as const);
-      const pkg = policy.ps_packages[band]!;
-      return pkg * (r() < 0.18 ? rint(r, 2, 3) : 1);
-    }
-    const v = sample(r, profile.revenue.pod) * size * Math.exp(0.16 * normal(r));
-    return v < 1e9 ? Math.max(8e6, roundTo(v, 100000)) : roundTo(v, 1000000);
-  };
+  // Quy mô deal lấy thẳng từ phân bố của file thật (lấy mẫu lại, lệch ±8%). Ngoại lệ trên P99 của file (vài deal tỉ) chỉ lấy hiếm, không lặp lại cả đuôi.
+  const pools = (a: readonly number[]): { body: number[]; tail: number[] } => { const cut = q99(a); return { body: a.filter((x) => x <= cut), tail: a.filter((x) => x > cut) }; };
+  const poolOf = { pod: pools(profile.revenue.pod), ps: pools(profile.revenue.ps), fpod: pools(profile.forecast.pod), fps: pools(profile.forecast.ps) };
+  const draw = (p: { body: number[]; tail: number[] }): number => { const base = p.tail.length && r() < 0.004 ? pick(r, p.tail) : sample(r, p.body); const v = base * (0.92 + r() * 0.16); return v < 1e9 ? Math.max(5e6, roundTo(v, 100000)) : roundTo(v, 1000000); };
+  const wonRevenue = (k2: "pod" | "ps"): number => draw(poolOf[k2]);
   const out: DealPlan[] = [];
   const members = (leaderKey: string): PersonCfg[] => people.filter((p) => p.leader === leaderKey);
   for (const [i, d] of pre.entries()) {
@@ -252,7 +251,7 @@ export function planDeals(inp: PlanInput): DealPlan[] {
     }
     const kind: "pod" | "ps" = isPod ? "pod" : "ps";
     // kết cục
-    const pWon = clamp(profile.pWon[kind] * owner.win, 0.05, 0.85);
+    const pWon = clamp(profile.pWon[kind] * owner.win * WIN_SCALE, 0.05, 0.85);
     const closedKind = r() < pWon ? "won" : r() < profile.lostOfLost[kind] ? "lost" : "disq";
     const gap = cycleOf(closedKind, kind);
     let closeOn: string | null = addDays(start, gap);
@@ -260,9 +259,8 @@ export function planDeals(inp: PlanInput): DealPlan[] {
     if (closeOn > today) { outcome = "open"; closeOn = null; }
     else if (outcome !== "won" && dayNo(today) - dayNo(start) > 200 && r() < 0.02) { outcome = r() < 0.6 ? "pending" : "open"; closeOn = null; } // vài deal tồn đọng như thật
     // tiền
-    const size = owner.size * (1 + 0.05 * (dayNo(start) - dayNo("2024-01-01")) / 365);
-    const wonRev = outcome === "won" ? wonRevenue(kind, size) : 0;
-    const forecastRev = outcome === "won" ? (kind === "ps" ? wonRev : roundTo(wonRev * (0.85 + r() * 0.35), 100000)) : kind === "ps" ? policy.ps_packages[wpick(r, [[0, profile.psBands[0]], [1, profile.psBands[1]], [2, profile.psBands[2]]] as const)]! : Math.max(8e6, roundTo(sample(r, profile.forecast.pod) * size * Math.exp(0.2 * normal(r)), 100000));
+    const wonRev = outcome === "won" ? wonRevenue(kind) : 0;
+    const forecastRev = outcome === "won" ? roundTo(wonRev * (0.9 + r() * 0.25), 100000) : draw(kind === "ps" ? poolOf.fps : poolOf.fpod);
     // ngày dự kiến chốt
     let expected = addDays(start, Math.max(7, Math.round((closeOn ? gap : cycleOf("won", kind)) * (0.75 + r() * 0.6))));
     if (!closeOn && expected <= today) expected = addDays(today, rint(r, 3, 60));
@@ -330,7 +328,7 @@ export function planDeals(inp: PlanInput): DealPlan[] {
       }
     };
     if (outcome === "won") {
-      const count = kind === "ps" ? (wonRev >= policy.ps_packages[2] ? wpick(r, [[2, 3], [3, 5]]) : wonRev >= policy.ps_packages[1] ? wpick(r, [[1, 3], [2, 5]]) : 1) : wpick(r, profile.payCount.length ? profile.payCount : [[1, 1]]);
+      const count = wpick(r, profile.payCount.length ? profile.payCount : [[1, 1]]);
       plan(wonRev, closeOn!, count);
       const sd = addDays(closeOn!, -rint(r, 2, 25));
       signOn = sd < start ? start : sd;

@@ -14,6 +14,8 @@ import { addIndexMonths } from "../modules/deal/index-months";
 import { snapshotTree } from "../modules/deal/forecast";
 import { processPendingColumns, processPendingMerges, processPendingRefills } from "../modules/datahub";
 import pg from "pg";
+import { columnTx, nextChangeSeq } from "../modules/datahub/change-queue";
+import { recordChanges } from "../modules/datahub/partial";
 import { resetTestSystem } from "./test-system-reset";
 import { SEED_DIR_DEFAULT, addDays, loadSeedFile, monthEnd, monthOf, nextMonth, planDeals, readWorkbook, type DealPlan, type PeopleFile, type PersonCfg, type PolicyCfg, type PolicyRow, type Vocab } from "./test-system-gen";
 
@@ -149,8 +151,9 @@ async function verify(mgr: Call, tables: Record<string, string>, ids: Record<str
   // kiểm tay 5 deal POD + 2 PS
   const idByKey = new Map<string, Row>();
   for (const r of dealRows) idByKey.set(String(dl(r, "Tên công ty")) + "|" + String(dl(r, "Start date")).slice(0, 10) + "|" + String(dl(r, "Loại deal")), r);
-  const pickDeals = (pod: boolean, k: number): DealPlan[] => { const l = planWon.filter((d) => (d.type === "POD bán mới") === pod && d.instalments.length >= 2 && d.instalments[1]!.paidOn); return Array.from({ length: k }, (_, i) => l[Math.floor(((i + 1) * l.length) / (k + 1))]!); };
-  for (const d of [...pickDeals(true, 5), ...pickDeals(false, 2)]) {
+  const pickDeals = (pod: boolean, k: number, assoc = false): DealPlan[] => { const l = planWon.filter((d) => (d.type === "POD bán mới") === pod && d.instalments.length >= 2 && d.instalments[1]!.paidOn && d.people.some((x) => x.role === "Associate") === assoc); return Array.from({ length: k }, (_, i) => l[Math.floor(((i + 1) * l.length) / (k + 1))]!); };
+  // PS chỉ có một SoE (Module 4 mục 9) nên deal "có Associate" kiểm trên POD
+  for (const d of [...pickDeals(true, 3), ...pickDeals(true, 2, true), ...pickDeals(false, 2)]) {
     const row = idByKey.get(d.company + "|" + d.start + "|" + d.type);
     const mine = row ? ledRows.filter((r) => JSON.stringify(led(r, "Deal") ?? "").includes(row.id)) : [];
     log("  " + d.company + " (" + d.type + (d.source ? " " + d.source + " " + d.level + " " + d.perf : "") + ", tỉ lệ com sale " + rate(d) + ", " + d.instalments.filter((x) => x.paidOn).length + " đợt về)");
@@ -162,18 +165,70 @@ async function verify(mgr: Call, tables: Record<string, string>, ids: Record<str
   }
 }
 
-/** Dọn dấu vết của lúc chạy: thông báo sinh ra từ các sự kiện lúc seed coi như đã đọc; snapshot mang ngày của tháng nó chụp. */
-async function tidy(db: Container["db"]["db"]): Promise<void> {
-  await db.execute(sql`UPDATE notifications SET read_at = now() WHERE /*scope:system*/ read_at IS NULL AND type IN ('deal.participant.added', 'deal.payment.confirmed')`);
-  // taken_at của snapshot là giờ chạy; đặt lại về ngày chụp (note.taken_on) để danh sách snapshot đi theo thời gian như đã chụp hằng tháng. Chỉ đổi mốc thời gian, không đụng số liệu (bảng chỉ-thêm nên cần chủ schema).
+/**
+ * Đặt lại mốc thời gian do engine ghi (giờ chạy seed) về ngày nghiệp vụ, rồi cho engine tính lại các cột phụ thuộc bằng đường chuẩn (hàng đợi tính lại của recordChanges).
+ * Chỉ đổi mốc thời gian (created_at, updated_at, nhật ký dòng, các cột "Ngày sửa của cột", ngày chụp snapshot); không đổi số liệu. Bảng chỉ-thêm (row_history, snapshots) cần chủ schema.
+ * Xoá thông báo sinh lúc seed (B seed bộ thông báo gần đây riêng).
+ */
+async function tidy(c: Container): Promise<void> {
   const owner = new pg.Client({ connectionString: process.env.DATABASE_MIGRATE_URL });
   await owner.connect();
   try {
+    const one = async <T,>(q: string, p: unknown[] = []): Promise<T[]> => (await owner.query(q, p)).rows as T[];
+    const tableId = async (name: string): Promise<string> => (await one<{ id: string }>("SELECT master_table_id AS id FROM dh_templates WHERE scope = 'tree' AND deleted_at IS NULL AND name = $1", [name]))[0]!.id;
+    const colKey = async (table: string, name: string): Promise<string> => (await one<{ key: string }>("SELECT key FROM dh_columns WHERE table_id = $1 AND name = $2 AND deleted_at IS NULL", [table, name]))[0]!.key;
+    const rnd = (salt: string): string => "((('x' || substr(md5(id::text || '" + salt + "'), 1, 8))::bit(32)::bigint & 2147483647)::float8 / 2147483647)";
+    const vn = (e: string): string => "((" + e + ") AT TIME ZONE 'Asia/Ho_Chi_Minh')";
+    const iso = (e: string): string => "to_char(" + e + " AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')";
+    const deals = await tableId("Deals");
+    const K = { start: await colKey(deals, "Start date"), closing: await colKey(deals, "Closing date"), bant: await colKey(deals, "Budget"), st: await colKey(deals, "Ngày đổi Status"), bc: await colKey(deals, "Chấm BANT lần cuối"), dd: await colKey(deals, "Ngày đổi dữ liệu deal") };
+    const watch = [K.st, K.bc, K.dd];
+    const before = await one<{ id: string; data: Record<string, unknown> }>("SELECT id, data FROM dh_rows WHERE table_id = $1 AND deleted_at IS NULL", [deals]);
     await owner.query("BEGIN");
+    // Deals: created = Start date; đã đóng thì đổi Status = ngày đóng; đang mở thì chấm BANT rải 0-30 ngày gần đây (một phần deal có dữ liệu đổi sau lần chấm cuối)
+    const sqlDeals = `
+      WITH b AS (SELECT id, (data->>'${K.start}')::date AS st, nullif(data->>'${K.closing}', '')::date AS cl, (data ? '${K.bant}') AS hb, ${rnd("a")} AS ra, ${rnd("b")} AS rb, ${rnd("c")} AS rc
+        FROM dh_rows WHERE table_id = '${deals}' AND deleted_at IS NULL),
+      t AS (SELECT id, hb, rc, least(now(), ${vn("st + time '08:00' + ra * interval '9 hours'")}) AS cr, ${vn("cl + time '09:00' + rb * interval '8 hours'")} AS cls FROM b),
+      u AS (SELECT id, hb, rc, cr, cls, coalesce(least(now(), cls), cr) AS stt,
+        CASE WHEN NOT hb THEN NULL WHEN cls IS NOT NULL THEN greatest(cr, least(now(), cls) - (1 + rc * 9) * interval '1 day')
+             ELSE least(now(), greatest(cr + interval '1 day', now() - ((rc * 30.0) * interval '1 day'))) END AS bc FROM t),
+      w AS (SELECT id, hb, cr, stt, bc, CASE WHEN cls IS NULL AND hb AND rc < 0.15 THEN least(now(), bc + interval '2 days') ELSE stt END AS dd FROM u)
+      UPDATE dh_rows r SET created_at = w.cr, updated_at = greatest(w.cr, w.stt, coalesce(w.bc, w.cr), w.dd),
+        data = r.data || jsonb_strip_nulls(jsonb_build_object('${K.st}', ${iso("w.stt")}, '${K.dd}', ${iso("w.dd")}, '${K.bc}', CASE WHEN w.hb THEN ${iso("w.bc")} END))
+      FROM w WHERE r.id = w.id`;
+    await owner.query(sqlDeals);
+    // các bảng thanh toán: created theo ngày phát sinh
+    const dateSql: Record<string, string> = {
+      "Tiền về": "(data->>'" + (await colKey(await tableId("Tiền về"), "Ngày nhận")) + "')::date + time '10:30'",
+      "Doanh thu theo người": "(data->>'" + (await colKey(await tableId("Doanh thu theo người"), "Ngày tiền về")) + "')::date + time '11:00'",
+      "Sổ com": "(data->>'" + (await colKey(await tableId("Sổ com"), "Kỳ")) + "')::date + interval '20 days 11:00'",
+    };
+    const dots = await tableId("Đợt thanh toán");
+    dateSql["Đợt thanh toán"] = "coalesce((data->>'" + (await colKey(dots, "Ngày tiền về")) + "')::date, (data->>'" + (await colKey(dots, "Hạn")) + "')::date - 21) + time '09:30'";
+    const kpi = await tableId("Probation KPI");
+    dateSql["Probation KPI"] = "make_date((data->>'" + (await colKey(kpi, "Năm")) + "')::int, 1, 12) + time '09:00'";
+    const ids: string[] = [deals];
+    for (const [name, expr] of Object.entries(dateSql)) {
+      const t = await tableId(name);
+      ids.push(t);
+      await owner.query("UPDATE dh_rows SET created_at = least(now(), " + vn(expr) + "), updated_at = least(now(), " + vn(expr) + ") WHERE table_id = '" + t + "' AND deleted_at IS NULL");
+    }
+    // nhật ký dòng đi theo mốc của dòng (bảng chỉ-thêm: tắt trigger trong giao dịch này)
     await owner.query("SET LOCAL session_replication_role = replica");
-    const r = await owner.query("UPDATE snapshots SET taken_at = ((note::jsonb ->> 'taken_on') || ' 23:55:00+07')::timestamptz WHERE kind = 'deal_forecast' AND note IS NOT NULL");
+    const h = await owner.query("UPDATE row_history h SET at = CASE WHEN h.op = 'create' THEN r.created_at ELSE r.updated_at END FROM dh_rows r WHERE r.id = h.row_id AND r.table_id::text = ANY($1::text[])", [ids]);
+    const s = await owner.query("UPDATE snapshots SET taken_at = ((note::jsonb ->> 'taken_on') || ' 23:55:00+07')::timestamptz WHERE kind = 'deal_forecast' AND note IS NOT NULL");
+    const n = await owner.query("DELETE FROM notifications");
     await owner.query("COMMIT");
-    log("Snapshot: đặt lại ngày chụp cho " + r.rowCount + " bản; thông báo seed đánh dấu đã đọc.");
+    log("Mốc thời gian: " + h.rowCount + " dòng nhật ký, " + s.rowCount + " snapshot đặt lại; xoá " + n.rowCount + " thông báo seed.");
+    // tính lại các cột phụ thuộc (Cần chấm lại, Mức ưu tiên...) bằng hàng đợi chuẩn
+    const after = await one<{ id: string; data: Record<string, unknown> }>("SELECT id, data FROM dh_rows WHERE table_id = $1 AND deleted_at IS NULL", [deals]);
+    const was = new Map(before.map((r) => [r.id, r.data]));
+    const changes = after.map((r) => ({ rowId: r.id, kind: "update" as const, old: Object.fromEntries(watch.map((k) => [k, was.get(r.id)?.[k] ?? null])), new: Object.fromEntries(watch.map((k) => [k, r.data[k] ?? null])) }));
+    await columnTx(c.db.db, async (tx) => { const seq = await nextChangeSeq(tx); await recordChanges(tx, deals, changes, seq, { includeApiFormulas: true }); }, { bulk: true });
+    await drain(c);
+    const rc = await one<{ n: number }>("SELECT count(*)::int AS n FROM dh_rows WHERE table_id = $1 AND nullif(data->>$2, '') IS NOT NULL", [deals, await colKey(deals, "Cần chấm lại")]);
+    log("Đã tính lại cột phụ thuộc; deal có \"Cần chấm lại\": " + rc[0]!.n);
   } finally { await owner.end(); }
 }
 
@@ -190,7 +245,7 @@ async function main(): Promise<void> {
   if (has("verify") || has("finish")) {
     const cv = createContainer({}, "test-system-verify");
     try {
-      if (has("finish")) await tidy(cv.db.db);
+      if (has("finish")) await tidy(cv);
       const idsV: Record<string, string> = {};
       for (const p of people.people) idsV[p.key] = (await cv.db.db.select({ id: users.id }).from(users).where(eq(users.email, p.email)).limit(1))[0]!.id;
       const mv = as(cv, idsV[people.people.find((p) => p.role === "manager")!.key]!);
@@ -243,7 +298,14 @@ async function main(): Promise<void> {
       log("Worker đang chạy: chờ nó dựng cây Deal.");
       for (let i = 0; i < 90 && (await treeBuilt()) === 0; i++) await new Promise((r) => setTimeout(r, 2000));
     }
-    await ensureAllTrees(db, mgrId); // không làm gì nếu cây đã có
+    try {
+      await ensureAllTrees(db, mgrId); // không làm gì nếu cây đã có
+    } catch (e) {
+      // worker (vừa khởi động lại, nhịp tim chưa mới) dựng cùng lúc: giao dịch của mình thua, chờ cây của worker xong
+      if (!(e instanceof Error) || !/đã có một bảng template/.test(e.message)) throw e;
+      log("Worker dựng cây cùng lúc; chờ nó xong.");
+      for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r, 2000)); if ((await treeBuilt()) >= 9) break; }
+    }
     await drain(c);
     const dup = await db.execute(sql`SELECT name, count(*)::int AS n FROM dh_templates WHERE /*scope:system*/ manager_id = ${mgrId}::uuid AND scope = 'tree' AND deleted_at IS NULL GROUP BY name HAVING count(*) > 1`);
     if (dup.rows.length) throw new Error("Cây Deal có bảng trùng tên (hai bên cùng dựng): " + JSON.stringify(dup.rows) + ". Chạy lại với --reset.");
@@ -367,7 +429,7 @@ async function main(): Promise<void> {
     }
     await drain(c);
     log("Probation KPI xong.");
-    if (limit >= months.length) await tidy(db);
+    if (limit >= months.length) await tidy(c);
     await verify(mgr, tables, ids, plans, combos, policy, today, people.people);
     log("HOÀN TẤT (phần A). Tổng " + ((Date.now() - t0) / 60000).toFixed(1) + " phút.");
   } finally {
