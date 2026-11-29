@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Danh sách Datahub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF0FF;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.30), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.24), transparent 38%),
+        radial-gradient(circle at 50% 94%, rgba(221, 214, 254, 0.25), transparent 44%),
+        var(--bg-canvas);
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Floating App Shell */
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    /* Bento Card */
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow:
+        0 4px 20px -4px rgba(30, 27, 58, 0.04),
+        0 1px 3px rgba(30, 27, 58, 0.02);
+      transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    }
+    .bento-card:hover {
+      transform: translateY(-2px);
+      border-color: #C7D2FE;
+      box-shadow:
+        0 12px 28px -8px rgba(79, 70, 229, 0.10),
+        0 2px 6px rgba(30, 27, 58, 0.04);
+    }
+
+    /* Quick Table Pill */
+    .quick-table-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      transition: all 150ms ease;
+    }
+    .quick-table-card:hover {
+      border-color: #818CF8;
+      background: #FAF9FE;
+      transform: translateY(-1px);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex select-none">
+
+  <!-- ===================================================================== -->
+  <!-- TẦNG 1: FLOATING APP SHELL                                            -->
+  <!-- ===================================================================== -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- =================================================================== -->
+    <!-- 1. LEFT SIDEBAR PHẲNG (220px <-> 64px)                              -->
+    <!-- =================================================================== -->
+    <aside id="leftSidebar" class="w-[220px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between shrink-0 transition-all duration-200">
+      <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header -->
+        <div class="h-[48px] px-3.5 border-b border-[#ECEEF5] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-[9px] bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[12px] tracking-tight shrink-0 shadow-2xs">
+              SH
+            </div>
+            <div class="sidebar-label truncate">
+              <div class="font-bold text-[13.5px] text-[#1E1B3A] leading-tight">SoE HUB</div>
+              <div class="text-[10.5px] text-[#646A82] leading-tight">Solution of Excellence</div>
+            </div>
+          </div>
+          <button onclick="toggleSidebar()" title="Thu gọn / Mở rộng thanh bên" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-[#EEF0FF] flex items-center justify-center transition-colors shrink-0">
+            <svg id="sidebarCollapseIcon" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Flat Single-Level Module Navigation -->
+        <nav id="sidebarNavList" class="flex-1 overflow-y-auto py-3 px-2.5 space-y-1">
+          <!-- Rendered by JS -->
+        </nav>
+      </div>
+
+      <!-- Bottom Fixed Actions -->
+      <div class="p-2.5 border-t border-[#ECEEF5] space-y-1 shrink-0">
+        <button onclick="showToast('Đang mở Cài đặt hệ thống')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 flex items-center gap-2.5 text-[12.5px] font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="sidebar-label truncate">Cài đặt</span>
+        </button>
+        <button onclick="showToast('Đã đăng xuất phiên làm việc')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-rose-600 hover:bg-rose-50/70 flex items-center gap-2.5 text-[12.5px] font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span class="sidebar-label truncate">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- 2. MAIN WORKSPACE COLUMN                                            -->
+    <!-- =================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px — ĐƠN TUYẾN) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 z-20">
+        <!-- Left: Uniform Breadcrumb -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-[14px] font-semibold text-[#1E1B3A] truncate">Datahub</span>
+          <span class="text-slate-300 text-[14px]">/</span>
+          <span class="text-[14px] font-medium text-[#646A82] truncate">Kho dữ liệu nội bộ</span>
+        </div>
+
+        <!-- Right: Trash + Import + Primary Create + Help + Bell + User -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openTrashDrawer()" title="Thùng rác Datahub" class="w-8 h-8 rounded-[9px] bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-rose-500 flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+
+          <button onclick="openImportModal()" class="h-8 px-3 rounded-[9px] bg-white hover:bg-slate-50 border border-slate-200 text-[#1E1B3A] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 text-[#646A82]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span class="hidden sm:inline">Nhập dữ liệu</span>
+          </button>
+
+          <button onclick="openCreateModal()" class="h-8 px-3.5 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold shadow-2xs inline-flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Tạo datahub</span>
+          </button>
+
+          <div class="w-[1px] h-4 bg-slate-200 mx-0.5 hidden md:block"></div>
+
+          <button onclick="showToast('Tài liệu hướng dẫn sử dụng Datahub & Công thức liên bảng')" title="Hướng dẫn sử dụng" class="hidden md:flex w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <!-- Notification Bell -->
+          <div class="relative">
+            <button onclick="toggleNotifPopover()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center relative transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="num absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">2</span>
+            </button>
+
+            <div id="notifPopover" class="hidden absolute right-0 mt-2 w-[310px] bg-white border border-slate-200 shadow-xl rounded-[14px] p-3 z-50">
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                <span class="font-semibold text-[12.5px] text-[#1E1B3A]">Thông báo (<span class="num">2</span>)</span>
+                <button onclick="toggleNotifPopover()" class="text-[11px] text-[#4F46E5] font-medium">Đóng</button>
+              </div>
+              <div class="space-y-2 text-[12px]">
+                <div class="p-2.5 rounded-[10px] bg-[#FAF9FE] border border-indigo-100">
+                  <div class="font-semibold text-[#1E1B3A]">Đồng bộ biểu mẫu Khảo sát</div>
+                  <div class="text-[#646A82] text-[11.5px] mt-0.5">Phản hồi mới từ Dynamic Form đã tự động ghi vào bảng Khảo sát.</div>
+                </div>
+                <div class="p-2.5 rounded-[10px] bg-slate-50 border border-slate-100">
+                  <div class="font-semibold text-[#1E1B3A]">Cập nhật quy trình Onboarding</div>
+                  <div class="text-[#646A82] text-[11.5px] mt-0.5">Khuê Võ vừa chỉnh sửa 9 bảng dữ liệu nhân sự mới.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Profile -->
+          <div class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-[10px] hover:bg-slate-100 cursor-pointer transition-colors">
+            <div class="w-6.5 h-6.5 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">
+              HT
+            </div>
+            <span class="text-[12.5px] font-medium text-[#1E1B3A] hidden sm:inline">Hà Tùng</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- 3. WORKSPACE BODY — ĐỒNG TRỤC PADDING 24px (px-6 py-6)             -->
+      <!-- ================================================================= -->
+      <main class="flex-1 overflow-y-auto px-6 py-6 space-y-7">
+
+        <!-- SECTION 1: TRUY CẬP NHANH BẢNG GẦN ĐÂY (1-CLICK ACCESS) -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-[#4F46E5]"></span>
+              <h2 class="text-[13px] font-bold uppercase tracking-wider text-[#646A82]">Truy cập nhanh bảng gần đây</h2>
+            </div>
+            <span class="text-[12px] text-[#94A3B8]">Mở thẳng bảng không cần qua thư mục</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button onclick="showToast('Đang mở bảng: Phản hồi Work+ Advanced')" class="quick-table-card p-3.5 rounded-[14px] flex items-center gap-3 text-left group">
+              <div class="w-9 h-9 rounded-[10px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[13px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] truncate transition-colors">Phản hồi Work+ Advanced</div>
+                <div class="num text-[11.5px] text-[#646A82] truncate mt-0.5">Khảo sát · 1 dòng</div>
+              </div>
+            </button>
+
+            <button onclick="showToast('Đang mở bảng: Nhân sự mới')" class="quick-table-card p-3.5 rounded-[14px] flex items-center gap-3 text-left group">
+              <div class="w-9 h-9 rounded-[10px] bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[13px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] truncate transition-colors">Nhân sự mới</div>
+                <div class="num text-[11.5px] text-[#646A82] truncate mt-0.5">Onboarding · 8 dòng</div>
+              </div>
+            </button>
+
+            <button onclick="showToast('Đang mở bảng: Checklist ngày đầu')" class="quick-table-card p-3.5 rounded-[14px] flex items-center gap-3 text-left group">
+              <div class="w-9 h-9 rounded-[10px] bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[13px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] truncate transition-colors">Checklist ngày đầu</div>
+                <div class="num text-[11.5px] text-[#646A82] truncate mt-0.5">Onboarding · 12 dòng</div>
+              </div>
+            </button>
+
+            <button onclick="showToast('Đang mở bảng: Đánh giá 30-60-90')" class="quick-table-card p-3.5 rounded-[14px] flex items-center gap-3 text-left group">
+              <div class="w-9 h-9 rounded-[10px] bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[13px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] truncate transition-colors">Đánh giá 30-60-90</div>
+                <div class="num text-[11.5px] text-[#646A82] truncate mt-0.5">Onboarding · 6 dòng</div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- SECTION 2: KHO DATAHUB CỦA BẠN (ĐỒNG TRỤC 24px) -->
+        <section class="space-y-4">
+          <!-- Single-Line Control Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
+              <div class="flex items-center gap-1 bg-white p-1 rounded-[11px] border border-[#E2E8F0] shadow-2xs">
+                <button id="tabAll" onclick="setActiveTab('all')" class="num px-3 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-all">
+                  Tất cả (2)
+                </button>
+                <button id="tabMine" onclick="setActiveTab('mine')" class="num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all">
+                  Của tôi (2)
+                </button>
+                <button id="tabShared" onclick="setActiveTab('shared')" class="num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all">
+                  Được chia sẻ (0)
+                </button>
+                <button id="tabStarred" onclick="setActiveTab('starred')" class="num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium inline-flex items-center gap-1 transition-all">
+                  <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  <span>Đã ghim</span>
+                </button>
+              </div>
+
+              <!-- Quota Badge -->
+              <div class="hidden lg:flex items-center gap-2.5 px-3.5 py-2 rounded-[11px] bg-white border border-[#E2E8F0] text-[12px] text-[#646A82] shadow-2xs">
+                <span class="num font-semibold text-[#1E1B3A]" id="quotaCounterText">2 / 100 datahub</span>
+                <div class="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="quotaProgressBar" class="h-full bg-[#4F46E5] rounded-full transition-all" style="width: 4%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Unified Search & View Toggle -->
+            <div class="flex items-center gap-2.5 flex-1 sm:flex-initial justify-end">
+              <div class="relative flex-1 sm:w-[270px]">
+                <svg class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="datahubSearchInput" type="text" oninput="renderDatahubGrid()" placeholder="Tìm datahub hoặc tên bảng..."
+                  class="w-full h-9.5 pl-9 pr-7 rounded-[11px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-500/10 focus:outline-none text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] shadow-2xs" />
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-200 text-[#646A82] hover:text-[#1E1B3A] text-[11px] flex items-center justify-center">×</button>
+              </div>
+
+              <div class="flex items-center bg-white p-1 rounded-[11px] border border-[#E2E8F0] shadow-2xs">
+                <button id="viewGridBtn" onclick="setViewMode('grid')" title="Dạng thẻ Bento" class="w-7.5 h-7.5 rounded-[7px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center transition-all">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </button>
+                <button id="viewListBtn" onclick="setViewMode('list')" title="Dạng danh sách" class="w-7.5 h-7.5 rounded-[7px] text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center transition-all">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DATAHUB CARDS CONTAINER (LƯỚI 2 CỘT RỘNG RÃI HOẶC LIST) -->
+          <div id="datahubContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+        <!-- SECTION 3: KHỞI TẠO NHANH TỪ MẪU CHUẨN SOE (CĂN THẲNG TRỤC 24px) -->
+        <section class="pt-1 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-emerald-500"></span>
+              <h2 class="text-[13px] font-bold uppercase tracking-wider text-[#646A82]">Khởi tạo nhanh từ mẫu chuẩn SoE</h2>
+            </div>
+            <span class="text-[12px] text-[#94A3B8] hidden sm:inline">Sẵn sàng cấu trúc bảng & công thức liên kết</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button onclick="createFromTemplate('Quản lý Chiến dịch Marketing', 'Theo dõi ngân sách, lead về và tỷ lệ chuyển đổi theo kênh', 'blue', ['Chiến dịch', 'Ngân sách tháng', 'Nguồn Lead'])"
+              class="text-left p-4 rounded-[14px] bg-white hover:bg-[#FAF9FE] border border-slate-200 hover:border-[#4F46E5] transition-all group space-y-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="w-8 h-8 rounded-[9px] bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </span>
+                <span class="text-[11.5px] font-semibold text-[#4F46E5] opacity-0 group-hover:opacity-100 transition-opacity">+ Dùng mẫu</span>
+              </div>
+              <div>
+                <div class="text-[13.5px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] transition-colors">Chiến dịch Marketing</div>
+                <div class="num text-[12px] text-[#646A82] mt-0.5">3 bảng · Ngân sách, Lead & ROI</div>
+              </div>
+            </button>
+
+            <button onclick="createFromTemplate('Kho Tài sản & Thiết bị', 'Quản lý cấp phát laptop, màn hình và phần mềm cho 20 nhân sự', 'amber', ['Danh mục thiết bị', 'Lịch sử bàn giao', 'Bảo trì'])"
+              class="text-left p-4 rounded-[14px] bg-white hover:bg-[#FAF9FE] border border-slate-200 hover:border-[#4F46E5] transition-all group space-y-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="w-8 h-8 rounded-[9px] bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                </span>
+                <span class="text-[11.5px] font-semibold text-[#4F46E5] opacity-0 group-hover:opacity-100 transition-opacity">+ Dùng mẫu</span>
+              </div>
+              <div>
+                <div class="text-[13.5px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] transition-colors">Kho Tài sản & Thiết bị</div>
+                <div class="num text-[12px] text-[#646A82] mt-0.5">3 bảng · Cấp phát & Bảo hành</div>
+              </div>
+            </button>
+
+            <button onclick="createFromTemplate('Chăm sóc Khách hàng & CSAT', 'Lưu trữ ticket hỗ trợ, SLA xử lý và điểm hài lòng sau dịch vụ', 'emerald', ['Ticket hỗ trợ', 'Khách hàng trọng điểm', 'Khảo sát CSAT'])"
+              class="text-left p-4 rounded-[14px] bg-white hover:bg-[#FAF9FE] border border-slate-200 hover:border-[#4F46E5] transition-all group space-y-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="w-8 h-8 rounded-[9px] bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                </span>
+                <span class="text-[11.5px] font-semibold text-[#4F46E5] opacity-0 group-hover:opacity-100 transition-opacity">+ Dùng mẫu</span>
+              </div>
+              <div>
+                <div class="text-[13.5px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] transition-colors">CSKH & Ticket SLA</div>
+                <div class="num text-[12px] text-[#646A82] mt-0.5">3 bảng · Yêu cầu & Điểm CSAT</div>
+              </div>
+            </button>
+
+            <button onclick="openCreateModal()"
+              class="text-left p-4 rounded-[14px] bg-[#FAF9FE] hover:bg-[#EEF0FF]/70 border border-dashed border-indigo-300 hover:border-[#4F46E5] transition-all group space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="w-8 h-8 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center font-bold text-[16px]">
+                  +
+                </span>
+                <span class="text-[11.5px] font-semibold text-[#4F46E5]">Tùy chỉnh</span>
+              </div>
+              <div>
+                <div class="text-[13.5px] font-bold text-[#4F46E5]">Tạo Datahub trống</div>
+                <div class="text-[12px] text-[#646A82] mt-0.5">Tự thiết kế bảng, cột & công thức</div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. SLIDE-OVER DRAWER: CHI TIẾT & XEM TRƯỚC DATAHUB                    -->
+  <!-- ===================================================================== -->
+  <div id="detailDrawerOverlay" onclick="closeDetailDrawer()" class="hidden fixed inset-0 z-40 bg-[#1E1B3A]/25 backdrop-blur-[2px]"></div>
+  <aside id="detailDrawer" class="fixed top-3 right-3 bottom-3 w-full max-w-[440px] bg-white rounded-[18px] border border-slate-200 shadow-2xl z-50 translate-x-[110%] transition-transform duration-200 flex flex-col overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="drawerIconBox" class="w-9 h-9 rounded-[10px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center shrink-0">
+          <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </div>
+        <div class="min-w-0">
+          <h3 id="drawerTitle" class="text-[15.5px] font-bold text-[#1E1B3A] truncate">Onboarding</h3>
+          <p id="drawerMeta" class="num text-[11.5px] text-[#646A82]">9 bảng · 8 dòng · Cập nhật 6 ngày trước</p>
+        </div>
+      </div>
+      <button onclick="closeDetailDrawer()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] flex items-center justify-center">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <div>
+        <div class="text-[11.5px] font-bold uppercase tracking-wider text-[#646A82] mb-1.5">Mô tả không gian dữ liệu</div>
+        <p id="drawerDesc" class="text-[13px] text-[#1E1B3A] leading-relaxed bg-[#FAF9FE] p-3 rounded-[11px] border border-[#ECEEF5]">
+          Quản lý toàn bộ danh mục bảng biểu, lộ trình hội nhập và checklist bàn giao cho nhân sự mới.
+        </p>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11.5px] font-bold uppercase tracking-wider text-[#646A82]">Danh sách bảng bên trong</span>
+          <span id="drawerTableCountBadge" class="num text-[11.5px] font-semibold text-[#4F46E5]">9 bảng</span>
+        </div>
+        <div id="drawerTablesList" class="space-y-1.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[11.5px] font-bold uppercase tracking-wider text-[#646A82] mb-2">Quyền truy cập</div>
+        <div class="p-3 rounded-[11px] border border-slate-200/90 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-full bg-[#EEF0FF] text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">HT</div>
+            <div>
+              <div class="text-[12.5px] font-semibold text-[#1E1B3A]">Hà Tùng</div>
+              <div class="text-[11px] text-[#646A82]">Chủ sở hữu (Owner)</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">Toàn quyền</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 border-t border-slate-100 bg-[#FAFBFD] flex items-center justify-between gap-2.5">
+      <button onclick="closeDetailDrawer()" class="h-9 px-4 rounded-[10px] bg-white hover:bg-slate-50 border border-slate-200 text-[#1E1B3A] text-[12.5px] font-semibold">
+        Đóng
+      </button>
+      <button onclick="enterWorkspaceFromDrawer()" class="h-9 px-5 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold shadow-2xs inline-flex items-center gap-1.5">
+        <span>Mở không gian bảng</span>
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- 5. MODAL TẠO DATAHUB MỚI                                              -->
+  <!-- ===================================================================== -->
+  <div id="createDatahubModal" class="hidden fixed inset-0 z-50 bg-[#1E1B3A]/35 backdrop-blur-[3px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-[20px] border border-slate-200 shadow-2xl w-full max-w-[460px] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          </div>
+          <h3 class="text-[15.5px] font-bold text-[#1E1B3A]">Tạo Datahub mới</h3>
+        </div>
+        <button onclick="closeCreateModal()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] flex items-center justify-center">×</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-[12px] font-semibold text-[#1E1B3A] mb-1">Tên Datahub <span class="text-rose-500">*</span></label>
+          <input id="newHubNameInput" type="text" placeholder="Ví dụ: Quản lý Dự án Q4, Danh sách Khách hàng..."
+            class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-500/15 focus:outline-none text-[13px]" />
+        </div>
+
+        <div>
+          <label class="block text-[12px] font-semibold text-[#1E1B3A] mb-1">Mô tả ngắn</label>
+          <textarea id="newHubDescInput" rows="2" placeholder="Ghi chú mục đích sử dụng của kho dữ liệu này..."
+            class="w-full p-2.5 rounded-[10px] bg-white border border-slate-200 focus:border-[#4F46E5] focus:outline-none text-[12.5px]"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-[12px] font-semibold text-[#1E1B3A] mb-1.5">Màu nhận diện</label>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="selectCreateColor('indigo')" data-color="indigo" class="color-swatch w-7 h-7 rounded-full bg-indigo-500 ring-2 ring-offset-2 ring-indigo-500"></button>
+            <button type="button" onclick="selectCreateColor('emerald')" data-color="emerald" class="color-swatch w-7 h-7 rounded-full bg-emerald-500"></button>
+            <button type="button" onclick="selectCreateColor('blue')" data-color="blue" class="color-swatch w-7 h-7 rounded-full bg-blue-500"></button>
+            <button type="button" onclick="selectCreateColor('amber')" data-color="amber" class="color-swatch w-7 h-7 rounded-full bg-amber-500"></button>
+            <button type="button" onclick="selectCreateColor('purple')" data-color="purple" class="color-swatch w-7 h-7 rounded-full bg-purple-500"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-[#FAFBFD] flex items-center justify-end gap-2">
+        <button onclick="closeCreateModal()" class="h-9 px-4 rounded-[10px] bg-white hover:bg-slate-50 border border-slate-200 text-[#1E1B3A] text-[12.5px] font-semibold">Huỷ</button>
+        <button onclick="confirmCreateDatahub()" class="h-9 px-5 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold shadow-2xs">Tạo Datahub</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 6. MODAL NHẬP DỮ LIỆU (EXCEL / CSV)                                   -->
+  <!-- ===================================================================== -->
+  <div id="importDataModal" class="hidden fixed inset-0 z-50 bg-[#1E1B3A]/35 backdrop-blur-[3px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-[20px] border border-slate-200 shadow-2xl w-full max-w-[460px] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-[15.5px] font-bold text-[#1E1B3A]">Nhập dữ liệu thành Datahub</h3>
+        <button onclick="closeImportModal()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] flex items-center justify-center">×</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div onclick="simulateExcelImport()" class="p-6 rounded-[14px] border-2 border-dashed border-indigo-200 hover:border-[#4F46E5] bg-[#FAF9FE] hover:bg-[#EEF0FF]/50 text-center cursor-pointer transition-all space-y-2">
+          <div class="w-10 h-10 rounded-[12px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center mx-auto">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="text-[13px] font-bold text-[#1E1B3A]">Nhấp để chọn tệp Excel (.xlsx) hoặc CSV</div>
+          <div class="text-[11.5px] text-[#646A82]">Mỗi sheet trong file Excel sẽ tự động chuyển thành 1 bảng trong Datahub</div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-[#FAFBFD] flex items-center justify-end gap-2">
+        <button onclick="closeImportModal()" class="h-9 px-4 rounded-[10px] bg-white hover:bg-slate-50 border border-slate-200 text-[#1E1B3A] text-[12.5px] font-semibold">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[11px] shadow-xl text-[12px] font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Thao tác thành công</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DỮ LIỆU SIDEBAR & DANH SÁCH DATAHUB HIỆN TẠI
+    // =========================================================================
+    const SIDEBAR_MODULES = [
+      { id: 'overview', label: 'Tổng quan', active: false, icon: 'grid' },
+      { id: 'datahub', label: 'Datahub', active: true, icon: 'db' },
+      { id: 'deal', label: 'Quản lý Deal', active: false, icon: 'briefcase' },
+      { id: 'workhub', label: 'Workhub', active: false, icon: 'folder' },
+      { id: 'form', label: 'Dynamic Form', active: false, icon: 'file' },
+      { id: 'onboarding', label: 'Onboarding', active: false, icon: 'users' },
+      { id: 'knowledge', label: 'Knowledge', active: false, icon: 'book' },
+      { id: 'aihub', label: 'AI Hub', active: false, icon: 'spark' }
+    ];
+
+    let DATAHUB_ITEMS = [
+      {
+        id: 'khao-sat',
+        name: 'Khảo sát',
+        desc: 'Để lưu dữ liệu các khảo sát',
+        tablesCount: 2,
+        rowsCount: 1,
+        updatedAt: '1 ngày trước',
+        owner: 'mine',
+        ownerName: 'Hà Tùng',
+        starred: true,
+        color: 'indigo',
+        sampleTables: ['Phản hồi Work+ Advanced', 'Danh sách câu hỏi chuẩn']
+      },
+      {
+        id: 'onboarding',
+        name: 'Onboarding',
+        desc: 'Hệ thống bảng theo dõi lộ trình hội nhập, bàn giao tài khoản và đánh giá thử việc.',
+        tablesCount: 9,
+        rowsCount: 8,
+        updatedAt: '6 ngày trước',
+        owner: 'mine',
+        ownerName: 'Hà Tùng',
+        starred: false,
+        color: 'purple',
+        sampleTables: ['Nhân sự mới', 'Checklist ngày đầu', 'Lịch đào tạo sản phẩm', 'Đánh giá 30-60-90', 'Cấp phát thiết bị', 'Tài khoản hệ thống', 'Mentor phụ trách', 'Tài liệu bắt buộc', 'Tổng hợp KPI thử việc']
+      }
+    ];
+
+    let activeTab = 'all';
+    let viewMode = 'grid';
+    let sidebarCollapsed = false;
+    let selectedCreateColor = 'indigo';
+    let currentDrawerHub = null;
+
+    // =========================================================================
+    // SIDEBAR RENDERER
+    // =========================================================================
+    function getNavSvg(icon) {
+      switch (icon) {
+        case 'grid':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+        case 'db':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>';
+        case 'briefcase':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
+        case 'folder':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        case 'file':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+        case 'users':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+        case 'book':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+        default:
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"/></svg>';
+      }
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNavList');
+      nav.innerHTML = SIDEBAR_MODULES.map(m => `
+        <button onclick="selectSidebarModule('${m.id}', '${m.label}')"
+          class="relative w-full h-8.5 px-2.5 rounded-[9px] flex items-center gap-2.5 text-[12.5px] transition-colors ${
+            m.active
+              ? 'bg-[#EEF0FF] text-[#4F46E5] font-semibold'
+              : 'text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 font-medium'
+          }">
+          ${m.active ? '<span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#4F46E5]"></span>' : ''}
+          <span class="${m.active ? 'text-[#4F46E5]' : 'text-[#646A82]'}">${getNavSvg(m.icon)}</span>
+          <span class="sidebar-label truncate ${sidebarCollapsed ? 'hidden' : ''}">${m.label}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectSidebarModule(id, label) {
+      SIDEBAR_MODULES.forEach(m => { m.active = (m.id === id); });
+      renderSidebar();
+      if (id !== 'datahub') {
+        showToast(`Chuyển sang phân hệ ${label}`);
+      }
+    }
+
+    function toggleSidebar() {
+      sidebarCollapsed = !sidebarCollapsed;
+      const sidebar = document.getElementById('leftSidebar');
+      sidebar.classList.toggle('w-[220px]', !sidebarCollapsed);
+      sidebar.classList.toggle('w-[64px]', sidebarCollapsed);
+      document.getElementById('sidebarCollapseIcon').style.transform = sidebarCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+      document.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('hidden', sidebarCollapsed);
+      });
+    }
+
+    // =========================================================================
+    // FILTERING, TABS & DATAHUB GRID RENDERER
+    // =========================================================================
+    function getColorTokens(color) {
+      switch (color) {
+        case 'purple':
+          return {
+            strip: 'bg-purple-500',
+            iconBg: 'bg-purple-50 border-purple-200/80 text-purple-600'
+          };
+        case 'emerald':
+          return {
+            strip: 'bg-emerald-500',
+            iconBg: 'bg-emerald-50 border-emerald-200/80 text-emerald-600'
+          };
+        case 'blue':
+          return {
+            strip: 'bg-blue-500',
+            iconBg: 'bg-blue-50 border-blue-200/80 text-blue-600'
+          };
+        case 'amber':
+          return {
+            strip: 'bg-amber-500',
+            iconBg: 'bg-amber-50 border-amber-200/80 text-amber-600'
+          };
+        default:
+          return {
+            strip: 'bg-[#4F46E5]',
+            iconBg: 'bg-[#EEF0FF] border-indigo-200/80 text-[#4F46E5]'
+          };
+      }
+    }
+
+    function updateTabCounts() {
+      const total = DATAHUB_ITEMS.length;
+      const mine = DATAHUB_ITEMS.filter(i => i.owner === 'mine').length;
+      const shared = DATAHUB_ITEMS.filter(i => i.owner === 'shared').length;
+
+      document.getElementById('tabAll').textContent = `Tất cả (${total})`;
+      document.getElementById('tabMine').textContent = `Của tôi (${mine})`;
+      document.getElementById('tabShared').textContent = `Được chia sẻ với tôi (${shared})`;
+      document.getElementById('quotaCounterText').textContent = `${total} / 100 datahub`;
+      document.getElementById('quotaProgressBar').style.width = `${Math.max(4, Math.min(100, total))}%`;
+    }
+
+    function setActiveTab(tab) {
+      activeTab = tab;
+      const activeCls = 'num px-3 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-all';
+      const inactiveCls = 'num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all';
+
+      document.getElementById('tabAll').className = tab === 'all' ? activeCls : inactiveCls;
+      document.getElementById('tabMine').className = tab === 'mine' ? activeCls : inactiveCls;
+      document.getElementById('tabShared').className = tab === 'shared' ? activeCls : inactiveCls;
+      document.getElementById('tabStarred').className = (tab === 'starred' ? activeCls : inactiveCls) + ' inline-flex items-center gap-1';
+
+      renderDatahubGrid();
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      const activeBtn = 'w-7.5 h-7.5 rounded-[7px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center transition-all';
+      const inactiveBtn = 'w-7.5 h-7.5 rounded-[7px] text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center transition-all';
+
+      document.getElementById('viewGridBtn').className = mode === 'grid' ? activeBtn : inactiveBtn;
+      document.getElementById('viewListBtn').className = mode === 'list' ? activeBtn : inactiveBtn;
+
+      renderDatahubGrid();
+    }
+
+    function clearSearch() {
+      document.getElementById('datahubSearchInput').value = '';
+      renderDatahubGrid();
+    }
+
+    function renderDatahubGrid() {
+      updateTabCounts();
+      const inputEl = document.getElementById('datahubSearchInput');
+      const query = inputEl.value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', query.length === 0);
+
+      const filtered = DATAHUB_ITEMS.filter(item => {
+        const matchTab =
+          activeTab === 'all' ||
+          (activeTab === 'mine' && item.owner === 'mine') ||
+          (activeTab === 'shared' && item.owner === 'shared') ||
+          (activeTab === 'starred' && item.starred);
+
+        const matchSearch =
+          !query ||
+          item.name.toLowerCase().includes(query) ||
+          (item.desc && item.desc.toLowerCase().includes(query)) ||
+          item.sampleTables.some(t => t.toLowerCase().includes(query));
+
+        return matchTab && matchSearch;
+      });
+
+      const container = document.getElementById('datahubContainer');
+
+      if (filtered.length === 0) {
+        container.className = 'block';
+        container.innerHTML = `
+          <div class="bg-white rounded-[16px] border border-slate-200 p-10 text-center space-y-2.5">
+            <div class="w-11 h-11 rounded-[12px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center mx-auto">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            </div>
+            <div class="text-[14px] font-bold text-[#1E1B3A]">Chưa có Datahub nào trong mục này</div>
+            <p class="text-[12.5px] text-[#646A82] max-w-md mx-auto">Thử đổi bộ lọc tìm kiếm hoặc tạo nhanh một Datahub mới từ các mẫu có sẵn bên dưới.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (viewMode === 'list') {
+        container.className = 'bg-white rounded-[16px] border border-[#E2E8F0] divide-y divide-slate-100 overflow-hidden shadow-2xs';
+        container.innerHTML = filtered.map(item => {
+          const tokens = getColorTokens(item.color);
+          return `
+            <div onclick="openDetailDrawer('${item.id}')" class="px-5 py-3.5 hover:bg-[#FAF9FE] flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 ${tokens.iconBg}">
+                  <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[13.5px] font-bold text-[#1E1B3A] truncate">${item.name}</span>
+                    ${item.starred ? '<span class="text-amber-400 text-[12px]">★</span>' : ''}
+                  </div>
+                  <div class="text-[12px] text-[#646A82] truncate">${item.desc || 'Kho dữ liệu nội bộ SoE Hub'}</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-4 shrink-0 text-[12px] text-[#646A82]">
+                <span class="num font-medium text-[#1E1B3A]">${item.tablesCount} bảng</span>
+                <span class="num">${item.rowsCount} dòng</span>
+                <span class="num hidden sm:inline">Cập nhật ${item.updatedAt}</span>
+                <button onclick="event.stopPropagation(); toggleStar('${item.id}')" class="w-7 h-7 rounded-[8px] hover:bg-slate-200/70 flex items-center justify-center ${item.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
+              </div>
+      // Bento Grid Mode — Lưới 2 cột cân đối, padding 20px chuẩn trục
+      container.className = 'grid grid-cols-1 lg:grid-cols-2 gap-5';
+      container.innerHTML = filtered.map(item => {
+        const tokens = getColorTokens(item.color);
+        const previewTables = item.sampleTables.slice(0, 3);
+        const extraTablesCount = Math.max(0, item.tablesCount - previewTables.length);
+
+        return `
+          <div onclick="openDetailDrawer('${item.id}')" class="bento-card rounded-[16px] overflow-hidden flex flex-col justify-between cursor-pointer group relative">
+            <!-- Top Subtle Accent Bar -->
+            <div class="h-[3px] w-full ${tokens.strip} opacity-90"></div>
+
+            <div class="p-5 space-y-4 flex-1">
+              <!-- Card Top Header -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3.5 min-w-0">
+                  <div class="w-11 h-11 rounded-[12px] border flex items-center justify-center shrink-0 ${tokens.iconBg}">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                  </div>
+                  <div class="min-w-0 pt-0.5">
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-[15.5px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] transition-colors truncate">
+                        ${item.name}
+                      </h3>
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[#646A82] text-[10.5px] font-semibold shrink-0">Của tôi</span>
+                    </div>
+                    <p class="text-[12.5px] text-[#646A82] line-clamp-1 mt-1">
+                      ${item.desc || 'Không gian bảng dữ liệu tùy chỉnh'}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Star & Action Menu -->
+                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                  <button onclick="toggleStar('${item.id}')" title="Ghim Datahub"
+                    class="w-8 h-8 rounded-[9px] hover:bg-amber-50 flex items-center justify-center transition-colors ${item.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  </button>
+                  <button onclick="deleteDatahub('${item.id}')" title="Chuyển vào thùng rác"
+                    class="w-8 h-8 rounded-[9px] hover:bg-rose-50 text-[#94A3B8] hover:text-rose-600 flex items-center justify-center transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Preview Chips of Sub-tables -->
+              <div class="flex items-center gap-2 flex-wrap">
+                ${previewTables.map(tbl => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#FAF9FE] border border-[#ECEEF5] text-[11.5px] font-medium text-[#1E1B3A]">
+                    <svg class="w-3.5 h-3.5 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                    <span class="truncate max-w-[150px]">${tbl}</span>
+                  </span>
+                `).join('')}
+                ${extraTablesCount > 0 ? `
+                  <span class="num px-2.5 py-1 rounded-[8px] bg-slate-100 text-[#646A82] text-[11.5px] font-semibold">
+                    +${extraTablesCount} bảng
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Card Footer Metadata -->
+            <div class="px-5 py-3 bg-[#FAFBFD] border-t border-slate-100 flex items-center justify-between text-[12px] text-[#646A82]">
+              <div class="num flex items-center gap-4">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-[#1E1B3A]">
+                  <svg class="w-3.5 h-3.5 text-[#646A82]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                  ${item.tablesCount} bảng
+                </span>
+                <span>${item.rowsCount} dòng</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="num text-[11.5px] text-[#94A3B8]">Cập nhật ${item.updatedAt}</span>
+                <span class="text-[12px] font-semibold text-[#4F46E5] group-hover:translate-x-0.5 transition-transform">Mở →</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleStar(id) {
+      const target = DATAHUB_ITEMS.find(i => i.id === id);
+      if (!target) return;
+      target.starred = !target.starred;
+      renderDatahubGrid();
+      showToast(target.starred ? `Đã ghim "${target.name}"` : `Đã bỏ ghim "${target.name}"`);
+    }
+
+    function deleteDatahub(id) {
+      const target = DATAHUB_ITEMS.find(i => i.id === id);
+      if (!target) return;
+      DATAHUB_ITEMS = DATAHUB_ITEMS.filter(i => i.id !== id);
+      renderDatahubGrid();
+      showToast(`Đã chuyển "${target.name}" vào thùng rác`);
+    }
+
+    // =========================================================================
+    // DRAWER CHI TIẾT DATAHUB
+    // =========================================================================
+    function openDetailDrawer(id) {
+      const hub = DATAHUB_ITEMS.find(i => i.id === id);
+      if (!hub) return;
+      currentDrawerHub = hub;
+
+      const tokens = getColorTokens(hub.color);
+      document.getElementById('drawerIconBox').className = `w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 ${tokens.iconBg}`;
+      document.getElementById('drawerTitle').textContent = hub.name;
+      document.getElementById('drawerMeta').textContent = `${hub.tablesCount} bảng · ${hub.rowsCount} dòng · Cập nhật ${hub.updatedAt}`;
+      document.getElementById('drawerDesc').textContent = hub.desc || 'Không gian lưu trữ và liên kết dữ liệu nội bộ SoE Hub.';
+      document.getElementById('drawerTableCountBadge').textContent = `${hub.tablesCount} bảng`;
+
+      document.getElementById('drawerTablesList').innerHTML = hub.sampleTables.map((tbl, idx) => `
+        <div class="px-3 py-2 rounded-[9px] bg-white border border-slate-200/80 hover:border-indigo-200 flex items-center justify-between text-[12.5px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="num text-[11px] font-semibold text-[#94A3B8] w-4">${idx + 1}.</span>
+            <span class="font-medium text-[#1E1B3A] truncate">${tbl}</span>
+          </div>
+          <span class="text-[11px] text-[#4F46E5] font-medium shrink-0">Mở bảng →</span>
+        </div>
+      `).join('');
+
+      document.getElementById('detailDrawerOverlay').classList.remove('hidden');
+      document.getElementById('detailDrawer').style.transform = 'translateX(0)';
+    }
+
+    function closeDetailDrawer() {
+      document.getElementById('detailDrawerOverlay').classList.add('hidden');
+      document.getElementById('detailDrawer').style.transform = 'translateX(110%)';
+    }
+
+    function enterWorkspaceFromDrawer() {
+      if (!currentDrawerHub) return;
+      closeDetailDrawer();
+      showToast(`Đang mở không gian làm việc "${currentDrawerHub.name}"...`);
+    }
+
+    // =========================================================================
+    // CREATE & IMPORT MODALS
+    // =========================================================================
+    function openCreateModal() {
+      document.getElementById('newHubNameInput').value = '';
+      document.getElementById('newHubDescInput').value = '';
+      document.getElementById('createDatahubModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('newHubNameInput').focus(), 50);
+    }
+
+    function closeCreateModal() {
+      document.getElementById('createDatahubModal').classList.add('hidden');
+    }
+
+    function selectCreateColor(color) {
+      selectedCreateColor = color;
+      document.querySelectorAll('.color-swatch').forEach(btn => {
+        const isSelected = btn.getAttribute('data-color') === color;
+        btn.classList.toggle('ring-2', isSelected);
+        btn.classList.toggle('ring-offset-2', isSelected);
+        btn.classList.toggle('ring-indigo-500', isSelected);
+      });
+    }
+
+    function confirmCreateDatahub() {
+      const name = document.getElementById('newHubNameInput').value.trim();
+      const desc = document.getElementById('newHubDescInput').value.trim();
+      if (!name) {
+        showToast('Vui lòng nhập tên Datahub');
+        return;
+      }
+
+      DATAHUB_ITEMS.unshift({
+        id: 'hub_' + Date.now(),
+        name,
+        desc: desc || 'Kho dữ liệu mới khởi tạo trên SoE Hub',
+        tablesCount: 1,
+        rowsCount: 0,
+        updatedAt: 'vừa xong',
+        owner: 'mine',
+        ownerName: 'Hà Tùng',
+        starred: false,
+        color: selectedCreateColor,
+        sampleTables: ['Bảng dữ liệu chính']
+      });
+
+      closeCreateModal();
+      setActiveTab('all');
+      showToast(`Đã tạo Datahub "${name}"`);
+    }
+
+    function createFromTemplate(name, desc, color, tables) {
+      DATAHUB_ITEMS.unshift({
+        id: 'tpl_' + Date.now(),
+        name,
+        desc,
+        tablesCount: tables.length,
+        rowsCount: 12,
+        updatedAt: 'vừa xong',
+        owner: 'mine',
+        ownerName: 'Hà Tùng',
+        starred: true,
+        color,
+        sampleTables: tables
+      });
+      setActiveTab('all');
+      showToast(`Đã khởi tạo Datahub từ mẫu "${name}"`);
+    }
+
+    function openImportModal() {
+      document.getElementById('importDataModal').classList.remove('hidden');
+    }
+
+    function closeImportModal() {
+      document.getElementById('importDataModal').classList.add('hidden');
+    }
+
+    function simulateExcelImport() {
+      DATAHUB_ITEMS.unshift({
+        id: 'imp_' + Date.now(),
+        name: 'Báo cáo Khách hàng Q4 (Excel)',
+        desc: 'Nhập từ tệp Bao_cao_KH_Q4.xlsx gồm 3 sheet dữ liệu',
+        tablesCount: 3,
+        rowsCount: 148,
+        updatedAt: 'vừa xong',
+        owner: 'mine',
+        ownerName: 'Hà Tùng',
+        starred: false,
+        color: 'emerald',
+        sampleTables: ['Khách hàng Enterprise', 'Lịch sử giao dịch', 'Phân loại ngành']
+      });
+      closeImportModal();
+      setActiveTab('all');
+      showToast('Đã nhập thành công 3 bảng từ tệp Excel');
+    }
+
+    function openTrashDrawer() {
+      showToast('Thùng rác hiện đang trống (0 datahub đã xóa)');
+    }
+
+    function toggleNotifPopover() {
+      document.getElementById('notifPopover').classList.toggle('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    window.onload = function () {
+      renderSidebar();
+      renderDatahubGrid();
+    };
+  </script>
+</body>
+</html>
