@@ -110,7 +110,14 @@ async function apiTotal(query: string): Promise<number> {
 }
 /** The view toolbar opens a panel; a button of the toolbar with this name. */
 async function openTool(page: Page, name: string, panelName: string): Promise<Locator> {
-  await toolbar(page).getByRole("button", { name: new RegExp(`^${name}(?! của bảng)`) }).click();
+  const re = new RegExp(`^${name}(?! của bảng)`);
+  const btn = toolbar(page).getByRole("button", { name: re });
+  if (await btn.count()) await btn.click();
+  else {
+    // A narrow line folds the least used tools into "..." (12H-4/15): pick it from that menu.
+    await page.getByRole("button", { name: "Thêm thao tác", exact: true }).click();
+    await page.getByRole("menuitem", { name: re }).click();
+  }
   const d = panel(page, panelName);
   await expect(d).toBeVisible();
   return d;
