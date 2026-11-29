@@ -1,7 +1,7 @@
 import { formatPercent } from "@soe/shared";
 import { token, FONT_STACK } from "@/lib/theme";
 import { toPivot } from "./chart-data";
-import { ANIM, GRID_LINE, PALETTE, escapeHtml, tooltipBox } from "./echart-options";
+import { ANIM, GRID_LINE, PALETTE, barFill, escapeHtml, tooltipBox } from "./echart-options";
 import { formatValue } from "./format";
 import type { BoxplotView, ChartDef, CohortView, FormatName, FunnelView, HistogramView, PickInfo, QueryResult, RankingView, ScatterView, WaterfallView } from "./types";
 
@@ -132,7 +132,7 @@ export function histogramOption(v: HistogramView, format: FormatName | null, lab
     },
     xAxis: { type: "category", data: v.bins.map(name), axisLabel: { color: "#94A3B8", fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
     yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, "number") }, axisLine: { show: false } },
-    series: [{ type: "bar", barCategoryGap: "6%", itemStyle: { color: PALETTE[0], borderRadius: [6, 6, 0, 0] }, data: v.bins.map((b) => b.count), label: { show: labels, position: "top", color: t.text, fontSize: 11 } }],
+    series: [{ type: "bar", barCategoryGap: "6%", itemStyle: { color: barFill(0, PALETTE[0]!, false), borderRadius: [6, 6, 0, 0] }, data: v.bins.map((b) => b.count), label: { show: labels, position: "top", color: t.text, fontSize: 11 } }],
   };
 }
 
@@ -234,7 +234,7 @@ export function rankingOption(v: RankingView, format: FormatName | null, picks: 
     },
     xAxis: { type: "value", splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
     yAxis: { type: "category", inverse: true, data: v.items.map((r) => `${r.rank}. ${r.label}`), axisLabel: { color: t.text, width: 140, overflow: "truncate" }, axisTick: { show: false }, axisLine: { show: false } },
-    series: [{ type: "bar", barMaxWidth: 22, itemStyle: { color: PALETTE[0], borderRadius: [0, 6, 6, 0] }, label: { show: labels !== false, position: "right", color: t.text, fontSize: 11, formatter: (p: { dataIndex?: number }) => fmt(v.items[p.dataIndex ?? 0]!.value, format) }, data: v.items.map((r, i) => ({ value: r.value ?? 0, pick: picks[i] })) }],
+    series: [{ type: "bar", barMaxWidth: 22, itemStyle: { color: barFill(0, PALETTE[0]!, true), borderRadius: [0, 6, 6, 0] }, label: { show: labels !== false, position: "right", color: t.text, fontSize: 11, formatter: (p: { dataIndex?: number }) => fmt(v.items[p.dataIndex ?? 0]!.value, format) }, data: v.items.map((r, i) => ({ value: r.value ?? 0, pick: picks[i] })) }],
   };
 }
 

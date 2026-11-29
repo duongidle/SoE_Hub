@@ -37,7 +37,7 @@ function PinnedTabButton({ tab, on, pos, onSelect }: { tab: PinnedTab; on: boole
   // Only the mouse drags (the strip scrolls with touch); the menu of the open tab has "Chuyển sang trái / phải" for the keyboard and the phone.
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("shrink-0", isDragging && "z-10 opacity-80")} {...attributes} {...listeners} tabIndex={-1} role="presentation">
-      <button ref={btn} type="button" role="tab" aria-selected={on} onClick={onSelect} title={tab.name} data-testid="home-tab" className={tabClass(on)}>
+      <button ref={btn} type="button" role="tab" aria-selected={on} onClick={onSelect} title={`${tab.name} · ${tab.datahub_name}`} data-testid="home-tab" className={tabClass(on)}>
         <LayoutDashboard size={14} aria-hidden className="shrink-0" />
         <span className="truncate">{tab.name}</span>
       </button>
@@ -57,7 +57,7 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (id: string)
       onOpenChange={setOpen}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard của bạn thành tab riêng để thấy ngay khi vào hệ thống" className="ml-1 shrink-0 !text-primary" data-testid="pin-dashboard">
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard của bạn thành tab riêng để thấy ngay khi vào hệ thống" className="shrink-0 !text-primary" data-testid="pin-dashboard">
           <Pin size={16} aria-hidden /> <span className="hidden sm:inline">Ghim dashboard</span>
         </Button>
       }
@@ -136,25 +136,11 @@ function SharedPane({ open, onOpen }: { open: string; onOpen: (id: string) => vo
   );
 }
 
-/** One pinned dashboard: its own header (name, where it lives, a link to open and edit it) over the same bento canvas as the datahub's Dashboard mode. */
-function PinnedPane({ tab, menu }: { tab: PinnedTab; menu: React.ReactNode }) {
+/** One pinned dashboard: the bento canvas of the datahub's Dashboard mode. Its name and datahub are on the open tab; "Mở dashboard" and the menu are on the tab row. */
+function PinnedPane({ tab }: { tab: PinnedTab }) {
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-base font-semibold [overflow-wrap:anywhere]">{tab.name}</span>
-          <Badge>{tab.datahub_name}</Badge>
-        </div>
-        <div className="flex items-center gap-1">
-          <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: tab.datahub_id, dashboardId: tab.id }} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" data-testid="home-open-dashboard">
-            Mở dashboard <ArrowUpRight size={13} aria-hidden />
-          </Link>
-          {menu}
-        </div>
-      </div>
-      <div data-testid="home-dashboard-canvas">
-        <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} flat />
-      </div>
+    <div data-testid="home-dashboard-canvas">
+      <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} flat />
     </div>
   );
 }
@@ -232,8 +218,8 @@ export function DashboardTabs() {
       <div className="flex items-center gap-1 border-b border-border-soft px-3 pt-3">
       <div role="tablist" aria-label="Dashboard" className="flex min-w-0 flex-1 items-center gap-1">
         {/* "Được chia sẻ" stays outside the scrolling part, so a long row of pinned tabs can never push it out of sight. */}
-        <button type="button" role="tab" aria-selected={active === SHARED} onClick={() => select(SHARED)} className={cn(tabClass(active === SHARED), "shrink-0")} title="Số liệu tính theo quyền của người chia sẻ; bạn không cần quyền xem bảng nguồn" data-testid="home-tab-shared">
-          <Users size={14} aria-hidden /> Được chia sẻ
+        <button type="button" role="tab" aria-selected={active === SHARED} onClick={() => select(SHARED)} className={cn(tabClass(active === SHARED), "shrink-0")} title="Số liệu tính theo quyền của người chia sẻ; bạn không cần quyền xem bảng nguồn" aria-label="Được chia sẻ" data-testid="home-tab-shared">
+          <Users size={14} aria-hidden /> <span className="hidden sm:inline">Được chia sẻ</span>
         </button>
         {tabs.length > 0 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -246,7 +232,18 @@ export function DashboardTabs() {
         </DndContext>
         </div>
       </div>
-        {canPin && <PinPicker pinned={new Set(tabs.map((t) => t.id))} onPin={(id) => void pin(id)} />}
+        <div className="flex shrink-0 items-center gap-1">
+          {current && (
+            <>
+              <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: current.datahub_id, dashboardId: current.id }} className="inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2 text-[13px] font-medium text-primary hover:underline" data-testid="home-open-dashboard">
+                <span className="hidden sm:inline">Mở dashboard</span> <ArrowUpRight size={14} aria-label="Mở dashboard" />
+              </Link>
+              {menu}
+            </>
+          )}
+          {current && canPin && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
+          {canPin && <PinPicker pinned={new Set(tabs.map((t) => t.id))} onPin={(id) => void pin(id)} />}
+        </div>
       </div>
       <div className="p-4">
         {tabsQ.isLoading ? (
@@ -254,7 +251,7 @@ export function DashboardTabs() {
         ) : tabsQ.error ? (
           <ErrorState error={tabsQ.error} onRetry={() => void tabsQ.refetch()} title="Không tải được các tab dashboard" />
         ) : current ? (
-          <PinnedPane tab={current} menu={menu} />
+          <PinnedPane tab={current} />
         ) : (
           <SharedPane open={sp.open} onOpen={(id) => setSp({ tab: SHARED, open: id })} />
         )}

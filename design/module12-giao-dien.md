@@ -64,6 +64,8 @@ Dương xem Tổng quan sau 12H-36 (dashboard Deals đã chỉnh trên máy dev)
    - Thẻ KPI: ô icon 32px bo 10px màu nhạt ở góc phải trên, thay chip loại số đã bỏ: Tiền = indigo (icon ví), Số lượng = sky (icon #), Tỷ lệ = violet (icon %), Ngày = amber (icon lịch). Nền ô màu `*-50`, icon màu `*-600`.
 3. **Ô KPI gọn**: bỏ chiều cao tối thiểu 128px của ô KPI gọn (`grid.tsx`), ô cao theo nội dung (khoảng 100px), hàng KPI không để trống dưới số.
 
+**Bổ sung (Dương góp ý, Opus quyết):** bỏ hàng đầu dashboard (tên + chip datahub); chip datahub thành `title` của tab ghim (`tên · datahub`). Bên phải hàng tab một nhóm: "Mở dashboard ↗" · "•••" · vạch 1px · "Ghim dashboard" (dưới 640px chỉ icon; "Được chia sẻ" cũng chỉ icon dưới 640px để tên tab ghim còn chỗ). Tab "Được chia sẻ" đang mở thì chỉ còn "Ghim dashboard". Bộ lọc nằm ngay dưới hàng tab. Testid cũ giữ nguyên.
+
 ### 12H-36 Tổng quan một cột (Dương chốt 29/11/2026)
 
 Dương: chia hai cột (dashboard + cột phải 340px) "chưa wow". Mockup chốt: `design/giao_dien_mau/de_xuat/tong_quan_v2.html` (số liệu giả). Thay bố cục 12D-1/12H-35; phần thẻ KPI và biểu đồ của 12H-35 giữ.

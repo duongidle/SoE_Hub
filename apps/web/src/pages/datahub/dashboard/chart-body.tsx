@@ -1,6 +1,6 @@
 import { formatPercent } from "@soe/shared";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Hash, Minus, Percent, Wallet, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,20 +73,22 @@ export interface ChartBodyProps {
   onOpenRows?: () => void;
   /** Cohort chart of deals (`options.mature_cohort`): the last day of the last mature month; later months are drawn pale. */
   matureThrough?: string | null;
+  /** KPI card inside a dashboard grid: the kind icon sits in the top right corner of the card (the card is the nearest positioned box). */
+  kpiCorner?: boolean;
 }
 
-export function ChartBody({ chart, datahubId, chartId, version, filters, onPick, exportRef, onOpenRows, matureThrough }: ChartBodyProps) {
+export function ChartBody({ chart, datahubId, chartId, version, filters, onPick, exportRef, onOpenRows, matureThrough, kpiCorner }: ChartBodyProps) {
   const q = useChartData(chart, { datahubId, chartId, version, filters });
   if (chart.type === "note") return <p className="contain-scroll-y h-full overflow-auto whitespace-pre-wrap px-1 text-sm [overflow-wrap:anywhere]">{chart.text?.trim() || "Ô ghi chú trống."}</p>;
   if (!chart.series.length) return <ChartMessage title="Chưa chọn số liệu" hint="Mở cấu hình để chọn bảng, cột và cách tính." />;
   if (q.isError && !q.data) return errorView(q.error);
   if (q.isPending || !q.data) return <Skeleton className="h-full w-full" aria-busy="true" aria-label="Đang tải biểu đồ" />;
-  return <Loaded chart={chart} data={q.data} onPick={onPick} exportRef={exportRef} onOpenRows={onOpenRows} matureThrough={chart.options?.mature_cohort ? matureThrough : null} />;
+  return <Loaded chart={chart} data={q.data} onPick={onPick} exportRef={exportRef} onOpenRows={onOpenRows} matureThrough={chart.options?.mature_cohort ? matureThrough : null} kpiCorner={kpiCorner} />;
 }
 
 const EMPTY = <ChartMessage title="Chưa có dữ liệu" hint="Không có dòng nào khớp bộ lọc và khoảng thời gian của biểu đồ này." />;
 
-function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough }: { chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; matureThrough?: string | null }) {
+function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough, kpiCorner }: { kpiCorner?: boolean; chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; matureThrough?: string | null }) {
   const o = chart.options ?? {};
   const results = data.series;
   const first = results[0];
@@ -114,7 +116,7 @@ function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough }: {
 
   switch (chart.type) {
     case "kpi":
-      return wrap(<KpiCard chart={chart} result={first!} spark={data.spark} format={format} onOpenRows={data.can_view_rows ? onOpenRows : undefined} />);
+      return wrap(<KpiCard corner={kpiCorner} chart={chart} result={first!} spark={data.spark} format={format} onOpenRows={data.can_view_rows ? onOpenRows : undefined} />);
     case "table":
       return first!.rows.length === 0 ? EMPTY : wrap(<DataTable result={first!} format={format} />);
     case "pivot":
@@ -307,7 +309,16 @@ function A11yTable({ caption, head, rows }: { caption: string; head: string[]; r
   );
 }
 
-function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef; result: QueryResult; spark: QueryResult | null; format: FormatName | null; onOpenRows?: () => void }) {
+/** The kind of number a KPI shows, as a tinted icon in the corner (money, count, rate, days). It only names the number's format; nothing is computed. */
+const KPI_ICON: Record<FormatName, { Icon: LucideIcon; tone: string }> = {
+  money: { Icon: Wallet, tone: "bg-indigo-50 text-indigo-600" },
+  number: { Icon: Hash, tone: "bg-sky-50 text-sky-600" },
+  compact: { Icon: Hash, tone: "bg-sky-50 text-sky-600" },
+  percent: { Icon: Percent, tone: "bg-violet-50 text-violet-600" },
+  days: { Icon: CalendarDays, tone: "bg-amber-50 text-amber-600" },
+};
+
+function KpiCard({ corner, chart, result, spark, format, onOpenRows }: { corner?: boolean; chart: ChartDef; result: QueryResult; spark: QueryResult | null; format: FormatName | null; onOpenRows?: () => void }) {
   void chart;
   const row = result.rows[0];
   if (!row) return <ChartMessage title="—" />;
@@ -317,6 +328,11 @@ function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef
   const known = change !== null && change !== undefined;
   return (
     <div className="flex h-full min-h-0 flex-col justify-start gap-1.5">
+      {corner && (
+        <span aria-hidden data-testid="kpi-icon" className={cn("absolute right-3.5 top-3.5 inline-flex size-8 items-center justify-center rounded-[10px] transition-opacity group-hover:opacity-0 [@media(hover:none)]:right-16", KPI_ICON[format ?? "number"].tone)}>
+          {(() => { const { Icon } = KPI_ICON[format ?? "number"]; return <Icon size={16} />; })()}
+        </span>
+      )}
       {onOpenRows ? (
         <button type="button" onClick={onOpenRows} className="w-full rounded text-left hover:bg-muted focus-visible:outline-2" aria-label={`${text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
           <FitText text={text} />
@@ -353,7 +369,7 @@ function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef
   );
 }
 
-const FIT_SIZES = [28, 26, 24, 22, 20, 18, 16, 14];
+const FIT_SIZES = [24, 22, 20, 18, 16, 14];
 
 /** The big number of a KPI card: the largest size at which the whole number fits on one line (a number is never cut or broken). */
 function FitText({ text }: { text: string }) {
@@ -393,7 +409,7 @@ function FitText({ text }: { text: string }) {
   }, [text]);
   return (
     <div ref={box} className="w-full overflow-x-auto">
-      <span ref={span} className="inline-block whitespace-nowrap font-semibold leading-tight tabular-nums" style={{ fontSize: shared?.common ?? size }} data-testid="kpi-value">{text}</span>
+      <span ref={span} className="inline-block whitespace-nowrap font-semibold leading-tight tracking-tight tabular-nums" style={{ fontSize: shared?.common ?? size }} data-testid="kpi-value">{text}</span>
     </div>
   );
 }

@@ -7,7 +7,33 @@ import type { ChartDef, FormatName, PickInfo } from "./types";
 /** ECharts options for the cartesian and pie charts. Pure apart from reading the design tokens; the numbers are the server's. */
 
 /** Categorical palette: distinguishable by lightness as well as hue (not a red/green pair), readable on the card background. */
-export const PALETTE = ["#4f46e5", "#10b981", "#f59e0b", "#3b82f6", "#8b5cf6", "#f43f5e", "#14b8a6", "#94a3b8"];
+export const PALETTE = ["#4f46e5", "#10b981", "#f59e0b", "#0ea5e9", "#8b5cf6", "#f43f5e", "#14b8a6", "#94a3b8"];
+
+/**
+ * Fill of a bar: the first series is an indigo gradient (top #6366F1 to foot #A5B4FC; the latest period of a time series is the deeper
+ * #4F46E5 to #6366F1), the others a gradient of their own palette colour. Horizontal bars run from the foot at the left to the tip at the right.
+ */
+export function barFill(i: number, color: string, horizontal: boolean, strong = false) {
+  const top = strong ? "#4F46E5" : i === 0 ? "#6366F1" : color;
+  const foot = strong ? "#6366F1" : i === 0 ? "#A5B4FC" : `${color}80`;
+  return horizontal
+    ? { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: foot }, { offset: 1, color: top }] }
+    : { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: top }, { offset: 1, color: foot }] };
+}
+
+const MONTH_LABEL = /^(\d{4})-(\d{2})$/;
+/** A month group ("2024-08") on an axis: "T8", and "T1/25" for the first tick and every January. Display only; the group label stays the server's. */
+export function monthTick(label: string, index: number): string {
+  const m = MONTH_LABEL.exec(label);
+  if (!m) return label;
+  const n = Number(m[2]);
+  return index === 0 || n === 1 ? `T${n}/${m[1]!.slice(2)}` : `T${n}`;
+}
+/** The same month in a tooltip: "Tháng 8/2024". */
+export function monthFull(label: string): string {
+  const m = MONTH_LABEL.exec(label);
+  return m ? `Tháng ${Number(m[2])}/${m[1]}` : label;
+}
 
 export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -33,8 +59,6 @@ export const tooltipBox = () => ({
 });
 
 export const GRID_LINE = { color: "#ECEEF5", type: "dashed" as const };
-/** Pale and strong bar of a series over time (mockup 12H-35: the latest period is the strong one). */
-const BAR_PALE = "#C7D2FE";
 const AXIS_TEXT = "#94A3B8";
 
 /** Entrance of every chart: 550ms cubicOut, nothing else moves. Off when the person asks for less motion. */
@@ -82,7 +106,8 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
   const showLegend = o.legend ?? (data.series.length > 1 || compare.some(Boolean));
 
   // Few categories on a single series: the value is written on the mark (end of the bar, above the point).
-  const labelled = o.labels ?? (data.series.length === 1 && !compare.some(Boolean) && data.categories.length <= 12 && !stackName);
+  // (Columns and lines carry no numbers by default: the value shows on hover; a line ends with its last value instead.)
+  const labelled = o.labels ?? (horizontal && data.series.length === 1 && !compare.some(Boolean) && data.categories.length <= 12 && !stackName);
   const hollow = !showLegend;
   const pale = immatureCategories(picks, data.categories.length, matureThrough);
   // One series of columns over time: the latest period strong, the earlier ones pale, the hovered one strong (mockup T1-T12).
@@ -91,6 +116,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
   const firstPale = pale.indexOf(true);
   const series: Record<string, unknown>[] = [];
   const colors: string[] = [];
+  let endLabels = false;
   data.series.forEach((s, i) => {
     const color = PALETTE[i % PALETTE.length]!;
     const lastK = data.categories.length - 1;
@@ -98,6 +124,9 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     const real = (k: number) => s.data[k];
     const values = shares ? shares[i]! : s.data;
     colors.push(color);
+    const lastIdx = values.reduce<number>((m, v, k) => (v === null ? m : k), -1);
+    const withEnd = isLine && chart.type !== "combo" && lastIdx >= 0 && data.categories.length > 1;
+    if (withEnd) endLabels = true;
     series.push({
       name: s.name,
       type: isLine ? "line" : "bar",
@@ -110,17 +139,18 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
             symbol: "circle",
             symbolSize: 8,
             showSymbol: false,
-            ...(chart.type === "area" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }] } } } : {}),
+            ...(chart.type === "area" || chart.type === "line" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }] } } } : {}),
+            ...(withEnd ? { markPoint: { silent: true, symbol: "circle", symbolSize: 7, label: { show: false }, itemStyle: { color, borderColor: "#ffffff", borderWidth: 2 }, data: [{ coord: [data.categories[lastIdx], values[lastIdx]] }] }, endLabel: { show: true, color, fontWeight: 600, fontSize: 11, formatter: () => formatValue(real(lastIdx) ?? null, format === "percent" ? "percent" : "compact") } } : {}),
           }
         : { barMaxWidth: horizontal ? 22 : 28, ...hitArea(values) }),
-      data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(latestStrong && !pale[k] ? { itemStyle: { color: k === lastK ? color : BAR_PALE, borderRadius: [6, 6, 0, 0] } } : {}), ...(pale[k] ? { itemStyle: { color, opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
+      data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(latestStrong && !pale[k] && k === lastK ? { itemStyle: { color: barFill(i, color, false, true), borderRadius: [6, 6, 0, 0] } } : {}), ...(pale[k] ? { itemStyle: { color: isLine ? color : barFill(i, color, horizontal), opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
       ...(i === 0 && firstPale >= 0 && !horizontal
         ? { markArea: { silent: true, itemStyle: { color: t.muted, opacity: 0.12 }, label: { show: true, position: "insideTop", color: t.muted, fontSize: 11 }, data: [[{ name: "Tạm tính, chưa chín", xAxis: data.categories[firstPale] }, { xAxis: data.categories[data.categories.length - 1] }]] } }
         : {}),
-      itemStyle: isLine ? { color: hollow ? "#ffffff" : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color, borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
+      itemStyle: isLine ? { color: hollow ? "#ffffff" : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color: barFill(i, color, horizontal), borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
       lineStyle: { color, width: data.categories.length > 24 ? 1.75 : 2.5 },
       label: { show: !!labelled, position: horizontal ? "right" : stackName ? "inside" : "top", color: stackName ? t.text : t.muted, fontWeight: 600, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
-      emphasis: latestStrong ? { focus: "none", itemStyle: { color } } : isLine ? { focus: "series" } : { focus: "series" },
+      emphasis: { focus: "series" },
     });
     if (compare[i]) {
       series.push({
@@ -150,6 +180,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     type: o.log && !percent ? "log" : "value",
     ...(percent ? { max: 100 } : {}),
     position: right ? "right" : "left",
+    ...(format === "percent" || percent ? {} : { splitNumber: 4 }),
     splitLine: { show: !right, lineStyle: GRID_LINE },
     axisLabel: { color: AXIS_TEXT, fontSize: 11, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
     axisLine: { show: false },
@@ -158,7 +189,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
   const categoryAxis = {
     type: "category",
     data: data.categories,
-    axisLabel: { color: horizontal ? t.text : AXIS_TEXT, fontSize: 11, hideOverlap: true, margin: 10, ...(horizontal ? {} : { interval: "auto" }) },
+    axisLabel: { color: horizontal ? t.text : AXIS_TEXT, fontSize: 11, hideOverlap: true, margin: 10, ...(horizontal ? {} : { interval: "auto", formatter: (v: string, idx: number) => monthTick(String(v), idx) }) },
     axisLine: { show: false },
     axisTick: { show: false },
     ...(horizontal ? { inverse: true } : {}),
@@ -168,7 +199,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     textStyle: t.textStyle,
     color: colors.length ? [...new Set([...colors, ...PALETTE])] : PALETTE,
     ...ANIM,
-    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : 24, top: showLegend ? 36 : labelled && !horizontal ? 28 : 8, bottom: 4, containLabel: true },
+    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : endLabels ? 52 : 24, top: showLegend ? 36 : labelled && !horizontal ? 28 : 8, bottom: 4, containLabel: true },
     legend: { show: showLegend, top: 0, type: "scroll", textStyle: { color: t.muted, fontSize: 12 }, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 16 },
     tooltip: {
       ...tooltipBox(),
@@ -178,7 +209,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
       formatter: (params: unknown) => {
         const list = (Array.isArray(params) ? params : [params]) as { axisValueLabel?: string; dataIndex?: number; marker?: string; seriesName?: string; data?: { real?: number | null } | null }[];
         const tentative = pale[list[0]?.dataIndex ?? -1] ? " (tạm tính, chưa chín)" : "";
-        const head = `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(String(list[0]?.axisValueLabel ?? "") + tentative)}</div>`;
+        const head = `<div style="font-weight:600;margin-bottom:4px">${escapeHtml((horizontal ? String(list[0]?.axisValueLabel ?? "") : monthFull(String(list[0]?.axisValueLabel ?? ""))) + tentative)}</div>`;
         return head + list.map((p) => `<div>${p.marker ?? ""} ${escapeHtml(String(p.seriesName ?? ""))}: <b>${escapeHtml(formatValue(p.data?.real ?? null, format === "compact" ? "number" : format))}</b></div>`).join("");
       },
     },
@@ -250,10 +281,10 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
     // A narrow card has no room for a list at the right: the legend goes under the ring.
     media: [
       {
-        query: { maxWidth: 330 },
+        query: { maxWidth: 460 },
         option: {
           title: centre("50%"),
-          legend: { orient: "horizontal", right: "center", top: "auto", bottom: 0, itemGap: 12, textStyle: { color: t.text, fontSize: 12 }, formatter: (name: string) => name },
+          legend: { type: "plain", orient: "horizontal", right: "center", top: "auto", bottom: 0, itemGap: 12, textStyle: { color: t.text, fontSize: 12 }, formatter: (name: string) => name },
           series: [{ center: ["50%", legend ? "42%" : "50%"], radius: donut ? ["56%", "74%"] : ["0%", "74%"] }],
         },
       },

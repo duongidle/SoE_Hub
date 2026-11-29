@@ -318,6 +318,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
             matureThrough={mature?.through ?? null}
             onPick={r.chart.options?.ignore_cross === true ? undefined : pickChart(r.id)}
             exportRef={refOf(r.id)}
+            kpiCorner
             onOpenRows={() => setRows({ chartId: r.id, title: chartTitle(r.chart, i), series: 0, group: [] })}
           />
         ),
