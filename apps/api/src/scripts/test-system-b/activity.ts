@@ -86,6 +86,7 @@ export async function seedActivity(e: Env): Promise<void> {
   const open = recent.filter((x) => ["Open", "Pending", undefined].includes(stOpts.get(x.d[KC.status]))).map((x) => ({ id: x.id, owner: (x.d[KC.parts] as { id: string }[] | undefined)?.[0]?.id ?? "", name: String(x.d[KC.name]) }));
   let nr = 0;
   const reminderTexts = ["Gọi lại {kh} xác nhận lịch buổi trình bày giải pháp", "Gửi báo giá đợt 2 cho {kh} trước 16:00", "Hỏi {kh} về người ký hợp đồng và mã số thuế", "Chuẩn bị kịch bản buổi gặp {kh}", "Nhắc {kh} thanh toán đợt tiếp theo", "Rà lại BANT của {kh} sau cuộc họp"];
+  const GENERIC = ["Duyệt bài đang chờ ở Knowledge và AI Hub", "Rà cột Cần chấm lại trước khi chốt kỳ", "Họp một-một hằng tuần với Leader", "Cập nhật BANT cho các deal mở trong tuần", "Chuẩn bị nội dung buổi review pipeline", "Xem lại tiền về chưa ghép đợt thanh toán"];
   const r = e.rng(700);
   for (const p of e.people) {
     const mine = open.filter((x) => x.owner === e.ids[p.key]);
@@ -93,7 +94,7 @@ export async function seedActivity(e: Env): Promise<void> {
     for (let k = 0; k < n; k++) {
       const d = mine.length ? pick(r, mine) : null;
       const due = addDays(e.today, 1 + k * 2 + rint(r, 0, 1));
-      const content = (d ? pick(r, reminderTexts).replace("{kh}", d.name) : "Rà soát danh sách việc tuần này");
+      const content = d ? pick(r, reminderTexts).replace("{kh}", d.name) : GENERIC[(k + p.key.length) % GENERIC.length]!;
       await e.call(p.key)("reminder.create", { content, due_at: due + "T" + hhmm(rint(r, 8, 16) * 60 + pick(r, [0, 30])), repeat: "none", ...(d && k === 0 ? { object: { type: "deal", id: d.id } } : {}) });
       nr++;
     }
