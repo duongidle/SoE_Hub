@@ -200,3 +200,13 @@ describe("recent tables and datahub pins", () => {
     expect((await a2("home.prefs.set", { key: "datahub.pins", value: [sharedDh] })).value).toEqual([sharedDh]);
   });
 });
+
+describe("form pins", () => {
+  it("pins: only forms of the person, stored per person", async () => {
+    expect((await a1("home.prefs.get", { key: "form.pins" })).value).toEqual([]);
+    expect((await a1("home.prefs.set", { key: "form.pins", value: [formId, formId] })).value).toEqual([formId]);
+    expect((await a2("home.prefs.get", { key: "form.pins" })).value).toEqual([]);
+    expect((await fails(a2("home.prefs.set", { key: "form.pins", value: [formId] }))).details.reason).toBe("pin_not_visible");
+    expect((await a1("form.form.list")).items.find((f: { id: string }) => f.id === formId).is_quiz).toBe(false);
+  });
+});

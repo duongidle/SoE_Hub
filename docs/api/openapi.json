@@ -14911,6 +14911,9 @@
                         "has_unpublished": {
                           "type": "boolean"
                         },
+                        "is_quiz": {
+                          "type": "boolean"
+                        },
                         "response_count": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -14954,6 +14957,7 @@
                         "datahub_id",
                         "published_version",
                         "has_unpublished",
+                        "is_quiz",
                         "response_count",
                         "last_response_at",
                         "version",
@@ -15178,6 +15182,9 @@
                           "has_unpublished": {
                             "type": "boolean"
                           },
+                          "is_quiz": {
+                            "type": "boolean"
+                          },
                           "response_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -15221,6 +15228,7 @@
                           "datahub_id",
                           "published_version",
                           "has_unpublished",
+                          "is_quiz",
                           "response_count",
                           "last_response_at",
                           "version",
@@ -15563,6 +15571,9 @@
                         "has_unpublished": {
                           "type": "boolean"
                         },
+                        "is_quiz": {
+                          "type": "boolean"
+                        },
                         "response_count": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -15626,6 +15637,7 @@
                         "datahub_id",
                         "published_version",
                         "has_unpublished",
+                        "is_quiz",
                         "response_count",
                         "last_response_at",
                         "version",
@@ -16020,6 +16032,9 @@
                         "has_unpublished": {
                           "type": "boolean"
                         },
+                        "is_quiz": {
+                          "type": "boolean"
+                        },
                         "response_count": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -16063,6 +16078,7 @@
                         "datahub_id",
                         "published_version",
                         "has_unpublished",
+                        "is_quiz",
                         "response_count",
                         "last_response_at",
                         "version",
@@ -18309,6 +18325,9 @@
                         "has_unpublished": {
                           "type": "boolean"
                         },
+                        "is_quiz": {
+                          "type": "boolean"
+                        },
                         "response_count": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -18352,6 +18371,7 @@
                         "datahub_id",
                         "published_version",
                         "has_unpublished",
+                        "is_quiz",
                         "response_count",
                         "last_response_at",
                         "version",
@@ -18594,6 +18614,9 @@
                         "has_unpublished": {
                           "type": "boolean"
                         },
+                        "is_quiz": {
+                          "type": "boolean"
+                        },
                         "response_count": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -18637,6 +18660,7 @@
                         "datahub_id",
                         "published_version",
                         "has_unpublished",
+                        "is_quiz",
                         "response_count",
                         "last_response_at",
                         "version",
@@ -76772,6 +76796,7 @@
               "type": "string",
               "enum": [
                 "datahub.pins",
+                "form.pins",
                 "home.dashboard_tabs"
               ]
             }
@@ -76880,7 +76905,7 @@
       },
       "put": {
         "operationId": "home.prefs.set",
-        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub.",
+        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form.",
         "tags": [
           "home"
         ],
@@ -76896,6 +76921,7 @@
               "type": "string",
               "enum": [
                 "datahub.pins",
+                "form.pins",
                 "home.dashboard_tabs"
               ]
             }

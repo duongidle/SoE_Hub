@@ -26,6 +26,7 @@ export const TABS_MAX = 20;
 export const PINS_MAX = 50;
 export const PREF_SCHEMAS = {
   "datahub.pins": z.array(Id).max(PINS_MAX).describe("Id các datahub người dùng ghim ở trang Datahub (của mình hoặc được chia sẻ)."),
+  "form.pins": z.array(Id).max(PINS_MAX).describe("Id các form của mình người dùng ghim ở trang Dynamic Form."),
   "home.dashboard_tabs": z.array(Id).max(TABS_MAX).describe("Id các dashboard của mình được ghim làm tab ở trang Tổng quan, theo thứ tự."),
 } as const;
 export type PrefKey = keyof typeof PREF_SCHEMAS;
@@ -112,7 +113,7 @@ export const homeOperations = [
 
   defineCommand({
     name: "home.prefs.set",
-    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub.",
+    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form.",
     permission: "system:whoami",
     aiAllowed: false,
     audit: "none",
@@ -130,6 +131,16 @@ export const homeOperations = [
             await loadDatahubAccess(ctx, id, "view");
           } catch (e) {
             if (e instanceof AppError && (e.code === "not_found" || e.code === "forbidden")) throw new AppError("validation_error", "Chỉ ghim được datahub mình xem được.", { reason: "pin_not_visible" });
+            throw e;
+          }
+        }
+      } else if (i.key === "form.pins") {
+        // Every id must be a live form of the person (the same rule as the form list): a refused one stops the whole write.
+        for (const id of ids) {
+          try {
+            await loadOwnForm(ctx.db, ctx.actor.userId, id);
+          } catch (e) {
+            if (e instanceof AppError && e.code === "not_found") throw new AppError("validation_error", "Chỉ ghim được form của mình.", { reason: "pin_not_visible" });
             throw e;
           }
         }

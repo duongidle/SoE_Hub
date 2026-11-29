@@ -552,3 +552,14 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 4. **Hàng tab Tổng quan** theo phần bổ sung cuối mục 12H-37 ở `module12-giao-dien.md`: `home-tabs.tsx` bỏ `PinnedPane` header, nhóm "Mở dashboard · ••• | Ghim dashboard" nằm bên phải hàng tab.
 5. Spec không phải sửa (không spec nào kiểm số trên cột hay nhãn tháng).
 6. **Sửa sau rà Opus:** chú giải donut xuống dưới chỉ khi thẻ rộng dưới 360px (trước 460px); cả hai kiểu chú giải đều chấm tròn 8px, tên và % (kiểu dưới xếp hàng, % đậm sau tên). Lưu ý: `legend.type` không đổi được qua `media` (ECharts giữ loại thành phần), nên kiểu dưới vẫn là legend cuộn nhưng đủ chỗ cho 2–3 mục. Nội dung KPI căn giữa theo chiều dọc trong ô (`justify-center`), giữ hàng KPI 26px.
+
+## 12H-38 Danh sách Dynamic Form giống danh sách Datahub (29/11)
+
+- `apps/web/src/pages/form/list.tsx` theo `datahub/list.tsx`: khối "Truy cập nhanh form gần đây" (lọc `home.recent.list` loại `form`, tối đa 4, ẩn khi không có; chỉ form còn trong danh sách) → hàng điều khiển (`Segmented` Tất cả / Đang nhận / Nháp / Đã đóng / Đã ghim kèm số, ô tìm theo tên form và tên bảng, công tắc thẻ/danh sách `soe.form.list-view`) → lưới thẻ 1/2/3 cột (768, 1280) hoặc bảng gọn. Tab dựa trên `state` server trả (Tạm dừng, Chưa mở chỉ nằm ở Tất cả). Tab không lưu vào URL.
+- Thành phần dùng chung mới `components/ui/list-parts.tsx`: `SectionTitle`, `ListSearch`, `useListView(key)`; Datahub chuyển sang dùng (hành vi và giao diện không đổi). `lib/home.ts` `listPins`/`savePins` nhận khoá (`datahub.pins` mặc định, `form.pins`), thêm `homeKeys.formPins`.
+- Icon theo loại: Bài kiểm tra (clipboard-check, tím), form công khai (globe, xanh lá), còn lại (file-text, indigo). Để biết "bài kiểm tra" server thêm trường `is_quiz` (draft bật `quiz.enabled`) vào kết quả `form.form.*` (`summary` ở `form/ops.ts`); OpenAPI sinh lại. Mọi nơi dùng `FormBrief` chỉ đọc thêm.
+- Ghim: khoá `form.pins` ở `home.prefs.set` (tối đa 50, kiểm bằng `loadOwnForm`, form của người khác hoặc đã xoá → `validation_error` `pin_not_visible`). Form chỉ có chủ mới thấy trong danh sách nên không có ngoại lệ chia sẻ. Trang lọc id không còn trong danh sách, bỏ ở lần ghim kế tiếp.
+- Menu "•••" (Mở bảng phản hồi `data-testid="open-responses"`, Nhân bản, Ghim/Bỏ ghim, Chuyển vào thùng rác) thay ba nút; `stage12e1` đổi: mở menu "Tuỳ chọn cho …" rồi bấm `open-responses`. Thẻ giữ `data-testid="form-row"`. Thùng rác: bảng gọn với nút icon "Khôi phục", không có hàng điều khiển.
+- Lọc không ra: "Không có form khớp" + nút "Xoá lọc" (về Tất cả, xoá tìm). Rỗng: `EmptyState` như cũ. Dòng chân thẻ có chip "Có thay đổi chưa xuất bản" như cũ.
+- Điện thoại: bảng gọn ẩn cột Phản hồi, Bảng, Mới nhất dưới 768px.
+- Test: `apps/api/test/home.test.ts` (mục "form pins").

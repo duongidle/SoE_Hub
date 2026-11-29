@@ -47,6 +47,8 @@ const FormOut = z.object({
   datahub_id: Id.nullable(),
   published_version: z.number().int(),
   has_unpublished: z.boolean(),
+  /** The draft has the quiz switched on (the list shows the quiz icon). */
+  is_quiz: z.boolean(),
   response_count: z.number().int(),
   last_response_at: z.string().nullable(),
   version: z.number().int(),
@@ -84,7 +86,7 @@ async function summary(db: Executor, f: FormRow, extra: { responses?: number; la
   return {
     id: f.id, name: f.name, status: f.status, state: st.state, state_reason: st.reason ?? null, code: f.code, link_path: `/f/${f.code}`, access: f.access, audience: f.audience, options: f.options,
     notify_new_response: f.notifyNewResponse, table_id: f.tableId, table_name: tableName ?? null, datahub_id: datahubId ?? null, published_version: f.publishedVersion,
-    has_unpublished: !published || stableJson(published) !== stableJson(f.draft), response_count: responses, last_response_at: last, version: f.version, created_at: f.createdAt, deleted_at: f.deletedAt,
+    has_unpublished: !published || stableJson(published) !== stableJson(f.draft), is_quiz: !!f.draft.quiz?.enabled, response_count: responses, last_response_at: last, version: f.version, created_at: f.createdAt, deleted_at: f.deletedAt,
   };
 }
 

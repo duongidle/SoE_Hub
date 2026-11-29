@@ -1,13 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, RotateCcw, Table2, Trash2 } from "lucide-react";
+import { formatRelative } from "@soe/shared";
+import { ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, Globe, LayoutGrid, List, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass, ConfirmDialog, ErrorText, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { ListSearch, SectionTitle, useListView } from "@/components/ui/list-parts";
+import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
-import { api, fmtTime } from "@/lib/api";
+import { api } from "@/lib/api";
+import { homeKeys, listPins, savePins, useRecent } from "@/lib/home";
+import { cn } from "@/lib/utils";
 import { can, useMe } from "@/lib/session";
 import { type FormBrief, formKeys, listForms } from "./model";
 
@@ -58,56 +65,231 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 }
 
 const linkBtn = buttonClass({ variant: "secondary" });
+const fold = (v: string) => v.normalize("NFC").toLowerCase();
+
+type Tab = "all" | "open" | "draft" | "closed" | "pinned";
+
+/** Icon and soft colour by kind of form (quiz, public, the rest). */
+const KIND_ICON = {
+  quiz: { Icon: ClipboardCheck as LucideIcon, tone: "bg-ai-bg text-ai" },
+  public: { Icon: Globe as LucideIcon, tone: "bg-ok-bg text-ok" },
+  other: { Icon: FileText as LucideIcon, tone: "bg-primary-soft text-primary" },
+};
+function FormIcon({ f, box = "size-10", size = 20 }: { f: FormBrief; box?: string; size?: number }) {
+  const k = KIND_ICON[f.is_quiz ? "quiz" : f.access === "public" ? "public" : "other"];
+  return (
+    <span aria-hidden className={cn("flex shrink-0 items-center justify-center rounded-lg", k.tone, box)}>
+      <k.Icon size={size} />
+    </span>
+  );
+}
+
+const latest = (f: FormBrief) => (f.last_response_at ? `Mới nhất ${formatRelative(f.last_response_at)}` : "Chưa có phản hồi");
+
+interface Actions {
+  pinned: boolean;
+  onPin: () => void;
+  onClone: () => void;
+  onDelete: () => void;
+}
+
+/** The "•••" menu of a form: the response table, clone, pin, trash. */
+function FormMenu({ f, pinned, onPin, onClone, onDelete }: Actions & { f: FormBrief }) {
+  const nav = useNavigate();
+  return (
+    <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn cho ${f.name}`} className="!px-2"><MoreHorizontal size={20} aria-hidden /></Button>}>
+      {f.table_id && f.datahub_id && (
+        <MenuItem data-testid="open-responses" onSelect={() => void nav({ to: "/datahub/$datahubId/$tableId", params: { datahubId: f.datahub_id!, tableId: f.table_id! } })}><Table2 size={16} aria-hidden /> Mở bảng phản hồi</MenuItem>
+      )}
+      <MenuItem onSelect={onClone}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
+      <MenuItem onSelect={onPin}>{pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />} {pinned ? "Bỏ ghim" : "Ghim"}</MenuItem>
+      <MenuItem danger onSelect={onDelete}><Trash2 size={16} aria-hidden /> Chuyển vào thùng rác</MenuItem>
+    </Menu>
+  );
+}
+
+function FormCard({ f, ...a }: Actions & { f: FormBrief }) {
+  return (
+    <div data-testid="form-row" className="relative flex h-full flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md">
+      <Link to="/form/$id" params={{ id: f.id }} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở form ${f.name}`}>
+        <FormIcon f={f} />
+        <span className="min-w-0 flex-1 pr-8">
+          <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+            {f.name}
+            {a.pinned && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
+          </span>
+          {f.table_name && <span className="mt-0.5 block truncate text-sm text-muted-foreground">bảng {f.table_name}</span>}
+        </span>
+      </Link>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border-soft pt-3 text-xs text-muted-foreground">
+        <Badge tone={STATUS_TONE[f.state]}>{STATUS_LABEL[f.state] ?? f.state}</Badge>
+        {f.has_unpublished && f.published_version > 0 && <Badge tone="warn">Có thay đổi chưa xuất bản</Badge>}
+        <span><span className="tabular-nums">{f.response_count}</span> phản hồi</span>
+        <span className="ml-auto">{latest(f)}</span>
+      </div>
+      <div className="absolute right-2 top-2 z-10"><FormMenu f={f} {...a} /></div>
+    </div>
+  );
+}
+
+/** List mode: one compact row per form (name, state, responses, table, latest). In the trash the menu is a "Khôi phục" button. */
+function FormTable({ items, actions, restore }: { items: FormBrief[]; actions?: (f: FormBrief) => Actions; restore?: (f: FormBrief) => void }) {
+  const cols = "grid-cols-[minmax(0,1fr)_88px_40px] md:grid-cols-[minmax(0,1fr)_110px_80px_minmax(0,160px)_150px_40px]";
+  return (
+    <div role="table" aria-label="Danh sách form" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+      <div role="row" className={cn("grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-[11px] font-semibold text-muted-foreground", cols)}>
+        <span role="columnheader">Form</span>
+        <span role="columnheader">Trạng thái</span>
+        <span role="columnheader" className="text-right max-md:hidden">Phản hồi</span>
+        <span role="columnheader" className="max-md:hidden">Bảng</span>
+        <span role="columnheader" className="max-md:hidden">Mới nhất</span>
+        <span role="columnheader" aria-hidden />
+      </div>
+      {items.map((f) => {
+        const a = actions?.(f);
+        return (
+          <div key={f.id} role="row" data-testid="form-row" className={cn("relative grid min-h-[52px] items-center gap-3 border-b border-border-soft px-4 py-2 last:border-b-0 hover:bg-muted/40", cols)}>
+            {restore ? (
+              <span className="flex min-w-0 items-center gap-3"><FormIcon f={f} box="size-8" size={16} /><span className="min-w-0 truncate text-[13px] font-semibold">{f.name}</span></span>
+            ) : (
+              <Link to="/form/$id" params={{ id: f.id }} aria-label={`Mở form ${f.name}`} className="flex min-w-0 items-center gap-3 after:absolute after:inset-0">
+                <FormIcon f={f} box="size-8" size={16} />
+                <span className="min-w-0 truncate text-[13px] font-semibold">
+                  {f.name}
+                  {a?.pinned && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
+                </span>
+              </Link>
+            )}
+            <span role="cell" className="max-md:min-w-0 max-md:overflow-hidden"><Badge tone={STATUS_TONE[f.state]}>{STATUS_LABEL[f.state] ?? f.state}</Badge></span>
+            <span role="cell" className="text-right text-[13px] tabular-nums max-md:hidden">{f.response_count}</span>
+            <span role="cell" className="truncate text-[13px] max-md:hidden">{f.table_name ?? "—"}</span>
+            <span role="cell" className="truncate text-xs text-muted-foreground max-md:hidden">{f.last_response_at ? formatRelative(f.last_response_at) : "—"}</span>
+            <span role="cell" className="relative z-10 flex justify-end">
+              {restore ? <Button variant="secondary" onClick={() => restore(f)} aria-label={`Khôi phục ${f.name}`}><RotateCcw size={16} aria-hidden /></Button> : a && <FormMenu f={f} {...a} />}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function FormListPage() {
   const qc = useQueryClient();
   const me = useMe().data;
-  const [tab, setTab] = useState<"live" | "trash">("live");
+  const [mode, setMode] = useState<"live" | "trash">("live");
+  const [tab, setTab] = useState<Tab>("all");
+  const [search, setSearch] = useState("");
+  const [view, setView] = useListView("soe.form.list-view");
   const trashQ = useQuery({ queryKey: formKeys.list(true), queryFn: () => listForms(true) });
   const trashN = trashQ.data?.length ?? 0;
   const [creating, setCreating] = useState(false);
   const [del, setDel] = useState<FormBrief | null>(null);
-  const q = useQuery({ queryKey: formKeys.list(tab === "trash"), queryFn: () => listForms(tab === "trash") });
+  const q = useQuery({ queryKey: formKeys.list(mode === "trash"), queryFn: () => listForms(mode === "trash") });
+  const liveQ = useQuery({ queryKey: formKeys.list(false), queryFn: () => listForms(false) });
+  const pinsQ = useQuery({ queryKey: homeKeys.formPins, queryFn: () => listPins("form.pins") });
+  const recentQ = useRecent();
   const refresh = () => void qc.invalidateQueries({ queryKey: ["forms"] });
   const clone = useMutation({ mutationFn: (f: FormBrief) => api("POST", `/forms/${f.id}/clone`, {}), onSuccess: () => { notify.ok("Đã nhân bản form"); refresh(); } });
   const rm = useMutation({ mutationFn: (f: FormBrief) => api("DELETE", `/forms/${f.id}`), onSuccess: () => { setDel(null); notify.ok("Đã chuyển vào thùng rác"); refresh(); } });
   const restore = useMutation({ mutationFn: (f: FormBrief) => api("POST", `/forms/${f.id}/restore`, {}), onSuccess: () => { notify.ok("Đã khôi phục form"); refresh(); } });
+
+  const all = liveQ.data ?? [];
+  const pinned = new Set(pinsQ.data ?? []);
+  const togglePin = useMutation({
+    mutationFn: (f: FormBrief) => {
+      // Only ids still in the list are kept: a pin of a form that is gone is dropped on the next save.
+      const keep = (pinsQ.data ?? []).filter((id) => id !== f.id && all.some((x) => x.id === id));
+      return savePins(pinned.has(f.id) ? keep : [...keep, f.id], "form.pins");
+    },
+    onSuccess: (r) => qc.setQueryData(homeKeys.formPins, r.value),
+    onError: (e) => notify.error(errorMessage(e)),
+  });
+  const actions = (f: FormBrief): Actions => ({ pinned: pinned.has(f.id), onPin: () => togglePin.mutate(f), onClone: () => clone.mutate(f), onDelete: () => setDel(f) });
+
+  const open = all.filter((f) => f.state === "open");
+  const drafts = all.filter((f) => f.state === "draft");
+  const closed = all.filter((f) => f.state === "closed");
+  const starred = all.filter((f) => pinned.has(f.id));
+  const byTab = tab === "open" ? open : tab === "draft" ? drafts : tab === "closed" ? closed : tab === "pinned" ? starred : all;
+  const needle = fold(search.trim());
+  const shown = needle ? byTab.filter((f) => fold(f.name).includes(needle) || fold(f.table_name ?? "").includes(needle)) : byTab;
+  const quick = (recentQ.data ?? [])
+    .filter((r) => r.type === "form")
+    .flatMap((r) => { const f = all.find((x) => x.id === r.id); return f ? [f] : []; })
+    .slice(0, 4);
+  const trash = mode === "trash";
+  const count = (n: number) => (liveQ.data ? ` (${n})` : "");
+
   return (
-    <div>
-      <PageTitle actions={<><Tip label="Thùng rác"><button type="button" onClick={() => setTab(tab === "trash" ? "live" : "trash")} aria-label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} aria-pressed={tab === "trash"} data-testid="form-trash" className={`relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg ${tab === "trash" ? "bg-bad-bg" : ""}`}><Trash2 size={16} aria-hidden />{trashN > 0 && <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-white">{trashN}</span>}</button></Tip>{can(me, "form:response:submit") && <Link to="/form/bai-lam" className={linkBtn} data-testid="my-quizzes"><ClipboardList size={14} aria-hidden />Bài làm của tôi</Link>}<Link to="/form/cham-bai" className={linkBtn}><ClipboardCheck size={14} aria-hidden />Chấm bài</Link><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
-      {tab === "trash" && (
-        <div className="mb-3 flex items-center gap-2" data-testid="form-trash-head">
-          <Button variant="ghost" onClick={() => setTab("live")}><ArrowLeft size={16} aria-hidden /> Quay lại</Button>
-          <h2 className="text-[15px] font-semibold">Thùng rác</h2>
-        </div>
-      )}
+    <div className="flex flex-col gap-6">
+      <PageTitle actions={<><Tip label="Thùng rác"><button type="button" onClick={() => setMode(trash ? "live" : "trash")} aria-label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} aria-pressed={trash} data-testid="form-trash" className={`relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg ${trash ? "bg-bad-bg" : ""}`}><Trash2 size={16} aria-hidden />{trashN > 0 && <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-white">{trashN}</span>}</button></Tip>{can(me, "form:response:submit") && <Link to="/form/bai-lam" className={linkBtn} data-testid="my-quizzes"><ClipboardList size={14} aria-hidden />Bài làm của tôi</Link>}<Link to="/form/cham-bai" className={linkBtn}><ClipboardCheck size={14} aria-hidden />Chấm bài</Link><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
       <ErrorText error={clone.error ?? rm.error ?? restore.error} />
-      {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data?.length === 0 ? (
-        <EmptyState title={tab === "trash" ? "Thùng rác trống" : "Chưa có form nào"} hint={tab === "trash" ? undefined : "Tạo form đầu tiên để thu phản hồi vào một bảng Datahub."} cta={tab === "trash" ? undefined : { label: "Tạo form", onClick: () => setCreating(true), icon: <FilePlus2 size={16} aria-hidden /> }} />
+      {trash ? (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center gap-2" data-testid="form-trash-head">
+            <Button variant="ghost" onClick={() => setMode("live")}><ArrowLeft size={16} aria-hidden /> Quay lại</Button>
+            <h2 className="text-[15px] font-semibold">Thùng rác</h2>
+          </div>
+          {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data?.length === 0 ? <EmptyState title="Thùng rác trống" /> : q.data ? <FormTable items={q.data} restore={(f) => restore.mutate(f)} /> : null}
+        </section>
       ) : (
-        <ul className="flex flex-col gap-2" data-testid="form-list">
-          {q.data?.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 hover:border-primary-border" data-testid="form-row">
-              <div className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
-                {tab === "live" ? <Link to="/form/$id" params={{ id: f.id }} className="font-medium text-foreground hover:text-primary [overflow-wrap:anywhere]">{f.name}</Link> : <span className="font-medium">{f.name}</span>}
-                <p className="mt-0.5 text-xs text-muted-foreground"><span className="tabular-nums">{f.response_count}</span> phản hồi{f.last_response_at ? `, mới nhất ${fmtTime(f.last_response_at)}` : ""}{f.table_name ? ` · bảng ${f.table_name}` : ""}</p>
+        <>
+          {quick.length > 0 && (
+            <section aria-label="Truy cập nhanh form gần đây" className="flex flex-col gap-3">
+              <SectionTitle>Truy cập nhanh form gần đây</SectionTitle>
+              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {quick.map((f) => (
+                  <li key={f.id}>
+                    <Link to="/form/$id" params={{ id: f.id }} data-testid="form-quick" className="group flex items-center gap-3 rounded-[14px] border border-border bg-card p-3 transition-[border-color,background-color] duration-150 hover:border-primary-border hover:bg-primary-soft/40">
+                      <FormIcon f={f} box="size-9" size={16} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold transition-colors group-hover:text-primary">{f.name}</span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{f.response_count} phản hồi · {STATUS_LABEL[f.state] ?? f.state}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Segmented role="tab" label="Lọc form" value={tab} onChange={setTab} items={[
+                { value: "all", label: `Tất cả${count(all.length)}` },
+                { value: "open", label: `Đang nhận${count(open.length)}` },
+                { value: "draft", label: `Nháp${count(drafts.length)}` },
+                { value: "closed", label: `Đã đóng${count(closed.length)}` },
+                { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
+              ]} />
+              <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
+                <ListSearch value={search} onChange={setSearch} placeholder="Tìm form hoặc tên bảng…" label="Tìm form hoặc tên bảng" />
+                <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
+                  { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
+                  { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+                ]} />
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge tone={STATUS_TONE[f.state]}>{STATUS_LABEL[f.state] ?? f.state}</Badge>
-                {f.has_unpublished && f.published_version > 0 && <Badge tone="warn">Có thay đổi chưa xuất bản</Badge>}
+            </div>
+            {liveQ.isLoading ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Đang tải danh sách form">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div>
+            ) : liveQ.error ? (
+              <ErrorState error={liveQ.error} onRetry={() => void liveQ.refetch()} />
+            ) : all.length === 0 ? (
+              <EmptyState title="Chưa có form nào" hint="Tạo form đầu tiên để thu phản hồi vào một bảng Datahub." cta={{ label: "Tạo form", onClick: () => setCreating(true), icon: <FilePlus2 size={16} aria-hidden /> }} />
+            ) : shown.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+                Không có form khớp
+                <Button variant="secondary" onClick={() => { setSearch(""); setTab("all"); }}>Xoá lọc</Button>
               </div>
-              <div className="flex items-center gap-1">
-                {tab === "live" ? (
-                  <>
-                    {f.table_id && f.datahub_id && <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: f.datahub_id, tableId: f.table_id }} className={linkBtn} aria-label={`Mở bảng phản hồi của ${f.name}`} data-testid="open-responses"><Table2 size={14} aria-hidden />Mở bảng phản hồi</Link>}
-                    <Button variant="ghost" onClick={() => clone.mutate(f)} aria-label={`Nhân bản ${f.name}`} title="Nhân bản"><Copy size={16} aria-hidden /></Button>
-                    <Button variant="ghost" onClick={() => setDel(f)} aria-label={`Xoá ${f.name}`} title="Xoá"><Trash2 size={16} aria-hidden /></Button>
-                  </>
-                ) : <Button variant="secondary" onClick={() => restore.mutate(f)}><RotateCcw size={16} aria-hidden /> Khôi phục</Button>}
-              </div>
-            </li>
-          ))}
-        </ul>
+            ) : view === "list" ? (
+              <FormTable items={shown} actions={actions} />
+            ) : (
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="form-list">
+                {shown.map((f) => <li key={f.id}><FormCard f={f} {...actions(f)} /></li>)}
+              </ul>
+            )}
+          </section>
+        </>
       )}
       {creating && <CreateDialog onClose={() => setCreating(false)} />}
       {del && <ConfirmDialog title="Xoá form" message={`Chuyển "${del.name}" vào thùng rác? Phản hồi vẫn giữ trong bảng.`} confirmLabel="Xoá" busy={rm.isPending} onConfirm={() => rm.mutate(del)} onClose={() => setDel(null)} />}

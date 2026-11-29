@@ -32,6 +32,7 @@ export const homeKeys = {
   recent: ["home", "recent"] as const,
   recentTables: ["home", "recent-tables"] as const,
   pins: ["home", "datahub-pins"] as const,
+  formPins: ["home", "form-pins"] as const,
 };
 export interface RecentTable {
   id: string;
@@ -46,8 +47,8 @@ export const listMyDashboards = async () => (await apiList<MyDashboard>("/dashbo
 export const listRecent = async () => (await apiList<RecentItem>("/me/recent")).data;
 export const listRecentTables = async () => (await apiList<RecentTable>("/me/recent-tables")).data;
 /** Datahubs the person pinned on the Datahub page (ids; the page keeps only those still in its list). */
-export const listPins = async () => ((await api<{ value: string[] }>("GET", "/me/prefs/datahub.pins")).value ?? []);
-export const savePins = (ids: string[]) => api<{ value: string[] }>("PUT", "/me/prefs/datahub.pins", { value: ids });
+export const listPins = async (key: "datahub.pins" | "form.pins" = "datahub.pins") => ((await api<{ value: string[] }>("GET", `/me/prefs/${key}`)).value ?? []);
+export const savePins = (ids: string[], key: "datahub.pins" | "form.pins" = "datahub.pins") => api<{ value: string[] }>("PUT", `/me/prefs/${key}`, { value: ids });
 export const saveTabs = (ids: string[]) => api("PUT", "/me/prefs/home.dashboard_tabs", { value: ids });
 
 /** Link of a recent item (only to places the person may open: the server already filtered the list). */

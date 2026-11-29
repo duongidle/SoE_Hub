@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { DATAHUB_ICONS, DhNameSchema, formatCount, SHARE_PERMISSION_LABELS } from "@soe/shared";
-import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Star, Table2, Trash2, Trash, Upload } from "lucide-react";
+import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
+import { ListSearch, SectionTitle, useListView } from "@/components/ui/list-parts";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
@@ -24,15 +25,6 @@ import { cn } from "@/lib/utils";
 import { DATAHUB_ICON_DEFS, DhIcon } from "./dh-icon";
 
 type Tab = "all" | "mine" | "shared" | "pinned";
-type ViewMode = "grid" | "list";
-const VIEW_KEY = "soe.datahub.list-view";
-const readView = (): ViewMode => {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
-  } catch {
-    return "grid";
-  }
-};
 const fold = (v: string) => v.normalize("NFC").toLowerCase();
 const URL_DEFAULTS = { tab: "all" };
 
@@ -49,15 +41,7 @@ export function DatahubListPage() {
   const tab: Tab = tabParam === "shared" ? "shared" : tabParam === "mine" ? "mine" : tabParam === "pinned" ? "pinned" : "all";
   const setTab = (t: Tab) => setUrl({ tab: t });
   const [search, setSearch] = useState("");
-  const [view, setViewState] = useState<ViewMode>(readView);
-  const setView = (v: ViewMode) => {
-    setViewState(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* private mode: the choice just is not kept */
-    }
-  };
+  const [view, setView] = useListView("soe.datahub.list-view");
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<{ kind: "create" } | { kind: "import" } | { kind: "rename"; dh: DatahubBrief } | null>(null);
   // Deleting goes to the trash with no question asked: the toast offers "Hoàn tác" for 8 seconds, and the trash keeps it 7 days.
@@ -82,7 +66,7 @@ export function DatahubListPage() {
   });
   const q = useQuery({ queryKey: dhKeys.list, queryFn: () => listDatahubs("all") });
   const limits = useQuery({ queryKey: dhKeys.limits, queryFn: getLimits });
-  const pinsQ = useQuery({ queryKey: homeKeys.pins, queryFn: listPins });
+  const pinsQ = useQuery({ queryKey: homeKeys.pins, queryFn: () => listPins() });
   const recentQ = useQuery({ queryKey: homeKeys.recentTables, queryFn: listRecentTables });
 
   const all = q.data ?? [];
@@ -175,17 +159,7 @@ export function DatahubListPage() {
             )}
           </div>
           <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
-            <label className="relative block flex-1 sm:w-[250px] sm:flex-none">
-              <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm datahub hoặc tên bảng…"
-                aria-label="Tìm datahub hoặc tên bảng"
-                className="h-9 w-full rounded-[11px] border border-border bg-card pl-9 pr-3 text-[13px] shadow-2xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
-              />
-            </label>
+            <ListSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" />
             <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
               { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
               { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
@@ -230,16 +204,6 @@ export function DatahubListPage() {
       {dialog?.kind === "create" && <NameDialog title="Tạo datahub" submit="Tạo datahub" onClose={() => setDialog(null)} />}
       {dialog?.kind === "rename" && <NameDialog title="Đổi tên datahub" submit="Lưu" dh={dialog.dh} onClose={() => setDialog(null)} />}
     </div>
-  );
-}
-
-/** A block title of the page: a small coloured bar, 13px/600 capitals (module 12 mockup "split studio"). */
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-      <span aria-hidden className="h-4 w-1.5 rounded-full bg-primary" />
-      {children}
-    </h2>
   );
 }
 

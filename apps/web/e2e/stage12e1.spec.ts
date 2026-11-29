@@ -77,7 +77,8 @@ test("danh sách rỗng có nút; có form thì thấy chip trạng thái và l�
   const row = page.getByTestId("form-row").filter({ hasText: RUN });
   await expect(row).toContainText("Đang nhận");
   await shot(mgr, "list-1440");
-  await row.getByTestId("open-responses").click();
+  await row.getByRole("button", { name: /^Tuỳ chọn cho/ }).click();
+  await page.getByTestId("open-responses").click();
   await expect(page).toHaveURL(/\/datahub\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/);
 });
 
