@@ -532,3 +532,12 @@ Chỉ web; không đổi API, quyền, cách tính. Ảnh scratchpad `12h35/` (b
 4. **Lưới dashboard** `wide` từ 600px (trước 640) và cột phải Tổng quan 300px ở 1280–1399px, 340px từ 1400px: ở 1280 dashboard vẫn xếp nhiều cột thay vì một cột dài.
 5. **Mở gần đây**: thời gian căn phải, dòng phụ chỉ ghi loại. `DataTable`: đầu cột 36px nền #F8F9FB, hàng 44px, viền mảnh.
 6. **Vòng sửa sau rà (29/11):** cỡ số KPI đồng đều trong một dashboard (`pages/datahub/dashboard/kpi-size.tsx` `KpiSizeProvider` bọc `DashboardGrid`; mỗi `FitText` báo cỡ vừa của mình, mọi thẻ dùng cỡ nhỏ nhất, thang 28→14; không có provider thì giữ cỡ riêng). Thẻ KPI: tên, số, chip sát nhau từ đầu thẻ (không còn khối tên cao cố định), padding 14px, hàng KPI 34px (thẻ ~128px). Trang Tổng quan dùng `main` rộng `max-w-[1320px]` lề 16/24px (`shell.tsx`, `shown === "/"`) thay `max-w-6xl` nên cột chính rộng hơn. Đường quá 24 điểm: thẳng, nét 1.75px (vẫn có vùng tô). Cột ngang: bỏ nền rãnh, dày tối đa 22px, nhãn số màu muted, lề trên dưới gọn. Donut: "Tổng" nhỏ phía trên, số tổng 18px bên dưới. Ở 1280 số dài "9.247.420.000 ₫" ép cả hàng KPI xuống 14px (không đủ chỗ cho 16px), vẫn không bị cắt.
+
+## 12H-36 Tổng quan một cột (29/11)
+
+Theo `module12-giao-dien.md` mục 12H-36 và `de_xuat/tong_quan_v2.html`. Chỉ web; testid giữ nguyên (`home-greeting`, `home-onboarding`, `home-onboarding-open`, `home-recent`, `home-reminders`, `home-announcement`...), nên spec `stage12d1` không phải sửa.
+
+1. `home.tsx` `Home`: một cột `max-w-[1320px]` theo thứ tự lời chào (tên 20px semibold, ngày muted cùng dòng) → dải Onboarding → thẻ dashboard → hàng ba thẻ. Bỏ cột phải; `main` rộng 1320px của `shell.tsx` (12H-35) vẫn cần cho trang này nên giữ. Cột 300/340px của 12H-35 nằm ở `home.tsx` và đã bỏ.
+2. `home-side.tsx`: `OnboardingSide` thành dải một hàng (icon, "Tuần x/y · còn n việc hôm nay · mốc kế tiếp …", thanh 3px, "Mở hành trình"), vẫn chỉ hiện khi có lộ trình đang chạy của mình. Hàng cuối dùng flex (`lg:flex-row`): Mở gần đây `flex-[2]` (4 mục, hai cột, "loại · thời gian"), Nhắc hẹn và Thông báo chung `flex-1` (3 mục; giờ đầu primary đậm, còn lại muted). Thẻ nào ẩn theo quyền thì Mở gần đây giãn ra. Dưới 1024px xếp dọc.
+3. `home-tabs.tsx`: thẻ dashboard `w-full` (bỏ `self-start`, vì trong flex cột nó co theo nội dung).
+4. Ảnh scratchpad `12h36/`: `home-1440`, `home-1280`, `home-375` (ha.tang, có dashboard), `home-onb-1440` (duong.tran, có lộ trình đang chạy; linh.nguyen cũng có). Mở gần đây của hai tài khoản này chỉ có ít mục nên khoảng trống dưới các thẻ là do dữ liệu.

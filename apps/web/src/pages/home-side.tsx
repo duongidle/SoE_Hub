@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BellPlus, BookOpen, Database, FileText, LayoutDashboard, Plus, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellPlus, BookOpen, Database, FileText, LayoutDashboard, Plus, Route, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Modal } from "@/components/ui/form";
@@ -39,11 +39,11 @@ export function agoLabel(iso: string, now = new Date()): string {
   return dm(day);
 }
 
-function Side({ title, action, children, testid }: { title: string; action?: React.ReactNode; children: React.ReactNode; testid: string }) {
+function Side({ title, action, children, testid, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; testid: string; className?: string }) {
   return (
-    <section className="rounded-card border border-border bg-card p-4 shadow-card" data-testid={testid}>
+    <section className={cn("min-w-0 rounded-card border border-border-soft bg-card p-4 shadow-card", className)} data-testid={testid}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-[15px] font-semibold">{title}</h2>
         {action}
       </div>
       <div className="mt-2">{children}</div>
@@ -69,18 +69,28 @@ export function OnboardingSide() {
   const total = mine.occurrences_total ?? 0;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
-    <Side title="Onboarding của tôi" testid="home-onboarding" action={progress.data && <Badge tone="info" className="tabular-nums">Tuần {progress.data.current_week}/{progress.data.total_weeks}</Badge>}>
-      <div className="h-[3px] overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Tiến độ lộ trình" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full bg-[linear-gradient(90deg,var(--primary),var(--ok))]" style={{ width: `${pct}%` }} />
+    <section className="flex min-w-0 items-center gap-4 rounded-card border border-border-soft bg-card px-4 py-3 shadow-card" data-testid="home-onboarding">
+      <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
+        <Route size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm [overflow-wrap:anywhere]">
+          <b className="font-semibold">Onboarding của tôi</b>
+          <span className="text-muted-foreground">
+            {progress.data && <> · Tuần <span className="tabular-nums">{progress.data.current_week}/{progress.data.total_weeks}</span></>}
+            {" · "}
+            {plan.data ? (todo > 0 ? <>còn {todo} việc hôm nay</> : "hôm nay không còn việc nào") : "đang tải việc hôm nay..."}
+            {next && <> · mốc kế tiếp {next.name}{next.week_no ? ` (tuần ${next.week_no})` : ""}</>}
+          </span>
+        </p>
+        <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-border-soft" role="progressbar" aria-label="Tiến độ lộ trình" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        </div>
       </div>
-      <p className="mt-3 text-sm">
-        {plan.data ? (todo > 0 ? <>Hôm nay còn <b>{todo} việc</b></> : "Hôm nay không còn việc nào") : "Đang tải việc hôm nay..."}
-        {next && <> · mốc <b>{next.name}</b>{next.week_no ? ` (tuần ${next.week_no})` : ""}</>}
-      </p>
-      <Link to="/onboarding" className={cn(linkCls, "mt-2")} data-testid="home-onboarding-open">
+      <Link to="/onboarding" className={cn(linkCls, "shrink-0 whitespace-nowrap")} data-testid="home-onboarding-open">
         Mở hành trình <ArrowRight size={13} aria-hidden />
       </Link>
-    </Side>
+    </section>
   );
 }
 
@@ -93,15 +103,14 @@ function RecentRow({ e }: { e: RecentItem }) {
   const link = recentLink(e);
   return (
     <li>
-      <Link to={link.to as never} params={link.params as never} className="-mx-2 flex items-center gap-3 rounded-control px-2 py-2 hover:bg-muted" data-testid="recent-item">
+      <Link to={link.to as never} params={link.params as never} className="flex min-w-0 items-center gap-2.5 rounded-control p-2 hover:bg-muted" data-testid="recent-item">
         <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-control", TYPE_TONE[e.type])}>
           <Icon size={16} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{e.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{TYPE_LABEL[e.type]}</span>
+          <span className="block truncate text-xs text-faint">{TYPE_LABEL[e.type]} · {agoLabel(e.at)}</span>
         </span>
-        <span className="shrink-0 text-xs text-faint">{agoLabel(e.at)}</span>
       </Link>
     </li>
   );
@@ -110,9 +119,9 @@ function RecentRow({ e }: { e: RecentItem }) {
 export function RecentSide() {
   const q = useRecent();
   const me = useMe().data;
-  const items = (q.data ?? []).slice(0, 6);
+  const items = (q.data ?? []).slice(0, 4);
   return (
-    <Side title="Mở gần đây" testid="home-recent">
+    <Side title="Mở gần đây" testid="home-recent" className="lg:flex-[2]">
       {q.isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : q.error ? (
@@ -127,7 +136,7 @@ export function RecentSide() {
           ) : null}
         </div>
       ) : (
-        <ul className="-mb-1" aria-label="Mở gần đây">{items.map((e) => <RecentRow key={`${e.type}:${e.id}`} e={e} />)}</ul>
+        <ul className="grid gap-x-3 gap-y-1 sm:grid-cols-2" aria-label="Mở gần đây">{items.map((e) => <RecentRow key={`${e.type}:${e.id}`} e={e} />)}</ul>
       )}
     </Side>
   );
@@ -140,11 +149,12 @@ export function RemindersSide() {
   const q = useQuery({ queryKey: ["reminders", "upcoming"], queryFn: () => api<Reminder[]>("GET", "/reminders?status=upcoming"), enabled: allowed });
   if (!allowed) return null;
   const now = new Date();
-  const items = (q.data ?? []).slice(0, 4);
+  const items = q.data ?? [];
   return (
     <Side
       title="Nhắc hẹn sắp tới"
       testid="home-reminders"
+      className="lg:flex-1"
       action={<button type="button" onClick={() => setCreating(true)} className={linkCls} data-testid="home-new-reminder"><Plus size={13} aria-hidden /> Tạo</button>}
     >
       {q.isLoading ? (
@@ -158,10 +168,10 @@ export function RemindersSide() {
         </div>
       ) : (
         <ul className="space-y-2.5 text-sm">
-          {items.map((r) => (
-            <li key={r.id} className="flex gap-3" data-testid="home-reminder">
-              <Badge tone={vnDate(new Date(r.due_at)) === vnDate(now) ? "warn" : "info"} className="h-[22px] shrink-0 whitespace-nowrap tabular-nums">{whenLabel(r.due_at, now)}</Badge>
-              <span className="pt-0.5 [overflow-wrap:anywhere]">{r.content}</span>
+          {items.slice(0, 3).map((r, i) => (
+            <li key={r.id} className="flex gap-2.5" data-testid="home-reminder">
+              <span className={cn("w-20 shrink-0 tabular-nums", i === 0 ? "font-semibold text-primary" : "text-muted-foreground")}>{whenLabel(r.due_at, now)}</span>
+              <span className={cn("min-w-0 [overflow-wrap:anywhere]", i > 0 && "text-muted-foreground")}>{r.content}</span>
             </li>
           ))}
         </ul>
@@ -190,7 +200,7 @@ export function AnnouncementSide() {
   if (!allowed) return null;
   const latest = [...(q.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   return (
-    <Side title="Thông báo chung" testid="home-announcement" action={<Link to="/thong-bao-chung" className={linkCls}>Xem tất cả</Link>}>
+    <Side title="Thông báo chung" testid="home-announcement" className="lg:flex-1" action={<Link to="/thong-bao-chung" className={linkCls}>Xem tất cả</Link>}>
       {q.isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : q.error ? (
@@ -202,9 +212,9 @@ export function AnnouncementSide() {
         </div>
       ) : (
         <div className="text-sm">
-          <b>{latest.title}</b> {latest.important && <Badge tone="warn">Quan trọng</Badge>}
-          <span className="text-muted-foreground"> · {latest.sender} · {dm(vnDate(new Date(latest.created_at)))}</span>
-          {latest.body && <p className="mt-1 line-clamp-2 text-muted-foreground">{latest.body}</p>}
+          <p className="font-medium">{latest.title} {latest.important && <Badge tone="warn">Quan trọng</Badge>}</p>
+          <p className="mt-0.5 text-xs text-faint">{latest.sender} · {dm(vnDate(new Date(latest.created_at)))}</p>
+          {latest.body && <p className="mt-2 line-clamp-2 text-muted-foreground">{latest.body}</p>}
         </div>
       )}
     </Side>

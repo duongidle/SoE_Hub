@@ -17,24 +17,22 @@ export function dateLine(now: Date): string {
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${d}/${m}/${y}`;
 }
 
-/** Tổng quan (design module12 mockup `de_xuat/tong_quan.html`): one greeting line, the dashboard tabs, and a right column of what to do next. */
+/** Tổng quan (design module12 mockup `de_xuat/tong_quan_v2.html`): one column. Greeting, the onboarding strip (when a plan is running), the dashboard card, and a row of three cards at the end. */
 export function Home() {
   const me = useMe().data;
   const now = new Date();
   return (
-    <div className="mx-auto w-full max-w-[1320px]">
+    <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-4">
       <h1 className="sr-only">Xin chào, {me?.user.full_name}</h1>
-      <p className="mb-3 text-sm text-muted-foreground" data-testid="home-greeting">
-        {greetingFor(now)}, <b className="text-foreground">{me?.user.full_name}</b> · {dateLine(now)}
+      <p className="text-sm text-muted-foreground" data-testid="home-greeting">
+        <b className="text-xl font-semibold text-foreground">{greetingFor(now)}, {me?.user.full_name}</b> · {dateLine(now)}
       </p>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] min-[1400px]:grid-cols-[minmax(0,1fr)_340px]">
-        <DashboardTabs />
-        <div className="flex flex-col gap-4">
-          <OnboardingSide />
-          <RecentSide />
-          <RemindersSide />
-          <AnnouncementSide />
-        </div>
+      <OnboardingSide />
+      <DashboardTabs />
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <RecentSide />
+        <RemindersSide />
+        <AnnouncementSide />
       </div>
     </div>
   );
