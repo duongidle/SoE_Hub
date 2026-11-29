@@ -144,7 +144,7 @@ export async function seedActivity(e: Env): Promise<void> {
     { type: "kpi", title: "Câu Q&A đã gửi", x: 0, y: 0, w: 3, h: 3, metric: { source: "Q&A", agg: "count" }, fmt: "number" },
     { type: "kpi", title: "Bài thu hoạch on-job", x: 3, y: 0, w: 3, h: 3, metric: { source: "Bài thu hoạch on-job", agg: "count" }, fmt: "number" },
     { type: "kpi", title: "Phiếu chấm mockup", x: 6, y: 0, w: 3, h: 3, metric: { source: "Phiếu chấm mockup", agg: "count" }, fmt: "number" },
-    { type: "gauge", title: "Điểm kiểm tra sản phẩm cơ bản", x: 9, y: 0, w: 3, h: 3, metric: { source: tests[0]!, agg: "median", field: "Điểm" }, fmt: "number", gauge: [0, 100] },
+    { type: "gauge", title: "Điểm kiểm tra sản phẩm cơ bản", x: 9, y: 0, w: 3, h: 3, metric: { source: tests[0]!, agg: "avg", field: "Điểm" }, fmt: "number", gauge: [0, 100] },
     { type: "column", title: "Câu Q&A theo tháng", x: 0, y: 3, w: 7, h: 5, metric: { source: "Q&A", agg: "count", time: { field: "Ngày", bucket: "month" } }, fmt: "number" },
     { type: "donut", title: "Đánh giá của Leader trên Q&A", x: 7, y: 3, w: 5, h: 5, metric: { source: "Q&A", agg: "count" }, group: [{ field: "Đánh giá" }] },
     { type: "bar", title: "Điểm phiếu chấm mockup theo tiêu chí", x: 0, y: 8, w: 7, h: 5, multi: MOCKUP_CRITERIA.slice(0, 6).map(([label]) => ({ source: "Phiếu chấm mockup", agg: "avg", field: label, label })), fmt: "number" },

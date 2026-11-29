@@ -24,6 +24,8 @@ export const DefaultColumnSchema = z.strictObject({
   storage: z.enum(["shared", "person"]).default("shared"),
   role: z.string().max(60).optional(),
   allow_edit: z.boolean().default(false),
+  /** Display of the column (`thousands`, `decimals`, `unit`...): e.g. a year has no thousands separator. */
+  display: z.record(z.string(), z.unknown()).optional(),
   required: z.boolean().optional(),
   default_value: z.unknown().optional(),
   description: z.string().max(1000).optional(),
@@ -322,7 +324,7 @@ const KPI: DefaultTable = {
   split: { columns: ["Người"], primary: "Người" },
   columns: [
     { name: "Người", type: "user" },
-    { name: "Năm", type: "number", role: "nam", required: true, allow_edit: true },
+    { name: "Năm", type: "number", role: "nam", required: true, allow_edit: true, display: { thousands: false } },
     { name: "KPI Software", type: "currency", allow_edit: true },
     { name: "KPI Non-software", type: "currency", allow_edit: true },
     { name: "KPI tổng", type: "formula", config: { formula: "=[KPI Software]+[KPI Non-software]", result_type: "number" } },

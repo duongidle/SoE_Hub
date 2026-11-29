@@ -56,7 +56,7 @@ async function addColumnOf(ctx: Ctx, managerId: string, tpl: Tpl, acc: Awaited<R
     ctx,
     tpl,
     acc,
-    { name: c.name, type: c.type as never, config, required: c.required, default_value: c.default_value, description: c.description ?? null, allow_edit: c.allow_edit, layer: c.layer, layer_roles: c.layer_roles, storage: c.storage, role: c.role, autofill: c.autofill },
+    { name: c.name, type: c.type as never, config, required: c.required, default_value: c.default_value, description: c.description ?? null, allow_edit: c.allow_edit, ...(c.display ? { display: c.display } : {}), layer: c.layer, layer_roles: c.layer_roles, storage: c.storage, role: c.role, autofill: c.autofill },
     null,
   );
 }

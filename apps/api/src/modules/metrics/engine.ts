@@ -13,6 +13,7 @@ import {
   countGroupsSql,
   findColumn,
   histogramBins,
+  idGroupValues,
   labelGroups,
   shapeBox,
   optionId,
@@ -187,9 +188,19 @@ const optional = (spec: MetricSpec) => ({
   ...(spec.cohort ? { cohort: spec.cohort } : {}),
 });
 
+/** Names of the people a group column holds (User, created by, modified by): the ids come from rows the reader may read, a row id matches no user and keeps its id as the label. */
+async function groupNames(ctx: Ctx, built: Pick<Built, "groups">, raw: Record<string, unknown>[]): Promise<Map<string, string>> {
+  const ids = idGroupValues(built, raw);
+  const names = new Map<string, string>();
+  if (ids.length === 0) return names;
+  const res = await ctx.db.execute(sql`/*scope:system*/ SELECT id, full_name FROM users WHERE id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
+  for (const u of res.rows as { id: string; full_name: string | null }[]) if (u.full_name) names.set(u.id, u.full_name);
+  return names;
+}
+
 const rowsOf = async (ctx: Ctx, built: Built, tables: MTable[]): Promise<{ table: MetricTable; ms: number }> => {
   const res = await runSql(ctx, built.sql, tables);
-  return { table: shape(built, res.rows), ms: res.ms };
+  return { table: shape(built, res.rows, await groupNames(ctx, built, res.rows)), ms: res.ms };
 };
 
 /**
@@ -594,7 +605,8 @@ export async function runBoxplot(ctx: Ctx, rs: ResolvedSource, spec: MetricSpec,
   const b = buildBoxplot(plan);
   const r = await runSql(ctx, b.sql, tables);
   const truncated = r.rows.length > b.limit;
-  const groups = r.rows.slice(0, b.limit).map((row) => shapeBox(labelGroups(b, row), row));
+  const names = await groupNames(ctx, b, r.rows);
+  const groups = r.rows.slice(0, b.limit).map((row) => shapeBox(labelGroups(b, row, names), row));
   return { groups, truncated, diagnostics: { range: b.range, joins, ...(skipped.length ? { skipped_filters: skipped } : {}) }, ms: r.ms };
 }
 

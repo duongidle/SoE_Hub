@@ -89,6 +89,12 @@ describe("number formats", () => {
     expect(formatValue(null, "money")).toBe("—");
     expect(formatValue(0.125, "percent")).toBe("12,5%");
     expect(formatValue(12_345_678_901_234, "number")).toBe("12.345.678.901.234");
+    // an average has up to 2 decimals, a percent 1; the engine keeps the exact value
+    expect(formatValue(4.0555555556, "number")).toBe("4,06");
+    expect(formatValue(4.5, "number")).toBe("4,5");
+    expect(formatValue(0.9871794872, "percent")).toBe("98,7%");
+    expect(formatValue(6.060606060606, "compact")).toBe("6,06");
+    expect(formatValue(1234567.891, "money")).toBe("1.234.568 ₫");
   });
 });
 

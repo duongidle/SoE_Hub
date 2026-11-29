@@ -401,6 +401,16 @@ describe("onboarding 9C", () => {
     const pr = (await leader("onboarding.progress.get", { plan_id: run.id })) as any;
     const q1 = pr.checkpoints.find((c: any) => c.name === "Q&A 10 câu");
     expect(q1.conditions[0].value).toBe(1);
+    // the test items share their table: the assigned person is a member of every test table and cannot edit the score columns
+    const testItems = got.stages.flatMap((x: any) => x.weeks.flatMap((w: any) => w.items)).filter((i: any) => i.kind === "test");
+    expect(testItems).toHaveLength(3);
+    for (const it of testItems) {
+      expect(it.share_table).toBe(true);
+      expect(it.leader_columns).toContain("Điểm");
+      const [tb] = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT f.table_id, d.datahub_id FROM forms f JOIN dh_tables d ON d.id = f.table_id WHERE f.id = ${it.form_id}::uuid`)).rows as { table_id: string; datahub_id: string }[];
+      const sh = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT 1 FROM dh_shares WHERE grantee_id = ${org.userA1.id}::uuid AND datahub_id = ${tb!.datahub_id}::uuid AND (table_id IS NULL OR table_id = ${tb!.table_id}::uuid)`)).rows;
+      expect(sh.length).toBeGreaterThan(0);
+    }
   });
 
   it("the sample plan does not use the person's datahub limit (1 of 1 used: the sample is still built, own tables still work, a second own datahub is still refused)", async () => {

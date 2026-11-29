@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, actorOf, fails, makeTable, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
@@ -66,6 +67,18 @@ const define = (name: string, formula: string, extra: Record<string, unknown> = 
 const run = (metric: Record<string, unknown>, extra: Record<string, unknown> = {}) => a("metrics.query", { datahub_id: x.dhId, metric, ...extra });
 const key = (g: { value: unknown; label: string }) => (typeof g.value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g.value) ? g.value : g.label);
 const byGroup = (r: { rows: { groups: { value: unknown; label: string }[]; [k: string]: unknown }[] }) => new Map(r.rows.map((row) => [row.groups.map(key).join("|"), row]));
+
+describe("group by a person column", () => {
+  it("labels each group with the name of the person, not the uuid", async () => {
+    const p = await makeTable(a, { columns: [{ name: "Người", type: "user" }, { name: "Điểm", type: "number" }] });
+    await a("datahub.row.batch", { table_id: p.tableId, ops: [{ op: "create", data: { Người: org.userA1.id, Điểm: 4 } }, { op: "create", data: { Người: org.userA1.id, Điểm: 5 } }] });
+    const r = await a("metrics.query", { datahub_id: p.dhId, metric: { name: "tb", source: p.tableId, measure: { agg: "avg", field: "Điểm" }, group_by: ["Người"] } });
+    const [u] = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT full_name FROM users WHERE id = ${org.userA1.id}::uuid`)).rows as { full_name: string }[];
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0].groups[0]).toEqual({ value: org.userA1.id, label: u!.full_name });
+    expect(r.rows[0].value).toBe(4.5);
+  });
+});
 
 describe("derived metric", () => {
   it("divides one metric by another over everything", async () => {

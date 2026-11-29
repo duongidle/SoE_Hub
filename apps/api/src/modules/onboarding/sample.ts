@@ -16,6 +16,8 @@ const DATAHUB_NAME = "Onboarding";
 const OLD_DATAHUB_NAME = "Onboarding mẫu"; // the name before 23/11/2026 (migration 0036 renames it)
 const FILLER = "Người điền";
 const LEADER_COLS = ["Nhận xét của leader", "Đánh giá"];
+/** The columns a quiz form fills by itself: the person who takes the test must not edit them. */
+const QUIZ_COLS = ["Điểm", "Điểm tối đa", "Kết quả", "Lần làm", "Người chấm", "Ngày chấm"];
 
 type Q = Record<string, unknown>;
 const q = (id: string, input: string, label: string, extra: Q = {}): Q => ({ id, type: "question", input, label, ...extra });
@@ -88,7 +90,7 @@ const ITEMS: It[] = [
 /** The structure and checkpoints of the sample plan, with the ids of the person's forms. */
 export function samplePlan(f: Record<string, string>) {
   const items = (w: number) => {
-    const list: Q[] = ITEMS.filter((i) => i.w === w).map((i) => ({ name: i.name, kind: i.kind, weekday: i.wd, ...(i.due ? { due_time: i.due } : {}), ...(i.form ? { form_id: f[i.form] } : {}) }));
+    const list: Q[] = ITEMS.filter((i) => i.w === w).map((i) => ({ name: i.name, kind: i.kind, weekday: i.wd, ...(i.due ? { due_time: i.due } : {}), ...(i.form ? { form_id: f[i.form], share_table: true, leader_columns: QUIZ_COLS } : {}) }));
     if (w <= 9) {
       if (w === 1) {
         list.push({ name: "Báo cáo cuối ngày", kind: "other", repeat: "daily_workdays", until_week_no: 9, due_time: "18:00", remind_before_min: 60, form_id: f.daily, share_table: true });

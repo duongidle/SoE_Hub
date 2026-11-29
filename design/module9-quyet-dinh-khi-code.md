@@ -98,3 +98,7 @@ Code: `apps/api/src/scripts/test-system-b/onboarding.ts`. Onboarding đã hoàn 
 - **Ba bài kiểm tra thật** thay ba form "Bài kiểm tra 1-3" rỗng của lộ trình chuẩn (mọi Manager và Leader): Test sản phẩm cơ bản (16 câu), Work+ Advanced (đề ngoài repo, đáp án = phương án đã đánh dấu, 2 câu tự luận chấm theo rubric), Test sản phẩm mới (12 câu + 1 tự luận). Bài tự luận do Leader chấm bằng `form.grade.submit`. Phúc Đào làm bài Work+ hai lần (lần đầu chưa đạt).
 - **Mốc thời gian:** checkpoint tuần đếm theo `created_at` của dòng nên seed áp mốc lịch sử (dòng, bài nộp, tick, xác nhận tay) trước khi đọc `progress.get`; chỉ chốt đánh giá cuối khi cả 39 checkpoint Đạt.
 - **Nội dung:** on-job và Q&A của Dương lấy từ file lộ trình thật (30 bài on-job + 3 bài viết thêm cho đủ 33; 109 Q&A); Linh và Phúc dùng bộ Q&A xoay vòng từ cùng file và 33 bài on-job viết riêng (ngoài repo).
+
+### Sửa bốn lỗi lộ ra khi dựng dữ liệu test (29/11/2026)
+
+- **Bài kiểm tra trong lộ trình chuẩn nộp được:** `samplePlan` (`onboarding/sample.ts`) gắn `share_table: true` và `leader_columns` (cột điểm do bài kiểm tra tự điền: Điểm, Điểm tối đa, Kết quả, Lần làm, Người chấm, Ngày chấm) cho mọi mục có form bài kiểm tra, như mục Q&A và on-job. Trước đó người được gắn lộ trình không là thành viên bảng nên nộp lỗi "Người điền chưa là thành viên của bảng". Test: `onboarding.test.ts` (lộ trình chuẩn: 3 mục test chia sẻ bảng, người được gắn có quyền ở bảng). Seed (`test-system-b/onboarding.ts`) bỏ đoạn gắn tạm.

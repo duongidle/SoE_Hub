@@ -12,7 +12,6 @@ import { EXAMPLES, REPO_PARENT, addDays, backdate, hhmm, log, pick, readJson, ri
  * (ngày tạo dòng, ngày tick, ngày chấm, ngày kết thúc) được đặt lại bằng SQL về đúng mốc lịch sử.
  * Nội dung bài làm: sheet "Bài thu hoạch on-job" và "QnA" của file lộ trình thật (đọc lúc chạy), kho bài viết ngoài repo ../SoE_hub_seed/onboarding/.
  */
-const SCORE_COLUMNS = ["Điểm", "Điểm tối đa", "Kết quả", "Lần làm", "Người chấm", "Ngày chấm"];
 const PLAN_NAME = "Lộ trình onboard SoE";
 const QNA_PER_WEEK = [10, 13, 13, 13, 10, 15, 15, 20];
 const ONJOB_PER_WEEK = [2, 3, 3, 4, 3, 3, 4, 7, 4];
@@ -105,9 +104,6 @@ export async function seedOnboarding(e: Env): Promise<void> {
     // 2. lộ trình chuẩn của Leader: dùng ba bài kiểm tra thật, bỏ ba form rỗng
     const { structure, checkpoints } = samplePlan(formIds);
     for (const c of checkpoints as Q[]) c.name = String(c.name).replace("Bài kiểm tra 1 đạt", "Test sản phẩm cơ bản đạt").replace("Bài kiểm tra 2 đạt", "Test sản phẩm nâng cao đạt").replace("Bài kiểm tra 3 đạt", "Test sản phẩm mới đạt");
-    // Bài kiểm tra nộp qua cột "Người điền": người làm phải là thành viên của bảng, nên mục kiểm tra chia sẻ bảng (khoá phân chia: chỉ thấy dòng của mình) và các cột điểm chỉ Leader sửa.
-    const testIds = new Set([quiz.test1!.id, quiz.test2!.id, quiz.test3!.id]);
-    for (const s of structure.stages) for (const w of s.weeks) for (const it of w.items as Q[]) if (testIds.has(it.form_id)) { it.share_table = true; it.leader_columns = SCORE_COLUMNS; }
     const tpl = ((await e.db.execute(sql`SELECT id FROM onb_plans WHERE /*scope:system*/ owner_id = ${lid}::uuid AND builtin = 'sample'`)).rows[0] as { id: string });
     await L("onboarding.plan.save", { plan_id: tpl.id, name: PLAN_NAME + " 18 tuần - " + e.names[leaderKey], structure, checkpoints });
     for (const n of ["Bài kiểm tra 1", "Bài kiểm tra 2", "Bài kiểm tra 3"]) { const f = formOf(n); if (f) { await L("form.form.delete", { form_id: f.id }); await L("datahub.table.delete", { table_id: f.table_id }); } }

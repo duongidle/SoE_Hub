@@ -82,6 +82,12 @@ describe("the set is generated for a tree", () => {
     expect((views.views[0].config.hidden as string[]).length).toBeGreaterThan(5);
   });
 
+  it("the year column of Probation KPI shows no thousands separator", async () => {
+    const kpi = await mgrA("datahub.table.get", { table_id: tables["Probation KPI"]! });
+    const year = kpi.columns.find((c: { name: string }) => c.name === "Năm");
+    expect(year.display.thousands).toBe(false);
+  });
+
   it("members get Deals, their own Index and Probation KPI; the policy tables are read-only for them", async () => {
     for (const who of [leaderA, userA1, userA2]) {
       const names = (await who("datahub.template.list")).map((x: { name: string; my_table_id: string | null }) => [x.name, !!x.my_table_id]);

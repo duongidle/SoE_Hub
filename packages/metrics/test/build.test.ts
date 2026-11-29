@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { isAppError } from "@soe/shared";
-import { MeasureSchema, MetricDefSchema, bucketLabel, buildMetricQuery, resolveRange, type MTable, type PlanInput } from "../src";
+import { MeasureSchema, MetricDefSchema, bucketLabel, buildMetricQuery, idGroupValues, labelGroups, resolveRange, type MTable, type PlanInput } from "../src";
 
 /** Pure tests of the metric planner: no database. The numbers themselves are checked against Postgres in apps/api/test/metrics-*.test.ts. */
 const table: MTable = {
@@ -140,6 +140,17 @@ describe("key join statement (3A-2 section 6: speed)", () => {
     expect(seen[0]).toContain("GROUP BY 1");
     const wide = text({ joins: [{ ...join, table: folded }], measure: { agg: "sum", field: "TT.Số tiền" } });
     expect(wide.sql).not.toContain("mfold.");
+  });
+  it("a group by a person column is labelled with the name, not the uuid", () => {
+    const u1 = "0192aaaa-0000-7000-8000-000000000001";
+    const u2 = "0192aaaa-0000-7000-8000-000000000002";
+    const b = { groups: [{ column: "Người", kind: "uuid" as const }], fiscalStartMonth: 1 };
+    const raw = [{ g0: u1 }, { g0: u2 }, { g0: null }];
+    expect(idGroupValues(b, raw).sort()).toEqual([u1, u2]);
+    const names = new Map([[u1, "Hà Tăng"]]);
+    expect(labelGroups(b, raw[0]!, names)).toEqual([{ value: u1, label: "Hà Tăng" }]);
+    expect(labelGroups(b, raw[1]!, names)[0]!.label).toBe(u2); // no user of that id (a row id): the id stays
+    expect(labelGroups(b, raw[2]!, names)[0]!.label).toBe("(Trống)");
   });
   it("a statement without a key join is unchanged (no fence)", () => {
     const q = text({ measure: { agg: "sum", field: "Tiền" } });

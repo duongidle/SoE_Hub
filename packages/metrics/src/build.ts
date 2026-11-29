@@ -575,7 +575,14 @@ export interface MetricTable {
 }
 
 /** The group values of one result row (`g0`, `g1`...) with readable labels: option ids as names, periods as readable labels. */
-export function labelGroups(b: Pick<Built, "groups" | "fiscalStartMonth">, r: Record<string, unknown>): MetricRow["groups"] {
+/** The values of the groups that read as an id (a User column, created by, modified by): the ids whose names the caller loads, then passes to `labelGroups`/`shape` as `names`. */
+export function idGroupValues(b: Pick<Built, "groups">, raw: Record<string, unknown>[]): string[] {
+  const out = new Set<string>();
+  b.groups.forEach((g, i) => { if (g.kind === "uuid" && !g.bucket) for (const r of raw) if (typeof r[`g${i}`] === "string") out.add(r[`g${i}`] as string); });
+  return [...out];
+}
+
+export function labelGroups(b: Pick<Built, "groups" | "fiscalStartMonth">, r: Record<string, unknown>, names?: ReadonlyMap<string, string>): MetricRow["groups"] {
   return b.groups.map((g, i) => {
     const v = r[`g${i}`] as string | boolean | null;
     if (v === null || v === undefined) return { value: null, label: "(Trống)" };
@@ -583,15 +590,16 @@ export function labelGroups(b: Pick<Built, "groups" | "fiscalStartMonth">, r: Re
     if (g.kind === "enum") return { value: v as string, label: g.options?.find((o) => o.id === v)?.name ?? (v as string) };
     if (g.kind === "number") return { value: Number(v), label: String(Number(v)) };
     if (g.kind === "boolean") return { value: v as boolean, label: v ? "Có" : "Không" };
+    if (g.kind === "uuid") return { value: v as string, label: names?.get(v as string) ?? String(v) };
     return { value: v as string, label: String(v) };
   });
 }
 
 /** Turns the rows Postgres returned into the answer: numbers as numbers, option ids as names, periods as readable labels. */
-export function shape(b: Built, raw: Record<string, unknown>[]): MetricTable {
+export function shape(b: Built, raw: Record<string, unknown>[], names?: ReadonlyMap<string, string>): MetricTable {
   const truncated = raw.length > b.limit;
   const rows = raw.slice(0, b.limit).map((r): MetricRow => {
-    const groups = labelGroups(b, r);
+    const groups = labelGroups(b, r, names);
     const val = r.value;
     return { groups, value: val === null || val === undefined ? null : b.valueType === "number" ? Number(val) : String(val), count: Number(r.n) };
   });

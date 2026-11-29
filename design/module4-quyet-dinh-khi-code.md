@@ -340,3 +340,7 @@ Việc 1-3 là phần còn của 4.6E (Opus quyết ở mục trên), 4-7 là ph
 
 - `period.close` ghi `Com` của dòng Sổ com Tạm tính vào cột tiền VND `Com cố định` (số nguyên). `Com` là số thực (tỉ lệ × số tiền về × % com, ví dụ 33.333.000 × 3,7% × 15% = 184.998,15), nên chốt kỳ báo "phải là số nguyên" và không chốt được tháng nào có com lẻ đồng. Sửa tận gốc ở lệnh: làm tròn tới đồng gần nhất (`Math.round`) lúc đóng băng. Dòng Tạm tính vẫn hiện số thực; dòng Đã chốt là số đồng nguyên, lệch tối đa 0,5 đồng mỗi dòng. Test: `apps/api/test/deal-period-rounding.test.ts`.
 - **Chờ Opus xác nhận:** nếu muốn làm tròn ngay ở công thức `Com` (ROUND) để Tạm tính và Đã chốt giống hệt nhau thì đổi `default-templates.ts` (chỉ cây tạo sau, cây đang chạy sửa ở trang Template); việc làm tròn lúc chốt vẫn giữ làm lưới an toàn.
+
+### Cột Năm không có dấu phân cách hàng nghìn (29/11/2026)
+
+Cột `Năm` của template Probation KPI hiện "2.026". `ColumnSpec` của bộ template mặc định nhận thêm `display` (`default-templates.ts`, truyền qua `tree-templates.ts`); cột Năm đặt `display: { thousands: false }`. Migration `0040_year_column_no_thousands.sql` đặt cùng giá trị cho cột có vai trò `nam` đã có (chỉ cách hiển thị, không đổi dữ liệu). Test: `deal-defaults.test.ts`.
