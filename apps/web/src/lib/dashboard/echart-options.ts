@@ -281,10 +281,10 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
     // A narrow card has no room for a list at the right: the legend goes under the ring.
     media: [
       {
-        query: { maxWidth: 460 },
+        query: { maxWidth: 360 },
         option: {
           title: centre("50%"),
-          legend: { type: "plain", orient: "horizontal", right: "center", top: "auto", bottom: 0, itemGap: 12, textStyle: { color: t.text, fontSize: 12 }, formatter: (name: string) => name },
+          legend: { type: "plain", orient: "horizontal", right: "center", top: "auto", bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 14, textStyle: { color: t.text, fontSize: 12, rich: { n: { color: t.text, fontSize: 12 }, p: { color: t.text, fontSize: 12, fontWeight: 600 } } }, formatter: (name: string) => `{n|${name}}  {p|${share(name)}}` },
           series: [{ center: ["50%", legend ? "42%" : "50%"], radius: donut ? ["56%", "74%"] : ["0%", "74%"] }],
         },
       },

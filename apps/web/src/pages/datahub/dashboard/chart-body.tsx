@@ -327,7 +327,7 @@ function KpiCard({ corner, chart, result, spark, format, onOpenRows }: { corner?
   const sp = spark?.rows ?? [];
   const known = change !== null && change !== undefined;
   return (
-    <div className="flex h-full min-h-0 flex-col justify-start gap-1.5">
+    <div className="flex h-full min-h-0 flex-col justify-center gap-1.5">
       {corner && (
         <span aria-hidden data-testid="kpi-icon" className={cn("absolute right-3.5 top-3.5 inline-flex size-8 items-center justify-center rounded-[10px] transition-opacity group-hover:opacity-0 [@media(hover:none)]:right-16", KPI_ICON[format ?? "number"].tone)}>
           {(() => { const { Icon } = KPI_ICON[format ?? "number"]; return <Icon size={16} />; })()}
