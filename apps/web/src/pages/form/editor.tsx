@@ -1,8 +1,9 @@
 // The form editor (design module7 2, module12 2): three columns (outline, the form sheet, properties), four steps on the bar
 // (Thiết kế, Thiết lập, Chia sẻ, Phản hồi), autosave, preview and publish. No drag and drop: the "+" between blocks inserts, the arrows of the chosen block move.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useReportSave } from "@/lib/save-status";
 import { useParams } from "@tanstack/react-router";
-import { Check, CircleAlert, Eye, Loader2, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, X } from "lucide-react";
+import { Check, Eye, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
@@ -60,9 +61,8 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const [cfg, setCfg] = useState<FormConfig>(d.draft);
   const [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("idle");
-  const [savedAt, setSavedAt] = useState("");
   const [side, setSide] = useState<"props" | "toc" | "look">("props");
-  const stamp = () => setSavedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
+  useReportSave(`form-${id}`, save === "saved" ? "saved" : save, { prefix: "Đã lưu nháp lúc" });
   const [hasUnpub, setHasUnpub] = useState(d.has_unpublished);
   const [issues, setIssues] = useState<PublishIssue[]>([]);
   const [preview, setPreview] = useState<Record<string, unknown>>({});
@@ -80,7 +80,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       const r = await api<{ has_unpublished: boolean }>("PUT", `/forms/${id}/draft`, { config: c });
       setHasUnpub(r.has_unpublished);
       setSave(pending.current ? "saving" : "saved");
-      stamp();
     } catch { setSave("error"); }
   }, [id]);
   const flush = useCallback(async () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } await doSave(); }, [doSave]);
@@ -99,7 +98,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
     setCfg(fresh.draft);
     setHasUnpub(fresh.has_unpublished);
     setSave("saved");
-    stamp();
     void qc.invalidateQueries({ queryKey: ["form-table"] });
   }, [id, qc]);
 
@@ -154,9 +152,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const bar = (
     <div className="grid min-h-[46px] shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-1.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:px-5" data-testid="publish-bar">
       <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-        <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5 tabular-nums lg:max-[1399px]:shrink" data-testid="save-status" aria-live="polite">
-          {save === "saving" ? <><Loader2 size={14} className="shrink-0 animate-spin" aria-hidden /><span className="truncate">Đang lưu…</span></> : save === "error" ? <><CircleAlert size={14} className="shrink-0 text-bad" aria-hidden /><span className="truncate">Lỗi lưu, thử lại</span></> : <><Check size={14} className="shrink-0 text-ok" aria-hidden /><span className="truncate">Đã lưu nháp{savedAt && ` lúc ${savedAt}`}</span></>}
-        </span>
         {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       </div>
       <Segmented role="tab" label="Các bước" value={step} onChange={(v) => { setStep(v); if (v === "design") setView("edit"); }} className="order-last w-full lg:order-none lg:w-auto lg:justify-self-center"

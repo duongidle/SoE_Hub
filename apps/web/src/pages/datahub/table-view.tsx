@@ -15,6 +15,7 @@ import { nameKey, optionsOf, parseCellText, readOnlyReason, type Parsed } from "
 import { TableSession } from "@/lib/datahub/session";
 import type { Column, Level, TableDetail } from "@/lib/datahub/types";
 import { ViewAutosave } from "@/lib/datahub/view-autosave";
+import { useReportSave } from "@/lib/save-status";
 import { buildQuery, DEFAULT_ROW_HEIGHT, fullOrder, layoutColumns, moveColumn, normalizeConfig, pruneConfig, querySignature, ROW_HEIGHTS, type ColorRule, type SessionQuery, type ViewConfig, type ViewDto } from "@/lib/datahub/view-config";
 import { cn } from "@/lib/utils";
 import { can, liveBus, useMe, type LiveSignal } from "@/lib/session";
@@ -243,7 +244,7 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
     { key: "policy", label: "So sánh phiên bản", icon: <GitCompare size={16} aria-hidden />, run: () => setPolicyOpen(true), disabled: false, show: table.role_set === "com_policy" && can(me, "deal:policy:write") },
   ].filter((a) => a.show);
   const sig = `${table.id}:${columnsSignature(table)}:${querySignature(query)}:${reloadKey}`;
-  const saveText = auto.status === "saving" ? "Đang lưu view…" : auto.status === "saved" ? "Đã lưu view" : "";
+  useReportSave("table-view", auto.status === "saving" ? "saving" : auto.status === "error" ? "error" : "idle", { note: view.shared && table.access !== "owner" ? "Thay đổi của view chỉ lưu cho bạn." : undefined });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -312,7 +313,7 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
       {colUI?.kind === "manage" && <ColumnManager table={table} level={table.access} onClose={() => setColUI(null)} onAdd={() => setColUI({ kind: "add" })} onEdit={(c) => setColUI({ kind: "edit", col: c })} onDelete={(c) => { setColUI(null); void deleteCol(c); }} />}
       {colUI?.kind === "add" && <ColumnEditor table={table} onClose={() => setColUI(null)} />}
       {colUI?.kind === "edit" && <ColumnEditor key={colUI.col.id} table={table} column={colUI.col} onClose={() => setColUI(null)} />}
-      <LoadedTable key={sig} table={table} query={query} gridView={gridView} flush rowSlot={rowSlot} onUndoApi={setUndoApi} statusText={saveText ? `${saveText}${saveText && view.shared && table.access !== "owner" ? " (chỉ cho bạn)" : ""}` : ""} searching={search.trim() !== ""} onClearFilters={() => { setSearch(""); auto.change({ filter: undefined, time_filter: undefined }); }} />
+      <LoadedTable key={sig} table={table} query={query} gridView={gridView} flush rowSlot={rowSlot} onUndoApi={setUndoApi} searching={search.trim() !== ""} onClearFilters={() => { setSearch(""); auto.change({ filter: undefined, time_filter: undefined }); }} />
       </div>
     </div>
   );
@@ -320,7 +321,7 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
 
 /**
  * `rowSlot`: the node of the page toolbar the row actions (add row, undo, selection) are portaled into. `undefined` (a page with no
- * toolbar of its own) draws them in a line above the grid; `null` is the toolbar not mounted yet. `statusText`: the view-saving text of the footer line.
+ * toolbar of its own) draws them in a line above the grid; `null` is the toolbar not mounted yet.
  */
 /** What the "..." menu needs of the open grid for undo and redo. */
 export interface UndoApi {
@@ -329,7 +330,7 @@ export interface UndoApi {
   run: (redo: boolean) => void;
 }
 
-export function LoadedTable({ table, query, gridView, searching, onClearFilters, rowSlot, statusText, onUndoApi, flush }: { flush?: boolean; table: TableDetail; query: SessionQuery; gridView: GridView; searching: boolean; onClearFilters: () => void; rowSlot?: HTMLElement | null; statusText?: string; onUndoApi?: (a: UndoApi | null) => void }) {
+export function LoadedTable({ table, query, gridView, searching, onClearFilters, rowSlot, onUndoApi, flush }: { flush?: boolean; table: TableDetail; query: SessionQuery; gridView: GridView; searching: boolean; onClearFilters: () => void; rowSlot?: HTMLElement | null; onUndoApi?: (a: UndoApi | null) => void }) {
   // One session per table layout and query (`key` in ViewBody). Started and stopped by an effect: StrictMode runs it twice in development.
   const [session] = useState(() => {
     const s = new TableSession(table, query);
@@ -344,10 +345,10 @@ export function LoadedTable({ table, query, gridView, searching, onClearFilters,
     session.start();
     return () => session.stop();
   }, [session]);
-  return <OpenTable table={table} session={session} gridView={gridView} filtered={searching || !!query.filter || !!query.timeFilter} onClearFilters={onClearFilters} rowSlot={rowSlot} statusText={statusText} onUndoApi={onUndoApi} flush={flush} />;
+  return <OpenTable table={table} session={session} gridView={gridView} filtered={searching || !!query.filter || !!query.timeFilter} onClearFilters={onClearFilters} rowSlot={rowSlot} onUndoApi={onUndoApi} flush={flush} />;
 }
 
-function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot, statusText, onUndoApi, flush }: { flush?: boolean; table: TableDetail; session: TableSession; gridView: GridView; filtered: boolean; onClearFilters: () => void; rowSlot?: HTMLElement | null; statusText?: string; onUndoApi?: (a: UndoApi | null) => void }) {
+function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot, onUndoApi, flush }: { flush?: boolean; table: TableDetail; session: TableSession; gridView: GridView; filtered: boolean; onClearFilters: () => void; rowSlot?: HTMLElement | null; statusText?: string; onUndoApi?: (a: UndoApi | null) => void }) {
   const qc = useQueryClient();
   // A merged table is read-only for everyone, its owner included.
   const level: Level = table.kind === "merged" ? "view" : table.access;
@@ -357,6 +358,7 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
   const undo = session.undo;
   useSyncExternalStore(undo.subscribe, () => `${undo.canUndo}-${undo.canRedo}`);
   const saving = useSyncExternalStore(session.onSaving, () => session.saving);
+  useReportSave("table-cells", saving > 0 ? "saving" : "idle");
 
   const apiRef = useRef<GridApi | null>(null);
   const [sel, setSel] = useState<{ ids: string[]; active: string | null }>({ ids: [], active: null });
@@ -534,12 +536,6 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
           </div>
         )}
       </div>
-      {(saving > 0 || !!statusText || !flush) && (
-        <div className={cn("flex min-h-4 flex-wrap items-center gap-x-3 text-xs text-muted-foreground", flush && "shrink-0 border-t border-border-soft px-4 py-1.5 lg:px-5")} aria-live="polite">
-          {saving > 0 ? <span>Đang lưu...</span> : null}
-          {statusText ? <span>{statusText}</span> : null}
-        </div>
-      )}
       {openRow && <RowPanel session={session} rowId={openRow} level={level} onClose={() => setOpenRow(null)} onNavigate={setOpenRow} />}
       {bulk && <BulkEdit session={session} level={level} ids={sel.ids} onClose={() => setBulk(false)} />}
     </div>

@@ -300,7 +300,7 @@ test("thanh chọn kỳ: đổi kỳ và cách hiểu thì Deals lọc đúng; K
   // Leave the shared period: the view keeps its own (no) time range and shows both deals; the choice is saved in the view.
   await page.getByTestId("follow-period").uncheck();
   await expectLines(page, 2);
-  await expect(page.getByText("Đã lưu view")).toBeVisible();
+  await expect(page.getByTestId("save-status")).toContainText("Đã lưu lúc"); // the view is saved (chip in the top bar, 12H-39)
   await page.reload();
   await page.getByTestId("period-button").click();
   await expect(page.getByTestId("follow-period")).not.toBeChecked();

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, LayoutGrid, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 type Views = { views: ViewDto[]; last_view_id: string | null };
 
-/** The view switcher at the left of the toolbar: pick a view, add one; its "..." menu renames, copies, moves, resets to the shared setting, deletes. */
+/** The view switcher at the left of the toolbar, ONE plain button "name ▾" (12H-42): its menu lists the views, adds one, then renames, copies, moves, resets to the shared setting, deletes. */
 export function ViewSwitcher({ tableId, views, currentId, access, onSelect, currentConfig }: { tableId: string; views: ViewDto[]; currentId: string; access: Level; onSelect: (id: string) => void; currentConfig: ViewConfig }) {
   const qc = useQueryClient();
   const owner = access === "owner";
@@ -54,7 +54,7 @@ export function ViewSwitcher({ tableId, views, currentId, access, onSelect, curr
         <Menu
           align="start"
           trigger={
-            <Button variant="ghost" aria-label={`Chọn view, đang ở ${cur?.name ?? ""}`} title={cur?.name} className="max-w-44 !gap-1.5 !rounded-[7px] !bg-muted !px-2.5 !text-xs !font-semibold hover:!bg-border-soft sm:!min-h-7 sm:!py-0 sm:max-w-52">
+            <Button variant="ghost" aria-label={`Chọn view, đang ở ${cur?.name ?? ""}`} title={cur?.name} className="max-w-44 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs !font-semibold hover:!bg-muted sm:!min-h-7 sm:!py-0 sm:max-w-52">
               <LayoutGrid size={14} aria-hidden className="shrink-0 text-primary" />
               <span className="truncate">{cur?.name}</span>
               {cur && !cur.shared && <Badge tone="muted">Riêng</Badge>}
@@ -71,26 +71,27 @@ export function ViewSwitcher({ tableId, views, currentId, access, onSelect, curr
           ))}
           <MenuSeparator />
           <MenuItem onSelect={() => setDialog({ kind: "add" })}><Plus size={16} aria-hidden /> Thêm view</MenuItem>
+          {cur && (
+            <>
+              <MenuSeparator />
+                {(owner || !cur.shared) && <MenuItem onSelect={() => setDialog({ kind: "rename", v: cur })}><Pencil size={16} aria-hidden /> Đổi tên view</MenuItem>}
+                <MenuItem onSelect={() => setDialog({ kind: "copy", v: cur })}><Copy size={16} aria-hidden /> Sao chép view</MenuItem>
+                {cur.has_override && <MenuItem onSelect={() => reset.mutate(cur)}><RotateCcw size={16} aria-hidden /> Về mặc định</MenuItem>}
+                {canMove(cur) && (
+                  <>
+                    <MenuItem disabled={!neighbour(cur, -1)} onSelect={() => move.mutate({ v: cur, by: -1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
+                    <MenuItem disabled={!neighbour(cur, 1)} onSelect={() => move.mutate({ v: cur, by: 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
+                  </>
+                )}
+                {(owner || !cur.shared) && views.length > 1 && (
+                  <>
+                    <MenuSeparator />
+                    <MenuItem danger onSelect={() => setDialog({ kind: "delete", v: cur })}><Trash2 size={16} aria-hidden /> Xoá view</MenuItem>
+                  </>
+                )}
+            </>
+          )}
         </Menu>
-        {cur && (
-          <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn view ${cur.name}`} className="!rounded-[7px] !px-1.5 sm:!min-h-7 sm:!py-0"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
-            {(owner || !cur.shared) && <MenuItem onSelect={() => setDialog({ kind: "rename", v: cur })}><Pencil size={16} aria-hidden /> Đổi tên view</MenuItem>}
-            <MenuItem onSelect={() => setDialog({ kind: "copy", v: cur })}><Copy size={16} aria-hidden /> Sao chép view</MenuItem>
-            {cur.has_override && <MenuItem onSelect={() => reset.mutate(cur)}><RotateCcw size={16} aria-hidden /> Về mặc định</MenuItem>}
-            {canMove(cur) && (
-              <>
-                <MenuItem disabled={!neighbour(cur, -1)} onSelect={() => move.mutate({ v: cur, by: -1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
-                <MenuItem disabled={!neighbour(cur, 1)} onSelect={() => move.mutate({ v: cur, by: 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
-              </>
-            )}
-            {(owner || !cur.shared) && views.length > 1 && (
-              <>
-                <MenuSeparator />
-                <MenuItem danger onSelect={() => setDialog({ kind: "delete", v: cur })}><Trash2 size={16} aria-hidden /> Xoá view</MenuItem>
-              </>
-            )}
-          </Menu>
-        )}
       </div>
       {dialog && (dialog.kind === "add" || dialog.kind === "copy") && (
         <NameDialog

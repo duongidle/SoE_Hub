@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
@@ -321,6 +322,7 @@ export function Shell() {
                     );
                   })}
                 </nav>
+                <SaveStatus className="ml-1" />
                 <div className="ml-auto flex items-center gap-1">
                   {actionCount > 0 && (
                     <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>

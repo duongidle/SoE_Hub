@@ -102,32 +102,60 @@ function DatahubBody({ dh, tableId, current, dashboard }: { dh: DatahubBrief; ta
   );
 }
 
-/** "Bảng ▾ (n)": every table of the datahub in one searchable list, for when the strip cannot show them all. */
-function TableList({ dh, currentId }: { dh: DatahubBrief; currentId?: string }) {
+/** One row of a `StripList`: where it goes, its icon and what it shows at the right. */
+export interface StripItem {
+  id: string;
+  name: string;
+  to: string;
+  params: Record<string, string>;
+  icon: React.ReactNode;
+  extra?: React.ReactNode;
+}
+
+/** "Bảng ▾ (n)" / "Dashboard ▾ (n)": every item of the strip in one searchable list, for when the strip cannot show them all. */
+export function StripList({ items, currentId, label, count, searchLabel }: { items: StripItem[]; currentId?: string; label: string; count: number; searchLabel: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const list = dh.tables.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = items.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const L = Link as unknown as React.ComponentType<Record<string, unknown>>;
   return (
-    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }} label="Danh sách bảng" width="w-80" className="p-2"
-      trigger={<Button variant="ghost" aria-label={`Danh sách bảng, ${dh.tables.length} bảng`} title="Danh sách bảng" className="shrink-0 !gap-1 !px-2"><Rows3 size={16} aria-hidden /><span className="text-xs tabular-nums text-muted-foreground">{dh.tables.length}</span></Button>}>
-      {dh.tables.length > 6 && <Input aria-label="Tìm bảng" placeholder="Tìm bảng" value={q} onChange={(ev) => setQ(ev.target.value)} className="mb-2" autoComplete="off" />}
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }} label={label} width="w-80" className="p-2"
+      trigger={<Button variant="ghost" aria-label={`${label}, ${count}`} title={label} className="shrink-0 !gap-1 !px-2"><Rows3 size={16} aria-hidden /><span className="text-xs tabular-nums text-muted-foreground">{count}</span></Button>}>
+      {items.length > 6 && <Input aria-label={searchLabel} placeholder={searchLabel} value={q} onChange={(ev) => setQ(ev.target.value)} className="mb-2" autoComplete="off" />}
       <ul className="flex flex-col gap-0.5">
         {list.map((t) => (
           <li key={t.id}>
-            <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: dh.id, tableId: t.id }} onClick={() => setOpen(false)} title={t.name} aria-current={t.id === currentId ? "page" : undefined} className={cn("flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-primary-soft sm:min-h-9", t.id === currentId && "bg-primary-soft font-medium")}>
-              {t.kind === "merged" ? <Layers size={16} aria-hidden className="shrink-0 text-primary" /> : <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />}
+            <L to={t.to} params={t.params} onClick={() => setOpen(false)} title={t.name} aria-current={t.id === currentId ? "page" : undefined} className={cn("flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-primary-soft sm:min-h-9", t.id === currentId && "bg-primary-soft font-medium")}>
+              {t.icon}
               <span className="min-w-0 flex-1 truncate">{t.name}</span>
-              {t.kind === "merged" && <Badge tone="muted">Gộp</Badge>}
-              {dh.access !== "owner" && <Badge tone="muted">{SHARE_PERMISSION_LABELS[t.access === "view" ? "view" : "edit_data"]}</Badge>}
-              <span className="shrink-0 text-xs text-muted-foreground">{formatCount(t.row_count, "dòng")}</span>
+              {t.extra}
               {t.id === currentId && <Check size={14} aria-hidden className="shrink-0 text-primary" />}
-            </Link>
+            </L>
           </li>
         ))}
-        {list.length === 0 && <li className="px-2 py-3 text-muted-foreground">Không có bảng nào khớp.</li>}
+        {list.length === 0 && <li className="px-2 py-3 text-muted-foreground">Không có mục nào khớp.</li>}
       </ul>
     </Popover>
   );
+}
+
+/** The table list of a datahub. */
+function TableList({ dh, currentId }: { dh: DatahubBrief; currentId?: string }) {
+  const items: StripItem[] = dh.tables.map((t) => ({
+    id: t.id,
+    name: t.name,
+    to: "/datahub/$datahubId/$tableId",
+    params: { datahubId: dh.id, tableId: t.id },
+    icon: t.kind === "merged" ? <Layers size={16} aria-hidden className="shrink-0 text-primary" /> : <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />,
+    extra: (
+      <>
+        {t.kind === "merged" && <Badge tone="muted">Gộp</Badge>}
+        {dh.access !== "owner" && <Badge tone="muted">{SHARE_PERMISSION_LABELS[t.access === "view" ? "view" : "edit_data"]}</Badge>}
+        <span className="shrink-0 text-xs text-muted-foreground">{formatCount(t.row_count, "dòng")}</span>
+      </>
+    ),
+  }));
+  return <StripList items={items} currentId={currentId} label="Danh sách bảng" count={dh.tables.length} searchLabel="Tìm bảng" />;
 }
 
 /** The scrolling part of the strip: the open tab scrolls into view, a fade and an arrow on an edge show that tabs are hidden there. */
@@ -158,7 +186,7 @@ export function ScrollStrip({ children, activeKey }: { children: React.ReactNode
 }
 
 /** One tab of the strip, underline style (Airtable/Lark): muted 13px/500; the open one is ink 600 with a 2px primary line under it. */
-export const tabCls = (on: boolean) => cn("relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-[13px] sm:min-h-9", on ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary" : "font-medium text-muted-foreground hover:text-foreground");
+export const tabCls = (on: boolean) => cn("relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-[13px] sm:min-h-9", on ? "font-medium text-primary after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary" : "font-medium text-muted-foreground hover:text-foreground");
 /** The strip line: a 1px line under it that the underline of the open tab sits on. */
 export const STRIP_CLS = "flex min-w-0 flex-wrap items-center gap-1 border-b border-border-soft sm:flex-nowrap";
 

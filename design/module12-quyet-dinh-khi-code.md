@@ -563,3 +563,22 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Lọc không ra: "Không có form khớp" + nút "Xoá lọc" (về Tất cả, xoá tìm). Rỗng: `EmptyState` như cũ. Dòng chân thẻ có chip "Có thay đổi chưa xuất bản" như cũ.
 - Điện thoại: bảng gọn ẩn cột Phản hồi, Bảng, Mới nhất dưới 768px.
 - Test: `apps/api/test/home.test.ts` (mục "form pins").
+
+## 12H-39 Trạng thái lưu lên thanh trên cùng (29/11)
+
+- `lib/save-status.ts`: kho trạng thái lưu chung của trang (`useReportSave(key, state, {prefix, note})`, `useSaveSnapshot`). Nhiều bên báo (ghi ô `session.saving`, lưu view `ViewAutosave`) được gộp một chip. "Đang lưu" giữ tối thiểu 400ms rồi chuyển "Đã lưu lúc hh:mm"; chip hiện sau lần lưu đầu và giữ chỗ; hết bên báo (rời trang) thì xoá. Thành phần `components/ui/save-status.tsx` (`SaveChip` thuần hiển thị, `SaveStatus` gắn kho), `data-testid="save-status"`, `data-state` = idle|saving|saved|error; cao 22px (cỡ `sm` 20px), chiều rộng tối thiểu theo chữ nên không đẩy breadcrumb. Dưới 640px chỉ còn icon.
+- Đặt ở `shell.tsx` sau breadcrumb (mọi trang), ở ngăn kéo dòng (`row-panel.tsx` `headerExtra`, cỡ nhỏ). Bỏ dòng chân bảng "Đang lưu..."/"Đã lưu view" ở `table-view.tsx` (`statusText` bỏ); bỏ chữ "Đang lưu..." ở nhãn từng trường của ngăn kéo; ghi chú "(chỉ cho bạn)" của view riêng thành `title` của chip. Trình soạn form báo với `prefix: "Đã lưu nháp lúc"` (testid `save-status` giữ, spec `stage7`/`stage12e1` không đổi).
+- Đo bằng Playwright ở bảng Tiền về (Quản lý Deal): tick "Đã kiểm" thì chiều cao vùng bảng giữ 701px, chip rộng 137px suốt, vàng ~430ms rồi xanh (ảnh `12h39/`). Lỗi giật cũ do dòng chân chỉ hiện khi đang lưu.
+- Spec: `stage4-5`, `stage4-1d` đổi chờ "Đã lưu view" thành chip; `stage2c2` `waitSaved` chờ `data-state` saving rồi saved (chip giữ "Đã lưu" của lần trước nên chỉ chờ chữ là chạy sớm), hai chỗ chờ giá trị view trên server bằng `expect.poll`.
+
+## 12H-40 Tab bảng và tab dashboard (29/11)
+
+- `tabCls` (`datahub/detail.tsx`): tab đang chọn chữ primary (một nơi; áp Datahub và Quản lý Deal). `TableList` tách thành `StripList` chung (danh sách "… ▾ (n)" có ô tìm khi hơn 6 mục) cho bảng và dashboard. Dải dashboard (`dashboard-area.tsx`) dùng `STRIP_CLS`, `StripList`, `ScrollStrip`, `tabCls`: tab gạch chân, "•••" chỉ ở tab đang chọn, "+" thêm, nhập JSON và thùng rác ở bên phải; dải nằm ngoài vùng cuộn của dashboard. Testid và aria cũ giữ. `DealTableList` (Deal) chưa gộp vào `StripList` (việc nhỏ để sau).
+
+## 12H-41 Hạn mức datahub vào tooltip (29/11)
+
+- Bỏ ô "n / 100 datahub" khỏi hàng lọc trang Datahub; nút "Tạo datahub" có tooltip "Đang dùng n/100 datahub"; hết hạn mức thì nút tắt và tooltip nêu lý do (nút bọc `span` để tooltip hiện khi nút tắt).
+
+## 12H-42 Nút chọn view gộp một (29/11)
+
+- `datahub/view-tabs.tsx`: một nút trơn (hover mới có nền) "tên view ▾"; menu = danh sách view, "Thêm view", rồi tuỳ chọn của view đang mở (nhãn và điều kiện giữ nguyên). Bỏ nút "•••" riêng. `stage2c2` đổi `Tuỳ chọn view` thành `Chọn view`. `stage2c2:270` ("cột của view") hỏng ở bước tìm nút "Dòng" vì chiều cao dòng đã gập vào "…" ở 1280px từ 12H-4/15 (spec cũ từ 12G-1, không do bước này); chưa sửa.

@@ -261,7 +261,7 @@ test("thu gọn / mở tất cả nhóm: lưu vào view, còn nguyên sau khi t�
   await chooseOption(gp.getByLabel("Cột nhóm cấp 1"), { label: "Giai đoạn" });
   await chooseOption(gp.getByLabel("Tổng của cột Doanh thu"), { label: "Tổng" });
   await pg.keyboard.press("Escape");
-  await expect(pg.getByText("Đã lưu view")).toBeVisible();
+  await expect(pg.getByTestId("save-status")).toContainText("Đã lưu lúc");
   // 6 rows + 2 groups.
   await expect.poll(() => lines(g)).toBe(8);
   await pg.getByTestId("groups-collapse-all").click();

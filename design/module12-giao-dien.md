@@ -70,6 +70,11 @@ Dương: tick ô "Đã kiểm" ở bảng Tiền về (Quản lý Deal) thì ch�
 
 Dương thấy hàng lọc trang danh sách Datahub hơi rối; chốt: giữ nguyên bộ lọc dạng phân đoạn như hiện tại, chỉ bỏ ô "n / 100 datahub" khỏi hàng, đưa hạn mức vào tooltip của nút "Tạo datahub" ("Đang dùng n/100 datahub"). Hết hạn mức thì nút tắt, tooltip nói lý do. Dynamic Form không có hạn mức kiểu này thì không áp.
 
+
+### 12H-42 Nút chọn view gộp một (Dương 29/11/2026)
+
+Nút chọn view ở thanh công cụ bảng (`pages/datahub/view-tabs.tsx`): bỏ nền (nút trơn, chỉ hover có nền muted nhạt); gộp mũi tên và "•••" thành MỘT nút "⊞ <tên view> ▾". Menu: danh sách view (dấu tích ở view đang mở), vạch ngăn, "Thêm view", vạch ngăn, các tuỳ chọn của view đang mở (Đổi tên, Sao chép, Về mặc định, Chuyển trái/phải, Xoá; giữ nhãn và điều kiện cũ). Bỏ nút "•••" riêng ("Tuỳ chọn view …"); nút giữ aria "Chọn view, đang ở …".
+
 ### 12H-38 Danh sách Dynamic Form giống danh sách Datahub (Dương 29/11/2026)
 
 Dương: trang danh sách Dynamic Form (`/form`) làm giống trang danh sách Datahub (12H-33, mockup split studio). Hiện là danh sách hàng dài, mỗi hàng ba nút. Không đổi quyền, cách tính.

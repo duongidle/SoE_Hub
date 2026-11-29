@@ -3,6 +3,7 @@ import { formatDateTime, formatNumber, formatRelative } from "@soe/shared";
 import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Drawer } from "@/components/ui/drawer";
+import { SaveStatus } from "@/components/ui/save-status";
 import { Button, Input, Select, Textarea } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notify } from "@/components/ui/toast";
@@ -63,6 +64,7 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   );
   const headerExtra = (
     <>
+      <SaveStatus size="sm" />
       {onNavigate && nav}
       {row && <RemindMeButton object={{ type: session.table.role_set === "deals" ? "deal" : "row", id: rowId }} />}
     </>
@@ -179,7 +181,6 @@ function Field({ col, row, level, session, ctx }: { col: Column; row: Row; level
   const label = (
     <label htmlFor={id} className="flex items-baseline justify-between gap-2 text-xs font-medium text-foreground">
       <span className="[overflow-wrap:anywhere]">{col.name}{col.required && <span className="text-bad" aria-label="bắt buộc"> *</span>}</span>
-      {busy && <span className="text-xs font-normal text-muted-foreground">Đang lưu...</span>}
     </label>
   );
   const hint = col.description ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{col.description}</span> : null;

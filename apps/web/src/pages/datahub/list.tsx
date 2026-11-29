@@ -106,9 +106,13 @@ export function DatahubListPage() {
             <Tip label="Thùng rác"><Link to="/datahub/thung-rac" aria-label="Thùng rác" className="relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg"><Trash size={16} aria-hidden /></Link></Tip>
             {canCreate && <Button variant="secondary" onClick={() => setDialog({ kind: "import" })} disabled={full} title={full ? "Bạn đã dùng hết số datahub được tạo." : undefined}><Upload size={16} aria-hidden /> Nhập dữ liệu</Button>}
             {canCreate && (
-            <Button onClick={() => setDialog({ kind: "create" })} disabled={full} title={full ? "Bạn đã dùng hết số datahub được tạo." : undefined}>
-              <Plus size={16} aria-hidden /> Tạo datahub
-            </Button>
+            <Tip label={full ? `Đã dùng hết hạn mức: ${limits.data?.used.datahubs}/${limits.data?.limits.datahubs} datahub. Xoá bớt hoặc nhờ Admin tăng giới hạn.` : limits.data ? `Đang dùng ${limits.data.used.datahubs}/${limits.data.limits.datahubs} datahub` : "Tạo datahub"}>
+              <span className="inline-flex">
+                <Button onClick={() => setDialog({ kind: "create" })} disabled={full}>
+                  <Plus size={16} aria-hidden /> Tạo datahub
+                </Button>
+              </span>
+            </Tip>
             )}
           </>
         }
@@ -149,14 +153,6 @@ export function DatahubListPage() {
               { value: "shared", label: `Được chia sẻ${q.data ? ` (${shared.length})` : ""}` },
               { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
             ]} />
-            {limits.data && (
-              <div className="hidden items-center gap-3 rounded-[11px] border border-border bg-card px-3 py-2 text-xs shadow-2xs sm:flex" title={full ? "Xoá bớt hoặc nhờ Admin tăng giới hạn để tạo thêm." : undefined}>
-                <span className="font-semibold">{limits.data.used.datahubs} / {limits.data.limits.datahubs} datahub</span>
-                <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                  <span className={cn("block h-full rounded-full", full ? "bg-bad" : "bg-primary")} style={{ width: `${Math.max(limits.data.used.datahubs > 0 ? 4 : 0, Math.min(100, (limits.data.used.datahubs / Math.max(1, limits.data.limits.datahubs)) * 100))}%` }} />
-                </span>
-              </div>
-            )}
           </div>
           <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
             <ListSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" />

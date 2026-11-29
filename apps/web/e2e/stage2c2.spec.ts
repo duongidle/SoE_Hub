@@ -115,7 +115,12 @@ async function openTool(page: Page, name: string, panelName: string): Promise<Lo
   await expect(d).toBeVisible();
   return d;
 }
-const waitSaved = (page: Page) => expect(page.getByText("Đã lưu view")).toBeVisible();
+// The chip keeps "saved" from an older save: catch "saving" of this change first (held 400 ms at least), then wait for "saved".
+const waitSaved = async (page: Page) => {
+  const chip = page.getByTestId("save-status");
+  await expect(chip).toHaveAttribute("data-state", "saving", { timeout: 2000 }).catch(() => undefined);
+  await expect(chip).toHaveAttribute("data-state", "saved");
+};
 
 test("tab view: thêm, đổi tên, sao chép, xoá; URL giữ view đang chọn", async () => {
   const pg = owner.page;
@@ -137,16 +142,16 @@ test("tab view: thêm, đổi tên, sao chép, xoá; URL giữ view đang chọn
   await pg.goto(withView);
   await expect(switcher).toHaveAttribute("title", longName);
   // Rename, copy, delete.
-  await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
+  await pg.getByRole("button", { name: /^Chọn view/ }).click();
   await pg.getByRole("menuitem", { name: "Đổi tên view" }).click();
   await pg.getByLabel("Tên view *").fill("Của tôi");
   await pg.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
   await expect(switcher).toHaveAttribute("title", "Của tôi");
-  await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
+  await pg.getByRole("button", { name: /^Chọn view/ }).click();
   await pg.getByRole("menuitem", { name: "Sao chép view" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Sao chép" }).click();
   await expect(switcher).toHaveAttribute("title", "Của tôi (bản sao)");
-  await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
+  await pg.getByRole("button", { name: /^Chọn view/ }).click();
   await pg.getByRole("menuitem", { name: "Xoá view" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Xoá view" }).click();
   await switcher.click();
@@ -168,7 +173,8 @@ test("lọc: điều kiện lồng nhau tự lưu, giữ sau khi tải lại; l�
   await chooseOption(d.getByLabel("Giá trị"), { label: "Chốt" });
   await expect(pg.getByText("3 dòng", { exact: true })).toBeVisible();
   await waitSaved(pg);
-  expect((await sharedView(ownerApi)).config.filter).toEqual({ field: keys["Giai đoạn"], op: "eq", value: expect.any(String) });
+  // The chip may still show an older save: wait on the server value itself.
+  await expect.poll(async () => (await sharedView(ownerApi)).config.filter).toEqual({ field: keys["Giai đoạn"], op: "eq", value: expect.any(String) });
   await pg.keyboard.press("Escape");
   await expect(toolbar(pg).getByRole("button", { name: /^Lọc/ })).toContainText("1");
   await pg.reload();
@@ -185,8 +191,7 @@ test("lọc: điều kiện lồng nhau tự lưu, giữ sau khi tải lại; l�
   await owner.shot("view-filter-empty");
   await pg.getByRole("button", { name: "Xoá bộ lọc" }).click();
   await expect(pg.getByText("12 dòng", { exact: true })).toBeVisible();
-  await waitSaved(pg);
-  expect((await sharedView(ownerApi)).config.filter).toBeUndefined();
+  await expect.poll(async () => (await sharedView(ownerApi)).config.filter).toBeUndefined();
   await expect(g.root).toBeVisible();
 });
 
@@ -354,7 +359,7 @@ test("người Xem và người Sửa đổi view chung: lưu thành bản riên
     await chooseOption(d.getByLabel("Cột sắp xếp cấp 1"), { label: "Doanh thu" });
     await chooseOption(d.getByLabel("Chiều sắp xếp"), { label: "Lớn → nhỏ" });
     await pg.keyboard.press("Escape");
-    await expect(pg.getByText("Đã lưu view (chỉ cho bạn)")).toBeVisible();
+    await expect(pg.getByTestId("save-status")).toHaveAttribute("title", /chỉ lưu cho bạn/);
     await expect.poll(async () => g.read(2, 0), { timeout: 10_000 }).toMatch(/12\.000\.000/);
     const mine = await new ApiClient(API).login(email(who), PASSWORD());
     const v = (await views(mine)).find((x) => x.shared)!;
@@ -364,12 +369,12 @@ test("người Xem và người Sửa đổi view chung: lưu thành bản riên
     expect((await sharedView(ownerApi)).config.sort).toBeUndefined();
     await owner.page.goto(url());
     await expect(owner.page.getByText("12 dòng", { exact: true })).toBeVisible();
-    await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
+    await pg.getByRole("button", { name: /^Chọn view/ }).click();
     await pg.getByRole("menuitem", { name: "Về mặc định" }).click();
     await expect(pg.getByText("Đã về thiết lập mặc định của chủ bảng")).toBeVisible();
     expect((await views(mine)).find((x) => x.shared)!.has_override).toBe(false);
     // They can also make a personal view; they cannot delete or rename the shared one.
-    await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
+    await pg.getByRole("button", { name: /^Chọn view/ }).click();
     await expect(pg.getByRole("menuitem", { name: "Đổi tên view" })).toHaveCount(0);
     await expect(pg.getByRole("menuitem", { name: "Xoá view" })).toHaveCount(0);
     await pg.keyboard.press("Escape");

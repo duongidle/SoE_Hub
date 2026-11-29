@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Copy, FileDown, FileUp, MoreHorizontal, Pencil, Plus, RotateCcw, Share2, Trash, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, FileDown, FileUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, RotateCcw, Share2, Trash, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, Textarea } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -13,6 +13,7 @@ import { createDashboard, dashKeys, deleteDashboard, duplicateDashboard, exportD
 import type { DashboardBrief } from "@/lib/dashboard/types";
 import type { DatahubBrief } from "@/lib/datahub/types";
 import { cn } from "@/lib/utils";
+import { ScrollStrip, StripList, STRIP_CLS, tabCls } from "../detail";
 import { DashboardView } from "./dashboard-view";
 import { downloadText } from "./rows-dialog";
 import { DashboardShareDialog } from "./share-dialog";
@@ -201,37 +202,52 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
   if (q.isLoading) return <Skeleton className="h-64 w-full" aria-busy="true" aria-label="Đang tải dashboard" />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách dashboard" />;
 
-  return (
-    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="dashboard-canvas">
-    <div className="flex flex-col gap-3.5 pb-2">
-      <div role="tablist" aria-label="Dashboard" className="flex shrink-0 items-center gap-1 overflow-x-auto pb-1">
-        {list.map((d, i) => {
-          const on = d.id === dashboardId;
-          return (
-            <div key={d.id} className={cn("flex shrink-0 items-center rounded-lg", on ? "bg-primary-soft" : "hover:bg-card")}>
-              <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: dh.id, dashboardId: d.id }} role="tab" aria-selected={on} className={cn("max-w-48 truncate px-3 py-3 text-sm sm:py-1.5", on ? "font-medium text-primary" : "text-muted-foreground hover:text-foreground")} title={d.name}>{d.name}</Link>
-              {on && (
-                <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn dashboard ${d.name}`} className="!px-1.5"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
-                  <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>
-                  <MenuItem onSelect={() => dup.mutate(d)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
-                  <MenuItem onSelect={() => setDialog({ kind: "share", d })}><Share2 size={16} aria-hidden /> Chia sẻ…</MenuItem>
-                  <MenuItem onSelect={() => exp.mutate(d)}><FileDown size={16} aria-hidden /> Xuất JSON</MenuItem>
-                  <MenuItem disabled={i === 0} onSelect={() => move.mutate({ d, to: i - 1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
-                  <MenuItem disabled={i === list.length - 1} onSelect={() => move.mutate({ d, to: i + 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
-                  <MenuSeparator />
-                  <MenuItem danger onSelect={() => setDialog({ kind: "delete", d })}><Trash2 size={16} aria-hidden /> Xoá dashboard</MenuItem>
-                </Menu>
-              )}
-            </div>
-          );
-        })}
-        <Tip label="Dashboard mới"><Button variant="ghost" className="shrink-0 !px-2" aria-label="Dashboard mới" onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /></Button></Tip>
-        <span className="ml-auto flex shrink-0 items-center gap-1">
+  const strip = (
+    <div className={STRIP_CLS}>
+      <div role="tablist" aria-label="Dashboard" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
+        <StripList
+          items={list.map((d) => ({ id: d.id, name: d.name, to: "/datahub/$datahubId/dashboard/$dashboardId", params: { datahubId: dh.id, dashboardId: d.id }, icon: <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" /> }))}
+          currentId={dashboardId}
+          label="Danh sách dashboard"
+          count={list.length}
+          searchLabel="Tìm dashboard"
+        />
+        <ScrollStrip activeKey={dashboardId}>
+          {list.map((d, i) => {
+            const on = d.id === dashboardId;
+            return (
+              <div key={d.id} className="flex shrink-0 items-center">
+                <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: dh.id, dashboardId: d.id }} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", on && "pr-1")} title={d.name}><span className="truncate">{d.name}</span></Link>
+                {on && (
+            <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn dashboard ${d.name}`} className="!px-1.5"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+              <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>
+              <MenuItem onSelect={() => dup.mutate(d)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
+              <MenuItem onSelect={() => setDialog({ kind: "share", d })}><Share2 size={16} aria-hidden /> Chia sẻ…</MenuItem>
+              <MenuItem onSelect={() => exp.mutate(d)}><FileDown size={16} aria-hidden /> Xuất JSON</MenuItem>
+              <MenuItem disabled={i === 0} onSelect={() => move.mutate({ d, to: i - 1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
+              <MenuItem disabled={i === list.length - 1} onSelect={() => move.mutate({ d, to: i + 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
+              <MenuSeparator />
+              <MenuItem danger onSelect={() => setDialog({ kind: "delete", d })}><Trash2 size={16} aria-hidden /> Xoá dashboard</MenuItem>
+            </Menu>
+                )}
+              </div>
+            );
+          })}
+          <Tip label="Dashboard mới"><Button variant="ghost" className="shrink-0 !px-2" aria-label="Dashboard mới" onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /></Button></Tip>
+        </ScrollStrip>
+      </div>
+        <span className="flex shrink-0 items-center gap-1">
           <Tip label="Nhập dashboard từ JSON"><Button variant="ghost" className="!px-2" aria-label="Nhập JSON" onClick={() => setDialog({ kind: "import" })} data-testid="import-json"><FileUp size={16} aria-hidden /></Button></Tip>
           <Tip label="Thùng rác dashboard"><button type="button" aria-label={`Thùng rác${trash.data?.length ? ` (${trash.data.length})` : ""}`} onClick={() => setDialog({ kind: "trash" })} className="relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg"><Trash size={16} aria-hidden />{trash.data?.length ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-white">{trash.data.length}</span> : null}</button></Tip>
         </span>
-      </div>
+    </div>
+  );
 
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+    {strip}
+    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto pt-3.5" data-testid="dashboard-canvas">
+    <div className="flex flex-col gap-3.5 pb-2">
       {list.length === 0 ? (
         first.isPending || (!trash.data && !trash.error) ? <Skeleton className="h-64 w-full" /> : <EmptyState title="Chưa có dashboard" hint="Tạo dashboard để vẽ biểu đồ từ dữ liệu của datahub này." action={<Button onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /> Dashboard mới</Button>} />
       ) : current ? (
@@ -250,6 +266,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
       {dialog?.kind === "share" && <DashboardShareDialog dashboard={dialog.d} ownerId={dh.owner_id} datahubId={dh.id} onClose={() => setDialog(null)} />}
       {dialog?.kind === "import" && <ImportDialog dhId={dh.id} onClose={() => setDialog(null)} onDone={(d) => { setDialog(null); refresh(); go(d.id); }} />}
       {dialog?.kind === "trash" && <TrashDialog dhId={dh.id} onClose={() => setDialog(null)} />}
+    </div>
     </div>
     </div>
   );
