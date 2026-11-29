@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-35 Tổng quan theo mockup đề xuất** (Dương 29/11; thiết kế `module12-giao-dien.md` mục 12H-35; một agent Sonnet, test "Sửa chỉ giao diện"): đang làm. Sau đó: làm lại Onboarding (Dương sẽ hướng dẫn).
 0. **12H — sửa giao diện sau dùng thử** (Dương chốt 28/11; thiết kế: `module12-giao-dien.md` mục "Sửa sau dùng thử", có bảng thông số mockup). Ba agent lần lượt, test theo "Việc nhỏ test nhanh" (spec của màn bị chạm, không chạy cả bộ):
    - [x] **12H-1 nền** (xong 28/11; chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-1; typecheck, lint, e2e desktop `stage12g2` + `stage1` 62 pass / 0 fail / 0 skip, mã ghi ở commit 12H-1; ảnh scratchpad `12h-1/after/`): thang chữ, khoảng cách, nút, bảng (grid canvas), thẻ, popover/menu, modal, ngăn kéo (Drawer nổi + nền mờ + trượt), hiệu ứng fadeUp, thanh cuộn, chip lựa chọn có màu tự gán. Sửa ở token và `components/ui`, grid theme.
    - [x] **12H-2 Datahub/Deal** (xong 28/11; chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-2; typecheck, lint sạch; e2e desktop `stage2c1` `stage4-3` `stage4-5` `stage4-6` `stage12d2` `stage12g1` pass / 0 fail / 0 skip, mã ghi ở commit 12H-2; ảnh scratchpad `12h-2/`): dải kỳ thành nút trên thanh công cụ + "Toàn bộ thời gian" (chỉ web); thanh công cụ một dòng ở 1280 và 1440, bỏ ô tick rời; chọn dòng bằng ô tick khi rê số thứ tự; ngăn kéo dòng theo mockup.

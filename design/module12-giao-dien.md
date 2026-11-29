@@ -52,6 +52,24 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-35 Tổng quan theo mockup đề xuất (Dương 29/11/2026)
+
+Dương: biểu đồ Tổng quan "chưa wow, chưa trực quan, hơi thô"; làm giống `de_xuat/tong_quan.html`, được sáng tạo thêm (vẫn giữ tinh thần yên, ít chip, màu nhấn chỉ ở chỗ chính). Chỉ web, không đổi API, quyền, cách tính.
+
+1. **Khu dashboard là một thẻ trắng** (bo 16px, viền `border-soft`, bóng nhẹ như `.card` của mockup), trong đó: hàng tab trên cùng ("Được chia sẻ", các tab ghim có icon kéo, "Ghim dashboard" bên phải), dưới là đầu dashboard (tên + chip datahub + "Mở dashboard ↗" + "•••"), bộ lọc gọn một hàng, rồi lưới biểu đồ. Đổi quyết định 12D-2 "bỏ thẻ trắng bọc ngoài": nay theo mockup. Bỏ nền chấm lưới ở đây (đã bỏ ở 12H-20).
+2. **Thẻ KPI** (áp mọi dashboard): tên đầy đủ, xuống tối đa 2 dòng, không bị "..." vì chip góc; bỏ chip loại số "Tiền/Số lượng/Tỷ lệ/Ngày" (`KPI_KIND`, 12D-2) vì đơn vị đã nằm trong số và chip ăn chỗ tên. Số to 26–28px, weight 600. So với kỳ trước (đã có khi chỉ số có `compare`) thành chip nhỏ dưới số như mockup ("+12,4% so với kỳ trước", xanh lá tăng / đỏ giảm / xám không so được). Nội dung không để khoảng trống lớn bên dưới: chia đều theo chiều cao ô.
+3. **Biểu đồ ECharts** (`lib/dashboard/echart-options.ts`, `echart-more.ts`; áp mọi dashboard):
+   - Trục: không vẽ đường trục, đường lưới ngang nét đứt màu `#ECEEF5`, nhãn 11px màu faint, ít nhãn (không đè nhau).
+   - Cột: bo đầu 6px, độ rộng tối đa khoảng 28px. Một chuỗi theo thời gian: cột cuối (kỳ gần nhất) màu primary đậm, các cột trước primary nhạt (#C7D2FE), rê chuột thì cột đó đậm (như mockup T1–T12).
+   - Đường: nét 2.5px, cong nhẹ (smooth ~0.3), không chấm điểm trừ khi rê, vùng dưới gradient primary nhạt dần về 0.
+   - Tròn/donut: vành dày (khoảng 58–78%), khe trắng 2px giữa các phần, chú giải bên phải dạng danh sách chấm màu + tên + % căn phải (như mockup), giữa donut ghi tổng.
+   - Tooltip: thẻ trắng bo 10px, viền `border-soft`, bóng nhẹ, chữ 12px, số tabular.
+   - Hoạt ảnh vào 500–600ms cubicOut, không thêm hiệu ứng khác.
+   - Bảng (`DataTable`): đầu cột chữ nhỏ muted, hàng 44px, số căn phải tabular, viền hàng mảnh.
+4. **Cột phải**: "Mở gần đây" mỗi mục một hàng: icon màu theo loại, tên + loại ở trái, thời gian bên phải (như mockup). Giữ thứ tự thẻ hiện có.
+5. Không thêm dòng giải thích đầu trang. Dòng "Số liệu trên các dashboard này được tính theo quyền…" ở tab Được chia sẻ và "Muốn thấy dashboard của mình…" thu gọn: giữ ý, đưa vào tooltip hoặc trạng thái rỗng.
+
+
 Dương dùng thử sau 12G: chữ to quá, nội dung "đấm vào mắt", khoảng trống không rõ, thành phần không phân biệt; dải kỳ Deal chiếm chỗ; thanh công cụ chán, dropdown to; thẻ lựa chọn không màu; chọn nhiều dòng không đoán được; ngăn kéo dòng thô, thiếu nền mờ; Onboarding dài lê thê, hành trình nhiều cờ chồng nhau, thanh cuộn to. Nguyên nhân gốc: agent chỉ xem ảnh mockup, không có thông số; 12G-2 còn tăng thang chữ ngược mockup. **Từ nay bám thông số dưới đây** (Opus rút từ HTML mockup 28/11), thay cho thang chữ 12G-2.
 
 ### Thông số mockup (bắt buộc)
