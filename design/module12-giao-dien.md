@@ -52,6 +52,24 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-39 Trạng thái lưu lên thanh trên cùng (Dương 29/11/2026)
+
+Dương: tick ô "Đã kiểm" ở bảng Tiền về (Quản lý Deal) thì chữ "Đang lưu..." nháy rất nhanh ở dưới đáy bảng và bảng giật nhẹ. Nguyên nhân: dòng chân bảng ở `table-view.tsx` (khoảng dòng 537) chỉ hiện khi đang lưu, nên bảng đổi chiều cao mỗi lần ghi. Muốn: trạng thái đang lưu/đã lưu là một chip trên thanh trên cùng, cạnh breadcrumb, màu vàng khi đang lưu và xanh khi đã lưu.
+
+1. **Thành phần chung `SaveStatus`** (`components/ui`): chip nhỏ cao 22px cạnh breadcrumb của top bar. Đang lưu: nền hổ phách nhạt, chữ hổ phách, icon xoay, "Đang lưu…". Đã lưu: nền xanh lá nhạt, chữ xanh, dấu tích, "Đã lưu lúc hh:mm". Lỗi: đỏ, "Chưa lưu được" (nội dung lỗi vẫn báo như hiện có). Chưa sửa gì trong phiên thì không hiện chip.
+2. **Không nháy**: chip đã hiện thì giữ chỗ, chỉ đổi màu và chữ; trạng thái "Đang lưu" hiện tối thiểu khoảng 400ms để mắt kịp thấy rồi chuyển xanh; chip có chiều rộng ổn định (không đẩy breadcrumb/nút khác). Không hoạt ảnh nào khác.
+3. **Áp ở**: trang bảng Datahub và Quản lý Deal (mọi bảng dùng `table-view.tsx`: ghi ô qua `session.saving` và lưu view tự động `view-autosave`, gộp chung một chip), trình soạn Dynamic Form (thay chỗ hiện trạng thái lưu hiện tại bằng cùng thành phần, giữ ý "Đã lưu nháp lúc"). Bỏ dòng "Đang lưu..."/"Đang lưu view…" ở chân bảng; chân bảng không còn đổi chiều cao vì trạng thái lưu.
+4. Ngăn kéo dòng (`row-panel.tsx`) giữ chữ "Đang lưu..." của nó nhưng đổi sang cùng chip (cỡ nhỏ) trong đầu ngăn kéo.
+
+### 12H-40 Tab bảng và tab dashboard trong datahub (Dương 29/11/2026)
+
+1. **Tab bảng đang chọn**: chữ tên bảng màu primary (cùng màu vạch gạch chân), không chỉ vạch. Áp mọi dải tab bảng (Datahub, Quản lý Deal) — sửa ở `tabCls` (`pages/datahub/detail.tsx`), một nơi.
+2. **Dải tab dashboard trong datahub** (chế độ Dashboard, hiện là viên thuốc "Dashboard 1 •••" + "+", `pages/datahub/dashboard/dashboard-area.tsx`) dùng đúng cơ chế của dải tab bảng: tab gạch chân, tên đang chọn màu primary, "•••" chỉ hiện ở tab đang chọn/khi rê như tab bảng, nút "+" tạo dashboard, danh sách "Dashboard ▾ (n)" giống "Bảng ▾ (n)" khi nhiều dashboard, cuộn ngang bằng `ScrollStrip`. Dùng lại thành phần của dải tab bảng, không chép code. Giữ testid cũ (grep e2e: stage3*, stage12c*, stage12d2).
+
+### 12H-41 Hạn mức datahub vào tooltip (Dương 29/11/2026)
+
+Dương thấy hàng lọc trang danh sách Datahub hơi rối; chốt: giữ nguyên bộ lọc dạng phân đoạn như hiện tại, chỉ bỏ ô "n / 100 datahub" khỏi hàng, đưa hạn mức vào tooltip của nút "Tạo datahub" ("Đang dùng n/100 datahub"). Hết hạn mức thì nút tắt, tooltip nói lý do. Dynamic Form không có hạn mức kiểu này thì không áp.
+
 ### 12H-38 Danh sách Dynamic Form giống danh sách Datahub (Dương 29/11/2026)
 
 Dương: trang danh sách Dynamic Form (`/form`) làm giống trang danh sách Datahub (12H-33, mockup split studio). Hiện là danh sách hàng dài, mỗi hàng ba nút. Không đổi quyền, cách tính.
