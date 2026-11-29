@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { COLS, MAX_ROWS, compact, place, readingOrder, sameLayout, type Item } from "@/lib/dashboard/layout";
 import { cn } from "@/lib/utils";
 
-/** One grid row is 52px tall; a row holding only KPI cards is 28px, so a KPI card (3 rows) is about 112px. Only the picture: the saved layout stays in grid cells. */
+/** One grid row is 52px tall; a row holding only KPI cards is 36px, so a KPI card (3 rows) is about 132px. Only the picture: the saved layout stays in grid cells. */
 const ROW_H = 52;
-const KPI_ROW_H = 28;
+const KPI_ROW_H = 36;
 const GAP = 14;
 
 export interface GridCard {
@@ -52,7 +52,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   const minOf = useMemo(() => new Map(cards.map((c) => [c.id, c.min])), [cards]);
   const items: Item[] = useMemo(() => compact(cards.map((c) => ({ id: c.id, ...c.layout }))), [cards]);
   const shown = preview ?? items;
-  const wide = width >= 640;
+  const wide = width >= 600;
   const colW = wide ? (width - GAP * (COLS - 1)) / COLS : width;
   const stepX = colW + GAP;
   const stepY = ROW_H + GAP;
@@ -103,7 +103,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
         const dragging = drag?.id === c.id;
         const style: React.CSSProperties = wide
           ? { position: "absolute", left: it.x * stepX, top: tops[it.y]!, width: it.w * colW + (it.w - 1) * GAP, height: tops[Math.min(it.y + it.h, rows)]! - tops[it.y]! - GAP, transition: dragging ? "none" : undefined }
-          : c.compact ? { minHeight: 112, marginBottom: GAP } : { height: Math.max(it.h, 3) * ROW_H + (Math.max(it.h, 3) - 1) * GAP, marginBottom: GAP };
+          : c.compact ? { minHeight: 132, marginBottom: GAP } : { height: Math.max(it.h, 3) * ROW_H + (Math.max(it.h, 3) - 1) * GAP, marginBottom: GAP };
         const handle = wide && !readOnly && (
             <button
               type="button"
@@ -123,8 +123,8 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
           <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col rounded-card border border-[#E6E8F0] bg-card p-4", dragging && "z-10 ring-2 ring-ring")}>
             <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1" : "mb-3")}>
               {!c.compact && handle}
-              <div className={cn("min-w-0 flex-1", c.compact && "pr-16")}>
-                <h3 className={cn("truncate", c.compact ? "text-[13px] font-medium text-muted-foreground" : "text-sm font-semibold")} title={c.title}>{c.title}</h3>
+              <div className={cn("min-w-0 flex-1", c.compact && "min-h-9")}>
+                <h3 className={cn(c.compact ? "line-clamp-2 text-[13px] font-medium leading-snug text-muted-foreground [overflow-wrap:anywhere]" : "truncate text-sm font-semibold")} title={c.title}>{c.title}</h3>
                 {c.subtitle && !c.compact && <p className="truncate text-xs text-muted-foreground" title={c.subtitle}>{c.subtitle}</p>}
               </div>
               <div className={cn("flex shrink-0 items-center", c.compact && "absolute right-2 top-2 z-10 rounded-md bg-card opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100")}>{c.compact && handle}{c.menu}</div>

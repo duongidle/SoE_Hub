@@ -108,7 +108,7 @@ function CardMenu({ record, index, datahubId, filters, pick, owner, onEdit, onDu
  * One dashboard: the grid of charts, the common filters, cross filtering, the rows behind a number, and (for the owner) editing.
  * `mode = "viewer"` is for a person it was shared with, or a Guest: the same page without any editing.
  */
-export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true }: {
+export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, flat = false }: {
   dh?: DatahubBrief;
   dashboardId: string;
   mode?: "owner" | "viewer";
@@ -120,6 +120,8 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   recent?: boolean;
   /** The viewer's title line ("Của ...; số liệu tính theo quyền của họ"); a host that prints its own header turns it off. */
   header?: boolean;
+  /** Inside a card of its own (the home page): the filters sit on one plain row, no second frame. */
+  flat?: boolean;
 }) {
   const qc = useQueryClient();
   const owner = mode === "owner";
@@ -315,7 +317,6 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
             matureThrough={mature?.through ?? null}
             onPick={r.chart.options?.ignore_cross === true ? undefined : pickChart(r.id)}
             exportRef={refOf(r.id)}
-            kpiCorner
             onOpenRows={() => setRows({ chartId: r.id, title: chartTitle(r.chart, i), series: 0, group: [] })}
           />
         ),
@@ -333,7 +334,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   const defaults = d.default_filters ?? {};
   const trailing = (
     <>
-      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">{d.charts.length} biểu đồ</span>
+      {!flat && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">{d.charts.length} biểu đồ</span>}
       {owner && (
         <Menu trigger={<Button data-testid="add-chart"><Plus size={16} aria-hidden /> Thêm biểu đồ</Button>}>
           {CHART_TYPES.map((t) => (
@@ -362,6 +363,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
           onReset={() => reset.mutate()}
           onSaveDefault={owner ? () => saveDefault.mutate() : undefined}
           exactText={!owner}
+          flat={flat}
           rangeLocked={!!period}
           picks={pickList}
           onClearPick={(id) => setPicks((p) => { const { [id]: _g, ...rest } = p; void _g; return rest; })}

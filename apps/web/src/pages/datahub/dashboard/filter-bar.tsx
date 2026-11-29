@@ -2,6 +2,7 @@ import { Plus, RotateCcw, Save, X } from "lucide-react";
 import { useState } from "react";
 import { Button, Input, Select } from "@/components/ui/form";
 import { RANGES, rangeToken } from "@/lib/dashboard/config";
+import { cn } from "@/lib/utils";
 import type { DashCondition, DashFilters, FilterField, PickInfo } from "@/lib/dashboard/types";
 
 const OP_WORD: Record<DashCondition["op"], string> = { eq: "=", neq: "≠", contains: "chứa", in: "thuộc" };
@@ -12,7 +13,7 @@ const show = (v: DashCondition["value"]) => (Array.isArray(v) ? v.join(", ") : v
  * charts. A change is saved as the viewer's own copy by the caller; "Về mặc định" drops that copy. The owner may also make the current
  * filters the default for everyone.
  */
-export function FilterBar({ head, fields, value, onChange, custom, onReset, onSaveDefault, exactText, rangeLocked, picks, onClearPick, onClearPicks, trailing }: {
+export function FilterBar({ head, fields, value, onChange, custom, onReset, onSaveDefault, exactText, flat, rangeLocked, picks, onClearPick, onClearPicks, trailing }: {
   /** The first row of the card (name of the dashboard and its owner), when the page does not already show them. */
   head?: React.ReactNode;
   fields: FilterField[];
@@ -25,6 +26,8 @@ export function FilterBar({ head, fields, value, onChange, custom, onReset, onSa
   onSaveDefault?: () => void;
   /** Viewer who is not the owner: a text column is filtered by exact value (the server refuses "chứa"). */
   exactText?: boolean;
+  /** No frame of its own (the dashboard already sits in a card). */
+  flat?: boolean;
   /** The date range comes from elsewhere (the shared period of Quản lý Deal): it is shown, not chosen here. */
   rangeLocked?: boolean;
   picks: { chartId: string; title: string; pick: PickInfo }[];
@@ -57,7 +60,7 @@ export function FilterBar({ head, fields, value, onChange, custom, onReset, onSa
   const tok = rangeToken(value.range);
 
   return (
-    <section aria-label="Bộ lọc chung" className="flex flex-col gap-3 rounded-card border border-border-soft bg-card p-4" data-testid="filter-bar">
+    <section aria-label="Bộ lọc chung" className={cn("flex flex-col gap-3", !flat && "rounded-card border border-border-soft bg-card p-4")} data-testid="filter-bar">
       {head}
       <div className="flex flex-wrap items-center gap-2">
         {rangeLocked ? (

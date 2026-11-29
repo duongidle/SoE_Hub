@@ -72,22 +72,20 @@ export interface ChartBodyProps {
   onOpenRows?: () => void;
   /** Cohort chart of deals (`options.mature_cohort`): the last day of the last mature month; later months are drawn pale. */
   matureThrough?: string | null;
-  /** KPI card inside a dashboard grid: the kind chip sits in the top right corner of the card (the card is the nearest positioned box). */
-  kpiCorner?: boolean;
 }
 
-export function ChartBody({ chart, datahubId, chartId, version, filters, onPick, exportRef, onOpenRows, matureThrough, kpiCorner }: ChartBodyProps) {
+export function ChartBody({ chart, datahubId, chartId, version, filters, onPick, exportRef, onOpenRows, matureThrough }: ChartBodyProps) {
   const q = useChartData(chart, { datahubId, chartId, version, filters });
   if (chart.type === "note") return <p className="contain-scroll-y h-full overflow-auto whitespace-pre-wrap px-1 text-sm [overflow-wrap:anywhere]">{chart.text?.trim() || "Ô ghi chú trống."}</p>;
   if (!chart.series.length) return <ChartMessage title="Chưa chọn số liệu" hint="Mở cấu hình để chọn bảng, cột và cách tính." />;
   if (q.isError && !q.data) return errorView(q.error);
   if (q.isPending || !q.data) return <Skeleton className="h-full w-full" aria-busy="true" aria-label="Đang tải biểu đồ" />;
-  return <Loaded chart={chart} data={q.data} onPick={onPick} exportRef={exportRef} onOpenRows={onOpenRows} matureThrough={chart.options?.mature_cohort ? matureThrough : null} kpiCorner={kpiCorner} />;
+  return <Loaded chart={chart} data={q.data} onPick={onPick} exportRef={exportRef} onOpenRows={onOpenRows} matureThrough={chart.options?.mature_cohort ? matureThrough : null} />;
 }
 
 const EMPTY = <ChartMessage title="Chưa có dữ liệu" hint="Không có dòng nào khớp bộ lọc và khoảng thời gian của biểu đồ này." />;
 
-function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough, kpiCorner }: { kpiCorner?: boolean; chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; matureThrough?: string | null }) {
+function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough }: { chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; matureThrough?: string | null }) {
   const o = chart.options ?? {};
   const results = data.series;
   const first = results[0];
@@ -115,7 +113,7 @@ function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough, kpi
 
   switch (chart.type) {
     case "kpi":
-      return wrap(<KpiCard corner={kpiCorner} chart={chart} result={first!} spark={data.spark} format={format} onOpenRows={data.can_view_rows ? onOpenRows : undefined} />);
+      return wrap(<KpiCard chart={chart} result={first!} spark={data.spark} format={format} onOpenRows={data.can_view_rows ? onOpenRows : undefined} />);
     case "table":
       return first!.rows.length === 0 ? EMPTY : wrap(<DataTable result={first!} format={format} />);
     case "pivot":
@@ -308,25 +306,16 @@ function A11yTable({ caption, head, rows }: { caption: string; head: string[]; r
   );
 }
 
-/** The kind of number a KPI shows, as a small chip in a color by meaning (money, count, rate, days). It only names the number's format; nothing is computed. */
-const KPI_KIND: Record<FormatName, { label: string; tone: "primary" | "info" | "ai" | "warn" }> = {
-  money: { label: "Tiền", tone: "primary" },
-  number: { label: "Số lượng", tone: "info" },
-  compact: { label: "Số lượng", tone: "info" },
-  percent: { label: "Tỷ lệ", tone: "ai" },
-  days: { label: "Ngày", tone: "warn" },
-};
-
-function KpiCard({ corner, chart, result, spark, format, onOpenRows }: { corner?: boolean; chart: ChartDef; result: QueryResult; spark: QueryResult | null; format: FormatName | null; onOpenRows?: () => void }) {
+function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef; result: QueryResult; spark: QueryResult | null; format: FormatName | null; onOpenRows?: () => void }) {
   void chart;
   const row = result.rows[0];
   if (!row) return <ChartMessage title="—" />;
   const text = formatValue(row.value, format === "compact" ? "compact" : format);
   const change = row.change_pct;
   const sp = spark?.rows ?? [];
+  const known = change !== null && change !== undefined;
   return (
-    <div className={cn("flex h-full min-h-0 flex-col gap-1", !corner && "justify-center px-1")}>
-      <span className={corner ? "absolute right-4 top-3.5 flex transition-opacity group-hover:opacity-0 [@media(hover:none)]:right-16" : "flex"}><Badge tone={KPI_KIND[format ?? "number"].tone} data-testid="kpi-kind">{KPI_KIND[format ?? "number"].label}</Badge></span>
+    <div className="flex h-full min-h-0 flex-col justify-center gap-1.5">
       {onOpenRows ? (
         <button type="button" onClick={onOpenRows} className="w-full rounded text-left hover:bg-muted focus-visible:outline-2" aria-label={`${text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
           <FitText text={text} />
@@ -336,10 +325,12 @@ function KpiCard({ corner, chart, result, spark, format, onOpenRows }: { corner?
       )}
       {result.rows.length > 1 && <p className="text-xs text-muted-foreground">Nhóm đầu tiên: {row.groups.map((g) => g.label).join(" · ")} (còn {result.rows.length - 1} nhóm)</p>}
       {row.previous !== undefined && (
-        <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-          {change === null || change === undefined ? <Minus size={14} aria-hidden /> : change >= 0 ? <ArrowUpRight size={14} className="text-ok" aria-hidden /> : <ArrowDownRight size={14} className="text-bad" aria-hidden />}
-          <span data-testid="kpi-change">{change === null || change === undefined ? "Không so sánh được" : `${change > 0 ? "+" : ""}${formatPercent(change, { decimals: 1 })}`}</span>
-          <span>so với kỳ trước ({formatValue(row.previous, format === "compact" ? "number" : format)})</span>
+        <p className="flex">
+          <Badge tone={!known ? "muted" : change >= 0 ? "ok" : "bad"} className="h-5 gap-1 py-0 text-[11px] font-semibold" title={`Kỳ trước: ${formatValue(row.previous, format === "compact" ? "number" : format)}`}>
+            {!known ? <Minus size={11} aria-hidden /> : change >= 0 ? <ArrowUpRight size={11} aria-hidden /> : <ArrowDownRight size={11} aria-hidden />}
+            <span data-testid="kpi-change" className="tabular-nums">{!known ? "Không so sánh được" : `${change > 0 ? "+" : ""}${formatPercent(change, { decimals: 1 })}`}</span>
+            {known && <span className="font-medium">so với kỳ trước</span>}
+          </Badge>
         </p>
       )}
       {row.target !== undefined && row.target !== null && (
@@ -361,7 +352,7 @@ function KpiCard({ corner, chart, result, spark, format, onOpenRows }: { corner?
   );
 }
 
-const FIT_SIZES = [24, 22, 20, 18, 16, 14];
+const FIT_SIZES = [28, 26, 24, 22, 20, 18, 16, 14];
 
 /** The big number of a KPI card: the largest size at which the whole number fits on one line (a number is never cut or broken). */
 function FitText({ text }: { text: string }) {

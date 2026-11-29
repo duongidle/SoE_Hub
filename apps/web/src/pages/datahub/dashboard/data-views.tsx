@@ -16,27 +16,27 @@ export function DataTable({ result, format }: { result: QueryResult; format: For
   return (
     <div className="contain-scroll h-full overflow-auto">
       <table className="w-full border-collapse text-sm">
-        <thead className="sticky top-0 bg-card">
-          <tr className="border-b border-border text-left text-xs text-muted-foreground">
+        <thead className="sticky top-0 bg-[#F8F9FB]">
+          <tr className="h-9 border-b border-border-soft text-left text-xs text-muted-foreground">
             {head.map((h) => (
-              <th key={h} scope="col" className="px-2 py-1.5 font-medium [overflow-wrap:anywhere]">{h}</th>
+              <th key={h} scope="col" className="px-3 py-0 font-medium [overflow-wrap:anywhere]">{h}</th>
             ))}
-            <th scope="col" className={cn("px-2 py-1.5 font-medium", num)}>{result.metric.name ?? "Giá trị"}</th>
-            {hasPrev && <th scope="col" className={cn("px-2 py-1.5 font-medium", num)}>Kỳ trước</th>}
-            {hasPrev && <th scope="col" className={cn("px-2 py-1.5 font-medium", num)}>Thay đổi</th>}
-            {hasTarget && <th scope="col" className={cn("px-2 py-1.5 font-medium", num)}>Mục tiêu</th>}
-            {hasTarget && <th scope="col" className={cn("px-2 py-1.5 font-medium", num)}>Đạt</th>}
+            <th scope="col" className={cn("px-3 py-0 font-medium", num)}>{result.metric.name ?? "Giá trị"}</th>
+            {hasPrev && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Kỳ trước</th>}
+            {hasPrev && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Thay đổi</th>}
+            {hasTarget && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Mục tiêu</th>}
+            {hasTarget && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Đạt</th>}
           </tr>
         </thead>
         <tbody>
           {result.rows.map((r, i) => (
-            <tr key={i} className="border-b border-border/60 last:border-0">
-              {result.columns.length === 0 ? <td className="px-2 py-1.5">Tổng</td> : r.groups.map((g, k) => <td key={k} className="px-2 py-1.5 [overflow-wrap:anywhere]">{g.label}</td>)}
-              <td className={cn("px-2 py-1.5", num)}>{formatValue(r.value, format)}</td>
-              {hasPrev && <td className={cn("px-2 py-1.5", num)}>{formatValue(r.previous ?? null, format)}</td>}
-              {hasPrev && <td className={cn("px-2 py-1.5", num)}>{r.change_pct === null || r.change_pct === undefined ? "—" : `${r.change_pct > 0 ? "+" : ""}${formatPercent(r.change_pct, { decimals: 1 })}`}</td>}
-              {hasTarget && <td className={cn("px-2 py-1.5", num)}>{formatValue(r.target ?? null, format)}</td>}
-              {hasTarget && <td className={cn("px-2 py-1.5", num)}>{r.achieved === null || r.achieved === undefined ? "—" : formatPercent(r.achieved, { decimals: 1 })}</td>}
+            <tr key={i} className="h-11 border-b border-border-soft last:border-0">
+              {result.columns.length === 0 ? <td className="px-3 py-0">Tổng</td> : r.groups.map((g, k) => <td key={k} className="px-3 py-0 [overflow-wrap:anywhere]">{g.label}</td>)}
+              <td className={cn("px-3 py-0", num)}>{formatValue(r.value, format)}</td>
+              {hasPrev && <td className={cn("px-3 py-0", num)}>{formatValue(r.previous ?? null, format)}</td>}
+              {hasPrev && <td className={cn("px-3 py-0", num)}>{r.change_pct === null || r.change_pct === undefined ? "—" : `${r.change_pct > 0 ? "+" : ""}${formatPercent(r.change_pct, { decimals: 1 })}`}</td>}
+              {hasTarget && <td className={cn("px-3 py-0", num)}>{formatValue(r.target ?? null, format)}</td>}
+              {hasTarget && <td className={cn("px-3 py-0", num)}>{r.achieved === null || r.achieved === undefined ? "—" : formatPercent(r.achieved, { decimals: 1 })}</td>}
             </tr>
           ))}
         </tbody>

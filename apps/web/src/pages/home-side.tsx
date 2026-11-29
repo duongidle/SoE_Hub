@@ -99,8 +99,9 @@ function RecentRow({ e }: { e: RecentItem }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{e.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{TYPE_LABEL[e.type]} · {agoLabel(e.at)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{TYPE_LABEL[e.type]}</span>
         </span>
+        <span className="shrink-0 text-xs text-faint">{agoLabel(e.at)}</span>
       </Link>
     </li>
   );

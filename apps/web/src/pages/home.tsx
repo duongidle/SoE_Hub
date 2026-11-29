@@ -27,7 +27,7 @@ export function Home() {
       <p className="mb-3 text-sm text-muted-foreground" data-testid="home-greeting">
         {greetingFor(now)}, <b className="text-foreground">{me?.user.full_name}</b> · {dateLine(now)}
       </p>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] min-[1400px]:grid-cols-[minmax(0,1fr)_340px]">
         <DashboardTabs />
         <div className="flex flex-col gap-4">
           <OnboardingSide />

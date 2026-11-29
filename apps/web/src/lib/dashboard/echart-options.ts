@@ -23,17 +23,26 @@ function hitArea(values: (number | null)[]): Record<string, unknown> {
 }
 
 /** Tooltip of every chart: a white card with a thin border, 10px corners and a soft shadow (12H-20, after the dashboard mockup). */
-const tooltipBox = () => ({
+export const tooltipBox = () => ({
   backgroundColor: "#ffffff",
-  borderColor: "#E6E8F0",
+  borderColor: "#ECEEF5",
   borderWidth: 1,
   padding: [8, 12],
   textStyle: { color: token("--foreground"), fontSize: 12, fontFamily: FONT_STACK },
   extraCssText: "border-radius:10px;box-shadow:0 8px 24px -8px rgba(30,27,58,0.18);",
 });
 
-const GRID_LINE = { color: "#EEF0F6", type: "dashed" as const };
+export const GRID_LINE = { color: "#ECEEF5", type: "dashed" as const };
 const TRACK = "#F4F5FA";
+/** Pale and strong bar of a series over time (mockup 12H-35: the latest period is the strong one). */
+const BAR_PALE = "#C7D2FE";
+const AXIS_TEXT = "#94A3B8";
+
+/** Entrance of every chart: 550ms cubicOut, nothing else moves. Off when the person asks for less motion. */
+export const ANIM = (() => {
+  const calm = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return calm ? { animation: false } : { animation: true, animationDuration: 550, animationEasing: "cubicOut", animationDurationUpdate: 250, animationEasingUpdate: "cubicOut" };
+})();
 
 function base() {
   const text = token("--foreground");
@@ -77,11 +86,15 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
   const labelled = o.labels ?? (data.series.length === 1 && !compare.some(Boolean) && data.categories.length <= 12 && !stackName);
   const hollow = !showLegend;
   const pale = immatureCategories(picks, data.categories.length, matureThrough);
+  // One series of columns over time: the latest period strong, the earlier ones pale, the hovered one strong (mockup T1-T12).
+  const overTime = (k: number) => typeof picks?.[0]?.[k]?.groups?.[0]?.value === "string" && /^\d{4}-\d{2}/.test(picks![0]![k]!.groups![0]!.value as string);
+  const latestStrong = !horizontal && !stackName && data.series.length === 1 && !compare.some(Boolean) && data.categories.length > 1 && data.categories.every((_, k) => overTime(k));
   const firstPale = pale.indexOf(true);
   const series: Record<string, unknown>[] = [];
   const colors: string[] = [];
   data.series.forEach((s, i) => {
     const color = PALETTE[i % PALETTE.length]!;
+    const lastK = data.categories.length - 1;
     const isLine = chart.type === "line" || chart.type === "area" || (chart.type === "combo" && s.kind === "line");
     const real = (k: number) => s.data[k];
     const values = shares ? shares[i]! : s.data;
@@ -93,21 +106,22 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
       ...(stackName ? { stack: stackName } : {}),
       ...(isLine
         ? {
-            smooth: !!o.smooth,
+            smooth: o.smooth === false ? false : 0.3,
+            smoothMonotone: "x",
             symbol: "circle",
-            symbolSize: hollow ? 10 : 7,
-            showSymbol: data.categories.length <= 24,
-            ...(chart.type === "area" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}2e` }, { offset: 1, color: `${color}00` }] } } } : {}),
+            symbolSize: 8,
+            showSymbol: false,
+            ...(chart.type === "area" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }] } } } : {}),
           }
-        : { barMaxWidth: 28, ...(stackName ? {} : { showBackground: true, backgroundStyle: { color: TRACK, borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] } }), ...hitArea(values) }),
-      data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(pale[k] ? { itemStyle: { color, opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
+        : { barMaxWidth: 28, ...(stackName || !horizontal ? {} : { showBackground: true, backgroundStyle: { color: TRACK, borderRadius: [0, 6, 6, 0] } }), ...hitArea(values) }),
+      data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(latestStrong && !pale[k] ? { itemStyle: { color: k === lastK ? color : BAR_PALE, borderRadius: [6, 6, 0, 0] } } : {}), ...(pale[k] ? { itemStyle: { color, opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
       ...(i === 0 && firstPale >= 0 && !horizontal
         ? { markArea: { silent: true, itemStyle: { color: t.muted, opacity: 0.12 }, label: { show: true, position: "insideTop", color: t.muted, fontSize: 11 }, data: [[{ name: "Tạm tính, chưa chín", xAxis: data.categories[firstPale] }, { xAxis: data.categories[data.categories.length - 1] }]] } }
         : {}),
       itemStyle: isLine ? { color: hollow ? "#ffffff" : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color, borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
       lineStyle: { color, width: 2.5 },
       label: { show: !!labelled, position: horizontal ? "right" : stackName ? "inside" : "top", color: stackName ? t.text : color, fontWeight: 600, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
-      emphasis: { focus: "series" },
+      emphasis: latestStrong ? { focus: "none", itemStyle: { color } } : isLine ? { focus: "series" } : { focus: "series" },
     });
     if (compare[i]) {
       series.push({
@@ -138,15 +152,15 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     ...(percent ? { max: 100 } : {}),
     position: right ? "right" : "left",
     splitLine: { show: !right, lineStyle: GRID_LINE },
-    axisLabel: { color: t.muted, fontSize: 11, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
+    axisLabel: { color: AXIS_TEXT, fontSize: 11, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
     axisLine: { show: false },
     ...(right ? { alignTicks: true } : {}),
   });
   const categoryAxis = {
     type: "category",
     data: data.categories,
-    axisLabel: { color: horizontal ? t.text : t.muted, fontSize: 11, hideOverlap: true, ...(horizontal ? {} : { interval: "auto" }) },
-    axisLine: { show: !horizontal, lineStyle: { color: "#DCE0EC" } },
+    axisLabel: { color: horizontal ? t.text : AXIS_TEXT, fontSize: 11, hideOverlap: true, margin: 10, ...(horizontal ? {} : { interval: "auto" }) },
+    axisLine: { show: false },
     axisTick: { show: false },
     ...(horizontal ? { inverse: true } : {}),
   };
@@ -154,9 +168,9 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
   return {
     textStyle: t.textStyle,
     color: colors.length ? [...new Set([...colors, ...PALETTE])] : PALETTE,
-    animation: false,
-    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : 16, top: showLegend ? 36 : labelled && !horizontal ? 28 : 16, bottom: 8, containLabel: true },
-    legend: { show: showLegend, top: 0, type: "scroll", textStyle: { color: t.text }, icon: "roundRect" },
+    ...ANIM,
+    grid: { left: 8, right: rightAxis ? 8 : horizontal && labelled ? 56 : 24, top: showLegend ? 36 : labelled && !horizontal ? 28 : 16, bottom: 8, containLabel: true },
+    legend: { show: showLegend, top: 0, type: "scroll", textStyle: { color: t.muted, fontSize: 12 }, icon: "circle", itemWidth: 8, itemHeight: 8, itemGap: 16 },
     tooltip: {
       ...tooltipBox(),
       trigger: "axis",
@@ -185,27 +199,64 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
   const t = base();
   const donut = chart.type === "donut";
   const o = chart.options ?? {};
+  const legend = o.legend ?? true;
+  const total = slices.slices.reduce((s, x) => s + (typeof x.value === "number" && x.value > 0 ? x.value : 0), 0);
+  const share = (name: string) => {
+    const v = slices.slices.find((s) => s.name === name)?.value;
+    return total > 0 && typeof v === "number" ? formatPercent(Math.max(0, v) / total, { decimals: 0 }) : "";
+  };
+  const pie = {
+    type: "pie",
+    radius: donut ? ["60%", "80%"] : ["0%", "80%"],
+    center: ["50%", "50%"],
+    data: slices.slices.map((s, i) => ({ name: s.name, value: s.value, pick: picks?.[i] })),
+    itemStyle: { borderColor: token("--card"), borderWidth: 2, borderRadius: donut ? 4 : 0 },
+    emphasis: { scaleSize: 4 },
+    label: { show: !!o.labels, color: t.text, formatter: (p: { name?: string; value?: number }) => `${p.name ?? ""}: ${formatValue(p.value ?? null, format === "percent" ? "percent" : "compact")}` },
+    labelLine: { show: !!o.labels },
+  };
+  // The total in the middle of a donut (the sum of the server's slice values; nothing else is computed).
+  const centre = (left: string) => (donut && legend && total > 0 ? { text: formatValue(total, "compact"), subtext: "Tổng", left, top: "center", textAlign: "center", itemGap: 2, textStyle: { fontSize: 18, fontWeight: 600, color: t.text, fontFamily: FONT_STACK }, subtextStyle: { fontSize: 11, color: AXIS_TEXT, fontFamily: FONT_STACK } } : { show: false });
+  const rightLegend = {
+    show: legend,
+    type: "scroll",
+    orient: "vertical",
+    right: 8,
+    top: "middle",
+    icon: "circle",
+    itemWidth: 8,
+    itemHeight: 8,
+    itemGap: 10,
+    pageIconSize: 10,
+    textStyle: { color: t.text, fontSize: 12, rich: { n: { width: 118, color: t.text, fontSize: 12 }, p: { width: 34, align: "right", color: t.text, fontSize: 12, fontWeight: 600 } } },
+    formatter: (name: string) => `{n|${name.length > 17 ? `${name.slice(0, 16)}…` : name}}{p|${share(name)}}`,
+    tooltip: { show: false },
+  };
   return {
-    textStyle: t.textStyle,
-    color: PALETTE,
-    animation: false,
-    legend: { show: o.legend ?? true, bottom: 0, type: "scroll", textStyle: { color: t.text }, icon: "roundRect" },
-    tooltip: {
-      ...tooltipBox(),
-      trigger: "item",
-      confine: true,
-      formatter: (p: { marker?: string; name?: string; value?: number; percent?: number }) =>
-        `${p.marker ?? ""} ${escapeHtml(String(p.name ?? ""))}: <b>${escapeHtml(formatValue(p.value ?? null, format === "compact" ? "number" : format))}</b> (${escapeHtml(formatPercent((p.percent ?? 0) / 100, { decimals: 1 }))})`,
+    baseOption: {
+      textStyle: t.textStyle,
+      color: PALETTE,
+      ...ANIM,
+      title: centre("32%"),
+      legend: { ...rightLegend },
+      tooltip: {
+        ...tooltipBox(),
+        trigger: "item",
+        confine: true,
+        formatter: (p: { marker?: string; name?: string; value?: number; percent?: number }) =>
+          `${p.marker ?? ""} ${escapeHtml(String(p.name ?? ""))}: <b>${escapeHtml(formatValue(p.value ?? null, format === "compact" ? "number" : format))}</b> (${escapeHtml(formatPercent((p.percent ?? 0) / 100, { decimals: 1 }))})`,
+      },
+      series: [{ ...pie, center: [legend ? "32%" : "50%", "50%"] }],
     },
-    series: [
+    // A narrow card has no room for a list at the right: the legend goes under the ring.
+    media: [
       {
-        type: "pie",
-        radius: donut ? ["48%", "72%"] : ["0%", "72%"],
-        center: ["50%", o.legend === false ? "50%" : "46%"],
-        data: slices.slices.map((s, i) => ({ name: s.name, value: s.value, pick: picks?.[i] })),
-        itemStyle: { borderColor: token("--card"), borderWidth: 2 },
-        label: { show: !!o.labels, color: t.text, formatter: (p: { name?: string; value?: number }) => `${p.name ?? ""}: ${formatValue(p.value ?? null, format === "percent" ? "percent" : "compact")}` },
-        labelLine: { show: !!o.labels },
+        query: { maxWidth: 330 },
+        option: {
+          title: centre("50%"),
+          legend: { orient: "horizontal", right: "center", top: "auto", bottom: 0, itemGap: 12, textStyle: { color: t.text, fontSize: 12 }, formatter: (name: string) => name },
+          series: [{ center: ["50%", legend ? "42%" : "50%"], radius: donut ? ["56%", "74%"] : ["0%", "74%"] }],
+        },
       },
     ],
   };
@@ -215,15 +266,15 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
 export function sparklineOption(values: (number | null)[], labels: string[], format: FormatName | null): Record<string, unknown> {
   const color = PALETTE[0]!;
   return {
-    animation: false,
+    ...ANIM,
     grid: { left: 2, right: 2, top: 4, bottom: 2 },
     xAxis: { type: "category", show: false, data: labels, boundaryGap: false },
     yAxis: { type: "value", show: false, scale: true },
-    tooltip: { trigger: "axis", confine: true, formatter: (p: unknown) => {
+    tooltip: { ...tooltipBox(), trigger: "axis", confine: true, formatter: (p: unknown) => {
       const x = (Array.isArray(p) ? p[0] : p) as { axisValueLabel?: string; value?: number | null };
       return `${escapeHtml(String(x.axisValueLabel ?? ""))}: <b>${escapeHtml(formatValue(x.value ?? null, format === "compact" ? "number" : format))}</b>`;
     } },
-    series: [{ type: "line", data: values, showSymbol: false, smooth: true, lineStyle: { color, width: 2 }, areaStyle: { color, opacity: 0.12 } }],
+    series: [{ type: "line", data: values, showSymbol: false, smooth: 0.3, lineStyle: { color, width: 2 }, areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}33` }, { offset: 1, color: `${color}00` }] } } }],
   };
 }
 

@@ -57,7 +57,7 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (id: string)
       onOpenChange={setOpen}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="ml-1 shrink-0 !text-primary" data-testid="pin-dashboard">
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard của bạn thành tab riêng để thấy ngay khi vào hệ thống" className="ml-1 shrink-0 !text-primary" data-testid="pin-dashboard">
           <Pin size={16} aria-hidden /> <span className="hidden sm:inline">Ghim dashboard</span>
         </Button>
       }
@@ -105,7 +105,7 @@ function SharedPane({ open, onOpen }: { open: string; onOpen: (id: string) => vo
         <button type="button" onClick={() => onOpen("")} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="shared-back">
           <ChevronLeft size={16} aria-hidden /> Dashboard được chia sẻ
         </button>
-        <DashboardView key={open} dashboardId={open} mode="viewer" />
+        <DashboardView key={open} dashboardId={open} mode="viewer" flat />
       </div>
     );
   }
@@ -116,7 +116,6 @@ function SharedPane({ open, onOpen }: { open: string; onOpen: (id: string) => vo
   }
   return (
     <div>
-      <p className="mb-3 text-sm text-muted-foreground">Số liệu trên các dashboard này được tính theo quyền của người chia sẻ. Bạn không cần quyền xem các bảng dữ liệu nguồn.</p>
       <ul className="grid gap-2 md:grid-cols-2" data-testid="shared-dashboards">
         {q.data!.map((d) => (
           <li key={d.id}>
@@ -154,7 +153,7 @@ function PinnedPane({ tab, menu }: { tab: PinnedTab; menu: React.ReactNode }) {
         </div>
       </div>
       <div data-testid="home-dashboard-canvas">
-        <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} />
+        <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} flat />
       </div>
     </div>
   );
@@ -229,11 +228,11 @@ export function DashboardTabs() {
   );
 
   return (
-    <section className="min-w-0" aria-label="Dashboard" data-testid="home-dashboards">
-      <div className="flex items-center gap-1 border-b border-border-soft">
+    <section className="min-w-0 self-start overflow-hidden rounded-card border border-border-soft bg-card shadow-card" aria-label="Dashboard" data-testid="home-dashboards">
+      <div className="flex items-center gap-1 border-b border-border-soft px-3 pt-3">
       <div role="tablist" aria-label="Dashboard" className="flex min-w-0 flex-1 items-center gap-1">
         {/* "Được chia sẻ" stays outside the scrolling part, so a long row of pinned tabs can never push it out of sight. */}
-        <button type="button" role="tab" aria-selected={active === SHARED} onClick={() => select(SHARED)} className={cn(tabClass(active === SHARED), "shrink-0")} data-testid="home-tab-shared">
+        <button type="button" role="tab" aria-selected={active === SHARED} onClick={() => select(SHARED)} className={cn(tabClass(active === SHARED), "shrink-0")} title="Số liệu tính theo quyền của người chia sẻ; bạn không cần quyền xem bảng nguồn" data-testid="home-tab-shared">
           <Users size={14} aria-hidden /> Được chia sẻ
         </button>
         {tabs.length > 0 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
@@ -249,7 +248,7 @@ export function DashboardTabs() {
       </div>
         {canPin && <PinPicker pinned={new Set(tabs.map((t) => t.id))} onPin={(id) => void pin(id)} />}
       </div>
-      <div className="pt-4">
+      <div className="p-4">
         {tabsQ.isLoading ? (
           <Skeleton className="h-64 w-full" aria-busy="true" aria-label="Đang tải dashboard" />
         ) : tabsQ.error ? (
@@ -258,9 +257,6 @@ export function DashboardTabs() {
           <PinnedPane tab={current} menu={menu} />
         ) : (
           <SharedPane open={sp.open} onOpen={(id) => setSp({ tab: SHARED, open: id })} />
-        )}
-        {!tabsQ.isLoading && !tabsQ.error && !current && canPin && tabs.length === 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">Muốn thấy dashboard của mình ngay khi vào hệ thống? Bấm "Ghim dashboard" ở trên để thêm tab riêng.</p>
         )}
       </div>
     </section>
