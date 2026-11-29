@@ -52,6 +52,18 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-37 Màu và chữ của thẻ biểu đồ (Dương 29/11/2026)
+
+Dương xem Tổng quan sau 12H-36 (dashboard Deals đã chỉnh trên máy dev): "chưa đẹp và màu sắc như mockup", "text trong thẻ biểu đồ không giống mockup", "biểu đồ thiếu sắc màu". Áp mọi dashboard. Chỉ web.
+
+1. **Chữ trong thẻ (theo `de_xuat/tong_quan_v2.html`)**: tên thẻ biểu đồ 14px weight 600 màu ink; tên KPI 13px weight 400 muted; số KPI 24px weight 600 tracking-tight (chữ số "SoE Number"), cách tên 6px; nhãn trục 11px màu faint (#94A3B8); nhãn tháng ngắn "T8", tháng 1 hoặc điểm đầu ghi "T1/25" (chỉ cách hiển thị nhãn nhóm tháng trên trục, tooltip vẫn đủ "Tháng 8/2024"). Cột đơn chuỗi không in số trên đầu cột mặc định (mockup không có; số xem khi rê), trục tung tối đa 4–5 vạch, nhãn faint. Tuỳ chọn "Hiện nhãn" của biểu đồ (`o.labels`) bật thì vẫn in.
+2. **Màu tươi hơn, vẫn yên**:
+   - Cột (dọc và ngang): mọi cột tô gradient indigo (đầu cột #6366F1 → chân #A5B4FC, theo hướng thanh), bo 6px; kỳ gần nhất (chuỗi thời gian) đậm hơn (#4F46E5 → #6366F1). Bỏ kiểu "cột trước nhạt #C7D2FE" của 12H-35. Nhiều chuỗi: mỗi chuỗi một màu bảng màu, cùng kiểu gradient.
+   - Đường: mỗi chuỗi một màu bảng màu (indigo, emerald, amber, sky, violet, rose), vùng tô gradient của chính màu đó 22% → 0; điểm cuối mỗi đường có chấm 6px viền trắng và nhãn giá trị cuối cùng màu của đường.
+   - Tròn/donut: bảng màu tươi #4F46E5, #10B981, #F59E0B, #0EA5E9, #8B5CF6, #F43F5E, #14B8A6, #94A3B8; khe trắng 2px; chú giải chấm 8px.
+   - Thẻ KPI: ô icon 32px bo 10px màu nhạt ở góc phải trên, thay chip loại số đã bỏ: Tiền = indigo (icon ví), Số lượng = sky (icon #), Tỷ lệ = violet (icon %), Ngày = amber (icon lịch). Nền ô màu `*-50`, icon màu `*-600`.
+3. **Ô KPI gọn**: bỏ chiều cao tối thiểu 128px của ô KPI gọn (`grid.tsx`), ô cao theo nội dung (khoảng 100px), hàng KPI không để trống dưới số.
+
 ### 12H-36 Tổng quan một cột (Dương chốt 29/11/2026)
 
 Dương: chia hai cột (dashboard + cột phải 340px) "chưa wow". Mockup chốt: `design/giao_dien_mau/de_xuat/tong_quan_v2.html` (số liệu giả). Thay bố cục 12D-1/12H-35; phần thẻ KPI và biểu đồ của 12H-35 giữ.
