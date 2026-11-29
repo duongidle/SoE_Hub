@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-38 Danh sách Dynamic Form giống danh sách Datahub** (Dương 29/11; thiết kế `module12-giao-dien.md` mục 12H-38): đang làm (agent Sonnet mới).
 0. **12H-37 Màu và chữ thẻ biểu đồ** (Dương 29/11; thiết kế `module12-giao-dien.md` mục 12H-37): đang làm. Dashboard Deals của ha.tang trên DB dev đã chỉnh tay (cột Deal nhận theo tháng, donut, CR1+CR2 một đường, 8/2024–7/2025); bản cũ: scratchpad `deals-dashboard-backup.txt`.
 0. **12H-37 Màu và chữ thẻ biểu đồ, gộp hàng tab Tổng quan** (xong 29/11; chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-37; typecheck, lint sạch; e2e desktop `stage12d1` `stage12d2` `stage3b` `stage3c1` `stage3e` 35 pass / 0 fail / 0 skip, mã ở commit 12H-37; sửa sau rà (chú giải donut, KPI căn giữa) `stage12d1` `stage3b` 11 pass; ảnh scratchpad `12h37/`).
 0. **12H-36 Tổng quan một cột** (xong 29/11; chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-36; typecheck, lint sạch; e2e desktop `stage12d1` `stage12d2` 11 pass / 0 fail / 0 skip, mã ở commit 12H-36; ảnh scratchpad `12h36/`). Sau đó: làm lại Onboarding (Dương sẽ hướng dẫn).

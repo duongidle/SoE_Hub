@@ -52,6 +52,17 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-38 Danh sách Dynamic Form giống danh sách Datahub (Dương 29/11/2026)
+
+Dương: trang danh sách Dynamic Form (`/form`) làm giống trang danh sách Datahub (12H-33, mockup split studio). Hiện là danh sách hàng dài, mỗi hàng ba nút. Không đổi quyền, cách tính.
+
+1. **Khối "Truy cập nhanh form gần đây"** trên cùng (cùng kiểu khối "bảng gần đây" của Datahub: tiêu đề 13px/600 hoa có vạch màu, tối đa 4 thẻ ngang: icon, tên form, "n phản hồi · trạng thái"). Nguồn: mục loại `form` trong "Mở gần đây" (`home.recent.list`, lọc phía web, đã lọc theo quyền). Không có mục thì ẩn khối.
+2. **Hàng điều khiển** giống Datahub: phân đoạn `Segmented` "Tất cả (n) / Đang nhận (n) / Nháp (n) / Đã đóng (n) / ★ Đã ghim" (Tạm dừng, Chưa mở tính vào Tất cả; trạng thái lấy đúng giá trị server trả, không tự suy), ô tìm "Tìm form hoặc tên bảng…" (lọc phía web theo tên form và tên bảng phản hồi), công tắc thẻ/danh sách (localStorage `soe.form.list-view`, mặc định thẻ).
+3. **Thẻ form** (lưới 3 cột từ 1280, 2 cột từ 768, 1 cột dưới đó; cùng kích thước, bo, viền, đổ bóng như thẻ datahub): ô icon 40px màu nhạt theo loại form (Bài kiểm tra: icon clipboard-check, violet; Form công khai: globe, emerald; còn lại: file-text, indigo), tên form (1 dòng, ★ nhỏ nếu đã ghim), dòng phụ "bảng <tên bảng>" muted; vạch ngăn; chân thẻ: chip trạng thái (`STATUS_TONE` có sẵn), "n phản hồi", bên phải "Mới nhất <thời gian tương đối>" hoặc "Chưa có phản hồi". Bấm thẻ mở trình soạn. Menu "•••" góc phải: Mở bảng phản hồi, Nhân bản, Ghim/Bỏ ghim, Chuyển vào thùng rác (giữ nhãn và hành vi cũ, giữ testid cũ ở mục menu). Chip "Có thay đổi chưa xuất bản" hổ phách giữ, đặt ở chân thẻ.
+4. **Chế độ danh sách**: bảng gọn như danh sách datahub (cột Tên, Trạng thái, Phản hồi, Bảng, Mới nhất, menu "•••").
+5. **Ghim form**: khoá mới `form.pins` của `home.prefs` (tối đa 50; theo mẫu `datahub.pins`: mỗi id phải là form người đó mở được, kiểm bằng hàm quyền form có sẵn, không thì `pin_not_visible`). Web lọc id không còn trong danh sách.
+6. Rỗng: giữ `EmptyState` "Chưa có form nào" + nút Tạo form. Lọc/tìm không ra: một dòng "Không có form khớp" + nút xoá lọc. Không thêm dòng giải thích đầu trang. Top bar giữ nguyên (thùng rác, Bài làm của tôi, Chấm bài, Tạo form).
+
 ### 12H-37 Màu và chữ của thẻ biểu đồ (Dương 29/11/2026)
 
 Dương xem Tổng quan sau 12H-36 (dashboard Deals đã chỉnh trên máy dev): "chưa đẹp và màu sắc như mockup", "text trong thẻ biểu đồ không giống mockup", "biểu đồ thiếu sắc màu". Áp mọi dashboard. Chỉ web.
