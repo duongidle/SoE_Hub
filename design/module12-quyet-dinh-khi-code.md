@@ -581,4 +581,4 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 ## 12H-42 Nút chọn view gộp một (29/11)
 
-- `datahub/view-tabs.tsx`: một nút trơn (hover mới có nền) "tên view ▾"; menu = danh sách view, "Thêm view", rồi tuỳ chọn của view đang mở (nhãn và điều kiện giữ nguyên). Bỏ nút "•••" riêng. `stage2c2` đổi `Tuỳ chọn view` thành `Chọn view`. `stage2c2:270` ("cột của view") hỏng ở bước tìm nút "Dòng" vì chiều cao dòng đã gập vào "…" ở 1280px từ 12H-4/15 (spec cũ từ 12G-1, không do bước này); chưa sửa.
+- `datahub/view-tabs.tsx`: một nút trơn (hover mới có nền) "tên view ▾"; menu = danh sách view, "Thêm view", rồi tuỳ chọn của view đang mở (nhãn và điều kiện giữ nguyên). Bỏ nút "•••" riêng. `stage2c2` đổi `Tuỳ chọn view` thành `Chọn view`. `stage2c2` `openTool` mở công cụ từ menu "Thêm thao tác" khi nút đã gập vào "…" ở 1280px (từ 12H-4/15).
