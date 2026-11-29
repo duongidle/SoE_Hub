@@ -318,7 +318,8 @@ export const periodOperations = [
           mine.map((l) => {
             const com = cellOf(tree.ledger, l, "com");
             if (typeof com !== "number") blank.push(l.id);
-            return { op: "update" as const, id: l.id, data: cells(tree.ledger, [["com_co_dinh", typeof com === "number" ? com : 0], ["trang_thai_com", closed], ...ky]) };
+            // Com is a float (rate × amount × share); the fixed value is VND, a whole number: round to the nearest đồng when it freezes.
+            return { op: "update" as const, id: l.id, data: cells(tree.ledger, [["com_co_dinh", typeof com === "number" ? Math.round(com) : 0], ["trang_thai_com", closed], ...ky]) };
           }),
           true,
         );

@@ -15,7 +15,9 @@
     "cli": "tsx --env-file-if-exists=../../.env src/cli.ts",
     "start:cli": "node dist/cli.js",
     "docs:bruno": "tsx src/scripts/bruno-gen.ts",
-    "demo:seed": "tsx --env-file-if-exists=../../.env src/scripts/demo-seed.ts"
+    "demo:seed": "tsx --env-file-if-exists=../../.env src/scripts/demo-seed.ts",
+    "test-system:reset": "tsx --env-file-if-exists=../../.env src/scripts/test-system-reset.ts",
+    "test-system:seed": "tsx --env-file-if-exists=../../.env src/scripts/test-system-seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1171.0",

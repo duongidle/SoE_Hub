@@ -335,3 +335,8 @@ Việc 1-3 là phần còn của 4.6E (Opus quyết ở mục trên), 4-7 là ph
 - `period.review` `com_cap_mismatch` (tổng % phải bằng trần) chỉ xét deal có trần bằng `Tỉ lệ SoE`; deal có trần khác (PS) bỏ qua vì % do PM thoả thuận.
 - Thiếu `Trần chia PS` thì cột trống và deal PS không bị chặn (không đoán). Cây đang chạy cần bù cột `Trần % com` và dòng `Trần chia PS = 1` (ghi ở `update_v1.md`).
 - Demo: deal PS một người Leading, % com = `ps_soe_share` (file chính sách ngoài repo), không Associate.
+
+## Chốt kỳ làm tròn com về đồng (29/11/2026, lộ ra khi dựng dữ liệu hệ thống test)
+
+- `period.close` ghi `Com` của dòng Sổ com Tạm tính vào cột tiền VND `Com cố định` (số nguyên). `Com` là số thực (tỉ lệ × số tiền về × % com, ví dụ 33.333.000 × 3,7% × 15% = 184.998,15), nên chốt kỳ báo "phải là số nguyên" và không chốt được tháng nào có com lẻ đồng. Sửa tận gốc ở lệnh: làm tròn tới đồng gần nhất (`Math.round`) lúc đóng băng. Dòng Tạm tính vẫn hiện số thực; dòng Đã chốt là số đồng nguyên, lệch tối đa 0,5 đồng mỗi dòng. Test: `apps/api/test/deal-period-rounding.test.ts`.
+- **Chờ Opus xác nhận:** nếu muốn làm tròn ngay ở công thức `Com` (ROUND) để Tạm tính và Đã chốt giống hệt nhau thì đổi `default-templates.ts` (chỉ cây tạo sau, cây đang chạy sửa ở trang Template); việc làm tròn lúc chốt vẫn giữ làm lưới an toàn.
