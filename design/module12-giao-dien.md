@@ -52,6 +52,17 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-36 Tổng quan một cột (Dương chốt 29/11/2026)
+
+Dương: chia hai cột (dashboard + cột phải 340px) "chưa wow". Mockup chốt: `design/giao_dien_mau/de_xuat/tong_quan_v2.html` (số liệu giả). Thay bố cục 12D-1/12H-35; phần thẻ KPI và biểu đồ của 12H-35 giữ.
+
+Từ trên xuống, một cột rộng tối đa 1320px:
+1. Lời chào 20px semibold, ngày cùng dòng chữ thường muted ("Chào buổi chiều, tên · Thứ Năm 27/11/2026"). h1 sr-only cũ giữ cho spec.
+2. Dải "Onboarding của tôi" mỏng (thẻ một hàng: icon, tên + "Tuần x/y · còn n việc hôm nay · mốc kế tiếp …", thanh tiến độ 3px, "Mở hành trình →"); chỉ khi có lộ trình đang chạy của mình, như thẻ cũ.
+3. Thẻ dashboard trải hết chiều ngang (hàng tab, đầu dashboard, bộ lọc, lưới biểu đồ như 12H-35).
+4. Hàng ba thẻ bento ở cuối: "Mở gần đây" (6/12 cột, 4 mục xếp 2 cột, dòng phụ "loại · thời gian"), "Nhắc hẹn sắp tới" (3/12, 3 mục: giờ/ngày bên trái, giờ gần nhất màu primary), "Thông báo chung" (3/12, tin mới nhất: tiêu đề, người · ngày, hai dòng nội dung). Thẻ nào ẩn theo quyền thì "Mở gần đây" giãn ra lấp chỗ. Dưới 1024px xếp dọc.
+Cột phải và bề rộng riêng 300/340px của 12H-35 bỏ.
+
 ### 12H-35 Tổng quan theo mockup đề xuất (Dương 29/11/2026)
 
 Dương: biểu đồ Tổng quan "chưa wow, chưa trực quan, hơi thô"; làm giống `de_xuat/tong_quan.html`, được sáng tạo thêm (vẫn giữ tinh thần yên, ít chip, màu nhấn chỉ ở chỗ chính). Chỉ web, không đổi API, quyền, cách tính.

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tổng quan v2 · SoE HUB</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"SoE Number";src:local("Roboto");unicode-range:U+0030-0039}
+:root{--canvas:#F4F5FA;--work:#F8F9FC;--side:#FAF9FE;--ink:#1E1B3A;--muted:#646A82;--faint:#94A3B8;--line:#E2E8F0;--line2:#ECEEF5;--pri:#4F46E5;--pri-h:#4338CA;--pri-soft:#EEF0FF;--pri-b:#C7D2FE}
+body{font-family:"SoE Number","Be Vietnam Pro",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;
+background:radial-gradient(circle at 12% 8%,rgba(165,180,252,.30),transparent 36%),radial-gradient(circle at 88% 12%,rgba(167,243,208,.24),transparent 38%),var(--canvas)}
+.num{font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 20px -4px rgba(30,27,58,.05),0 1px 3px rgba(30,27,58,.03)}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:500;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btn:hover{border-color:var(--pri-b)}
+.btn-pri{background:var(--pri);border-color:var(--pri);color:#fff}.btn-pri:hover{background:var(--pri-h)}
+.chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid}
+.ok{background:#ECFDF5;color:#047857;border-color:#A7F3D0}.info{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+.warn{background:#FFFBEB;color:#B45309;border-color:#FDE68A}.bad{background:#FFF1F2;color:#BE123C;border-color:#FECDD3}
+.ai{background:#F5F3FF;color:#6D28D9;border-color:#DDD6FE}.neutral{background:#F8FAFC;color:#475569;border-color:#E2E8F0}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:#F1F2F8}.seg a{padding:5px 12px;border-radius:8px;font-size:14px;color:var(--muted);font-weight:500}
+.seg a.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(30,27,58,.08)}
+.nav a{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border-radius:10px;font-size:14px;color:var(--muted);position:relative}
+.nav a:hover{background:#F1F2F8;color:var(--ink)}
+.nav a.on{background:var(--pri-soft);color:var(--pri);font-weight:600}.nav a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--pri)}
+.nav i,.nav svg{width:18px;height:18px}
+svg.lucide{width:16px;height:16px;stroke-width:2}
+.scroll{overscroll-behavior-y:contain}
+@media (max-width:1023px){aside.side{display:none}}
+@media (max-width:767px){.shell{margin:0!important;border-radius:0!important;height:100dvh!important}}
+</style></head><body class="h-screen p-2.5 sm:p-3.5 flex">
+<div class="shell flex-1 bg-white rounded-[20px] flex overflow-hidden" style="box-shadow:0 20px 50px -12px rgba(30,27,58,.08),0 0 0 1px rgba(226,232,240,.9)">
+<aside class="side w-[220px] shrink-0 flex flex-col justify-between border-r" style="background:var(--side);border-color:var(--line2)">
+ <div class="p-3">
+  <div class="flex items-center gap-2.5 px-1 py-1.5 mb-3">
+   <div class="w-9 h-9 rounded-[10px] grid place-items-center text-white font-bold text-[14px]" style="background:var(--pri)">SH</div>
+   <div class="leading-tight"><div class="font-bold text-[15px]">SoE HUB</div><div class="text-[11.5px]" style="color:var(--muted)">Solution of Excellence</div></div>
+  </div>
+  <nav class="nav flex flex-col gap-0.5 pl-3 -ml-0"><a href="#" class="on"><i data-lucide="layout-grid"></i>Tổng quan</a><a href="#" class=""><i data-lucide="database"></i>Datahub</a><a href="#" class=""><i data-lucide="briefcase"></i>Quản lý Deal</a><a href="#" class=""><i data-lucide="file-text"></i>Dynamic Form</a><a href="#" class=""><i data-lucide="route"></i>Onboarding</a><a href="#" class=""><i data-lucide="book-open"></i>Knowledge</a><a href="#" class=""><i data-lucide="sparkles"></i>AI Hub</a><a href="#" class=""><i data-lucide="badge-check"></i>Duyệt bài</a><a href="#" class=""><i data-lucide="network"></i>Org chart</a></nav>
+ </div>
+ <div class="p-3 border-t" style="border-color:var(--line2)"><nav class="nav pl-3 flex flex-col gap-0.5"><a href="#"><i data-lucide="settings"></i>Cài đặt</a><a href="#"><i data-lucide="log-out"></i>Đăng xuất</a></nav></div>
+</aside>
+<div class="flex-1 min-w-0 flex flex-col" style="background:var(--work)">
+ <header class="h-12 shrink-0 flex items-center justify-between px-5 border-b" style="background:rgba(255,255,255,.85);backdrop-filter:blur(12px);border-color:var(--line2)">
+  <div class="flex items-center gap-2 text-[14px] min-w-0"><span class="font-semibold truncate">Tổng quan</span></div>
+  <div class="flex items-center gap-2">
+   <button class="relative w-9 h-9 grid place-items-center rounded-[10px] hover:bg-slate-100" aria-label="Thông báo"><i data-lucide="bell"></i><span class="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold text-white grid place-items-center" style="background:#E11D48">3</span></button>
+   <div class="flex items-center gap-2 pl-1"><div class="w-8 h-8 rounded-full grid place-items-center text-[12px] font-bold" style="background:var(--pri-soft);color:var(--pri)">MA</div><span class="text-[14px] font-medium hidden sm:inline">Minh An</span></div>
+  </div>
+ </header>
+ <main class="scroll flex-1 overflow-y-auto">
+<div class="px-6 pt-5 pb-10 max-w-[1320px] mx-auto space-y-4">
+ <div class="flex items-end justify-between">
+  <div><div class="text-[20px] font-semibold tracking-tight">Chào buổi chiều, Minh An <span class="text-[14px] font-normal" style="color:var(--muted)">· Thứ Năm 27/11/2026</span></div></div>
+ </div>
+
+ <a href="#" class="card flex items-center gap-4 px-4 py-3 hover:border-[#C7D2FE]">
+  <span class="w-9 h-9 shrink-0 rounded-[10px] grid place-items-center" style="background:var(--pri-soft);color:var(--pri)"><i data-lucide="route"></i></span>
+  <div class="min-w-0 flex-1">
+   <div class="flex items-center gap-2 text-[14px]"><b class="font-semibold">Onboarding của tôi</b><span style="color:var(--muted)">· Tuần 6/18 · còn 2 việc hôm nay · mốc kế tiếp Test Work+ Basic thứ Sáu</span></div>
+   <div class="mt-2 h-[3px] rounded-full" style="background:var(--line2)"><div class="h-full rounded-full" style="width:33%;background:var(--pri)"></div></div>
+  </div>
+  <span class="text-[13px] font-medium flex items-center gap-1 shrink-0" style="color:var(--pri)">Mở hành trình<i data-lucide="arrow-right" style="width:14px;height:14px"></i></span>
+ </a>
+
+ <section class="card overflow-hidden">
+  <div class="flex items-center gap-1 px-3 pt-3 border-b overflow-x-auto" style="border-color:var(--line2)">
+   <a href="#" class="flex items-center gap-1.5 px-3 h-10 -mb-px text-[14px] whitespace-nowrap border-b-2" style="border-color:transparent;color:var(--muted)"><i data-lucide="users" style="width:14px;height:14px"></i>Được chia sẻ</a><span class="w-px h-5 mx-1" style="background:var(--line)"></span>
+   <a href="#" class="flex items-center gap-1.5 px-3 h-10 -mb-px text-[14px] whitespace-nowrap border-b-2 font-semibold" style="border-color:var(--pri)">Doanh thu team Q4</a>
+   <a href="#" class="flex items-center gap-1.5 px-3 h-10 -mb-px text-[14px] whitespace-nowrap border-b-2" style="border-color:transparent;color:var(--muted)">Pipeline của tôi</a>
+   <a href="#" class="flex items-center gap-1.5 px-3 h-10 -mb-px text-[14px] whitespace-nowrap border-b-2" style="border-color:transparent;color:var(--muted)">Onboarding team</a>
+   <button class="ml-auto flex items-center gap-1 whitespace-nowrap h-8 px-2.5 rounded-[10px] text-[13px] font-medium hover:bg-slate-100" style="color:var(--pri)"><i data-lucide="pin"></i>Ghim dashboard</button>
+  </div>
+  <div class="p-5">
+   <div class="flex items-center justify-between gap-2 mb-4">
+    <div class="flex items-center gap-2"><span class="text-[15px] font-semibold">Doanh thu team Q4</span><span class="chip neutral" style="font-weight:500">Quý 4/2026</span></div>
+    <a href="#" class="text-[13px] font-medium flex items-center gap-1" style="color:var(--pri)">Mở dashboard<i data-lucide="arrow-up-right" style="width:13px;height:13px"></i></a>
+   </div>
+   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3"><div class="rounded-[14px] border p-4" style="border-color:var(--line)"><div class="text-[13px]" style="color:var(--muted)">Doanh thu ghi nhận</div><div class="mt-1.5 text-[24px] font-semibold num tracking-tight whitespace-nowrap">8.230.873.600 ₫</div><div class="mt-2"><span class="chip ok" style="height:20px;font-size:11px;font-weight:500">+12,4% so với kỳ trước</span></div></div><div class="rounded-[14px] border p-4" style="border-color:var(--line)"><div class="text-[13px]" style="color:var(--muted)">Số deal Won</div><div class="mt-1.5 text-[24px] font-semibold num tracking-tight whitespace-nowrap">167</div><div class="mt-2"><span class="chip ok" style="height:20px;font-size:11px;font-weight:500">+9 so với kỳ trước</span></div></div><div class="rounded-[14px] border p-4" style="border-color:var(--line)"><div class="text-[13px]" style="color:var(--muted)">Com tạm tính</div><div class="mt-1.5 text-[24px] font-semibold num tracking-tight whitespace-nowrap">356.303.499 ₫</div><div class="mt-2"><span class="chip neutral" style="height:20px;font-size:11px;font-weight:500">Không so sánh được</span></div></div><div class="rounded-[14px] border p-4" style="border-color:var(--line)"><div class="text-[13px]" style="color:var(--muted)">Forecast chưa ký</div><div class="mt-1.5 text-[24px] font-semibold num tracking-tight whitespace-nowrap">1.240.000.000 ₫</div><div class="mt-2"><span class="chip bad" style="height:20px;font-size:11px;font-weight:500">−4,1% so với kỳ trước</span></div></div></div>
+   <div class="grid lg:grid-cols-12 gap-3 mt-3">
+    <div class="rounded-[14px] border p-4 lg:col-span-8" style="border-color:var(--line)">
+     <div class="flex justify-between text-[14px]"><span class="font-semibold">Doanh thu theo tháng</span><span class="text-[12px]" style="color:var(--faint)">triệu ₫</span></div>
+     <div class="relative mt-4 h-[190px]">
+      <div class="absolute inset-0 flex flex-col justify-between pb-6"><div class="border-t border-dashed" style="border-color:var(--line2)"></div><div class="border-t border-dashed" style="border-color:var(--line2)"></div><div class="border-t border-dashed" style="border-color:var(--line2)"></div><div class="border-t border-dashed" style="border-color:var(--line2)"></div></div>
+      <div class="absolute inset-0 flex items-end gap-3 px-1"><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:64px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T1</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:84px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T2</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:74px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T3</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:97px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T4</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:109px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T5</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:101px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T6</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:129px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T7</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:121px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T8</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:141px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T9</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:135px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T10</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:148px;background:#C7D2FE"></div><span class="text-[11px] num" style="color:var(--faint)">T11</span></div><div class="flex-1 flex flex-col items-center gap-1.5"><div class="w-full max-w-[34px] rounded-t-[6px]" style="height:161px;background:var(--pri)"></div><span class="text-[11px] num" style="color:var(--faint)">T12</span></div></div>
+     </div>
+    </div>
+    <div class="rounded-[14px] border p-4 lg:col-span-4" style="border-color:var(--line)">
+     <div class="text-[14px] font-semibold">Theo loại deal</div>
+     <div class="flex items-center gap-5 mt-5">
+      <div class="relative w-[132px] h-[132px] shrink-0 rounded-full" style="background:conic-gradient(#4F46E5 0 58%,#fff 58% 58.6%,#10B981 58.6% 85%,#fff 85% 85.6%,#F59E0B 85.6% 99.4%,#fff 99.4%)">
+       <div class="absolute inset-[18px] bg-white rounded-full grid place-items-center text-center"><div><div class="text-[11px]" style="color:var(--faint)">Tổng</div><div class="text-[14px] font-semibold num">8,23 tỷ</div></div></div>
+      </div>
+      <div class="flex-1 space-y-2.5 text-[13px]">
+       <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background:#4F46E5"></span><span class="flex-1">PS không kèm POD</span><b class="num font-semibold">58%</b></div>
+       <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background:#10B981"></span><span class="flex-1">POD bán mới</span><b class="num font-semibold">27%</b></div>
+       <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background:#F59E0B"></span><span class="flex-1">Gia hạn</span><b class="num font-semibold">15%</b></div>
+      </div>
+     </div>
+    </div>
+    <div class="rounded-[14px] border lg:col-span-12 overflow-hidden" style="border-color:var(--line)">
+     <div class="flex justify-between items-center px-4 pt-4 pb-3"><span class="text-[14px] font-semibold">Deal sắp chốt trong tháng</span><a href="#" class="text-[13px] font-medium" style="color:var(--pri)">Mở bảng Deals</a></div>
+     <table class="w-full text-[13.5px]"><thead><tr class="text-[12px]" style="color:var(--faint);background:#FAFBFD"><th class="text-left font-medium py-2 px-4">Khách hàng</th><th class="text-left font-medium px-4">Người phụ trách</th><th class="text-left font-medium px-4">Trạng thái</th><th class="text-right font-medium px-4">Giá trị</th><th class="text-right font-medium px-4">Dự kiến chốt</th></tr></thead><tbody><tr class="border-t" style="border-color:var(--line2)"><td class="py-3 px-4 font-medium">Công ty Ánh Dương</td><td class="px-4" style="color:var(--muted)">Minh An</td><td class="px-4"><span class="chip warn" style="height:20px;font-size:11px;font-weight:500">Đàm phán</span></td><td class="px-4 text-right num">420.000.000 ₫</td><td class="px-4 text-right num" style="color:var(--muted)">05/12</td></tr><tr class="border-t" style="border-color:var(--line2)"><td class="py-3 px-4 font-medium">Tập đoàn Hưng Phát</td><td class="px-4" style="color:var(--muted)">Bảo Ngọc</td><td class="px-4"><span class="chip info" style="height:20px;font-size:11px;font-weight:500">Đã gửi đề xuất</span></td><td class="px-4 text-right num">310.000.000 ₫</td><td class="px-4 text-right num" style="color:var(--muted)">12/12</td></tr><tr class="border-t" style="border-color:var(--line2)"><td class="py-3 px-4 font-medium">Nam Việt Logistics</td><td class="px-4" style="color:var(--muted)">Quốc Bảo</td><td class="px-4"><span class="chip warn" style="height:20px;font-size:11px;font-weight:500">Đàm phán</span></td><td class="px-4 text-right num">185.000.000 ₫</td><td class="px-4 text-right num" style="color:var(--muted)">18/12</td></tr><tr class="border-t" style="border-color:var(--line2)"><td class="py-3 px-4 font-medium">Sao Mai Retail</td><td class="px-4" style="color:var(--muted)">Minh An</td><td class="px-4"><span class="chip ok" style="height:20px;font-size:11px;font-weight:500">Chờ ký</span></td><td class="px-4 text-right num">96.000.000 ₫</td><td class="px-4 text-right num" style="color:var(--muted)">20/12</td></tr></tbody></table>
+    </div>
+   </div>
+  </div>
+ </section>
+ <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <section class="card p-4 lg:col-span-6">
+   <div class="text-[14px] font-semibold mb-2">Mở gần đây</div>
+   <div class="grid sm:grid-cols-2 gap-x-3 gap-y-1"><a href="#" class="flex items-center gap-2.5 p-2 -m-0 rounded-[10px] hover:bg-slate-50 min-w-0"><span class="w-8 h-8 shrink-0 rounded-[9px] grid place-items-center" style="background:#EEF0FF;color:#4F46E5"><i data-lucide="database"></i></span><span class="min-w-0 flex-1"><span class="block text-[13.5px] font-medium truncate">Theo dõi lead Q4</span><span class="block text-[12px]" style="color:var(--faint)">Datahub · 10 phút</span></span></a><a href="#" class="flex items-center gap-2.5 p-2 -m-0 rounded-[10px] hover:bg-slate-50 min-w-0"><span class="w-8 h-8 shrink-0 rounded-[9px] grid place-items-center" style="background:#ECFDF5;color:#059669"><i data-lucide="file-text"></i></span><span class="min-w-0 flex-1"><span class="block text-[13.5px] font-medium truncate">Work+ Advanced</span><span class="block text-[12px]" style="color:var(--faint)">Dynamic Form · 1 giờ</span></span></a><a href="#" class="flex items-center gap-2.5 p-2 -m-0 rounded-[10px] hover:bg-slate-50 min-w-0"><span class="w-8 h-8 shrink-0 rounded-[9px] grid place-items-center" style="background:#F5F3FF;color:#7C3AED"><i data-lucide="layout-grid"></i></span><span class="min-w-0 flex-1"><span class="block text-[13.5px] font-medium truncate">Pipeline của tôi</span><span class="block text-[12px]" style="color:var(--faint)">Dashboard · hôm qua</span></span></a><a href="#" class="flex items-center gap-2.5 p-2 -m-0 rounded-[10px] hover:bg-slate-50 min-w-0"><span class="w-8 h-8 shrink-0 rounded-[9px] grid place-items-center" style="background:#EEF0FF;color:#4F46E5"><i data-lucide="database"></i></span><span class="min-w-0 flex-1"><span class="block text-[13.5px] font-medium truncate">Onboarding</span><span class="block text-[12px]" style="color:var(--faint)">Datahub · hôm qua</span></span></a></div>
+  </section>
+  <section class="card p-4 lg:col-span-3 flex flex-col">
+   <div class="flex items-center justify-between mb-3"><span class="text-[14px] font-semibold">Nhắc hẹn sắp tới</span><a href="#" class="text-[13px] font-medium flex items-center gap-1" style="color:var(--pri)"><i data-lucide="plus" style="width:14px;height:14px"></i>Tạo</a></div>
+   <div class="space-y-2.5 text-[13.5px]">
+    <div class="flex gap-2.5"><span class="num font-semibold w-11 shrink-0" style="color:var(--pri)">15:30</span><span class="min-w-0">Gọi lại khách Ánh Dương về báo giá</span></div>
+    <div class="flex gap-2.5"><span class="num w-11 shrink-0" style="color:var(--muted)">T2</span><span class="min-w-0" style="color:var(--muted)">Họp review pipeline với Leader</span></div>
+    <div class="flex gap-2.5"><span class="num w-11 shrink-0" style="color:var(--muted)">T6</span><span class="min-w-0" style="color:var(--muted)">Test Work+ Basic</span></div>
+   </div>
+  </section>
+  <section class="card p-4 lg:col-span-3 flex flex-col">
+   <div class="flex items-center justify-between mb-3"><span class="text-[14px] font-semibold">Thông báo chung</span><a href="#" class="text-[13px] font-medium" style="color:var(--pri)">Xem tất cả</a></div>
+   <div class="text-[13.5px] font-medium">Lịch nghỉ Tết 2027</div>
+   <div class="text-[12.5px] mt-0.5" style="color:var(--faint)">Ban điều hành · 26/11</div>
+   <div class="text-[13px] mt-2 line-clamp-2" style="color:var(--muted)">Công ty nghỉ từ 14/02 đến hết 21/02/2027. Các team chốt kỳ tháng 1 trước 12/02.</div>
+  </section>
+ </div>
+
+</div>
+</main></div></div><script>lucide.createIcons()</script></body></html>

@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-36 Tổng quan một cột** (Dương chốt 29/11; thiết kế `module12-giao-dien.md` mục 12H-36, mockup `de_xuat/tong_quan_v2.html`): đang làm (cùng agent Sonnet của 12H-35).
 0. **12H-35 Tổng quan theo mockup đề xuất** (xong 29/11; chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-35; typecheck, lint sạch; e2e desktop `stage12d1` `stage12d2` `stage3b` `stage3c1` `stage3e` pass / 0 fail / 0 skip (3c1 đỏ một lần vì thiếu `TimelineComponent`, đã sửa), mã ở commit 12H-35; vòng sửa sau rà Opus cùng ngày: cỡ số KPI đồng đều, Tổng quan rộng hơn, đường nhiều điểm thẳng, cột ngang gọn, donut có tổng, e2e 35 pass / 0 fail; ảnh scratchpad `12h35/`): thẻ trắng bọc dashboard, KPI bỏ chip loại số, biểu đồ ECharts mọi dashboard theo mockup. Sau đó: làm lại Onboarding (Dương sẽ hướng dẫn).
 0. **12H — sửa giao diện sau dùng thử** (Dương chốt 28/11; thiết kế: `module12-giao-dien.md` mục "Sửa sau dùng thử", có bảng thông số mockup). Ba agent lần lượt, test theo "Việc nhỏ test nhanh" (spec của màn bị chạm, không chạy cả bộ):
    - [x] **12H-1 nền** (xong 28/11; chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-1; typecheck, lint, e2e desktop `stage12g2` + `stage1` 62 pass / 0 fail / 0 skip, mã ghi ở commit 12H-1; ảnh scratchpad `12h-1/after/`): thang chữ, khoảng cách, nút, bảng (grid canvas), thẻ, popover/menu, modal, ngăn kéo (Drawer nổi + nền mờ + trượt), hiệu ứng fadeUp, thanh cuộn, chip lựa chọn có màu tự gán. Sửa ở token và `components/ui`, grid theme.
