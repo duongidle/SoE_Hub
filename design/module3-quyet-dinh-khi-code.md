@@ -299,3 +299,10 @@ Theo loại biểu đồ, lượt lạnh (max): box plot 806, cohort 693, heatma
 **Ghi chú 3B (bảng gộp 120.000 dòng từ 100.000 + 50.000):** đồng bộ lần đầu ~10 s. Sửa 1, 5 hoặc 20 dòng nguồn **cùng lúc** đều ra đúng **một lượt đồng bộ ~1,3 s** (các yêu cầu gộp lại nhờ `request_seq`), không nhân theo số người sửa. 10 người sửa liên tục 6 s (180 lần sửa): 5 lượt đồng bộ, 6,4 s CPU liên tục (một bảng gộp bận ~100% một nhân khi bị sửa liên tục, mỗi lượt đọc lại 150.000 dòng). Không có lỗi, bảng gộp về `ok`. **Chưa đồng bộ theo `row_ids`:** chi phí bị chặn ở một lượt mỗi ~1,3 s mỗi bảng gộp, chưa cần; nên làm nếu có nhiều bảng gộp lớn bị sửa liên tục cùng lúc (Stage sau).
 
 **Chưa đo / ghi cho sau:** cache nằm trong bộ nhớ từng tiến trình api (chạy nhiều api thì mỗi cái tự tính lần đầu); phép ghép theo khoá vẫn là câu chậm nhất (khoá chuẩn hoá tính lại mỗi câu, ~120 ms mỗi bên), nếu cần: dùng cột Liên kết hoặc bảng gộp (Module 3 mục 6.1 điểm 5); bảng nguồn có khoá phân chia (Stage 4.1) sẽ khiến mỗi người một phạm vi, tức giống ca "nhiều bộ lọc khác nhau" ở trên: đo lại khi 4.1 xong.
+
+## Dữ liệu hệ thống test, phần B (29/11/2026): ghi nhận khi dựng dashboard
+
+Code: `apps/api/src/scripts/test-system-b/{ops,charts,activity}.ts`.
+- **Nhóm theo cột Người dùng ra mã người, không ra tên** (`packages/metrics/src/build.ts labelGroups` chỉ đổi mã lựa chọn thành tên, cột Người dùng giữ id): biểu đồ "theo người" hiện uuid. Seed tránh bằng một cột chữ "Nhân viên"/"Họ tên" đi kèm. Đề xuất sửa tận gốc: tra tên người trong `labelGroups`/`shape` (Opus quyết, chạm engine chung).
+- Biểu đồ chỉ đọc bảng cùng datahub với dashboard (`context.ts`: bảng ở datahub khác báo "Không tìm thấy bảng"); ghim ở Tổng quan chỉ nhận dashboard của chính mình (`home.prefs.set`). Nên mỗi người có datahub "Việc của tôi" kèm dashboard để có gì ghim; Manager ghim dashboard của mình.
+- Trung bình hiện đủ 10 chữ số thập phân ở thẻ KPI và đồng hồ (`4,0555555556`): seed dùng trung vị cho các thẻ này.

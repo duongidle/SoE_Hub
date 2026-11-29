@@ -45,3 +45,7 @@
 - "Nhắc tôi" nằm ở `RowPanel` (ngăn chi tiết dòng), dùng cho cả deal (`object.type = deal` khi bảng `role_set = deals`) và dòng datahub (`row`).
 - Trang Cài đặt thông báo ở `/tai-khoan/thong-bao`; tên loại thông báo hiện mã kỹ thuật (chưa có nhãn tiếng Việt từng loại: dời Stage 12).
 - Chọn người nhận thông báo chung lấy 200 thành viên đầu của `/org/members` (đủ cho 15–20 người dùng thường xuyên).
+
+## Dữ liệu hệ thống test, phần B (29/11/2026): thông báo
+
+Code: `apps/api/src/scripts/test-system-b/activity.ts`. Bản tin buổi sáng (`runMorningDigest`) và nhắc hạn (`runDueRules`) do job thật chạy cho từng ngày làm việc của 14 ngày qua với tham số `now`; `runDueRules` bỏ qua ngày đã chạy theo khoá `deal.due_rules.last_run:<manager>` nên seed lùi khoá về hôm trước từng ngày rồi đặt lại hôm nay. Số liệu bản tin lấy theo trạng thái deal hiện tại (không dựng lại được trạng thái của ngày cũ). Thông báo tiền về dựng từ sự kiện `deal.payment.confirmed` của đợt seed Deal bằng đúng `render` của loại thông báo.
