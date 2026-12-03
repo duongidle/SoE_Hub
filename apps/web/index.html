@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <title>SoE HUB · Solution of Excellence</title>
+    <!-- Personal theme (12H-47): apply the copy saved by lib/appearance.ts before React starts, so nothing flashes. Sign-in and public form pages stay Classic. -->
+    <script>
+      (function () {
+        try {
+          var p = location.pathname;
+          if (p.indexOf("/f/") === 0 || ["/dang-nhap", "/dang-ky", "/quen-mat-khau"].indexOf(p) >= 0) return;
+          var s = JSON.parse(localStorage.getItem("soe.theme") || "null");
+          if (!s || !s.t) return;
+          var d = s.t.mode === "dark" || (s.t.mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+          var v = (d ? s.dark : s.light) || {};
+          var r = document.documentElement;
+          for (var k in v) r.style.setProperty(k, v[k]);
+          if (d) r.setAttribute("data-theme", "dark");
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

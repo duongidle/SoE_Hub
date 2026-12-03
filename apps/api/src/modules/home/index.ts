@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, DEFAULT_THEME, ThemePrefSchema } from "@soe/shared";
 import type { Db } from "@soe/db";
 import { ownedBy } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
@@ -28,6 +28,7 @@ export const PREF_SCHEMAS = {
   "datahub.pins": z.array(Id).max(PINS_MAX).describe("Id các datahub người dùng ghim ở trang Datahub (của mình hoặc được chia sẻ)."),
   "form.pins": z.array(Id).max(PINS_MAX).describe("Id các form của mình người dùng ghim ở trang Dynamic Form."),
   "home.dashboard_tabs": z.array(Id).max(TABS_MAX).describe("Id các dashboard của mình được ghim làm tab ở trang Tổng quan, theo thứ tự."),
+  theme: ThemePrefSchema.describe("Giao diện cá nhân: chế độ sáng/tối, màu nhấn, nền sau app, nền trong trang. Chỉ nhận mã có sẵn, không nhận mã màu."),
 } as const;
 export type PrefKey = keyof typeof PREF_SCHEMAS;
 const PrefKey = z.enum(Object.keys(PREF_SCHEMAS) as [PrefKey, ...PrefKey[]]);
@@ -108,12 +109,12 @@ export const homeOperations = [
     input: z.object({ key: PrefKey }),
     output: z.object({ key: z.string(), value: z.unknown() }),
     http: { method: "GET", path: "/me/prefs/:key" },
-    handler: async (ctx, i) => ({ key: i.key, value: (await readPref(ctx.db, ctx.actor.userId, i.key)) ?? [] }),
+    handler: async (ctx, i) => ({ key: i.key, value: (await readPref(ctx.db, ctx.actor.userId, i.key)) ?? (i.key === "theme" ? DEFAULT_THEME : []) }),
   }),
 
   defineCommand({
     name: "home.prefs.set",
-    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form.",
+    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn.",
     permission: "system:whoami",
     aiAllowed: false,
     audit: "none",
@@ -123,7 +124,11 @@ export const homeOperations = [
     handler: async (ctx, i) => {
       const parsed = PREF_SCHEMAS[i.key].safeParse(i.value);
       if (!parsed.success) throw new AppError("validation_error", "Giá trị tuỳ chọn không hợp lệ.", { reason: "pref_invalid", key: i.key });
-      const ids = [...new Set(parsed.data)];
+      if (i.key === "theme") {
+        await writePref(ctx.db, ctx.actor.userId, i.key, parsed.data);
+        return { key: i.key, value: parsed.data };
+      }
+      const ids = [...new Set(parsed.data as string[])];
       if (i.key === "datahub.pins") {
         // Every id must be a datahub the person may open (own or shared): a refused one stops the whole write.
         for (const id of ids) {

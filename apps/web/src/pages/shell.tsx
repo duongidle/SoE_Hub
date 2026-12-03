@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { PageChromeContext } from "@/lib/page-chrome";
 import { api } from "@/lib/api";
+import { ThemeSync } from "@/lib/appearance-sync";
+import { Palette } from "lucide-react";
 import { can, useLiveUpdates, useMe } from "@/lib/session";
 import { initialsOf } from "@/lib/people";
 import { useSearchHotkey } from "@/lib/search-hotkey";
@@ -38,6 +40,7 @@ const NAV: NavItem[] = [
 export const SETTINGS_LINKS: { to: string; label: string; hint: string; permission: string | null; icon: LucideIcon }[] = [
   { to: "/tai-khoan", icon: UserRound, label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
   { to: "/tai-khoan/thong-bao", icon: Bell, label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
+  { to: "/tai-khoan/giao-dien", icon: Palette, label: "Giao diện", hint: "Chế độ sáng tối, màu nhấn, nền", permission: null },
   { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
   { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null },
   { to: "/to-chuc", icon: Network, label: "Org chart", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
@@ -269,6 +272,7 @@ export function Shell() {
   const initials = initialsOf(me.user.full_name);
   return (
     <div className="h-dvh md:p-3">
+      <ThemeSync />
       <a href="#noi-dung" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[80] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow-md">
         Bỏ qua, tới nội dung
       </a>

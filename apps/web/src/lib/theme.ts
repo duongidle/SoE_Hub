@@ -16,6 +16,11 @@ function ctx(): CanvasRenderingContext2D {
 
 const cache = new Map<string, string>();
 
+/** Forget the resolved colors (the theme changed). */
+export function clearTokenCache() {
+  cache.clear();
+}
+
 /** `token("--primary")` -> `rgb(r, g, b)`. */
 export function token(name: string): string {
   const hit = cache.get(name);

@@ -210,3 +210,21 @@ describe("form pins", () => {
     expect((await a1("form.form.list")).items.find((f: { id: string }) => f.id === formId).is_quiz).toBe(false);
   });
 });
+
+describe("theme preference (12H-47)", () => {
+  const mine = { mode: "system", accent: "teal", backdrop: "img-bien", page: "cream" };
+  it("unset gives Classic; set is per person; reset back to Classic", async () => {
+    const classic = { mode: "light", accent: "classic", backdrop: "classic", page: "classic" };
+    expect((await a1("home.prefs.get", { key: "theme" })).value).toEqual(classic);
+    expect((await a1("home.prefs.set", { key: "theme", value: mine })).value).toEqual(mine);
+    expect((await a1("home.prefs.get", { key: "theme" })).value).toEqual(mine);
+    expect((await a2("home.prefs.get", { key: "theme" })).value).toEqual(classic);
+    expect((await a1("home.prefs.set", { key: "theme", value: classic })).value).toEqual(classic);
+  });
+  it("a code outside the list, a free color, a missing or extra field is refused", async () => {
+    for (const bad of [{ ...mine, accent: "neon" }, { ...mine, accent: "#ff0000" }, { ...mine, backdrop: "img-khong-co" }, { ...mine, page: "x" }, { ...mine, mode: "auto" }, { mode: "dark" }, { ...mine, extra: 1 }, [], "dark"]) {
+      expect((await fails(a1("home.prefs.set", { key: "theme", value: bad }))).code).toBe("validation_error");
+    }
+    expect((await a1("home.prefs.get", { key: "theme" })).value).toEqual({ mode: "light", accent: "classic", backdrop: "classic", page: "classic" });
+  });
+});

@@ -1,0 +1,28 @@
+meta {
+  name: home.prefs.set (theme)
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v1/me/prefs/theme
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "value": { "mode": "system", "accent": "teal", "backdrop": "img-bien", "page": "cream" }
+  }
+}
+
+docs {
+  Giao diện cá nhân: chỉ nhận mã có sẵn (`mode` light|dark|system; `accent`, `backdrop`, `page` theo danh sách ở `packages/shared/src/appearance.ts`), không nhận mã màu. Chưa đặt thì `home.prefs.get` với `theme` trả Classic.
+  Quyền: `system:whoami`. Không mở cho AI.
+}

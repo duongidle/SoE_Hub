@@ -1,4 +1,5 @@
 import { token, FONT_STACK } from "@/lib/theme";
+import { onThemeApplied } from "@/lib/appearance";
 import { formatPercent } from "@soe/shared";
 import { toShares, type Cartesian, type Slices } from "./chart-data";
 import { formatCompact, formatValue } from "./format";
@@ -9,13 +10,25 @@ import type { ChartDef, FormatName, PickInfo } from "./types";
 /** Categorical palette: distinguishable by lightness as well as hue (not a red/green pair), readable on the card background. */
 export const PALETTE = ["#4f46e5", "#10b981", "#f59e0b", "#0ea5e9", "#8b5cf6", "#f43f5e", "#14b8a6", "#94a3b8"];
 
+/** ECharts cannot read CSS variables: a token as "#rrggbb". */
+function tokenHex(name: string): string {
+  const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(token(name));
+  return m ? `#${[m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, "0")).join("")}` : "#4f46e5";
+}
+/** The first color follows the person's accent (12H-47); it is read again whenever the theme changes. */
+function syncPalette() {
+  if (typeof document !== "undefined") PALETTE[0] = tokenHex("--primary");
+}
+syncPalette();
+onThemeApplied(syncPalette);
+
 /**
- * Fill of a bar: the first series is an indigo gradient (top #6366F1 to foot #A5B4FC; the latest period of a time series is the deeper
- * #4F46E5 to #6366F1), the others a gradient of their own palette colour. Horizontal bars run from the foot at the left to the tip at the right.
+ * Fill of a bar: the first series is a gradient of the accent (top `--calc` to foot `--bar-foot`; the latest period of a time series is the deeper
+ * `--primary` to `--calc`), the others a gradient of their own palette colour. Horizontal bars run from the foot at the left to the tip at the right.
  */
 export function barFill(i: number, color: string, horizontal: boolean, strong = false) {
-  const top = strong ? "#4F46E5" : i === 0 ? "#6366F1" : color;
-  const foot = strong ? "#6366F1" : i === 0 ? "#A5B4FC" : `${color}80`;
+  const top = strong ? tokenHex("--primary") : i === 0 ? tokenHex("--calc") : color;
+  const foot = strong ? tokenHex("--calc") : i === 0 ? tokenHex("--bar-foot") : `${color}80`;
   return horizontal
     ? { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: foot }, { offset: 1, color: top }] }
     : { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: top }, { offset: 1, color: foot }] };

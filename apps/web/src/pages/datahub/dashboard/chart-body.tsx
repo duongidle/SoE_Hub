@@ -311,7 +311,7 @@ function A11yTable({ caption, head, rows }: { caption: string; head: string[]; r
 
 /** The kind of number a KPI shows, as a tinted icon in the corner (money, count, rate, days). It only names the number's format; nothing is computed. */
 const KPI_ICON: Record<FormatName, { Icon: LucideIcon; tone: string }> = {
-  money: { Icon: Wallet, tone: "bg-indigo-50 text-indigo-600" },
+  money: { Icon: Wallet, tone: "bg-primary-soft text-primary" },
   number: { Icon: Hash, tone: "bg-sky-50 text-sky-600" },
   compact: { Icon: Hash, tone: "bg-sky-50 text-sky-600" },
   percent: { Icon: Percent, tone: "bg-violet-50 text-violet-600" },
