@@ -147,7 +147,7 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
   const cls = (...x: Parameters<typeof cn>) => cn(rail ? [railBase, railActive] : [linkBase, linkActive], ...x);
   return (
     <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col", rail ? "px-1 pb-2" : "px-2 pb-3")}>
-      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-2" : "gap-1.5")}>
+      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-3" : "gap-1.5")}>
         {items.map((n) => (
           <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
             {entry(n.icon, n.label)}
