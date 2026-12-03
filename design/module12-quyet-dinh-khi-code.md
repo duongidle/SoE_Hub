@@ -587,5 +587,6 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 - `pages/shell.tsx`: `SideNav` có prop `variant` ("rail" cho desktop, "list" cho ngăn kéo điện thoại, giữ nguyên kiểu cũ) thay prop `collapsed`. Bỏ state `collapsed`, `toggleCollapsed`, `SIDEBAR_KEY`, `readCollapsed`, nút Thu gọn/Mở rộng; `aside` rộng cố định 84px, đầu cột chỉ có `Brand compact`.
 - Mục rail: Link/nút `group` dọc, vùng tròn 44px (`size-11`) nền `primary-soft` khi rê chuột (`group-hover`) hoặc đang mở (`group-[.active]`), icon 22px, nhãn 12px/500 (đang mở 600, màu primary), `text-balance` để ngắt hai dòng đẹp; không để padding ngang cho nhãn vì "Onboarding" (khoảng 63px) vừa 76px nhưng bị cắt chữ nếu có `px-1`.
-- Ở màn cao 900px, tám mục chưa đủ chỗ cho cả đáy cột nếu có nhiều dòng; danh sách cuộn (không thanh cuộn) như thiết kế. Hiện nhãn một dòng nên "AI Hub" vẫn lọt ở 1440x900.
+- Danh sách vẫn cuộn (không thanh cuộn) khi màn rất thấp.
+- **Thu lại sau khi Dương xem thật (04/12):** cột 72px, vùng tròn 36px, icon 20px, nhãn 11px, icon cách nhãn 2px (`gap-0.5`), khoảng giữa mục 2px, không padding dọc mục (mục cao khoảng 51px một dòng), logo `BrandMark` 32px, đầu cột cao 48px, padding đáy 8px. Cột nav không padding ngang: với `px-0.5` "Quản lý Deal" bị ngắt "Quản / lý Deal" (balance chọn sai chỗ), với `px-0` vừa một dòng. Ở 1024x700 thấy đủ mọi mục không cần cuộn.
 - Sửa dòng "Sidebar 220px, thu gọn 64px" cũ ở `module12-giao-dien.md` mục chuẩn chung.

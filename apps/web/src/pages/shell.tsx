@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { Brand, BRAND_NAME } from "@/components/brand";
+import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
 import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { PageChromeContext } from "@/lib/page-chrome";
@@ -118,8 +118,8 @@ function crumbs(path: string): Crumb[] {
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[#4B5068] transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
 // Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
-const railBase = "group flex w-full flex-col items-center gap-1 rounded-[9px] py-1 text-[12px] font-medium leading-[1.2] text-[#4B5068] transition-colors duration-[130ms]";
-const railDisc = "flex size-11 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
+const railBase = "group flex w-full flex-col items-center gap-0.5 rounded-[9px] text-[11px] font-medium leading-[1.2] text-[#4B5068] transition-colors duration-[130ms]";
+const railDisc = "flex size-9 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
 const railActive = "[&.active]:font-semibold [&.active]:text-primary";
 
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
@@ -129,7 +129,7 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
     rail ? (
       <>
         <span className={railDisc}>
-          <Icon size={22} aria-hidden className="shrink-0" />
+          <Icon size={20} aria-hidden className="shrink-0" />
         </span>
         <span className="max-w-full text-balance break-words text-center">{text}</span>
       </>
@@ -141,15 +141,15 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
     );
   const cls = (...x: Parameters<typeof cn>) => cn(rail ? [railBase, railActive] : [linkBase, linkActive], ...x);
   return (
-    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col pb-3", rail ? "px-1" : "px-2")}>
-      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-2" : "gap-1.5")}>
+    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col", rail ? "px-0 pb-2" : "px-2 pb-3")}>
+      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-0.5" : "gap-1.5")}>
         {items.map((n) => (
           <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
             {entry(n.icon, n.label)}
           </Link>
         ))}
       </div>
-      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "gap-2" : "gap-1.5")}>
+      <div className={cn("mt-1 flex flex-col border-t border-border-soft pt-2", rail ? "gap-0.5" : "gap-1.5")}>
         <Link to="/cai-dat" onClick={onNavigate} className={cls(settingsActive && "active")}>
           {entry(Settings, "Cài đặt")}
         </Link>
@@ -261,10 +261,10 @@ export function Shell() {
         Bỏ qua, tới nội dung
       </a>
       <div className="flex h-full overflow-hidden bg-card md:rounded-frame md:shadow-frame">
-        <aside className="hidden w-[84px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
-          <div className="flex h-14 shrink-0 items-center justify-center">
+        <aside className="hidden w-[72px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
+          <div className="flex h-12 shrink-0 items-center justify-center">
             <Link to="/" aria-label="SoE HUB, về Tổng quan">
-              <Brand compact />
+              <BrandMark className="size-8 text-xs" />
             </Link>
           </div>
           <SideNav items={items} variant="rail" label="Menu chính" onLogout={logout} settingsActive={isSettingsPath(shown)} forceActive={reviewActive} />
