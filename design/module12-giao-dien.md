@@ -52,6 +52,15 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-52 Bộ lọc dashboard không chiếm một hàng riêng (Dương 04/12/2026)
+
+Bộ lọc dashboard (`apps/web/src/pages/datahub/dashboard/filter-bar.tsx`: chọn thời gian, "Chọn cột…", thêm/bỏ ô lọc, lưu mặc định, "Về mặc định") đang là một hàng riêng dưới dải tab ở Tổng quan và ở dashboard trong datahub. Gọn lại:
+
+- **Đưa lên cùng hàng với dải tab dashboard**, bên phải (trước "Mở dashboard", "…", "Ghim dashboard" ở Tổng quan; trước các nút của dashboard trong datahub). Không còn hàng riêng.
+- **Kiểu gọn:** nút cao 28px, chữ 12px như thanh công cụ bảng: chip thời gian "Mọi thời gian ▾"; nút "Lọc" (icon phễu) kèm số ô lọc đang bật, bấm mở bảng nổi chứa các ô lọc theo cột (thêm, sửa, bỏ) và "Lưu làm mặc định" của chủ; "Về mặc định" chỉ là icon ↺ có tooltip, **chỉ hiện khi** người xem đã đổi so với mặc định.
+- Dải tab hẹp: tab cuộn ngang như hiện tại, cụm lọc giữ cố định bên phải. Điện thoại: cụm lọc xuống dòng dưới tab, vẫn kiểu gọn.
+- Chức năng, dữ liệu lưu (bản riêng của người xem, mặc định của chủ) giữ nguyên.
+
 ### 12H-51 Thanh cuộn không chạy lên thanh trên (Dương 04/12/2026)
 
 Thanh cuộn của trang đang nằm cả trên thanh trên cùng (top bar), vì top bar là `sticky` bên trong khối cuộn `shell-main` (`apps/web/src/pages/shell.tsx`). Sửa: top bar nằm **ngoài** khối cuộn (anh em, không co giãn), chỉ vùng nội dung dưới nó cuộn; thanh cuộn bắt đầu dưới top bar. Giữ `data-scroll-restoration-id="shell-main"` trên khối cuộn, giữ các trường hợp trang rộng/Cài đặt/trình soạn form tự cuộn bên trong. Bỏ `sticky` và nền mờ không còn cần.
