@@ -67,6 +67,7 @@ Dương gửi ảnh mẫu: thanh menu hẹp, mỗi mục là icon ở trên, nh�
 - **Sửa lần 3 (Dương 04/12):** nhỏ hơn một chút: rộng **72px** (padding ngang 6px), icon **18px** trong vùng tròn **32px**, icon cách nhãn 4px, khoảng giữa các mục **8px**, nhãn giữ 11px (thang chữ tối thiểu 11px).
 - **Sửa lần 4 (Dương 04/12):** Cài đặt và Đăng xuất ở đáy cột chỉ có icon, không nhãn; giữ `aria-label` và thêm `title` (tooltip) cho hai nút. Vùng tròn 32px như các mục khác, khoảng giữa hai nút 4px.
 - **Sửa lần 5 (Dương 04/12):** nhãn sát icon hơn: bỏ khoảng icon–nhãn (0px). Vùng tròn 32px quanh icon 18px đã chừa 7px mỗi phía, nên khoảng nhìn thấy từ nét icon tới chữ còn khoảng 7px, nhỏ hơn rõ khoảng giữa hai mục (khoảng 15px).
+- **Sửa lần 6 (Dương 04/12):** khoảng giữa các mục **12px** (thay 8px). Hai nút đáy giữ 4px.
 - Chỉ đổi giao diện `apps/web/src/pages/shell.tsx` (`SideNav`, `aside`), không đổi quyền, danh sách mục, route.
 
 ### 12H-39 Trạng thái lưu lên thanh trên cùng (Dương 29/11/2026)
