@@ -62,6 +62,7 @@ Dương gửi ảnh mẫu: thanh menu hẹp, mỗi mục là icon ở trên, nh�
 - **Đáy cột:** Cài đặt và Đăng xuất cùng kiểu mục (icon + nhãn), có vạch ngăn mảnh phía trên như hiện tại.
 - Giữ `aria-label="Menu chính"`, `title` không cần nữa vì nhãn luôn hiện. Danh sách cuộn được khi màn thấp, không hiện thanh cuộn.
 - **Điện thoại (dưới lg):** ngăn kéo giữ dạng danh sách ngang như cũ.
+- **Sửa sau xem thật (Dương 04/12):** cột to và thưa quá. Thu lại: rộng **72px**, icon **20px** trong vùng tròn **36px**, nhãn **11px**, icon cách nhãn 2px, mỗi mục cao khoảng **52px**, khoảng giữa các mục **2px**, padding dọc của cột 8px. Nhãn ngắt dòng cân (`text-wrap: balance`) để ra "Quản lý / Deal" chứ không ra "Quản / lý Deal". Logo đầu cột 32px.
 - Chỉ đổi giao diện `apps/web/src/pages/shell.tsx` (`SideNav`, `aside`), không đổi quyền, danh sách mục, route.
 
 ### 12H-39 Trạng thái lưu lên thanh trên cùng (Dương 29/11/2026)
