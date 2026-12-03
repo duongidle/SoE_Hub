@@ -1,60 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, PageTitle } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUrlState } from "@/lib/use-url-state";
-import { PeopleField } from "@/components/ui/people-field";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, apiList } from "@/lib/api";
-import { disambiguate } from "@/lib/people";
+import { api } from "@/lib/api";
 import { useMe } from "@/lib/session";
-import { ChipFilter, PLAN_STATUS, Pill, addDays, usePlans, type PlanFull } from "./common";
-
-interface Member { id: string; full_name: string; roles: string[]; leader_id: string | null }
-
-const nextMonday = () => {
-  const d = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
-  const wd = new Date(`${d}T00:00:00Z`).getUTCDay(); // 0 = Sunday
-  return addDays(d, wd === 1 ? 0 : (8 - wd) % 7);
-};
-const isMonday = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
-
-function AssignDialog({ plan, onClose }: { plan: PlanFull; onClose: () => void }) {
-  const me = useMe().data;
-  const nav = useNavigate();
-  const qc = useQueryClient();
-  const members = useQuery({ queryKey: ["onb", "members"], queryFn: () => apiList<Member>("/org/members?limit=200") });
-  const people = (members.data?.data ?? []).filter((m) => m.id !== me?.user.id && m.roles.includes("user"));
-  const [staff, setStaff] = useState("");
-  const [start, setStart] = useState(nextMonday());
-  const [followers, setFollowers] = useState<string[]>([]);
-  const staffNames = disambiguate(people);
-  const [err, setErr] = useState<string | null>(null);
-  const m = useMutation({
-    mutationFn: () => api<PlanFull>("POST", `/onboarding/plans/${plan.id}/assign`, { staff_id: staff, start_date: start, ...(followers.length ? { followers } : {}) }),
-    onSuccess: async (p) => { await qc.invalidateQueries({ queryKey: ["onb"] }); notify.ok("Đã gắn lộ trình."); onClose(); await nav({ to: "/onboarding/nhan-su/$planId", params: { planId: p.id } }); },
-  });
-  const go = () => {
-    if (!staff) { setErr("Chọn nhân sự."); return; }
-    if (!isMonday(start)) { setErr("Ngày bắt đầu phải là thứ Hai."); return; }
-    setErr(null); m.mutate();
-  };
-  return (
-    <Modal title={`Gắn lộ trình: ${plan.name}`} open onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <Field label="Nhân sự" required><Select value={staff} onChange={(e) => setStaff(e.target.value)} data-testid="assign-staff"><option value="">Chọn người trong team</option>{people.map((p) => <option key={p.id} value={p.id}>{staffNames.get(p.id)}</option>)}</Select></Field>
-        <Field label="Ngày bắt đầu (thứ Hai)" required><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} data-testid="assign-start" /></Field>
-        <Field label="Người theo dõi (tuỳ chọn)"><PeopleField label="Người theo dõi" value={followers} onChange={setFollowers} teams={false} excludeIds={me ? [me.user.id, staff].filter(Boolean) : staff ? [staff] : []} accept={(p) => !p.roles || p.roles.some((r) => r === "leader" || r === "manager")} testid="assign-followers" /></Field>
-        {err && <p className="text-sm text-bad" role="alert">{err}</p>}
-        <ErrorText error={m.error} />
-        <div className="flex justify-between gap-2"><Button variant="secondary" onClick={onClose}>Huỷ</Button><Button loading={m.isPending} onClick={go} data-testid="assign-ok">Gắn</Button></div>
-      </div>
-    </Modal>
-  );
-}
+import { AssignDialog } from "./assign";
+import { ChipFilter, PLAN_STATUS, Pill, usePlans, type PlanFull } from "./common";
 
 function CreateDialog({ onClose, template }: { onClose: () => void; template: boolean }) {
   const [name, setName] = useState("");
