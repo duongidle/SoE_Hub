@@ -87,6 +87,8 @@ describe("knowledge and the post engine", () => {
     expect(((await userA1("knowledge.article.mine", {})).items as { id: string; state: string }[]).find((x) => x.id === id)!.state).toBe("returned");
     await userA1("knowledge.article.submit", { id });
     await mgrA("review.decide", { post_id: id, decision: "approve" });
+    const mineNow = ((await userA1("knowledge.article.mine", {})).items as { id: string }[]).find((x) => x.id === id);
+    expect(mineNow).toMatchObject({ state: "published", view_count: expect.any(Number), download_count: 0, facets: expect.any(Object) });
     expect(await userA2("knowledge.article.get", { id })).toMatchObject({ state: "published", version: 1 });
   });
 

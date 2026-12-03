@@ -689,3 +689,11 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - `shell.tsx`: `<header>` ra ngoài khối `data-scroll-restoration-id="shell-main"`, đứng trước nó trong cột `flex-col` (`shrink-0`); khối cuộn chỉ chứa `<main>`. Bỏ `sticky top-0`, `bg-card/85`, `backdrop-blur-md` (nền `bg-card` đặc). Các nhánh class wide/settingsPage/formEdit giữ nguyên.
 - Bảng thao tác điện thoại (`fixed top-14`) không đổi vị trí. Các `sticky top-0` trong trang (`review/queue`, `onboarding/editor` thanh công cụ) nay dính ở mép trên vùng cuộn, tức ngay dưới top bar; trước đây bị top bar z-20 che. `scroll-mt-24` ở `form/renderer.tsx` chỉ dùng ở trang điền công khai, không liên quan.
 - Đo `getBoundingClientRect` (1440x900 và 375): đáy header = đỉnh khối cuộn (60 / 48), header không nằm trong khối cuộn. Ảnh scratchpad `12h51/`.
+
+## 12H-53 Skill của tôi và Bài viết của tôi theo mockup (04/12)
+
+- `pages/knowledge/mine.tsx` (`MineList`, dùng chung bài và skill): ba thẻ số (Đang xuất bản + chip "Đang hoạt động"; Tổng lượt xem, skill cộng cả lượt tải; Được xem/dùng nhiều nhất), nút phân đoạn trạng thái có số + ô tìm lọc ở web (tên, mô tả), mỗi mục là một thẻ (icon, tên, chip trạng thái, chip nhóm skill hoặc danh mục bài, mô tả một dòng, "Cập nhật · n lượt xem · vX", Xem/Sửa/Lưu trữ). Tiêu đề trang đổi thành "Bài viết của tôi" (breadcrumb theo thiết kế). Nút "Khôi phục" đổi thành "Bỏ lưu trữ".
+- Server: `listMine` (`publish/engine.ts`) thêm `download_count` và `facets` (= `live_facets`) vào mỗi mục; chỉ đọc cột có sẵn. Thêm assert vào `knowledge.test.ts`. `docs/api/openapi.json` không đổi vì đầu ra danh sách không khai báo hình dạng (bản sinh lại chỉ khác phần `theme` của 12H-47, chưa commit ở đây).
+- Mặc định tab "Tất cả" (đứng cuối dải như mockup) để mục vừa gửi duyệt hiện ngay (e2e stage8 dựa vào đó); nhóm 0 mục ẩn. Phiên bản: skill lấy `facets.version` (semver), bài là `v{live_version}`; mục chưa xuất bản không có chip nhóm/phiên bản.
+- Lệch mockup: không có ô tải lên skill dạng form (theo thiết kế); ô tìm lọc tại chỗ trên tối đa 100 mục đã tải; chip nhóm dùng màu xanh dương cố định; thẻ số không bấm được.
+- Ảnh: scratchpad `12h53/{skill-light,skill-dark,skill-375,article-light}.png`. Ảnh tối chụp bằng cách ghi `theme` mode dark qua `PUT /me/prefs/theme` rồi trả lại Classic sáng (đã khôi phục giá trị gốc của khue.vo). Không bấm Lưu trữ.

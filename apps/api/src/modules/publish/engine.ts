@@ -443,7 +443,7 @@ export async function reviewDetail(ctx: Ctx, postId: string, version?: number): 
 export async function listMine(ctx: Ctx, k: PostKind, o: { state?: string; limit: number; offset: number }): Promise<{ items: Raw[]; next: number | null }> {
   const me = (await viewerOf(ctx)).userId;
   const state = o.state === "archived" ? sql`AND p.archived_at IS NOT NULL` : o.state ? sql`AND p.archived_at IS NULL AND p.status = ${o.state}` : sql`AND p.archived_at IS NULL`;
-  const r = await ctx.db.execute(sql`SELECT p.id, p.status, p.archived_at, p.published_version, p.view_count, p.updated_at, p.version, p.first_published_at, v.version AS ver, v.status AS vstatus, v.title, v.summary, v.return_reason, v.check_result
+  const r = await ctx.db.execute(sql`SELECT p.id, p.status, p.archived_at, p.published_version, p.view_count, p.download_count, p.live_facets, p.updated_at, p.version, p.first_published_at, v.version AS ver, v.status AS vstatus, v.title, v.summary, v.return_reason, v.check_result
     FROM posts p JOIN post_versions v ON v.post_id = p.id AND v.version = p.last_version
     WHERE /*scope:system*/ p.author_id = ${me}::uuid AND p.kind = ${k.kind} AND p.deleted_at IS NULL ${state}
     ORDER BY p.updated_at DESC, p.id LIMIT ${o.limit + 1} OFFSET ${o.offset}`);
@@ -452,7 +452,7 @@ export async function listMine(ctx: Ctx, k: PostKind, o: { state?: string; limit
     items: rows.slice(0, o.limit).map((x) => ({
       id: x.id, state: x.archived_at ? "archived" : x.status, title: x.title, summary: x.summary, has_live: x.published_version !== null, live_version: x.published_version ?? null,
       working: ["draft", "pending", "returned"].includes(x.vstatus) ? { version: x.ver, status: x.vstatus, return_reason: x.return_reason ?? null, warning_count: (x.check_result?.warnings ?? []).length } : null,
-      view_count: x.view_count, updated_at: iso(x.updated_at), post_version: x.version,
+      view_count: x.view_count, download_count: x.download_count, facets: x.live_facets ?? {}, updated_at: iso(x.updated_at), post_version: x.version,
     })),
     next: rows.length > o.limit ? o.offset + o.limit : null,
   };
