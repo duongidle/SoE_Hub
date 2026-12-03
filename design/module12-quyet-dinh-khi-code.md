@@ -683,3 +683,9 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Bỏ xem trước tại chỗ, chip "Thoát xem trước" (`view-edit`); khung soạn và bảng thuộc tính luôn hiện.
 - Lệch thiết kế: tên form nằm ở tiêu đề Modal chung (trái), không ở "đầu hộp" riêng; nút trượt nằm dưới tiêu đề, căn giữa, vì `Modal` chung chỉ có tiêu đề và nút đóng.
 - E2e `stage7`: mở hộp bằng `preview-toggle`, đóng bằng Esc (đổi selector theo thiết kế, điều kiện kiểm giữ nguyên). Chạy `stage7` + `stage12e1` desktop: 10 passed. Ảnh `scratchpad/12h50/` (1-bar, 2-desktop, 3-phone, 4-dark); chế độ Tối chụp qua Cài đặt → Giao diện rồi đặt lại Sáng/Classic.
+
+## 12H-51 Thanh cuộn dưới top bar (04/12/2026)
+
+- `shell.tsx`: `<header>` ra ngoài khối `data-scroll-restoration-id="shell-main"`, đứng trước nó trong cột `flex-col` (`shrink-0`); khối cuộn chỉ chứa `<main>`. Bỏ `sticky top-0`, `bg-card/85`, `backdrop-blur-md` (nền `bg-card` đặc). Các nhánh class wide/settingsPage/formEdit giữ nguyên.
+- Bảng thao tác điện thoại (`fixed top-14`) không đổi vị trí. Các `sticky top-0` trong trang (`review/queue`, `onboarding/editor` thanh công cụ) nay dính ở mép trên vùng cuộn, tức ngay dưới top bar; trước đây bị top bar z-20 che. `scroll-mt-24` ở `form/renderer.tsx` chỉ dùng ở trang điền công khai, không liên quan.
+- Đo `getBoundingClientRect` (1440x900 và 375): đáy header = đỉnh khối cuộn (60 / 48), header không nằm trong khối cuộn. Ảnh scratchpad `12h51/`.

@@ -302,56 +302,56 @@ export function Shell() {
           </Dialog.Portal>
 
           <div className="flex min-w-0 flex-1 flex-col bg-workspace">
-            <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
-              <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border-soft bg-card/85 px-4 backdrop-blur-md lg:px-6">
-                <Dialog.Trigger asChild>
-                  <Button variant="ghost" className="shrink-0 !px-2 lg:hidden" aria-label="Mở menu" aria-expanded={open}>
-                    <Menu size={20} aria-hidden />
+            <header className="z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border-soft bg-card px-4 lg:px-6">
+              <Dialog.Trigger asChild>
+                <Button variant="ghost" className="shrink-0 !px-2 lg:hidden" aria-label="Mở menu" aria-expanded={open}>
+                  <Menu size={20} aria-hidden />
+                </Button>
+              </Dialog.Trigger>
+              <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[15px]">
+                {trail.map((t, i) => {
+                  const last = i === trail.length - 1;
+                  return (
+                    <span key={t.label} className={cn("flex items-center gap-1.5", last ? "min-w-0" : "max-w-40 shrink-0")}>
+                      {i > 0 && <ChevronRight size={14} aria-hidden className="shrink-0 text-faint" />}
+                      {!last && t.to ? (
+                        <Link to={t.to} className="truncate rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.label}</Link>
+                      ) : (
+                        <span className={cn("truncate", last ? "font-medium text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </nav>
+              <SaveStatus className="ml-1" />
+              <div className="ml-auto flex items-center gap-1">
+                {actionCount > 0 && (
+                  <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>
+                    <Ellipsis size={20} aria-hidden />
                   </Button>
-                </Dialog.Trigger>
-                <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[15px]">
-                  {trail.map((t, i) => {
-                    const last = i === trail.length - 1;
-                    return (
-                      <span key={t.label} className={cn("flex items-center gap-1.5", last ? "min-w-0" : "max-w-40 shrink-0")}>
-                        {i > 0 && <ChevronRight size={14} aria-hidden className="shrink-0 text-faint" />}
-                        {!last && t.to ? (
-                          <Link to={t.to} className="truncate rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.label}</Link>
-                        ) : (
-                          <span className={cn("truncate", last ? "font-medium text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
-                        )}
-                      </span>
-                    );
-                  })}
-                </nav>
-                <SaveStatus className="ml-1" />
-                <div className="ml-auto flex items-center gap-1">
-                  {actionCount > 0 && (
-                    <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>
-                      <Ellipsis size={20} aria-hidden />
-                    </Button>
+                )}
+                {/* Wide: a row before the bell. Narrow: a panel under the bar, opened by the "..." button (a click on a button inside closes it). */}
+                <div
+                  id="topbar-actions"
+                  ref={setActionsEl}
+                  className={cn(
+                    "items-center gap-2 sm:flex sm:shrink-0 sm:[&_a]:whitespace-nowrap sm:[&_button]:whitespace-nowrap",
+                    actionsOpen ? "fixed inset-x-2 top-14 z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
                   )}
-                  {/* Wide: a row before the bell. Narrow: a panel under the bar, opened by the "..." button (a click on a button inside closes it). */}
-                  <div
-                    id="topbar-actions"
-                    ref={setActionsEl}
-                    className={cn(
-                      "items-center gap-2 sm:flex sm:shrink-0 sm:[&_a]:whitespace-nowrap sm:[&_button]:whitespace-nowrap",
-                      actionsOpen ? "fixed inset-x-2 top-14 z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
-                    )}
-                  />
-                  {actionCount > 0 && <span aria-hidden className="mx-2 hidden h-5 w-px shrink-0 bg-border sm:block" />}
-                  <HelpButton />
-                  <BellButton me={me} />
-                  <Link to="/tai-khoan" className="inline-flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-primary-soft" aria-label="Tài khoản của tôi">
-                    <span aria-hidden className="inline-flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-medium text-primary">{initials || <UserRound size={14} />}</span>
-                    <span className="hidden max-w-32 truncate font-medium sm:inline">{me.user.full_name}</span>
-                  </Link>
-                  <Button variant="ghost" onClick={logout} aria-label="Đăng xuất" className="!px-2 lg:hidden">
-                    <LogOut size={18} aria-hidden />
-                  </Button>
-                </div>
-              </header>
+                />
+                {actionCount > 0 && <span aria-hidden className="mx-2 hidden h-5 w-px shrink-0 bg-border sm:block" />}
+                <HelpButton />
+                <BellButton me={me} />
+                <Link to="/tai-khoan" className="inline-flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-primary-soft" aria-label="Tài khoản của tôi">
+                  <span aria-hidden className="inline-flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-medium text-primary">{initials || <UserRound size={14} />}</span>
+                  <span className="hidden max-w-32 truncate font-medium sm:inline">{me.user.full_name}</span>
+                </Link>
+                <Button variant="ghost" onClick={logout} aria-label="Đăng xuất" className="!px-2 lg:hidden">
+                  <LogOut size={18} aria-hidden />
+                </Button>
+              </div>
+            </header>
+            <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
               <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/" ? "mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-6" : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-8"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
           </div>
