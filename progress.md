@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-57 Lời chào đa dạng** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint 3 file sạch; `pnpm exec vitest run apps/web/test/greeting.test.ts` 5 passed; `pnpm test:e2e stage12d1.spec.ts --project=desktop` 4 passed (spec chỉ kiểm tên, không đổi). Ảnh `12h57/`. Mã: commit "12H-57". Chi tiết mục 12H-57.
 0. **12H-55 Lời chào Tổng quan lên top bar** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `shell.tsx home.tsx lib/greeting.ts` sạch; `pnpm test:e2e stage12d1.spec.ts --project=desktop` 4 passed (2 lần chạy liền trước đỏ ở `afterEach` check lỗi console, 1 test khác nhau mỗi lần, log worker báo DB e2e chưa tồn tại; chạy lại sạch 4 passed, nghi nhiễu hạ tầng chạy dồn). Ảnh scratchpad `12h55/`. Mã: commit "12H-55". Chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-55.
 0. **12H-56 "Đọc tất cả" và "Chưa đọc" gọn lại ở hộp Thông báo** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `notify/inbox.tsx` sạch; không spec e2e nào dùng chữ/role của hai nút (stage6 chỉ bấm chuông) nên không chạy e2e. Ảnh scratchpad `12h56/` (1440 sáng/tối, 375). Mã: commit "12H-56" trong git log. Chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-56.
 0. **12H-54 Nút Mở/Ghim dashboard chỉ còn icon** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `home-tabs.tsx` sạch; `pnpm test:e2e stage12d1.spec.ts --project=desktop` 4 passed (commit ghi ở git log "12H-54"). Ảnh scratchpad `12h54/`. Chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-54.

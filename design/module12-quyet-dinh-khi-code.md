@@ -726,3 +726,17 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Ở `/`, `shell.tsx` thay breadcrumb bằng `<p data-testid="home-greeting">`: "Chào buổi …, <tên>" (font-medium, foreground, 15px) + " · Thứ … dd/mm/yyyy" (muted, nhỏ hơn, ẩn dưới 640px). Lời chào cố định, tên truncate nên không đẩy chuông/tài khoản. Không còn chữ "Tổng quan" trên top bar.
 - `greetingFor`, `dateLine` dời từ `pages/home.tsx` sang `lib/greeting.ts` (không còn nơi gọi nào khác). Thân trang bỏ dòng `<p>`, giữ h1 sr-only.
 - Ảnh: scratchpad `12h55/`. Ảnh chụp ở 1280 (viewport của spec) và 375; tên thử dài nên ở 375 phần tên bị cắt hết.
+
+## 12H-57 Lời chào đa dạng (04/12)
+
+- `lib/greeting.ts`: `greetingFor(now, userId)` trả `{text, mark}` (mark "" | "?" | "!"); hiện "<text>, <tên đầy đủ><mark>". Hàm thuần, test ở `apps/web/test/greeting.test.ts`.
+- Khung giờ Asia/Ho_Chi_Minh: khuya 0–5h, sáng 5–11h, trưa 11–13h, chiều 13–18h, tối 18–24h.
+- Kho = câu khung giờ + câu của thứ (nếu có) + câu chung; khuya chỉ câu khuya. Chọn bằng băm FNV (user id + ngày VN + khung giờ) mod số câu: tải lại cùng buổi không đổi câu.
+- Sáng: Chào buổi sáng · Ngày mới thuận lợi · Sáng nay bắt đầu từ đâu? · Cà phê chưa? · Sáng nay có gì mới? · Bắt đầu ngày mới nào.
+- Trưa: Chào buổi trưa · Nghỉ trưa chút nhé · Ăn trưa chưa?
+- Chiều: Chào buổi chiều · Chiều nay chốt deal nào? · Thêm chút nữa thôi · Chiều nay thế nào? · Buổi chiều nhẹ nhàng nhé.
+- Tối: Chào buổi tối · Làm muộn thế? · Tối rồi, nghỉ sớm nhé · Chút việc cuối ngày à?
+- Khuya: Khuya rồi đấy · Vẫn còn thức à? · Đi ngủ sớm nhé.
+- Thứ Hai: Tuần mới thuận lợi · Khởi động tuần mới nào. Thứ Sáu: Sắp cuối tuần rồi · Thứ Sáu rồi! Thứ Bảy và Chủ nhật: Cuối tuần vẫn ghé à? · Cuối tuần thong thả nhé.
+- Chung: Mừng quay lại · Hôm nay thế nào? · Hôm nay làm gì đây? · Gặp lại rồi.
+- Giao diện (`shell.tsx`): dưới 640px chỉ "<text><mark>" (cho xuống dòng, chữ nhỏ 14px, không cắt); từ 640px thêm ", <tên>" (tên truncate, mark ngoài phần truncate) và ngày muted.
