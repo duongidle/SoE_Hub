@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Onboarding · Lộ trình 18 tuần</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF0FF;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.30), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.24), transparent 38%),
+        radial-gradient(circle at 50% 94%, rgba(221, 214, 254, 0.25), transparent 44%),
+        var(--bg-canvas);
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Floating App Shell */
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    /* Bento Card */
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow:
+        0 4px 20px -4px rgba(30, 27, 58, 0.04),
+        0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    /* Node transition on 18-week journey */
+    .week-node {
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .week-node:hover {
+      transform: scale(1.14);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex select-none">
+
+  <!-- ===================================================================== -->
+  <!-- TẦNG 1: FLOATING APP SHELL                                            -->
+  <!-- ===================================================================== -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- =================================================================== -->
+    <!-- 1. LEFT SIDEBAR PHẲNG (220px <-> 64px)                              -->
+    <!-- =================================================================== -->
+    <aside id="leftSidebar" class="w-[220px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between shrink-0 transition-all duration-200">
+      <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header -->
+        <div class="h-[48px] px-3.5 border-b border-[#ECEEF5] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-[9px] bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[12px] tracking-tight shrink-0 shadow-2xs">
+              SH
+            </div>
+            <div class="sidebar-label truncate">
+              <div class="font-bold text-[13.5px] text-[#1E1B3A] leading-tight">SoE HUB</div>
+              <div class="text-[10.5px] text-[#646A82] leading-tight">Solution of Excellence</div>
+            </div>
+          </div>
+          <button onclick="toggleSidebar()" title="Thu gọn / Mở rộng thanh bên" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-[#EEF0FF] flex items-center justify-center transition-colors shrink-0">
+            <svg id="sidebarCollapseIcon" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Flat Single-Level Module Navigation (Onboarding Active) -->
+        <nav id="sidebarNavList" class="flex-1 overflow-y-auto py-3 px-2.5 space-y-1">
+          <!-- Rendered by JS -->
+        </nav>
+      </div>
+
+      <!-- Bottom Fixed Actions -->
+      <div class="p-2.5 border-t border-[#ECEEF5] space-y-1 shrink-0">
+        <button onclick="showToast('Mở phân hệ Cài đặt')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 font-medium flex items-center gap-2.5 text-[12.5px] transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="sidebar-label truncate">Cài đặt</span>
+        </button>
+        <button onclick="showToast('Đã đăng xuất phiên làm việc')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-rose-600 hover:bg-rose-50/70 flex items-center gap-2.5 text-[12.5px] font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span class="sidebar-label truncate">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- 2. MAIN WORKSPACE COLUMN                                            -->
+    <!-- =================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px — ĐƠN TUYẾN) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between gap-3 shrink-0 z-20">
+        <!-- Uniform Breadcrumb -->
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[14px] font-semibold text-[#1E1B3A]">Onboarding</span>
+          <span class="text-slate-300 text-[14px]">›</span>
+          <span class="text-[14px] font-medium text-[#646A82] truncate">Lộ trình onboard SoE <span class="num">18</span> tuần</span>
+        </div>
+
+        <!-- Right Controls: Help + Bell (8) + User Dương Trần -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="showToast('Cẩm nang Onboarding: Hoàn thành 114 đầu việc & vượt qua các mốc Checkpoint để tốt nghiệp lộ trình 18 tuần.')" title="Hướng dẫn lộ trình" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <!-- Notification Bell Badge 8 -->
+          <div class="relative">
+            <button onclick="toggleNotifPopover()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center relative transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="num absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">8</span>
+            </button>
+
+            <div id="notifPopover" class="hidden absolute right-0 mt-2 w-[310px] bg-white border border-slate-200 shadow-xl rounded-[14px] p-3 z-50">
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                <span class="font-semibold text-[12.5px] text-[#1E1B3A]">Thông báo Onboarding (<span class="num">8</span>)</span>
+                <button onclick="toggleNotifPopover()" class="text-[11px] text-[#4F46E5] font-medium">Đóng</button>
+              </div>
+              <div class="space-y-2 text-[12px]">
+                <div class="p-2.5 rounded-[10px] bg-emerald-50/70 border border-emerald-100">
+                  <div class="font-semibold text-[#1E1B3A]">Hoàn thành toàn bộ lộ trình 18 tuần</div>
+                  <div class="num text-[#646A82] text-[11.5px] mt-0.5">Khuê Võ đã hoàn tất 114/114 đầu việc và vượt qua 38 mốc Checkpoint.</div>
+                </div>
+                <div class="p-2.5 rounded-[10px] bg-[#FAF9FE] border border-indigo-100">
+                  <div class="font-semibold text-[#1E1B3A]">Mentor xác nhận bài Mockup</div>
+                  <div class="text-[#646A82] text-[11.5px] mt-0.5">Hà Tùng đã duyệt "Mockup: sản phẩm tiếp theo" ở Tuần 18.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Profile: Dương Trần -->
+          <div class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-[10px] hover:bg-slate-100 cursor-pointer transition-colors">
+            <div class="w-6.5 h-6.5 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">
+              DT
+            </div>
+            <span class="text-[12.5px] font-medium text-[#1E1B3A] hidden sm:inline">Dương Trần</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- 3. WORKSPACE BODY (CĂN ĐỒNG TRỤC 24PX: px-6 py-5)                 -->
+      <!-- ================================================================= -->
+      <main class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+        <!-- ROW 1: PROGRAM HEADER & SEGMENTED VIEW TABS -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-[18px] font-bold text-[#1E1B3A] tracking-tight">
+              Lộ trình onboard SoE <span class="num">18</span> tuần — Khuê Võ
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Hoàn thành
+            </span>
+            <span class="num inline-flex items-center gap-1.5 text-[12px] text-[#646A82] pl-1">
+              <svg class="w-3.5 h-3.5 text-[#94A3B8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Bắt đầu 04/03/2024
+            </span>
+          </div>
+
+          <!-- 3 View Tabs -->
+          <div class="flex items-center gap-1 bg-white p-1 rounded-[11px] border border-[#E2E8F0] shadow-2xs">
+            <button id="viewTab-journey" onclick="switchMainTab('journey')" class="px-3.5 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-all">
+              Hành trình
+            </button>
+            <button id="viewTab-today" onclick="switchMainTab('today')" class="px-3.5 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all">
+              Hôm nay
+            </button>
+            <button id="viewTab-results" onclick="switchMainTab('results')" class="px-3.5 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all">
+              Kết quả của tôi
+            </button>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- TAB VIEW 1: HÀNH TRÌNH (JOURNEY)                                -->
+        <!-- =============================================================== -->
+        <div id="tabContent-journey" class="space-y-5">
+
+          <!-- HERO STATUS & MILESTONE BANNER BENTO CARD -->
+          <section class="bento-card rounded-[16px] p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <!-- Left: Week Progress -->
+            <div class="flex items-center gap-4 min-w-0">
+              <div class="w-12 h-12 rounded-[13px] bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] flex flex-col items-center justify-center shrink-0">
+                <span class="text-[9.5px] font-bold uppercase tracking-wider leading-none">Tuần</span>
+                <span id="heroSelectedWeekNum" class="num text-[18px] font-bold leading-tight mt-0.5">18</span>
+              </div>
+              <div class="min-w-0 space-y-1.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="num text-[14.5px] font-bold text-[#1E1B3A]">Tuần <span id="heroWeekTitle">18</span> <span class="text-[#94A3B8] font-medium">/ 18</span></span>
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[#646A82] text-[10.5px] font-semibold uppercase tracking-wide">Đã qua tuần cuối</span>
+                </div>
+                <div id="heroWeekSubtitle" class="text-[12.5px] text-[#646A82] truncate">Tháng 4 — Học sản phẩm tiếp theo &amp; Mockup thực tế</div>
+                <div class="flex items-center gap-3 pt-0.5">
+                  <div class="w-[160px] h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full bg-[#4F46E5] rounded-full" style="width: 100%;"></div>
+                  </div>
+                  <span class="num text-[11.5px] font-semibold text-[#4F46E5]">100% · 114/114 việc</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Middle: Checkpoint Status Banner -->
+            <div class="flex-1 lg:max-w-[440px] px-4 py-2.5 rounded-[12px] bg-emerald-50/80 border border-emerald-200/80 flex items-center gap-2.5 text-[12.5px] text-emerald-800">
+              <span class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <span class="font-medium">Đã qua hết tất cả <strong class="num font-bold">38/38</strong> mốc checkpoint trong lộ trình.</span>
+            </div>
+
+            <!-- Right: Primary CTA -->
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="switchMainTab('today')" class="h-9.5 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold shadow-2xs transition-colors flex items-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>Việc hôm nay</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 18-WEEK INTERACTIVE JOURNEY TIMELINE CARD -->
+          <section class="bento-card rounded-[16px] p-5 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <h2 class="text-[14.5px] font-bold text-[#1E1B3A]">Hành trình <span class="num">18</span> tuần</h2>
+                <span class="text-[12px] text-[#646A82]">· Nhấp vào từng tuần <span class="num font-medium text-[#1E1B3A]">T1–T18</span> để xem chi tiết đầu việc</span>
+              </div>
+
+              <!-- Legend -->
+              <div class="flex items-center gap-4 text-[11.5px] text-[#646A82] flex-wrap">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Đã qua</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Trễ</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#4F46E5]"></span> Đang ở</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full border border-slate-300 bg-white"></span> Chưa tới</span>
+                <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                  Checkpoint
+                </span>
+              </div>
+            </div>
+
+            <!-- Horizontal Scrollable Wave Timeline (4 Phases, T1 -> T18) -->
+            <div id="journeyScrollViewport" class="overflow-x-auto pb-2">
+              <div id="journeyTimelineCanvas" class="min-w-[1160px] select-none">
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+          </section>
+
+          <!-- 2-COLUMN BALANCED BENTO WORKSPACE (7 CỘT TRÁI + 5 CỘT PHẢI) -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- LEFT COLUMN (7 cols): Selected Week Tasks + Quick Shortcuts (Cân chiều cao!) -->
+            <div class="lg:col-span-7 space-y-5">
+
+              <!-- Card A: Chi tiết đầu việc của Tuần đang chọn -->
+              <div class="bento-card rounded-[16px] p-5 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="num text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]" id="weekCardDateRange">
+                      TUẦN 18 · 01/07 – 07/07
+                    </div>
+                    <h3 id="weekCardHeading" class="text-[15.5px] font-bold text-[#1E1B3A] mt-0.5">
+                      Tuần 18 — Mockup sản phẩm tiếp theo
+                    </h3>
+                  </div>
+                  <span id="weekCardTaskBadge" class="num px-2.5 py-1 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[11.5px] font-bold shrink-0">
+                    1/1 việc
+                  </span>
+                </div>
+
+                <!-- Task List inside Selected Week -->
+                <div id="selectedWeekTasksList" class="space-y-2.5">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
+
+              <!-- Card B: Lối tắt hạng mục đào tạo (Lưới 2 cột gọn gàng ngay bên trái) -->
+              <div class="bento-card rounded-[16px] p-5 space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-[14.5px] font-bold text-[#1E1B3A]">Lối tắt hạng mục</h3>
+                    <p class="text-[12px] text-[#646A82]">Truy cập nhanh các nhóm bài kiểm tra, báo cáo và thực hành on-job</p>
+                  </div>
+                  <span class="num text-[11.5px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">6/6 hoàn tất</span>
+                </div>
+
+                <div id="shortcutsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN (5 cols): Checkpoint tuần & Danh sách Các mốc đã qua -->
+            <div class="lg:col-span-5 space-y-5">
+
+              <!-- Card C: Checkpoint tuần đang chọn -->
+              <div class="bento-card rounded-[16px] p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 id="checkpointCardTitle" class="text-[14.5px] font-bold text-[#1E1B3A]">Checkpoint tuần 18</h3>
+                  <span id="checkpointCountPill" class="num text-[11.5px] font-medium text-[#646A82]">0 mốc</span>
+                </div>
+                <div id="checkpointCardBody" class="p-3.5 rounded-[12px] bg-[#FAF9FE] border border-[#ECEEF5] text-[12.5px] text-[#646A82]">
+                  Tuần này không có checkpoint.
+                </div>
+              </div>
+
+              <!-- Card D: Các mốc đã qua (Có tìm kiếm nhanh + Xem thêm) -->
+              <div class="bento-card rounded-[16px] p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-[14.5px] font-bold text-[#1E1B3A]">Các mốc đã qua</h3>
+                    <p class="num text-[11.5px] text-[#646A82]">38 mốc kiểm tra &amp; đánh giá đã đạt chuẩn</p>
+                  </div>
+                  <span class="num px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">38/38 Đạt</span>
+                </div>
+
+                <!-- Compact Search inside Milestones -->
+                <div class="relative">
+                  <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input id="milestoneSearchInput" type="text" oninput="renderPassedMilestones()" placeholder="Lọc nhanh mốc đã qua (VD: T1, Q&A, Test...)"
+                    class="w-full h-8.5 pl-8.5 pr-3 rounded-[10px] bg-[#F8F9FC] border border-[#E2E8F0] focus:border-[#4F46E5] focus:bg-white focus:outline-none text-[12px] text-[#1E1B3A] placeholder-[#94A3B8]" />
+                </div>
+
+                <div id="passedMilestonesList" class="divide-y divide-slate-100">
+                  <!-- Rendered by JS -->
+                </div>
+
+                <button id="toggleMoreMilestonesBtn" onclick="toggleShowAllMilestones()" class="w-full h-8.5 rounded-[10px] bg-[#FAF9FE] hover:bg-[#EEF0FF] text-[#4F46E5] text-[12px] font-semibold transition-colors">
+                  Xem thêm 31 mốc khác ▾
+                </button>
+              </div>
+
+            </div>
+          </section>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- TAB VIEW 2: HÔM NAY (TODAY)                                     -->
+        <!-- =============================================================== -->
+        <div id="tabContent-today" class="hidden space-y-5">
+          <div class="bento-card rounded-[16px] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 rounded-[14px] bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </div>
+              <div>
+                <h2 class="text-[16px] font-bold text-[#1E1B3A]">Hôm nay bạn không có đầu việc tồn đọng!</h2>
+                <p class="text-[12.5px] text-[#646A82] mt-0.5">Khuê Võ đã hoàn thành <span class="num font-semibold text-[#1E1B3A]">114/114</span> đầu việc của lộ trình Onboarding 18 tuần.</p>
+              </div>
+            </div>
+            <button onclick="switchMainTab('journey')" class="h-9 px-4 rounded-[10px] bg-[#EEF0FF] hover:bg-indigo-100 text-[#4F46E5] text-[12.5px] font-semibold shrink-0">
+              ← Quay lại Hành trình
+            </button>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- TAB VIEW 3: KẾT QUẢ CỦA TÔI (RESULTS SUMMARY)                   -->
+        <!-- =============================================================== -->
+        <div id="tabContent-results" class="hidden space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bento-card rounded-[14px] p-4">
+              <div class="text-[12px] text-[#646A82] font-medium">Tỷ lệ hoàn thành đầu việc</div>
+              <div class="num text-[22px] font-bold text-[#4F46E5] mt-1">100% <span class="text-[12px] font-medium text-[#646A82]">(114/114)</span></div>
+            </div>
+            <div class="bento-card rounded-[14px] p-4">
+              <div class="text-[12px] text-[#646A82] font-medium">Checkpoint vượt qua</div>
+              <div class="num text-[22px] font-bold text-emerald-600 mt-1">38 / 38 <span class="text-[12px] font-medium text-[#646A82]">mốc đạt</span></div>
+            </div>
+            <div class="bento-card rounded-[14px] p-4">
+              <div class="text-[12px] text-[#646A82] font-medium">Điểm trung bình các bài Test</div>
+              <div class="num text-[22px] font-bold text-[#1E1B3A] mt-1">91.35 <span class="text-[12px] font-medium text-[#646A82]">/ 100 điểm</span></div>
+            </div>
+          </div>
+
+          <div class="bento-card rounded-[16px] p-5 space-y-3">
+            <h3 class="text-[14.5px] font-bold text-[#1E1B3A]">Bảng điểm tổng kết từng giai đoạn</h3>
+            <div class="divide-y divide-slate-100 text-[13px]">
+              <div class="py-3 flex items-center justify-between">
+                <div><strong class="text-[#1E1B3A]">Giai đoạn 1 (Tuần 1 – Tuần 4):</strong> <span class="text-[#646A82]">Văn hóa SoE &amp; Sản phẩm cơ bản</span></div>
+                <span class="num px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[12px]">93.75 / 100 · Đạt</span>
+              </div>
+              <div class="py-3 flex items-center justify-between">
+                <div><strong class="text-[#1E1B3A]">Giai đoạn 2 (Tuần 5 – Tuần 10):</strong> <span class="text-[#646A82]">Work+ Advanced (Wework &amp; Service)</span></div>
+                <span class="num px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[12px]">91.40 / 100 · Đạt</span>
+              </div>
+              <div class="py-3 flex items-center justify-between">
+                <div><strong class="text-[#1E1B3A]">Giai đoạn 3 (Tuần 11 – Tuần 14):</strong> <span class="text-[#646A82]">Thực chiến On-job &amp; Xử lý tình huống</span></div>
+                <span class="num px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[12px]">88.89 / 100 · Đạt</span>
+              </div>
+              <div class="py-3 flex items-center justify-between">
+                <div><strong class="text-[#1E1B3A]">Giai đoạn 4 (Tuần 15 – Tuần 18):</strong> <span class="text-[#646A82]">Sản phẩm mở rộng &amp; Mockup tốt nghiệp</span></div>
+                <span class="num px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[12px]">Hoàn thành · Đạt</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[11px] shadow-xl text-[12px] font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Thao tác thành công</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DỮ LIỆU SIDEBAR & HÀNH TRÌNH 18 TUẦN
+    // =========================================================================
+    const SIDEBAR_MODULES = [
+      { id: 'overview', label: 'Tổng quan', icon: 'grid' },
+      { id: 'datahub', label: 'Datahub', icon: 'db' },
+      { id: 'deal', label: 'Quản lý Deal', icon: 'briefcase' },
+      { id: 'workhub', label: 'Workhub', icon: 'folder' },
+      { id: 'form', label: 'Dynamic Form', icon: 'file' },
+      { id: 'onboarding', label: 'Onboarding', icon: 'users', active: true },
+      { id: 'knowledge', label: 'Knowledge', icon: 'book' },
+      { id: 'aihub', label: 'AI Hub', icon: 'spark' }
+    ];
+
+    const PHASES = [
+      { id: 1, name: 'GIAI ĐOẠN 1', weeks: [1, 2, 3, 4] },
+      { id: 2, name: 'GIAI ĐOẠN 2', weeks: [5, 6, 7, 8, 9, 10] },
+      { id: 3, name: 'GIAI ĐOẠN 3', weeks: [11, 12, 13, 14] },
+      { id: 4, name: 'GIAI ĐOẠN 4', weeks: [15, 16, 17, 18] }
+    ];
+
+    // Y offset (px) to draw smooth organic wave curve across 18 weeks
+    const WAVE_Y = [66, 62, 68, 63, 55, 48, 40, 36, 40, 46, 56, 63, 68, 63, 55, 48, 40, 36];
+
+    const WEEKS_DATA = [
+      { week: 1, range: '04/03 – 10/03', title: 'Tuần 1 — Hội nhập văn hóa & Sản phẩm cơ bản', phase: 'Tháng 1 — Nền tảng SoE', checkpoints: 4, tasks: [{ day: 'THỨ SÁU 08/03', tag: 'Test', tagColor: 'indigo', name: 'Test sản phẩm cơ bản đạt 80 điểm (93.75/100)' }] },
+      { week: 2, range: '11/03 – 17/03', title: 'Tuần 2 — Làm chủ Wework & Service', phase: 'Tháng 1 — Nền tảng SoE', checkpoints: 3, tasks: [{ day: 'THỨ BẢY 16/03', tag: 'Test', tagColor: 'purple', name: 'Work+ Advanced (Wework & Service) — 91.4/100' }] },
+      { week: 3, range: '18/03 – 24/03', title: 'Tuần 3 — Quy trình Request & Workflow', phase: 'Tháng 1 — Nền tảng SoE', checkpoints: 3, tasks: [{ day: 'THỨ NĂM 21/03', tag: 'Q&A', tagColor: 'blue', name: 'Q&A thực hành thiết lập luồng duyệt Request' }] },
+      { week: 4, range: '25/03 – 31/03', title: 'Tuần 4 — Tổng kết Tháng 1 & On-job đầu tiên', phase: 'Tháng 1 — Nền tảng SoE', checkpoints: 4, tasks: [{ day: 'THỨ SÁU 29/03', tag: 'On-job', tagColor: 'emerald', name: 'Bài thu hoạch on-job tuần 4 cùng Mentor' }] },
+      { week: 5, range: '01/04 – 07/04', title: 'Tuần 5 — Khai thác Datahub & Quản lý Deal', phase: 'Tháng 2 — Nghiệp vụ chuyên sâu', checkpoints: 4, tasks: [{ day: 'THỨ TƯ 03/04', tag: 'Thực hành', tagColor: 'indigo', name: 'Xây dựng bảng dữ liệu & công thức tính hoa hồng' }] },
+      { week: 6, range: '08/04 – 14/04', title: 'Tuần 6 — Phân tích nhu cầu khách hàng B2B', phase: 'Tháng 2 — Nghiệp vụ chuyên sâu', checkpoints: 4, tasks: [{ day: 'THỨ SÁU 12/04', tag: 'Báo cáo', tagColor: 'amber', name: 'Báo cáo ngày & phân tích case khách hàng mẫu' }] },
+      { week: 7, range: '15/04 – 21/04', title: 'Tuần 7 — Demo giải pháp tổng thể SoE', phase: 'Tháng 2 — Nghiệp vụ chuyên sâu', checkpoints: 3, tasks: [{ day: 'THỨ BẢY 20/04', tag: 'Demo', tagColor: 'purple', name: 'Roleplay buổi Demo giải pháp 30 phút' }] },
+      { week: 8, range: '22/04 – 28/04', title: 'Tuần 8 — Đánh giá giữa kỳ Tháng 2', phase: 'Tháng 2 — Nghiệp vụ chuyên sâu', checkpoints: 3, tasks: [{ day: 'THỨ SÁU 26/04', tag: 'Checkpoint', tagColor: 'emerald', name: 'Phỏng vấn đánh giá năng lực tháng 2 với Leader' }] },
+      { week: 9, range: '29/04 – 05/05', title: 'Tuần 9 — Cập nhật tính năng sản phẩm mới', phase: 'Tháng 3 — Thực chiến độc lập', checkpoints: 4, tasks: [{ day: 'THỨ BẢY 04/05', tag: 'Test', tagColor: 'indigo', name: 'Test sản phẩm mới (88.89/100)' }] },
+      { week: 10, range: '06/05 – 12/05', title: 'Tuần 10 — Tối ưu hóa quy trình vận hành', phase: 'Tháng 3 — Thực chiến độc lập', checkpoints: 0, tasks: [{ day: 'THỨ NĂM 09/05', tag: 'On-job', tagColor: 'emerald', name: 'Triển khai cấu hình mẫu cho 2 khách hàng thử nghiệm' }] },
+      { week: 11, range: '13/05 – 19/05', title: 'Tuần 11 — Quản trị rủi ro & SLA hỗ trợ', phase: 'Tháng 3 — Thực chiến độc lập', checkpoints: 0, tasks: [{ day: 'THỨ SÁU 17/05', tag: 'Q&A', tagColor: 'blue', name: 'Q&A xử lý tình huống khiếu nại SLA' }] },
+      { week: 12, range: '20/05 – 26/05', title: 'Tuần 12 — Đánh giá cuối Tháng 3', phase: 'Tháng 3 — Thực chiến độc lập', checkpoints: 0, tasks: [{ day: 'THỨ BẢY 25/05', tag: 'Báo cáo', tagColor: 'amber', name: 'Tổng kết KPI thử việc tháng thứ 3' }] },
+      { week: 13, range: '27/05 – 02/06', title: 'Tuần 13 — Làm chủ hệ sinh thái AI Hub', phase: 'Tháng 4 — Học sản phẩm tiếp theo', checkpoints: 0, tasks: [{ day: 'THỨ TƯ 29/05', tag: 'AI Skill', tagColor: 'purple', name: 'Ứng dụng Prompt chuẩn hóa viết Proposal' }] },
+      { week: 14, range: '03/06 – 09/06', title: 'Tuần 14 — Tích hợp Dynamic Form & Tự động hóa', phase: 'Tháng 4 — Học sản phẩm tiếp theo', checkpoints: 0, tasks: [{ day: 'THỨ SÁU 07/06', tag: 'Thực hành', tagColor: 'indigo', name: 'Thiết kế biểu mẫu khảo sát tự động đổ về Datahub' }] },
+      { week: 15, range: '10/06 – 16/06', title: 'Tuần 15 — Tư vấn giải pháp đa phòng ban', phase: 'Tháng 4 — Học sản phẩm tiếp theo', checkpoints: 0, tasks: [{ day: 'THỨ NĂM 13/06', tag: 'On-job', tagColor: 'emerald', name: 'Đồng hành buổi Kick-off dự án khách hàng Enterprise' }] },
+      { week: 16, range: '17/06 – 23/06', title: 'Tuần 16 — Chuẩn bị đề án Mockup sản phẩm', phase: 'Tháng 4 — Học sản phẩm tiếp theo', checkpoints: 0, tasks: [{ day: 'THỨ SÁU 21/06', tag: 'Mockup', tagColor: 'purple', name: 'Lên khung kịch bản & dữ liệu mẫu cho Mockup' }] },
+      { week: 17, range: '24/06 – 30/06', title: 'Tuần 17 — Hoàn thiện & Review nội bộ Mockup', phase: 'Tháng 4 — Học sản phẩm tiếp theo', checkpoints: 0, tasks: [{ day: 'THỨ BẢY 29/06', tag: 'Review', tagColor: 'blue', name: 'Review chéo Mockup cùng Mentor Hà Tùng' }] },
+      { week: 18, range: '01/07 – 07/07', title: 'Tuần 18 — Mockup sản phẩm tiếp theo', phase: 'Tháng 4 — Học sản phẩm tiếp theo', checkpoints: 0, tasks: [{ day: 'THỨ BẢY 06/07', tag: 'Mockup', tagColor: 'purple', name: 'Mockup: sản phẩm tiếp theo' }] }
+    ];
+
+    const PASSED_MILESTONES = [
+      { label: 'T1 · Q&A 10 câu', week: 1 },
+      { label: 'T1 · On-job 2 buổi', week: 1 },
+      { label: 'T1 · Báo cáo ngày 5 ngày', week: 1 },
+      { label: 'T1 · Test sản phẩm cơ bản đạt 80', week: 1 },
+      { label: 'T2 · Q&A 13 câu', week: 2 },
+      { label: 'T2 · Work+ Advanced (Wework & Service)', week: 2 },
+      { label: 'T3 · Q&A 12 câu Request & Workflow', week: 3 },
+      { label: 'T4 · Thu hoạch on-job Tháng 1', week: 4 },
+      { label: 'T5 · Cấu hình Datahub & Deal chuẩn', week: 5 },
+      { label: 'T7 · Demo giải pháp B2B đạt chuẩn', week: 7 },
+      { label: 'T9 · Test sản phẩm mới đạt 88.89', week: 9 },
+      { label: 'T18 · Mockup sản phẩm tiếp theo', week: 18 }
+    ];
+
+    const SHORTCUTS_DATA = [
+      { title: 'Test sản phẩm cơ bản', progress: 'đã xong 1/1 việc', icon: 'grid', color: 'indigo' },
+      { title: 'Báo cáo ngày', progress: 'đã xong 54/54 việc', icon: 'calendar', color: 'blue' },
+      { title: 'Q&A', progress: 'đã xong 8/8 việc', icon: 'chat', color: 'purple' },
+      { title: 'Bài thu hoạch on-job', progress: 'đã xong 18/18 việc', icon: 'edit', color: 'emerald' },
+      { title: 'Work+ Advanced (Wework & Service)', progress: 'đã xong 1/1 việc', icon: 'grid', color: 'indigo' },
+      { title: 'Test sản phẩm mới', progress: 'đã xong 1/1 việc', icon: 'grid', color: 'blue' }
+    ];
+
+    let selectedWeek = 18;
+    let showAllMilestones = false;
+    let sidebarCollapsed = false;
+
+    // =========================================================================
+    // SIDEBAR RENDERER
+    // =========================================================================
+    function getNavSvg(icon) {
+      switch (icon) {
+        case 'grid':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+        case 'db':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>';
+        case 'briefcase':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
+        case 'folder':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        case 'file':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+        case 'users':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+        case 'book':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+        default:
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"/></svg>';
+      }
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNavList');
+      nav.innerHTML = SIDEBAR_MODULES.map(m => {
+        if (m.active) {
+          return `
+            <button onclick="showToast('Đang ở phân hệ Onboarding')"
+              class="relative w-full h-8.5 px-2.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] font-semibold flex items-center gap-2.5 text-[12.5px] transition-colors">
+              <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#4F46E5]"></span>
+              <span class="text-[#4F46E5]">${getNavSvg(m.icon)}</span>
+              <span class="sidebar-label truncate ${sidebarCollapsed ? 'hidden' : ''}">${m.label}</span>
+            </button>
+          `;
+        }
+        return `
+          <button onclick="showToast('Chuyển sang phân hệ ${m.label}')"
+            class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 font-medium flex items-center gap-2.5 text-[12.5px] transition-colors">
+            <span>${getNavSvg(m.icon)}</span>
+            <span class="sidebar-label truncate ${sidebarCollapsed ? 'hidden' : ''}">${m.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleSidebar() {
+      sidebarCollapsed = !sidebarCollapsed;
+      const sidebar = document.getElementById('leftSidebar');
+      sidebar.classList.toggle('w-[220px]', !sidebarCollapsed);
+      sidebar.classList.toggle('w-[64px]', sidebarCollapsed);
+      document.getElementById('sidebarCollapseIcon').style.transform = sidebarCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+      document.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('hidden', sidebarCollapsed);
+      });
+    }
+
+    // =========================================================================
+    // 18-WEEK INTERACTIVE WAVE TIMELINE RENDERER
+    // =========================================================================
+    function renderJourneyTimeline() {
+      const canvas = document.getElementById('journeyTimelineCanvas');
+      const totalWidth = 1188;
+      const colWidth = totalWidth / 18; // 66px per week
+
+      // Build smooth SVG cubic path connecting all 18 week nodes
+      const points = WEEKS_DATA.map((w, idx) => ({
+        x: idx * colWidth + colWidth / 2,
+        y: WAVE_Y[idx]
+      }));
+
+      let pathD = `M ${points[0].x} ${points[0].y}`;
+      for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[i];
+        const p1 = points[i + 1];
+        const cx = (p0.x + p1.x) / 2;
+        pathD += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+      }
+
+      // Phase background blocks
+      const phaseBlocksHtml = PHASES.map(phase => {
+        const startIdx = phase.weeks[0] - 1;
+        const spanCols = phase.weeks.length;
+        const leftPx = startIdx * colWidth + 4;
+        const widthPx = spanCols * colWidth - 8;
+        return `
+          <div style="left: ${leftPx}px; width: ${widthPx}px;" class="absolute top-0 bottom-0 rounded-[12px] bg-[#F8F9FC] border border-[#ECEEF5] px-3 py-2 pointer-events-none">
+            <span class="num text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">${phase.name}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Interactive Week Nodes
+      const nodesHtml = WEEKS_DATA.map((w, idx) => {
+        const p = points[idx];
+        const isSelected = w.week === selectedWeek;
+        const ringClass = isSelected
+          ? 'ring-4 ring-indigo-500/25 bg-[#4F46E5] border-white scale-110'
+          : 'bg-emerald-500 border-white hover:bg-emerald-600';
+
+        const flagHtml = w.checkpoints > 0
+          ? `<div style="left: ${p.x + 12}px; top: ${p.y - 22}px;" class="num absolute inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold pointer-events-none">
+               <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+               ${w.checkpoints}
+             </div>`
+          : '';
+
+        return `
+          ${flagHtml}
+          <button onclick="selectWeek(${w.week})" title="Tuần ${w.week}: ${w.title}"
+            style="left: ${p.x - 13}px; top: ${p.y - 13}px;"
+            class="week-node absolute w-[26px] h-[26px] rounded-full border-2 ${ringClass} text-white flex items-center justify-center shadow-sm cursor-pointer z-10">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+          <button onclick="selectWeek(${w.week})"
+            style="left: ${p.x - 16}px; top: ${p.y + 16}px;"
+            class="num absolute w-[32px] text-center text-[11px] ${isSelected ? 'font-bold text-[#4F46E5]' : 'font-semibold text-[#646A82] hover:text-[#1E1B3A]'} cursor-pointer">
+            T${w.week}
+          </button>
+        `;
+      }).join('');
+
+      canvas.innerHTML = `
+        <div class="relative h-[116px]" style="width: ${totalWidth}px;">
+          ${phaseBlocksHtml}
+          <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 ${totalWidth} 116">
+            <defs>
+              <linearGradient id="journeyLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#10B981" />
+                <stop offset="50%" stop-color="#4F46E5" />
+                <stop offset="100%" stop-color="#6366F1" />
+              </linearGradient>
+            </defs>
+            <path d="${pathD}" fill="none" stroke="url(#journeyLineGrad)" stroke-width="4.5" stroke-linecap="round" />
+          </svg>
+          ${nodesHtml}
+        </div>
+      `;
+
+      // Scroll to the end on initial load so T18 is immediately visible like screenshot
+      const viewport = document.getElementById('journeyScrollViewport');
+      if (selectedWeek >= 15 && viewport.scrollLeft === 0) {
+        viewport.scrollLeft = viewport.scrollWidth;
+      }
+    }
+
+    function selectWeek(weekNum) {
+      selectedWeek = weekNum;
+      const data = WEEKS_DATA.find(w => w.week === weekNum) || WEEKS_DATA[17];
+
+      // Update Hero Card
+      document.getElementById('heroSelectedWeekNum').textContent = data.week;
+      document.getElementById('heroWeekTitle').textContent = data.week;
+      document.getElementById('heroWeekSubtitle').textContent = data.phase;
+
+      // Update Selected Week Tasks Card
+      document.getElementById('weekCardDateRange').textContent = `TUẦN ${data.week} · ${data.range}`;
+      document.getElementById('weekCardHeading').textContent = data.title;
+      document.getElementById('weekCardTaskBadge').textContent = `${data.tasks.length}/${data.tasks.length} việc`;
+
+      const tagStyles = {
+        indigo: 'bg-[#EEF0FF] text-[#4F46E5]',
+        purple: 'bg-purple-50 text-purple-700',
+        blue: 'bg-blue-50 text-blue-700',
+        emerald: 'bg-emerald-50 text-emerald-700',
+        amber: 'bg-amber-50 text-amber-700'
+      };
+
+      document.getElementById('selectedWeekTasksList').innerHTML = data.tasks.map(t => `
+        <div class="p-3.5 rounded-[12px] bg-[#FAF9FE] border border-[#ECEEF5] space-y-2">
+          <div class="num text-[10.5px] font-bold uppercase tracking-wider text-[#94A3B8]">${t.day}</div>
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <span class="px-2 py-0.5 rounded-md ${tagStyles[t.tagColor] || tagStyles.indigo} text-[11px] font-semibold shrink-0">${t.tag}</span>
+              <span class="text-[13px] font-medium text-[#1E1B3A] truncate">${t.name}</span>
+            </div>
+            <span class="text-[11px] font-semibold text-emerald-700 shrink-0">Đã xong</span>
+          </div>
+        </div>
+      `).join('');
+
+      // Update Checkpoint Card
+      document.getElementById('checkpointCardTitle').textContent = `Checkpoint tuần ${data.week}`;
+      document.getElementById('checkpointCountPill').textContent = `${data.checkpoints} mốc`;
+      const cpBody = document.getElementById('checkpointCardBody');
+      if (data.checkpoints === 0) {
+        cpBody.className = 'p-3.5 rounded-[12px] bg-[#FAF9FE] border border-[#ECEEF5] text-[12.5px] text-[#646A82]';
+        cpBody.textContent = 'Tuần này không có checkpoint.';
+      } else {
+        cpBody.className = 'p-3.5 rounded-[12px] bg-emerald-50/70 border border-emerald-200/80 text-[12.5px] text-emerald-800 flex items-center justify-between';
+        cpBody.innerHTML = `<span>Đã hoàn thành toàn bộ <strong class="num">${data.checkpoints}/${data.checkpoints}</strong> mốc checkpoint tuần ${data.week}.</span><span class="px-2 py-0.5 rounded-full bg-white text-emerald-700 font-bold text-[11px]">Đạt</span>`;
+      }
+
+      renderJourneyTimeline();
+    }
+
+    // =========================================================================
+    // SHORTCUTS & PASSED MILESTONES RENDERERS
+    // =========================================================================
+    function renderShortcuts() {
+      const colorMap = {
+        indigo: 'bg-[#EEF0FF] text-[#4F46E5]',
+        blue: 'bg-blue-50 text-blue-600',
+        purple: 'bg-purple-50 text-purple-600',
+        emerald: 'bg-emerald-50 text-emerald-600'
+      };
+      document.getElementById('shortcutsGrid').innerHTML = SHORTCUTS_DATA.map(s => `
+        <button onclick="showToast('Mở danh sách chi tiết: ${s.title}')"
+          class="p-3 rounded-[12px] bg-[#FAF9FE] hover:bg-[#EEF0FF]/70 border border-[#ECEEF5] hover:border-indigo-200 flex items-center justify-between gap-2.5 text-left transition-all group">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8.5 h-8.5 rounded-[9px] ${colorMap[s.color]} flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[12.5px] font-semibold text-[#1E1B3A] group-hover:text-[#4F46E5] truncate transition-colors">${s.title}</div>
+              <div class="num text-[11px] text-[#646A82]">${s.progress}</div>
+            </div>
+          </div>
+          <svg class="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#4F46E5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      `).join('');
+    }
+
+    function renderPassedMilestones() {
+      const q = document.getElementById('milestoneSearchInput').value.trim().toLowerCase();
+      const filtered = PASSED_MILESTONES.filter(m => !q || m.label.toLowerCase().includes(q));
+      const visible = showAllMilestones || q ? filtered : filtered.slice(0, 5);
+
+      document.getElementById('passedMilestonesList').innerHTML = visible.map(m => `
+        <div onclick="selectWeek(${m.week})" class="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-[#FAF9FE] px-1.5 rounded-[8px] transition-colors">
+          <span class="num text-[12.5px] font-medium text-[#1E1B3A] truncate">${m.label}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold shrink-0">Đạt</span>
+        </div>
+      `).join('');
+
+      const btn = document.getElementById('toggleMoreMilestonesBtn');
+      btn.classList.toggle('hidden', q.length > 0);
+      btn.textContent = showAllMilestones ? 'Thu gọn danh sách ▲' : 'Xem thêm 31 mốc khác ▾';
+    }
+
+    function toggleShowAllMilestones() {
+      showAllMilestones = !showAllMilestones;
+      renderPassedMilestones();
+    }
+
+    // =========================================================================
+    // MAIN VIEW TAB SWITCHER (Hành trình | Hôm nay | Kết quả của tôi)
+    // =========================================================================
+    function switchMainTab(tab) {
+      ['journey', 'today', 'results'].forEach(t => {
+        const btn = document.getElementById(`viewTab-${t}`);
+        const content = document.getElementById(`tabContent-${t}`);
+        if (t === tab) {
+          btn.className = 'px-3.5 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-all';
+          content.classList.remove('hidden');
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all';
+          content.classList.add('hidden');
+        }
+      });
+    }
+
+    function toggleNotifPopover() {
+      document.getElementById('notifPopover').classList.toggle('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    window.onload = function () {
+      renderSidebar();
+      renderShortcuts();
+      renderPassedMilestones();
+      selectWeek(18);
+    };
+  </script>
+</body>
+</html>

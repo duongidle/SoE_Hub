@@ -52,6 +52,19 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-45 Trang lộ trình onboard theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_onboarding.html` (thay `de_xuat/onboarding_hanh_trinh.html` cho trang này). Áp cho trang một lộ trình: `PlanView` (`/onboarding` của nhân sự và `/onboarding/nhan-su/$planId` của Leader/Manager), ba nút Hành trình / Hôm nay / Kết quả của tôi. **Không đổi** Theo dõi, danh sách lộ trình, trình sửa. Sidebar của mockup là kiểu cũ: giữ cột icon 12H-43.
+
+- **Đầu trang:** tên lộ trình — tên nhân sự, chip trạng thái, "Bắt đầu dd/mm/yyyy"; nút phân đoạn Hành trình / Hôm nay / Kết quả bên phải cùng hàng.
+- **Thẻ tuần hiện tại:** ô "TUẦN n", "Tuần n / N" + chip trạng thái tuần, tên tháng/giai đoạn, thanh tiến độ + "x% · a/b việc"; khung báo mốc (mốc tiếp theo cần gì, hoặc đã qua hết); nút chính "Việc hôm nay".
+- **Hành trình N tuần:** con đường chia khung theo giai đoạn (nhãn "GIAI ĐOẠN n"), nút tuần tròn có dấu tích, cờ checkpoint kèm số trên nút, tuần đang ở nổi bật; chú giải Đã qua / Trễ / Đang ở / Chưa tới / Checkpoint bên phải tiêu đề. Bấm tuần mở chi tiết tuần như hiện tại.
+- **Dưới con đường hai cột:** trái là thẻ việc của tuần đang chọn (nhãn tuần + ngày, tên tuần, chip "a/b việc", việc theo ngày có chip loại việc màu) rồi thẻ **Lối tắt hạng mục** (lưới 2 cột, mỗi ô: icon, tên nhóm, "đã xong a/b việc", chip tổng "x/y hoàn tất"); phải là **Checkpoint tuần n** rồi **Các mốc đã qua** (chip "a/b Đạt", ô lọc nhanh, danh sách "Tn · tên" + chip Đạt, "Xem thêm").
+- **Hôm nay:** theo kiểu thẻ của mockup; khi không còn việc hiện trạng thái trống như mockup.
+- **Kết quả:** ba thẻ số (tỉ lệ hoàn thành việc, checkpoint đạt, điểm TB các bài test), rồi **Bảng điểm theo giai đoạn** (mỗi giai đoạn một dòng: tên + tuần, điểm, chip). Giữ các thao tác hiện có của Leader/Manager (xác nhận tay, đánh giá cuối).
+- **Bỏ** các dòng mô tả phụ dưới tiêu đề thẻ ("Nhấp vào từng tuần…", "Truy cập nhanh…", "38 mốc kiểm tra…"), theo ý Dương không dùng dòng giải thích. Bỏ popover thông báo riêng của mockup (đã có chuông chung).
+- Số liệu chỉ lấy từ `onboarding.progress.get` / `plan.get` đã có; web không tự tính checkpoint. Thiếu dữ liệu (ví dụ điểm theo giai đoạn) thì **dừng báo Opus**, không tự thêm server.
+
 ### 12H-44 Bài làm của tôi theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_bai_lam_cua_toi.html`. Trang `/form/bai-lam` trong Cài đặt (`MyQuizPage`, `apps/web/src/pages/form/grading.tsx`). Chỉ đổi giao diện, **không đổi server**: mọi số lấy từ `GET /quiz/mine` (`form.quiz.forms`) và `form.quiz.mine` đã có.
