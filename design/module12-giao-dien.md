@@ -32,7 +32,7 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 ## 2. Concept
 
 - **Ba lớp:** nền sáng có hai quầng màu nhạt → khung app trắng nổi (bo 20px, bóng nhẹ ánh tím than) → thẻ và bảng trắng (bo 16px, viền 1px) trên vùng làm việc xám rất nhạt.
-- **Sidebar** 220px, thu gọn 64px: một danh sách phẳng; mục đang mở nền indigo nhạt, chữ indigo, vạch dọc 3px bên trái. Đáy sidebar: Cài đặt, Đăng xuất. Các trang quản trị gom vào trang Cài đặt hai cột (menu nhóm bên trái, nội dung bên phải) như mockup Settings.
+- **Sidebar** cột icon 84px (12H-43, thay bản 220px/thu gọn 64px): icon trên nhãn dưới, mục đang mở có vùng tròn nền primary-soft sau icon; ngăn kéo điện thoại vẫn là danh sách ngang. Đáy sidebar: Cài đặt, Đăng xuất. Các trang quản trị gom vào trang Cài đặt hai cột (menu nhóm bên trái, nội dung bên phải) như mockup Settings.
 - **Top bar** một dòng 48px: breadcrumb trái; nút chính, chuông, tài khoản phải. Không chồng hai ba tầng header.
 - **Trang dữ liệu:** dải tab với Dashboard và "+" ghim trái → thanh công cụ một dòng (thao tác hay dùng trái; một ô tìm, mật độ dòng, menu "•••" cho việc ít dùng bên phải) → bảng → xem chi tiết bằng ngăn kéo trượt phải 420–560px.
 - **Trang báo cáo:** thanh chọn kỳ một hàng → hàng thẻ KPI → lưới biểu đồ 2 cột.

@@ -582,3 +582,10 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 ## 12H-42 Nút chọn view gộp một (29/11)
 
 - `datahub/view-tabs.tsx`: một nút trơn (hover mới có nền) "tên view ▾"; menu = danh sách view, "Thêm view", rồi tuỳ chọn của view đang mở (nhãn và điều kiện giữ nguyên). Bỏ nút "•••" riêng. `stage2c2` đổi `Tuỳ chọn view` thành `Chọn view`. `stage2c2` `openTool` mở công cụ từ menu "Thêm thao tác" khi nút đã gập vào "…" ở 1280px (từ 12H-4/15).
+
+## 12H-43 Sidebar dạng cột icon (03/12)
+
+- `pages/shell.tsx`: `SideNav` có prop `variant` ("rail" cho desktop, "list" cho ngăn kéo điện thoại, giữ nguyên kiểu cũ) thay prop `collapsed`. Bỏ state `collapsed`, `toggleCollapsed`, `SIDEBAR_KEY`, `readCollapsed`, nút Thu gọn/Mở rộng; `aside` rộng cố định 84px, đầu cột chỉ có `Brand compact`.
+- Mục rail: Link/nút `group` dọc, vùng tròn 44px (`size-11`) nền `primary-soft` khi rê chuột (`group-hover`) hoặc đang mở (`group-[.active]`), icon 22px, nhãn 12px/500 (đang mở 600, màu primary), `text-balance` để ngắt hai dòng đẹp; không để padding ngang cho nhãn vì "Onboarding" (khoảng 63px) vừa 76px nhưng bị cắt chữ nếu có `px-1`.
+- Ở màn cao 900px, tám mục chưa đủ chỗ cho cả đáy cột nếu có nhiều dòng; danh sách cuộn (không thanh cuộn) như thiết kế. Hiện nhãn một dòng nên "AI Hub" vẫn lọt ở 1440x900.
+- Sửa dòng "Sidebar 220px, thu gọn 64px" cũ ở `module12-giao-dien.md` mục chuẩn chung.

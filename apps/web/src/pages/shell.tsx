@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, ChevronsLeft, ChevronsRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BRAND_NAME } from "@/components/brand";
@@ -115,40 +115,47 @@ function crumbs(path: string): Crumb[] {
   return [{ label: BRAND_NAME, to: "/" }];
 }
 
-const SIDEBAR_KEY = "soe.sidebar.collapsed";
-const readCollapsed = () => {
-  try {
-    return window.localStorage.getItem(SIDEBAR_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[#4B5068] transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
+// Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
+const railBase = "group flex w-full flex-col items-center gap-1 rounded-[9px] py-1 text-[12px] font-medium leading-[1.2] text-[#4B5068] transition-colors duration-[130ms]";
+const railDisc = "flex size-11 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
+const railActive = "[&.active]:font-semibold [&.active]:text-primary";
 
-/** The menu list; the sidebar on a wide screen and the drawer on a narrow one use the same markup. */
-function SideNav({ items, collapsed, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; collapsed: boolean; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
-  const text = collapsed ? "sr-only" : "truncate";
+/** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
+function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
+  const rail = variant === "rail";
+  const entry = (Icon: LucideIcon, text: string) =>
+    rail ? (
+      <>
+        <span className={railDisc}>
+          <Icon size={22} aria-hidden className="shrink-0" />
+        </span>
+        <span className="max-w-full text-balance break-words text-center">{text}</span>
+      </>
+    ) : (
+      <>
+        <Icon size={16} aria-hidden className="shrink-0" />
+        <span className="truncate">{text}</span>
+      </>
+    );
+  const cls = (...x: Parameters<typeof cn>) => cn(rail ? [railBase, railActive] : [linkBase, linkActive], ...x);
   return (
-    <nav aria-label={label} className="flex min-h-0 flex-1 flex-col px-2 pb-3">
-      <div className="contain-scroll-y no-scrollbar flex flex-1 flex-col gap-1.5 overflow-y-auto">
+    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col pb-3", rail ? "px-1" : "px-2")}>
+      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-2" : "gap-1.5")}>
         {items.map((n) => (
-          <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} title={collapsed ? n.label : undefined} className={cn(linkBase, linkActive, n.to === forceActive && "active", collapsed && "justify-center px-0")}>
-            <n.icon size={16} aria-hidden className="shrink-0" />
-            <span className={text}>{n.label}</span>
+          <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
+            {entry(n.icon, n.label)}
           </Link>
         ))}
       </div>
-      <div className="mt-2 flex flex-col gap-1.5 border-t border-border-soft pt-2">
-        <Link to="/cai-dat" onClick={onNavigate} title={collapsed ? "Cài đặt" : undefined} className={cn(linkBase, linkActive, settingsActive && "active", collapsed && "justify-center px-0")}>
-          <Settings size={16} aria-hidden className="shrink-0" />
-          <span className={text}>Cài đặt</span>
+      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "gap-2" : "gap-1.5")}>
+        <Link to="/cai-dat" onClick={onNavigate} className={cls(settingsActive && "active")}>
+          {entry(Settings, "Cài đặt")}
         </Link>
         {onLogout && (
-          <button type="button" onClick={onLogout} aria-label="Đăng xuất" title={collapsed ? "Đăng xuất" : undefined} className={cn(linkBase, "cursor-pointer", collapsed && "justify-center px-0")}>
-            <LogOut size={16} aria-hidden className="shrink-0" />
-            <span className={text}>Đăng xuất</span>
+          <button type="button" onClick={onLogout} aria-label="Đăng xuất" className={cls("cursor-pointer")}>
+            {entry(LogOut, "Đăng xuất")}
           </button>
         )}
       </div>
@@ -177,7 +184,6 @@ export function Shell() {
   // The narrow-screen menu closes by itself when the page changes: it is "open" only for the path it was opened on.
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = openPath === path;
-  const [collapsed, setCollapsed] = useState(readCollapsed);
   // Page-owned parts of the top bar: the last breadcrumb and the slot for the page's action buttons.
   const [leaf, setLeaf] = useState<string | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
@@ -192,16 +198,6 @@ export function Shell() {
     return () => actionsEl.removeEventListener("click", close);
   }, [actionsEl]);
   const chrome = useMemo(() => ({ setLeaf, addActions: (d: number) => setActionCount((c) => c + d), actionsEl }), [actionsEl]);
-  const toggleCollapsed = () => {
-    setCollapsed((c) => {
-      try {
-        window.localStorage.setItem(SIDEBAR_KEY, c ? "0" : "1");
-      } catch {
-        /* storage blocked: the choice just is not remembered */
-      }
-      return !c;
-    });
-  };
   // While the session is being closed the signed-in screens leave first, so no page, focus refetch or live stream goes out with the dying session (stray 401).
   useLiveUpdates(!!me && !closing);
   useSearchHotkey();
@@ -265,23 +261,13 @@ export function Shell() {
         Bỏ qua, tới nội dung
       </a>
       <div className="flex h-full overflow-hidden bg-card md:rounded-frame md:shadow-frame">
-        <aside className={cn("hidden shrink-0 flex-col border-r border-border-soft bg-sidebar transition-[width] duration-[220ms] ease-[cubic-bezier(0.16,1,0.3,1)] lg:flex", collapsed ? "w-16" : "w-[224px]")}>
-          <div className={cn("flex h-14 shrink-0 items-center gap-1 px-2", collapsed ? "justify-center" : "justify-between")}>
-            <Link to="/" aria-label="SoE HUB, về Tổng quan" className="min-w-0">
-              <Brand compact={collapsed} />
+        <aside className="hidden w-[84px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
+          <div className="flex h-14 shrink-0 items-center justify-center">
+            <Link to="/" aria-label="SoE HUB, về Tổng quan">
+              <Brand compact />
             </Link>
-            {!collapsed && (
-              <button type="button" onClick={toggleCollapsed} aria-label="Thu gọn menu" className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground">
-                <ChevronsLeft size={18} aria-hidden />
-              </button>
-            )}
           </div>
-          {collapsed && (
-            <button type="button" onClick={toggleCollapsed} aria-label="Mở rộng menu" className="mx-auto mb-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground">
-              <ChevronsRight size={18} aria-hidden />
-            </button>
-          )}
-          <SideNav items={items} collapsed={collapsed} label="Menu chính" onLogout={logout} settingsActive={isSettingsPath(shown)} forceActive={reviewActive} />
+          <SideNav items={items} variant="rail" label="Menu chính" onLogout={logout} settingsActive={isSettingsPath(shown)} forceActive={reviewActive} />
         </aside>
 
         <Dialog.Root open={open} onOpenChange={(o) => setOpenPath(o ? path : null)}>
@@ -295,7 +281,7 @@ export function Shell() {
                 </Link>
               </div>
               {/* A tap on the link of the page already open changes no path, so the menu is closed by the tap itself. */}
-              <SideNav items={items} collapsed={false} label="Menu điện thoại" settingsActive={isSettingsPath(shown)} forceActive={reviewActive} onNavigate={() => setOpenPath(null)} />
+              <SideNav items={items} variant="list" label="Menu điện thoại" settingsActive={isSettingsPath(shown)} forceActive={reviewActive} onNavigate={() => setOpenPath(null)} />
             </Dialog.Content>
           </Dialog.Portal>
 
