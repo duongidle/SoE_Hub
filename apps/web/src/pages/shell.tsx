@@ -19,16 +19,16 @@ import { SettingsLayout } from "./settings";
 
 const PUBLIC_PATHS = ["/dang-nhap", "/dang-ky", "/quen-mat-khau"];
 
-type NavItem = { to: string; label: string; icon: LucideIcon; permission: string | null; dealOnly?: boolean; guestOnly?: boolean; /** Not for the Guest. */ noGuest?: boolean; onboarding?: boolean };
+type NavItem = { to: string; label: string; icon: LucideIcon; permission: string | null; dealOnly?: boolean; guestOnly?: boolean; /** Not for the Guest. */ noGuest?: boolean; onboarding?: boolean; /** Where the label breaks in the narrow icon column; none = one line. */ lines?: [string, string] };
 
 /** Menu items. A user sees an item only when the permission list returned by the API contains its permission. */
 const NAV: NavItem[] = [
   { to: "/", label: "Tổng quan", icon: LayoutDashboard, permission: null },
   { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
-  { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
-  { to: "/quan-ly-deal", label: "Quản lý Deal", icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
+  { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
+  { to: "/quan-ly-deal", label: "Quản lý Deal", lines: ["Quản lý", "Deal"], icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
   { to: "/workhub", label: "Workhub", icon: BriefcaseBusiness, permission: null, noGuest: true },
-  { to: "/form", label: "Dynamic Form", icon: FileText, permission: "form:form:create" },
+  { to: "/form", label: "Dynamic Form", lines: ["Dynamic", "Form"], icon: FileText, permission: "form:form:create" },
   { to: "/onboarding", label: "Onboarding", icon: UserCheck, permission: "onboarding:path:read", onboarding: true },
   { to: "/knowledge", label: "Knowledge", icon: BookOpen, permission: "knowledge:article:read" },
   { to: "/ai-hub", label: "AI Hub", icon: Sparkles, permission: "aihub:skill:read" },
@@ -125,7 +125,7 @@ const railActive = "[&.active]:font-semibold [&.active]:text-primary [&.active]:
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
 function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
   const rail = variant === "rail";
-  const entry = (Icon: LucideIcon, text: string, iconOnly = false) =>
+  const entry = (Icon: LucideIcon, text: string, iconOnly = false, lines?: [string, string]) =>
     rail && iconOnly ? (
       <span className={railDisc}>
         <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
@@ -135,11 +135,10 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
         <span className={railDisc}>
           <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
         </span>
-        {/* Labels of two or more words and over 9 characters always break before the last word ("Quản lý / Deal"). */}
         <span className="max-w-[68px] text-center tracking-tight">
-          {text.length > 9 && text.includes(" ") ? (
+          {lines ? (
             <>
-              <span className="block">{text.slice(0, text.lastIndexOf(" "))}</span> <span className="block">{text.slice(text.lastIndexOf(" ") + 1)}</span>
+              <span className="block">{lines[0]}</span> <span className="block">{lines[1]}</span>
             </>
           ) : (
             text
@@ -158,7 +157,7 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
       <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-3 px-1.5" : "gap-1.5")}>
         {items.map((n) => (
           <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
-            {entry(n.icon, n.label)}
+            {entry(n.icon, n.label, false, n.lines)}
           </Link>
         ))}
       </div>
