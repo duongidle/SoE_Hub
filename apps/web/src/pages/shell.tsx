@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { ThemeSync } from "@/lib/appearance-sync";
 import { Palette } from "lucide-react";
 import { can, useLiveUpdates, useMe } from "@/lib/session";
+import { dateLine, greetingFor } from "@/lib/greeting";
 import { initialsOf } from "@/lib/people";
 import { useSearchHotkey } from "@/lib/search-hotkey";
 import { HelpButton } from "./feedback/help";
@@ -308,6 +309,12 @@ export function Shell() {
                   <Menu size={20} aria-hidden />
                 </Button>
               </Dialog.Trigger>
+              {shown === "/" ? (
+                <p data-testid="home-greeting" className="flex min-w-0 items-baseline gap-1.5 text-[15px]">
+                  <span className="flex min-w-0 font-medium text-foreground"><span className="shrink-0">{greetingFor(new Date())}{me ? "," : ""}&nbsp;</span><span className="truncate">{me?.user.full_name}</span></span>
+                  <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">· {dateLine(new Date())}</span>
+                </p>
+              ) : (
               <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[15px]">
                 {trail.map((t, i) => {
                   const last = i === trail.length - 1;
@@ -323,6 +330,7 @@ export function Shell() {
                   );
                 })}
               </nav>
+              )}
               <SaveStatus className="ml-1" />
               <div className="ml-auto flex items-center gap-1">
                 {actionCount > 0 && (

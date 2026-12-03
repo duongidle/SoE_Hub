@@ -720,3 +720,9 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Hộp Thông báo (`pages/notify/inbox.tsx`): "Đọc tất cả" thành nút biểu tượng CheckCheck cỡ 16, cùng kích thước, viền, bo với nút "+" và đứng trước nó; `aria-label` và `title` "Đánh dấu đã đọc tất cả"; vẫn disabled khi không có chưa đọc.
 - "Chưa đọc" bỏ công tắc, thành chip bật/tắt (`aria-pressed`) cao 34px bằng Segmented bên cạnh: tắt chữ muted + viền; bật nền `primary-soft`, chữ primary. Dùng chung cho trang `/thong-bao`. Không đổi hành vi, không thêm chữ.
 - Ảnh: scratchpad `12h56/`.
+
+## 12H-55 Lời chào Tổng quan lên top bar (04/12)
+
+- Ở `/`, `shell.tsx` thay breadcrumb bằng `<p data-testid="home-greeting">`: "Chào buổi …, <tên>" (font-medium, foreground, 15px) + " · Thứ … dd/mm/yyyy" (muted, nhỏ hơn, ẩn dưới 640px). Lời chào cố định, tên truncate nên không đẩy chuông/tài khoản. Không còn chữ "Tổng quan" trên top bar.
+- `greetingFor`, `dateLine` dời từ `pages/home.tsx` sang `lib/greeting.ts` (không còn nơi gọi nào khác). Thân trang bỏ dòng `<p>`, giữ h1 sr-only.
+- Ảnh: scratchpad `12h55/`. Ảnh chụp ở 1280 (viewport của spec) và 375; tên thử dài nên ở 375 phần tên bị cắt hết.
