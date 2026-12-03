@@ -714,3 +714,9 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 - Hàng tab Tổng quan (`pages/home-tabs.tsx`): "Mở dashboard" (Link, `home-open-dashboard`) và "Ghim dashboard" (`pin-dashboard`) bỏ chữ, chỉ còn icon ArrowUpRight và Pin cỡ 16, cùng kiểu nút "…" (`buttonClass` ghost, `!px-1.5`, màu chữ thường, không tô primary). Mỗi nút có `aria-label` và `title` ("Mở dashboard", "Ghim dashboard"; title của Ghim rút gọn cho cùng ý). Bỏ vạch ngăn dọc. Thứ tự [Mở] [Ghim] […]; không có tab đang mở thì chỉ còn Ghim, không `canPin` thì không có Ghim. Popover giữ nguyên. Không đổi dữ liệu hay quyền.
 - Ảnh: scratchpad `12h54/` (`desktop-pinned.png`, `phone-pinned.png`).
+
+## 12H-56 "Đọc tất cả" và "Chưa đọc" gọn lại (04/12)
+
+- Hộp Thông báo (`pages/notify/inbox.tsx`): "Đọc tất cả" thành nút biểu tượng CheckCheck cỡ 16, cùng kích thước, viền, bo với nút "+" và đứng trước nó; `aria-label` và `title` "Đánh dấu đã đọc tất cả"; vẫn disabled khi không có chưa đọc.
+- "Chưa đọc" bỏ công tắc, thành chip bật/tắt (`aria-pressed`) cao 34px bằng Segmented bên cạnh: tắt chữ muted + viền; bật nền `primary-soft`, chữ primary. Dùng chung cho trang `/thong-bao`. Không đổi hành vi, không thêm chữ.
+- Ảnh: scratchpad `12h56/`.

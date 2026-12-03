@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Pin, Plus } from "lucide-react";
+import { Bell, CheckCheck, Pin, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, ErrorText, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
@@ -113,14 +113,11 @@ export function relTime(iso: string): string {
   return `${dd}/${m} ${hm}`;
 }
 
-/** The "Chưa đọc" switch. */
+/** The "Chưa đọc" filter: a toggle chip as tall as the segmented control next to it. */
 function UnreadToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={onClick} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn("inline-flex h-[34px] shrink-0 items-center rounded-[10px] border px-3 text-xs transition-colors", on ? "border-primary/30 bg-primary-soft font-semibold text-primary" : "border-border font-medium text-muted-foreground hover:text-foreground")}>
       Chưa đọc
-      <span className={cn("flex h-4 w-7 items-center rounded-full p-0.5 transition-colors", on ? "bg-primary" : "bg-border")}>
-        <span className={cn("size-3 rounded-full bg-card shadow-sm transition-transform", on && "translate-x-3")} />
-      </span>
     </button>
   );
 }
@@ -214,7 +211,9 @@ export function BellButton({ me }: { me: Me }) {
               {n > 0 && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-primary">{n > 99 ? "99+" : n}</span>}
             </div>
             <div className="flex items-center gap-1">
-              <button type="button" disabled={n === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })} className="h-7 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-primary-soft hover:text-primary disabled:opacity-50">Đọc tất cả</button>
+              <button type="button" aria-label="Đánh dấu đã đọc tất cả" title="Đánh dấu đã đọc tất cả" disabled={n === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })} className="flex size-7 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-50 disabled:hover:border-border disabled:hover:text-foreground">
+                <CheckCheck size={16} aria-hidden />
+              </button>
               {canRemind && (
                 <button type="button" aria-label="Tạo nhắc hẹn mới" title="Tạo nhắc hẹn mới" onClick={() => { setOpen(false); setCreating(true); }} className="flex size-7 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:border-primary hover:text-primary">
                   <Plus size={14} aria-hidden />
