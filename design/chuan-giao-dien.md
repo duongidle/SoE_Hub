@@ -48,6 +48,8 @@ Giới hạn khi dùng skill trong dự án này:
 
 ## Hệ thống thiết kế
 
+**Chỉ dùng token, không màu cứng, phải chạy cả sáng và tối** (12H-47B): không viết mã màu, `rgb()` hay lớp màu Tailwind cố định (`bg-white`, `text-slate-*`, `border-[#…]`, `indigo/violet…`) trong `apps/web/src`; dùng token của `index.css` (`bg-card`, `text-muted-foreground`, `bg-ok-bg text-ok`, `bg-overlay`…; chữ trên nền `bg-primary` là `text-primary-foreground`). Canvas (lưới, ECharts) đọc màu qua `token()` và đưa `useThemeVersion()` vào nơi dựng, để đổi chủ đề thì vẽ lại. Ngoại lệ chỉ là màu do người dùng chọn làm nội dung (màu form, màu nhấn). Chụp ảnh cả hai chế độ khi rà màn mới.
+
 - **Màu:** chỉ dùng token trong `apps/web/src/index.css` (background, foreground, muted, border, primary, ok, warn, bad…). Không viết mã màu cứng trong component; cần màu mới thì thêm token. Màu nhấn (primary) chỉ cho nút chính, mục đang chọn, trạng thái; không dùng để trang trí. Mỗi màn chỉ một nút chính.
 - **Font:** Be Vietnam Pro cho toàn bộ chữ, tự host bằng gói `@fontsource/be-vietnam-pro` (không gọi Google Fonts), các độ đậm 400 / 500 / 600 / 700, `font-display: swap`.
 - **Độ đậm và làm mảnh chữ** (Dương chốt 28/11/2026, theo mockup; giữ Be Vietnam Pro): `body` có `-webkit-font-smoothing: antialiased`. 400 cho chữ thân, ô bảng, danh sách, mô tả; 500 cho nhãn, nút, tab, menu, chip, tiêu đề cột; 600 cho tiêu đề thẻ, tiêu đề trang, số KPI; hạn chế 700.

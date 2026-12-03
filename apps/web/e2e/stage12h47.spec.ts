@@ -33,6 +33,8 @@ test.beforeAll(async ({ browser }, info) => {
   await seedPeople(API, admin, [{ email: email("u1"), name: `Thành viên 12H47 ${RUN}`, roles: ["manager"] }], PASSWORD());
   s = await Session.open(browser, p, "u1");
   await s.login(email("u1"), PASSWORD());
+  // The sign-in request must finish before the first goto, or the goto aborts it and the page stays on the sign-in form.
+  await expect(s.page.getByRole("navigation", { name: "Menu chính" })).toBeVisible();
 });
 test.afterEach(async ({ browserName: _b }, info) => {
   if (info.status !== info.expectedStatus) await s.shot("FAILED").catch(() => undefined);
@@ -81,10 +83,19 @@ test("chọn màu nhấn và nền: áp ngay, tải lại vẫn giữ, trang đ�
   await expect(page.getByRole("navigation", { name: "Menu chính" })).toBeVisible();
   await shot("tong-quan-cam-tron");
 
-  // Chế độ Tối chỉ đặt data-theme (47B làm màu tối).
+  // Chế độ Tối (47B): html có data-theme="dark", nền body và thẻ tối, màu nhấn là bản tối; trở lại Sáng thì mất.
   await page.goto("/tai-khoan/giao-dien");
   await page.getByTestId("mode-dark").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const luma = (c: string) => { const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(c)!; return (0.2126 * +m[1]! + 0.7152 * +m[2]! + 0.0722 * +m[3]!) / 255; };
+  const colorOf = (sel: string, prop: "backgroundColor" | "color") => page.evaluate(([s, pr]) => getComputedStyle(document.querySelector(s!)!)[pr as "color"], [sel, prop]);
+  const tokenColor = (n: string) => page.evaluate((v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }, n);
+  expect(luma(await tokenColor("--card"))).toBeLessThan(0.15);
+  expect(luma(await tokenColor("--background"))).toBeLessThan(0.15);
+  expect(luma(await colorOf("main", "color"))).toBeGreaterThan(0.5);
+  expect(await primary(page)).toBe("#fb923c");
+  await expect(page.getByTestId("appearance")).toBeVisible();
+  await shot("giao-dien-toi");
   await page.getByTestId("mode-light").click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
 
