@@ -1,7 +1,7 @@
 // The grading screen and "my quiz results" (design module7 6.2, 6.4, 14).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, ChevronRight, ExternalLink, SkipForward, Table2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, CircleCheck, Clock, ExternalLink, FileText, SkipForward, Star, Table2, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { Badge } from "@/components/ui/badge";
@@ -170,26 +170,33 @@ interface Attempt { attempt: number; score: number; max: number; result: string 
 interface MineForm { form_id: string; code: string; name: string; state: string; attempts_used: number; max_attempts: number | null; last: { score: number; max: number; result: string | null; pending: boolean; submitted_at: string } | null }
 
 /** One form's attempts: the score, the result, and (when the owner allows it and the form is closed) each question with the answer and the right one. */
-function MyAttempts({ code }: { code: string }) {
+function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
   const q = useQuery({ queryKey: ["quiz-mine", code], queryFn: () => api<{ name: string; state: string; attempts_used: number; max_attempts: number | null; attempts: Attempt[] }>("GET", `/fill/${code}/mine`) });
   if (q.error) return <ErrorState error={q.error} />;
   if (!q.data) return <p className="text-muted-foreground">Đang tải…</p>;
   const d = q.data;
   return (
     <div className="flex flex-col gap-3" data-testid="my-quiz">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-card px-4 py-3 shadow-card">
-        <div className="min-w-0">
-          <h2 className="font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
-          <p className="text-sm text-muted-foreground">Đã làm <b className="font-semibold text-foreground">{d.attempts_used}</b>{d.max_attempts ? ` / ${d.max_attempts}` : ""} lần{d.state === "closed" ? " · form đã đóng" : ""}</p>
+      {compact ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">{d.max_attempts ? `Còn lại ${Math.max(d.max_attempts - d.attempts_used, 0)} lượt` : "Không giới hạn lượt"}{d.state === "closed" ? " · form đã đóng" : ""}</p>
+          {d.state === "open" && (!d.max_attempts || d.attempts_used < d.max_attempts) && <a className={buttonClass({ variant: "secondary" })} href={`/f/${code}`} data-testid="my-quiz-retry">Làm lại lượt {d.attempts_used + 1}</a>}
         </div>
-        {d.state === "open" && (!d.max_attempts || d.attempts_used < d.max_attempts) && <a className={buttonClass({ variant: "secondary" })} href={`/f/${code}`}>Làm lại</a>}
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-card px-4 py-3 shadow-card">
+          <div className="min-w-0">
+            <h2 className="font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
+            <p className="text-sm text-muted-foreground">Đã làm <b className="font-semibold text-foreground">{d.attempts_used}</b>{d.max_attempts ? ` / ${d.max_attempts}` : ""} lần{d.state === "closed" ? " · form đã đóng" : ""}</p>
+          </div>
+          {d.state === "open" && (!d.max_attempts || d.attempts_used < d.max_attempts) && <a className={buttonClass({ variant: "secondary" })} href={`/f/${code}`}>Làm lại</a>}
+        </div>
+      )}
       {d.attempts.length === 0 && <p className="px-1 text-sm text-muted-foreground">Người ra đề chưa cho xem điểm.</p>}
       {[...d.attempts].reverse().map((a) => (
         <section key={a.attempt} className="overflow-hidden rounded-card border border-border bg-card shadow-card" data-testid="my-quiz-attempt">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <p className="font-medium">Lần {a.attempt}<span className="ml-3 text-lg font-semibold tabular-nums">{a.score}/{a.max}</span></p>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">{fmtTime(a.submitted_at)}<ResultChip result={a.result} /></span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">{fmtTime(a.submitted_at)}<ResultChip result={a.pending ? null : a.result} /></span>
           </div>
           {a.comment && <p className="border-t border-border-soft bg-muted/40 px-4 py-2 text-sm">{a.comment}</p>}
           {a.items && a.items.length > 0 && (
@@ -216,35 +223,102 @@ function MyAttempts({ code }: { code: string }) {
   );
 }
 
+/** Status filter of "my quiz results": by the last attempt of each form. */
+type MineFilter = "all" | "pass" | "fail" | "wait";
+const mineKind = (f: MineForm): MineFilter | null => (!f.last ? null : f.last.pending || f.last.result === null ? "wait" : /^không/i.test(f.last.result) ? "fail" : /^đạt$/i.test(f.last.result) ? "pass" : null);
+const pct = (l: { score: number; max: number }) => (l.max > 0 ? (l.score / l.max) * 100 : 0);
+
+function MineStat({ label, tone, icon: Icon, children }: { label: string; tone: string; icon: typeof FileText; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-4 shadow-card">
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="mt-1 text-[24px] font-bold leading-tight tabular-nums">{children}</p>
+      </div>
+      <span className={"flex size-10 shrink-0 items-center justify-center rounded-[11px] " + tone}><Icon size={20} aria-hidden /></span>
+    </div>
+  );
+}
+
+function MineList({ items }: { items: MineForm[] }) {
+  const [filter, setFilter] = useState<MineFilter>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const count = (k: MineFilter) => items.filter((f) => mineKind(f) === k).length;
+  const judged = items.filter((f) => f.last && !f.last.pending && f.last.result !== null);
+  const passed = items.filter((f) => mineKind(f) === "pass");
+  const avg = passed.length ? passed.reduce((s, f) => s + pct(f.last!), 0) / passed.length : null;
+  const shown = filter === "all" ? items : items.filter((f) => mineKind(f) === filter);
+  const chips = ([["all", "Tất cả", items.length], ["pass", "Đạt", count("pass")], ["fail", "Không đạt", count("fail")], ["wait", "Chờ chấm", count("wait")]] as [MineFilter, string, number][])
+    .filter(([k, , n]) => k === "all" || n > 0 || filter === k);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="my-quiz-stats">
+        <MineStat label="Tổng bài đã nộp" tone="bg-primary-soft text-primary" icon={FileText}>{items.length} <span className="text-xs font-medium text-muted-foreground">bài test</span></MineStat>
+        <MineStat label="Số bài đã đạt" tone="bg-ok-bg text-ok" icon={CircleCheck}><span className="text-ok">{passed.length} / {judged.length}</span> <span className="text-xs font-medium text-muted-foreground">{judged.length ? `(${Math.round((passed.length / judged.length) * 100)}%)` : ""}</span></MineStat>
+        <MineStat label="Điểm TB các bài đạt" tone="bg-ai-bg text-ai" icon={Star}>{avg === null ? "—" : avg.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} <span className="text-xs font-medium text-muted-foreground">/ 100</span></MineStat>
+        <MineStat label="Đang chờ chấm điểm" tone="bg-warn-bg text-warn" icon={Clock}><span className="text-warn">{count("wait")}</span> <span className="text-xs font-medium text-muted-foreground">bài</span></MineStat>
+      </div>
+      <Segmented<MineFilter> label="Lọc theo kết quả" role="radio" value={filter} onChange={setFilter} className="self-start" items={chips.map(([value, label, n]) => ({ value, label, count: n }))} />
+      <div className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+        <div className="hidden grid-cols-12 gap-4 border-b border-border-soft bg-muted/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
+          <div className="col-span-5">Tên bài kiểm tra</div>
+          <div className="col-span-3">Lượt làm &amp; thời gian nộp</div>
+          <div className="col-span-2">Điểm số</div>
+          <div className="col-span-2 text-right">Trạng thái</div>
+        </div>
+        {shown.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">Không có bài nào ở mục này</p>}
+        <ul className="divide-y divide-border-soft" data-testid="my-quiz-forms">
+          {shown.map((f) => {
+            const on = open === f.form_id;
+            const kind = mineKind(f);
+            return (
+              <li key={f.form_id}>
+                <button type="button" onClick={() => setOpen(on ? null : f.form_id)} aria-expanded={on} data-testid="my-quiz-form"
+                  className="group grid w-full cursor-pointer grid-cols-1 items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-primary-soft/40 lg:grid-cols-12 lg:gap-4">
+                  <span className="min-w-0 lg:col-span-5">
+                    <span className="block truncate text-sm font-bold group-hover:text-primary" title={f.name}>{f.name}</span>
+                    {f.state === "closed" && <span className="block text-[11px] text-muted-foreground">Form đã đóng</span>}
+                  </span>
+                  <span className="flex flex-col gap-0.5 text-[13px] lg:col-span-3">
+                    <span className="font-semibold tabular-nums">Lượt {f.attempts_used}{f.max_attempts ? ` / ${f.max_attempts}` : ""}</span>
+                    {f.last && <span className="text-xs tabular-nums text-muted-foreground">Nộp lúc {fmtTime(f.last.submitted_at)}</span>}
+                  </span>
+                  <span className="flex flex-col gap-1 lg:col-span-2">
+                    {f.last ? (
+                      <>
+                        <span className="flex items-baseline gap-1 tabular-nums"><span className={"text-[15px] font-bold " + (kind === "wait" ? "text-warn" : kind === "fail" ? "text-bad" : "")}>{f.last.score}</span><span className="text-xs font-medium text-muted-foreground">/ {f.last.max}</span></span>
+                        <span className="h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-muted"><span className={"block h-full rounded-full " + (kind === "pass" ? "bg-ok" : kind === "fail" ? "bg-bad" : "bg-warn")} style={{ width: `${Math.min(pct(f.last), 100)}%` }} /></span>
+                      </>
+                    ) : <span className="text-xs text-muted-foreground">—</span>}
+                  </span>
+                  <span className="flex items-center justify-between gap-2 lg:col-span-2 lg:justify-end">
+                    {f.last ? <ResultChip result={f.last.pending ? null : f.last.result} /> : <span />}
+                    <ChevronRight size={16} className={"shrink-0 text-muted-foreground transition-transform duration-150 group-hover:text-primary " + (on ? "rotate-90" : "")} aria-hidden />
+                  </span>
+                </button>
+                {on && <div className="border-t border-border-soft bg-muted/40 px-5 py-4" data-testid="my-quiz-detail"><MyAttempts code={f.code} compact /></div>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 /** "My quiz results": the forms I took (`/form/bai-lam`), or one form's attempts (`?code=`). What I see follows the form's setting. */
 export function MyQuizPage() {
   const code = param("code");
   const q = useQuery({ queryKey: ["quiz-mine-forms"], queryFn: () => api<MineForm[]>("GET", "/quiz/mine"), enabled: !code });
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className={"mx-auto " + (code ? "max-w-[760px]" : "max-w-[1040px]")}>
       <PageTitle>Bài làm của tôi</PageTitle>
       {code ? (
         <>
           <a href="/form/bai-lam" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={14} aria-hidden />Tất cả bài làm</a>
           <MyAttempts code={code} />
         </>
-      ) : q.error ? <ErrorState error={q.error} /> : !q.data ? <p className="text-muted-foreground">Đang tải…</p> : q.data.length === 0 ? <EmptyState title="Chưa có bài làm" /> : (
-        <ul className="overflow-hidden rounded-card border border-border bg-card shadow-card" data-testid="my-quiz-forms">
-          {q.data.map((f) => (
-            <li key={f.form_id} className="border-b border-border-soft last:border-b-0">
-              <a href={`/form/bai-lam?code=${f.code}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/60" data-testid="my-quiz-form">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium" title={f.name}>{f.name}</span>
-                  <span className="block text-xs text-muted-foreground">{f.attempts_used}{f.max_attempts ? ` / ${f.max_attempts}` : ""} lần{f.last ? ` · ${fmtTime(f.last.submitted_at)}` : ""}{f.state === "closed" ? " · form đã đóng" : ""}</span>
-                </span>
-                {f.last && <span className="text-base font-semibold tabular-nums">{f.last.score}/{f.last.max}</span>}
-                {f.last && <ResultChip result={f.last.result} />}
-                <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      ) : q.error ? <ErrorState error={q.error} /> : !q.data ? <p className="text-muted-foreground">Đang tải…</p> : q.data.length === 0 ? <EmptyState title="Chưa có bài làm" /> : <MineList items={q.data} />}
     </div>
   );
 }
