@@ -52,6 +52,17 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-46 Tổng quan Onboarding theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_onboarding_trang_tong_quan.html`. Trang Tổng quan của Leader/Manager (`follow.tsx`, `/onboarding/theo-doi` hoặc trang Onboarding mặc định của người có quyền tạo lộ trình). Chỉ đổi giao diện, số lấy từ `onboarding.overview` đã có.
+
+- **Thanh trên:** breadcrumb "Onboarding › Tổng quan"; nút phụ "Lộ trình & mẫu" (mở trang `plans.tsx` như hiện tại, **không** làm ngăn kéo thư viện của mockup vì trang đó có cả sửa, nhân bản, xoá) và nút chính "Gắn lộ trình" mở **hộp thoại** gắn (nhân sự, lộ trình, ngày bắt đầu) dùng đúng lệnh gắn đã có.
+- **Ba thẻ số một hàng:** Đang onboard (n nhân sự đang chạy), Có việc trễ (n; 0 thì chữ xanh "Không có cảnh báo"), Sắp xong trong 2 tuần (n · k đã hoàn thành).
+- **Thanh lọc một thẻ:** nút phân đoạn Tất cả / Trễ (kèm số), ô tìm tên hoặc lộ trình, chọn team, chọn lộ trình, chọn trạng thái (Đang chạy / Đã hoàn thành (n) / Tất cả). Lọc giữ ở URL như hiện tại.
+- **Danh sách** "Danh sách nhân sự Onboarding (n)": mỗi người một hàng: avatar chữ tắt, tên, chip team, chip trạng thái, dòng phụ "tên lộ trình · Bắt đầu dd/mm/yyyy" (thêm "Mentor: …" chỉ khi dữ liệu có sẵn); bên phải "Tuần x/N", "% (a/b)", thanh tiến độ, mũi tên; bấm mở trang nhân sự. Thay `MiniRoad` bằng thanh tiến độ như mockup.
+- **Trống:** icon, "Chưa có nhân sự nào đang onboard", nút "Mở Lộ trình & mẫu" và "Xem nhân sự đã hoàn thành (n)"; bỏ câu giải thích.
+- Bỏ dòng phụ "Nhấp vào từng dòng…".
+
 ### 12H-45 Trang lộ trình onboard theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_onboarding.html` (thay `de_xuat/onboarding_hanh_trinh.html` cho trang này). Áp cho trang một lộ trình: `PlanView` (`/onboarding` của nhân sự và `/onboarding/nhan-su/$planId` của Leader/Manager), ba nút Hành trình / Hôm nay / Kết quả của tôi. **Không đổi** Theo dõi, danh sách lộ trình, trình sửa. Sidebar của mockup là kiểu cũ: giữ cột icon 12H-43.

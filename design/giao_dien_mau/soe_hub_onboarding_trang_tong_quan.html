@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Onboarding · Tổng quan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF0FF;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.30), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.24), transparent 38%),
+        radial-gradient(circle at 50% 94%, rgba(221, 214, 254, 0.25), transparent 44%),
+        var(--bg-canvas);
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Floating App Shell */
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    /* Bento Card */
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow:
+        0 4px 20px -4px rgba(30, 27, 58, 0.04),
+        0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    /* Node transition on 18-week journey */
+    .week-node {
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .week-node:hover {
+      transform: scale(1.14);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex select-none">
+
+  <!-- ===================================================================== -->
+  <!-- TẦNG 1: FLOATING APP SHELL                                            -->
+  <!-- ===================================================================== -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- =================================================================== -->
+    <!-- 1. LEFT SIDEBAR PHẲNG (220px <-> 64px)                              -->
+    <!-- =================================================================== -->
+    <aside id="leftSidebar" class="w-[220px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between shrink-0 transition-all duration-200">
+      <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header -->
+        <div class="h-[48px] px-3.5 border-b border-[#ECEEF5] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-[9px] bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[12px] tracking-tight shrink-0 shadow-2xs">
+              SH
+            </div>
+            <div class="sidebar-label truncate">
+              <div class="font-bold text-[13.5px] text-[#1E1B3A] leading-tight">SoE HUB</div>
+              <div class="text-[10.5px] text-[#646A82] leading-tight">Solution of Excellence</div>
+            </div>
+          </div>
+          <button onclick="toggleSidebar()" title="Thu gọn / Mở rộng thanh bên" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-[#EEF0FF] flex items-center justify-center transition-colors shrink-0">
+            <svg id="sidebarCollapseIcon" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Flat Single-Level Module Navigation (Onboarding Active) -->
+        <nav id="sidebarNavList" class="flex-1 overflow-y-auto py-3 px-2.5 space-y-1">
+          <!-- Rendered by JS -->
+        </nav>
+      </div>
+
+      <!-- Bottom Fixed Actions -->
+      <div class="p-2.5 border-t border-[#ECEEF5] space-y-1 shrink-0">
+        <button onclick="showToast('Mở phân hệ Cài đặt')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 font-medium flex items-center gap-2.5 text-[12.5px] transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="sidebar-label truncate">Cài đặt</span>
+        </button>
+        <button onclick="showToast('Đã đăng xuất phiên làm việc')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-rose-600 hover:bg-rose-50/70 flex items-center gap-2.5 text-[12.5px] font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span class="sidebar-label truncate">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- 2. MAIN WORKSPACE COLUMN                                            -->
+    <!-- =================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px — ĐƠN TUYẾN) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between gap-3 shrink-0 z-20">
+        <!-- Uniform Breadcrumb -->
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[14px] font-medium text-[#646A82]">Onboarding</span>
+          <span class="text-slate-300 text-[14px]">›</span>
+          <span class="text-[14px] font-semibold text-[#1E1B3A]">Tổng quan</span>
+        </div>
+
+        <!-- Right Controls: Lộ trình & mẫu + Help + Bell (6) + User Khuê Võ -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openTemplateModal()" class="h-8.5 px-3.5 rounded-[10px] bg-white hover:bg-[#FAF9FE] text-[#1E1B3A] border border-[#E2E8F0] hover:border-indigo-200 text-[12.5px] font-semibold transition-all flex items-center gap-1.5 shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Lộ trình &amp; mẫu</span>
+          </button>
+
+          <button onclick="openAssignModal()" class="h-8.5 px-3.5 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold transition-colors flex items-center gap-1.5 shadow-2xs">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span class="hidden sm:inline">Gắn lộ trình</span>
+          </button>
+
+          <button onclick="showToast('Tổng quan Onboarding: Theo dõi tiến độ hội nhập, cảnh báo trễ hạn và gắn lộ trình mẫu cho nhân sự mới.')" title="Trợ giúp" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <!-- Notification Bell Badge 6 -->
+          <div class="relative">
+            <button onclick="toggleNotifPopover()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center relative transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="num absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">6</span>
+            </button>
+
+            <div id="notifPopover" class="hidden absolute right-0 mt-2 w-[310px] bg-white border border-slate-200 shadow-xl rounded-[14px] p-3 z-50">
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                <span class="font-semibold text-[12.5px] text-[#1E1B3A]">Thông báo Onboarding (<span class="num">6</span>)</span>
+                <button onclick="toggleNotifPopover()" class="text-[11px] text-[#4F46E5] font-medium">Đóng</button>
+              </div>
+              <div class="space-y-2 text-[12px]">
+                <div class="p-2.5 rounded-[10px] bg-emerald-50/70 border border-emerald-100">
+                  <div class="font-semibold text-[#1E1B3A]">Hoàn thành lộ trình 18 tuần</div>
+                  <div class="num text-[#646A82] text-[11.5px] mt-0.5">Khuê Võ đã hoàn tất 114/114 đầu việc · Đạt chuẩn tốt nghiệp.</div>
+                </div>
+                <div class="p-2.5 rounded-[10px] bg-[#FAF9FE] border border-indigo-100">
+                  <div class="font-semibold text-[#1E1B3A]">Cập nhật mẫu lộ trình Q4</div>
+                  <div class="text-[#646A82] text-[11.5px] mt-0.5">Mẫu "Lộ trình onboard SoE 18 tuần" vừa được cập nhật bộ câu hỏi Work+ Advanced.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Profile: Khuê Võ -->
+          <div class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-[10px] hover:bg-slate-100 cursor-pointer transition-colors">
+            <div class="w-6.5 h-6.5 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">
+              KV
+            </div>
+            <span class="text-[12.5px] font-medium text-[#1E1B3A] hidden sm:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- 3. WORKSPACE BODY (CĂN ĐỒNG TRỤC 24PX: px-6 py-5)                 -->
+      <!-- ================================================================= -->
+      <main class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+        <!-- ROW 1: 3 KPI BENTO CARDS (ĐỒNG TRỤC & GIÀU NGỮ CẢNH) -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <!-- KPI 1: Đang onboard -->
+          <div onclick="setStatusFilter('running')" class="bento-card rounded-[16px] p-4.5 cursor-pointer hover:border-indigo-300 transition-all flex items-center justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 text-[12.5px] font-medium text-[#646A82]">
+                <span class="w-2 h-2 rounded-full bg-[#4F46E5]"></span>
+                <span>Đang onboard</span>
+              </div>
+              <div class="flex items-baseline gap-2.5 pt-0.5">
+                <span id="kpiRunningCount" class="num text-[26px] font-bold text-[#1E1B3A] leading-none">0</span>
+                <span id="kpiRunningSub" class="text-[12px] text-[#646A82]">nhân sự đang chạy</span>
+              </div>
+            </div>
+            <div class="w-11 h-11 rounded-[13px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+          </div>
+
+          <!-- KPI 2: Có việc trễ -->
+          <div onclick="setQuickPill('late')" class="bento-card rounded-[16px] p-4.5 cursor-pointer hover:border-amber-300 transition-all flex items-center justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 text-[12.5px] font-medium text-[#646A82]">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span>Có việc trễ</span>
+              </div>
+              <div class="flex items-baseline gap-2.5 pt-0.5">
+                <span id="kpiLateCount" class="num text-[26px] font-bold text-[#1E1B3A] leading-none">0</span>
+                <span class="text-[12px] text-emerald-700 font-medium">Không có cảnh báo</span>
+              </div>
+            </div>
+            <div class="w-11 h-11 rounded-[13px] bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+          </div>
+
+          <!-- KPI 3: Sắp xong trong 2 tuần -->
+          <div onclick="setStatusFilter('completed')" class="bento-card rounded-[16px] p-4.5 cursor-pointer hover:border-emerald-300 transition-all flex items-center justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 text-[12.5px] font-medium text-[#646A82]">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Sắp xong trong <span class="num">2</span> tuần</span>
+              </div>
+              <div class="flex items-baseline gap-2.5 pt-0.5">
+                <span id="kpiSoonCount" class="num text-[26px] font-bold text-[#1E1B3A] leading-none">0</span>
+                <span class="num text-[12px] text-[#646A82]">· 1 đã hoàn thành</span>
+              </div>
+            </div>
+            <div class="w-11 h-11 rounded-[13px] bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+          </div>
+        </section>
+
+        <!-- ROW 2: UNIFIED SINGLE-LINE TOOLBAR (TABS + 1 SEARCH + 3 COMPACT FILTERS) -->
+        <section class="bento-card rounded-[14px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <!-- Left: Segmented Tabs (Tất cả / Trễ) -->
+          <div class="flex items-center gap-1.5">
+            <button id="pillTab-all" onclick="setQuickPill('all')" class="h-8 px-3.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-colors">
+              Tất cả
+            </button>
+            <button id="pillTab-late" onclick="setQuickPill('late')" class="h-8 px-3.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100 text-[12.5px] font-medium transition-colors flex items-center gap-1.5">
+              <span>Trễ</span>
+              <span class="num px-1.5 py-0.2 rounded-full bg-slate-100 text-[#646A82] text-[10.5px] font-semibold">0</span>
+            </button>
+          </div>
+
+          <!-- Right: 1 Smart Search + 3 Compact Dropdowns -->
+          <div class="flex flex-wrap items-center gap-2 flex-1 sm:justify-end">
+            <!-- Single Unified Search -->
+            <div class="relative w-full sm:w-[240px]">
+              <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="searchOnboardInput" type="text" oninput="renderOverviewContent()" placeholder="Tìm tên hoặc lộ trình..."
+                class="w-full h-8.5 pl-8.5 pr-7 rounded-[9px] bg-[#F8F9FC] border border-[#E2E8F0] focus:border-[#4F46E5] focus:bg-white focus:outline-none text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8]" />
+              <button id="clearSearchBtn" onclick="clearSearchInput()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#1E1B3A] text-[12px]">✕</button>
+            </div>
+
+            <!-- Team Select -->
+            <select id="filterTeam" onchange="renderOverviewContent()" class="h-8.5 px-3 rounded-[9px] bg-white border border-[#E2E8F0] hover:border-indigo-200 focus:border-[#4F46E5] focus:outline-none text-[12.5px] font-medium text-[#1E1B3A] cursor-pointer">
+              <option value="all">Mọi team</option>
+              <option value="Product & Solutions">Product &amp; Solutions</option>
+              <option value="Business Development">Business Development</option>
+              <option value="Customer Success">Customer Success</option>
+            </select>
+
+            <!-- Program Select -->
+            <select id="filterProgram" onchange="renderOverviewContent()" class="h-8.5 px-3 rounded-[9px] bg-white border border-[#E2E8F0] hover:border-indigo-200 focus:border-[#4F46E5] focus:outline-none text-[12.5px] font-medium text-[#1E1B3A] cursor-pointer">
+              <option value="all">Mọi lộ trình</option>
+              <option value="Lộ trình onboard SoE 18 tuần">Lộ trình onboard SoE 18 tuần</option>
+              <option value="Lộ trình Sales B2B 8 tuần">Lộ trình Sales B2B 8 tuần</option>
+            </select>
+
+            <!-- Status Select (Đang chạy / Đã hoàn thành / Tất cả) -->
+            <select id="filterStatus" onchange="renderOverviewContent()" class="h-8.5 px-3 rounded-[9px] bg-[#FAF9FE] border border-indigo-200/80 focus:border-[#4F46E5] focus:outline-none text-[12.5px] font-semibold text-[#4F46E5] cursor-pointer">
+              <option value="running">Đang chạy</option>
+              <option value="completed">Đã hoàn thành (1)</option>
+              <option value="all">Tất cả trạng thái</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- ROW 3: DYNAMIC CONTENT AREA (EMPTY STATE OR MEMBER CARDS/TABLE) -->
+        <section id="overviewContentArea">
+          <!-- Rendered by JS -->
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: GẮN LỘ TRÌNH CHO NHÂN SỰ MỚI                                   -->
+  <!-- ===================================================================== -->
+  <div id="assignModal" class="hidden fixed inset-0 z-50 bg-[#1E1B3A]/35 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E2E8F0] rounded-[18px] shadow-2xl w-full max-w-[460px] overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#ECEEF5] flex items-center justify-between">
+        <div>
+          <h3 class="text-[15px] font-bold text-[#1E1B3A]">Gắn lộ trình Onboarding</h3>
+          <p class="text-[12px] text-[#646A82]">Khởi tạo hành trình hội nhập và tự động giao các mốc Checkpoint</p>
+        </div>
+        <button onclick="closeAssignModal()" class="w-7 h-7 rounded-[8px] hover:bg-slate-100 text-[#646A82] flex items-center justify-center">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-[12.5px]">
+        <div>
+          <label class="block font-semibold text-[#1E1B3A] mb-1">Nhân sự nhận lộ trình</label>
+          <select id="assignMemberSelect" class="w-full h-9.5 px-3 rounded-[10px] border border-[#E2E8F0] bg-white text-[#1E1B3A] focus:border-[#4F46E5] focus:outline-none">
+            <option value="Linh Nguyễn|Business Development|LN">Linh Nguyễn — Business Development</option>
+            <option value="Hà Tùng|Product & Solutions|HT">Hà Tùng — Product &amp; Solutions</option>
+            <option value="Minh Anh|Customer Success|MA">Minh Anh — Customer Success</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-[#1E1B3A] mb-1">Chọn mẫu lộ trình</label>
+          <select id="assignProgramSelect" class="w-full h-9.5 px-3 rounded-[10px] border border-[#E2E8F0] bg-white text-[#1E1B3A] focus:border-[#4F46E5] focus:outline-none">
+            <option value="Lộ trình onboard SoE 18 tuần|18|114">Lộ trình onboard SoE 18 tuần (114 đầu việc)</option>
+            <option value="Lộ trình Sales B2B 8 tuần|8|52">Lộ trình Sales B2B 8 tuần (52 đầu việc)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-[#1E1B3A] mb-1">Ngày bắt đầu</label>
+          <input type="text" value="04/12/2026" class="num w-full h-9.5 px-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8F9FC] text-[#1E1B3A]" readonly />
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-[#FAF9FE] border-t border-[#ECEEF5] flex items-center justify-end gap-2">
+        <button onclick="closeAssignModal()" class="h-9 px-4 rounded-[10px] bg-white border border-[#E2E8F0] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-semibold">Huỷ</button>
+        <button onclick="confirmAssignProgram()" class="h-9 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold">Bắt đầu lộ trình</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SLIDE-OVER DRAWER: LỘ TRÌNH & MẪU                                     -->
+  <!-- ===================================================================== -->
+  <div id="templateDrawer" class="hidden fixed inset-0 z-50 bg-[#1E1B3A]/30 backdrop-blur-[2px] flex justify-end">
+    <div class="w-full max-w-[460px] bg-white h-full border-l border-[#E2E8F0] shadow-2xl flex flex-col justify-between">
+      <div class="p-5 border-b border-[#ECEEF5] flex items-center justify-between">
+        <div>
+          <h3 class="text-[15.5px] font-bold text-[#1E1B3A]">Thư viện Lộ trình &amp; Mẫu</h3>
+          <p class="text-[12px] text-[#646A82]">Các khung chương trình đào tạo chuẩn của SoE Hub</p>
+        </div>
+        <button onclick="closeTemplateModal()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] flex items-center justify-center">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-3">
+        <div class="p-4 rounded-[14px] border border-indigo-200 bg-[#FAF9FE] space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[10.5px] font-bold">Chuẩn toàn công ty</span>
+              <h4 class="text-[14px] font-bold text-[#1E1B3A] mt-1">Lộ trình onboard SoE <span class="num">18</span> tuần</h4>
+            </div>
+            <span class="num text-[11.5px] font-semibold text-[#646A82]">4 giai đoạn</span>
+          </div>
+          <p class="text-[12px] text-[#646A82]">Bao gồm 114 đầu việc (Báo cáo ngày, Q&amp;A, On-job, Test sản phẩm cơ bản, Work+ Advanced &amp; Mockup tốt nghiệp) và 38 mốc Checkpoint.</p>
+          <div class="pt-1 flex items-center justify-between">
+            <span class="num text-[11.5px] text-[#646A82]">Đã áp dụng: <strong>1</strong> nhân sự</span>
+            <button onclick="closeTemplateModal(); openAssignModal();" class="h-8 px-3 rounded-[9px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12px] font-semibold">Gắn cho nhân sự →</button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-[14px] border border-[#E2E8F0] bg-white space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-bold">Khối Kinh doanh</span>
+              <h4 class="text-[14px] font-bold text-[#1E1B3A] mt-1">Lộ trình Sales B2B <span class="num">8</span> tuần</h4>
+            </div>
+            <span class="num text-[11.5px] font-semibold text-[#646A82]">2 giai đoạn</span>
+          </div>
+          <p class="text-[12px] text-[#646A82]">Tập trung quy trình Quản lý Deal, tính hoa hồng, Demo giải pháp và xử lý từ chối khách hàng doanh nghiệp (52 đầu việc).</p>
+          <div class="pt-1 flex items-center justify-between">
+            <span class="num text-[11.5px] text-[#646A82]">Đã áp dụng: <strong>0</strong> nhân sự</span>
+            <button onclick="closeTemplateModal(); openAssignModal();" class="h-8 px-3 rounded-[9px] bg-white hover:bg-[#EEF0FF] text-[#4F46E5] border border-indigo-200 text-[12px] font-semibold">Gắn cho nhân sự →</button>
+          </div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-[#ECEEF5] bg-[#FAF9FE] flex justify-end">
+        <button onclick="closeTemplateModal()" class="h-9 px-4 rounded-[10px] bg-white border border-[#E2E8F0] text-[#1E1B3A] text-[12.5px] font-semibold">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[11px] shadow-xl text-[12px] font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Thao tác thành công</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DỮ LIỆU SIDEBAR & DANH SÁCH ONBOARDING NHÂN SỰ
+    // =========================================================================
+    const SIDEBAR_MODULES = [
+      { id: 'overview', label: 'Tổng quan', icon: 'grid' },
+      { id: 'datahub', label: 'Datahub', icon: 'db' },
+      { id: 'deal', label: 'Quản lý Deal', icon: 'briefcase' },
+      { id: 'workhub', label: 'Workhub', icon: 'folder' },
+      { id: 'form', label: 'Dynamic Form', icon: 'file' },
+      { id: 'onboarding', label: 'Onboarding', icon: 'users', active: true },
+      { id: 'knowledge', label: 'Knowledge', icon: 'book' },
+      { id: 'aihub', label: 'AI Hub', icon: 'spark' }
+    ];
+
+    let ONBOARD_RECORDS = [
+      {
+        id: 'ob-khue-vo',
+        name: 'Khuê Võ',
+        initials: 'KV',
+        team: 'Product & Solutions',
+        program: 'Lộ trình onboard SoE 18 tuần',
+        status: 'completed',
+        currentWeek: 18,
+        totalWeeks: 18,
+        doneTasks: 114,
+        totalTasks: 114,
+        lateTasks: 0,
+        startDate: '04/03/2024',
+        mentor: 'Hà Tùng'
+      }
+    ];
+
+    let quickPill = 'all';
+    let sidebarCollapsed = false;
+
+    function getNavSvg(icon) {
+      switch (icon) {
+        case 'grid':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+        case 'db':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>';
+        case 'briefcase':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
+        case 'folder':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        case 'file':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+        case 'users':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+        case 'book':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+        default:
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"/></svg>';
+      }
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNavList');
+      nav.innerHTML = SIDEBAR_MODULES.map(m => {
+        if (m.active) {
+          return `
+            <button onclick="showToast('Đang ở phân hệ Onboarding › Tổng quan')"
+              class="relative w-full h-8.5 px-2.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] font-semibold flex items-center gap-2.5 text-[12.5px] transition-colors">
+              <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#4F46E5]"></span>
+              <span class="text-[#4F46E5]">${getNavSvg(m.icon)}</span>
+              <span class="sidebar-label truncate ${sidebarCollapsed ? 'hidden' : ''}">${m.label}</span>
+            </button>
+          `;
+        }
+        return `
+          <button onclick="showToast('Chuyển sang phân hệ ${m.label}')"
+            class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 font-medium flex items-center gap-2.5 text-[12.5px] transition-colors">
+            <span>${getNavSvg(m.icon)}</span>
+            <span class="sidebar-label truncate ${sidebarCollapsed ? 'hidden' : ''}">${m.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleSidebar() {
+      sidebarCollapsed = !sidebarCollapsed;
+      const sidebar = document.getElementById('leftSidebar');
+      sidebar.classList.toggle('w-[220px]', !sidebarCollapsed);
+      sidebar.classList.toggle('w-[64px]', sidebarCollapsed);
+      document.getElementById('sidebarCollapseIcon').style.transform = sidebarCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+      document.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('hidden', sidebarCollapsed);
+      });
+    }
+
+    // =========================================================================
+    // FILTER & RENDER LOGIC
+    // =========================================================================
+    function setQuickPill(pill) {
+      quickPill = pill;
+      const allBtn = document.getElementById('pillTab-all');
+      const lateBtn = document.getElementById('pillTab-late');
+      if (pill === 'all') {
+        allBtn.className = 'h-8 px-3.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-colors';
+        lateBtn.className = 'h-8 px-3.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100 text-[12.5px] font-medium transition-colors flex items-center gap-1.5';
+      } else {
+        lateBtn.className = 'h-8 px-3.5 rounded-[9px] bg-amber-50 text-amber-700 border border-amber-200 text-[12.5px] font-semibold transition-colors flex items-center gap-1.5';
+        allBtn.className = 'h-8 px-3.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100 text-[12.5px] font-medium transition-colors';
+      }
+      renderOverviewContent();
+    }
+
+    function setStatusFilter(statusVal) {
+      document.getElementById('filterStatus').value = statusVal;
+      renderOverviewContent();
+    }
+
+    function clearSearchInput() {
+      document.getElementById('searchOnboardInput').value = '';
+      renderOverviewContent();
+    }
+
+    function updateKpiCounters() {
+      const runningCount = ONBOARD_RECORDS.filter(r => r.status === 'running').length;
+      const lateCount = ONBOARD_RECORDS.filter(r => r.status === 'running' && r.lateTasks > 0).length;
+      const soonCount = ONBOARD_RECORDS.filter(r => r.status === 'running' && (r.totalWeeks - r.currentWeek) <= 2).length;
+      const completedCount = ONBOARD_RECORDS.filter(r => r.status === 'completed').length;
+
+      document.getElementById('kpiRunningCount').textContent = runningCount;
+      document.getElementById('kpiLateCount').textContent = lateCount;
+      document.getElementById('kpiSoonCount').textContent = soonCount;
+
+      const statusSelect = document.getElementById('filterStatus');
+      statusSelect.options[0].text = runningCount > 0 ? `Đang chạy (${runningCount})` : 'Đang chạy';
+      statusSelect.options[1].text = `Đã hoàn thành (${completedCount})`;
+    }
+
+    function renderOverviewContent() {
+      updateKpiCounters();
+
+      const q = document.getElementById('searchOnboardInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', q.length === 0);
+
+      const team = document.getElementById('filterTeam').value;
+      const program = document.getElementById('filterProgram').value;
+      const status = document.getElementById('filterStatus').value;
+
+      const filtered = ONBOARD_RECORDS.filter(r => {
+        if (quickPill === 'late' && r.lateTasks === 0) return false;
+        if (status !== 'all' && r.status !== status) return false;
+        if (team !== 'all' && r.team !== team) return false;
+        if (program !== 'all' && r.program !== program) return false;
+        if (q && !r.name.toLowerCase().includes(q) && !r.program.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const container = document.getElementById('overviewContentArea');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bento-card rounded-[18px] py-14 px-6 flex flex-col items-center text-center">
+            <div class="w-13 h-13 rounded-[15px] bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] flex items-center justify-center mb-3.5 shadow-2xs">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+            </div>
+            <h3 class="text-[15.5px] font-bold text-[#1E1B3A]">Chưa có nhân sự nào đang onboard</h3>
+            <p class="text-[13px] text-[#646A82] max-w-[400px] mt-1">
+              Gắn một lộ trình cho nhân sự ở <strong class="font-semibold text-[#1E1B3A]">Lộ trình &amp; mẫu</strong> để bắt đầu theo dõi tiến độ từng tuần.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
+              <button onclick="openTemplateModal()" class="h-9 px-4 rounded-[10px] bg-[#EEF0FF] hover:bg-indigo-100 text-[#4F46E5] text-[12.5px] font-semibold transition-colors">
+                Mở Lộ trình &amp; mẫu
+              </button>
+              <button onclick="setStatusFilter('completed')" class="h-9 px-4 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-colors">
+                Xem nhân sự đã hoàn thành (<span class="num">1</span>)
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="bento-card rounded-[16px] overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[#ECEEF5] flex items-center justify-between">
+            <span class="text-[13px] font-bold text-[#1E1B3A]">Danh sách nhân sự Onboarding (<span class="num">${filtered.length}</span>)</span>
+            <span class="text-[11.5px] text-[#646A82]">Nhấp vào từng dòng để xem chi tiết hành trình tuần</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${filtered.map(r => {
+              const pct = Math.round((r.doneTasks / r.totalTasks) * 100);
+              const isCompleted = r.status === 'completed';
+              return `
+                <div onclick="showToast('Mở chi tiết lộ trình 18 tuần của ${r.name}')" class="px-5 py-4 hover:bg-[#FAF9FE] transition-colors cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div class="flex items-center gap-3.5 min-w-0">
+                    <div class="w-10 h-10 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                      ${r.initials}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[14px] font-bold text-[#1E1B3A]">${r.name}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#646A82] text-[11px] font-medium">${r.team}</span>
+                        ${isCompleted
+                          ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">Hoàn thành</span>'
+                          : '<span class="px-2.5 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[11px] font-semibold">Đang chạy</span>'
+                        }
+                      </div>
+                      <div class="text-[12.5px] text-[#646A82] mt-0.5 truncate">
+                        ${r.program} · Mentor: <span class="font-medium text-[#1E1B3A]">${r.mentor}</span> · Bắt đầu <span class="num">${r.startDate}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-5 shrink-0">
+                    <div class="w-[180px] space-y-1">
+                      <div class="flex items-center justify-between text-[11.5px]">
+                        <span class="num font-semibold text-[#1E1B3A]">Tuần ${r.currentWeek}/${r.totalWeeks}</span>
+                        <span class="num font-bold ${isCompleted ? 'text-emerald-600' : 'text-[#4F46E5]'}">${pct}% (${r.doneTasks}/${r.totalTasks})</span>
+                      </div>
+                      <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full rounded-full ${isCompleted ? 'bg-emerald-500' : 'bg-[#4F46E5]'}" style="width: ${pct}%;"></div>
+                      </div>
+                    </div>
+                    <svg class="w-4 h-4 text-[#94A3B8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MODALS & DRAWERS
+    // =========================================================================
+    function openAssignModal() {
+      document.getElementById('assignModal').classList.remove('hidden');
+    }
+
+    function closeAssignModal() {
+      document.getElementById('assignModal').classList.add('hidden');
+    }
+
+    function confirmAssignProgram() {
+      const [name, team, initials] = document.getElementById('assignMemberSelect').value.split('|');
+      const [program, totalWeeks, totalTasks] = document.getElementById('assignProgramSelect').value.split('|');
+
+      ONBOARD_RECORDS.unshift({
+        id: 'ob-' + Date.now(),
+        name,
+        initials,
+        team,
+        program,
+        status: 'running',
+        currentWeek: 1,
+        totalWeeks: Number(totalWeeks),
+        doneTasks: 2,
+        totalTasks: Number(totalTasks),
+        lateTasks: 0,
+        startDate: '04/12/2026',
+        mentor: 'Khuê Võ'
+      });
+
+      closeAssignModal();
+      document.getElementById('filterStatus').value = 'running';
+      renderOverviewContent();
+      showToast(`Đã gắn "${program}" cho ${name}`);
+    }
+
+    function openTemplateModal() {
+      document.getElementById('templateDrawer').classList.remove('hidden');
+    }
+
+    function closeTemplateModal() {
+      document.getElementById('templateDrawer').classList.add('hidden');
+    }
+
+    function toggleNotifPopover() {
+      document.getElementById('notifPopover').classList.toggle('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    window.onload = function () {
+      renderSidebar();
+      renderOverviewContent();
+    };
+  </script>
+</body>
+</html>
