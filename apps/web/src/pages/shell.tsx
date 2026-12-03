@@ -128,12 +128,12 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
   const entry = (Icon: LucideIcon, text: string, iconOnly = false, lines?: [string, string]) =>
     rail && iconOnly ? (
       <span className={railDisc}>
-        <Icon size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
+        <Icon size={18} strokeWidth={2} aria-hidden className="shrink-0" />
       </span>
     ) : rail ? (
       <>
         <span className={railDisc}>
-          <Icon size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
+          <Icon size={18} strokeWidth={2} aria-hidden className="shrink-0" />
         </span>
         <span className="max-w-[68px] text-center">
           {lines ? (
