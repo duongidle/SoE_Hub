@@ -52,6 +52,16 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-53 Skill của tôi và Bài viết của tôi theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_ai_hub_skill_cua_toi.html`. Áp cho cả `/ai-hub/cua-toi` và `/knowledge/cua-toi` (cùng thành phần `MineList` ở `apps/web/src/pages/knowledge/mine.tsx`).
+
+- **Thanh trên:** breadcrumb "AI Hub › Skill của tôi" / "Knowledge › Bài viết của tôi", nút chính "Tải lên skill" / "Viết bài" (mở luồng tạo đã có).
+- **Ba thẻ số:** Đang xuất bản (n, chip "Đang hoạt động"); Tổng lượt xem (skill: xem + tải; bài viết: xem) trên mọi bài/skill của mình; Được xem nhiều nhất (tên + chip lượt). Số lấy từ `view_count`/`download_count` đã lưu; **được phép** thêm các trường này vào đầu ra của lệnh danh sách của tôi (chỉ đọc cột có sẵn, cập nhật OpenAPI), không thêm bảng hay đếm mới.
+- **Lọc:** nút phân đoạn theo trạng thái có số (Đã xuất bản / Chờ duyệt / Bị trả lại / Nháp / Đã lưu trữ / Tất cả; ẩn nhóm có số 0 trừ Tất cả), ô tìm bên phải.
+- **Mỗi dòng là một thẻ:** icon (skill: `<>`, bài: tài liệu), tên (skill dùng chữ đơn cách như mockup), chip trạng thái, chip phân hệ/nhóm; một dòng mô tả; dòng phụ "Cập nhật dd/mm/yyyy hh:mm · n lượt xem · vX". Bên phải: Xem, Sửa, Lưu trữ (hoặc Bỏ lưu trữ) theo đúng quyền và lệnh đã có (`post.archive`…); nút nào không áp được cho trạng thái thì không hiện.
+- Không làm hộp "Tải lên skill" kiểu form trong mockup (slug, mô tả, phân hệ) vì skill là gói zip theo Module 8: nút mở luồng tải lên hiện có.
+
 ### 12H-52 Bộ lọc dashboard không chiếm một hàng riêng (Dương 04/12/2026)
 
 Bộ lọc dashboard (`apps/web/src/pages/datahub/dashboard/filter-bar.tsx`: chọn thời gian, "Chọn cột…", thêm/bỏ ô lọc, lưu mặc định, "Về mặc định") đang là một hàng riêng dưới dải tab ở Tổng quan và ở dashboard trong datahub. Gọn lại:

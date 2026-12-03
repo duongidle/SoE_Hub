@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — AI Hub · Skill của tôi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.28), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.22), transparent 38%),
+        var(--bg-canvas);
+      margin: 0;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono-slug {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px -4px rgba(30, 27, 58, 0.04), 0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    .skill-row {
+      position: relative;
+      transition: all 0.16s ease;
+    }
+    .skill-row::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 14px;
+      bottom: 14px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: var(--accent-primary);
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    .skill-row:hover {
+      border-color: #C7D2FE;
+      background: #FAF9FE;
+    }
+    .skill-row:hover::before {
+      opacity: 1;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex overflow-hidden select-none">
+
+  <!-- FLOATING APP SHELL -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- 1. COMPACT FLAT SIDEBAR (68px like screenshot) -->
+    <aside class="w-[68px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between items-center py-3.5 shrink-0">
+      <div class="flex flex-col items-center gap-2 w-full px-2">
+        <!-- Brand Mark -->
+        <div class="w-9 h-9 rounded-[11px] bg-[#4F46E5] text-white font-bold text-[12px] flex items-center justify-center shadow-sm mb-2">
+          SH
+        </div>
+
+        <!-- Flat Navigation -->
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Tổng quan</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Datahub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Quản lý Deal</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Workhub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Dynamic Form</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Onboarding</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Knowledge</span>
+        </a>
+
+        <!-- Active: AI Hub -->
+        <a href="#" class="relative w-full py-1.5 rounded-[10px] bg-[#EEF0FF] text-[#4F46E5] flex flex-col items-center gap-1 font-semibold">
+          <span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#4F46E5]"></span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+          <span class="text-[10px] leading-tight text-center">AI Hub</span>
+        </a>
+      </div>
+
+      <!-- Bottom Utility -->
+      <div class="flex flex-col items-center gap-2 w-full px-2 pt-3 border-t border-[#ECEEF5]">
+        <button title="Cài đặt" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button title="Đăng xuất" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. MAIN WORKSPACE COLUMN -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px - 24px aligned) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between gap-4 shrink-0">
+        <!-- Uniform 14px Breadcrumb -->
+        <nav class="flex items-center gap-2 text-[14px]">
+          <a href="#" class="text-[#646A82] hover:text-[#4F46E5] font-medium transition-colors">AI Hub</a>
+          <span class="text-[#CBD5E1]">›</span>
+          <span class="font-semibold text-[#1E1B3A]">Skill của tôi</span>
+        </nav>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2.5">
+          <button onclick="openUploadModal()" class="h-8.5 px-3.5 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Tải lên skill
+          </button>
+
+          <div class="h-4 w-[1px] bg-[#ECEEF5] mx-0.5"></div>
+
+          <button title="Hướng dẫn đóng gói SKILL.md" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <button title="Thông báo" class="relative w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="num absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">6</span>
+          </button>
+
+          <div class="flex items-center gap-2 pl-1">
+            <div class="w-7 h-7 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">KV</div>
+            <span class="text-[12.5px] font-semibold text-[#1E1B3A] hidden sm:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE AREA (Strict 24px Alignment) -->
+      <main class="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+
+        <!-- ROW 1: 3 BENTO KPI SUMMARY CARDS -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bento-card p-4 flex items-center justify-between">
+            <div>
+              <p class="text-[12px] font-medium text-[#646A82]">Skill đang xuất bản</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="kpiPublished" class="num text-[24px] font-bold text-[#1E1B3A]">3</span>
+                <span class="text-[11.5px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Đang hoạt động</span>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-[12px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+            </div>
+          </div>
+
+          <div class="bento-card p-4 flex items-center justify-between">
+            <div>
+              <p class="text-[12px] font-medium text-[#646A82]">Tổng lượt xem & sử dụng</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="kpiViews" class="num text-[24px] font-bold text-[#1E1B3A]">810</span>
+                <span class="num text-[11.5px] font-medium text-[#646A82]">lượt toàn đội ngũ</span>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-[12px] bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+          </div>
+
+          <div class="bento-card p-4 flex items-center justify-between">
+            <div>
+              <p class="text-[12px] font-medium text-[#646A82]">Skill được dùng nhiều nhất</p>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="mono-slug text-[13px] font-semibold text-[#1E1B3A]">tinh-com-du-kien</span>
+                <span class="num text-[11.5px] font-semibold text-[#4F46E5] bg-[#EEF0FF] px-2 py-0.5 rounded-full">309 lượt</span>
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-[12px] bg-violet-50 text-violet-600 flex items-center justify-center">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ROW 2: SINGLE-LINE FILTER & SEARCH BAR -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 bg-white p-1 rounded-[12px] border border-[#E2E8F0]">
+            <button onclick="setFilter('published')" id="tab-published" class="px-3 py-1.5 rounded-[9px] text-[12.5px] font-semibold bg-[#EEF0FF] text-[#4F46E5] transition-all">
+              Đã xuất bản (<span id="countPublished" class="num">3</span>)
+            </button>
+            <button onclick="setFilter('archived')" id="tab-archived" class="px-3 py-1.5 rounded-[9px] text-[12.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-all">
+              Đã lưu trữ (<span id="countArchived" class="num">0</span>)
+            </button>
+            <button onclick="setFilter('all')" id="tab-all" class="px-3 py-1.5 rounded-[9px] text-[12.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-all">
+              Tất cả (<span id="countAll" class="num">3</span>)
+            </button>
+          </div>
+
+          <!-- Single Unified Search Input -->
+          <div class="relative w-full sm:w-[300px]">
+            <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="searchInput" oninput="renderSkills()" type="text" placeholder="Tìm mã skill, mô tả hoặc thẻ..." class="w-full h-9 pl-8.5 pr-3 rounded-[11px] bg-white border border-[#E2E8F0] text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:border-[#4F46E5] focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- ROW 3: SKILL LIST CONTAINER -->
+        <div id="skillsContainer" class="space-y-3">
+          <!-- Rendered dynamically -->
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- SLIDE-OVER DRAWER: VIEW / EDIT SKILL -->
+  <div id="skillDrawer" class="hidden fixed inset-0 z-50 bg-slate-900/20 backdrop-blur-[2px] flex justify-end">
+    <div class="w-full max-w-[520px] bg-white h-full border-l border-[#E2E8F0] shadow-2xl flex flex-col">
+      <!-- Drawer Header -->
+      <div class="px-6 py-4 border-b border-[#ECEEF5] flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="drawerModeBadge" class="px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[11px] font-semibold">Chi tiết Skill</span>
+            <span id="drawerVersion" class="num text-[11.5px] text-[#94A3B8]">v1.2</span>
+          </div>
+          <h2 id="drawerTitle" class="mono-slug text-[15px] font-bold text-[#1E1B3A] mt-1 truncate">tinh-com-du-kien</h2>
+        </div>
+        <button onclick="closeDrawer()" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div id="drawerBody" class="flex-1 overflow-y-auto p-6 space-y-5">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Drawer Footer -->
+      <div id="drawerFooter" class="px-6 py-3.5 border-t border-[#ECEEF5] bg-[#FAF9FE] flex items-center justify-end gap-2">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- UPLOAD NEW SKILL MODAL -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-[18px] border border-[#E2E8F0] shadow-2xl w-full max-w-[440px] p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[15px] font-bold text-[#1E1B3A]">Tải lên Skill mới</h3>
+        <button onclick="closeUploadModal()" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[12px] font-medium text-[#646A82] mb-1">Mã định danh Skill (slug) <span class="text-rose-500">*</span></label>
+          <input id="newSkillSlug" type="text" placeholder="ví dụ: phan-tich-pipeline-tuan" class="mono-slug w-full h-9 px-3 rounded-[10px] border border-[#E2E8F0] text-[13px] focus:border-[#4F46E5] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[12px] font-medium text-[#646A82] mb-1">Mô tả chức năng</label>
+          <input id="newSkillDesc" type="text" placeholder="Mô tả ngắn gọn nhiệm vụ của skill..." class="w-full h-9 px-3 rounded-[10px] border border-[#E2E8F0] text-[13px] focus:border-[#4F46E5] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[12px] font-medium text-[#646A82] mb-1">Phân hệ áp dụng</label>
+          <select id="newSkillCategory" class="w-full h-9 px-3 rounded-[10px] border border-[#E2E8F0] text-[13px] bg-white focus:border-[#4F46E5] focus:outline-none">
+            <option value="Quản lý Deal">Quản lý Deal</option>
+            <option value="Datahub">Datahub</option>
+            <option value="Onboarding">Onboarding</option>
+            <option value="Knowledge">Knowledge</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeUploadModal()" class="h-8.5 px-3.5 rounded-[10px] border border-[#E2E8F0] text-[12.5px] font-medium text-[#646A82] hover:bg-slate-50">Huỷ</button>
+        <button onclick="createSkill()" class="h-8.5 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold">Xuất bản skill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[10px] shadow-lg text-[12.5px] font-medium"></div>
+
+  <script>
+    let currentFilter = 'published';
+
+    let skills = [
+      {
+        id: 's1',
+        slug: 'tinh-com-du-kien',
+        category: 'Quản lý Deal',
+        catColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        status: 'published',
+        updatedAt: '23/11/2026 09:40:00',
+        views: 309,
+        version: 'v1.4',
+        description: 'Tự động tính hoa hồng dự kiến theo nguồn lead, level nhân sự (Associate / Advisor) và mức hoàn thành KPI từ bảng Chính sách com.',
+        promptPreview: `# Skill: tinh-com-du-kien\n\n## Mục tiêu\nTính toán chính xác mức commission dự kiến cho từng deal dựa trên giá trị hợp đồng thực thu và bảng tham số com hiện hành.\n\n## Quy tắc xử lý\n1. Đối chiếu nguồn Lead (Inbound / Outbound / Partner).\n2. Áp dụng hệ số cấp bậc nhân sự (Associate, Advisor).\n3. Xuất kết quả kèm bảng giải trình từng bậc tỷ lệ.`
+      },
+      {
+        id: 's2',
+        slug: 'cham-bant-tu-ghi-chu',
+        category: 'Quản lý Deal',
+        catColor: 'bg-blue-50 text-blue-700 border-blue-200',
+        status: 'published',
+        updatedAt: '25/08/2026 09:40:00',
+        views: 290,
+        version: 'v1.2',
+        description: 'Phân tích biên bản cuộc gọi và ghi chú trao đổi khách hàng để chấm điểm 4 tiêu chí BANT (Budget, Authority, Need, Timeline) và đề xuất bước tiếp theo.',
+        promptPreview: `# Skill: cham-bant-tu-ghi-chu\n\n## Mục tiêu\nĐọc ghi chú cuộc họp/trao đổi với khách hàng và chuẩn hoá thành cấu trúc BANT.\n\n## Đầu ra chuẩn\n- Budget: Xác định ngân sách dự kiến & khả năng phê duyệt.\n- Authority: Vai trò người ra quyết định.\n- Need: Vấn đề cốt lõi khách hàng cần giải quyết.\n- Timeline: Mốc thời gian dự kiến triển khai.`
+      },
+      {
+        id: 's3',
+        slug: 'soan-de-xuat-giai-phap',
+        category: 'Knowledge',
+        catColor: 'bg-violet-50 text-violet-700 border-violet-200',
+        status: 'published',
+        updatedAt: '03/04/2026 09:40:00',
+        views: 211,
+        version: 'v1.1',
+        description: 'Tổng hợp bài toán khách hàng và tri thức sản phẩm nội bộ (Wework, Request, Service) để soạn cấu trúc đề xuất giải pháp chuẩn SoE.',
+        promptPreview: `# Skill: soan-de-xuat-giai-phap\n\n## Mục tiêu\nXây dựng tài liệu đề xuất giải pháp bám sát nhu cầu thực tế của doanh nghiệp khách hàng.\n\n## Cấu trúc đề xuất\n1. Tóm tắt hiện trạng & mục tiêu chuyển đổi.\n2. Kiến trúc giải pháp đề xuất (Wework / Request / Service).\n3. Lộ trình triển khai & chỉ số đo lường thành công.`
+      }
+    ];
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      ['published', 'archived', 'all'].forEach(f => {
+        const btn = document.getElementById('tab-' + f);
+        if (f === filter) {
+          btn.className = 'px-3 py-1.5 rounded-[9px] text-[12.5px] font-semibold bg-[#EEF0FF] text-[#4F46E5] transition-all';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-[9px] text-[12.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-all';
+        }
+      });
+      renderSkills();
+    }
+
+    function updateCounters() {
+      const pub = skills.filter(s => s.status === 'published');
+      const arc = skills.filter(s => s.status === 'archived');
+      const totalViews = skills.reduce((sum, s) => sum + s.views, 0);
+
+      document.getElementById('countPublished').textContent = pub.length;
+      document.getElementById('countArchived').textContent = arc.length;
+      document.getElementById('countAll').textContent = skills.length;
+      document.getElementById('kpiPublished').textContent = pub.length;
+      document.getElementById('kpiViews').textContent = totalViews.toLocaleString('vi-VN');
+    }
+
+    function renderSkills() {
+      updateCounters();
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      const filtered = skills.filter(s => {
+        if (currentFilter !== 'all' && s.status !== currentFilter) return false;
+        if (q && !s.slug.toLowerCase().includes(q) && !s.description.toLowerCase().includes(q) && !s.category.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const container = document.getElementById('skillsContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bento-card py-14 px-6 text-center">
+            <p class="text-[14px] font-semibold text-[#1E1B3A]">Không có skill nào trong mục này</p>
+            <p class="text-[12.5px] text-[#94A3B8] mt-1">Thử đổi bộ lọc trạng thái hoặc tải lên một skill mới cho AI Hub.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(skill => {
+        const isPublished = skill.status === 'published';
+        const statusBadge = isPublished
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-[11px] font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>Đã xuất bản</span>`
+          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[#646A82] text-[11px] font-semibold">Đã lưu trữ</span>`;
+
+        return `
+          <div class="bento-card skill-row p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <!-- Left Info -->
+            <div class="flex items-start gap-3.5 min-w-0">
+              <div class="w-10 h-10 rounded-[12px] bg-[#EEF0FF] border border-[#C7D2FE]/70 text-[#4F46E5] flex items-center justify-center shrink-0 mt-0.5">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </div>
+
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span onclick="openDrawer('${skill.id}', 'view')" class="mono-slug text-[14px] font-bold text-[#1E1B3A] hover:text-[#4F46E5] cursor-pointer transition-colors">
+                    ${skill.slug}
+                  </span>
+                  ${statusBadge}
+                  <span class="px-2 py-0.5 rounded-[6px] border text-[11px] font-medium ${skill.catColor}">
+                    ${skill.category}
+                  </span>
+                </div>
+
+                <p class="text-[12.5px] text-[#646A82] line-clamp-1">${skill.description}</p>
+
+                <div class="flex flex-wrap items-center gap-3 text-[11.5px] text-[#94A3B8] pt-0.5">
+                  <span class="num">Cập nhật ${skill.updatedAt}</span>
+                  <span>·</span>
+                  <span class="num font-medium text-[#646A82]">${skill.views} lượt xem</span>
+                  <span>·</span>
+                  <span class="num">${skill.version}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Actions -->
+            <div class="flex items-center gap-2 shrink-0 self-end lg:self-center">
+              <button onclick="openDrawer('${skill.id}', 'view')" class="h-8 px-3 rounded-[9px] bg-[#EEF0FF]/75 hover:bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-colors">
+                Xem
+              </button>
+              <button onclick="openDrawer('${skill.id}', 'edit')" class="h-8 px-3 rounded-[9px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#1E1B3A] text-[12.5px] font-medium transition-colors">
+                Sửa
+              </button>
+              <button onclick="toggleArchive('${skill.id}')" class="h-8 px-3 rounded-[9px] bg-white hover:bg-amber-50 border border-[#E2E8F0] hover:border-amber-200 text-[#646A82] hover:text-amber-700 text-[12.5px] font-medium transition-colors">
+                ${isPublished ? 'Lưu trữ' : 'Khôi phục'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDrawer(id, mode) {
+      const skill = skills.find(s => s.id === id);
+      if (!skill) return;
+
+      document.getElementById('drawerTitle').textContent = skill.slug;
+      document.getElementById('drawerVersion').textContent = skill.version;
+      document.getElementById('drawerModeBadge').textContent = mode === 'edit' ? 'Chỉnh sửa cấu hình Skill' : 'Chi tiết & Hướng dẫn Skill';
+
+      const body = document.getElementById('drawerBody');
+      const footer = document.getElementById('drawerFooter');
+
+      if (mode === 'view') {
+        body.innerHTML = `
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-[12px] bg-[#F8F9FC] border border-[#ECEEF5]">
+              <p class="text-[11px] text-[#646A82]">Tổng lượt sử dụng</p>
+              <p class="num text-[18px] font-bold text-[#1E1B3A] mt-0.5">${skill.views} lượt</p>
+            </div>
+            <div class="p-3 rounded-[12px] bg-[#F8F9FC] border border-[#ECEEF5]">
+              <p class="text-[11px] text-[#646A82]">Cập nhật lần cuối</p>
+              <p class="num text-[12.5px] font-semibold text-[#1E1B3A] mt-1">${skill.updatedAt}</p>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-[12px] font-semibold text-[#646A82] mb-1.5">Mô tả nghiệp vụ</h4>
+            <p class="text-[13px] text-[#1E1B3A] leading-relaxed">${skill.description}</p>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <h4 class="text-[12px] font-semibold text-[#646A82]">Nội dung chỉ dẫn (SKILL.md)</h4>
+              <span class="mono-slug text-[11px] text-[#94A3B8]">UTF-8 · Markdown</span>
+            </div>
+            <pre class="mono-slug p-4 rounded-[14px] bg-[#FAF9FE] border border-[#E2E8F0] text-[12px] text-[#1E1B3A] leading-relaxed whitespace-pre-wrap">${skill.promptPreview}</pre>
+          </div>
+        `;
+        footer.innerHTML = `
+          <button onclick="closeDrawer()" class="h-8.5 px-3.5 rounded-[10px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#646A82] hover:bg-slate-50">Đóng</button>
+          <button onclick="openDrawer('${skill.id}', 'edit')" class="h-8.5 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold">Chỉnh sửa Skill</button>
+        `;
+      } else {
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <label class="block text-[12px] font-medium text-[#646A82] mb-1">Mô tả ngắn</label>
+              <input id="editDescInput" type="text" value="${skill.description}" class="w-full h-9 px-3 rounded-[10px] border border-[#E2E8F0] text-[13px] focus:border-[#4F46E5] focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[12px] font-medium text-[#646A82] mb-1">Nội dung hướng dẫn SKILL.md</label>
+              <textarea id="editPromptInput" rows="11" class="mono-slug w-full p-3.5 rounded-[12px] border border-[#E2E8F0] text-[12px] leading-relaxed focus:border-[#4F46E5] focus:outline-none">${skill.promptPreview}</textarea>
+            </div>
+          </div>
+        `;
+        footer.innerHTML = `
+          <button onclick="openDrawer('${skill.id}', 'view')" class="h-8.5 px-3.5 rounded-[10px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#646A82] hover:bg-slate-50">Huỷ</button>
+          <button onclick="saveSkillEdit('${skill.id}')" class="h-8.5 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold">Lưu thay đổi</button>
+        `;
+      }
+
+      document.getElementById('skillDrawer').classList.remove('hidden');
+    }
+
+    function saveSkillEdit(id) {
+      const skill = skills.find(s => s.id === id);
+      if (!skill) return;
+      skill.description = document.getElementById('editDescInput').value.trim() || skill.description;
+      skill.promptPreview = document.getElementById('editPromptInput').value;
+      skill.updatedAt = '04/12/2026 02:38:00';
+      renderSkills();
+      openDrawer(id, 'view');
+      showToast('Đã cập nhật cấu hình skill ' + skill.slug);
+    }
+
+    function closeDrawer() {
+      document.getElementById('skillDrawer').classList.add('hidden');
+    }
+
+    function toggleArchive(id) {
+      const skill = skills.find(s => s.id === id);
+      if (!skill) return;
+      skill.status = skill.status === 'published' ? 'archived' : 'published';
+      renderSkills();
+      showToast(skill.status === 'archived' ? `Đã lưu trữ "${skill.slug}"` : `Đã khôi phục "${skill.slug}"`);
+    }
+
+    function openUploadModal() {
+      document.getElementById('uploadModal').classList.remove('hidden');
+      document.getElementById('newSkillSlug').focus();
+    }
+
+    function closeUploadModal() {
+      document.getElementById('uploadModal').classList.add('hidden');
+    }
+
+    function createSkill() {
+      const rawSlug = document.getElementById('newSkillSlug').value.trim().toLowerCase().replace(/\s+/g, '-');
+      if (!rawSlug) return;
+      const desc = document.getElementById('newSkillDesc').value.trim() || 'Skill AI tuỳ chỉnh cho quy trình nội bộ SoE.';
+      const cat = document.getElementById('newSkillCategory').value;
+
+      skills.unshift({
+        id: 's-' + Date.now(),
+        slug: rawSlug,
+        category: cat,
+        catColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        status: 'published',
+        updatedAt: '04/12/2026 02:40:00',
+        views: 1,
+        version: 'v1.0',
+        description: desc,
+        promptPreview: `# Skill: ${rawSlug}\n\n## Mục tiêu\n${desc}`
+      });
+
+      document.getElementById('newSkillSlug').value = '';
+      document.getElementById('newSkillDesc').value = '';
+      closeUploadModal();
+      setFilter('published');
+      showToast(`Đã xuất bản skill "${rawSlug}"`);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2200);
+    }
+
+    window.onload = function () {
+      renderSkills();
+    };
+  </script>
+</body>
+</html>

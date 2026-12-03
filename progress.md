@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-53 Skill của tôi + Bài viết của tôi theo mockup** (Dương 04/12; `module12-giao-dien.md` mục 12H-53): giao Sonnet, test tối giản.
 0. **12H-52 Bộ lọc dashboard lên hàng tab** (Dương 04/12; `module12-giao-dien.md` mục 12H-52): giao Sonnet, test tối giản (typecheck, lint, ảnh; e2e spec dashboard bị chạm).
 0. **12H-51 Thanh cuộn không chạy lên top bar** (Dương 04/12; `module12-giao-dien.md` mục 12H-51): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `shell.tsx` sạch; đo vị trí khối cuộn ở 1440 và 375 đúng; `pnpm test:e2e stage1.spec.ts stage12g1.spec.ts --project=desktop` 8 pass 2 đỏ (stage12g1:135 pass khi chạy lại; stage1:111 "Email chưa có trong danh sách" ở trang đăng ký công khai, không qua shell). Ảnh scratchpad `12h51/`.
 0. **12H-50 Xem trước form là nút mở hộp**: XONG (chờ Opus rà). typecheck, eslint sạch; e2e `stage7`+`stage12e1` desktop 10 passed; ảnh `scratchpad/12h50/`. Chi tiết: `module12-quyet-dinh-khi-code.md` mục 12H-50.
