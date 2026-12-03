@@ -40,12 +40,13 @@ export function TaskRow({ f, canTick, onTick, showDate }: { f: FlatOcc; canTick:
           {item.link && <a className="inline-flex items-center gap-0.5 text-sm font-medium text-primary" href={item.link} target="_blank" rel="noreferrer">Mở link<ArrowUpRight size={13} aria-hidden /></a>}
         </div>
       </div>
+      {done && <span className="shrink-0 text-[11px] font-semibold text-ok">Đã xong</span>}
     </li>
   );
 }
 
 /** Occurrences grouped by day (Thứ Hai 01/12), earliest first, deadline order inside a day. `limit` shows that many tasks first, then "Xem thêm". */
-export function DayGroups({ list, canTick, onTick, limit }: { list: FlatOcc[]; canTick: boolean; onTick: (id: string, done: boolean) => void; limit?: number }) {
+export function DayGroups({ list, canTick, onTick, limit, boxed }: { list: FlatOcc[]; canTick: boolean; onTick: (id: string, done: boolean) => void; limit?: number; boxed?: boolean }) {
   const [all, setAll] = useState(false);
   const days = [...new Set(list.map((f) => f.occ.on_date))].sort();
   const cap = !limit || all ? Infinity : limit;
@@ -53,14 +54,14 @@ export function DayGroups({ list, canTick, onTick, limit }: { list: FlatOcc[]; c
   const shown = sorted.map((g, i) => ({ ...g, rows: g.rows.slice(0, Math.max(0, cap - sorted.slice(0, i).reduce((n, x) => n + x.rows.length, 0))) })).filter((g) => g.rows.length > 0);
   const hidden = list.length - shown.reduce((n, g) => n + g.rows.length, 0);
   return (
-    <div className="flex flex-col divide-y divide-border-soft">
+    <div className={cn("flex flex-col", boxed ? "gap-3" : "divide-y divide-border-soft")}>
       {shown.map(({ d, rows }) => (
-        <div key={d} className="px-4 py-2" data-testid="onb-day">
+        <div key={d} className={boxed ? "rounded-xl border border-border-soft bg-workspace px-3 py-2" : "px-4 py-2"} data-testid="onb-day">
           <div className={cn("mb-0.5 text-[11px] font-medium", d === todayVn() ? "text-primary" : "text-muted-foreground")}>{dayLabel(d).toUpperCase()}{d === todayVn() ? " · HÔM NAY" : ""}</div>
           <ul>{rows.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>
         </div>
       ))}
-      {hidden > 0 && <button type="button" onClick={() => setAll(true)} className="px-4 py-2.5 text-left text-xs font-medium text-primary hover:bg-primary-soft" data-testid="onb-more">Xem thêm {hidden} việc</button>}
+      {hidden > 0 && <button type="button" onClick={() => setAll(true)} className={cn("text-left text-xs font-medium text-primary hover:bg-primary-soft", boxed ? "rounded-lg px-3 py-2" : "px-4 py-2.5")} data-testid="onb-more">Xem thêm {hidden} việc</button>}
     </div>
   );
 }

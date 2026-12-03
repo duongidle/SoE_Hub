@@ -1,15 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Check, ChevronRight, Coffee, Flag, Play, CalendarCheck, MessagesSquare, NotebookPen, Table2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Clock, Coffee, Flag, Play, CalendarCheck, MessagesSquare, NotebookPen, Search, Table2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/form";
+import { Button, Input } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/person";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { CP_STATUS, CP_TONE, OPS, Pill, fmtDate, fmtNum, isPassed, buildWeeks, flatten, todayVn, type FlatOcc, type PlanFull, type Progress, type ProgressCp, type WeekInfo } from "./common";
 import { CpWeekCard, DayGroups, ProgressBar, condLabel } from "./parts";
 
-const S_MIN = 64;
+const S_MIN = 54;
 const PAD = 48;
 const H = 172;
 
@@ -78,7 +78,7 @@ function Road({ weeks, cps, curNo, who, self, onOpen }: { weeks: WeekInfo[]; cps
           {stages.map((si, k) => {
             const idx = weeks.map((w, i) => (w.stage === si ? i : -1)).filter((i) => i >= 0);
             const xa = pts[idx[0]!]![0] - (n > 1 ? Math.min(26, step / 2) : 26), xb = pts[idx[idx.length - 1]!]![0] + (n > 1 ? Math.min(26, step / 2) : 26);
-            return <rect key={si} x={xa} y={4} width={xb - xa} height={H - 8} rx={12} style={{ fill: k % 2 ? "var(--background)" : "var(--workspace)" }} />;
+            return <rect key={si} x={xa} y={4} width={xb - xa} height={H - 8} rx={12} strokeWidth={1} style={{ fill: k % 2 ? "var(--background)" : "var(--workspace)", stroke: "var(--border-soft)" }} />;
           })}
           {n > 1 && <path d={smooth(pts)} fill="none" strokeWidth={8} strokeLinecap="round" style={{ stroke: "var(--border)" }} />}
           {n > 1 && <path d={smooth(pts)} fill="none" strokeWidth={2} strokeDasharray="2 8" strokeLinecap="round" style={{ stroke: "var(--card)" }} />}
@@ -182,6 +182,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
   const weeks = useMemo(() => buildWeeks(plan, today), [plan, today]);
   const [open, setOpen] = useState<number | null>(null);
   const [pastAll, setPastAll] = useState(false);
+  const [pastQ, setPastQ] = useState("");
   const flat = useMemo(() => flatten(plan), [plan]);
   const cps: ProgressCp[] = prog?.checkpoints ?? plan.checkpoints.map((c) => ({ id: c.id ?? "", week_no: c.week_no ?? null, name: c.name, is_final: c.is_final, group: c.group ?? "", status: "not_yet", conditions: [], confirmed_at: c.confirmed_at ?? null }));
   const N = weeks.length;
@@ -216,86 +217,127 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
     tables.set(it.form_table_id, t);
   }
   const openInfo = weeks.find((w) => w.no === open) ?? null;
-  const phase = focus ? plan.stages[focus.stage]?.name : "";
+  const phase = focus ? (plan.stages[focus.stage]?.name ?? "") : "";
+  const self = !manage;
 
   if (N === 0) return <p className="rounded-card border border-border bg-card p-6 text-sm text-muted-foreground" data-testid="onb-journey">Lộ trình chưa có tuần nào.</p>;
+  const passedAll = cps.filter((c) => isPassed(c.status)).length;
+  const pastShown = (() => {
+    const q = pastQ.trim().toLowerCase();
+    const list = q ? past.filter((c) => `${c.week_no ? `T${c.week_no} · ` : ""}${c.name}`.toLowerCase().includes(q)) : past;
+    return { list: pastAll || q ? list : list.slice(0, 5), more: !pastAll && !q ? Math.max(0, list.length - 5) : 0, none: q && list.length === 0 };
+  })();
+  const shortcuts = [...tables.values()];
+  const shortcutsDone = shortcuts.filter((t) => t.done >= t.total).length;
+  const weekDone = weekOcc.filter((f) => f.occ.done_at).length;
+  const weekChip = curNo ? (self ? "BẠN ĐANG Ở" : "ĐANG Ở") : started ? "ĐÃ QUA TUẦN CUỐI" : "CHƯA BẮT ĐẦU";
+
   return (
-    <div className="flex flex-col gap-3" data-testid="onb-journey">
-      <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border bg-card p-4 shadow-card" data-testid="onb-hero">
-        <div className="min-w-0 basis-56">
-          <div className="flex items-baseline gap-1.5">
-            <span className="num text-lg font-semibold leading-none" data-testid="onb-hero-week">{curNo ? `Tuần ${curNo}` : started ? `Tuần ${N}` : "Sắp tới"}</span>
-            <span className="num text-xs text-muted-foreground">/ {N}</span>
-            <span className="text-[11px] font-medium text-muted-foreground">{curNo ? "· BẠN ĐANG Ở" : started ? "· ĐÃ QUA TUẦN CUỐI" : "· CHƯA BẮT ĐẦU"}</span>
+    <div className="flex flex-col gap-4" data-testid="onb-journey">
+      <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border bg-card p-4 shadow-card sm:px-5" data-testid="onb-hero">
+        <div className="flex min-w-0 basis-80 items-center gap-4">
+          <div aria-hidden className="flex size-12 shrink-0 flex-col items-center justify-center rounded-[13px] border border-primary-border bg-primary-soft text-primary">
+            <span className="text-[11px] font-bold leading-none">TUẦN</span>
+            <span className="num mt-0.5 text-lg font-bold leading-tight">{curNo ?? (started ? N : 1)}</span>
           </div>
-          <div className="mt-1 truncate text-xs text-muted-foreground" title={`${phase}${focus ? ` · ${focus.w.name}` : ""}`}>{phase}{focus ? ` · ${focus.w.name}` : ""}</div>
-          <div className="mt-2 flex items-center gap-2"><ProgressBar className="!h-1 flex-1" ratio={pct / 100} /><span className="num shrink-0 text-[11px] text-muted-foreground" data-testid="onb-progress-summary">{pct}% · {done}/{flat.length} việc</span></div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="num text-[15px] font-bold leading-none"><span data-testid="onb-hero-week">{curNo ? `Tuần ${curNo}` : started ? `Tuần ${N}` : "Sắp tới"}</span> <span className="font-medium text-faint">/ {N}</span></span>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground">{weekChip}</span>
+            </div>
+            <div className="mt-1 truncate text-xs text-muted-foreground" title={phase}>{phase}</div>
+            <div className="mt-1.5 flex items-center gap-3"><ProgressBar className="!h-1.5 w-40 max-w-[50%]" ratio={pct / 100} /><span className="num shrink-0 text-[11px] font-semibold text-primary" data-testid="onb-progress-summary">{pct}% · {done}/{flat.length} việc</span></div>
+          </div>
         </div>
         {next ? (
-          <div className="flex min-w-0 flex-1 basis-72 items-center gap-3 rounded-lg bg-primary-soft px-3 py-2" data-testid="onb-next">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-3 rounded-xl bg-primary-soft px-3 py-2.5" data-testid="onb-next">
             <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-white"><Flag size={16} /></span>
             <div className="min-w-0">
-              <div className="text-[11px] font-medium text-primary">MỐC TIẾP THEO{nextWeekInfo?.end ? ` · HẠN ${fmtDate(nextWeekInfo.end)}` : ""}</div>
+              <div className="text-[11px] font-semibold text-primary">MỐC TIẾP THEO{nextWeekInfo?.end ? ` · HẠN ${fmtDate(nextWeekInfo.end)}` : ""}</div>
               <div className="truncate text-sm font-medium" title={next.name}>{next.name}</div>
               <div className="truncate text-xs text-muted-foreground" title={missing > 0 ? missingText : undefined}>{missing > 0 ? <>Còn <b className="text-foreground">{missing} {unmet.length ? "điều kiện" : "việc"}</b>: {missingText}.</> : "Mọi điều kiện đã đủ, chờ hệ thống ghi nhận."}</div>
             </div>
           </div>
-        ) : <div className="min-w-0 flex-1 basis-72 rounded-lg bg-ok-bg px-3 py-2 text-sm text-ok" data-testid="onb-next">Đã qua hết các mốc checkpoint.</div>}
+        ) : (
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-2.5 rounded-xl border border-ok-border bg-ok-bg px-4 py-2.5 text-sm text-ok" data-testid="onb-next">
+            <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-ok-dot text-white"><Check size={12} strokeWidth={3} /></span>
+            <span className="font-medium">{cps.length > 0 ? <>Đã qua hết tất cả <b className="num font-bold">{passedAll}/{cps.length}</b> mốc checkpoint trong lộ trình.</> : "Lộ trình không có mốc checkpoint."}</span>
+          </div>
+        )}
         {!manage && (
           actOcc ? <a href={`/f/${actOcc.item.form_code}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary-hover sm:min-h-8" data-testid="onb-primary"><Play size={14} aria-hidden />{actOcc.item.kind === "test" ? "Làm bài test" : "Mở form"}</a>
-            : <Button onClick={goToday} data-testid="onb-primary">Việc hôm nay</Button>
+            : <Button onClick={goToday} data-testid="onb-primary"><Clock size={14} aria-hidden />Việc hôm nay</Button>
         )}
       </section>
 
-      <section className="rounded-card border border-border bg-card p-4 shadow-card">
-        <div className="mb-2 flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Hành trình {N} tuần</h2><Legend /></div>
+      <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Hành trình {N} tuần</h2><Legend /></div>
         <Road weeks={weeks} cps={cps} curNo={curNo} who={manage ? (plan.staff_name ?? "") || "Nhân sự" : who} self={!manage} onOpen={setOpen} />
       </section>
 
-      <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr] lg:items-start">
-        <section className="rounded-card border border-border bg-card shadow-card" data-testid="onb-week-tasks">
-          <div className="flex items-start justify-between gap-3 border-b border-border-soft px-4 pb-3 pt-4">
-            <div className="min-w-0">
-              <div className="num text-xs font-semibold text-primary">TUẦN {focusNo}{focus?.start && focus.end ? ` · ${fmtDate(focus.start)} – ${fmtDate(focus.end)}` : ""}</div>
-              <h2 className="mt-0.5 text-base font-semibold [overflow-wrap:anywhere]">{focus?.w.name}</h2>
-              {focus?.w.goal && <p className="mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">Mục tiêu: {focus.w.goal}</p>}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="flex flex-col gap-4 lg:col-span-7">
+          <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-week-tasks">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="num text-[11px] font-bold tracking-wide text-primary">TUẦN {focusNo}{focus?.start && focus.end ? ` · ${fmtDate(focus.start)} – ${fmtDate(focus.end)}` : ""}</div>
+                <h2 className="mt-0.5 text-[15px] font-semibold [overflow-wrap:anywhere]">{focus?.w.name}</h2>
+                {focus?.w.goal && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">Mục tiêu: {focus.w.goal}</p>}
+              </div>
+              {weekOcc.length > 0 && <Pill tone="info" className="num">{weekDone}/{weekOcc.length} việc</Pill>}
             </div>
-            {weekOcc.length > 0 && <Pill tone="info" className="num">{weekOcc.filter((f) => f.occ.done_at).length}/{weekOcc.length} việc</Pill>}
-          </div>
-          {weekOcc.length === 0 ? <p className="px-4 py-6 text-sm text-muted-foreground">{focus?.w.is_break ? "Tuần nghỉ, không có việc." : "Tuần này chưa có việc nào."}</p> : <DayGroups list={weekOcc} canTick={canTick} onTick={onTick} limit={6} />}
-        </section>
+            <div className="mt-3">
+              {weekOcc.length === 0 ? <p className="rounded-xl border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">{focus?.w.is_break ? "Tuần nghỉ, không có việc." : "Tuần này chưa có việc nào."}</p> : <DayGroups list={weekOcc} canTick={canTick} onTick={onTick} limit={6} boxed />}
+            </div>
+          </section>
 
-        <div className="flex flex-col gap-3">
-          <section className="rounded-card border border-border bg-card p-4 shadow-card">
-            <h2 className="mb-3 text-[15px] font-semibold">Checkpoint tuần {focusNo}</h2>
-            {focusCps.length === 0 ? <p className="text-sm text-muted-foreground">Tuần này không có checkpoint.</p> : <div className="flex flex-col gap-4">{focusCps.map((c) => <CpWeekCard key={c.id} cp={c} plan={plan} />)}</div>}
-          </section>
-          <section className="rounded-card border border-border bg-card p-4 shadow-card" data-testid="onb-past">
-            <h2 className="text-[15px] font-semibold">Các mốc đã qua</h2>
-            {past.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Chưa có mốc nào.</p> : (
-              <ul className="mt-2 divide-y divide-border-soft text-sm">
-                {(pastAll ? past : past.slice(0, 5)).map((c) => <li key={c.id} className="flex min-h-9 items-center justify-between gap-2 py-1.5"><span className="min-w-0 [overflow-wrap:anywhere]">{c.week_no ? `T${c.week_no} · ` : ""}{c.name}</span><Pill tone={CP_TONE[c.status] ?? "neutral"}>{CP_STATUS[c.status]?.label}</Pill></li>)}
-              </ul>
-            )}
-            {!pastAll && past.length > 5 && <button type="button" onClick={() => setPastAll(true)} className="mt-1 text-xs font-medium text-primary" data-testid="onb-past-more">Xem thêm {past.length - 5} mốc</button>}
-          </section>
-          {tables.size > 0 && (
-            <section className="rounded-card border border-border bg-card p-4 shadow-card" data-testid="onb-shortcuts">
-              <h2 className="text-base font-semibold">Lối tắt</h2>
-              <div className="mt-2 flex flex-col gap-1">
-                {[...tables.values()].map((t) => {
+          {shortcuts.length > 0 && (
+            <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-shortcuts">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[15px] font-semibold">Lối tắt hạng mục</h2>
+                <Pill tone={shortcutsDone === shortcuts.length ? "ok" : "info"} className="num">{shortcutsDone}/{shortcuts.length} hoàn tất</Pill>
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {shortcuts.map((t) => {
                   const I = ICON(t.kind, t.itemName);
                   return (
-                    <Link key={t.table} to="/datahub/$datahubId/$tableId" params={{ datahubId: t.dh, tableId: t.table }} className="flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-primary-soft">
-                      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-primary-soft text-primary"><I size={16} /></span>
-                      <span className="min-w-0 flex-1"><span className="block text-sm font-medium [overflow-wrap:anywhere]">{t.name}</span><span className="num block text-xs text-muted-foreground">đã xong {t.done}/{t.total} việc</span></span>
-                      <ChevronRight size={16} aria-hidden className="text-faint" />
+                    <Link key={t.table} to="/datahub/$datahubId/$tableId" params={{ datahubId: t.dh, tableId: t.table }} className="flex min-h-11 items-center gap-3 rounded-xl border border-border-soft bg-workspace px-3 py-2.5 transition-colors hover:border-primary-border hover:bg-primary-soft">
+                      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><I size={16} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold" title={t.name}>{t.name}</span><span className="num block text-[11px] text-muted-foreground">đã xong {t.done}/{t.total} việc</span></span>
+                      <ChevronRight size={16} aria-hidden className="shrink-0 text-faint" />
                     </Link>
                   );
                 })}
               </div>
             </section>
           )}
+        </div>
+
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+            <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Checkpoint tuần {focusNo}</h2><span className="num text-[11px] text-muted-foreground">{focusCps.length} mốc</span></div>
+            {focusCps.length === 0 ? <p className="mt-3 rounded-xl border border-border-soft bg-workspace px-3 py-3 text-xs text-muted-foreground">Tuần này không có checkpoint.</p> : <div className="mt-3 flex flex-col gap-4">{focusCps.map((c) => <CpWeekCard key={c.id} cp={c} plan={plan} />)}</div>}
+          </section>
+          <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-past">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold">Các mốc đã qua</h2>
+              {past.length > 0 && <Pill tone={past.every((c) => isPassed(c.status)) ? "ok" : "info"} className="num">{past.filter((c) => isPassed(c.status)).length}/{past.length} Đạt</Pill>}
+            </div>
+            {past.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Chưa có mốc nào.</p> : (
+              <>
+                <div className="relative mt-3">
+                  <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+                  <Input className="pl-8 sm:text-xs" aria-label="Lọc mốc đã qua" placeholder="Lọc nhanh mốc đã qua (VD: T1, Q&A, Test...)" value={pastQ} onChange={(e) => setPastQ(e.target.value)} data-testid="onb-past-q" />
+                </div>
+                {pastShown.none ? <p className="mt-3 text-sm text-muted-foreground">Không có mốc khớp.</p> : (
+                  <ul className="mt-2 divide-y divide-border-soft text-sm">
+                    {pastShown.list.map((c) => <li key={c.id} className="flex min-h-9 items-center justify-between gap-2 py-1.5"><span className="min-w-0 [overflow-wrap:anywhere]">{c.week_no ? `T${c.week_no} · ` : ""}{c.name}</span><Pill tone={CP_TONE[c.status] ?? "neutral"}>{CP_STATUS[c.status]?.label}</Pill></li>)}
+                  </ul>
+                )}
+                {pastShown.more > 0 && <button type="button" onClick={() => setPastAll(true)} className="mt-2 h-9 w-full rounded-[10px] bg-workspace text-xs font-semibold text-primary transition-colors hover:bg-primary-soft" data-testid="onb-past-more">Xem thêm {pastShown.more} mốc khác</button>}
+              </>
+            )}
+          </section>
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -11,7 +11,7 @@ import { useUrlState } from "@/lib/use-url-state";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
-import { CP_TONE, Chip, OPS, PLAN_STATUS, Pill, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp } from "./common";
+import { CP_TONE, OPS, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
 import { JourneyTab } from "./journey";
 import { ProgressBar, TaskRow, condLabel, cpLinks } from "./parts";
 
@@ -56,28 +56,41 @@ function CpCard({ cp, plan, manual, canConfirm, onConfirm, busy }: { cp: Progres
   );
 }
 
-function TodayTab({ plan, canTick, onTick, goJourney }: { plan: PlanFull; canTick: boolean; onTick: (id: string, done: boolean) => void; goJourney: () => void }) {
+function TodayTab({ plan, canTick, onTick, goJourney, self }: { plan: PlanFull; canTick: boolean; onTick: (id: string, done: boolean) => void; goJourney: () => void; self: boolean }) {
   const today = todayVn();
   const all = flatten(plan);
   const now = all.filter((f) => f.occ.on_date === today).sort((a, b) => (a.item.due_time ?? "99").localeCompare(b.item.due_time ?? "99"));
   const late = all.filter((f) => f.occ.on_date < today && !f.occ.done_at).sort((a, b) => a.occ.on_date.localeCompare(b.occ.on_date));
   const doneNow = now.filter((f) => f.occ.done_at).length;
+  if (now.length === 0 && late.length === 0) {
+    const done = all.filter((f) => f.occ.done_at).length;
+    return (
+      <div className="flex flex-col items-start justify-between gap-4 rounded-card border border-border bg-card p-5 shadow-card sm:flex-row sm:items-center sm:p-6" data-testid="onb-today">
+        <div className="flex items-center gap-4">
+          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-ok-bg text-ok"><CheckCircle2 size={24} /></span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold">{self ? "Hôm nay bạn không có đầu việc tồn đọng!" : "Hôm nay không có đầu việc tồn đọng."}</h2>
+            <p className="num mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{plan.staff_name ?? (self ? "Bạn" : "Nhân sự")} đã hoàn thành <b className="font-semibold text-foreground">{done}/{all.length}</b> đầu việc của {plan.name}.</p>
+          </div>
+        </div>
+        <button type="button" className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-primary-soft px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft/70" onClick={goJourney}><ArrowLeft size={14} aria-hidden />Quay lại Hành trình</button>
+      </div>
+    );
+  }
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]" data-testid="onb-today">
-      <section className="rounded-card border border-border bg-card shadow-card">
-        <div className="flex items-center justify-between gap-3 border-b border-border-soft px-5 py-3.5">
-          <h2 className="text-base font-semibold">Hôm nay ({fmtDate(today)})</h2>
+    <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr] lg:items-start" data-testid="onb-today">
+      <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[15px] font-semibold">Hôm nay ({fmtDate(today)})</h2>
           {now.length > 0 && <Pill tone={doneNow === now.length ? "ok" : "info"} className="num">{doneNow}/{now.length} xong</Pill>}
         </div>
         {now.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 px-5 py-6 text-sm text-muted-foreground"><p>Hôm nay không có việc.</p><button type="button" className="font-medium text-primary" onClick={goJourney}>Xem hành trình để biết việc tuần này</button></div>
-        ) : <ul className="divide-y divide-border-soft px-5">{now.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
+          <div className="mt-3 flex flex-col items-start gap-2 rounded-xl border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground"><p>Hôm nay không có việc.</p><button type="button" className="font-medium text-primary" onClick={goJourney}>Xem hành trình để biết việc tuần này</button></div>
+        ) : <ul className="mt-3 divide-y divide-border-soft rounded-xl border border-border-soft bg-workspace px-3">{now.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
       </section>
-      <section className={cn("rounded-card border bg-card shadow-card", late.length ? "border-bad-border" : "border-border")} data-testid={late.length ? "onb-late" : undefined}>
-        <div className="flex items-center justify-between gap-3 border-b border-border-soft px-5 py-3.5">
-          <h2 className={cn("text-base font-semibold", late.length > 0 && "text-bad")}>Việc trễ ({late.length})</h2>
-        </div>
-        {late.length === 0 ? <p className="px-5 py-6 text-sm text-muted-foreground">Không có việc trễ.</p> : <ul className="divide-y divide-border-soft px-5">{late.map((f) => <TaskRow key={f.occ.id} f={f} showDate canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
+      <section className={cn("rounded-card border bg-card p-4 shadow-card sm:p-5", late.length ? "border-bad-border" : "border-border")} data-testid={late.length ? "onb-late" : undefined}>
+        <h2 className={cn("text-[15px] font-semibold", late.length > 0 && "text-bad")}>Việc trễ ({late.length})</h2>
+        {late.length === 0 ? <p className="mt-3 rounded-xl border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">Không có việc trễ.</p> : <ul className="mt-3 divide-y divide-border-soft rounded-xl border border-border-soft bg-workspace px-3">{late.map((f) => <TaskRow key={f.occ.id} f={f} showDate canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
       </section>
     </div>
   );
@@ -89,7 +102,7 @@ function MockupLinks({ plan }: { plan: PlanFull }) {
   const url = (it: Item) => `${window.location.origin}/f/${it.form_code}?nguoi_duoc_cham=${plan.staff_id}&buoi=${encodeURIComponent(it.name)}`;
   return (
     <section data-testid="onb-mockup-links">
-      <h2 className="mb-2 text-base font-semibold">Link chấm mockup</h2>
+      <h2 className="mb-2 text-[15px] font-semibold">Link chấm mockup</h2>
       <ul className="flex flex-col gap-2">
         {items.map(({ i, no }) => (
           <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card p-3 text-sm shadow-card">
@@ -118,23 +131,46 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
   const finals = (prog?.checkpoints ?? []).filter((c) => c.is_final);
   const passedN = (prog?.checkpoints ?? []).filter((c) => isPassed(c.status)).length;
   const kinds = Object.values(prog?.items_by_kind ?? {});
-  const total = kinds.reduce((a, k) => a + k.total, 0), done = kinds.reduce((a, k) => a + k.done, 0), overdue = kinds.reduce((a, k) => a + k.overdue, 0);
+  const total = kinds.reduce((a, k) => a + k.total, 0), done = kinds.reduce((a, k) => a + k.done, 0);
   const render = (c: ProgressCp) => <CpCard key={c.id} cp={c} plan={plan} manual={manualIds.has(c.id)} canConfirm={manage && plan.can_edit && plan.status === "active"} busy={busyId === c.id && confirm.isPending} onConfirm={() => { setBusyId(c.id); confirm.mutate({ id: c.id, confirmed: !c.confirmed_at }); }} />;
-  const stat = (label: string, value: string, tone?: string) => <div className="rounded-lg bg-muted/60 px-4 py-3"><div className="text-xs text-muted-foreground">{label}</div><div className={cn("num mt-0.5 text-xl font-semibold", tone)}>{value}</div></div>;
+  const tests = (prog?.checkpoints ?? []).filter((c) => c.group === "test" && !c.is_final).map((c) => ({ week: c.week_no, v: c.conditions[0]?.type === "metric" ? c.conditions[0].value : null })).filter((t): t is { week: number | null; v: number } => t.v !== null);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const testAvg = avg(tests.map((t) => t.v));
+  const stageRows = buildWeeks(plan, todayVn()).reduce<{ si: number; from: number; to: number }[]>((acc, w) => { const last = acc[acc.length - 1]; if (last && last.si === w.stage) last.to = w.no; else acc.push({ si: w.stage, from: w.no, to: w.no }); return acc; }, []).map((s) => {
+    const cps = regular.filter((c) => c.week_no !== null && c.week_no >= s.from && c.week_no <= s.to);
+    const score = avg(tests.filter((t) => t.week !== null && t.week >= s.from && t.week <= s.to).map((t) => t.v));
+    const weeks = buildWeeks(plan, todayVn()).filter((w) => w.no >= s.from && w.no <= s.to);
+    const status: { tone: Tone; label: string } = cps.length === 0 ? (weeks.every((w) => w.state === "done") ? { tone: "ok", label: "Hoàn thành" } : weeks.some((w) => w.state === "future") && weeks.every((w) => w.state === "future") ? { tone: "neutral", label: "Chưa tới" } : { tone: "info", label: "Đang chạy" }) : cps.every((c) => isPassed(c.status)) ? { tone: "ok", label: "Đạt" } : cps.some((c) => c.status === "failed") ? { tone: "bad", label: "Chưa đạt" } : cps.some((c) => c.status === "running" || isPassed(c.status)) ? { tone: "info", label: "Đang chạy" } : { tone: "neutral", label: "Chưa tới" };
+    return { ...s, name: plan.stages[s.si]?.name ?? "", score, status };
+  });
+  const stat = (label: string, value: string, unit: string, tone?: string) => <div className="rounded-card border border-border bg-card p-4 shadow-card"><div className="text-xs font-medium text-muted-foreground">{label}</div><div className={cn("num mt-1 text-2xl font-bold", tone)}>{value} <span className="text-xs font-medium text-muted-foreground">{unit}</span></div></div>;
   return (
     <div className="flex flex-col gap-5" data-testid="onb-results">
-      <section className="grid grid-cols-3 gap-3">
-        {stat("Checkpoint đạt", `${passedN}/${prog?.checkpoints.length ?? 0}`)}
-        {stat("Việc đã xong", `${done}/${total}`)}
-        {stat("Việc trễ", String(overdue), overdue > 0 ? "text-bad" : undefined)}
+      <section className="grid gap-4 sm:grid-cols-3">
+        {stat("Tỷ lệ hoàn thành đầu việc", `${total ? Math.round((done / total) * 100) : 0}%`, `(${done}/${total})`, "text-primary")}
+        {stat("Checkpoint vượt qua", `${passedN} / ${prog?.checkpoints.length ?? 0}`, "mốc đạt", "text-ok")}
+        {stat("Điểm trung bình các bài Test", testAvg === null ? "-" : fmtNum(testAvg), testAvg === null ? "chưa có bài test" : "/ 100 điểm")}
       </section>
+      {stageRows.length > 0 && (
+        <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-stage-scores">
+          <h2 className="text-[15px] font-semibold">Bảng điểm theo giai đoạn</h2>
+          <ul className="mt-2 divide-y divide-border-soft text-[13px]">
+            {stageRows.map((s) => (
+              <li key={s.si} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                <div className="min-w-0 [overflow-wrap:anywhere]"><b className="font-semibold">Giai đoạn {s.si + 1} (Tuần {s.from} – Tuần {s.to}):</b> <span className="text-muted-foreground">{s.name}</span></div>
+                <Pill tone={s.status.tone} className="num">{s.score !== null ? `${fmtNum(s.score)} / 100 · ` : ""}{s.status.label}</Pill>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section>
-        <h2 className="mb-2 text-base font-semibold">Checkpoint</h2>
+        <h2 className="mb-2 text-[15px] font-semibold">Checkpoint</h2>
         {regular.length === 0 ? <p className="text-sm text-muted-foreground">Lộ trình chưa có checkpoint.</p> : <ul className="grid gap-3 lg:grid-cols-2">{regular.map(render)}</ul>}
       </section>
       <section data-testid="onb-final">
-        <h2 className="mb-2 text-base font-semibold">Đánh giá cuối</h2>
-        <div className="rounded-card border border-border bg-card p-4 text-sm shadow-card">
+        <h2 className="mb-2 text-[15px] font-semibold">Đánh giá cuối</h2>
+        <div className="rounded-card border border-border bg-card p-4 text-sm shadow-card sm:p-5">
           <p>{final.result === "passed" ? <Pill tone="ok" className="h-7 text-sm">Đạt</Pill> : final.result === "failed" ? <Pill tone="bad" className="h-7 text-sm">Không đạt</Pill> : <span className="text-muted-foreground">Chưa chốt. Leader chốt sau khi qua các mốc.</span>}</p>
           {final.result && final.note && <p className="mt-2 [overflow-wrap:anywhere]">{final.note}</p>}
         </div>
@@ -142,7 +178,7 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
       </section>
       {tables.size > 0 && (
         <section data-testid="onb-tables">
-          <h2 className="mb-2 text-base font-semibold">{manage ? "Bảng của nhân sự" : "Bảng của tôi"}</h2>
+          <h2 className="mb-2 text-[15px] font-semibold">{manage ? "Bảng của nhân sự" : "Bảng của tôi"}</h2>
           <ul className="flex flex-col gap-1 text-sm">{[...tables.values()].map((t) => <li key={t.table}><Link className="text-primary underline" to="/datahub/$datahubId/$tableId" params={{ datahubId: t.dh, tableId: t.table }}>{t.name}</Link></li>)}</ul>
         </section>
       )}
@@ -213,22 +249,26 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const onTick = (id: string, done: boolean) => tick.mutate({ id, done });
   return (
     <div data-testid="onb-plan-view" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{p.name}</h2>
-        <Chip cls="bg-muted text-muted-foreground">{PLAN_STATUS[p.status] ?? p.status}</Chip>
-        {p.start_date && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays size={13} aria-hidden />Bắt đầu {fmtDate(p.start_date)}/{p.start_date.slice(0, 4)}</span>}
-        {manage && p.can_edit && active && (
-          <span className="ml-auto flex gap-2">
-            <Button variant="secondary" onClick={() => setDlg("stop")} data-testid="plan-stop">Dừng</Button>
-            <Button onClick={() => setDlg("finish")} data-testid="plan-finish">Chốt đánh giá cuối</Button>
-          </span>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{p.name}</h2>
+          <Pill tone={p.status === "completed" ? "ok" : p.status === "active" ? "info" : p.status === "stopped" ? "bad" : "neutral"}><span aria-hidden className="size-1.5 rounded-full bg-current" />{PLAN_STATUS[p.status] ?? p.status}</Pill>
+          {p.start_date && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays size={14} aria-hidden />Bắt đầu {fmtDate(p.start_date)}/{p.start_date.slice(0, 4)}</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {manage && p.can_edit && active && (
+            <>
+              <Button variant="secondary" onClick={() => setDlg("stop")} data-testid="plan-stop">Dừng</Button>
+              <Button onClick={() => setDlg("finish")} data-testid="plan-finish">Chốt đánh giá cuối</Button>
+            </>
+          )}
+          <Segmented role="tab" label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} />
+        </div>
       </div>
       {p.status === "stopped" && p.stop_reason && <p className="text-sm text-muted-foreground">Lý do dừng: {p.stop_reason}</p>}
-      <div><Segmented role="tab" label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} /></div>
       {prog.error && <ErrorText error={prog.error} />}
       {tab === "journey" && <JourneyTab plan={p} prog={prog.data} manage={manage} canTick={canTick} canBreak={manage && p.can_edit && active} breakBusy={brk.isPending} onBreak={(no, isBreak) => brk.mutate({ week_no: no, is_break: isBreak })} onTick={onTick} goToday={() => setUrl({ muc: "today" })} who={me?.user.full_name ?? ""} />}
-      {tab === "today" && <TodayTab plan={p} canTick={canTick} onTick={onTick} goJourney={() => setUrl({ muc: "journey" })} />}
+      {tab === "today" && <TodayTab plan={p} canTick={canTick} onTick={onTick} goJourney={() => setUrl({ muc: "journey" })} self={!manage} />}
       {tab === "results" && <ResultsTab plan={p} prog={prog.data} manage={manage} refresh={refresh} />}
       {dlg === "finish" && <FinishDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
       {dlg === "stop" && <StopDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
