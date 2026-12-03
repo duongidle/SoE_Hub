@@ -118,7 +118,7 @@ function crumbs(path: string): Crumb[] {
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[#4B5068] transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
 // Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
-const railBase = "group flex w-full flex-col items-center gap-1 rounded-[9px] text-[11px] font-medium leading-[1.2] text-[#4B5068] transition-colors duration-[130ms]";
+const railBase = "group flex w-full flex-col items-center gap-0 rounded-[9px] text-[11px] font-medium leading-[1.2] text-[#4B5068] transition-colors duration-[130ms]";
 const railDisc = "flex size-8 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
 const railActive = "[&.active]:font-semibold [&.active]:text-primary";
 
