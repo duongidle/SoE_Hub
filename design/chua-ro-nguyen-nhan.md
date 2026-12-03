@@ -35,3 +35,10 @@ Mỗi mục ghi: tên test hoặc chỗ lỗi, lệnh, tần suất, đã thử 
 - Thấy: 28/11/2026 ở 12H-13 (mã 6d2438c), fail 1 lần; chạy lại 3 lần đều pass.
 - Đã thử: chạy lại cả file 3 lần. Chưa tái hiện.
 - Nghi: dán phụ thuộc clipboard/focus của canvas lúc lưới vừa đổi bề rộng cột số thứ tự (48 → 72px).
+
+## e2e stage2c1:261 đọc ô % ra giá trị cũ (04/12/2026, 12H-47B)
+
+- Hiện tượng: gõ "30" vào ô Tỉ lệ chốt rồi đọc ngay ra "12,5%" (giá trị cũ). Chỉ đỏ khi chạy chung nhiều spec; chạy riêng ở bản sau sửa 29/30 pass.
+- Đã sửa một nguyên nhân có thật: `applyTheme` bắn vẽ lại lưới cả khi chủ đề không đổi (mở trang), có thể đóng ô đang sửa (commit e752e97: chỉ báo khi chữ ký token đổi).
+- Chưa kết luận: trước 47B (1959f50) 15/15 pass, mẫu nhỏ. Trong lúc đo có agent khác chạy e2e cùng cổng 5273/3100 (chạy chồng), `stage9` cũng đỏ rải rác → nghi tải/chạy chồng.
+- Opus gác 04/12: kiểm lại ở lần kiểm thử cuối stage kế tiếp khi không có agent nào chạy song song; còn đỏ thì chạy lặp đúng test, giữ output lượt đỏ.
