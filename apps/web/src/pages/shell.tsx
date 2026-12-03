@@ -125,8 +125,12 @@ const railActive = "[&.active]:font-semibold [&.active]:text-primary";
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
 function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
   const rail = variant === "rail";
-  const entry = (Icon: LucideIcon, text: string) =>
-    rail ? (
+  const entry = (Icon: LucideIcon, text: string, iconOnly = false) =>
+    rail && iconOnly ? (
+      <span className={railDisc}>
+        <Icon size={18} aria-hidden className="shrink-0" />
+      </span>
+    ) : rail ? (
       <>
         <span className={railDisc}>
           <Icon size={18} aria-hidden className="shrink-0" />
@@ -150,13 +154,13 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
           </Link>
         ))}
       </div>
-      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "gap-2" : "gap-1.5")}>
-        <Link to="/cai-dat" onClick={onNavigate} className={cls(settingsActive && "active")}>
-          {entry(Settings, "Cài đặt")}
+      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "gap-1" : "gap-1.5")}>
+        <Link to="/cai-dat" onClick={onNavigate} aria-label={rail ? "Cài đặt" : undefined} title={rail ? "Cài đặt" : undefined} className={cls(settingsActive && "active")}>
+          {entry(Settings, "Cài đặt", true)}
         </Link>
         {onLogout && (
-          <button type="button" onClick={onLogout} aria-label="Đăng xuất" className={cls("cursor-pointer")}>
-            {entry(LogOut, "Đăng xuất")}
+          <button type="button" onClick={onLogout} aria-label="Đăng xuất" title={rail ? "Đăng xuất" : undefined} className={cls("cursor-pointer")}>
+            {entry(LogOut, "Đăng xuất", true)}
           </button>
         )}
       </div>
