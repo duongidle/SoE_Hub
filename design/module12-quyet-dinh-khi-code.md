@@ -709,3 +709,8 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Spec đổi theo luồng mới: `stage3c2`, `stage3e` mở panel "Lọc" (`openFilters` trong `e2e/helpers.ts`) trước khi chọn cột/giá trị hoặc xem chip (kể cả chip lọc chéo; cả người xem), Escape trước khi bấm ↺; `filter-reset` sau lưu mặc định kiểm `toHaveCount(0)` thay `toBeDisabled`; `stage3c1`: dashboard vừa khôi phục có thể nằm trong menu "…+n" nên kiểm tab hoặc mục menu. Không nới điều kiện.
 - Lệch: chip lọc chéo ẩn trong panel "Lọc" (nút có số), theo thiết kế.
 - Ảnh: scratchpad `12h52/` (`home-default-1440`, `home-default-1280`, `home-more-1024` (menu "+4"), `deal-dashboard`, `datahub-dashboard-1280`, `shared-dashboard`; bản đầu: `home-popover`, `home-range-changed`, `datahub-*`, `home-375`, `home-dark`). Ảnh tối: Cài đặt → Giao diện chuyển Tối rồi trả Sáng. Không bấm "Lưu làm mặc định".
+
+## 12H-54 Nút Mở/Ghim dashboard chỉ còn biểu tượng (04/12)
+
+- Hàng tab Tổng quan (`pages/home-tabs.tsx`): "Mở dashboard" (Link, `home-open-dashboard`) và "Ghim dashboard" (`pin-dashboard`) bỏ chữ, chỉ còn icon ArrowUpRight và Pin cỡ 16, cùng kiểu nút "…" (`buttonClass` ghost, `!px-1.5`, màu chữ thường, không tô primary). Mỗi nút có `aria-label` và `title` ("Mở dashboard", "Ghim dashboard"; title của Ghim rút gọn cho cùng ý). Bỏ vạch ngăn dọc. Thứ tự [Mở] [Ghim] […]; không có tab đang mở thì chỉ còn Ghim, không `canPin` thì không có Ghim. Popover giữ nguyên. Không đổi dữ liệu hay quyền.
+- Ảnh: scratchpad `12h54/` (`desktop-pinned.png`, `phone-pinned.png`).

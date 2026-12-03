@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, Pin, PinOff, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/form";
+import { Button, buttonClass } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { FitTabs } from "@/components/ui/fit-tabs";
 import { Popover } from "@/components/ui/popover";
@@ -58,8 +58,8 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (id: string)
       onOpenChange={setOpen}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard của bạn thành tab riêng để thấy ngay khi vào hệ thống" className="shrink-0 !text-primary" data-testid="pin-dashboard">
-          <Pin size={16} aria-hidden /> <span className="hidden sm:inline">Ghim dashboard</span>
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !px-1.5" data-testid="pin-dashboard">
+          <Pin size={16} aria-hidden />
         </Button>
       }
     >
@@ -248,15 +248,12 @@ export function DashboardTabs() {
         <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end pb-1 max-sm:order-last max-sm:basis-full empty:hidden" />
         <div className="flex shrink-0 items-center gap-1">
           {current && (
-            <>
-              <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: current.datahub_id, dashboardId: current.id }} className="inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2 text-[13px] font-medium text-primary hover:underline" data-testid="home-open-dashboard">
-                <span className="hidden sm:inline">Mở dashboard</span> <ArrowUpRight size={14} aria-label="Mở dashboard" />
-              </Link>
-              {menu}
-            </>
+              <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: current.datahub_id, dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: "!px-1.5" })} data-testid="home-open-dashboard">
+              <ArrowUpRight size={16} aria-hidden />
+            </Link>
           )}
-          {current && canPin && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
           {canPin && <PinPicker pinned={new Set(tabs.map((t) => t.id))} onPin={(id) => void pin(id)} />}
+          {menu}
         </div>
       </div>
       <div className="p-4">
