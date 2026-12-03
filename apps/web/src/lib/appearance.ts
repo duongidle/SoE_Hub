@@ -130,6 +130,20 @@ export function onThemeApplied(fn: () => void) {
 const prefersDark = () => typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
 export const isDark = (mode: ThemePref["mode"]) => mode === "dark" || (mode === "system" && prefersDark());
 
+/** What the page currently looks like in tokens: the mode and every variable this file sets. */
+const signature = (root: HTMLElement) => [root.getAttribute("data-theme") ?? "", ...VAR_KEYS.map((k) => root.style.getPropertyValue(k))].join("|");
+
+/**
+ * Tell the canvases (grid, charts) only when the tokens really changed. Applying the same theme again (the saved theme arriving after the page
+ * opened, a remount) must not redraw the grid: it would close a cell editor that is open.
+ */
+function announce(before: string, root: HTMLElement) {
+  if (signature(root) === before) return;
+  version++;
+  clearTokenCache();
+  listeners.forEach((fn) => fn());
+}
+
 function clear(root: HTMLElement) {
   for (const k of VAR_KEYS) root.style.removeProperty(k);
   root.removeAttribute("data-theme");
@@ -137,23 +151,22 @@ function clear(root: HTMLElement) {
 
 /** Put a theme on <html> and keep a copy for the script in index.html (which applies it before React starts, so nothing flashes). */
 export function applyTheme(t: ThemePref) {
-  version++;
   const root = document.documentElement;
   const dark = isDark(t.mode);
+  const before = signature(root);
   clear(root);
   for (const [k, v] of Object.entries(themeVars(t, dark))) root.style.setProperty(k, v);
   if (dark) root.setAttribute("data-theme", "dark");
-  clearTokenCache();
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ t, light: themeVars(t, false), dark: themeVars(t, true) })); } catch { /* storage full or blocked: only the first paint may flash */ }
-  listeners.forEach((fn) => fn());
+  announce(before, root);
 }
 
 /** Back to Classic light on <html> (public pages, signed out). The saved copy stays: it belongs to the browser's last person. */
 export function resetTheme() {
-  version++;
-  clear(document.documentElement);
-  clearTokenCache();
-  listeners.forEach((fn) => fn());
+  const root = document.documentElement;
+  const before = signature(root);
+  clear(root);
+  announce(before, root);
 }
 
 /** Reads a saved value; anything outside the lists (a code removed later) gives Classic for that part. */
