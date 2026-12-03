@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ACCENT_IDS, BACKDROP_IDS, PAGE_IDS, DEFAULT_THEME } from "@soe/shared";
 import { ACCENTS, BACKDROPS, PAGES, normalizeTheme, themeVars } from "../src/lib/appearance";
@@ -28,6 +30,36 @@ describe("appearance tables (12H-47)", () => {
     expect(contrast(t.primary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.primary, t.soft)).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#ffffff", t.hover)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Dark base tokens are read from index.css [data-theme="dark"] (12H-47B), so the test cannot drift from the file.
+  const css = readFileSync(resolve(__dirname, "../src/index.css"), "utf8");
+  const dark = css.slice(css.indexOf('[data-theme="dark"]'));
+  const tok = (n: string) => new RegExp(`${n}:\\s*(#[0-9a-fA-F]{6})`).exec(dark)![1]!;
+  const DARK = { card: tok("--card"), text: tok("--foreground"), muted: tok("--muted-foreground"), onPrimary: tok("--primary-foreground"), background: tok("--background"), workspace: PAGES.classic.dark };
+  it("dark base: main and muted text >= 4.5 on the card, the workspace and the page", () => {
+    for (const bg of [DARK.card, DARK.workspace, DARK.background]) {
+      expect(contrast(DARK.text, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(DARK.muted, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it.each(ACCENT_IDS)("dark accent %s: accent on the dark card and on its soft fill, and the dark text on the button and its hover are >= 4.5", (id) => {
+    const t = ACCENTS[id].dark;
+    expect(contrast(t.primary, DARK.card)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.primary, t.soft)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(DARK.onPrimary, t.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(DARK.onPrimary, t.hover)).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(PAGE_IDS)("dark page tone %s: main text >= 4.5", (id) => {
+    expect(contrast(DARK.text, PAGES[id].dark)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(DARK.muted, PAGES[id].dark)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("dark sets the dark accent even for Classic, and a backdrop gets a veil", () => {
+    const v = themeVars({ mode: "dark", accent: "classic", backdrop: "img-bien", page: "classic" }, true);
+    expect(v["--primary"]).toBe(ACCENTS.classic.dark.primary);
+    expect(v["--workspace"]).toBe(PAGES.classic.dark);
+    expect(v["--app-bg"]).toMatch(/^linear-gradient\(rgba/);
+    expect(v["--app-bg"]).toContain("/themes/img-bien.webp");
   });
 
   it("Classic sets no variable (the defaults of index.css apply); a choice sets only its own", () => {

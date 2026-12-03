@@ -85,6 +85,8 @@
   --color-teal-border: var(--teal-border);
   --color-teal-dot: var(--teal-dot);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --color-knob: var(--knob);
   --color-selected: var(--selected);
   --color-calc: var(--calc);
   --radius: 0.625rem;
@@ -198,6 +200,82 @@
   --opt-yellow: oklch(0.94 0.08 100);
   --opt-teal: oklch(0.9 0.05 195);
   --opt-pink: oklch(0.92 0.05 350);
+  /* Dim layer behind a dialog or drawer, and the knob of a switch. */
+  --overlay: rgba(15, 23, 42, 0.22);
+  --knob: #ffffff;
+}
+
+/*
+ * Dark mode (12H-47B): the same token names as :root with dark values. Not here: --primary*, --ring, --selected, --calc, --bar-foot, --glow-*,
+ * --workspace (set on <html> by lib/appearance.ts from the person's accent and page tone). Do not write a color in a component: use a token, so both modes work.
+ */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0d0f17;
+  --sidebar: #151824;
+  --foreground: #e6e8f2;
+  --card: #1a1d2b;
+  --card-foreground: #e6e8f2;
+  --muted: #232738;
+  --muted-foreground: #a2a8c0;
+  --faint: #6d738c;
+  --border: #2d3247;
+  --border-soft: #252a3c;
+  --primary-foreground: #12142a;
+  --ok: #34d399;
+  --ok-bg: #0e2b22;
+  --ok-border: #1d5a45;
+  --ok-dot: #10b981;
+  --info: #7ab0ff;
+  --info-bg: #10223c;
+  --info-border: #1f4378;
+  --info-dot: #3b82f6;
+  --warn: #fbbf24;
+  --warn-bg: #2b2208;
+  --warn-border: #5e4710;
+  --warn-dot: #f59e0b;
+  --bad: #fb7185;
+  --bad-bg: #2e131b;
+  --bad-border: #6b2133;
+  --bad-dot: #f43f5e;
+  --ai: #b39bfd;
+  --ai-bg: #1f1a3a;
+  --ai-border: #45348a;
+  --ai-dot: #8b5cf6;
+  --teal: #2dd4bf;
+  --teal-bg: #0d2b2b;
+  --teal-border: #155c58;
+  --teal-dot: #14b8a6;
+  --pink: #f472b6;
+  --pink-bg: #2e1322;
+  --pink-border: #6d234b;
+  --pink-dot: #ec4899;
+  --yellow: #facc15;
+  --yellow-bg: #2a2506;
+  --yellow-border: #5c4e0b;
+  --yellow-dot: #eab308;
+  --gray: #b4bacc;
+  --gray-bg: #232636;
+  --gray-border: #343850;
+  --gray-dot: #7c819a;
+  --grid-head: #1f2335;
+  --grid-line: #272c40;
+  --overlay: rgba(2, 4, 12, 0.6);
+  --knob: #e6e8f2;
+  --opt-gray: oklch(0.34 0.01 260);
+  --opt-blue: oklch(0.38 0.07 250);
+  --opt-green: oklch(0.38 0.07 150);
+  --opt-orange: oklch(0.4 0.07 70);
+  --opt-red: oklch(0.38 0.08 25);
+  --opt-purple: oklch(0.38 0.07 305);
+  --opt-yellow: oklch(0.42 0.07 100);
+  --opt-teal: oklch(0.38 0.06 195);
+  --opt-pink: oklch(0.4 0.07 350);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3), 0 2px 8px -2px rgba(0, 0, 0, 0.25);
+  --shadow-card: 0 4px 20px -4px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 10px 30px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-frame: 0 20px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 html {
