@@ -59,11 +59,12 @@ function dotClass(n: NotificationRow): string {
   return "bg-primary/60";
 }
 
-/** Numbers in a body in bold (presentation only; the text is unchanged). */
+/** Numbers in a body in bold (presentation only; the text is unchanged). A number inside a quoted name ("…" or “…”) stays plain. */
 function BoldNumbers({ text }: { text: string }) {
+  const parts = text.split(/("[^"]*"|“[^”]*”)/);
   return (
     <>
-      {text.split(/(\d[\d.,]*)/).map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold tabular-nums text-foreground">{part}</strong> : part))}
+      {parts.map((seg, k) => (k % 2 === 1 ? seg : seg.split(/(\d[\d.,]*)/).map((part, i) => (i % 2 === 1 ? <strong key={`${k}-${i}`} className="font-semibold tabular-nums text-foreground">{part}</strong> : part))))}
     </>
   );
 }
