@@ -296,7 +296,7 @@ test("thùng rác: khôi phục dòng, cột, bảng, datahub; tên bị dùng t
   const rd = dialog(pg, "Tên datahub đã bị dùng");
   await rd.getByRole("textbox", { name: /Tên mới/ }).fill(`Đã khôi phục ${p}`);
   await rd.getByRole("button", { name: "Khôi phục với tên này" }).click();
-  await expect(pg.getByText("Thùng rác trống")).toBeVisible();
+  await expect(pg.getByText("Thùng rác datahub đang trống")).toBeVisible();
   await expect.poll(async () => (await ownerApi.call<{ name: string }[]>("GET", "/datahubs?scope=mine")).map((x) => x.name)).toContain(`Đã khôi phục ${p}`);
 });
 
