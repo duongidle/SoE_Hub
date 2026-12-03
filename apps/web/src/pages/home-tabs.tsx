@@ -97,7 +97,7 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (id: string)
 }
 
 /** Dashboards other people shared with me (and, for a Guest, the ones opened to the data they hold). */
-function SharedPane({ open, onOpen }: { open: string; onOpen: (id: string) => void }) {
+function SharedPane({ open, onOpen, filterSlot }: { open: string; onOpen: (id: string) => void; filterSlot: HTMLElement | null }) {
   const q = useQuery({ queryKey: ["mt-shared-dashboards"], queryFn: listSharedDashboards });
   if (open) {
     return (
@@ -105,7 +105,7 @@ function SharedPane({ open, onOpen }: { open: string; onOpen: (id: string) => vo
         <button type="button" onClick={() => onOpen("")} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="shared-back">
           <ChevronLeft size={16} aria-hidden /> Dashboard được chia sẻ
         </button>
-        <DashboardView key={open} dashboardId={open} mode="viewer" flat />
+        <DashboardView key={open} dashboardId={open} mode="viewer" flat filterSlot={filterSlot} />
       </div>
     );
   }
@@ -137,10 +137,10 @@ function SharedPane({ open, onOpen }: { open: string; onOpen: (id: string) => vo
 }
 
 /** One pinned dashboard: the bento canvas of the datahub's Dashboard mode. Its name and datahub are on the open tab; "Mở dashboard" and the menu are on the tab row. */
-function PinnedPane({ tab }: { tab: PinnedTab }) {
+function PinnedPane({ tab, filterSlot }: { tab: PinnedTab; filterSlot: HTMLElement | null }) {
   return (
     <div data-testid="home-dashboard-canvas">
-      <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} flat />
+      <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} flat filterSlot={filterSlot} />
     </div>
   );
 }
@@ -150,6 +150,8 @@ export function DashboardTabs() {
   const me = useMe().data;
   const qc = useQueryClient();
   const [sp, setSp] = useUrlState({ tab: "", open: "" });
+  // The one-line filters of the open dashboard are drawn into this node of the tab row (12H-52).
+  const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
   const tabsQ = useQuery({ queryKey: homeKeys.tabs, queryFn: listTabs });
   const tabs = tabsQ.data ?? [];
   const canPin = can(me, "datahub:datahub:use");
@@ -215,7 +217,7 @@ export function DashboardTabs() {
 
   return (
     <section className="w-full min-w-0 overflow-hidden rounded-card border border-border-soft bg-card shadow-card" aria-label="Dashboard" data-testid="home-dashboards">
-      <div className="flex items-center gap-1 border-b border-border-soft px-3 pt-3">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border-soft px-3 pt-3 sm:flex-nowrap">
       <div role="tablist" aria-label="Dashboard" className="flex min-w-0 flex-1 items-center gap-1">
         {/* "Được chia sẻ" stays outside the scrolling part, so a long row of pinned tabs can never push it out of sight. */}
         <button type="button" role="tab" aria-selected={active === SHARED} onClick={() => select(SHARED)} className={cn(tabClass(active === SHARED), "shrink-0")} title="Số liệu tính theo quyền của người chia sẻ; bạn không cần quyền xem bảng nguồn" aria-label="Được chia sẻ" data-testid="home-tab-shared">
@@ -232,6 +234,7 @@ export function DashboardTabs() {
         </DndContext>
         </div>
       </div>
+        <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end pb-1 max-sm:order-last max-sm:basis-full empty:hidden" />
         <div className="flex shrink-0 items-center gap-1">
           {current && (
             <>
@@ -251,9 +254,9 @@ export function DashboardTabs() {
         ) : tabsQ.error ? (
           <ErrorState error={tabsQ.error} onRetry={() => void tabsQ.refetch()} title="Không tải được các tab dashboard" />
         ) : current ? (
-          <PinnedPane tab={current} />
+          <PinnedPane tab={current} filterSlot={filterSlot} />
         ) : (
-          <SharedPane open={sp.open} onOpen={(id) => setSp({ tab: SHARED, open: id })} />
+          <SharedPane open={sp.open} onOpen={(id) => setSp({ tab: SHARED, open: id })} filterSlot={filterSlot} />
         )}
       </div>
     </section>

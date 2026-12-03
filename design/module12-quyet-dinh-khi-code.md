@@ -698,3 +698,13 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Sau rà (04/12): skill có dòng phụ "n lượt xem · m lượt tải"; chip "n lượt" ở thẻ dùng nhiều nhất (xem + tải) có tooltip "x xem + y tải"; bài viết giữ nguyên.
 - Lệch mockup: không có ô tải lên skill dạng form (theo thiết kế); ô tìm lọc tại chỗ trên tối đa 100 mục đã tải; chip nhóm dùng màu xanh dương cố định; thẻ số không bấm được.
 - Ảnh: scratchpad `12h53/{skill-light,skill-dark,skill-375,article-light}.png`. Ảnh tối chụp bằng cách ghi `theme` mode dark qua `PUT /me/prefs/theme` rồi trả lại Classic sáng (đã khôi phục giá trị gốc của khue.vo). Không bấm Lưu trữ.
+
+## 12H-52 Bộ lọc dashboard lên hàng tab (04/12/2026)
+
+- `filter-bar.tsx`: `FilterBar` có biến thể gọn khi nhận `slot` (node của hàng tab): vẽ bằng portal vào đó chip thời gian (`filter-range`, 28px, chữ 12px), nút "Lọc" (`filter-open`, icon phễu, tô primary nhạt và có số khi có ô lọc hoặc lọc chéo), icon ↺ có tooltip (`filter-reset`, **chỉ hiện khi** `custom`), rồi `trailing` ("N biểu đồ", "Thêm biểu đồ" 28px). Bấm "Lọc" mở `Popover` chung: ô chọn cột và giá trị (`ConditionAdder`, tách ra dùng chung với bản cũ), chip điều kiện và chip lọc chéo, "Lưu làm mặc định" của chủ (`filter-save-default`, mờ khi chưa đổi). Không `slot` (Quản lý Deal, `/dashboard/:id` của người được chia sẻ) thì vẫn là thanh có khung như cũ.
+- `DashboardView` nhận `filterSlot` (`undefined` = thanh cũ, `null` = node chưa gắn, không vẽ gì). Chủ không có biểu đồ vẫn có "Thêm biểu đồ" ở hàng tab. Dòng tên + "Của …" của người được chia sẻ mở ngay trên home vẫn in trong trang, trên lưới.
+- Chủ: `dashboard-area.tsx` (hàng tab dashboard của datahub, trước nút Nhập JSON/Thùng rác) và `home-tabs.tsx` (hàng tab Tổng quan, trước "Mở dashboard"; hàng cho phép xuống dòng ở điện thoại, cụm lọc `order-last basis-full` nằm dưới tab).
+- Hành vi và dữ liệu lưu giữ nguyên (bản riêng của người xem lưu sau 500ms, "Lưu làm mặc định", "Về mặc định").
+- Spec đổi theo luồng mới: `stage3c2`, `stage3e` mở panel "Lọc" (`openFilters` trong `e2e/helpers.ts`) trước khi chọn cột/giá trị hoặc xem chip (kể cả chip lọc chéo), nhấn Escape trước khi bấm ↺; `filter-reset` sau lưu mặc định kiểm `toHaveCount(0)` thay `toBeDisabled`. Không nới điều kiện.
+- Lệch: chip lọc chéo nay ẩn trong panel "Lọc" (nút "Lọc" có số), theo thiết kế; hàng tab Tổng quan hẹp thì tab cuộn ngang và có thể bị cắt tên tab cuối.
+- Ảnh: scratchpad `12h52/` (`home-default`, `home-popover`, `home-range-changed` (có ↺, đã bấm ↺ trả mặc định), `datahub-dashboard`, `datahub-popover`, `datahub-375`, `home-375`, `home-dark`). Ảnh tối: Cài đặt → Giao diện chuyển Tối rồi trả Sáng (`mode-light`). Không bấm "Lưu làm mặc định".

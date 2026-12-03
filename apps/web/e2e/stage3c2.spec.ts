@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, openFilters } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -189,11 +189,13 @@ test("bộ lọc chung: khoảng thời gian và cột; bản riêng tự lưu, 
   const k1 = cardOf(pg, "Tổng theo ngày chốt").getByTestId("kpi-value");
   const k2 = cardOf(pg, "Tổng mọi lúc").getByTestId("kpi-value");
   await expect(k1).toHaveText("2.150");
+  await openFilters(pg);
   await chooseOption(pg.getByTestId("filter-field"), { label: "Loại" });
   await chooseOption(pg.getByTestId("filter-value"), { label: "POD" });
   await expect(k1).toHaveText("1.425");
   await expect(k2).toHaveText("2.150"); // opted out of the common filter
   await expect(pg.getByTestId("filter-chip")).toHaveText(/Loại = POD/);
+  await pg.keyboard.press("Escape");
   await chooseOption(pg.getByTestId("filter-range"), { label: "Năm nay" });
   await expect(k1).toHaveText(/^\d/); // the dashboard filters are applied together; the exact number depends on today's date
   await chooseOption(pg.getByTestId("filter-range"), { label: "Mọi thời gian" });
@@ -202,10 +204,14 @@ test("bộ lọc chung: khoảng thời gian và cột; bản riêng tự lưu, 
   await expect.poll(async () => (await ownerApi.call<{ my_filters: unknown }>("GET", `/dashboards/${d2.id}`)).my_filters).not.toBeNull();
   await pg.reload();
   await expect(cardOf(pg, "Tổng theo ngày chốt").getByTestId("kpi-value")).toHaveText("1.425");
+  await openFilters(pg);
   await expect(pg.getByTestId("filter-chip")).toHaveText(/Loại = POD/);
+  await pg.keyboard.press("Escape");
   // back to the default
   await pg.getByTestId("filter-reset").click();
   await expect(k1).toHaveText("2.150");
+  await expect(pg.getByTestId("filter-reset")).toHaveCount(0); // the icon shows only while the person's own copy exists
+  await openFilters(pg);
   await expect(pg.getByTestId("filter-chip")).toHaveCount(0);
   expect((await ownerApi.call<{ my_filters: unknown }>("GET", `/dashboards/${d2.id}`)).my_filters).toBeNull();
   // the owner makes a filter the default for everyone
@@ -214,7 +220,7 @@ test("bộ lọc chung: khoảng thời gian và cột; bản riêng tự lưu, 
   await expect(k1).toHaveText("725");
   await pg.getByTestId("filter-save-default").click();
   await expect.poll(async () => (await ownerApi.call<{ default_filters: { conditions?: unknown[] } }>("GET", `/dashboards/${d2.id}`)).default_filters.conditions?.length).toBe(1);
-  await expect(pg.getByTestId("filter-reset")).toBeDisabled();
+  await expect(pg.getByTestId("filter-reset")).toHaveCount(0);
   await owner.shot("dashboard-3c2-filters");
 });
 
@@ -236,17 +242,22 @@ test("lọc chéo: bấm một cột của biểu đồ lọc các biểu đồ 
   await pg.mouse.click(point.x, point.y);
   await expect(cardOf(pg, "Tổng").getByTestId("kpi-value")).toHaveText("1.425");
   await expect(cardOf(pg, "Tổng riêng").getByTestId("kpi-value")).toHaveText("2.150"); // does not take cross filters
+  await openFilters(pg);
   await expect(pg.getByTestId("cross-chip")).toContainText("Từ “Theo loại”: Loại = POD");
+  await pg.keyboard.press("Escape");
   // the clicked chart itself keeps all its columns
   expect(await dataOf(col)).toContain("DCC 725");
   // clicking the same column again lifts the filter
   await pg.mouse.click(point.x, point.y);
   await expect(cardOf(pg, "Tổng").getByTestId("kpi-value")).toHaveText("2.150");
+  await openFilters(pg);
   await expect(pg.getByTestId("cross-chip")).toHaveCount(0);
+  await pg.keyboard.press("Escape");
   // pick DCC, then drop it with the × of the chip
   const dcc = await markPoint(col, ["DCC", 300]);
   await pg.mouse.click(dcc.x, dcc.y);
   await expect(cardOf(pg, "Tổng").getByTestId("kpi-value")).toHaveText("725");
+  await openFilters(pg);
   await pg.getByRole("button", { name: "Bỏ lọc chéo từ Theo loại" }).click();
   await expect(cardOf(pg, "Tổng").getByTestId("kpi-value")).toHaveText("2.150");
 });
@@ -353,9 +364,11 @@ test("chia sẻ dashboard: người nhận thấy số mà không có quyền b�
   await expect(vp.getByRole("menuitem", { name: "Sửa biểu đồ" })).toHaveCount(0);
   await vp.keyboard.press("Escape");
   // the person's own filter works on the numbers the owner computed
+  await openFilters(vp);
   await chooseOption(vp.getByTestId("filter-field"), { label: "Loại" });
   await chooseOption(vp.getByTestId("filter-value"), { label: "POD" });
   await expect(cardOf(vp, "Tổng riêng của chủ").getByTestId("kpi-value")).toHaveText("1.425");
+  await vp.keyboard.press("Escape");
   await vp.getByTestId("filter-reset").click();
   await expect(cardOf(vp, "Tổng riêng của chủ").getByTestId("kpi-value")).toHaveText("2.150");
   // the person cannot read the table itself

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, openFilters } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 import { seedMany } from "./dh-fixtures";
 
@@ -311,9 +311,11 @@ test("chủ: bộ lọc chung, lọc chéo, xem các dòng, CSV, PNG, xuất r�
   await pg.goto(`/datahub/${hubId}/dashboard/${fullId}`);
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   // common filter
+  await openFilters(pg);
   await chooseOption(pg.getByTestId("filter-field"), { label: "Loại" });
   await chooseOption(pg.getByTestId("filter-value"), { label: "POD" });
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText("275");
+  await pg.keyboard.press("Escape");
   await pg.getByTestId("filter-reset").click();
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   // the rows behind the number, and the CSV
@@ -336,8 +338,10 @@ test("chủ: bộ lọc chung, lọc chéo, xem các dòng, CSV, PNG, xuất r�
   const bb = (await box.boundingBox())!;
   await pg.mouse.click(bb.x + pt[0]!, bb.y + pt[1]!);
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText("9.999.999.999.999");
+  await openFilters(pg);
   await expect(pg.getByTestId("cross-chip")).toBeVisible();
   await pg.getByRole("button", { name: /Bỏ lọc chéo từ/ }).click();
+  await pg.keyboard.press("Escape");
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   // JSON out and in again: the copy draws the same numbers
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Đủ loại/ }).click();
@@ -532,9 +536,11 @@ test("điện thoại: chủ mở dashboard, xem biểu đồ, đổi bộ lọc
   // the number is not cut at 375px
   const kv = cardOf(pg, "KPI ").getByTestId("kpi-value");
   expect(await kv.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await openFilters(pg);
   await chooseOption(pg.getByTestId("filter-field"), { label: "Loại" });
   await chooseOption(pg.getByTestId("filter-value"), { label: "POD" });
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText("275");
+  await pg.keyboard.press("Escape");
   await pg.getByTestId("filter-reset").click();
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   await owner.shot("3e-phone-dashboard");

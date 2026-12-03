@@ -138,6 +138,8 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
   const nav = useNavigate();
   const q = useQuery({ queryKey: dashKeys.list(dh.id), queryFn: () => listDashboards(dh.id) });
   const trash = useQuery({ queryKey: dashKeys.trash(dh.id), queryFn: () => listDashboardTrash(dh.id) });
+  // The one-line filters of the open dashboard are drawn into this node of the strip (12H-52).
+  const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "rename"; d: DashboardBrief } | { kind: "delete"; d: DashboardBrief } | { kind: "share"; d: DashboardBrief } | { kind: "trash" } | { kind: "import" } | null>(null);
   const list = q.data ?? [];
   const current = list.find((d) => d.id === dashboardId);
@@ -236,6 +238,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
           <Tip label="Dashboard mới"><Button variant="ghost" className="shrink-0 !px-2" aria-label="Dashboard mới" onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /></Button></Tip>
         </ScrollStrip>
       </div>
+        <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end max-sm:basis-full empty:hidden" />
         <span className="flex shrink-0 items-center gap-1">
           <Tip label="Nhập dashboard từ JSON"><Button variant="ghost" className="!px-2" aria-label="Nhập JSON" onClick={() => setDialog({ kind: "import" })} data-testid="import-json"><FileUp size={16} aria-hidden /></Button></Tip>
           <Tip label="Thùng rác dashboard"><button type="button" aria-label={`Thùng rác${trash.data?.length ? ` (${trash.data.length})` : ""}`} onClick={() => setDialog({ kind: "trash" })} className="relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg"><Trash size={16} aria-hidden />{trash.data?.length ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-card">{trash.data.length}</span> : null}</button></Tip>
@@ -251,7 +254,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
       {list.length === 0 ? (
         first.isPending || (!trash.data && !trash.error) ? <Skeleton className="h-64 w-full" /> : <EmptyState title="Chưa có dashboard" hint="Tạo dashboard để vẽ biểu đồ từ dữ liệu của datahub này." action={<Button onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /> Dashboard mới</Button>} />
       ) : current ? (
-        <DashboardView key={current.id} dh={dh} dashboardId={current.id} />
+        <DashboardView key={current.id} dh={dh} dashboardId={current.id} filterSlot={filterSlot} />
       ) : (
         <Skeleton className="h-64 w-full" />
       )}

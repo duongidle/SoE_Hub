@@ -64,6 +64,13 @@ export async function chooseOption(trigger: Locator, option: string | { label: s
  * Opens a `Select` and returns its list (role listbox). Close it with `closeSelect(list)`. While the list is open the page behind
  * it is aria-hidden (the dropdown is modal), so role-based locators of the trigger stop matching: the trigger is held by handle.
  */
+/** The "Lọc" panel of a dashboard in the tab row (12H-52): opens it when it is closed. Close it with Escape. */
+export async function openFilters(page: Page): Promise<void> {
+  const btn = page.getByTestId("filter-open");
+  if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
+  await expect(page.getByTestId("filter-field")).toBeVisible();
+}
+
 export async function openSelect(trigger: Locator): Promise<Locator> {
   const handle = await trigger.elementHandle();
   if (!handle) throw new Error("openSelect: trigger not found");
