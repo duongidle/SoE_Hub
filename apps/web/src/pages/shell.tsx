@@ -118,9 +118,9 @@ function crumbs(path: string): Crumb[] {
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[#4B5068] transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
 // Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
-const railBase = "group flex w-full flex-col items-center gap-0 rounded-[9px] text-[12px] font-medium leading-[1.2] text-[#4B5068] transition-colors duration-[130ms]";
+const railBase = "group flex w-full flex-col items-center gap-0 rounded-[9px] text-[12px] font-normal leading-[1.2] text-muted-foreground transition-colors duration-[130ms] hover:text-foreground";
 const railDisc = "flex size-9 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
-const railActive = "[&.active]:font-semibold [&.active]:text-primary";
+const railActive = "[&.active]:font-semibold [&.active]:text-primary [&.active]:hover:text-primary";
 
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
 function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
@@ -128,15 +128,23 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
   const entry = (Icon: LucideIcon, text: string, iconOnly = false) =>
     rail && iconOnly ? (
       <span className={railDisc}>
-        <Icon size={20} aria-hidden className="shrink-0" />
+        <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
       </span>
     ) : rail ? (
       <>
         <span className={railDisc}>
-          <Icon size={20} aria-hidden className="shrink-0" />
+          <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
         </span>
-        {/* A no-break space keeps "Quản lý" together, so a three-word label wraps as "Quản lý / Deal". */}
-        <span className="max-w-full text-balance break-words text-center tracking-tight">{text.replace(/^(\S+) (\S+) (?=\S)/, "$1\u{A0}$2 ")}</span>
+        {/* Labels of two or more words and over 9 characters always break before the last word ("Quản lý / Deal"). */}
+        <span className="max-w-[68px] text-center tracking-tight">
+          {text.length > 9 && text.includes(" ") ? (
+            <>
+              <span className="block">{text.slice(0, text.lastIndexOf(" "))}</span> <span className="block">{text.slice(text.lastIndexOf(" ") + 1)}</span>
+            </>
+          ) : (
+            text
+          )}
+        </span>
       </>
     ) : (
       <>
@@ -146,15 +154,15 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
     );
   const cls = (...x: Parameters<typeof cn>) => cn(rail ? [railBase, railActive] : [linkBase, linkActive], ...x);
   return (
-    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col", rail ? "px-0.5 pb-2" : "px-2 pb-3")}>
-      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-3" : "gap-1.5")}>
+    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col", rail ? "px-0 pb-2" : "px-2 pb-3")}>
+      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-3 px-1.5" : "gap-1.5")}>
         {items.map((n) => (
           <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
             {entry(n.icon, n.label)}
           </Link>
         ))}
       </div>
-      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "gap-1" : "gap-1.5")}>
+      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "mx-1.5 gap-1" : "gap-1.5")}>
         <Link to="/cai-dat" onClick={onNavigate} aria-label={rail ? "Cài đặt" : undefined} title={rail ? "Cài đặt" : undefined} className={cls(settingsActive && "active")}>
           {entry(Settings, "Cài đặt", true)}
         </Link>
@@ -266,7 +274,7 @@ export function Shell() {
         Bỏ qua, tới nội dung
       </a>
       <div className="flex h-full overflow-hidden bg-card md:rounded-frame md:shadow-frame">
-        <aside className="hidden w-[76px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
+        <aside className="hidden w-[80px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
           <div className="flex h-12 shrink-0 items-center justify-center">
             <Link to="/" aria-label="SoE HUB, về Tổng quan">
               <BrandMark className="size-8 text-xs" />
