@@ -377,11 +377,13 @@ test("được chia sẻ dashboard, không có quyền bảng nguồn: thấy đ
   await expect(vp.getByRole("menuitem", { name: /CSV/ })).toHaveCount(0);
   await vp.keyboard.press("Escape");
   // own filter: a copy of the person, the default of the owner stays
+  await openFilters(vp);
   await chooseOption(vp.getByTestId("filter-field"), { label: "Loại" });
   await chooseOption(vp.getByTestId("filter-value"), { label: "POD" });
   await expect(cardOf(vp, "KPI ").getByTestId("kpi-value")).toHaveText("275");
   await expect.poll(async () => (await viewerNoApi.call<{ my_filters: unknown }>("GET", `/dashboards/${fullId}/view`)).my_filters).not.toBeNull();
   expect((await ownerApi.call<{ my_filters: unknown }>("GET", `/dashboards/${fullId}`)).my_filters).toBeNull();
+  await vp.keyboard.press("Escape");
   await vp.getByTestId("filter-reset").click();
   await expect(cardOf(vp, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   await viewerNo.shot("3e-dashboard-shared-no-source");
@@ -554,9 +556,11 @@ test("điện thoại: người được chia sẻ mở dashboard từ danh sác
   await vp.getByTestId("shared-dashboard").filter({ hasText: "Đủ loại" }).click();
   await expect(cardOf(vp, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   await expect(vp.getByTestId("kpi-rows")).toHaveCount(0);
+  await openFilters(vp);
   await chooseOption(vp.getByTestId("filter-field"), { label: "Loại" });
   await chooseOption(vp.getByTestId("filter-value"), { label: "DCC" });
   await expect(cardOf(vp, "KPI ").getByTestId("kpi-value")).toHaveText("250");
+  await vp.keyboard.press("Escape");
   await vp.getByTestId("filter-reset").click();
   await viewerNo.shot("3e-phone-shared");
 });

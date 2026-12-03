@@ -84,12 +84,10 @@ function Chips({ conds, picks, onRemove, onClearPick, onClearPicks }: { conds: D
  * charts. A change is saved as the viewer's own copy by the caller; "Về mặc định" drops that copy. The owner may also make the current
  * filters the default for everyone.
  *
- * With `slot` (design module12 12H-52) it is the one-line form: the range chip, "Lọc" (a panel with the conditions) and a small
- * "Về mặc định" icon, drawn into the tab row that `slot` is part of. Without it, the framed bar of the Deals page.
+ * It is the one-line form (design module12 12H-52): the range chip, "Lọc" (a panel with the conditions) and a small "Về mặc định" icon, drawn
+ * (portal) into the row of the page that `slot` is part of.
  */
-export function FilterBar({ head, fields, value, onChange, custom, onReset, onSaveDefault, exactText, flat, rangeLocked, picks, onClearPick, onClearPicks, trailing, slot }: {
-  /** The first row of the card (name of the dashboard and its owner), when the page does not already show them. */
-  head?: React.ReactNode;
+export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefault, exactText, rangeLocked, picks, onClearPick, onClearPicks, trailing, slot }: {
   fields: FilterField[];
   value: DashFilters;
   onChange: (v: DashFilters) => void;
@@ -100,8 +98,6 @@ export function FilterBar({ head, fields, value, onChange, custom, onReset, onSa
   onSaveDefault?: () => void;
   /** Viewer who is not the owner: a text column is filtered by exact value (the server refuses "chứa"). */
   exactText?: boolean;
-  /** No frame of its own (the dashboard already sits in a card). */
-  flat?: boolean;
   /** The date range comes from elsewhere (the shared period of Quản lý Deal): it is shown, not chosen here. */
   rangeLocked?: boolean;
   picks: Pick[];
@@ -109,8 +105,8 @@ export function FilterBar({ head, fields, value, onChange, custom, onReset, onSa
   onClearPicks: () => void;
   /** The end of the one-line bar: the count of charts and the main button of the page ("Thêm biểu đồ"). */
   trailing?: React.ReactNode;
-  /** The node of the tab row the one-line form is drawn into; `null` while that node is not mounted yet. */
-  slot?: HTMLElement | null;
+  /** The node of the page row the one-line form is drawn into; `null` while that node is not mounted yet. */
+  slot: HTMLElement | null;
 }) {
   const conds = value.conditions ?? [];
   const setRange = (token: string) => {
@@ -128,79 +124,50 @@ export function FilterBar({ head, fields, value, onChange, custom, onReset, onSa
   };
   const tok = rangeToken(value.range);
 
-  if (slot !== undefined) {
-    if (!slot) return null;
-    const n = conds.length + picks.length;
-    return createPortal(
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5" data-testid="filter-bar" role="group" aria-label="Bộ lọc chung">
-        {!rangeLocked && (
-          <Select value={tok} onChange={(e) => setRange(e.target.value)} aria-label="Khoảng thời gian chung" className="w-auto min-w-0 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0" data-testid="filter-range">
-            {RANGES.map((r) => <option key={r.token} value={r.token}>{r.label}</option>)}
-            {tok === "custom" && <option value="custom">Tuỳ chỉnh (giữ nguyên)</option>}
-          </Select>
-        )}
-        {(fields.length > 0 || n > 0) && (
-          <Popover
-            label="Bộ lọc theo cột"
-            align="end"
-            width="w-[26rem]"
-            trigger={
-              <Button variant="ghost" title="Lọc" aria-label={n ? `Lọc ${n}` : "Lọc"} className={cn(TOOL_BTN, n ? TOOL_ON : "text-foreground hover:!bg-muted")} data-testid="filter-open">
-                <Filter size={14} aria-hidden className={cn(!n && "text-faint")} />
-                <span aria-hidden>Lọc</span>
-                {n > 0 && <span aria-hidden className="text-xs font-medium">{n}</span>}
-              </Button>
-            }
-          >
-            <div className="flex flex-col gap-3">
-              <p className="text-[13px] font-medium text-foreground">Lọc theo cột</p>
-              <ConditionAdder fields={fields} onAdd={add} exactText={exactText} />
-              {n === 0 ? <p className="text-xs text-muted-foreground">Chưa có bộ lọc nào.</p> : <Chips conds={conds} picks={picks} onRemove={remove} onClearPick={onClearPick} onClearPicks={onClearPicks} />}
-              {onSaveDefault && (
-                <div className="flex justify-end border-t border-border-soft pt-2">
-                  <Button variant="ghost" className={TOOL_BTN} onClick={onSaveDefault} disabled={!custom} data-testid="filter-save-default"><Save size={14} aria-hidden /> Lưu làm mặc định</Button>
-                </div>
-              )}
-            </div>
-          </Popover>
-        )}
-        {custom && (
-          <Tip label="Về mặc định">
-            <Button variant="ghost" aria-label="Về mặc định" className="shrink-0 !rounded-[7px] !px-2 !text-xs sm:!min-h-7 sm:!py-0" onClick={onReset} data-testid="filter-reset"><RotateCcw size={14} aria-hidden /></Button>
-          </Tip>
-        )}
-        {trailing}
-      </div>,
-      slot,
-    );
-  }
-
-  return (
-    <section aria-label="Bộ lọc chung" className={cn("flex flex-col gap-3", !flat && "rounded-card border border-border-soft bg-card p-4")} data-testid="filter-bar">
-      {head}
-      <div className="flex flex-wrap items-center gap-2">
-        {rangeLocked ? (
-          <p className="flex min-h-9 items-center gap-2 rounded-lg border border-border-soft px-3 text-sm" data-testid="filter-range-locked">
-            <span className="sr-only">Khoảng thời gian</span>
-            <span className="text-muted-foreground">Theo kỳ chung ở đầu trang</span>
-          </p>
-        ) : (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="sr-only">Khoảng thời gian</span>
-          <Select value={tok} onChange={(e) => setRange(e.target.value)} aria-label="Khoảng thời gian chung" className="w-auto min-w-44" data-testid="filter-range">
-            {RANGES.map((r) => <option key={r.token} value={r.token}>{r.label}</option>)}
-            {tok === "custom" && <option value="custom">Tuỳ chỉnh (giữ nguyên)</option>}
-          </Select>
-        </label>
-        )}
-        <ConditionAdder fields={fields} onAdd={add} exactText={exactText} />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {onSaveDefault && <Button variant="ghost" onClick={onSaveDefault} disabled={!custom} data-testid="filter-save-default"><Save size={16} aria-hidden /> Lưu làm mặc định</Button>}
-          <Button variant="ghost" onClick={onReset} disabled={!custom} data-testid="filter-reset"><RotateCcw size={16} aria-hidden /> Về mặc định</Button>
-          {trailing}
-        </div>
-      </div>
-      <Chips conds={conds} picks={picks} onRemove={remove} onClearPick={onClearPick} onClearPicks={onClearPicks} />
-    </section>
+  if (!slot) return null;
+  const n = conds.length + picks.length;
+  return createPortal(
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5" data-testid="filter-bar" role="group" aria-label="Bộ lọc chung">
+      {rangeLocked ? (
+        <span className="px-1 text-xs text-muted-foreground" data-testid="filter-range-locked">Theo kỳ chung</span>
+      ) : (
+        <Select value={tok} onChange={(e) => setRange(e.target.value)} aria-label="Khoảng thời gian chung" className="w-auto min-w-0 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0" data-testid="filter-range">
+          {RANGES.map((r) => <option key={r.token} value={r.token}>{r.label}</option>)}
+          {tok === "custom" && <option value="custom">Tuỳ chỉnh (giữ nguyên)</option>}
+        </Select>
+      )}
+      {(fields.length > 0 || n > 0) && (
+        <Popover
+          label="Bộ lọc theo cột"
+          align="end"
+          width="w-[26rem]"
+          trigger={
+            <Button variant="ghost" title="Lọc" aria-label={n ? `Lọc ${n}` : "Lọc"} className={cn(TOOL_BTN, n ? TOOL_ON : "text-foreground hover:!bg-muted")} data-testid="filter-open">
+              <Filter size={14} aria-hidden className={cn(!n && "text-faint")} />
+              <span aria-hidden>Lọc</span>
+              {n > 0 && <span aria-hidden className="text-xs font-medium">{n}</span>}
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <p className="text-[13px] font-medium text-foreground">Lọc theo cột</p>
+            <ConditionAdder fields={fields} onAdd={add} exactText={exactText} />
+            {n === 0 ? <p className="text-xs text-muted-foreground">Chưa có bộ lọc nào.</p> : <Chips conds={conds} picks={picks} onRemove={remove} onClearPick={onClearPick} onClearPicks={onClearPicks} />}
+            {onSaveDefault && (
+              <div className="flex justify-end border-t border-border-soft pt-2">
+                <Button variant="ghost" className={TOOL_BTN} onClick={onSaveDefault} disabled={!custom} data-testid="filter-save-default"><Save size={14} aria-hidden /> Lưu làm mặc định</Button>
+              </div>
+            )}
+          </div>
+        </Popover>
+      )}
+      {custom && (
+        <Tip label="Về mặc định">
+          <Button variant="ghost" aria-label="Về mặc định" className="shrink-0 !rounded-[7px] !px-2 !text-xs sm:!min-h-7 sm:!py-0" onClick={onReset} data-testid="filter-reset"><RotateCcw size={14} aria-hidden /></Button>
+        </Tip>
+      )}
+      {trailing}
+    </div>,
+    slot,
   );
 }

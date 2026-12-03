@@ -123,8 +123,8 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   header?: boolean;
   /** Inside a card of its own (the home page): the filters sit on one plain row, no second frame. */
   flat?: boolean;
-  /** The tab row's node the filters are drawn into (12H-52): `null` while it is not mounted yet; left out, the filters are a bar of their own. */
-  filterSlot?: HTMLElement | null;
+  /** The node of the page row the filters are drawn into (12H-52): `null` while it is not mounted yet. */
+  filterSlot: HTMLElement | null;
 }) {
   const qc = useQueryClient();
   const owner = mode === "owner";
@@ -340,7 +340,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
     <>
       {!flat && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">{d.charts.length} biểu đồ</span>}
       {owner && (
-        <Menu trigger={<Button data-testid="add-chart" className={cn(filterSlot !== undefined && "!rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0")}><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
+        <Menu trigger={<Button data-testid="add-chart" className="!rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
           {CHART_TYPES.map((t) => (
             <MenuItem key={t} onSelect={() => setEditing({ record: null, type: t as ChartType, key: Date.now() })}>{TYPE_LABELS[t]}</MenuItem>
           ))}
@@ -352,21 +352,15 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   return (
     <div className={cn("flex shrink-0 flex-col gap-3.5", editing && "lg:pr-[30rem]")}>
       {owner && <h2 className="sr-only">{d.name}</h2>}
-      {filterSlot !== undefined && !owner && header && d.charts.length > 0 && (
+      {!owner && header && d.charts.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
           <span className="text-sm text-muted-foreground" data-testid="dash-owner">Của {d.owner_name ?? "người khác"} · {d.datahub_name}. Số liệu tính theo quyền của họ.</span>
         </div>
       )}
-      {d.charts.length > 0 || (owner && filterSlot !== undefined) ? (
+      {(d.charts.length > 0 || owner) && (
         <FilterBar
           slot={filterSlot}
-          head={filterSlot === undefined && !owner && header ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
-              <span className="text-sm text-muted-foreground" data-testid="dash-owner">Của {d.owner_name ?? "người khác"} · {d.datahub_name}. Số liệu tính theo quyền của họ.</span>
-            </div>
-          ) : undefined}
           fields={d.fields}
           value={filters ?? defaults}
           onChange={changeFilters}
@@ -374,15 +368,12 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
           onReset={() => reset.mutate()}
           onSaveDefault={owner ? () => saveDefault.mutate() : undefined}
           exactText={!owner}
-          flat={flat}
           rangeLocked={!!period}
           picks={pickList}
           onClearPick={(id) => setPicks((p) => { const { [id]: _g, ...rest } = p; void _g; return rest; })}
           onClearPicks={() => setPicks({})}
           trailing={trailing}
         />
-      ) : (
-        owner && <div className="flex items-center justify-end gap-3 rounded-card border border-border-soft bg-card p-3">{trailing}</div>
       )}
       {d.charts.length === 0 ? (
         <EmptyDashboard owner={owner} dh={dh} onPick={(t) => setEditing({ record: null, type: t, key: Date.now() })} />

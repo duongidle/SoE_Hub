@@ -51,6 +51,8 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
 
   const [milestone, setMilestone] = useState<CycleMilestone>(readMilestone);
   const [cut, setCut] = useState(false);
+  // The one-line filters of the dashboard are drawn into this node of the cohort row (12H-52).
+  const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
   const cycle = useQuery({ queryKey: dealCycleKeys.cycle(milestone), queryFn: () => getCycle(milestone), staleTime: 60_000 });
   const pick = (m: CycleMilestone) => {
     setMilestone(m);
@@ -88,7 +90,10 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
             </>
           )}
         </p>
-        {!can(me, "deal:forecast:read") && <span className="ml-auto">{periodButton}</span>}
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {!can(me, "deal:forecast:read") && periodButton}
+          <div ref={setFilterSlot} className="flex min-w-0 empty:hidden" />
+        </div>
       </section>
       {/* 12H-20: no frame around the cards; the head card of the dashboard and the chart cards sit straight on the page. */}
       <div data-testid="deal-dashboard-canvas">
@@ -99,6 +104,7 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
           dh={isManager ? dhQ.data : undefined}
           period={{ range, from: info.data.from, to: info.data.to }}
           mature={c ? { through: c.mature_through, cut } : null}
+          filterSlot={filterSlot}
         />
       </div>
     </div>

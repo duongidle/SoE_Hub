@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
+import { useState } from "react";
 import { ArrowLeft, LayoutDashboard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageTitle } from "@/components/ui/form";
@@ -44,10 +45,14 @@ export function SharedDashboardsPage() {
 /** One shared dashboard, view only. */
 export function SharedDashboardPage() {
   const { dashboardId } = useParams({ strict: false }) as { dashboardId: string };
+  const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
   return (
     <>
-      <Link to="/dashboard" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={16} aria-hidden /> Dashboard được chia sẻ</Link>
-      <DashboardView key={dashboardId} dashboardId={dashboardId} mode="viewer" />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={16} aria-hidden /> Dashboard được chia sẻ</Link>
+        <div ref={setFilterSlot} className="flex min-w-0 empty:hidden" />
+      </div>
+      <DashboardView key={dashboardId} dashboardId={dashboardId} mode="viewer" filterSlot={filterSlot} />
     </>
   );
 }

@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizonta
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
+import { FitTabs } from "@/components/ui/fit-tabs";
 import { Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -224,15 +225,25 @@ export function DashboardTabs() {
           <Users size={14} aria-hidden /> <span className="hidden sm:inline">Được chia sẻ</span>
         </button>
         {tabs.length > 0 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={tabs.map((t) => t.id)} strategy={horizontalListSortingStrategy}>
-            {tabs.map((t, i) => (
-              <PinnedTabButton key={t.id} tab={t} on={t.id === active} pos={i} onSelect={() => select(t.id)} />
-            ))}
-          </SortableContext>
-        </DndContext>
-        </div>
+        <FitTabs
+          items={tabs}
+          activeId={current?.id}
+          label="Các dashboard đã ghim"
+          onSelect={(t) => select(t.id)}
+          menuLabel={(t) => <><LayoutDashboard size={16} aria-hidden /> <span className="truncate">{t.name}</span></>}
+          renderMeasure={(t, on) => (
+            <span className={cn(tabClass(on), "font-medium")}><LayoutDashboard size={14} aria-hidden className="shrink-0" /><span className="truncate">{t.name}</span></span>
+          )}
+          renderTab={(visible) => (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext items={visible.map((t) => t.id)} strategy={horizontalListSortingStrategy}>
+                {visible.map((t) => (
+                  <PinnedTabButton key={t.id} tab={t} on={t.id === active} pos={tabs.indexOf(t)} onSelect={() => select(t.id)} />
+                ))}
+              </SortableContext>
+            </DndContext>
+          )}
+        />
       </div>
         <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end pb-1 max-sm:order-last max-sm:basis-full empty:hidden" />
         <div className="flex shrink-0 items-center gap-1">

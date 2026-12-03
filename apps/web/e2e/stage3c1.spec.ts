@@ -323,7 +323,13 @@ test("nhiều dashboard: tạo, đổi tên, nhân bản, đổi thứ tự, xo�
   await ask.getByRole("button", { name: "Khôi phục với tên này" }).click();
   await toast(pg, "Đã khôi phục dashboard");
   await pg.getByRole("button", { name: "Đóng", exact: true }).click();
-  await expect(pg.getByRole("tab", { name: "Dashboard khôi phục" })).toBeVisible();
+  // The strip shows the tabs that fit; the others are in its "+n" menu (12H-52): the restored dashboard is in one of the two.
+  const more = pg.getByRole("button", { name: /Các dashboard khác/ });
+  if (await more.count()) {
+    await more.click();
+    await expect(pg.getByRole("menuitem", { name: "Dashboard khôi phục" })).toBeVisible();
+    await pg.keyboard.press("Escape");
+  } else await expect(pg.getByRole("tab", { name: "Dashboard khôi phục" })).toBeVisible();
   await owner.shot("dashboard-list");
 });
 

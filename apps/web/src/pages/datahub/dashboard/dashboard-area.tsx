@@ -13,7 +13,8 @@ import { createDashboard, dashKeys, deleteDashboard, duplicateDashboard, exportD
 import type { DashboardBrief } from "@/lib/dashboard/types";
 import type { DatahubBrief } from "@/lib/datahub/types";
 import { cn } from "@/lib/utils";
-import { ScrollStrip, StripList, STRIP_CLS, tabCls } from "../detail";
+import { FitTabs } from "@/components/ui/fit-tabs";
+import { StripList, STRIP_CLS, tabCls } from "../detail";
 import { DashboardView } from "./dashboard-view";
 import { downloadText } from "./rows-dialog";
 import { DashboardShareDialog } from "./share-dialog";
@@ -214,29 +215,39 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
           count={list.length}
           searchLabel="Tìm dashboard"
         />
-        <ScrollStrip activeKey={dashboardId}>
-          {list.map((d, i) => {
+        <FitTabs
+          items={list}
+          activeId={dashboardId}
+          label="Các dashboard khác"
+          onSelect={(d) => go(d.id)}
+          menuLabel={(d) => <><LayoutDashboard size={16} aria-hidden /> <span className="truncate">{d.name}</span></>}
+          renderMeasure={(d, on) => (
+            <span className={cn(tabCls(on), "max-w-48 truncate", on && "pr-1")}><span className="truncate">{d.name}</span>{on && <span className="inline-block w-8" />}</span>
+          )}
+          renderTab={(visible) => visible.map((d) => {
             const on = d.id === dashboardId;
+            const i = list.indexOf(d);
             return (
               <div key={d.id} className="flex shrink-0 items-center">
                 <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: dh.id, dashboardId: d.id }} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", on && "pr-1")} title={d.name}><span className="truncate">{d.name}</span></Link>
                 {on && (
             <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn dashboard ${d.name}`} className="!px-1.5"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
-              <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>
-              <MenuItem onSelect={() => dup.mutate(d)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
-              <MenuItem onSelect={() => setDialog({ kind: "share", d })}><Share2 size={16} aria-hidden /> Chia sẻ…</MenuItem>
-              <MenuItem onSelect={() => exp.mutate(d)}><FileDown size={16} aria-hidden /> Xuất JSON</MenuItem>
-              <MenuItem disabled={i === 0} onSelect={() => move.mutate({ d, to: i - 1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
-              <MenuItem disabled={i === list.length - 1} onSelect={() => move.mutate({ d, to: i + 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
-              <MenuSeparator />
-              <MenuItem danger onSelect={() => setDialog({ kind: "delete", d })}><Trash2 size={16} aria-hidden /> Xoá dashboard</MenuItem>
-            </Menu>
+                  <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>
+                  <MenuItem onSelect={() => dup.mutate(d)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
+                  <MenuItem onSelect={() => setDialog({ kind: "share", d })}><Share2 size={16} aria-hidden /> Chia sẻ…</MenuItem>
+                  <MenuItem onSelect={() => exp.mutate(d)}><FileDown size={16} aria-hidden /> Xuất JSON</MenuItem>
+                  <MenuItem disabled={i === 0} onSelect={() => move.mutate({ d, to: i - 1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
+                  <MenuItem disabled={i === list.length - 1} onSelect={() => move.mutate({ d, to: i + 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
+                  <MenuSeparator />
+                  <MenuItem danger onSelect={() => setDialog({ kind: "delete", d })}><Trash2 size={16} aria-hidden /> Xoá dashboard</MenuItem>
+                </Menu>
                 )}
               </div>
             );
           })}
+        >
           <Tip label="Dashboard mới"><Button variant="ghost" className="shrink-0 !px-2" aria-label="Dashboard mới" onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /></Button></Tip>
-        </ScrollStrip>
+        </FitTabs>
       </div>
         <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end max-sm:basis-full empty:hidden" />
         <span className="flex shrink-0 items-center gap-1">
