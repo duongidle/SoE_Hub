@@ -98,7 +98,7 @@ export function SendFeedbackModal({ onClose }: { onClose: () => void }) {
               {files.map((f, i) => (
                 <li key={`${f.name}-${i}`} className="relative size-20 overflow-hidden rounded-[12px] border border-border bg-muted">
                   <img src={previews[i]} alt={f.name} className="size-full object-cover" />
-                  <button type="button" aria-label={`Bỏ ảnh ${f.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute right-1 top-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-slate-900/60 text-white hover:bg-slate-900/80">
+                  <button type="button" aria-label={`Bỏ ảnh ${f.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute right-1 top-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-foreground/60 text-card hover:bg-foreground/80">
                     <X size={14} aria-hidden />
                   </button>
                 </li>

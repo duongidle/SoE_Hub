@@ -593,7 +593,7 @@ function ColumnModal({ title, formula, onClose, dirty, footer, children }: { tit
   return (
     <Dialog.Root open onOpenChange={(o) => !o && tryClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <Dialog.Content aria-describedby={undefined} className="fade-up fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[660px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-2xl">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-soft px-6 py-4">
             <div className="flex min-w-0 items-center gap-3">

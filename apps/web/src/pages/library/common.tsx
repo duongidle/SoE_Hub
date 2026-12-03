@@ -176,9 +176,9 @@ export function SearchBox({ value, onChange, onSubmit, placeholder, label, testi
   return (
     <form role="search" className="relative" onSubmit={(e) => { e.preventDefault(); submit.current(); }}>
       <Search size={16} aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-primary" />
-      <input {...searchHotkeyProps} className="h-10 w-full rounded-[11px] border border-border bg-[#F7F8FC] pr-14 pl-10 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:bg-card" aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} />
+      <input {...searchHotkeyProps} className="h-10 w-full rounded-[11px] border border-border bg-workspace pr-14 pl-10 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:bg-card" aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} />
       <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
-        {value ? <button type="button" aria-label="Xoá từ khoá" onClick={() => onChange("")} className="grid size-5 place-items-center rounded-full bg-slate-200/80 text-muted-foreground hover:bg-slate-300"><X size={12} aria-hidden /></button>
+        {value ? <button type="button" aria-label="Xoá từ khoá" onClick={() => onChange("")} className="grid size-5 place-items-center rounded-full bg-muted text-muted-foreground hover:bg-border"><X size={12} aria-hidden /></button>
           : <kbd aria-hidden className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">/</kbd>}
       </div>
     </form>

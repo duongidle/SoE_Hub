@@ -19,7 +19,7 @@ export function Drawer({ title, titleNode, open, onClose, children, dirty, wide,
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && tryClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-slate-900/20 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
           // Open on the panel itself, not on the first button (the "previous row" arrow would show a focus ring at once).

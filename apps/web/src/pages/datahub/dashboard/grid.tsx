@@ -120,7 +120,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
             </button>
         );
         return (
-          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col rounded-card border border-[#E6E8F0] bg-card", c.compact ? "p-3.5" : "p-4", dragging && "z-10 ring-2 ring-ring")}>
+          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col rounded-card border border-border-soft bg-card", c.compact ? "p-3.5" : "p-4", dragging && "z-10 ring-2 ring-ring")}>
             <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1.5" : "mb-3")}>
               {!c.compact && handle}
               <div className={cn("min-w-0 flex-1", c.compact && "pr-10")}>

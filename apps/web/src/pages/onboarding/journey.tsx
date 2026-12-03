@@ -21,7 +21,7 @@ const smooth = (p: readonly (readonly [number, number])[]) =>
   }).join(" ");
 
 const NODE: Record<string, string> = {
-  done: "border-card bg-ok-dot text-white", late: "border-card bg-warn-dot text-white", doing: "border-card bg-primary text-white",
+  done: "border-card bg-ok-dot text-white", late: "border-card bg-warn-dot text-white", doing: "border-card bg-primary text-primary-foreground",
   future: "border-faint/60 bg-card text-muted-foreground", break: "border-dashed border-faint bg-muted text-muted-foreground",
 };
 const STATE_LABEL: Record<string, string> = { done: "đã xong", late: "trễ việc", doing: "đang ở", future: "chưa tới", break: "tuần nghỉ" };
@@ -112,7 +112,7 @@ function Road({ weeks, cps, curNo, who, self, onOpen }: { weeks: WeekInfo[]; cps
               {cur && (
                 <div className="pointer-events-none absolute" style={{ left: x - 62, top: y + 34 }}>
                   <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-primary-border bg-card py-0.5 pl-0.5 pr-2.5 text-[11px] font-medium shadow-md">
-                    <Avatar name={who} className="!size-5 !bg-primary !text-white" />{self ? "Bạn đang ở đây" : "Đang ở đây"}
+                    <Avatar name={who} className="!size-5 !bg-primary !text-primary-foreground" />{self ? "Bạn đang ở đây" : "Đang ở đây"}
                   </div>
                 </div>
               )}
@@ -251,7 +251,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
         </div>
         {next ? (
           <div className="flex min-w-0 flex-1 basis-72 items-center gap-3 rounded-xl bg-primary-soft px-3 py-2.5" data-testid="onb-next">
-            <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-white"><Flag size={16} /></span>
+            <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Flag size={16} /></span>
             <div className="min-w-0">
               <div className="text-[11px] font-semibold text-primary">MỐC TIẾP THEO{nextWeekInfo?.end ? ` · HẠN ${fmtDate(nextWeekInfo.end)}` : ""}</div>
               <div className="truncate text-sm font-medium" title={next.name}>{next.name}</div>

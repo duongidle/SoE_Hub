@@ -45,7 +45,7 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
                     aria-label={l.label}
                     title={l.label}
                     aria-current={active ? "page" : undefined}
-                    className={cn("flex min-h-10 items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] transition-colors hover:bg-[#F4F5FA] md:min-h-0", active ? "bg-primary-soft font-semibold text-primary" : "font-medium text-[#4B5068]")}
+                    className={cn("flex min-h-10 items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] transition-colors hover:bg-muted md:min-h-0", active ? "bg-primary-soft font-semibold text-primary" : "font-medium text-muted-foreground")}
                   >
                     <l.icon size={16} aria-hidden className={cn("shrink-0", active ? "text-primary" : "text-faint")} />
                     <span className="truncate">{l.label}</span>

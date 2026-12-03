@@ -46,7 +46,7 @@ export function Segmented<T extends string>({ items, value, onChange, role = "ra
           "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap border transition-colors duration-[130ms] disabled:cursor-not-allowed disabled:opacity-50",
           size === "sm" ? "min-h-10 rounded-[7px] px-2.5 text-xs sm:min-h-[22px]" : "min-h-11 rounded-[8px] px-3 py-1 text-[13px] sm:min-h-7",
           fill && "flex-1",
-          on ? "border-border-soft bg-card font-semibold text-primary shadow-[0_1px_2px_rgba(30,27,58,0.07)]" : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+          on ? "border-border-soft bg-card font-semibold text-primary shadow-sm" : "border-transparent font-medium text-muted-foreground hover:text-foreground",
         );
         const iconSize = 14;
         const inner = (

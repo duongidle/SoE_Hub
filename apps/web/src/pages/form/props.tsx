@@ -22,7 +22,7 @@ export function Toggle({ checked, onChange, label, hint, tip, testid }: { checke
       <span className="min-w-0"><span className="flex items-center gap-1.5 text-[13px] font-medium">{label}{tip && <Tip text={tip} />}</span>{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
       <span className="relative h-5 w-9 shrink-0">
         <input type="checkbox" className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testid} />
-        <span aria-hidden className="absolute inset-0 rounded-full bg-border transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2" />
+        <span aria-hidden className="absolute inset-0 rounded-full bg-border transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-knob after:shadow-sm after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2" />
       </span>
     </label>
   );

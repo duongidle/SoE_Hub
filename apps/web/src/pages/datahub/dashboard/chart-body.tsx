@@ -312,10 +312,10 @@ function A11yTable({ caption, head, rows }: { caption: string; head: string[]; r
 /** The kind of number a KPI shows, as a tinted icon in the corner (money, count, rate, days). It only names the number's format; nothing is computed. */
 const KPI_ICON: Record<FormatName, { Icon: LucideIcon; tone: string }> = {
   money: { Icon: Wallet, tone: "bg-primary-soft text-primary" },
-  number: { Icon: Hash, tone: "bg-sky-50 text-sky-600" },
-  compact: { Icon: Hash, tone: "bg-sky-50 text-sky-600" },
-  percent: { Icon: Percent, tone: "bg-violet-50 text-violet-600" },
-  days: { Icon: CalendarDays, tone: "bg-amber-50 text-amber-600" },
+  number: { Icon: Hash, tone: "bg-info-bg text-info" },
+  compact: { Icon: Hash, tone: "bg-info-bg text-info" },
+  percent: { Icon: Percent, tone: "bg-ai-bg text-ai" },
+  days: { Icon: CalendarDays, tone: "bg-warn-bg text-warn" },
 };
 
 function KpiCard({ corner, chart, result, spark, format, onOpenRows }: { corner?: boolean; chart: ChartDef; result: QueryResult; spark: QueryResult | null; format: FormatName | null; onOpenRows?: () => void }) {

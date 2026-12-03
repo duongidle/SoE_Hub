@@ -125,7 +125,7 @@ export function PeriodButton({ state, scope, showRule, follow }: { state: Shared
               onClick={() => follow.onChange(!follow.checked)}
               className={cn("relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors", follow.checked ? "bg-primary" : "bg-border")}
             >
-              <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]", follow.checked ? "left-[18px]" : "left-0.5")} />
+              <span className={cn("absolute top-0.5 size-4 rounded-full bg-knob shadow transition-[left]", follow.checked ? "left-[18px]" : "left-0.5")} />
             </button>
           </div>
         )}

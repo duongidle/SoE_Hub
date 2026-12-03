@@ -80,6 +80,10 @@
   --color-ai-bg: var(--ai-bg);
   --color-ai-border: var(--ai-border);
   --color-ai-dot: var(--ai-dot);
+  --color-gray: var(--gray);
+  --color-gray-bg: var(--gray-bg);
+  --color-gray-border: var(--gray-border);
+  --color-gray-dot: var(--gray-dot);
   --color-teal: var(--teal);
   --color-teal-bg: var(--teal-bg);
   --color-teal-border: var(--teal-border);
@@ -87,6 +91,7 @@
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
   --color-knob: var(--knob);
+  --color-grid-head: var(--grid-head);
   --color-selected: var(--selected);
   --color-calc: var(--calc);
   --radius: 0.625rem;

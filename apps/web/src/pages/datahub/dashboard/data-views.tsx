@@ -16,7 +16,7 @@ export function DataTable({ result, format }: { result: QueryResult; format: For
   return (
     <div className="contain-scroll h-full overflow-auto">
       <table className="w-full border-collapse text-sm">
-        <thead className="sticky top-0 bg-[#F8F9FB]">
+        <thead className="sticky top-0 bg-grid-head">
           <tr className="h-9 border-b border-border-soft text-left text-xs text-muted-foreground">
             {head.map((h) => (
               <th key={h} scope="col" className="px-3 py-0 font-medium [overflow-wrap:anywhere]">{h}</th>

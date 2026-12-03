@@ -18,7 +18,7 @@ function FakeInput({ q }: { q: Question }) {
     case "single_select": case "multi_select":
       return (
         <div className="flex flex-col gap-2">
-          {opts.map((o, i) => <div key={o.id ?? i} className="flex items-center gap-2.5 rounded-[9px] border border-border bg-card px-3 py-2 text-sm"><span aria-hidden className={cn("size-4 shrink-0 border-2 border-slate-300", q.input === "single_select" ? "rounded-full" : "rounded-[4px]")} />{o.label || <span className="text-faint">(lựa chọn trống)</span>}</div>)}
+          {opts.map((o, i) => <div key={o.id ?? i} className="flex items-center gap-2.5 rounded-[9px] border border-border bg-card px-3 py-2 text-sm"><span aria-hidden className={cn("size-4 shrink-0 border-2 border-faint", q.input === "single_select" ? "rounded-full" : "rounded-[4px]")} />{o.label || <span className="text-faint">(lựa chọn trống)</span>}</div>)}
         </div>
       );
     case "checkbox": return <div className="flex items-center gap-2.5 text-sm"><span aria-hidden className="size-4 rounded border border-border" />{q.hint || "Đồng ý"}</div>;

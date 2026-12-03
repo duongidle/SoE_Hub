@@ -16,7 +16,7 @@ const show = (v: unknown): string => (v === undefined || v === null || v === "" 
 
 interface QSummary { question_id: string; label: string; input: string; answered: number; options?: { label: string; count: number; percent: number }[]; number?: { avg: number; min: number; max: number }; latest?: string[] }
 interface Summary { total: number; today: number; last_at: string | null; questions: QSummary[]; quiz: { graded: number; pending: number; avg_score: number | null; max_score: number | null; pass_rate: number | null } | null }
-const BAR = ["bg-primary", "bg-emerald-500", "bg-amber-500", "bg-sky-500", "bg-rose-500", "bg-violet-500"];
+const BAR = ["bg-primary", "bg-ok-dot", "bg-warn-dot", "bg-info-dot", "bg-bad-dot", "bg-ai-dot"];
 const fmtNum = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(n);
 
 /** One question's summary, all numbers from `form.response.summary` (design module12 12H-9). */

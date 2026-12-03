@@ -639,7 +639,7 @@ function AuditDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const changes = Array.isArray(details.changes) ? (details.changes as FieldChange[]) : [];
   const { changes: _omit, ...rest } = details;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-overlay" onClick={onClose}>
       <aside role="dialog" aria-label="Chi tiết nhật ký" className="h-full w-full max-w-xl overflow-y-auto bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Chi tiết nhật ký</h2>

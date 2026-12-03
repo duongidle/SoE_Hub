@@ -65,9 +65,9 @@ export function formProgress(config: FormConfig, answers: Record<string, unknown
 }
 
 /** Wide, tappable row of a choice (the whole row is the label; the real input covers it, invisible). The letter at the right is a keyboard shortcut. */
-const OPT = "group relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[11px] border border-slate-200/90 bg-card px-3.5 py-2.5 text-[13px] font-medium leading-snug transition-colors hover:border-primary-border hover:bg-[#FAF9FE] has-[:checked]:border-(--form-accent) has-[:checked]:bg-[color-mix(in_srgb,var(--form-accent)_8%,white)] has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--form-accent)";
+const OPT = "group relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[11px] border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium leading-snug transition-colors hover:border-primary-border hover:bg-sidebar has-[:checked]:border-(--form-accent) has-[:checked]:bg-[color-mix(in_srgb,var(--form-accent)_8%,var(--card))] has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--form-accent)";
 const HIDDEN_INPUT = "absolute inset-0 size-full cursor-pointer opacity-0";
-const mark = (round: boolean) => cn("flex size-4 shrink-0 items-center justify-center border border-slate-300 bg-card text-white transition-colors group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent)", round ? "rounded-full" : "rounded-[5px]");
+const mark = (round: boolean) => cn("flex size-4 shrink-0 items-center justify-center border border-faint bg-card text-white transition-colors group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent)", round ? "rounded-full" : "rounded-[5px]");
 const KEY = "shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent) group-has-[:checked]:text-white";
 const TICK = "size-5 shrink-0 accent-(--form-accent)";
 const LETTERS = "ABCDEFGH";
@@ -105,7 +105,7 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
   const id = `q-${q.id}`;
   const opts = q.options ?? [];
   switch (q.input) {
-    case "long_text": return <Textarea id={id} rows={4} className="rounded-[12px] border-slate-200 bg-[#FAF9FE] p-3.5 text-[13px] leading-relaxed focus:bg-card" value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
+    case "long_text": return <Textarea id={id} rows={4} className="rounded-[12px] border-border bg-sidebar p-3.5 text-[13px] leading-relaxed focus:bg-card" value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
     case "number": case "currency": case "percent":
       return <Input id={id} inputMode="decimal" value={value === undefined || value === null ? "" : String(value)} placeholder={q.hint} onChange={(e) => { const t = e.target.value.replace(",", "."); set(t === "" ? "" : Number.isFinite(Number(t)) ? Number(t) : t); }} />;
     case "date": return <DateText id={id} value={value} onChange={set} withTime={false} />;
@@ -121,8 +121,8 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
         <div className={rating ? undefined : "w-fit max-w-full"}>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.label}>
             {items.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[13px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:w-16 sm:flex-none", on(n) ? (rating ? "border-amber-300 bg-amber-50 text-amber-800" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-slate-200 bg-card text-muted-foreground hover:border-primary-border hover:bg-[#FAF9FE]")}>
-                {rating ? <><Star size={20} aria-label={`${n} sao`} className={on(n) ? "fill-amber-400 text-amber-400" : "text-slate-300"} /><span className="text-[11px]">{n} sao</span></> : n}
+              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[13px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:w-16 sm:flex-none", on(n) ? (rating ? "border-warn-border bg-warn-bg text-warn" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-border bg-card text-muted-foreground hover:border-primary-border hover:bg-sidebar")}>
+                {rating ? <><Star size={20} aria-label={`${n} sao`} className={on(n) ? "fill-warn-dot text-warn-dot" : "text-faint"} /><span className="text-[11px]">{n} sao</span></> : n}
               </button>
             ))}
           </div>
@@ -170,9 +170,9 @@ interface Ctx extends RendererProps {
   groupTotal: number;
 }
 
-const mix = (pct: number, to = "white") => `color-mix(in srgb, var(--form-accent) ${pct}%, ${to})`;
-/** The card look of the page (white, soft border, light shadow). */
-const CARD = "rounded-[16px] border border-slate-200/90 bg-card shadow-[0_4px_20px_-4px_rgba(30,27,58,0.05),0_1px_3px_rgba(30,27,58,0.03)]";
+const mix = (pct: number, to = "var(--card)") => `color-mix(in srgb, var(--form-accent) ${pct}%, ${to})`;
+/** The card look of the page (card, soft border, light shadow). */
+const CARD = "rounded-[16px] border border-border bg-card shadow-card";
 
 function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
   if (!visible.has(b.id)) return null;
@@ -187,7 +187,7 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
       const n = questionsIn(kids).filter((q) => !q.hidden && visible.has(q.id)).length;
       return (
         <section className="flex flex-col gap-4" data-group={b.id}>
-          <div className="relative flex items-center justify-between gap-2 overflow-hidden rounded-[13px] border border-slate-200/80 bg-card/85 px-4 py-3">
+          <div className="relative flex items-center justify-between gap-2 overflow-hidden rounded-[13px] border border-border80 bg-card/85 px-4 py-3">
             <span className="absolute inset-y-0 left-0 w-1" style={{ background: "var(--form-accent)" }} aria-hidden />
             <div className="min-w-0 pl-1">
               {idx !== undefined && <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--form-accent)" }}>Phần {idx} / {p.groupTotal}</div>}
@@ -219,13 +219,13 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
               <span className="rounded-md px-2 py-0.5 font-mono text-[11.5px] font-bold tabular-nums transition-colors" style={answered ? { background: "var(--form-accent)", color: "#fff" } : { background: mix(10), color: "var(--form-accent)" }} data-testid={`qn-${q.id}`}>Câu {p.nums.get(q.id)}</span>
               <div className="flex items-center gap-2">
                 {p.onFlag && (
-                  <button type="button" aria-pressed={flagged} data-testid={`flag-${q.id}`} onClick={() => p.onFlag?.(q.id)} className={cn("inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors", flagged ? "bg-amber-50 text-amber-800" : "text-muted-foreground hover:bg-muted")}><Flag size={12} aria-hidden />Xem lại</button>
+                  <button type="button" aria-pressed={flagged} data-testid={`flag-${q.id}`} onClick={() => p.onFlag?.(q.id)} className={cn("inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors", flagged ? "bg-warn-bg text-warn" : "text-muted-foreground hover:bg-muted")}><Flag size={12} aria-hidden />Xem lại</button>
                 )}
-                {q.required ? <span className="text-[11px] font-semibold text-rose-500">Bắt buộc *</span> : <span className="text-[11px] font-medium text-muted-foreground">Tùy chọn</span>}
+                {q.required ? <span className="text-[11px] font-semibold text-bad">Bắt buộc *</span> : <span className="text-[11px] font-medium text-muted-foreground">Tùy chọn</span>}
               </div>
             </div>
           )}
-          <label htmlFor={"q-" + q.id} className="text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{!p.quiz && q.required && <span className="ml-0.5 text-rose-500" aria-label="bắt buộc">*</span>}</label>
+          <label htmlFor={"q-" + q.id} className="text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{!p.quiz && q.required && <span className="ml-0.5 text-bad" aria-label="bắt buộc">*</span>}</label>
           {q.description && <span className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{q.description}</span>}
           <div className="mt-3.5 flex flex-col gap-2">
             <QuestionInput q={q} value={p.answers[q.id]} set={(v) => p.onChange({ ...p.answers, [q.id]: v })} renderAttachment={p.renderAttachment} />
@@ -264,9 +264,9 @@ function QuestionMap({ qs, nums, answers, active, flags, onGo }: { qs: Question[
           const cur = active === q.id;
           return (
             <button key={q.id} type="button" onClick={() => onGo(q.id)} aria-label={"Tới câu " + nums.get(q.id) + (answered ? " (đã làm)" : "") + (flags?.has(q.id) ? " (xem lại)" : "")} aria-current={cur ? "true" : undefined} data-state={cur ? "current" : answered ? "done" : "empty"}
-              className={cn("relative h-8 cursor-pointer rounded-[8px] border text-xs font-semibold tabular-nums transition-colors", cur ? "border-2 border-(--form-accent) bg-[color-mix(in_srgb,var(--form-accent)_8%,white)] text-foreground" : answered ? "border-(--form-accent) bg-(--form-accent) text-white" : "border-slate-200 bg-slate-50 text-muted-foreground hover:border-primary-border")}>
+              className={cn("relative h-8 cursor-pointer rounded-[8px] border text-xs font-semibold tabular-nums transition-colors", cur ? "border-2 border-(--form-accent) bg-[color-mix(in_srgb,var(--form-accent)_8%,var(--card))] text-foreground" : answered ? "border-(--form-accent) bg-(--form-accent) text-white" : "border-border bg-muted text-muted-foreground hover:border-primary-border")}>
               {nums.get(q.id)}
-              {flags?.has(q.id) && <i aria-hidden className="absolute right-[3px] top-[3px] size-1.5 rounded-full bg-amber-500" />}
+              {flags?.has(q.id) && <i aria-hidden className="absolute right-[3px] top-[3px] size-1.5 rounded-full bg-warn-dot" />}
             </button>
           );
         })}
@@ -274,7 +274,7 @@ function QuestionMap({ qs, nums, answers, active, flags, onGo }: { qs: Question[
       <div className="mt-3 flex items-center justify-between gap-1 border-t border-border-soft pt-2 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] bg-(--form-accent)" />Đã làm</span>
         <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border-2 border-(--form-accent)" />Đang xem</span>
-        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border border-slate-200 bg-slate-100" />Trống</span>
+        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border border-border bg-muted" />Trống</span>
       </div>
     </>
   );
@@ -418,7 +418,7 @@ export function FormRenderer(p: RendererProps) {
       <div className="flex flex-col gap-4">{pages[cur]!.map((b) => <Render key={b.id} b={b} p={ctx} visible={visible} />)}</div>
       {!fill ? <div className="flex justify-end">{actions}</div> : (
         // the submit card: pinned to the bottom on a phone, the last card of the stream from lg
-        <aside className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/90 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur", "lg:static lg:rounded-[16px] lg:border lg:border-slate-200/90 lg:bg-card lg:p-5 lg:shadow-[0_4px_20px_-4px_rgba(30,27,58,0.05)] lg:backdrop-blur-none")} data-testid="form-aside">
+        <aside className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/90 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur", "lg:static lg:rounded-[16px] lg:border lg:border-border lg:bg-card lg:p-5 lg:shadow-card lg:backdrop-blur-none")} data-testid="form-aside">
           <div className="flex items-center gap-3">
             <div className="hidden min-w-0 flex-1 text-[12.5px] text-muted-foreground lg:block">
               <p>{count}</p>
@@ -445,7 +445,7 @@ export function FormRenderer(p: RendererProps) {
         <>
           <aside className="hidden lg:sticky lg:top-[74px] lg:block" data-testid="quiz-side">
             <div className={cn(CARD, "flex flex-col gap-3.5 p-4")}>
-              {p.draftNote && <p className="flex items-center gap-1 rounded-[9px] border border-emerald-200/70 bg-emerald-50/80 px-2.5 py-1.5 text-[11.5px] font-medium text-emerald-700" data-testid="draft-note"><Check size={13} aria-hidden />{p.draftNote}</p>}
+              {p.draftNote && <p className="flex items-center gap-1 rounded-[9px] border border-ok-border bg-ok-bg px-2.5 py-1.5 text-[11.5px] font-medium text-ok" data-testid="draft-note"><Check size={13} aria-hidden />{p.draftNote}</p>}
               <div>
                 <div className="mb-2 flex items-center justify-between"><h2 className="text-[12.5px] font-bold">Bản đồ câu hỏi</h2><span className="text-[11.5px] font-semibold tabular-nums" style={{ color: "var(--form-accent)" }} data-testid="quiz-done">{done}/{qs.length}</span></div>
                 {map}

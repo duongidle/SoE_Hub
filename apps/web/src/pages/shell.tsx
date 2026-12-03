@@ -118,7 +118,7 @@ function crumbs(path: string): Crumb[] {
   return [{ label: BRAND_NAME, to: "/" }];
 }
 
-const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[#4B5068] transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
+const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
 // Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
 const railBase = "group flex w-full flex-col items-center gap-0 rounded-[9px] text-[11px] font-normal leading-[1.2] text-muted-foreground transition-colors duration-[130ms] hover:text-foreground";
@@ -288,7 +288,7 @@ export function Shell() {
 
         <Dialog.Root open={open} onOpenChange={(o) => setOpenPath(o ? path : null)}>
           <Dialog.Portal>
-            <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-slate-900/20 backdrop-blur-[2px] lg:hidden" />
+            <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px] lg:hidden" />
             <Dialog.Content aria-describedby={undefined} className="drawer-panel fixed inset-y-0 left-0 z-50 flex w-[260px] max-w-[85vw] flex-col bg-sidebar shadow-lg lg:hidden" style={{ animationName: "drawer-in-left" }}>
               <Dialog.Title className="sr-only">Menu</Dialog.Title>
               <div className="flex h-14 shrink-0 items-center px-3">

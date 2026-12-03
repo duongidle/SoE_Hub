@@ -14,7 +14,7 @@ export function buttonClass({ variant = "primary", className }: { variant?: Butt
   const styles = {
     primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover",
     secondary: "border border-border bg-card text-foreground hover:border-primary-border hover:bg-primary-soft",
-    danger: "bg-bad text-white shadow-sm hover:opacity-90",
+    danger: "bg-bad text-card shadow-sm hover:opacity-90",
     ghost: "text-foreground hover:bg-primary-soft",
   }[variant];
   return cn("inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-[transform,background-color,border-color] duration-[130ms] ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 sm:min-h-8 sm:min-w-0", styles, className);
@@ -124,7 +124,7 @@ export function PageTitle({ children, actions }: { children: React.ReactNode; ac
 export function Table({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
-      <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-3 [&_td]:py-2 [&_th]:bg-[#F8F9FB] [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
+      <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-3 [&_td]:py-2 [&_th]:bg-grid-head [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
     </div>
   );
 }
@@ -139,7 +139,7 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth }:
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && tryClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
           className={cn("fade-up contain-scroll-y fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 overflow-y-auto rounded-t-card border border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-card", maxWidth ?? (wide ? "max-w-2xl" : "max-w-lg"))}

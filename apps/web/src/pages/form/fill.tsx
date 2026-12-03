@@ -148,7 +148,7 @@ function FileBox({ code, token, attemptId, q, value, set }: { code: string; toke
 /** The page outside the app shell: a soft glow background, a frosted bar pinned to the top, the content below (module 12: public form). `--form-accent` is the form's accent color. */
 function Shell({ bar, children, accent }: { bar: React.ReactNode; children: React.ReactNode; accent?: string }) {
   return (
-    <div className="min-h-dvh bg-background" style={{ ...(accent ? { ["--form-accent" as string]: accent } : {}), backgroundImage: "radial-gradient(circle at 12% 8%, rgb(165 180 252 / 0.30), transparent 36%), radial-gradient(circle at 88% 12%, rgb(167 243 208 / 0.26), transparent 38%), radial-gradient(circle at 50% 92%, rgb(221 214 254 / 0.28), transparent 44%)" }} data-testid="fill-page">
+    <div className="min-h-dvh bg-background" style={{ ...(accent ? { ["--form-accent" as string]: accent } : {}), backgroundImage: "radial-gradient(circle at 12% 8%, var(--glow-1), transparent 36%), radial-gradient(circle at 88% 12%, var(--glow-2), transparent 38%), radial-gradient(circle at 50% 92%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 44%)" }} data-testid="fill-page">
       {bar}
       <div className="mx-auto w-full px-[max(0.75rem,env(safe-area-inset-left))] py-4 sm:px-6 sm:py-6">{children}</div>
     </div>
@@ -159,24 +159,24 @@ function TopBar({ name, chip, progress, accent, startedAt }: { name: string; chi
   const pct = progress && progress.total > 0 ? (progress.done / progress.total) * 100 : 0;
   const a = accent ?? "var(--primary)";
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-[14px]" data-testid="fill-bar">
+    <header className="sticky top-0 z-30 border-b border-border80 bg-card/85 pt-[env(safe-area-inset-top)] backdrop-blur-[14px]" data-testid="fill-bar">
       <div className="mx-auto flex h-[51px] w-full max-w-[1140px] items-center justify-between gap-3 px-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] text-[13px] font-bold text-white shadow-2xs" style={{ background: a }} aria-hidden>S</span>
           <span className="min-w-0 truncate text-[13.5px] font-bold sm:text-sm" title={name}>{name}</span>
-          {chip && <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold md:inline-flex" style={{ background: "color-mix(in srgb, " + a + " 10%, white)", color: a }}>{chip}</span>}
+          {chip && <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold md:inline-flex" style={{ background: "color-mix(in srgb, " + a + " 10%, var(--card))", color: a }}>{chip}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {startedAt !== undefined && (
-            <span className="flex h-7 items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 font-mono text-xs font-semibold tabular-nums text-amber-800" title="Thời gian đã làm">
-              <span className="size-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none" aria-hidden />
+            <span className="flex h-7 items-center gap-1.5 rounded-full border border-warn-border bg-warn-bg px-2.5 font-mono text-xs font-semibold tabular-nums text-warn" title="Thời gian đã làm">
+              <span className="size-1.5 animate-pulse rounded-full bg-warn-dot motion-reduce:animate-none" aria-hidden />
               <Elapsed since={startedAt} testid="bar-clock" />
             </span>
           )}
-          {progress && progress.total > 0 && <span className="flex h-7 items-center rounded-full px-2.5 text-xs font-semibold tabular-nums" style={{ background: "color-mix(in srgb, " + a + " 10%, white)", color: a }} data-testid="fill-progress">{progress.done}/{progress.total} câu</span>}
+          {progress && progress.total > 0 && <span className="flex h-7 items-center rounded-full px-2.5 text-xs font-semibold tabular-nums" style={{ background: "color-mix(in srgb, " + a + " 10%, var(--card))", color: a }} data-testid="fill-progress">{progress.done}/{progress.total} câu</span>}
         </div>
       </div>
-      {progress && <div className="h-[3px] overflow-hidden bg-slate-200/60"><div className="h-full transition-[width] duration-300" style={{ width: pct + "%", background: "linear-gradient(90deg, " + a + ", color-mix(in srgb, " + a + " 50%, #22d3ee))" }} /></div>}
+      {progress && <div className="h-[3px] overflow-hidden bg-border"><div className="h-full transition-[width] duration-300" style={{ width: pct + "%", background: "linear-gradient(90deg, " + a + ", color-mix(in srgb, " + a + " 50%, #22d3ee))" }} /></div>}
     </header>
   );
 }
@@ -321,7 +321,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     const who = internal ? meQ.data?.user.full_name : null;
     return (
       <Shell accent={acc} bar={<TopBar name={cfg.title || view.name} accent={acc} />}>
-        <div className="mx-auto mt-4 max-w-[640px] overflow-hidden rounded-[20px] border border-slate-200/90 bg-card shadow-[0_4px_20px_-4px_rgba(30,27,58,0.05)] sm:mt-8" data-testid="fill-notice">
+        <div className="mx-auto mt-4 max-w-[640px] overflow-hidden rounded-[20px] border border-border bg-card shadow-card sm:mt-8" data-testid="fill-notice">
           <div className="px-6 py-7 text-center text-white" style={{ background: `linear-gradient(125deg, ${acc} 0%, color-mix(in srgb, ${acc} 80%, #6366f1) 48%, color-mix(in srgb, ${acc} 45%, #0ea5e9) 100%)` }}>
             <span className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl border border-white/30 bg-white/20"><Check size={24} strokeWidth={2.5} aria-hidden /></span>
             <h1 className="text-[22px] font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-[25px]">{title}</h1>
@@ -357,7 +357,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const initials = (me?.full_name ?? "").split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]!.toUpperCase()).join("");
   // Only a signed-in person is named; a guest on a public form is not shown a row.
   const filler = internal && me ? (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-indigo-100/90 bg-[#FAF9FE] p-3.5" data-testid="fill-who">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-sidebar p-3.5" data-testid="fill-who">
       <div className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full text-[12.5px] font-bold text-white" style={{ background: accent }} aria-hidden>{initials}</span>
         <div className="min-w-0 text-[12.5px]">
@@ -365,7 +365,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
           <div className="mt-0.5 text-[11.5px] text-muted-foreground">Ngày {today}</div>
         </div>
       </div>
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"><i className="size-1.5 rounded-full bg-emerald-600" aria-hidden />{quizOn ? "Đang làm bài" : "Đang điền"}</span>
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-ok-border bg-ok-bg px-2.5 py-1 text-[11px] font-semibold text-ok"><i className="size-1.5 rounded-full bg-ok-dot" aria-hidden />{quizOn ? "Đang làm bài" : "Đang điền"}</span>
     </div>
   ) : null;
   return (

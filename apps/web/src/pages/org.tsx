@@ -141,11 +141,11 @@ interface TreeNode {
 }
 
 const ROLE_CHIP: Record<string, string> = {
-  admin: "border-amber-200 bg-amber-50 text-amber-700",
-  manager: "border-indigo-200 bg-indigo-50 text-indigo-700",
-  leader: "border-violet-200 bg-violet-50 text-violet-700",
-  user: "border-slate-200 bg-slate-50 text-slate-600",
-  guest: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  admin: "border-warn-border bg-warn-bg text-warn",
+  manager: "border-primary-border bg-primary-soft text-primary",
+  leader: "border-ai-border bg-ai-bg text-ai",
+  user: "border-gray-border bg-gray-bg text-gray",
+  guest: "border-ok-border bg-ok-bg text-ok",
 };
 const topRole = (p: TreeNode) => ROLES.find((r) => p.roles.includes(r)) ?? "user";
 const countBelow = (n: TNode): number => n.children.reduce((a, c) => a + 1 + countBelow(c), 0);
