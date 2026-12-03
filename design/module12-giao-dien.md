@@ -52,6 +52,18 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-43 Sidebar dạng cột icon (Dương 03/12/2026)
+
+Dương gửi ảnh mẫu: thanh menu hẹp, mỗi mục là icon ở trên, nhãn ở dưới, căn giữa. Thay cho sidebar 224px / thu gọn 64px.
+
+- **Rộng cố định 84px**, bỏ nút Thu gọn/Mở rộng và khoá `soe.sidebar.collapsed` (cột icon đã gọn, không cần hai trạng thái). Đầu cột chỉ có logo thu nhỏ (`Brand compact`), bấm về Tổng quan.
+- **Mỗi mục:** khối dọc căn giữa, icon 22px (nét lucide mặc định) nằm trong vùng tròn 44px, nhãn 12px/500 dưới icon, cách icon 4px; nhãn tối đa 2 dòng, ngắt theo từ, căn giữa (ví dụ "Dynamic Form", "Quản lý Deal", "Dữ liệu được cấp" xuống 2 dòng). Khoảng giữa các mục 8px. Màu thường: icon và chữ `#4B5068`.
+- **Đang mở:** vùng tròn 44px nền `primary-soft`, icon và nhãn màu `primary`, nhãn 600. Bỏ vạch dọc 3px. **Rê chuột:** vùng tròn nền `primary-soft`, màu chữ giữ nguyên.
+- **Đáy cột:** Cài đặt và Đăng xuất cùng kiểu mục (icon + nhãn), có vạch ngăn mảnh phía trên như hiện tại.
+- Giữ `aria-label="Menu chính"`, `title` không cần nữa vì nhãn luôn hiện. Danh sách cuộn được khi màn thấp, không hiện thanh cuộn.
+- **Điện thoại (dưới lg):** ngăn kéo giữ dạng danh sách ngang như cũ.
+- Chỉ đổi giao diện `apps/web/src/pages/shell.tsx` (`SideNav`, `aside`), không đổi quyền, danh sách mục, route.
+
 ### 12H-39 Trạng thái lưu lên thanh trên cùng (Dương 29/11/2026)
 
 Dương: tick ô "Đã kiểm" ở bảng Tiền về (Quản lý Deal) thì chữ "Đang lưu..." nháy rất nhanh ở dưới đáy bảng và bảng giật nhẹ. Nguyên nhân: dòng chân bảng ở `table-view.tsx` (khoảng dòng 537) chỉ hiện khi đang lưu, nên bảng đổi chiều cao mỗi lần ghi. Muốn: trạng thái đang lưu/đã lưu là một chip trên thanh trên cùng, cạnh breadcrumb, màu vàng khi đang lưu và xanh khi đã lưu.
@@ -139,7 +151,7 @@ Dương dùng thử sau 12G: chữ to quá, nội dung "đấm vào mắt", kho�
 | Chữ thân, ô bảng | 13px; chữ phụ, nhãn, nút thanh công cụ 12px; chú thích, chip 11px. Trang đọc (bài Knowledge, trang điền form) chữ nội dung 14–15px; ô nhập ở điện thoại 16px |
 | Tiêu đề | tiêu đề trang/khối lớn 18px bold; tiêu đề thẻ 15px semibold; số KPI 24px bold; top bar 15px semibold |
 | Độ đậm | 500 chữ thường của nút/menu, 600 nhãn và tiêu đề nhỏ, 700 tiêu đề; không dùng 400 cho nhãn nút |
-| Sidebar | mục cao 35px, chữ 13px/500, màu #4B5068, bo 9px, icon 16px, gap 10px, padding ngang 11px |
+| Sidebar | cột icon 84px theo 12H-43 (icon 22px trong vùng tròn 44px, nhãn 12px dưới icon); ngăn kéo điện thoại: mục cao 35px, chữ 13px/500, màu #4B5068, bo 9px, icon 16px |
 | Top bar | cao 48px, padding ngang 16–20px, chỉ top bar có blur (`bg-white/85 backdrop-blur-md`) |
 | Nút | cao 28px (thanh công cụ) hoặc 32px (thường), 36px ô nhập form; padding ngang 10px; chữ 12–12.5px; bo 7–9px |
 | Bảng | hàng tiêu đề 36px chữ 11.5px/600 màu #646A82 nền #F8F9FB; hàng thân khoảng 42px chữ 13px; cột # 48px chữ 12px màu slate-400, đổi primary khi rê; vạch #EEF0F6 |
