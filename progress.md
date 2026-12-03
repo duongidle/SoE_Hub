@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-51 Thanh cuộn không chạy lên top bar** (Dương 04/12; `module12-giao-dien.md` mục 12H-51): giao Sonnet, test tối giản.
 0. **12H-50 Xem trước form là nút mở hộp** (Dương 04/12; `module12-giao-dien.md` mục 12H-50): giao Sonnet, test tối giản (typecheck, lint, ảnh; e2e `stage7` vì đổi selector).
 0. **12H-49 Trung tâm thông báo theo mockup** (Dương 04/12; thiết kế `module12-giao-dien.md` mục 12H-49): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `pages/notify` sạch; `pnpm test:e2e stage6.spec.ts --project=desktop` 4 passed (sửa test chuông cho giao diện mới); không chạy vitest. Ảnh scratchpad `12h49/`. Chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-49.
 0. **12H-48 Thùng rác Datahub theo mockup** (Dương 04/12; thiết kế `module12-giao-dien.md` mục 12H-48): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `trash.tsx` sạch; `pnpm test:e2e stage2c4.spec.ts --project=desktop` 5 passed (đổi chuỗi "Thùng rác trống" thành "Thùng rác datahub đang trống"); không chạy vitest. Ảnh scratchpad `12h48/`. Chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-48.

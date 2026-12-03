@@ -52,6 +52,10 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-51 Thanh cuộn không chạy lên thanh trên (Dương 04/12/2026)
+
+Thanh cuộn của trang đang nằm cả trên thanh trên cùng (top bar), vì top bar là `sticky` bên trong khối cuộn `shell-main` (`apps/web/src/pages/shell.tsx`). Sửa: top bar nằm **ngoài** khối cuộn (anh em, không co giãn), chỉ vùng nội dung dưới nó cuộn; thanh cuộn bắt đầu dưới top bar. Giữ `data-scroll-restoration-id="shell-main"` trên khối cuộn, giữ các trường hợp trang rộng/Cài đặt/trình soạn form tự cuộn bên trong. Bỏ `sticky` và nền mờ không còn cần.
+
 ### 12H-50 Xem trước form là nút mở hộp (Dương 04/12/2026)
 
 Thanh bước của trình soạn form (`apps/web/src/pages/form/editor.tsx`): thay cụm phân đoạn "Xem trước | 📱" bằng **một nút "Xem trước"** (icon mắt hoặc màn hình). Bấm mở **hộp xem trước lớn** (gần đầy màn, nền mờ như Modal chung): đầu hộp có tên form, ở giữa **nút trượt hai icon Máy tính / Điện thoại** (`Segmented` chỉ icon, có `aria-label`) để đổi khung xem, nút đóng. Thân hộp vẽ `FormRenderer` như xem trước hiện tại (điện thoại: khung 375px giữa hộp), câu trả lời thử không lưu. Bỏ chế độ xem trước tại chỗ trong trang (chip "Thoát xem trước"). Mặc định mở ở Máy tính. Esc đóng.
