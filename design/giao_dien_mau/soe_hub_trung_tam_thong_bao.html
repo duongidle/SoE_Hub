@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Trung tâm Thông báo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(165, 180, 252, 0.28), transparent 38%),
+        radial-gradient(circle at 85% 15%, rgba(167, 243, 208, 0.22), transparent 40%),
+        var(--bg-canvas);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .popover-panel {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.12),
+        0 4px 16px -4px rgba(30, 27, 58, 0.05),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #CBD5E1; }
+  </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-6 select-none">
+
+  <!-- ULTRA-CLEAN NOTIFICATION POPOVER PANEL -->
+  <div class="popover-panel w-full max-w-[440px] bg-white rounded-[20px] overflow-hidden flex flex-col max-h-[88vh]">
+
+    <!-- 1. MINIMAL UNIFIED HEADER -->
+    <div class="px-5 pt-4 pb-3 border-b border-[#F1F3F9] bg-white shrink-0">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <h1 class="text-[15.5px] font-bold text-[#1E1B3A] tracking-tight">Thông báo</h1>
+          <span id="unreadBadge" class="num px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[11px] font-bold">6</span>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button onclick="markAllRead()" class="h-7.5 px-2.5 rounded-[8px] text-[12px] font-medium text-[#646A82] hover:text-[#4F46E5] hover:bg-[#EEF0FF]/60 transition-colors">
+            Đọc tất cả
+          </button>
+          <button onclick="openCreateModal()" title="Tạo nhắc hẹn mới" class="w-7.5 h-7.5 rounded-[8px] border border-[#E2E8F0] hover:border-[#4F46E5] hover:text-[#4F46E5] text-[#1E1B3A] flex items-center justify-center transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Single-Line Segmented Tabs + Unread Toggle -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1 bg-[#F8F9FC] p-1 rounded-[10px] border border-[#ECEEF5]">
+          <button onclick="setTab('all')" id="tab-all" class="px-2.5 py-1 rounded-[7px] text-[12px] font-semibold bg-white text-[#1E1B3A] shadow-2xs transition-all">
+            Tất cả
+          </button>
+          <button onclick="setTab('reminder')" id="tab-reminder" class="px-2.5 py-1 rounded-[7px] text-[12px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-all">
+            Nhắc hẹn
+          </button>
+          <button onclick="setTab('announcement')" id="tab-announcement" class="px-2.5 py-1 rounded-[7px] text-[12px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-all">
+            Thông báo chung
+          </button>
+        </div>
+
+        <!-- Clean Unread Toggle -->
+        <button onclick="toggleUnreadOnly()" id="unreadToggleBtn" class="flex items-center gap-1.5 text-[12px] font-medium text-[#646A82] hover:text-[#1E1B3A] py-1 px-1.5 rounded-[8px] transition-colors">
+          <span>Chưa đọc</span>
+          <span id="toggleTrack" class="w-7 h-4 rounded-full bg-slate-200 p-0.5 flex items-center transition-colors">
+            <span id="toggleThumb" class="w-3 h-3 rounded-full bg-white shadow-2xs transition-transform"></span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. SEAMLESS FLAT LIST (HAIRLINE DIVIDERS) -->
+    <div id="notifList" class="flex-1 overflow-y-auto divide-y divide-[#F1F3F9]">
+      <!-- Rendered dynamically -->
+    </div>
+
+  </div>
+
+  <!-- QUICK CREATE REMINDER MODAL -->
+  <div id="createModal" class="hidden fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-[18px] border border-[#E2E8F0] shadow-2xl w-full max-w-[380px] p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[14.5px] font-bold text-[#1E1B3A]">Tạo nhắc hẹn mới</h3>
+        <button onclick="closeCreateModal()" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[12px] font-medium text-[#646A82] mb-1">Nội dung nhắc hẹn</label>
+          <input id="newReminderText" type="text" placeholder="Ví dụ: Gửi báo cáo pipeline tuần 49..." class="w-full h-9 px-3 rounded-[10px] border border-[#E2E8F0] text-[13px] focus:border-[#4F46E5] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[12px] font-medium text-[#646A82] mb-1">Thời gian</label>
+          <input id="newReminderTime" type="text" value="Hôm nay 17:00" class="num w-full h-9 px-3 rounded-[10px] border border-[#E2E8F0] text-[13px] focus:border-[#4F46E5] focus:outline-none" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeCreateModal()" class="h-8.5 px-3.5 rounded-[10px] border border-[#E2E8F0] text-[12.5px] font-medium text-[#646A82] hover:bg-slate-50">Huỷ</button>
+        <button onclick="saveNewReminder()" class="h-8.5 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold">Lưu nhắc hẹn</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[10px] shadow-lg text-[12px] font-medium"></div>
+
+  <script>
+    let activeTab = 'all';
+    let unreadOnly = false;
+
+    let notifications = [
+      {
+        id: 'n1',
+        type: 'reminder',
+        dotColor: 'bg-[#4F46E5]',
+        title: 'Nhắc hẹn · Chuẩn bị nội dung buổi review pipeline',
+        body: 'Kiểm tra lại tiến độ các deal giai đoạn Thương lượng trước cuộc họp.',
+        time: 'Hôm qua 23:32',
+        unread: true
+      },
+      {
+        id: 'n2',
+        type: 'reminder',
+        dotColor: 'bg-[#4F46E5]',
+        title: 'Nhắc hẹn · Cập nhật BANT cho các deal mở trong tuần',
+        body: 'Bổ sung thông tin ngân sách và người quyết định trên Quản lý Deal.',
+        time: 'Hôm qua 23:32',
+        unread: true
+      },
+      {
+        id: 'n3',
+        type: 'reminder',
+        dotColor: 'bg-[#4F46E5]',
+        title: 'Nhắc hẹn · Họp review pipeline với Leader',
+        body: 'Tổng hợp các deal dự kiến chốt trong 7 ngày tới.',
+        time: 'Hôm qua 23:32',
+        unread: true
+      },
+      {
+        id: 'n4',
+        type: 'announcement',
+        dotColor: 'bg-emerald-500',
+        title: 'Cập nhật chính sách com áp dụng từ tháng 12',
+        body: 'Bảng tỉ lệ com theo nguồn lead, level và performance không đổi. Cách tính Associate và Advisor vẫn như tháng trước. Có thắc mắc hỏi Hà trước ngày chốt kỳ.',
+        time: '28/11 09:48',
+        unread: true
+      },
+      {
+        id: 'n5',
+        type: 'announcement',
+        dotColor: 'bg-amber-500',
+        title: 'Bản tin buổi sáng: việc cần làm hôm nay',
+        body: '<span class="num font-semibold text-[#1E1B3A]">137</span> deal cần chấm lại hôm nay. <span class="num font-semibold text-[#1E1B3A]">10</span> deal dự kiến chốt trong <span class="num font-semibold text-[#1E1B3A]">7</span> ngày tới. <span class="num font-semibold text-[#1E1B3A]">5</span> đợt thanh toán đến hạn trong <span class="num font-semibold text-[#1E1B3A]">7</span> ngày tới. <span class="num font-semibold text-rose-600">2</span> đợt thanh toán đã quá hạn.',
+        time: '27/11 08:17',
+        unread: true
+      },
+      {
+        id: 'n6',
+        type: 'announcement',
+        dotColor: 'bg-indigo-400',
+        title: 'Khảo sát công cụ làm việc quý 4',
+        body: 'Khảo sát mất khoảng <span class="num font-medium text-[#1E1B3A]">5</span> phút, kết quả dùng để quyết định ưu tiên cải thiện trong quý 1. Vào mục Dynamic Form để điền trước thứ Tư.',
+        time: '26/11 09:09',
+        unread: true
+      },
+      {
+        id: 'n7',
+        type: 'announcement',
+        dotColor: 'bg-slate-300',
+        title: 'Bản tin buổi sáng: việc cần làm hôm nay',
+        body: '<span class="num">134</span> deal cần chấm lại. <span class="num">8</span> deal dự kiến chốt trong <span class="num">7</span> ngày tới.',
+        time: '26/11 08:07',
+        unread: false
+      }
+    ];
+
+    function setTab(tab) {
+      activeTab = tab;
+      ['all', 'reminder', 'announcement'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        if (t === tab) {
+          el.className = 'px-2.5 py-1 rounded-[7px] text-[12px] font-semibold bg-white text-[#1E1B3A] shadow-2xs transition-all';
+        } else {
+          el.className = 'px-2.5 py-1 rounded-[7px] text-[12px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-all';
+        }
+      });
+      renderNotifications();
+    }
+
+    function toggleUnreadOnly() {
+      unreadOnly = !unreadOnly;
+      const track = document.getElementById('toggleTrack');
+      const thumb = document.getElementById('toggleThumb');
+      if (unreadOnly) {
+        track.classList.remove('bg-slate-200');
+        track.classList.add('bg-[#4F46E5]');
+        thumb.classList.add('translate-x-3');
+      } else {
+        track.classList.add('bg-slate-200');
+        track.classList.remove('bg-[#4F46E5]');
+        thumb.classList.remove('translate-x-3');
+      }
+      renderNotifications();
+    }
+
+    function toggleRead(id, e) {
+      if (e) e.stopPropagation();
+      const item = notifications.find(n => n.id === id);
+      if (item) {
+        item.unread = !item.unread;
+        renderNotifications();
+      }
+    }
+
+    function markAllRead() {
+      notifications.forEach(n => n.unread = false);
+      renderNotifications();
+      showToast('Đã đánh dấu tất cả là đã đọc');
+    }
+
+    function renderNotifications() {
+      const unreadCount = notifications.filter(n => n.unread).length;
+      const badge = document.getElementById('unreadBadge');
+      badge.textContent = unreadCount;
+      badge.classList.toggle('hidden', unreadCount === 0);
+
+      const list = notifications.filter(n => {
+        if (activeTab !== 'all' && n.type !== activeTab) return false;
+        if (unreadOnly && !n.unread) return false;
+        return true;
+      });
+
+      const container = document.getElementById('notifList');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="py-14 px-6 text-center">
+            <p class="text-[13px] font-semibold text-[#1E1B3A]">Không có thông báo nào</p>
+            <p class="text-[12px] text-[#94A3B8] mt-1">Bạn đã xem hết tất cả cập nhật trong mục này.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(item => `
+        <div onclick="toggleRead('${item.id}')" class="group px-5 py-3.5 cursor-pointer transition-colors ${item.unread ? 'bg-[#FAF9FF]/75 hover:bg-[#F4F3FF]/80' : 'bg-white hover:bg-[#FAF9FE]'}">
+          <div class="flex items-start gap-3">
+            <!-- Minimal Unread Dot -->
+            <div class="pt-1.5 w-2 shrink-0 flex justify-center">
+              ${item.unread ? `<span class="w-2 h-2 rounded-full ${item.dotColor}"></span>` : ''}
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-3">
+                <h3 class="text-[13px] leading-snug ${item.unread ? 'font-semibold text-[#1E1B3A]' : 'font-medium text-[#646A82]'}">
+                  ${item.title}
+                </h3>
+                <span class="num text-[11px] text-[#94A3B8] shrink-0">${item.time}</span>
+              </div>
+
+              <p class="text-[12.5px] leading-relaxed mt-1 ${item.unread ? 'text-[#475569]' : 'text-[#94A3B8]'}">
+                ${item.body}
+              </p>
+            </div>
+
+            <!-- Hover Mark Read Button -->
+            <button onclick="toggleRead('${item.id}', event)" title="${item.unread ? 'Đánh dấu đã đọc' : 'Đánh dấu chưa đọc'}" class="opacity-0 group-hover:opacity-100 w-6.5 h-6.5 rounded-[7px] hover:bg-slate-200/70 text-[#646A82] hover:text-[#4F46E5] flex items-center justify-center shrink-0 transition-opacity">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openCreateModal() {
+      document.getElementById('createModal').classList.remove('hidden');
+      document.getElementById('newReminderText').focus();
+    }
+
+    function closeCreateModal() {
+      document.getElementById('createModal').classList.add('hidden');
+    }
+
+    function saveNewReminder() {
+      const text = document.getElementById('newReminderText').value.trim();
+      const time = document.getElementById('newReminderTime').value.trim() || 'Hôm nay';
+      if (!text) return;
+      notifications.unshift({
+        id: 'n-' + Date.now(),
+        type: 'reminder',
+        dotColor: 'bg-[#4F46E5]',
+        title: 'Nhắc hẹn · ' + text,
+        body: 'Nhắc hẹn cá nhân vừa được tạo mới.',
+        time: time,
+        unread: true
+      });
+      document.getElementById('newReminderText').value = '';
+      closeCreateModal();
+      renderNotifications();
+      showToast('Đã thêm nhắc hẹn mới');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2000);
+    }
+
+    window.onload = function () {
+      renderNotifications();
+    };
+  </script>
+</body>
+</html>

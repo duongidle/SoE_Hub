@@ -52,6 +52,17 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-49 Trung tâm thông báo theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_trung_tam_thong_bao.html`. Hộp mở từ chuông trên thanh trên (`BellButton`, `apps/web/src/pages/notify/inbox.tsx`). Chỉ đổi giao diện; dữ liệu, lệnh đọc/đánh dấu/tạo nhắc hẹn giữ nguyên.
+
+- **Hộp** rộng khoảng 440px, bo lớn, bóng như mockup, cao tối đa gần hết màn, danh sách cuộn bên trong.
+- **Đầu hộp:** "Thông báo" + chip số chưa đọc; bên phải "Đọc tất cả" và nút "+" mở hộp **Tạo nhắc hẹn mới** (Nội dung, Thời gian; Huỷ / Lưu nhắc hẹn) dùng đúng lệnh `reminder.create`.
+- **Dải lọc:** nút phân đoạn Tất cả / Nhắc hẹn / Thông báo chung (lọc theo nhóm `category` của thông báo) và công tắc "Chưa đọc" bên phải.
+- **Mỗi thông báo:** chấm màu theo nhóm (nhắc hẹn: primary; thông báo chung: xanh lá; bản tin, nhắc hạn: hổ phách; còn lại: primary nhạt; chỉ dùng token), tiêu đề đậm (nhắc hẹn có tiền tố "Nhắc hẹn · "), giờ tương đối bên phải, nội dung bên dưới với **các con số in đậm** (chỉ trình bày, không đổi chữ). Chưa đọc: nền nhạt hơn; đã đọc: chữ nhạt hơn. Bấm mở link và đánh dấu đã đọc như hiện tại.
+- Giữ lối tới trang đầy đủ `/thong-bao` (dòng cuối danh sách "Xem tất cả") và trang Nhắc hẹn; trang `/thong-bao` dùng cùng kiểu dòng.
+- Không có màu riêng kiểu "số quá hạn màu đỏ" của mockup (là luật riêng cho một loại thông báo).
+
 ### 12H-48 Thùng rác Datahub theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_thung_rac.html`. Trang `/datahub/thung-rac` (`apps/web/src/pages/datahub/trash.tsx`). Chỉ đổi giao diện; dữ liệu và lệnh khôi phục giữ nguyên.
