@@ -52,6 +52,21 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-47 Giao diện cá nhân: màu nhấn, nền, ảnh nền, chế độ tối (Dương chốt 04/12/2026)
+
+Mỗi người tự chọn trong **Cài đặt → Cá nhân → Giao diện**; không có mặc định theo công ty. Đổi là thấy ngay, có "Về mặc định".
+
+- **Mặc định tên "Classic"** = giao diện hiện tại (tím `#4F46E5`, nền sau app xám nhạt có hai vệt sáng, nền trong trang `#F4F5FA`, chế độ sáng).
+- **Chế độ:** Sáng / Tối / Theo hệ thống.
+- **Màu nhấn:** chỉ chọn trong bảng có sẵn (Dương: không có ô tự nhập mã màu), 8 màu: Tím (Classic), Xanh dương, Xanh ngọc, Xanh lá, Cam, Hồng, Đỏ đô, Xám than. Mỗi màu khai báo sẵn cả bộ cho sáng và tối (`primary`, `primary-hover`, `primary-soft`, `primary-border`, `ring`, hai vệt sáng), đạt tương phản AA (chữ trắng trên nút, chữ màu nhấn trên thẻ). Không tính màu lúc chạy.
+- **Nền sau app** (ngoài khung trắng): Classic; 6 màu trơn; 4 dải màu chuyển nhẹ; **8 ảnh có sẵn như Gmail** (không cho tải ảnh lên). Ảnh là tranh trừu tượng **tự làm** (dải màu, sóng, hình khối mềm), không lấy ảnh có bản quyền vì repo public; WebP rộng 2560px, mỗi ảnh ≤ 250KB, kèm ảnh nhỏ cho ô chọn, để ở `apps/web/public/themes/`, chỉ tải ảnh đang dùng. Ở chế độ tối ảnh phủ lớp tối để khung không chói.
+- **Nền trong trang** (vùng sau các thẻ): Classic + 5 tông rất nhạt; chế độ tối có bộ tông tối tương ứng. Thẻ vẫn là `card`.
+- **Lưu:** `user_prefs` khoá `theme` = `{ mode, accent, backdrop, page }` (lưu **mã lựa chọn**, không lưu mã màu, để sau chỉnh bảng màu không phải sửa dữ liệu); thêm khoá vào danh sách được ghi của `home.prefs.set`, server kiểm giá trị thuộc danh sách. Web giữ thêm bản ở `localStorage` và áp trong `index.html` trước khi React chạy để không chớp màu.
+- **Chế độ tối** áp toàn app: bộ token tối trong `index.css` (`[data-theme=dark]`); bỏ mọi mã màu cứng và lớp màu Tailwind cố định (`bg-white`, `text-slate-*`, `text-[#…]`…) trong `apps/web/src` sang token; lưới Glide đọc màu từ token; ECharts đọc màu chữ, trục, lưới từ token (bảng màu chuỗi giữ); màu lựa chọn `--opt-*` có bản tối; bóng đổ nhẹ hơn ở tối.
+- **Không áp** cho trang đăng nhập và trang điền form công khai (`/f/…`): luôn Classic sáng.
+- Không làm: tự nhập mã màu, tải ảnh nền lên, mặc định theo công ty.
+- **Chia bước:** 12H-47A (hạ tầng chủ đề + trang Giao diện + ảnh + màu nhấn + nền, chế độ sáng) rồi 12H-47B (chế độ tối toàn app, lưới, biểu đồ, rà ảnh chụp các màn chính ở cả hai chế độ). Ước 47A 5–7M, 47B 10–15M token (chưa đo; khoảng 63 mã màu cứng trong 13 file và khoảng 107 lớp màu Tailwind cố định cần đổi).
+
 ### 12H-46 Tổng quan Onboarding theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_onboarding_trang_tong_quan.html`. Trang Tổng quan của Leader/Manager (`follow.tsx`, `/onboarding/theo-doi` hoặc trang Onboarding mặc định của người có quyền tạo lộ trình). Chỉ đổi giao diện, số lấy từ `onboarding.overview` đã có.
