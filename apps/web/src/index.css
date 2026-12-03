@@ -207,6 +207,9 @@
   --opt-pink: oklch(0.92 0.05 350);
   /* Dim layer behind a dialog or drawer, and the knob of a switch. */
   --overlay: rgba(15, 23, 42, 0.22);
+  /* Chart axis text and the dashed cursor line. */
+  --axis-text: #94a3b8;
+  --axis-line: #dce0ec;
   --knob: #ffffff;
 }
 
@@ -266,6 +269,8 @@
   --grid-head: #1f2335;
   --grid-line: #272c40;
   --overlay: rgba(2, 4, 12, 0.6);
+  --axis-text: #8a91aa;
+  --axis-line: #3a4058;
   --knob: #e6e8f2;
   --opt-gray: oklch(0.34 0.01 260);
   --opt-blue: oklch(0.38 0.07 250);

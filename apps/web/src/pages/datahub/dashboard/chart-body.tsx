@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { ChartExport } from "./echart";
 import { DataTable, PivotTable } from "./data-views";
 import { useKpiSizes } from "./kpi-size";
+import { useThemeVersion } from "@/lib/appearance";
 
 const EChart = lazy(() => import("./echart"));
 
@@ -89,6 +90,7 @@ export function ChartBody({ chart, datahubId, chartId, version, filters, onPick,
 const EMPTY = <ChartMessage title="Chưa có dữ liệu" hint="Không có dòng nào khớp bộ lọc và khoảng thời gian của biểu đồ này." />;
 
 function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough, kpiCorner }: { kpiCorner?: boolean; chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; matureThrough?: string | null }) {
+  useThemeVersion(); // the options read colors from tokens: draw again when the theme changes
   const o = chart.options ?? {};
   const results = data.series;
   const first = results[0];

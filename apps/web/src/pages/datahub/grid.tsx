@@ -12,6 +12,7 @@ import { PointPopover } from "@/components/ui/popover";
 import { type Line } from "@/lib/datahub/group-layout";
 import { isGroupable, isSortable, kindOf } from "@/lib/datahub/view-config";
 import { FONT_STACK, fontsReady, optionColor, token } from "@/lib/theme";
+import { useThemeVersion } from "@/lib/appearance";
 import { isInsidePopup, soeRenderer, type SoeCell } from "./grid-cells";
 import type { GridView } from "./table-view";
 
@@ -115,7 +116,9 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
     void fontsReady().then(() => live && setReady(true));
     return () => void (live = false);
   }, []);
-  const theme = useMemo(() => (ready ? gridTheme() : undefined), [ready]);
+  const themeVersion = useThemeVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion: the colors come from tokens, so a new theme needs a new object
+  const theme = useMemo(() => (ready ? gridTheme() : undefined), [ready, themeVersion]);
 
   const columns = view.columns;
   const canWrite = level !== "view";
@@ -123,7 +126,8 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
   const [drag, setDrag] = useState<Record<string, number>>({});
   const widthOf = useCallback((c: Column) => drag[c.id] ?? view.widths[c.key] ?? defaultWidth(c), [drag, view.widths]);
   // The "+ Thêm dòng" line at the foot: primary text and plus, primary-soft on hover (the theme override goes on every column: the line is drawn per column).
-  const addLine = useMemo(() => (ready ? { themeOverride: { textMedium: token("--primary"), bgIconHeader: token("--primary"), bgHeaderHovered: token("--primary-soft") } } : undefined), [ready]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion: see `theme`
+  const addLine = useMemo(() => (ready ? { themeOverride: { textMedium: token("--primary"), bgIconHeader: token("--primary"), bgHeaderHovered: token("--primary-soft") } } : undefined), [ready, themeVersion]);
   const gridColumns: GridColumn[] = useMemo(() => columns.map((c) => ({ id: c.id, title: c.name, width: widthOf(c), hasMenu: true, trailingRowOptions: addLine })), [columns, widthOf, addLine]);
   const ROW_HEIGHT = view.rowHeight;
   const grouped = session.grouped;

@@ -1,7 +1,7 @@
 import { formatPercent } from "@soe/shared";
 import { token, FONT_STACK } from "@/lib/theme";
 import { toPivot } from "./chart-data";
-import { ANIM, GRID_LINE, PALETTE, barFill, escapeHtml, tooltipBox } from "./echart-options";
+import { ANIM, GRID_LINE, axisText, PALETTE, barFill, escapeHtml, tooltipBox } from "./echart-options";
 import { formatValue } from "./format";
 import type { BoxplotView, ChartDef, CohortView, FormatName, FunnelView, HistogramView, PickInfo, QueryResult, RankingView, ScatterView, WaterfallView } from "./types";
 
@@ -87,8 +87,8 @@ export function waterfallOption(v: WaterfallView, format: FormatName | null, lab
         return `<div style="font-weight:600">${escapeHtml(s.label)}</div><div>${what}: <b>${escapeHtml(fmt(s.delta, format))}</b></div><div>Luỹ kế sau bước: <b>${escapeHtml(fmt(s.end, format))}</b></div>`;
       },
     },
-    xAxis: { type: "category", data: v.steps.map((s) => s.label), axisLabel: { color: "#94A3B8", fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
-    yAxis: { type: "value", scale: false, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
+    xAxis: { type: "category", data: v.steps.map((s) => s.label), axisLabel: { color: axisText(), fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "value", scale: false, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
     series: [
       {
         type: "custom",
@@ -130,8 +130,8 @@ export function histogramOption(v: HistogramView, format: FormatName | null, lab
         return `<div style="font-weight:600">${escapeHtml(name(b))}</div><div>Số dòng: <b>${escapeHtml(formatValue(b.count, "number"))}</b></div>`;
       },
     },
-    xAxis: { type: "category", data: v.bins.map(name), axisLabel: { color: "#94A3B8", fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
-    yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, "number") }, axisLine: { show: false } },
+    xAxis: { type: "category", data: v.bins.map(name), axisLabel: { color: axisText(), fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, "number") }, axisLine: { show: false } },
     series: [{ type: "bar", barCategoryGap: "6%", itemStyle: { color: barFill(0, PALETTE[0]!, false), borderRadius: [6, 6, 0, 0] }, data: v.bins.map((b) => b.count), label: { show: labels, position: "top", color: t.text, fontSize: 11 } }],
   };
 }
@@ -154,8 +154,8 @@ export function boxplotOption(v: BoxplotView, format: FormatName | null): Record
         return `<div style="font-weight:600">${escapeHtml(g.label)} (${formatValue(g.n, "number")} giá trị)</div>${row("Lớn nhất", g.max)}${row("Râu trên", g.upper_whisker)}${row("Q3", g.q3)}${row("Trung vị", g.median)}${row("Q1", g.q1)}${row("Râu dưới", g.lower_whisker)}${row("Nhỏ nhất", g.min)}<div>Ngoại lai: <b>${g.outlier_count}</b></div>`;
       },
     },
-    xAxis: { type: "category", data: v.groups.map((g) => g.label), axisLabel: { color: "#94A3B8", fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
-    yAxis: { type: "value", scale: true, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
+    xAxis: { type: "category", data: v.groups.map((g) => g.label), axisLabel: { color: axisText(), fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "value", scale: true, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
     series: [
       { type: "boxplot", boxWidth: [12, 48], itemStyle: { color: "transparent", borderColor: PALETTE[0], borderWidth: 2 }, data: v.groups.map((g) => [g.lower_whisker, g.q1, g.median, g.q3, g.upper_whisker]) },
       { type: "scatter", symbolSize: 7, itemStyle: { color: PALETTE[5] }, data: v.groups.flatMap((g, i) => g.outliers.map((o) => [i, o])) },
@@ -210,8 +210,8 @@ export function scatterOption(v: ScatterView, xFormat: FormatName | null, yForma
         return `<div style="font-weight:600">${escapeHtml(String(d?.label ?? ""))}</div><div>${escapeHtml(v.x_label)}: <b>${escapeHtml(fmt(d?.value?.[0] ?? null, xFormat))}</b></div><div>${escapeHtml(v.y_label)}: <b>${escapeHtml(fmt(d?.value?.[1] ?? null, yFormat))}</b></div>${q}`;
       },
     },
-    xAxis: { type: "value", scale: true, name: v.x_label, nameLocation: "middle", nameGap: 24, nameTextStyle: { color: t.muted }, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(xFormat)) } },
-    yAxis: { type: "value", scale: true, name: v.y_label, nameTextStyle: { color: t.muted }, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(yFormat)) } },
+    xAxis: { type: "value", scale: true, name: v.x_label, nameLocation: "middle", nameGap: 24, nameTextStyle: { color: t.muted }, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(xFormat)) } },
+    yAxis: { type: "value", scale: true, name: v.y_label, nameTextStyle: { color: t.muted }, splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(yFormat)) } },
     series,
   };
 }
@@ -232,7 +232,7 @@ export function rankingOption(v: RankingView, format: FormatName | null, picks: 
         return `<div style="font-weight:600">#${r.rank} ${escapeHtml(r.label)}</div><div>Giá trị: <b>${escapeHtml(fmt(r.value, format))}</b></div>`;
       },
     },
-    xAxis: { type: "value", splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
+    xAxis: { type: "value", splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(format)) }, axisLine: { show: false } },
     yAxis: { type: "category", inverse: true, data: v.items.map((r) => `${r.rank}. ${r.label}`), axisLabel: { color: t.text, width: 140, overflow: "truncate" }, axisTick: { show: false }, axisLine: { show: false } },
     series: [{ type: "bar", barMaxWidth: 22, itemStyle: { color: barFill(0, PALETTE[0]!, true), borderRadius: [0, 6, 6, 0] }, label: { show: labels !== false, position: "right", color: t.text, fontSize: 11, formatter: (p: { dataIndex?: number }) => fmt(v.items[p.dataIndex ?? 0]!.value, format) }, data: v.items.map((r, i) => ({ value: r.value ?? 0, pick: picks[i] })) }],
   };
@@ -262,8 +262,8 @@ export function heatmapOption(result: QueryResult, format: FormatName | null, la
         return d ? `<div style="font-weight:600">${escapeHtml(p.rowLabels[d[1]!]!)} · ${escapeHtml(p.colLabels[d[0]!]!)}</div><div>Giá trị: <b>${escapeHtml(fmt(d[2]!, format))}</b></div>` : "";
       },
     },
-    xAxis: { type: "category", data: p.colLabels, splitArea: { show: false }, axisLabel: { color: "#94A3B8", fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
-    yAxis: { type: "category", inverse: true, data: p.rowLabels, axisLabel: { color: "#94A3B8", fontSize: 11, width: 120, overflow: "truncate" }, axisLine: { show: false }, axisTick: { show: false } },
+    xAxis: { type: "category", data: p.colLabels, splitArea: { show: false }, axisLabel: { color: axisText(), fontSize: 11, hideOverlap: true }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "category", inverse: true, data: p.rowLabels, axisLabel: { color: axisText(), fontSize: 11, width: 120, overflow: "truncate" }, axisLine: { show: false }, axisTick: { show: false } },
     visualMap: { show: true, type: "continuous", min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 1, orient: "horizontal", left: "center", bottom: 0, calculable: false, itemWidth: 12, itemHeight: 120, textStyle: { color: t.muted }, inRange: { color: [token("--muted"), PALETTE[0]!] }, formatter: (x: number) => formatValue(x, axisFmt(format)) },
     series: [{ type: "heatmap", data: cells, label: { show: labels, color: t.text, fontSize: 11, formatter: (x: { data?: { value?: number[] } }) => fmt(x.data?.value?.[2] ?? null, format) }, itemStyle: { borderColor: token("--card"), borderWidth: 1 } }],
   };
@@ -294,7 +294,7 @@ export function cohortOption(v: CohortView, format: FormatName | null): Record<s
       },
     },
     xAxis: { type: "category", position: "top", data: v.offsets.map((o) => `+${o}`), axisLabel: { color: t.muted }, axisLine: { show: false }, axisTick: { show: false } },
-    yAxis: { type: "category", inverse: true, data: v.rows.map((r) => `${r.label} (${formatValue(r.size, "number")})`), axisLabel: { color: "#94A3B8", fontSize: 11, width: 140, overflow: "truncate" }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "category", inverse: true, data: v.rows.map((r) => `${r.label} (${formatValue(r.size, "number")})`), axisLabel: { color: axisText(), fontSize: 11, width: 140, overflow: "truncate" }, axisLine: { show: false }, axisTick: { show: false } },
     visualMap: { show: true, type: "continuous", min: v.rates ? 0 : vals.length ? Math.min(...vals) : 0, max: v.rates ? 1 : vals.length ? Math.max(...vals) : 1, orient: "horizontal", left: "center", bottom: 0, calculable: false, itemWidth: 12, itemHeight: 120, textStyle: { color: t.muted }, inRange: { color: [token("--muted"), PALETTE[0]!] }, formatter: (x: number) => (v.rates ? formatPercent(x, { decimals: 0 }) : formatValue(x, "compact")) },
     series: [{ type: "heatmap", data, label: { show: true, color: t.text, fontSize: 11, formatter: (x: { data?: { value?: number[] } }) => text(x.data?.value?.[2] ?? 0) }, itemStyle: { borderColor: token("--card"), borderWidth: 1 } }],
   };
@@ -323,7 +323,7 @@ export function gaugeOption(args: { value: number; min: number; max: number; per
         pointer: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: "#94A3B8", distance: 18, fontSize: 10, formatter: (x: number) => (args.percent ? `${formatValue(x, "number")}%` : formatValue(x, "compact")) },
+        axisLabel: { color: axisText(), distance: 18, fontSize: 10, formatter: (x: number) => (args.percent ? `${formatValue(x, "number")}%` : formatValue(x, "compact")) },
         anchor: { show: false },
         detail: { valueAnimation: false, fontSize: long ? 20 : 24, fontWeight: 600, width: 120, align: "center", offsetCenter: [0, "8%"], color: t.text, formatter: (x: number) => centre(x) },
         data: [{ value: args.value }],
@@ -354,7 +354,7 @@ export function bulletOption(args: { chart: ChartDef; rows: { label: string; val
         return `<div style="font-weight:600">${escapeHtml(r.label)}</div><div>Thực tế: <b>${escapeHtml(fmt(r.value, args.format))}</b></div>${r.target !== null ? `<div>Mục tiêu: <b>${escapeHtml(fmt(r.target, args.format))}</b></div><div>Còn thiếu: <b>${escapeHtml(fmt(gap, args.format))}</b></div>` : ""}${bands.map((b) => `<div>${escapeHtml(b.label)}: ${escapeHtml(fmt(b.value, args.format))}</div>`).join("")}`;
       },
     },
-    xAxis: { type: "value", splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: "#94A3B8", fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(args.format)) }, axisLine: { show: false } },
+    xAxis: { type: "value", splitLine: { lineStyle: GRID_LINE }, axisLabel: { color: axisText(), fontSize: 11, formatter: (x: number) => formatValue(x, axisFmt(args.format)) }, axisLine: { show: false } },
     yAxis: { type: "category", inverse: true, data: args.rows.map((r) => r.label), axisLabel: { color: t.text, width: 120, overflow: "truncate" }, axisTick: { show: false }, axisLine: { show: false } },
     series: [
       ...bandSeries,

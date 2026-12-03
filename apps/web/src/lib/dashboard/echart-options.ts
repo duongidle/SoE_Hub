@@ -63,16 +63,17 @@ function hitArea(values: (number | null)[]): Record<string, unknown> {
 
 /** Tooltip of every chart: a white card with a thin border, 10px corners and a soft shadow (12H-20, after the dashboard mockup). */
 export const tooltipBox = () => ({
-  backgroundColor: "#ffffff",
-  borderColor: "#ECEEF5",
+  backgroundColor: token("--card"),
+  borderColor: token("--border-soft"),
   borderWidth: 1,
   padding: [8, 12],
   textStyle: { color: token("--foreground"), fontSize: 12, fontFamily: FONT_STACK },
-  extraCssText: "border-radius:10px;box-shadow:0 8px 24px -8px rgba(30,27,58,0.18);",
+  extraCssText: "border-radius:10px;box-shadow:var(--shadow-md);",
 });
 
-export const GRID_LINE = { color: "#ECEEF5", type: "dashed" as const };
-const AXIS_TEXT = "#94A3B8";
+/** Read at each use (a getter), so a theme change shows in the next draw. */
+export const GRID_LINE = { get color() { return token("--border-soft"); }, type: "dashed" as const };
+export const axisText = () => token("--axis-text");
 
 /** Entrance of every chart: 550ms cubicOut, nothing else moves. Off when the person asks for less motion. */
 export const ANIM = (() => {
@@ -153,14 +154,14 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
             symbolSize: 8,
             showSymbol: false,
             ...(chart.type === "area" || chart.type === "line" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }] } } } : {}),
-            ...(withEnd ? { markPoint: { silent: true, symbol: "circle", symbolSize: 7, label: { show: false }, itemStyle: { color, borderColor: "#ffffff", borderWidth: 2 }, data: [{ coord: [data.categories[lastIdx], values[lastIdx]] }] }, endLabel: { show: true, color, fontWeight: 600, fontSize: 11, formatter: () => formatValue(real(lastIdx) ?? null, format === "percent" ? "percent" : "compact") } } : {}),
+            ...(withEnd ? { markPoint: { silent: true, symbol: "circle", symbolSize: 7, label: { show: false }, itemStyle: { color, borderColor: token("--card"), borderWidth: 2 }, data: [{ coord: [data.categories[lastIdx], values[lastIdx]] }] }, endLabel: { show: true, color, fontWeight: 600, fontSize: 11, formatter: () => formatValue(real(lastIdx) ?? null, format === "percent" ? "percent" : "compact") } } : {}),
           }
         : { barMaxWidth: horizontal ? 22 : 28, ...hitArea(values) }),
       data: values.map((v, k) => (v === null ? null : { value: v, real: real(k), pick: picks?.[i]?.[k], ...(latestStrong && !pale[k] && k === lastK ? { itemStyle: { color: barFill(i, color, false, true), borderRadius: [6, 6, 0, 0] } } : {}), ...(pale[k] ? { itemStyle: { color: isLine ? color : barFill(i, color, horizontal), opacity: 0.35, ...(isLine ? {} : { borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] }) } } : {}) })),
       ...(i === 0 && firstPale >= 0 && !horizontal
         ? { markArea: { silent: true, itemStyle: { color: t.muted, opacity: 0.12 }, label: { show: true, position: "insideTop", color: t.muted, fontSize: 11 }, data: [[{ name: "Tạm tính, chưa chín", xAxis: data.categories[firstPale] }, { xAxis: data.categories[data.categories.length - 1] }]] } }
         : {}),
-      itemStyle: isLine ? { color: hollow ? "#ffffff" : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color: barFill(i, color, horizontal), borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
+      itemStyle: isLine ? { color: hollow ? token("--card") : color, borderColor: color, borderWidth: hollow ? 2.5 : 0 } : { color: barFill(i, color, horizontal), borderRadius: horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0] },
       lineStyle: { color, width: data.categories.length > 24 ? 1.75 : 2.5 },
       label: { show: !!labelled, position: horizontal ? "right" : stackName ? "inside" : "top", color: stackName ? t.text : t.muted, fontWeight: 600, fontSize: 11, formatter: (p: { data?: { real?: number | null } }) => formatValue(p.data?.real ?? null, format === "percent" ? "percent" : "compact") },
       emphasis: { focus: "series" },
@@ -195,14 +196,14 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
     position: right ? "right" : "left",
     ...(format === "percent" || percent ? {} : { splitNumber: 4 }),
     splitLine: { show: !right, lineStyle: GRID_LINE },
-    axisLabel: { color: AXIS_TEXT, fontSize: 11, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
+    axisLabel: { color: axisText(), fontSize: 11, formatter: (v: number) => (percent ? `${formatValue(v, "number")}%` : formatValue(v, axisFormat(format))) },
     axisLine: { show: false },
     ...(right ? { alignTicks: true } : {}),
   });
   const categoryAxis = {
     type: "category",
     data: data.categories,
-    axisLabel: { color: horizontal ? t.text : AXIS_TEXT, fontSize: 11, hideOverlap: true, margin: 10, ...(horizontal ? {} : { interval: "auto", formatter: (v: string, idx: number) => monthTick(String(v), idx) }) },
+    axisLabel: { color: horizontal ? t.text : axisText(), fontSize: 11, hideOverlap: true, margin: 10, ...(horizontal ? {} : { interval: "auto", formatter: (v: string, idx: number) => monthTick(String(v), idx) }) },
     axisLine: { show: false },
     axisTick: { show: false },
     ...(horizontal ? { inverse: true } : {}),
@@ -218,7 +219,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
       ...tooltipBox(),
       trigger: "axis",
       confine: true,
-      axisPointer: { type: horizontal ? "shadow" : "line", ...(horizontal ? { shadowStyle: { color: "rgba(91,92,230,0.05)" } } : { lineStyle: { color: "#DCE0EC", type: "dashed" } }) },
+      axisPointer: { type: horizontal ? "shadow" : "line", ...(horizontal ? { shadowStyle: { color: `${tokenHex("--primary")}0d` } } : { lineStyle: { color: token("--axis-line"), type: "dashed" } }) },
       formatter: (params: unknown) => {
         const list = (Array.isArray(params) ? params : [params]) as { axisValueLabel?: string; dataIndex?: number; marker?: string; seriesName?: string; data?: { real?: number | null } | null }[];
         const tentative = pale[list[0]?.dataIndex ?? -1] ? " (tạm tính, chưa chín)" : "";
@@ -259,7 +260,7 @@ export function pieOption({ chart, slices, format, picks }: PieArgs): Record<str
     labelLine: { show: !!o.labels },
   };
   // The total in the middle of a donut (the sum of the server's slice values; nothing else is computed).
-  const centre = (left: string) => (donut && legend && total > 0 ? { text: "Tổng", subtext: formatValue(total, format === "days" ? "days" : "compact"), left, top: "center", textAlign: "center", itemGap: 8, textStyle: { fontSize: 11, fontWeight: 500, color: AXIS_TEXT, fontFamily: FONT_STACK }, subtextStyle: { fontSize: 18, fontWeight: 600, color: t.text, fontFamily: FONT_STACK } } : { show: false });
+  const centre = (left: string) => (donut && legend && total > 0 ? { text: "Tổng", subtext: formatValue(total, format === "days" ? "days" : "compact"), left, top: "center", textAlign: "center", itemGap: 8, textStyle: { fontSize: 11, fontWeight: 500, color: axisText(), fontFamily: FONT_STACK }, subtextStyle: { fontSize: 18, fontWeight: 600, color: t.text, fontFamily: FONT_STACK } } : { show: false });
   const rightLegend = {
     show: legend,
     type: "scroll",
