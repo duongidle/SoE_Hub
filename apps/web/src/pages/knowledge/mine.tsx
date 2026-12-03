@@ -74,7 +74,7 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
           <StatCard label={isArticle ? "Tổng lượt xem" : "Tổng lượt xem & sử dụng"} tile="bg-ok-bg text-ok" icon={<Eye size={20} />}
             note={<span className="text-xs text-muted-foreground">{isArticle ? "lượt xem" : "lượt toàn đội ngũ"}</span>}><span className="num text-[26px] leading-none font-bold">{nf.format(total)}</span></StatCard>
           <StatCard label={isArticle ? "Bài được xem nhiều nhất" : "Skill được dùng nhiều nhất"} tile="bg-primary-soft text-primary" icon={<TrendingUp size={20} />}
-            note={top && <Badge tone="info">{nf.format(used(top))} lượt</Badge>}>
+            note={top && <Badge tone="info" title={isArticle ? undefined : `${nf.format(top.view_count)} xem + ${nf.format(top.download_count)} tải`}>{nf.format(used(top))} lượt</Badge>}>
             {top ? <span className={cn("max-w-full truncate text-[15px] font-semibold", !isArticle && "font-mono")} title={top.title}>{top.title}</span> : <span className="text-sm text-muted-foreground">Chưa có lượt nào</span>}
           </StatCard>
         </div>
@@ -105,7 +105,7 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
                   {chip && <ColorChip index={3} color="blue">{chip}</ColorChip>}
                 </div>
                 {p.summary && <p className="mt-1 line-clamp-1 text-[13px] text-foreground/80">{p.summary}</p>}
-                <div className="mt-1 text-xs text-muted-foreground">Cập nhật {fmtTime(p.updated_at)} · {nf.format(p.view_count)} lượt xem{ver ? ` · ${ver}` : ""}</div>
+                <div className="mt-1 text-xs text-muted-foreground">Cập nhật {fmtTime(p.updated_at)} · {nf.format(p.view_count)} lượt xem{isArticle ? "" : ` · ${nf.format(p.download_count)} lượt tải`}{ver ? ` · ${ver}` : ""}</div>
                 {p.working?.status === "returned" && p.working.return_reason && <p className="mt-1.5 rounded-md border border-bad-border bg-bad-bg px-2 py-1 text-bad" data-testid="return-reason">Lý do trả lại: {p.working.return_reason}</p>}
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
