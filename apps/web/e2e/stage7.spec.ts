@@ -145,13 +145,15 @@ test.describe("7B1", () => {
     await saved();
 
     // preview on a phone: the question shows only after the choice
+    await page.getByTestId("preview-toggle").click();
     await page.getByTestId("view-phone").click();
     const frame = page.getByTestId("preview-frame");
     expect((await frame.boundingBox())!.width).toBeLessThanOrEqual(375);
     await expect(frame.getByLabel("Ghi chú")).toHaveCount(0);
     await frame.getByLabel("Lựa chọn 1").check();
     await expect(frame.getByLabel("Ghi chú")).toBeVisible();
-    await page.getByTestId("view-edit").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("preview-frame")).toHaveCount(0);
 
     // publish: "Bạn thích gì" has no column yet (the 400 is the expected answer)
     mgr.allow(400, /\/publish$/);

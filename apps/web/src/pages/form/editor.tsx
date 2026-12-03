@@ -3,11 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReportSave } from "@/lib/save-status";
 import { useParams } from "@tanstack/react-router";
-import { Check, Eye, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, X } from "lucide-react";
+import { Check, Eye, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
-import { Button, ConfirmDialog, ErrorText, PageTitle } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, Modal, PageTitle } from "@/components/ui/form";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
@@ -57,7 +57,8 @@ const STEPS: { value: Step; label: string; icon: React.ComponentType<{ size?: nu
 function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: () => void }) {
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>("design");
-  const [view, setView] = useState<"edit" | "desktop" | "phone">("edit");
+  const [view, setView] = useState<"desktop" | "phone">("desktop");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [cfg, setCfg] = useState<FormConfig>(d.draft);
   const [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("idle");
@@ -154,16 +155,11 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
         {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       </div>
-      <Segmented role="tab" label="Các bước" value={step} onChange={(v) => { setStep(v); if (v === "design") setView("edit"); }} className="order-last w-full lg:order-none lg:w-auto lg:justify-self-center"
+      <Segmented role="tab" label="Các bước" value={step} onChange={setStep} className="order-last w-full lg:order-none lg:w-auto lg:justify-self-center"
         items={STEPS.map((s, n) => ({ value: s.value, label: `${n + 1}. ${s.label}`, icon: s.icon, iconClassName: "hidden min-[1400px]:inline-flex", count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
       <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-self-end">
         {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
-        <Segmented role="pressed" size="sm" label="Xem trước" value={step === "design" && view !== "edit" ? view : null}
-          onChange={(v) => { setStep("design"); setView(view === v ? "edit" : v); }}
-          items={[
-            { value: "desktop", label: "Xem trước", icon: Monitor, labelClassName: "lg:max-xl:sr-only", title: "Xem trước giao diện máy tính", testid: "preview-toggle" },
-            { value: "phone", icon: Smartphone, ariaLabel: "Xem trước trên điện thoại", title: "Xem trước giao diện điện thoại", testid: "view-phone" },
-          ]} />
+        <Button variant="secondary" onClick={() => { setStep("design"); setPreviewOpen(true); }} title="Xem trước form" data-testid="preview-toggle"><Eye size={14} aria-hidden /><span className="lg:max-xl:sr-only">Xem trước</span></Button>
         <Button onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} data-testid="publish"><Check size={14} aria-hidden />Xuất bản</Button>
       </div>
     </div>
@@ -187,7 +183,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
               </ol>
     </nav>
   );
-  const previewing = step === "design" && view !== "edit";
   const scroller = "min-h-0 lg:overflow-y-auto";
 
   return (
@@ -199,7 +194,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
           <p className="font-medium text-bad">Chưa xuất bản được:</p>
           <ul className="mt-1 flex flex-col gap-1">
             {issues.filter((i) => i.code !== "unlinked_question_item").map((i, n) => (
-              <li key={n}>{i.block_id ? <button type="button" className="text-left underline" onClick={() => { setStep("design"); setView("edit"); jump(i.block_id!); }}>{i.message}</button> : i.message}</li>
+              <li key={n}>{i.block_id ? <button type="button" className="text-left underline" onClick={() => { setStep("design"); jump(i.block_id!); }}>{i.message}</button> : i.message}</li>
             ))}
           </ul>
           {unlinked > 0 && <Button className="mt-2" onClick={() => makeColumns.mutate()} loading={makeColumns.isPending} data-testid="create-columns">Tạo cột mới cho {unlinked} câu</Button>}
@@ -209,16 +204,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       {step === "design" && (
         <div className="flex min-h-0 flex-col lg:flex-1 lg:flex-row">
           <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-6 lg:px-8")} aria-label="Form" data-testid="canvas">
-            {previewing ? (
-              <div className="pb-8">
-                <div className="mb-3 flex justify-center">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft py-1 pl-3 pr-1.5 text-xs font-medium text-primary"><Eye size={13} aria-hidden />Đang xem trước bản nháp · không gửi được
-                    <button type="button" onClick={() => setView("edit")} aria-label="Thoát xem trước" title="Thoát xem trước" data-testid="view-edit" className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-primary/10"><X size={12} aria-hidden /></button>
-                  </span>
-                </div>
-                <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} /></div>
-              </div>
-            ) : (
               <div className={cn("mx-auto w-full pb-24", WIDTHS[cfg.appearance?.width ?? "medium"])}>
                 <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
                   <div className="h-1" style={{ background: `linear-gradient(90deg, ${accent}, #34d399)` }} aria-hidden />
@@ -241,10 +226,8 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
                   </div>
                 </div>
               </div>
-            )}
           </section>
-          {!previewing && (
-            <aside className={cn(scroller, "w-full shrink-0 border-t border-border bg-card p-4 lg:w-[320px] xl:w-[360px] xl:p-5 lg:border-l lg:border-t-0")} aria-label="Thuộc tính" data-testid="props-panel">
+          <aside className={cn(scroller, "w-full shrink-0 border-t border-border bg-card p-4 lg:w-[320px] xl:w-[360px] xl:p-5 lg:border-l lg:border-t-0")} aria-label="Thuộc tính" data-testid="props-panel">
               <div role="tablist" aria-label="Bảng bên phải" className="-mx-1 mb-4 flex gap-1 border-b border-border-soft">
                 {([["props", "Thuộc tính"], ["toc", "Mục lục"], ["look", "Giao diện"]] as const).map(([v, l]) => (
                   <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} data-testid={`side-${v}`} className={cn("-mb-px min-h-11 cursor-pointer border-b-2 px-3 text-xs sm:min-h-8", side === v ? "border-primary font-medium text-primary" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>{l}</button>
@@ -253,8 +236,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
               {side === "look" ? <AppearancePanel cfg={cfg} change={change} /> : side === "toc" ? toc : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} num={numbers.get(chosen.id) ?? null} change={change} formId={id} tableId={d.table_id} flush={flush} reload={reload} /> : (
                 <p className="text-sm text-muted-foreground">Chọn một câu để sửa.</p>
               )}
-            </aside>
-          )}
+          </aside>
         </div>
       )}
       {step !== "design" && (
@@ -266,6 +248,18 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
           </div>
         </div>
       )}
+      <Modal title={`Xem trước: ${d.name}`} open={previewOpen} onClose={() => setPreviewOpen(false)} maxWidth="max-w-6xl">
+        <div className="mb-4 flex justify-center">
+          <Segmented size="sm" label="Chế độ xem trước" value={view} onChange={setView}
+            items={[
+              { value: "desktop", icon: Monitor, ariaLabel: "Xem trên máy tính", title: "Xem trên máy tính", testid: "view-desktop" },
+              { value: "phone", icon: Smartphone, ariaLabel: "Xem trên điện thoại", title: "Xem trên điện thoại", testid: "view-phone" },
+            ]} />
+        </div>
+        <div className="max-h-[70dvh] overflow-y-auto rounded-xl bg-workspace px-4 py-6">
+          <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} /></div>
+        </div>
+      </Modal>
       {discard && <ConfirmDialog title="Bỏ thay đổi" message="Bản nháp quay về bản đang chạy. Thay đổi chưa xuất bản sẽ mất." confirmLabel="Bỏ thay đổi" busy={dropDraft.isPending} onConfirm={() => dropDraft.mutate()} onClose={() => setDiscard(false)} />}
     </div>
   );

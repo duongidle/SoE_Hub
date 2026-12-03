@@ -668,10 +668,18 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 ## 12H-49 Trung tâm thông báo theo mockup (04/12/2026)
 
-- `BellButton` (`pages/notify/inbox.tsx`) viết lại theo mockup: hộp 440px, bo 20px, đầu hộp dính (tiêu đề, chip số chưa đọc, "Đọc tất cả", nút "+"), nút phân đoạn Tất cả / Nhắc hẹn / Thông báo chung (role tablist/tab), công tắc "Chưa đọc", danh sách phẳng kẻ mảnh; mỗi dòng: chấm theo nhóm chỉ hiện khi chưa đọc (nhắc hẹn primary, thông báo chung `ok-dot`, bản tin và loại có "due" `warn-dot`, còn lại primary nhạt), tiêu đề (nhắc hẹn thêm tiền tố "Nhắc hẹn · " nếu chưa có), giờ tương đối, nội dung với số in đậm (chỉ trình bày).
+- `BellButton` (`pages/notify/inbox.tsx`) viết lại theo mockup: hộp 440px, bo 20px, đầu hộp dính (tiêu đề, chip số chưa đọc, "Đọc tất cả", nút "+"), nút phân đoạn Tất cả / Nhắc hẹn / Thông báo chung (role tablist/tab), công tắc "Chưa đọc", danh sách phẳng kẻ mảnh; mỗi dòng: chấm theo nhóm chỉ hiện khi chưa đọc (nhắc hẹn primary, thông báo chung `ok-dot`, bản tin và loại có "due" `warn-dot`, còn lại primary nhạt), tiêu đề (nhắc hẹn thêm tiền tố "Nhắc hẹn · " nếu chưa có), giờ tương đối, nội dung với số in đậm (chỉ trình bày; số nằm trong cặp ngoặc kép "…" hoặc “…” là tên đối tượng nên không in đậm).
 - Phân đoạn lọc theo `category` và công tắc dùng `unread_only` **ở server** (tối đa 20 dòng mới nhất mỗi lần); truy vấn theo dõi toast vẫn riêng (tất cả, 20 dòng). Trang `/thong-bao` dùng cùng kiểu dòng và cùng công tắc (bỏ chip "Chỉ chưa đọc").
 - Nút "+" mở thẳng hộp "Tạo nhắc hẹn mới" (380px, `ReminderForm` có thêm `submitLabel`, `onCancel`, `contentLabel`; nút Huỷ / Lưu nhắc hẹn), chỉ hiện với người có `notification:manage`. Lưu xong hộp chuông mở lại ở phân đoạn Nhắc hẹn.
 - **Lệch so với trước:** chuông không còn danh sách nhắc hẹn sắp tới (`RemindersPanel`) và không còn tab/hộp tạo thông báo chung; nhắc hẹn chưa tới giờ xem ở `/nhac-hen`. Lối vào soạn thông báo chung (menu không có mục riêng) giữ bằng liên kết "Gửi thông báo chung" ở chân hộp, chỉ với `notification:announce`. "Xem tất cả" ở chân hộp.
 - Lệch mockup: chân hộp có hai liên kết (mockup không có); chuyển phân đoạn không giữ vị trí cuộn.
 - E2e `stage6` test "Chuông có ba tab…" sửa theo giao diện mới (tab Tất cả/Nhắc hẹn/Thông báo chung, nút "Tạo nhắc hẹn mới", hộp "Lưu nhắc hẹn", kiểm nhắc hẹn ở `/nhac-hen`, liên kết "Gửi thông báo chung" chỉ Leader).
-- Ảnh scratchpad `12h49/` (sáng và tối, đổi chế độ qua Cài đặt → Giao diện rồi đặt lại Sáng).
+- Ảnh scratchpad `12h49/` (sáng và tối, đổi chế độ qua Cài đặt → Giao diện rồi đặt lại Sáng). Bản chụp tối đầu tiên đặt `data-theme` bằng tay nên hộp trông trắng; chụp lại bằng chế độ Tối thật: hộp, đầu hộp, dải lọc, dòng, hộp Tạo nhắc hẹn đều theo token (không có màu cứng trong hộp).
+
+## 12H-50 Xem trước form là nút mở hộp
+
+- `editor.tsx`: state `view` chỉ còn "desktop" | "phone" (mặc định desktop) và thêm `previewOpen`. Nút `Button` secondary "Xem trước" (icon Eye, `data-testid="preview-toggle"`, chữ `lg:max-xl:sr-only` ở 1024–1399px) mở `Modal` chung (`maxWidth="max-w-6xl"`, tiêu đề "Xem trước: tên form", nút đóng và Esc của Modal).
+- Trong hộp: `Segmented` chỉ icon Monitor/Smartphone ở giữa (`view-desktop`/`view-phone`, aria-label "Xem trên máy tính"/"Xem trên điện thoại"), thân là `FormRenderer` trong khung cuộn `max-h-[70dvh]` nền `bg-workspace`; điện thoại là khung 375px giữa hộp (`preview-frame`). Câu trả lời thử (`preview`) giữ ở trang, không lưu.
+- Bỏ xem trước tại chỗ, chip "Thoát xem trước" (`view-edit`); khung soạn và bảng thuộc tính luôn hiện.
+- Lệch thiết kế: tên form nằm ở tiêu đề Modal chung (trái), không ở "đầu hộp" riêng; nút trượt nằm dưới tiêu đề, căn giữa, vì `Modal` chung chỉ có tiêu đề và nút đóng.
+- E2e `stage7`: mở hộp bằng `preview-toggle`, đóng bằng Esc (đổi selector theo thiết kế, điều kiện kiểm giữ nguyên). Chạy `stage7` + `stage12e1` desktop: 10 passed. Ảnh `scratchpad/12h50/` (1-bar, 2-desktop, 3-phone, 4-dark); chế độ Tối chụp qua Cài đặt → Giao diện rồi đặt lại Sáng/Classic.
