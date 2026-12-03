@@ -10,6 +10,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, fmtTime } from "@/lib/api";
+import { formatValue } from "@/lib/dashboard/format";
 import { initialsOf } from "@/lib/people";
 import type { Rubric } from "./model";
 
@@ -25,6 +26,8 @@ const ResultChip = ({ result }: { result: string | null }) => <Badge tone={resul
 const wideQuery = "(min-width: 1024px)";
 const useWide = () => useSyncExternalStore((cb) => { const m = window.matchMedia(wideQuery); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); }, () => window.matchMedia(wideQuery).matches, () => true);
 const initials = (n: string | null) => initialsOf(n ?? "") || "?";
+/** Numbers of this page as the rest of the app shows them: vi-VN, comma decimal, at most 2 decimals. */
+const num = (v: number) => formatValue(v, null);
 const param = (k: string) => new URLSearchParams(window.location.search).get(k);
 
 function GradeForm({ detail, next, skip, onDone }: { detail: Detail; next: () => void; skip: () => void; onDone: () => void }) {
@@ -195,7 +198,7 @@ function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
       {[...d.attempts].reverse().map((a) => (
         <section key={a.attempt} className="overflow-hidden rounded-card border border-border bg-card shadow-card" data-testid="my-quiz-attempt">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <p className="font-medium">Lần {a.attempt}<span className="ml-3 text-lg font-semibold tabular-nums">{a.score}/{a.max}</span></p>
+            <p className="font-medium">Lần {a.attempt}<span className="ml-3 text-lg font-semibold tabular-nums">{num(a.score)}/{num(a.max)}</span></p>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">{fmtTime(a.submitted_at)}<ResultChip result={a.pending ? null : a.result} /></span>
           </div>
           {a.comment && <p className="border-t border-border-soft bg-muted/40 px-4 py-2 text-sm">{a.comment}</p>}
@@ -207,7 +210,7 @@ function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
                   <li key={i.question_id} className="flex flex-col gap-1.5 px-4 py-3 text-sm">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="min-w-0 font-medium [overflow-wrap:anywhere]"><span className="mr-2 text-xs font-semibold text-primary">Câu {n + 1}</span>{i.label ?? i.question_id}</p>
-                      <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">{i.correct === true ? <Check size={13} className="text-ok" aria-hidden /> : i.correct === false ? <X size={13} className="text-bad" aria-hidden /> : null}{i.points}/{i.max}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">{i.correct === true ? <Check size={13} className="text-ok" aria-hidden /> : i.correct === false ? <X size={13} className="text-bad" aria-hidden /> : null}{num(i.points)}/{num(i.max)}</span>
                     </div>
                     <p className={"rounded-control border px-3 py-1.5 [overflow-wrap:anywhere] " + (i.correct === true ? "border-ok/30 bg-ok-bg" : i.correct === false ? "border-bad/30 bg-bad-bg" : "border-border-soft bg-muted/40")}>{show(i.answer)}</p>
                     {right !== undefined && i.correct !== true && <p className="text-xs text-muted-foreground">Đáp án đúng: <span className="font-medium text-foreground" data-testid="my-quiz-right">{show(right)}</span></p>}
@@ -255,7 +258,7 @@ function MineList({ items }: { items: MineForm[] }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="my-quiz-stats">
         <MineStat label="Tổng bài đã nộp" tone="bg-primary-soft text-primary" icon={FileText}>{items.length} <span className="text-xs font-medium text-muted-foreground">bài test</span></MineStat>
         <MineStat label="Số bài đã đạt" tone="bg-ok-bg text-ok" icon={CircleCheck}><span className="text-ok">{passed.length} / {judged.length}</span> <span className="text-xs font-medium text-muted-foreground">{judged.length ? `(${Math.round((passed.length / judged.length) * 100)}%)` : ""}</span></MineStat>
-        <MineStat label="Điểm TB các bài đạt" tone="bg-ai-bg text-ai" icon={Star}>{avg === null ? "—" : avg.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} <span className="text-xs font-medium text-muted-foreground">/ 100</span></MineStat>
+        <MineStat label="Điểm TB các bài đạt" tone="bg-ai-bg text-ai" icon={Star}>{avg === null ? "—" : num(avg)} <span className="text-xs font-medium text-muted-foreground">/ 100</span></MineStat>
         <MineStat label="Đang chờ chấm điểm" tone="bg-warn-bg text-warn" icon={Clock}><span className="text-warn">{count("wait")}</span> <span className="text-xs font-medium text-muted-foreground">bài</span></MineStat>
       </div>
       <Segmented<MineFilter> label="Lọc theo kết quả" role="radio" value={filter} onChange={setFilter} className="self-start" items={chips.map(([value, label, n]) => ({ value, label, count: n }))} />
@@ -286,7 +289,7 @@ function MineList({ items }: { items: MineForm[] }) {
                   <span className="flex flex-col gap-1 lg:col-span-2">
                     {f.last ? (
                       <>
-                        <span className="flex items-baseline gap-1 tabular-nums"><span className={"text-[15px] font-bold " + (kind === "wait" ? "text-warn" : kind === "fail" ? "text-bad" : "")}>{f.last.score}</span><span className="text-xs font-medium text-muted-foreground">/ {f.last.max}</span></span>
+                        <span className="flex items-baseline gap-1 tabular-nums"><span className={"text-[15px] font-bold " + (kind === "wait" ? "text-warn" : kind === "fail" ? "text-bad" : "")}>{num(f.last.score)}</span><span className="text-xs font-medium text-muted-foreground">/ {num(f.last.max)}</span></span>
                         <span className="h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-muted"><span className={"block h-full rounded-full " + (kind === "pass" ? "bg-ok" : kind === "fail" ? "bg-bad" : "bg-warn")} style={{ width: `${Math.min(pct(f.last), 100)}%` }} /></span>
                       </>
                     ) : <span className="text-xs text-muted-foreground">—</span>}
