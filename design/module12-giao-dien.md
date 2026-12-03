@@ -52,6 +52,18 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-48 Thùng rác Datahub theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_thung_rac.html`. Trang `/datahub/thung-rac` (`apps/web/src/pages/datahub/trash.tsx`). Chỉ đổi giao diện; dữ liệu và lệnh khôi phục giữ nguyên.
+
+- **Breadcrumb** "Datahub › Thùng rác datahub" có mũi tên về.
+- **Dải chính sách** nền hổ phách nhạt: "Chính sách lưu giữ tự động: Mục trong thùng rác được giữ **n ngày** rồi xoá hẳn. Cột và dòng đã xoá xem trong thùng rác của từng bảng." (n đọc từ cài đặt số ngày giữ thùng rác, không viết cứng), nút "← Về Datahub" bên phải. Đây là dải trong mockup Dương duyệt nên giữ, khác quy ước bỏ dòng giải thích.
+- **Tiêu đề** "Bảng đã xoá" + chip số; bên phải ô tìm tên bảng hoặc datahub và nút "Khôi phục tất cả" (đổi thành "Khôi phục (n)" khi có dòng được tick).
+- **Bảng**: ô tick (có tick tất cả), Bảng (icon + tên), Datahub (chip), Đã xoá (ngày giờ), Hạn lưu giữ (chip hổ phách "Xoá hẳn dd/mm/yyyy" = ngày xoá + n ngày), Thao tác (nút "Khôi phục"). Datahub bị xoá cả cái (nếu thùng rác hiện có) cũng là một dòng cùng bảng, icon datahub, cột Datahub ghi "Cả datahub".
+- **Khôi phục nhiều**: web gọi lần lượt lệnh khôi phục đã có cho từng mục; mục trùng tên thì hỏi tên mới như hiện tại; cuối cùng báo số đã khôi phục / lỗi.
+- **Trống**: icon, "Thùng rác datahub đang trống"; bỏ câu giải thích và nút "Khôi phục dữ liệu mẫu" của mockup (không có chức năng đó).
+- Thùng rác cột/dòng của từng bảng (cùng file) đổi theo cùng kiểu bảng nếu dùng chung thành phần.
+
 ### 12H-47 Giao diện cá nhân: màu nhấn, nền, ảnh nền, chế độ tối (Dương chốt 04/12/2026)
 
 Mỗi người tự chọn trong **Cài đặt → Cá nhân → Giao diện**; không có mặc định theo công ty. Đổi là thấy ngay, có "Về mặc định".

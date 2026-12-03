@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Thùng rác Datahub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF0FF;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.30), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.24), transparent 38%),
+        radial-gradient(circle at 50% 94%, rgba(221, 214, 254, 0.25), transparent 44%),
+        var(--bg-canvas);
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px -4px rgba(30, 27, 58, 0.05), 0 1px 3px rgba(30, 27, 58, 0.03);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex select-none">
+
+  <!-- FLOATING APP SHELL -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- 1. LEFT SIDEBAR (COLLAPSED RAIL OR COMPACT FLAT NAV) -->
+    <aside id="leftSidebar" class="w-[72px] lg:w-[216px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between shrink-0 transition-all">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-[48px] px-3.5 border-b border-[#ECEEF5] flex items-center justify-center lg:justify-start gap-2.5">
+          <div class="w-7.5 h-7.5 rounded-[9px] bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[12px] shrink-0 shadow-xs">SH</div>
+          <div class="hidden lg:block min-w-0">
+            <div class="font-bold text-[13.5px] text-[#1E1B3A] leading-tight truncate">SoE HUB</div>
+            <div class="text-[10.5px] text-[#646A82] leading-tight truncate">Solution of Excellence</div>
+          </div>
+        </div>
+
+        <!-- Flat Navigation -->
+        <nav class="p-2.5 space-y-1 text-[12.5px]">
+          <a href="#overview" onclick="event.preventDefault(); showToast('Chuyển tới Tổng quan')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span class="hidden lg:inline truncate">Tổng quan</span>
+          </a>
+
+          <!-- Active: Datahub -->
+          <a href="#datahub" onclick="event.preventDefault()" class="relative h-9 px-2.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center lg:justify-start gap-2.5 font-semibold transition-colors">
+            <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#4F46E5]"></span>
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            <span class="hidden lg:inline truncate">Datahub</span>
+          </a>
+
+          <a href="#deals" onclick="event.preventDefault(); showToast('Chuyển tới Quản lý Deal')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            <span class="hidden lg:inline truncate">Quản lý Deal</span>
+          </a>
+
+          <a href="#workhub" onclick="event.preventDefault(); showToast('Chuyển tới Workhub')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="hidden lg:inline truncate">Workhub</span>
+          </a>
+
+          <a href="#form" onclick="event.preventDefault(); showToast('Chuyển tới Dynamic Form')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span class="hidden lg:inline truncate">Dynamic Form</span>
+          </a>
+
+          <a href="#onboarding" onclick="event.preventDefault(); showToast('Chuyển tới Onboarding')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <span class="hidden lg:inline truncate">Onboarding</span>
+          </a>
+
+          <a href="#knowledge" onclick="event.preventDefault(); showToast('Chuyển tới Knowledge')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span class="hidden lg:inline truncate">Knowledge</span>
+          </a>
+
+          <a href="#aihub" onclick="event.preventDefault(); showToast('Chuyển tới AI Hub')" class="h-9 px-2.5 rounded-[9px] text-[#646A82] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"/></svg>
+            <span class="hidden lg:inline truncate">AI Hub</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Utility -->
+      <div class="p-2.5 border-t border-[#ECEEF5] text-[12.5px] text-[#646A82] space-y-1">
+        <button onclick="showToast('Mở Cài đặt hệ thống')" class="w-full h-8.5 px-2.5 rounded-[9px] hover:bg-slate-200/50 hover:text-[#1E1B3A] flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="hidden lg:inline">Cài đặt</span>
+        </button>
+        <button onclick="showToast('Đăng xuất tài khoản')" class="w-full h-8.5 px-2.5 rounded-[9px] hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center lg:justify-start gap-2.5 font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span class="hidden lg:inline">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. MAIN WORKSPACE COLUMN -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px SINGLE-LINE) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between gap-4 shrink-0">
+        <!-- Uniform 14px Breadcrumb -->
+        <div class="flex items-center gap-2 text-[14px] min-w-0">
+          <button onclick="showToast('Quay lại danh sách Datahub')" class="font-medium text-[#646A82] hover:text-[#4F46E5] transition-colors flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Datahub</span>
+          </button>
+          <span class="text-slate-300">›</span>
+          <span class="font-semibold text-[#1E1B3A] truncate">Thùng rác datahub</span>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="showToast('Trợ giúp quản lý lưu trữ Datahub')" title="Trợ giúp" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <button onclick="showToast('Bạn có 6 thông báo chưa đọc')" title="Thông báo" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 hover:text-[#1E1B3A] flex items-center justify-center relative transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="num absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-bold flex items-center justify-center">6</span>
+          </button>
+
+          <div class="h-4 w-[1px] bg-[#ECEEF5] mx-0.5"></div>
+
+          <div class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-[10px]">
+            <div class="w-6.5 h-6.5 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">KV</div>
+            <span class="text-[12.5px] font-medium text-[#1E1B3A] hidden sm:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN SCROLLABLE WORKSPACE (ALIGNED 24px AXIS) -->
+      <main class="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+
+        <!-- 1. RETENTION POLICY CALLOUT BANNER -->
+        <div class="bg-amber-50/75 border border-amber-200/80 rounded-[14px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start sm:items-center gap-3">
+            <div class="w-8 h-8 rounded-[10px] bg-amber-100/90 text-amber-700 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <div class="text-[12.5px] leading-relaxed text-amber-950">
+              <span class="font-semibold">Chính sách lưu giữ tự động:</span>
+              Mục trong thùng rác được giữ <span class="num font-bold text-amber-800">7 ngày</span> rồi xoá hẳn. Cột và dòng đã xoá xem trong thùng rác của từng bảng.
+            </div>
+          </div>
+
+          <button onclick="showToast('Quay lại danh sách Datahub')" class="h-8 px-3 rounded-[9px] bg-white border border-amber-200 hover:bg-amber-100/50 text-amber-900 text-[12px] font-semibold transition-colors shrink-0 self-start sm:self-auto">
+            ← Về Datahub
+          </button>
+        </div>
+
+        <!-- 2. SINGLE-LINE CONTROL BAR -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-[16px] font-bold text-[#1E1B3A] tracking-tight">Bảng đã xoá</h1>
+            <span id="trashCountPill" class="num px-2 py-0.5 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] text-[11.5px] font-bold">3</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Single Unified Search -->
+            <div class="relative w-full sm:w-[240px]">
+              <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="searchInput" type="text" oninput="renderTrashTable()" placeholder="Tìm tên bảng hoặc Datahub..." class="w-full h-8.5 pl-8.5 pr-3 rounded-[10px] bg-white border border-[#E2E8F0] text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:border-[#4F46E5] focus:outline-none transition-colors" />
+            </div>
+
+            <!-- Bulk Restore Selected -->
+            <button id="bulkRestoreBtn" onclick="restoreSelected()" class="hidden h-8.5 px-3 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12px] font-semibold items-center gap-1.5 shadow-xs transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Khôi phục (<span id="selectedCountLabel" class="num">0</span>)</span>
+            </button>
+
+            <!-- Restore All -->
+            <button id="restoreAllBtn" onclick="restoreAll()" class="h-8.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] hover:border-indigo-300 hover:bg-[#EEF0FF]/40 text-[#1E1B3A] text-[12px] font-semibold flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Khôi phục tất cả</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. SILK TABLE BENTO CARD -->
+        <div class="bento-card overflow-hidden">
+          <div id="tableWrapper" class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#FAF9FE] border-b border-[#ECEEF5] text-[11.5px] font-semibold text-[#646A82] uppercase tracking-wider">
+                  <th class="py-3 pl-5 pr-2 w-10">
+                    <input id="selectAllCheckbox" type="checkbox" onchange="toggleSelectAll(this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5] cursor-pointer" />
+                  </th>
+                  <th class="py-3 px-3">Bảng</th>
+                  <th class="py-3 px-3">Datahub</th>
+                  <th class="py-3 px-3">Đã xoá</th>
+                  <th class="py-3 px-3">Hạn lưu giữ</th>
+                  <th class="py-3 pl-3 pr-5 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="trashTableBody" class="divide-y divide-[#F1F3F9] text-[13px]">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State (Shown when all items restored) -->
+          <div id="emptyTrashState" class="hidden py-16 px-6 text-center">
+            <div class="w-12 h-12 rounded-[14px] bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <h3 class="text-[14.5px] font-bold text-[#1E1B3A]">Thùng rác datahub đang trống</h3>
+            <p class="text-[12.5px] text-[#646A82] max-w-md mx-auto mt-1">
+              Tất cả các bảng đã được khôi phục về Datahub gốc. Không còn mục nào đang chờ xoá tự động.
+            </p>
+            <button onclick="resetDemoData()" class="mt-4 h-8.5 px-3.5 rounded-[10px] bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#1E1B3A] text-[12px] font-semibold transition-colors">
+              Khôi phục dữ liệu mẫu
+            </button>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- TOAST MESSAGE -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[11px] shadow-xl text-[12px] font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Thao tác thành công</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DỮ LIỆU THỰC TẾ TỪ ẢNH CHỤP THÙNG RÁC DATAHUB
+    // =========================================================================
+    const INITIAL_TRASH = [
+      {
+        id: 'tbl-3',
+        name: 'Bài kiểm tra 3',
+        datahub: 'Onboarding',
+        deletedAt: '29/11/2026 16:51',
+        expiresAt: '06/12/2026',
+        daysLeft: 2,
+        selected: false
+      },
+      {
+        id: 'tbl-2',
+        name: 'Bài kiểm tra 2',
+        datahub: 'Onboarding',
+        deletedAt: '29/11/2026 16:51',
+        expiresAt: '06/12/2026',
+        daysLeft: 2,
+        selected: false
+      },
+      {
+        id: 'tbl-1',
+        name: 'Bài kiểm tra 1',
+        datahub: 'Onboarding',
+        deletedAt: '29/11/2026 16:51',
+        expiresAt: '06/12/2026',
+        daysLeft: 2,
+        selected: false
+      }
+    ];
+
+    let trashItems = JSON.parse(JSON.stringify(INITIAL_TRASH));
+
+    function renderTrashTable() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = trashItems.filter(item =>
+        item.name.toLowerCase().includes(q) ||
+        item.datahub.toLowerCase().includes(q)
+      );
+
+      document.getElementById('trashCountPill').textContent = trashItems.length;
+
+      const selectedCount = trashItems.filter(i => i.selected).length;
+      const bulkBtn = document.getElementById('bulkRestoreBtn');
+      const restoreAllBtn = document.getElementById('restoreAllBtn');
+      document.getElementById('selectedCountLabel').textContent = selectedCount;
+
+      if (selectedCount > 0) {
+        bulkBtn.classList.remove('hidden');
+        bulkBtn.classList.add('inline-flex');
+      } else {
+        bulkBtn.classList.add('hidden');
+        bulkBtn.classList.remove('inline-flex');
+      }
+
+      restoreAllBtn.classList.toggle('hidden', trashItems.length === 0);
+
+      const tableWrapper = document.getElementById('tableWrapper');
+      const emptyState = document.getElementById('emptyTrashState');
+      const tbody = document.getElementById('trashTableBody');
+
+      if (trashItems.length === 0) {
+        tableWrapper.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      tableWrapper.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+
+      const allChecked = filtered.length > 0 && filtered.every(i => i.selected);
+      document.getElementById('selectAllCheckbox').checked = allChecked;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-[12.5px] text-[#94A3B8]">
+              Không tìm thấy bảng nào khớp với từ khoá "<strong class="text-[#1E1B3A]">${q}</strong>"
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="group relative hover:bg-[#FAF9FF] transition-colors ${item.selected ? 'bg-[#EEF0FF]/45' : ''}">
+          <td class="py-3.5 pl-5 pr-2 relative">
+            <span class="opacity-0 group-hover:opacity-100 transition-opacity absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#4F46E5]"></span>
+            <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleRowSelect('${item.id}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5] cursor-pointer" />
+          </td>
+
+          <!-- Bảng -->
+          <td class="py-3.5 px-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-[9px] bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              </div>
+              <span class="font-semibold text-[#1E1B3A]">${item.name}</span>
+            </div>
+          </td>
+
+          <!-- Datahub -->
+          <td class="py-3.5 px-3">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#F5F3FF] border border-[#DDD6FE] text-[#6D28D9] text-[12px] font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6]"></span>
+              <span>${item.datahub}</span>
+            </span>
+          </td>
+
+          <!-- Đã xoá -->
+          <td class="py-3.5 px-3">
+            <span class="num text-[12.5px] text-[#646A82]">${item.deletedAt}</span>
+          </td>
+
+          <!-- Hạn -->
+          <td class="py-3.5 px-3">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-amber-50 border border-amber-200/80 text-amber-800 text-[12px] font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              <span>Xoá hẳn <span class="num font-semibold">${item.expiresAt}</span></span>
+            </div>
+          </td>
+
+          <!-- Thao tác -->
+          <td class="py-3.5 pl-3 pr-5 text-right">
+            <button onclick="restoreSingle('${item.id}')" class="h-8 px-3 rounded-[9px] bg-white border border-[#E2E8F0] hover:border-[#4F46E5] hover:bg-[#EEF0FF] hover:text-[#4F46E5] text-[#1E1B3A] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-all shadow-2xs">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Khôi phục</span>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleRowSelect(id, checked) {
+      const target = trashItems.find(i => i.id === id);
+      if (target) {
+        target.selected = checked;
+        renderTrashTable();
+      }
+    }
+
+    function toggleSelectAll(checked) {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      trashItems.forEach(item => {
+        if (item.name.toLowerCase().includes(q) || item.datahub.toLowerCase().includes(q)) {
+          item.selected = checked;
+        }
+      });
+      renderTrashTable();
+    }
+
+    function restoreSingle(id) {
+      const item = trashItems.find(i => i.id === id);
+      if (!item) return;
+      trashItems = trashItems.filter(i => i.id !== id);
+      renderTrashTable();
+      showToast(`Đã khôi phục "${item.name}" về Datahub ${item.datahub}`);
+    }
+
+    function restoreSelected() {
+      const count = trashItems.filter(i => i.selected).length;
+      if (count === 0) return;
+      trashItems = trashItems.filter(i => !i.selected);
+      renderTrashTable();
+      showToast(`Đã khôi phục ${count} bảng về Datahub Onboarding`);
+    }
+
+    function restoreAll() {
+      const count = trashItems.length;
+      if (count === 0) return;
+      trashItems = [];
+      renderTrashTable();
+      showToast(`Đã khôi phục toàn bộ ${count} bảng`);
+    }
+
+    function resetDemoData() {
+      trashItems = JSON.parse(JSON.stringify(INITIAL_TRASH));
+      renderTrashTable();
+      showToast('Đã tải lại danh sách thùng rác');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    window.onload = function () {
+      renderTrashTable();
+    };
+  </script>
+</body>
+</html>
