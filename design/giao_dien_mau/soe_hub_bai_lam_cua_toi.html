@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Cài đặt › Bài làm của tôi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF0FF;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.30), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.24), transparent 38%),
+        radial-gradient(circle at 50% 94%, rgba(221, 214, 254, 0.25), transparent 44%),
+        var(--bg-canvas);
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Floating App Shell */
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    /* Bento Card */
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow:
+        0 4px 20px -4px rgba(30, 27, 58, 0.04),
+        0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    /* Submission Row Hover */
+    .submission-row {
+      position: relative;
+      transition: background-color 150ms ease;
+    }
+    .submission-row:hover {
+      background-color: #FAF9FE;
+    }
+    .submission-row::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background-color: #4F46E5;
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+    .submission-row:hover::before {
+      opacity: 1;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex select-none">
+
+  <!-- ===================================================================== -->
+  <!-- TẦNG 1: FLOATING APP SHELL                                            -->
+  <!-- ===================================================================== -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- =================================================================== -->
+    <!-- 1. LEFT SIDEBAR PHẲNG (220px <-> 64px)                              -->
+    <!-- =================================================================== -->
+    <aside id="leftSidebar" class="w-[220px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between shrink-0 transition-all duration-200">
+      <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header -->
+        <div class="h-[48px] px-3.5 border-b border-[#ECEEF5] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-[9px] bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[12px] tracking-tight shrink-0 shadow-2xs">
+              SH
+            </div>
+            <div class="sidebar-label truncate">
+              <div class="font-bold text-[13.5px] text-[#1E1B3A] leading-tight">SoE HUB</div>
+              <div class="text-[10.5px] text-[#646A82] leading-tight">Solution of Excellence</div>
+            </div>
+          </div>
+          <button onclick="toggleSidebar()" title="Thu gọn / Mở rộng thanh bên" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-[#EEF0FF] flex items-center justify-center transition-colors shrink-0">
+            <svg id="sidebarCollapseIcon" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Flat Single-Level Module Navigation -->
+        <nav id="sidebarNavList" class="flex-1 overflow-y-auto py-3 px-2.5 space-y-1">
+          <!-- Rendered by JS -->
+        </nav>
+      </div>
+
+      <!-- Bottom Fixed Actions (Cài đặt Active) -->
+      <div class="p-2.5 border-t border-[#ECEEF5] space-y-1 shrink-0">
+        <button onclick="showToast('Đang ở phân hệ Cài đặt')" class="relative w-full h-8.5 px-2.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] font-semibold flex items-center gap-2.5 text-[12.5px] transition-colors">
+          <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#4F46E5]"></span>
+          <svg class="w-4 h-4 shrink-0 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="sidebar-label truncate">Cài đặt</span>
+        </button>
+        <button onclick="showToast('Đã đăng xuất phiên làm việc')" class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-rose-600 hover:bg-rose-50/70 flex items-center gap-2.5 text-[12.5px] font-medium transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span class="sidebar-label truncate">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- 2. MAIN WORKSPACE COLUMN                                            -->
+    <!-- =================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px — ĐƠN TUYẾN) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between gap-3 shrink-0 z-20">
+        <!-- Uniform Breadcrumb -->
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[14px] font-medium text-[#646A82]">Cài đặt</span>
+          <span class="text-slate-300 text-[14px]">›</span>
+          <span id="topBreadcrumbTitle" class="text-[14px] font-semibold text-[#1E1B3A] truncate">Bài làm của tôi</span>
+        </div>
+
+        <!-- Right Controls: Help + Notification (5) + User Dương Trần -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="showToast('Quy định chấm điểm: Bài đạt từ 80/100 điểm trở lên, tối đa 2 lượt làm bài.')" title="Quy định & Hướng dẫn" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <!-- Bell Badge 5 -->
+          <div class="relative">
+            <button onclick="toggleNotifPopover()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center relative transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="num absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">5</span>
+            </button>
+
+            <div id="notifPopover" class="hidden absolute right-0 mt-2 w-[310px] bg-white border border-slate-200 shadow-xl rounded-[14px] p-3 z-50">
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                <span class="font-semibold text-[12.5px] text-[#1E1B3A]">Thông báo (<span class="num">5</span>)</span>
+                <button onclick="toggleNotifPopover()" class="text-[11px] text-[#4F46E5] font-medium">Đóng</button>
+              </div>
+              <div class="space-y-2 text-[12px]">
+                <div class="p-2.5 rounded-[10px] bg-[#FAF9FE] border border-indigo-100">
+                  <div class="font-semibold text-[#1E1B3A]">Đã ghi nhận bài nộp mới</div>
+                  <div class="text-[#646A82] text-[11.5px] mt-0.5">Bài "Kiểm tra kiến thức Request và Workflow quý 4" đang chờ Leader chấm câu tự luận.</div>
+                </div>
+                <div class="p-2.5 rounded-[10px] bg-emerald-50/60 border border-emerald-100">
+                  <div class="font-semibold text-[#1E1B3A]">Chúc mừng đạt chứng nhận</div>
+                  <div class="num text-[#646A82] text-[11.5px] mt-0.5">Bạn đạt 91.4/100 điểm bài Work+ Advanced (Wework & Service).</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Profile: Dương Trần -->
+          <div class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-[10px] hover:bg-slate-100 cursor-pointer transition-colors">
+            <div class="w-6.5 h-6.5 rounded-full bg-[#EEF0FF] border border-indigo-200/70 text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">
+              DT
+            </div>
+            <span class="text-[12.5px] font-medium text-[#1E1B3A] hidden sm:inline">Dương Trần</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- 3. SPLIT WORKSPACE: SECONDARY SETTINGS SIDEBAR + CONTENT BODY     -->
+      <!-- ================================================================= -->
+      <div class="flex-1 flex min-h-0 overflow-hidden">
+
+        <!-- Secondary Settings Menu (224px) -->
+        <aside class="w-[224px] bg-white/75 border-r border-[#ECEEF5] p-4 space-y-5 shrink-0 hidden md:block overflow-y-auto">
+          <!-- Group: CÁ NHÂN -->
+          <div class="space-y-1">
+            <div class="px-2.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#94A3B8]">Cá nhân</div>
+            <button onclick="switchSettingTab('profile', 'Tài khoản của tôi')" id="subNav-profile"
+              class="sub-nav-btn w-full h-9 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100/80 flex items-center gap-2.5 text-[13px] font-medium transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span class="truncate">Tài khoản của tôi</span>
+            </button>
+
+            <button onclick="switchSettingTab('notifications', 'Cài đặt thông báo')" id="subNav-notifications"
+              class="sub-nav-btn w-full h-9 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100/80 flex items-center gap-2.5 text-[13px] font-medium transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="truncate">Cài đặt thông báo</span>
+            </button>
+
+            <button onclick="switchSettingTab('feedback', 'Góp ý của tôi')" id="subNav-feedback"
+              class="sub-nav-btn w-full h-9 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100/80 flex items-center gap-2.5 text-[13px] font-medium transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span class="truncate">Góp ý của tôi</span>
+            </button>
+
+            <button onclick="switchSettingTab('submissions', 'Bài làm của tôi')" id="subNav-submissions"
+              class="sub-nav-btn w-full h-9 px-2.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-between text-[13px] font-semibold transition-colors">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <svg class="w-4 h-4 shrink-0 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <span class="truncate">Bài làm của tôi</span>
+              </span>
+              <span class="num px-1.5 py-0.5 rounded-full bg-white text-[#4F46E5] text-[10.5px] font-bold shadow-2xs">4</span>
+            </button>
+          </div>
+
+          <!-- Group: QUẢN TRỊ -->
+          <div class="pt-3 border-t border-[#ECEEF5] space-y-1">
+            <div class="px-2.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#94A3B8]">Quản trị</div>
+            <button onclick="switchSettingTab('orgchart', 'Org chart')" id="subNav-orgchart"
+              class="sub-nav-btn w-full h-9 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100/80 flex items-center gap-2.5 text-[13px] font-medium transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4"/><path d="M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/></svg>
+              <span class="truncate">Org chart</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Main Content Area (Căn đồng trục 24px: px-6 py-6) -->
+        <main class="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+
+          <!-- HEADER & MINI KPI SUMMARY (4 BENTO CARDS ĐỒNG TRỤC) -->
+          <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 class="text-[18px] font-bold text-[#1E1B3A] tracking-tight">Bài làm & Kết quả đánh giá</h1>
+                <p class="text-[12.5px] text-[#646A82] mt-0.5">Theo dõi lịch sử làm bài kiểm tra nội bộ, điểm số từng lượt và xem lại đáp án chi tiết.</p>
+              </div>
+              <div class="flex items-center gap-2 text-[12px] text-[#646A82] bg-white px-3 py-1.5 rounded-[10px] border border-[#E2E8F0]">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Mức đạt chuẩn: <strong class="num text-[#1E1B3A]">≥ 80/100 điểm</strong></span>
+              </div>
+            </div>
+
+            <!-- 4 KPI Bento Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div class="bento-card rounded-[14px] p-4 flex items-center justify-between">
+                <div>
+                  <div class="text-[12px] font-medium text-[#646A82]">Tổng bài đã nộp</div>
+                  <div class="num text-[22px] font-bold text-[#1E1B3A] mt-1">4 <span class="text-[12px] font-medium text-[#646A82]">bài test</span></div>
+                </div>
+                <div class="w-10 h-10 rounded-[11px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </div>
+              </div>
+
+              <div class="bento-card rounded-[14px] p-4 flex items-center justify-between">
+                <div>
+                  <div class="text-[12px] font-medium text-[#646A82]">Số bài đã đạt</div>
+                  <div class="num text-[22px] font-bold text-emerald-600 mt-1">3 / 4 <span class="text-[12px] font-medium text-[#646A82]">(75%)</span></div>
+                </div>
+                <div class="w-10 h-10 rounded-[11px] bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+              </div>
+
+              <div class="bento-card rounded-[14px] p-4 flex items-center justify-between">
+                <div>
+                  <div class="text-[12px] font-medium text-[#646A82]">Điểm TB các bài đạt</div>
+                  <div class="num text-[22px] font-bold text-[#1E1B3A] mt-1">91.35 <span class="text-[12px] font-medium text-[#646A82]">/ 100</span></div>
+                </div>
+                <div class="w-10 h-10 rounded-[11px] bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </div>
+              </div>
+
+              <div class="bento-card rounded-[14px] p-4 flex items-center justify-between">
+                <div>
+                  <div class="text-[12px] font-medium text-[#646A82]">Đang chờ chấm điểm</div>
+                  <div class="num text-[22px] font-bold text-amber-600 mt-1">1 <span class="text-[12px] font-medium text-[#646A82]">bài tự luận</span></div>
+                </div>
+                <div class="w-10 h-10 rounded-[11px] bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- SINGLE-LINE FILTER & SEARCH BAR -->
+          <section class="space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <!-- 1-Tap Status Tabs -->
+              <div class="flex items-center gap-1 bg-white p-1 rounded-[11px] border border-[#E2E8F0] shadow-2xs">
+                <button id="filterTab-all" onclick="setStatusFilter('all')" class="num px-3 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-all">
+                  Tất cả (4)
+                </button>
+                <button id="filterTab-passed" onclick="setStatusFilter('passed')" class="num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all">
+                  Đạt (3)
+                </button>
+                <button id="filterTab-pending" onclick="setStatusFilter('pending')" class="num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all">
+                  Chờ chấm (1)
+                </button>
+              </div>
+
+              <!-- Unified Smart Search -->
+              <div class="relative w-full sm:w-[290px]">
+                <svg class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="submissionSearchInput" type="text" oninput="renderSubmissionsList()" placeholder="Tìm tên bài kiểm tra, nhóm kiến thức..."
+                  class="w-full h-9.5 pl-9 pr-7 rounded-[11px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-500/10 focus:outline-none text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] shadow-2xs" />
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-200 text-[#646A82] hover:text-[#1E1B3A] text-[11px] flex items-center justify-center">×</button>
+              </div>
+            </div>
+
+            <!-- SUBMISSIONS BENTO CARD LIST -->
+            <div class="bento-card rounded-[16px] overflow-hidden">
+              <!-- Table Header -->
+              <div class="hidden lg:grid grid-cols-12 gap-4 px-5 py-3 bg-[#FAFBFD] border-b border-slate-100 text-[11.5px] font-bold uppercase tracking-wider text-[#646A82]">
+                <div class="col-span-5">Tên bài kiểm tra & Nhóm</div>
+                <div class="col-span-3">Lượt làm & Thời gian nộp</div>
+                <div class="col-span-2">Điểm số</div>
+                <div class="col-span-2 text-right">Trạng thái & Thao tác</div>
+              </div>
+
+              <!-- Dynamic Rows -->
+              <div id="submissionsListContainer" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+          </section>
+
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. SLIDE-OVER DRAWER: XEM CHI TIẾT BÀI LÀM & ĐÁP ÁN                   -->
+  <!-- ===================================================================== -->
+  <div id="reviewDrawerOverlay" onclick="closeReviewDrawer()" class="hidden fixed inset-0 z-40 bg-[#1E1B3A]/25 backdrop-blur-[2px]"></div>
+  <aside id="reviewDrawer" class="fixed top-3 right-3 bottom-3 w-full max-w-[520px] bg-white rounded-[18px] border border-slate-200 shadow-2xl z-50 translate-x-[110%] transition-transform duration-200 flex flex-col overflow-hidden">
+    <!-- Drawer Header -->
+    <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span id="drawerCategoryBadge" class="px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[11px] font-semibold">Wework & Service</span>
+          <span id="drawerStatusBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">Đạt</span>
+        </div>
+        <h3 id="drawerTitle" class="text-[16px] font-bold text-[#1E1B3A] mt-1.5 leading-snug">Work+ Advanced (Wework & Service)</h3>
+        <p id="drawerSubMeta" class="num text-[12px] text-[#646A82] mt-0.5">Lượt 1 / 2 · Nộp lúc 16/03/2024 09:22:00</p>
+      </div>
+      <button onclick="closeReviewDrawer()" class="w-8 h-8 rounded-[9px] hover:bg-slate-100 text-[#646A82] flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Drawer Score Banner -->
+    <div class="px-5 py-3.5 bg-[#FAF9FE] border-b border-[#ECEEF5] flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div id="drawerScoreCircle" class="num w-13 h-13 rounded-[14px] bg-emerald-600 text-white font-bold text-[16px] flex items-center justify-center shadow-2xs shrink-0">
+          91.4
+        </div>
+        <div>
+          <div class="text-[12px] font-semibold text-[#1E1B3A]">Tổng điểm ghi nhận: <span id="drawerScoreText" class="num font-bold text-[#4F46E5]">91.4 / 100</span></div>
+          <div id="drawerReviewerNote" class="text-[11.5px] text-[#646A82] mt-0.5">Người chấm: Hà Tùng · Thời gian làm bài: 11 phút 42 giây</div>
+        </div>
+      </div>
+      <button id="drawerRetakeBtn" onclick="retakeFromDrawer()" class="h-8 px-3 rounded-[9px] bg-white hover:bg-[#EEF0FF] border border-slate-200 hover:border-indigo-300 text-[#4F46E5] text-[12px] font-semibold shrink-0 transition-colors">
+        Làm lại lượt 2
+      </button>
+    </div>
+
+    <!-- Drawer Questions Breakdown -->
+    <div id="drawerQuestionsBody" class="flex-1 overflow-y-auto p-5 space-y-3.5">
+      <!-- Rendered by JS -->
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="px-5 py-3.5 border-t border-slate-100 bg-[#FAFBFD] flex items-center justify-between">
+      <span class="num text-[11.5px] text-[#646A82]">Còn lại <strong class="text-[#1E1B3A]">1 lượt</strong> làm bài cải thiện điểm</span>
+      <button onclick="closeReviewDrawer()" class="h-9 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold">
+        Đóng chi tiết
+      </button>
+    </div>
+  </aside>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[11px] shadow-xl text-[12px] font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Thao tác thành công</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DỮ LIỆU SIDEBAR & DANH SÁCH BÀI LÀM CỦA DƯƠNG TRẦN
+    // =========================================================================
+    const SIDEBAR_MODULES = [
+      { id: 'overview', label: 'Tổng quan', icon: 'grid' },
+      { id: 'datahub', label: 'Datahub', icon: 'db' },
+      { id: 'deal', label: 'Quản lý Deal', icon: 'briefcase' },
+      { id: 'workhub', label: 'Workhub', icon: 'folder' },
+      { id: 'form', label: 'Dynamic Form', icon: 'file' },
+      { id: 'onboarding', label: 'Onboarding', icon: 'users' },
+      { id: 'knowledge', label: 'Knowledge', icon: 'book' },
+      { id: 'aihub', label: 'AI Hub', icon: 'spark' }
+    ];
+
+    const SUBMISSIONS_DATA = [
+      {
+        id: 'sub-1',
+        title: 'Kiểm tra kiến thức Request và Workflow quý 4',
+        category: 'Request & Workflow',
+        categoryColor: 'blue',
+        attempt: '1 / 2 lần',
+        submittedAt: '28/11/2026 11:51:00',
+        duration: '14 phút 18 giây',
+        score: 44.44,
+        status: 'pending',
+        statusLabel: 'Chờ chấm',
+        reviewerNote: 'Điểm trắc nghiệm tạm tính 44.44/100 · Đang chờ Leader chấm 2 câu tự luận tình huống',
+        questions: [
+          {
+            q: 'Câu 1: Khi quy trình duyệt đề xuất mua sắm vượt quá hạn mức 50 triệu, bước tiếp theo tự động chuyển tới ai?',
+            userAns: 'Trưởng bộ phận Tài chính & Ban Giám đốc',
+            correctAns: 'Trưởng bộ phận Tài chính & Ban Giám đốc',
+            isCorrect: true,
+            points: '22.22 / 22.22 đ'
+          },
+          {
+            q: 'Câu 2: Điều kiện rẽ nhánh (Branching) trong Request hỗ trợ tối đa bao nhiêu tầng điều kiện kết hợp AND/OR?',
+            userAns: '3 tầng điều kiện lồng nhau',
+            correctAns: 'Không giới hạn tầng điều kiện lồng nhau',
+            isCorrect: false,
+            points: '0 / 22.22 đ'
+          },
+          {
+            q: 'Câu 3 (Tự luận): Trình bày cách thiết lập SLA nhắc hạn tự động khi phiếu Request quá 24h chưa được phê duyệt.',
+            userAns: 'Cấu hình Trigger theo trạng thái Chờ duyệt + bộ đếm 24h để gửi thông báo nhắc nhở cho người duyệt và CC cho Leader trực tiếp.',
+            correctAns: 'Đang chờ Leader đánh giá chấm điểm thủ công (tối đa 55.56 đ)',
+            isCorrect: null,
+            points: 'Chờ chấm'
+          }
+        ]
+      },
+      {
+        id: 'sub-2',
+        title: 'Test sản phẩm mới',
+        category: 'Sản phẩm mới',
+        categoryColor: 'indigo',
+        attempt: '1 / 2 lần',
+        submittedAt: '04/05/2024 09:05:00',
+        duration: '12 phút 05 giây',
+        score: 88.89,
+        status: 'passed',
+        statusLabel: 'Đạt',
+        reviewerNote: 'Người chấm: Hà Tùng · Hoàn thành vượt chuẩn 80 điểm',
+        questions: [
+          {
+            q: 'Câu 1: Tính năng cốt lõi giúp liên kết dữ liệu giữa Dynamic Form và Datahub là gì?',
+            userAns: 'Tự động ánh xạ trường câu hỏi vào cột bảng Datahub theo thời gian thực',
+            correctAns: 'Tự động ánh xạ trường câu hỏi vào cột bảng Datahub theo thời gian thực',
+            isCorrect: true,
+            points: '44.44 / 44.44 đ'
+          },
+          {
+            q: 'Câu 2: Quyền "Khoá phân chia theo dòng" trong Quản lý Deal cho phép giới hạn tối đa bao nhiêu cột khoá?',
+            userAns: 'Tối đa 5 cột khoá',
+            correctAns: 'Tối đa 5 cột khoá',
+            isCorrect: true,
+            points: '44.45 / 44.45 đ'
+          }
+        ]
+      },
+      {
+        id: 'sub-3',
+        title: 'Work+ Advanced (Wework & Service)',
+        category: 'Wework & Service',
+        categoryColor: 'purple',
+        attempt: '1 / 2 lần',
+        submittedAt: '16/03/2024 09:22:00',
+        duration: '11 phút 42 giây',
+        score: 91.4,
+        status: 'passed',
+        statusLabel: 'Đạt',
+        reviewerNote: 'Người chấm: Hà Tùng · Đạt chứng nhận chuyên viên Work+ Advanced',
+        questions: [
+          {
+            q: 'Câu 1: Mục đích chính của việc phân tách quyền chỉnh sửa giữa Cột chung Template và Cột riêng cá nhân là gì?',
+            userAns: 'Đảm bảo công thức chuẩn toàn team không bị sai lệch nhưng vẫn cho phép từng nhân sự thêm cột theo dõi riêng',
+            correctAns: 'Đảm bảo công thức chuẩn toàn team không bị sai lệch nhưng vẫn cho phép từng nhân sự thêm cột theo dõi riêng',
+            isCorrect: true,
+            points: '45.7 / 45.7 đ'
+          },
+          {
+            q: 'Câu 2: Khi khách hàng chuyển trạng thái sang "Convert to POD", hệ thống ưu tiên lấy ngày đóng theo trường nào?',
+            userAns: 'Ngày đóng (sửa tay) nếu có, ngược lại lấy INT(Ngày đổi Status)',
+            correctAns: 'Ngày đóng (sửa tay) nếu có, ngược lại lấy INT(Ngày đổi Status)',
+            isCorrect: true,
+            points: '45.7 / 45.7 đ'
+          }
+        ]
+      },
+      {
+        id: 'sub-4',
+        title: 'Test sản phẩm cơ bản',
+        category: 'Nền tảng cơ bản',
+        categoryColor: 'emerald',
+        attempt: '1 / 2 lần',
+        submittedAt: '09/03/2024 09:31:00',
+        duration: '09 phút 50 giây',
+        score: 93.75,
+        status: 'passed',
+        statusLabel: 'Đạt',
+        reviewerNote: 'Người chấm: Hệ thống tự động · Kết quả xuất sắc',
+        questions: [
+          {
+            q: 'Câu 1: Phím tắt mở nhanh thanh tìm kiếm toàn cục trên SoE Hub là gì?',
+            userAns: 'Cmd + K (hoặc Ctrl + K)',
+            correctAns: 'Cmd + K (hoặc Ctrl + K)',
+            isCorrect: true,
+            points: '46.88 / 46.88 đ'
+          },
+          {
+            q: 'Câu 2: Nơi lưu trữ các Prompt và Skill AI chuẩn hóa của công ty nằm ở phân hệ nào?',
+            userAns: 'AI Hub',
+            correctAns: 'AI Hub',
+            isCorrect: true,
+            points: '46.87 / 46.87 đ'
+          }
+        ]
+      }
+    ];
+
+    let activeStatusFilter = 'all';
+    let sidebarCollapsed = false;
+    let currentReviewItem = null;
+
+    // =========================================================================
+    // SIDEBAR RENDERER
+    // =========================================================================
+    function getNavSvg(icon) {
+      switch (icon) {
+        case 'grid':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+        case 'db':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>';
+        case 'briefcase':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
+        case 'folder':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        case 'file':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+        case 'users':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+        case 'book':
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+        default:
+          return '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"/></svg>';
+      }
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNavList');
+      nav.innerHTML = SIDEBAR_MODULES.map(m => `
+        <button onclick="showToast('Chuyển sang phân hệ ${m.label}')"
+          class="w-full h-8.5 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-200/50 font-medium flex items-center gap-2.5 text-[12.5px] transition-colors">
+          <span>${getNavSvg(m.icon)}</span>
+          <span class="sidebar-label truncate ${sidebarCollapsed ? 'hidden' : ''}">${m.label}</span>
+        </button>
+      `).join('');
+    }
+
+    function toggleSidebar() {
+      sidebarCollapsed = !sidebarCollapsed;
+      const sidebar = document.getElementById('leftSidebar');
+      sidebar.classList.toggle('w-[220px]', !sidebarCollapsed);
+      sidebar.classList.toggle('w-[64px]', sidebarCollapsed);
+      document.getElementById('sidebarCollapseIcon').style.transform = sidebarCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+      document.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('hidden', sidebarCollapsed);
+      });
+    }
+
+    function switchSettingTab(tabId, label) {
+      document.getElementById('topBreadcrumbTitle').textContent = label;
+      document.querySelectorAll('.sub-nav-btn').forEach(btn => {
+        const isTarget = btn.id === `subNav-${tabId}`;
+        if (isTarget) {
+          btn.className = 'sub-nav-btn w-full h-9 px-2.5 rounded-[9px] bg-[#EEF0FF] text-[#4F46E5] flex items-center justify-between text-[13px] font-semibold transition-colors';
+        } else {
+          btn.className = 'sub-nav-btn w-full h-9 px-2.5 rounded-[9px] text-[#646A82] hover:text-[#1E1B3A] hover:bg-slate-100/80 flex items-center gap-2.5 text-[13px] font-medium transition-colors';
+        }
+      });
+      if (tabId !== 'submissions') {
+        showToast(`Đang xem mục: ${label}`);
+      }
+    }
+
+    // =========================================================================
+    // FILTERING & SUBMISSIONS LIST RENDERER
+    // =========================================================================
+    function setStatusFilter(status) {
+      activeStatusFilter = status;
+      const activeCls = 'num px-3 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#4F46E5] text-[12.5px] font-semibold transition-all';
+      const inactiveCls = 'num px-3 py-1.5 rounded-[8px] text-[#646A82] hover:text-[#1E1B3A] text-[12.5px] font-medium transition-all';
+
+      document.getElementById('filterTab-all').className = status === 'all' ? activeCls : inactiveCls;
+      document.getElementById('filterTab-passed').className = status === 'passed' ? activeCls : inactiveCls;
+      document.getElementById('filterTab-pending').className = status === 'pending' ? activeCls : inactiveCls;
+
+      renderSubmissionsList();
+    }
+
+    function clearSearch() {
+      document.getElementById('submissionSearchInput').value = '';
+      renderSubmissionsList();
+    }
+
+    function getCategoryPill(color, label) {
+      const map = {
+        blue: 'bg-blue-50 text-blue-700 border-blue-200/80',
+        indigo: 'bg-[#EEF0FF] text-[#4F46E5] border-indigo-200/80',
+        purple: 'bg-purple-50 text-purple-700 border-purple-200/80',
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+      };
+      return `<span class="px-2 py-0.5 rounded-full border text-[11px] font-medium ${map[color] || map.indigo}">${label}</span>`;
+    }
+
+    function renderSubmissionsList() {
+      const query = document.getElementById('submissionSearchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', query.length === 0);
+
+      const filtered = SUBMISSIONS_DATA.filter(item => {
+        const matchStatus = activeStatusFilter === 'all' || item.status === activeStatusFilter;
+        const matchQuery = !query || item.title.toLowerCase().includes(query) || item.category.toLowerCase().includes(query);
+        return matchStatus && matchQuery;
+      });
+
+      const container = document.getElementById('submissionsListContainer');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center space-y-2">
+            <div class="text-[14px] font-bold text-[#1E1B3A]">Không tìm thấy bài làm phù hợp</div>
+            <p class="text-[12.5px] text-[#646A82]">Thử xóa bộ lọc hoặc nhập từ khóa khác để tìm lại bài kiểm tra.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isPassed = item.status === 'passed';
+        const barColor = isPassed ? 'bg-emerald-500' : 'bg-amber-400';
+        const scoreTextColor = isPassed ? 'text-[#1E1B3A]' : 'text-amber-700';
+
+        const statusBadge = isPassed
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-semibold">
+               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+               Đạt
+             </span>`
+          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11.5px] font-semibold">
+               <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+               Chờ chấm
+             </span>`;
+
+        return `
+          <div onclick="openReviewDrawer('${item.id}')" class="submission-row px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-center cursor-pointer group">
+            <!-- Col 1-5: Title & Category -->
+            <div class="lg:col-span-5 min-w-0 space-y-1.5">
+              <div class="text-[14px] font-bold text-[#1E1B3A] group-hover:text-[#4F46E5] transition-colors truncate">
+                ${item.title}
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                ${getCategoryPill(item.categoryColor, item.category)}
+                <span class="num text-[11.5px] text-[#94A3B8]">Thời lượng: ${item.duration}</span>
+              </div>
+            </div>
+
+            <!-- Col 6-8: Attempt & Submitted Timestamp -->
+            <div class="lg:col-span-3 flex lg:flex-col items-center lg:items-start justify-between gap-1 text-[12.5px]">
+              <span class="num font-semibold text-[#1E1B3A] inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-[#646A82]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                ${item.attempt}
+              </span>
+              <span class="num text-[12px] text-[#646A82]">${item.submittedAt}</span>
+            </div>
+
+            <!-- Col 9-10: Score & Visual Progress -->
+            <div class="lg:col-span-2 space-y-1.5">
+              <div class="flex items-baseline gap-1">
+                <span class="num text-[15px] font-bold ${scoreTextColor}">${item.score}</span>
+                <span class="num text-[12px] font-medium text-[#94A3B8]">/ 100</span>
+              </div>
+              <div class="w-full max-w-[120px] h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full ${barColor} rounded-full" style="width: ${item.score}%;"></div>
+              </div>
+            </div>
+
+            <!-- Col 11-12: Status Badge & Action -->
+            <div class="lg:col-span-2 flex items-center justify-between lg:justify-end gap-2.5">
+              ${statusBadge}
+              <span class="w-7 h-7 rounded-[8px] text-[#94A3B8] group-hover:text-[#4F46E5] group-hover:bg-[#EEF0FF] flex items-center justify-center transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // SLIDE-OVER REVIEW DRAWER
+    // =========================================================================
+    function openReviewDrawer(id) {
+      const item = SUBMISSIONS_DATA.find(s => s.id === id);
+      if (!item) return;
+      currentReviewItem = item;
+
+      const isPassed = item.status === 'passed';
+      document.getElementById('drawerCategoryBadge').textContent = item.category;
+
+      const statusBadge = document.getElementById('drawerStatusBadge');
+      statusBadge.textContent = item.statusLabel;
+      statusBadge.className = isPassed
+        ? 'px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold'
+        : 'px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold';
+
+      document.getElementById('drawerTitle').textContent = item.title;
+      document.getElementById('drawerSubMeta').textContent = `Lượt ${item.attempt} · Nộp lúc ${item.submittedAt}`;
+
+      const scoreCircle = document.getElementById('drawerScoreCircle');
+      scoreCircle.textContent = item.score;
+      scoreCircle.className = `num w-13 h-13 rounded-[14px] text-white font-bold text-[15px] flex items-center justify-center shadow-2xs shrink-0 ${isPassed ? 'bg-emerald-600' : 'bg-amber-500'}`;
+
+      document.getElementById('drawerScoreText').textContent = `${item.score} / 100 điểm`;
+      document.getElementById('drawerReviewerNote').textContent = item.reviewerNote;
+
+      document.getElementById('drawerQuestionsBody').innerHTML = item.questions.map(q => {
+        let badgeHtml = '';
+        let boxBorder = 'border-slate-200';
+        if (q.isCorrect === true) {
+          badgeHtml = `<span class="num px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">✓ Đúng (${q.points})</span>`;
+          boxBorder = 'border-emerald-200/80';
+        } else if (q.isCorrect === false) {
+          badgeHtml = `<span class="num px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-semibold">✕ Chưa đúng (${q.points})</span>`;
+          boxBorder = 'border-rose-200/80';
+        } else {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">⏳ ${q.points}</span>`;
+          boxBorder = 'border-amber-200/80';
+        }
+
+        return `
+          <div class="p-4 rounded-[14px] bg-white border ${boxBorder} space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-[13px] font-bold text-[#1E1B3A] leading-snug">${q.q}</div>
+            </div>
+            <div class="flex items-center justify-between">
+              ${badgeHtml}
+            </div>
+            <div class="p-2.5 rounded-[10px] bg-[#FAF9FE] border border-[#ECEEF5] text-[12px] space-y-1">
+              <div><span class="text-[#646A82]">Câu trả lời của bạn:</span> <strong class="text-[#1E1B3A] font-medium">${q.userAns}</strong></div>
+              ${q.isCorrect === false ? `<div><span class="text-emerald-700 font-medium">Đáp án chuẩn:</span> <span class="text-emerald-800">${q.correctAns}</span></div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('reviewDrawerOverlay').classList.remove('hidden');
+      document.getElementById('reviewDrawer').style.transform = 'translateX(0)';
+    }
+
+    function closeReviewDrawer() {
+      document.getElementById('reviewDrawerOverlay').classList.add('hidden');
+      document.getElementById('reviewDrawer').style.transform = 'translateX(110%)';
+    }
+
+    function retakeFromDrawer() {
+      if (!currentReviewItem) return;
+      closeReviewDrawer();
+      showToast(`Đang mở lượt làm lại (2/2) cho bài "${currentReviewItem.title}"...`);
+    }
+
+    function toggleNotifPopover() {
+      document.getElementById('notifPopover').classList.toggle('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    window.onload = function () {
+      renderSidebar();
+      renderSubmissionsList();
+    };
+  </script>
+</body>
+</html>

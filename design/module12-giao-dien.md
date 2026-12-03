@@ -52,6 +52,17 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-44 Bài làm của tôi theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_bai_lam_cua_toi.html`. Trang `/form/bai-lam` trong Cài đặt (`MyQuizPage`, `apps/web/src/pages/form/grading.tsx`). Chỉ đổi giao diện, **không đổi server**: mọi số lấy từ `GET /quiz/mine` (`form.quiz.forms`) và `form.quiz.mine` đã có.
+
+- **Giữ:** tiêu đề "Bài làm của tôi" (trùng menu và breadcrumb, không dùng "Bài làm & Kết quả đánh giá"); **bỏ** dòng mô tả dưới tiêu đề (Dương không dùng dòng giải thích).
+- **Bốn thẻ số** như mockup, tính ở web từ danh sách: Tổng bài đã nộp (số form đã làm); Số bài đạt "x / y (z%)" (lần gần nhất có kết quả Đạt, y là số bài đã có kết quả); Điểm TB các bài đạt (điểm lần gần nhất quy về thang 100: score/max×100, một chữ số thập phân); Đang chờ chấm (lần gần nhất `pending`).
+- **Chip lọc** Tất cả / Đạt / Không đạt / Chờ chấm kèm số, lọc ở web; chip có số 0 thì ẩn (trừ Tất cả).
+- **Bảng** như mockup: Tên bài kiểm tra; Lượt làm "Lượt n / max" + "Nộp lúc …"; Điểm (số lớn, "/max" nhỏ); Trạng thái (chip Đạt / Không đạt / Chờ chấm, form đã đóng ghi thêm) và thao tác. **Không làm** cột/nhãn Nhóm, "Người chấm", "Thời gian làm bài" (server không có, thiết kế không có).
+- **Bấm một dòng mở chi tiết ngay dưới dòng** như mockup: các lần làm và đáp án dùng lại nội dung của `MyAttempts` (như trang `?code=` hiện tại); nút "Làm lại lượt n+1" (link tới trang điền form) chỉ hiện khi form đang mở và còn lượt, kèm "Còn lại k lượt". Link `?code=` cũ vẫn mở được (từ thông báo, trang form đã đóng).
+- Màu, chữ, khoảng cách theo mockup và bảng "Thông số mockup"; 375px hiện được (bảng thành danh sách thẻ).
+
 ### 12H-43 Sidebar dạng cột icon (Dương 03/12/2026)
 
 Dương gửi ảnh mẫu: thanh menu hẹp, mỗi mục là icon ở trên, nhãn ở dưới, căn giữa. Thay cho sidebar 224px / thu gọn 64px.
