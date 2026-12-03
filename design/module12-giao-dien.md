@@ -95,6 +95,7 @@ Dương gửi ảnh mẫu: thanh menu hẹp, mỗi mục là icon ở trên, nh�
 - **Sửa lần 7 (Dương 04/12, so với ảnh mẫu):** mẫu rộng khoảng 75px, icon to và đậm hơn, nhãn 12–13px dễ đọc hơn. Đổi: rộng **76px**, icon **20px** trong vùng tròn **36px**, nhãn **12px/500**, icon–nhãn 0px, khoảng giữa các mục 12px. Màn thấp khoảng 700px được phép cuộn danh sách giữa.
 - **Sửa lần 8 (Dương 04/12, "trông thô"):** chữ 500 màu đậm #4B5068 cùng icon đậm làm cột nặng; "Quản lý Deal" chạy sát hai mép. Đổi: rộng **80px**, padding ngang 6px (nhãn không bao giờ chạm mép, rộng tối đa 68px); mục thường icon và nhãn màu **muted-foreground (#646A82)**, nhãn **12px/400**, icon nét **1.75**; rê chuột chữ và icon đậm lên màu chữ chính; mục đang mở giữ vùng tròn primary-soft, icon và nhãn primary, nhãn 600. Nhãn dài hơn 68px xuống 2 dòng ("Quản lý / Deal", "Dynamic / Form") ở mọi máy.
 - **Sửa lần 9 (Dương 04/12):** icon và chữ nhỏ lại một chút: icon **18px** trong vùng tròn **32px** (cả hai nút đáy), nhãn **11px**/400 (đang mở 600). Giữ rộng 80px, màu, nét 1.75, khoảng giữa các mục 12px và chỗ ngắt `lines`.
+- **Sửa lần 10 (Dương 04/12):** nét icon dày lên một chút: `strokeWidth` 1.75 → **2** (cả hai nút đáy). Chữ giữ 11px/400.
 - Chỉ đổi giao diện `apps/web/src/pages/shell.tsx` (`SideNav`, `aside`), không đổi quyền, danh sách mục, route.
 
 ### 12H-39 Trạng thái lưu lên thanh trên cùng (Dương 29/11/2026)
