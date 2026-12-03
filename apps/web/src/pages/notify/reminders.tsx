@@ -27,7 +27,7 @@ function toApiDue(text: string): string | null {
 }
 
 /** Quick form: what, when, repeat. With `object` the reminder is tied to a deal or a row. */
-export function ReminderForm({ object, onDone }: { object?: Reminder["object"]; onDone: () => void }) {
+export function ReminderForm({ object, onDone, submitLabel = "Đặt nhắc", onCancel, contentLabel = "Nội dung" }: { object?: Reminder["object"]; onDone: () => void; submitLabel?: string; onCancel?: () => void; contentLabel?: string }) {
   const qc = useQueryClient();
   const [content, setContent] = useState("");
   const [when, setWhen] = useState("");
@@ -45,7 +45,7 @@ export function ReminderForm({ object, onDone }: { object?: Reminder["object"]; 
   });
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (content.trim() && due) m.mutate(); }}>
-      <Field label="Nội dung" required><Input value={content} maxLength={500} onChange={(e) => setContent(e.target.value)} placeholder="Gọi lại khách" /></Field>
+      <Field label={contentLabel} required><Input value={content} maxLength={500} onChange={(e) => setContent(e.target.value)} placeholder="Gọi lại khách" /></Field>
       <Field label="Nhắc lúc" required hint="Giờ Việt Nam"><DateTimeInput value={when} onChange={setWhen} /></Field>
       <Field label="Lặp lại">
         <Select value={repeat} onChange={(e) => setRepeat(e.target.value as Reminder["repeat"])}>
@@ -53,7 +53,10 @@ export function ReminderForm({ object, onDone }: { object?: Reminder["object"]; 
         </Select>
       </Field>
       <ErrorText error={m.error} />
-      <div><Button type="submit" loading={m.isPending} disabled={!content.trim() || !due}>Đặt nhắc</Button></div>
+      <div className={onCancel ? "flex justify-end gap-2" : undefined}>
+        {onCancel && <Button type="button" variant="secondary" onClick={onCancel}>Huỷ</Button>}
+        <Button type="submit" loading={m.isPending} disabled={!content.trim() || !due}>{submitLabel}</Button>
+      </div>
     </form>
   );
 }

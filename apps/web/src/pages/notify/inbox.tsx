@@ -2,15 +2,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, Pin, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, ErrorText, Modal, PageTitle, Select, Tabs } from "@/components/ui/form";
+import { Button, ErrorText, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { EmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, apiList, fmtTime, qs, type Page } from "@/lib/api";
 import { can, type Me } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { AnnouncementsPanel, ComposeForm, type AnnTab } from "./announcements";
-import { ReminderForm, RemindersPanel } from "./reminders";
+import { ReminderForm } from "./reminders";
 
 export interface NotificationRow {
   id: string;
@@ -52,7 +51,24 @@ function useMarkRead() {
   });
 }
 
-/** One notification: a button that opens its link and marks it read. The page the link opens shows "Không còn quyền xem" or "Đã bị xoá" by itself. */
+/** Dot colour by group (tokens only): reminders primary, general announcements green, digest and due reminders amber, the rest soft primary. */
+function dotClass(n: NotificationRow): string {
+  if (n.category === "reminder") return "bg-primary";
+  if (n.category === "announcement") return "bg-ok-dot";
+  if (n.category === "digest" || /due|overdue/.test(n.type)) return "bg-warn-dot";
+  return "bg-primary/60";
+}
+
+/** Numbers in a body in bold (presentation only; the text is unchanged). */
+function BoldNumbers({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\d[\d.,]*)/).map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold tabular-nums text-foreground">{part}</strong> : part))}
+    </>
+  );
+}
+
+/** One notification: a flat row that opens its link and marks it read. The page the link opens shows "Không còn quyền xem" or "Đã bị xoá" by itself. */
 function Item({ n, onOpened }: { n: NotificationRow; onOpened?: () => void }) {
   const nav = useNavigate();
   const mark = useMarkRead();
@@ -61,18 +77,22 @@ function Item({ n, onOpened }: { n: NotificationRow; onOpened?: () => void }) {
     onOpened?.();
     if (n.link) void nav({ href: n.link });
   };
+  const unread = !n.read_at;
+  const title = n.category === "reminder" && !n.title.startsWith("Nhắc hẹn") ? `Nhắc hẹn · ${n.title}` : n.title;
   return (
-    <button type="button" data-testid="notification-item" onClick={open} className={cn("flex w-full flex-col gap-0.5 rounded-md border border-border p-3 text-left text-[13px] hover:bg-muted", n.read_at ? "bg-card" : "bg-primary-soft")}>
-      <span className="flex items-start justify-between gap-2">
-        <span className={cn("flex items-start gap-2 [overflow-wrap:anywhere]", n.read_at ? "font-medium" : "font-medium text-foreground")}>
-          {!n.read_at && <span aria-label="Chưa đọc" className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}
-          <span>{isPinned(n) && <Pin size={12} aria-label="Ghim" className="mr-1 inline" />}
-          {n.title}</span>
+    <button type="button" data-testid="notification-item" onClick={open} className={cn("flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors", unread ? "bg-primary/[0.04] hover:bg-primary/[0.08]" : "bg-card hover:bg-muted")}>
+      <span className="flex w-2 shrink-0 justify-center pt-1.5">{unread && <span aria-label="Chưa đọc" className={cn("size-2 rounded-full", dotClass(n))} />}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className={cn("text-[13px] leading-snug [overflow-wrap:anywhere]", unread ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
+            {isPinned(n) && <Pin size={12} aria-label="Ghim" className="mr-1 inline" />}
+            {title}
+          </span>
+          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground" title={fmtTime(n.created_at)}>{relTime(n.created_at)}</span>
         </span>
-        <span className="whitespace-nowrap text-xs text-muted-foreground" title={fmtTime(n.created_at)}>{relTime(n.created_at)}</span>
+        {n.body && <span className={cn("mt-1 block text-[12.5px] leading-relaxed [overflow-wrap:anywhere]", unread ? "text-foreground/80" : "text-muted-foreground")}><BoldNumbers text={n.body} /></span>}
+        {n.data?.code && <span className="mt-1 block font-mono text-lg tracking-widest">{n.data.code}</span>}
       </span>
-      {n.body && <span className="text-muted-foreground [overflow-wrap:anywhere]">{n.body}</span>}
-      {n.data?.code && <span className="font-mono text-lg tracking-widest">{n.data.code}</span>}
     </button>
   );
 }
@@ -92,51 +112,75 @@ export function relTime(iso: string): string {
   return `${dd}/${m} ${hm}`;
 }
 
-/** Chip bật/tắt "Chỉ chưa đọc" kèm số chưa đọc. */
-function UnreadChip({ on, count, onClick }: { on: boolean; count: number; onClick: () => void }) {
+/** The "Chưa đọc" switch. */
+function UnreadToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted")}>
-      Chỉ chưa đọc
-      {count > 0 && <span className={cn("rounded-full px-1.5 text-[11px] font-medium leading-4", on ? "bg-primary-foreground/25" : "bg-primary/10 text-primary")}>{count > 99 ? "99+" : count}</span>}
+    <button type="button" role="switch" aria-checked={on} onClick={onClick} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+      Chưa đọc
+      <span className={cn("flex h-4 w-7 items-center rounded-full p-0.5 transition-colors", on ? "bg-primary" : "bg-border")}>
+        <span className={cn("size-3 rounded-full bg-card shadow-sm transition-transform", on && "translate-x-3")} />
+      </span>
     </button>
   );
 }
 
-function Groups({ rows, onOpened }: { rows: NotificationRow[]; onOpened?: () => void }) {
+type BellTab = "all" | "reminder" | "announcement";
+const BELL_TABS: { value: BellTab; label: string }[] = [{ value: "all", label: "Tất cả" }, { value: "reminder", label: "Nhắc hẹn" }, { value: "announcement", label: "Thông báo chung" }];
+
+/** Segmented buttons: the active one is a raised white chip. */
+function Segments({ value, onChange }: { value: BellTab; onChange: (v: BellTab) => void }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div role="tablist" aria-label="Nhóm thông báo" className="flex items-center gap-1 rounded-[10px] border border-border bg-muted p-1">
+      {BELL_TABS.map((t) => (
+        <button key={t.value} type="button" role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)} className={cn("rounded-[7px] px-2.5 py-1 text-xs transition-colors", value === t.value ? "bg-card font-semibold text-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-foreground")}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Groups({ rows, onOpened, flat }: { rows: NotificationRow[]; onOpened?: () => void; flat?: boolean }) {
+  if (flat) {
+    const sorted = [...rows.filter(isPinned), ...rows.filter((n) => !isPinned(n))];
+    return <div className="divide-y divide-border/60">{sorted.map((n) => <Item key={n.id} n={n} onOpened={onOpened} />)}</div>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
       {groups(rows).map((g) => (
-        <section key={g.label} aria-label={g.label} className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-semibold uppercase text-muted-foreground">{g.label}</h3>
-          {g.rows.map((n) => <Item key={n.id} n={n} onOpened={onOpened} />)}
+        <section key={g.label} aria-label={g.label}>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase text-muted-foreground">{g.label}</h3>
+          <div className="divide-y divide-border/60 overflow-hidden rounded-card border border-border bg-card">{g.rows.map((n) => <Item key={n.id} n={n} onOpened={onOpened} />)}</div>
         </section>
       ))}
     </div>
   );
 }
 
-/** The bell: unread count (live through SSE), the last 20 notifications, and a toast for a new important one while the app is open. */
+/** The bell: unread count (live through SSE), the latest notifications in a popover (all / reminders / general announcements, unread switch, "+" for a new reminder), and a toast for a new important one while the app is open. */
 export function BellButton({ me }: { me: Me }) {
   const enabled = can(me, "notification:read");
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"notif" | "reminder" | "announce">("notif");
+  const [tab, setTab] = useState<BellTab>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [annTab, setAnnTab] = useState<AnnTab>("received");
-  const [plus, setPlus] = useState(false);
-  const [create, setCreate] = useState<"reminder" | "announce" | null>(null);
+  const [creating, setCreating] = useState(false);
   const canRemind = can(me, "notification:manage");
   const canAnnounce = can(me, "notification:announce");
   const mark = useMarkRead();
   const count = useQuery({ queryKey: ["unread"], queryFn: () => api<{ unread: number }>("GET", "/notifications/unread-count"), enabled, retry: false });
-  const list = useQuery({ queryKey: ["notifications", "bell"], queryFn: () => apiList<NotificationRow>(`/notifications${qs({ limit: 20 })}`), enabled, retry: false });
+  const category = tab === "all" ? "" : tab;
+  const fetchList = (cat: string, unread: boolean) => apiList<NotificationRow>(`/notifications${qs({ limit: 20, category: cat, unread_only: unread })}`);
+  // The watcher (all, 20 newest) always runs for the toast; the shown list is the same query until a filter is chosen.
+  const watch = useQuery({ queryKey: ["notifications", "bell", "", false], queryFn: () => fetchList("", false), enabled, retry: false });
+  const shown = useQuery({ queryKey: ["notifications", "bell", category, unreadOnly], queryFn: () => fetchList(category, unreadOnly), enabled: enabled && open, retry: false });
   const n = count.data?.unread ?? 0;
 
   // A new important notification pops a toast. The first load only records what is already there.
   const seen = useRef<Set<string> | null>(null);
   const nav = useNavigate();
   useEffect(() => {
-    if (!list.data) return;
-    const rows = list.data.data;
+    if (!watch.data) return;
+    const rows = watch.data.data;
     if (seen.current === null) {
       seen.current = new Set(rows.map((r) => r.id));
       return;
@@ -146,9 +190,9 @@ export function BellButton({ me }: { me: Me }) {
       seen.current.add(r.id);
       if (r.priority === "important" && !r.read_at) notify.ok(r.body ? `${r.title}: ${r.body}` : r.title, r.link ? { label: "Mở", onClick: () => void nav({ href: r.link! }) } : undefined);
     }
-  }, [list.data, nav]);
+  }, [watch.data, nav]);
 
-  const rows = (list.data?.data ?? []).filter((r) => !unreadOnly || !r.read_at);
+  const rows = shown.data?.data ?? [];
   const trigger = (
     <button type="button" aria-label={`Thông báo, ${n} chưa đọc`} className="relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-md hover:bg-muted">
       <Bell size={18} />
@@ -159,47 +203,37 @@ export function BellButton({ me }: { me: Me }) {
       )}
     </button>
   );
-  const tabs = [{ value: "notif" as const, label: "Thông báo" }, ...(canRemind ? [{ value: "reminder" as const, label: "Nhắc hẹn" }] : []), { value: "announce" as const, label: "Thông báo chung" }];
-  const pick = (what: "reminder" | "announce") => {
-    setPlus(false);
-    setOpen(false);
-    setCreate(what);
-  };
   return (
     <>
-      <Popover trigger={trigger} label="Thông báo" align="end" width="w-[28rem]" open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPlus(false); }}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1"><Tabs value={tab} onChange={setTab} items={tabs} /></div>
-          {(canRemind || canAnnounce) && (
-            <div className="relative shrink-0">
-              <Button variant="secondary" aria-label="Tạo mới" aria-expanded={plus} onClick={() => setPlus((v) => !v)} className="!px-2"><Plus size={18} aria-hidden /></Button>
-              {plus && (
-                <div role="menu" aria-label="Tạo mới" className="absolute right-0 top-full z-10 mt-1 flex w-52 flex-col rounded-lg border border-border bg-card p-1 shadow-md">
-                  {canRemind && <button type="button" role="menuitem" onClick={() => pick("reminder")} className="rounded-md px-3 py-2 text-left text-sm hover:bg-primary-soft">Tạo nhắc hẹn</button>}
-                  {canAnnounce && <button type="button" role="menuitem" onClick={() => pick("announce")} className="rounded-md px-3 py-2 text-left text-sm hover:bg-primary-soft">Tạo thông báo chung</button>}
-                </div>
+      <Popover trigger={trigger} label="Thông báo" align="end" width="w-[27.5rem]" className="!rounded-[20px] !p-0 shadow-2xl" open={open} onOpenChange={setOpen}>
+        <div className="sticky top-0 z-10 border-b border-border/60 bg-card px-5 pb-3 pt-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[15.5px] font-bold tracking-tight text-foreground">Thông báo</h2>
+              {n > 0 && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-primary">{n > 99 ? "99+" : n}</span>}
+            </div>
+            <div className="flex items-center gap-1">
+              <button type="button" disabled={n === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })} className="h-7 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-primary-soft hover:text-primary disabled:opacity-50">Đọc tất cả</button>
+              {canRemind && (
+                <button type="button" aria-label="Tạo nhắc hẹn mới" title="Tạo nhắc hẹn mới" onClick={() => { setOpen(false); setCreating(true); }} className="flex size-7 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:border-primary hover:text-primary">
+                  <Plus size={14} aria-hidden />
+                </button>
               )}
             </div>
-          )}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <Segments value={tab} onChange={setTab} />
+            <UnreadToggle on={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} />
+          </div>
         </div>
-        {tab === "notif" && (
-          <>
-            <div className="mb-2 flex justify-end"><UnreadChip on={unreadOnly} count={n} onClick={() => setUnreadOnly((v) => !v)} /></div>
-            {list.isLoading ? <p className="text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="py-4 text-center text-muted-foreground">Không có thông báo.</p> : <Groups rows={rows} onOpened={() => setOpen(false)} />}
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2">
-              <button type="button" disabled={n === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })} className="text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50">Đánh dấu tất cả đã đọc</button>
-              <Link to="/thong-bao" onClick={() => setOpen(false)} className="text-sm text-primary hover:underline">Xem tất cả</Link>
-            </div>
-          </>
-        )}
-        {tab === "reminder" && canRemind && <RemindersPanel showNew={false} />}
-        {tab === "announce" && <AnnouncementsPanel tab={annTab} onTab={setAnnTab} nested />}
+        {shown.isLoading ? <p className="px-5 py-6 text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="px-6 py-14 text-center text-[13px] font-semibold text-foreground">Không có thông báo nào</p> : <Groups flat rows={rows} onOpened={() => setOpen(false)} />}
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-5 py-2.5">
+          {canAnnounce ? <Link to="/thong-bao-chung" onClick={() => setOpen(false)} className="text-xs font-medium text-muted-foreground hover:text-primary">Gửi thông báo chung</Link> : <span />}
+          <Link to="/thong-bao" onClick={() => setOpen(false)} className="text-xs font-medium text-primary hover:underline">Xem tất cả</Link>
+        </div>
       </Popover>
-      <Modal title="Tạo nhắc hẹn" open={create === "reminder"} onClose={() => setCreate(null)}>
-        <ReminderForm onDone={() => { setCreate(null); setTab("reminder"); setOpen(true); }} />
-      </Modal>
-      <Modal title="Tạo thông báo chung" open={create === "announce"} onClose={() => setCreate(null)}>
-        <ComposeForm onSent={() => { setCreate(null); setAnnTab("sent"); setTab("announce"); setOpen(true); }} />
+      <Modal title="Tạo nhắc hẹn mới" open={creating} onClose={() => setCreating(false)} maxWidth="max-w-[380px]">
+        <ReminderForm contentLabel="Nội dung nhắc hẹn" submitLabel="Lưu nhắc hẹn" onCancel={() => setCreating(false)} onDone={() => { setCreating(false); setTab("reminder"); setOpen(true); }} />
       </Modal>
     </>
   );
@@ -210,7 +244,6 @@ export function NotificationsPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState("");
   const mark = useMarkRead();
-  const unread = useQuery({ queryKey: ["unread"], queryFn: () => api<{ unread: number }>("GET", "/notifications/unread-count"), retry: false });
   const q = useInfiniteQuery({
     queryKey: ["notifications", "page", unreadOnly, category],
     initialPageParam: "" as string,
@@ -236,7 +269,7 @@ export function NotificationsPage() {
           <option value="">Mọi nhóm</option>
           {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
-        <UnreadChip on={unreadOnly} count={unread.data?.unread ?? 0} onClick={() => setUnreadOnly((v) => !v)} />
+        <UnreadToggle on={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} />
         {unreadOnly && <button type="button" onClick={() => setUnreadOnly(false)} className="text-sm text-primary hover:underline">Xem tất cả</button>}
       </div>
       <ErrorText error={q.error ?? mark.error} />
