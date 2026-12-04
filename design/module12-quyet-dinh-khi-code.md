@@ -830,3 +830,12 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 - Dương: chữ các nút thanh công cụ bảng (Lọc, Sắp xếp, Nhóm, Ẩn cột, Tô màu, Thời gian, Dòng) còn đậm. `TOOL_BTN` (`datahub/view-tools.tsx`) thêm `!font-normal` (400, đè font-medium của `Button`); `Button` chung, tiêu đề lưới và ViewSwitcher không đổi. `TOOL_BTN` còn dùng cho "Thêm dòng", "Thu gọn/Mở nhóm", "Lưu làm mặc định" nên cũng nhẹ theo.
 - Kiểm: `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ `gen-theme-images.mjs`). Chưa có ảnh 1440: tài khoản admin không có datahub, các tài khoản demo đang bị khoá; không chạy e2e.
+
+## 12H-70 Dải tab dashboard của Datahub gọn lại (04/12)
+
+- `dashboard-area.tsx`: bỏ đường kẻ dưới dải (`STRIP_CLS` + `border-b-0`, chỉ ở đây). Tab dùng chung `TabRun`/`TabBox`/`TAB_MENU_PAD`/`TAB_MENU_BTN` của `detail.tsx` (không giật khi chọn, kéo thả không co chữ); thứ tự đổi bằng kéo tab hoặc kéo trong dropdown "Danh sách dashboard" (`StripList onReorder`, `drag`), cùng một `useReorder` (lạc quan, hoàn lại khi lỗi) gọi `reorderDashboards`; menu "Chuyển sang trái/phải" dùng chung mutation đó. Quyền giữ nguyên: dải này vốn chỉ chủ datahub thấy, nên mọi tab đều có tay nắm.
+- `useReorder` thêm tham số `errorText` (mặc định câu về bảng).
+- "+" (Dashboard mới) nằm ngay sau tab cuối: `FitTabs` thêm prop `inline` (children trong hàng đo, trừ bề rộng của chúng khi tính tab nào vừa); Tổng quan (`home-tabs.tsx`) không dùng `inline` nên không đổi.
+- Bỏ chip "n biểu đồ" khỏi `DashboardView` (mọi nơi dùng), bỏ prop `flat` (chỉ dùng cho chip). Spec `stage3c1` giới hạn 30 biểu đồ kiểm nút `add-chart` thay chip.
+- Nhập JSON và Thùng rác gom vào menu "•••" (aria-label "Thêm thao tác") cuối thanh; mục giữ `data-testid` `import-json` và `dash-trash`, số thùng rác hiện cạnh icon và trong mục. Helper e2e `dashboardMore(page, tên)` (`helpers.ts`); spec `stage3c1`, `stage3c2`, `stage3e` dùng nó. Bên phải còn: Mọi thời gian, phễu, "+ Thêm biểu đồ", "•••" (cùng 28px); ở 375px cả nhóm xuống một hàng riêng.
+- Lệnh: `pnpm typecheck` sạch, `pnpm lint` (chỉ lỗi cũ `gen-theme-images.mjs`); e2e desktop `stage3c1`, `stage3e` pass; `stage3c2` 15/16 pass, 1 fail ở test chia sẻ dashboard (`openSelect` không ổn định trong hộp chia sẻ đang được sửa ở việc khác, không đụng selector của 12H-70); một lượt `stage3e` fail ở seed (không thấy mã kích hoạt) rồi pass khi chạy lại, chưa rõ nguyên nhân. Kịch bản Playwright tạm (đã xoá): tab không dịch khi chọn, kéo tab cuối lên đầu, kéo trong dropdown, tải lại giữ thứ tự (đọc cả qua API). Ảnh scratchpad `12h70/`.

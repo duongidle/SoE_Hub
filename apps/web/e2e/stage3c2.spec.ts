@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, openFilters } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, dashboardMore, openFilters } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -309,7 +309,7 @@ test("xuất JSON một dashboard và nhập lại: cùng số liệu; JSON sai 
   const parsed = JSON.parse(json) as { format: string; charts: unknown[] };
   expect(parsed.format).toBe("soe-dashboard");
   expect(parsed.charts).toHaveLength(11);
-  await pg.getByTestId("import-json").click();
+  await dashboardMore(pg, "Nhập JSON");
   const dlg = pg.getByRole("dialog");
   await dlg.getByTestId("import-text").fill("{ không phải json");
   await dlg.getByRole("button", { name: "Nhập dashboard" }).click();

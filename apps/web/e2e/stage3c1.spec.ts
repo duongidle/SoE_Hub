@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, expectSelectValue } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, dashboardMore, expectSelectValue } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -304,7 +304,7 @@ test("nhiều dashboard: tạo, đổi tên, nhân bản, đổi thứ tự, xo�
   await pg.getByRole("menuitem", { name: "Xoá dashboard" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Xoá dashboard" }).click();
   await expect(pg.getByRole("tab", { name: "Dashboard 1 (bản sao)" })).toHaveCount(0);
-  await pg.getByRole("button", { name: /^Thùng rác/ }).click();
+  await dashboardMore(pg, "Thùng rác");
   await expect(pg.getByRole("dialog").getByText("Dashboard 1 (bản sao)")).toBeVisible();
   await pg.getByRole("button", { name: "Khôi phục dashboard Dashboard 1 (bản sao)" }).click();
   await toast(pg, "Đã khôi phục dashboard");
@@ -315,7 +315,7 @@ test("nhiều dashboard: tạo, đổi tên, nhân bản, đổi thứ tự, xo�
   await ownerApi.call("DELETE", `/dashboards/${copy.id}`);
   await ownerApi.call("POST", `/datahubs/${hubId}/dashboards`, { name: "Dashboard 1 (bản sao)" });
   await pg.reload();
-  await pg.getByRole("button", { name: /^Thùng rác/ }).click();
+  await dashboardMore(pg, "Thùng rác");
   await pg.getByRole("button", { name: "Khôi phục dashboard Dashboard 1 (bản sao)" }).click();
   const ask = pg.getByRole("dialog", { name: "Tên dashboard đã bị dùng" });
   await expect(ask).toBeVisible();
@@ -377,7 +377,7 @@ test("giới hạn 20 dashboard và 30 biểu đồ: máy chủ từ chối, gia
   const full = await ownerApi.call<{ id: string }>("POST", `/datahubs/${hubId}/dashboards`, { name: "Đầy biểu đồ" });
   for (let i = 0; i < 30; i++) await ownerApi.call("POST", `/dashboards/${full.id}/charts`, { chart: { type: "note", title: `N${i}`, text: "x" } });
   await pg.goto(`/datahub/${hubId}/dashboard/${full.id}`);
-  await expect(pg.getByText("30 biểu đồ", { exact: true })).toBeVisible();
+  await expect(pg.getByTestId("add-chart")).toBeVisible();
   await addChart(pg, "Ô ghi chú", "Thứ 31");
   await panel(pg).getByLabel("Nội dung ghi chú").fill("quá");
   await expect(panel(pg).getByRole("alert")).toContainText("giới hạn 30 biểu đồ", { timeout: 15_000 });

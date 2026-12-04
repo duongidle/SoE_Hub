@@ -17,6 +17,11 @@ export async function moreAction(page: Page, name: string): Promise<void> {
   const menu = await openMore(page);
   await menu.getByRole("menuitem", { name, exact: true }).click();
 }
+/** Runs an action of the "•••" menu of the dashboard strip (the name may be followed by a count, so it matches the start). */
+export async function dashboardMore(page: Page, name: string): Promise<void> {
+  const menu = await openMore(page);
+  await menu.getByRole("menuitem", { name: new RegExp("^" + name) }).click();
+}
 /** The names of the actions in the "..." menu (the menu is closed again). */
 export async function moreActions(page: Page): Promise<string[]> {
   const menu = await openMore(page);

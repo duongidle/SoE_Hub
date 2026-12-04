@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, openFilters } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, dashboardMore, openFilters } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 import { seedMany } from "./dh-fixtures";
 
@@ -348,7 +348,7 @@ test("chủ: bộ lọc chung, lọc chéo, xem các dòng, CSV, PNG, xuất r�
   const [dl] = await Promise.all([pg.waitForEvent("download"), pg.getByRole("menuitem", { name: "Xuất JSON" }).click()]);
   const json = fs.readFileSync((await dl.path())!, "utf8");
   expect((JSON.parse(json) as { charts: unknown[] }).charts).toHaveLength(24);
-  await pg.getByTestId("import-json").click();
+  await dashboardMore(pg, "Nhập JSON");
   await pg.getByRole("dialog").getByTestId("import-text").fill(json);
   await pg.getByRole("dialog").getByRole("button", { name: "Nhập dashboard" }).click();
   await expect(pg.getByRole("dialog")).toBeHidden();

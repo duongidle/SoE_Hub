@@ -79,7 +79,7 @@ export function placeRun<T extends { id: string }>(list: T[], ids: string[]): T[
 }
 
 /** Saving a new order: the cache under `queryKey` takes it first (nothing jumps back), a failure puts the old one back and says so, and the key is read again at the end. */
-export function useReorder<D>({ queryKey, apply, save }: { queryKey: readonly unknown[]; apply: (data: D, ids: string[]) => D; save: (ids: string[]) => Promise<unknown> }) {
+export function useReorder<D>({ queryKey, apply, save, errorText = "Không đổi được thứ tự bảng. Thử lại." }: { queryKey: readonly unknown[]; apply: (data: D, ids: string[]) => D; save: (ids: string[]) => Promise<unknown>; errorText?: string }) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: save,
@@ -91,7 +91,7 @@ export function useReorder<D>({ queryKey, apply, save }: { queryKey: readonly un
     },
     onError: (_e, _ids, ctx) => {
       if (ctx?.prev) qc.setQueryData(queryKey, ctx.prev);
-      notify.error("Không đổi được thứ tự bảng. Thử lại.");
+      notify.error(errorText);
     },
     onSettled: () => void qc.invalidateQueries({ queryKey }),
   });

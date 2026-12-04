@@ -109,7 +109,7 @@ function CardMenu({ record, index, datahubId, filters, pick, owner, onEdit, onDu
  * One dashboard: the grid of charts, the common filters, cross filtering, the rows behind a number, and (for the owner) editing.
  * `mode = "viewer"` is for a person it was shared with, or a Guest: the same page without any editing.
  */
-export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, flat = false, filterSlot }: {
+export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, filterSlot }: {
   dh?: DatahubBrief;
   dashboardId: string;
   mode?: "owner" | "viewer";
@@ -121,8 +121,6 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   recent?: boolean;
   /** The viewer's title line ("Của ...; số liệu tính theo quyền của họ"); a host that prints its own header turns it off. */
   header?: boolean;
-  /** Inside a card of its own (the home page): the filters sit on one plain row, no second frame. */
-  flat?: boolean;
   /** The node of the page row the filters are drawn into (12H-52): `null` while it is not mounted yet. */
   filterSlot: HTMLElement | null;
 }) {
@@ -338,7 +336,6 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   const defaults = d.default_filters ?? {};
   const trailing = (
     <>
-      {!flat && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">{d.charts.length} biểu đồ</span>}
       {owner && (
         <Menu trigger={<Button data-testid="add-chart" className="!rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
           {CHART_TYPES.map((t) => (

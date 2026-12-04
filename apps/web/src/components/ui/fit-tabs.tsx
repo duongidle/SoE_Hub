@@ -12,7 +12,7 @@ const MORE_W = 56;
  * stays in the row (it takes the place of the last tab that fits). The width of each tab is measured (ResizeObserver) on a hidden copy
  * made by `renderMeasure`, which must have the same size as the real tab, so the row never guesses from the number of tabs.
  */
-export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, renderMeasure, label, onSelect, menuLabel, children }: {
+export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, renderMeasure, label, onSelect, menuLabel, inline, children }: {
   items: T[];
   activeId?: string;
   /** The tabs that are shown (the caller may wrap them, e.g. in a drag-and-drop context). */
@@ -22,11 +22,14 @@ export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, 
   label: string;
   onSelect: (item: T) => void;
   menuLabel: (item: T) => React.ReactNode;
+  /** `children` sit right after the last tab (inside the measured row) instead of at the far end of the row. */
+  inline?: boolean;
   /** After the tabs, kept in the row (for example the "+" button). */
   children?: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const meas = useRef<HTMLDivElement>(null);
+  const kids = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string[] | null>(null);
 
   useLayoutEffect(() => {
@@ -36,7 +39,7 @@ export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, 
     const compute = () => {
       const w = new Map<string, number>();
       for (const el of Array.from(m.children) as HTMLElement[]) w.set(el.dataset.id ?? "", el.getBoundingClientRect().width + GAP);
-      const avail = b.clientWidth;
+      const avail = b.clientWidth - (kids.current ? kids.current.offsetWidth + GAP : 0);
       const ids = items.map((t) => t.id);
       const total = ids.reduce((s, id) => s + (w.get(id) ?? 0), 0);
       let next: string[];
@@ -63,6 +66,7 @@ export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, 
     const ro = new ResizeObserver(compute);
     ro.observe(b);
     ro.observe(m);
+    if (kids.current) ro.observe(kids.current);
     return () => ro.disconnect();
   }, [items, activeId, renderMeasure]);
 
@@ -77,11 +81,12 @@ export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, 
             {hidden.map((t) => <MenuItem key={t.id} onSelect={() => onSelect(t)}>{menuLabel(t)}</MenuItem>)}
           </Menu>
         )}
+        {inline && children && <div ref={kids} className="flex shrink-0 items-center">{children}</div>}
         <div ref={meas} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex h-0 w-max gap-1 overflow-hidden whitespace-nowrap">
           {items.map((t) => <div key={t.id} data-id={t.id} className="shrink-0">{renderMeasure(t, t.id === activeId)}</div>)}
         </div>
       </div>
-      {children}
+      {!inline && children}
     </div>
   );
 }
