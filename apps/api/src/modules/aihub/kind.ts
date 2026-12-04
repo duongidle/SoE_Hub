@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { Executor } from "@soe/db";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import { findSecrets, hasEmail } from "../publish/secrets";
@@ -106,8 +107,9 @@ async function check(ctx: Parameters<PostKind<SkillContent>["check"]>[0], c: Ski
   }
   if (emailAt) warnings.push(issue("contains_email", emailAt, `${emailAt} có địa chỉ email.`, "Bỏ thông tin cá nhân nếu không cần."));
   if (c.replaces) {
-    const r = await ctx.db.execute(sql`SELECT live_title FROM posts WHERE /*scope:system*/ id = ${c.replaces}::uuid AND kind = 'skill' AND status = 'published' AND archived_at IS NULL AND deleted_at IS NULL AND id <> ${ctx.postId ?? "00000000-0000-0000-0000-000000000000"}::uuid`);
-    if (!r.rows.length) errors.push(issue("replaces_invalid", "replaces", "Skill được đánh dấu thay thế không có hoặc chưa xuất bản.", "Bỏ đánh dấu, hoặc chọn một skill đang xuất bản."));
+    const authorId = await postAuthor(ctx.db, ctx.postId, ctx.authorId);
+    const problem = await replacesProblem(ctx.db, c.replaces, authorId, ctx.postId);
+    if (problem) errors.push(issue("replaces_invalid", "replaces", problem, "Bỏ đánh dấu, hoặc chọn một skill đang xuất bản do chính bạn là tác giả."));
   }
   if (c.name) {
     const r = await ctx.db.execute(sql`SELECT id, live_title, live_summary,
@@ -120,6 +122,22 @@ async function check(ctx: Parameters<PostKind<SkillContent>["check"]>[0], c: Ski
     if (similar.length) warnings.push(issue("similar_skill", "SKILL.md#name", `Tên hoặc mô tả gần giống skill đã xuất bản: "${similar[0]!.name}".`, "Xem skill đó trước. Nếu đây là bản mới của nó, đánh dấu \"phiên bản mới của skill\" (replaces); nếu khác thì đổi tên, mô tả cho rõ.", { similar }));
   }
   return { errors, warnings };
+}
+
+/** Author of the post being sent (the actor may be a reviewer); a new post has no row yet: the actor is the author. */
+async function postAuthor(db: Executor, postId: string | null, fallback: string): Promise<string> {
+  if (!postId) return fallback;
+  const r = await db.execute(sql`SELECT author_id FROM posts WHERE /*scope:system*/ id = ${postId}::uuid`);
+  return (r.rows[0] as { author_id: string } | undefined)?.author_id ?? fallback;
+}
+
+/** `replaces` must be a live skill of the same author (Dương 04/12). Returns the message, or null when it is fine. */
+async function replacesProblem(db: Executor, replaces: string, authorId: string, postId: string | null): Promise<string | null> {
+  const r = await db.execute(sql`SELECT author_id FROM posts WHERE /*scope:system*/ id = ${replaces}::uuid AND kind = 'skill' AND status = 'published' AND archived_at IS NULL AND deleted_at IS NULL AND id <> ${postId ?? "00000000-0000-0000-0000-000000000000"}::uuid`);
+  const row = r.rows[0] as { author_id: string } | undefined;
+  if (!row) return "Skill được đánh dấu thay thế không có hoặc chưa xuất bản.";
+  if (row.author_id !== authorId) return "Chỉ chọn được skill do chính bạn là tác giả.";
+  return null;
 }
 
 const MD_FILE_CAP = 4000;
@@ -155,6 +173,10 @@ const skill: PostKind<SkillContent> = {
   },
   fileIds: () => [],
   async beforePublish(ctx, c) {
+    if (c.replaces) {
+      const problem = await replacesProblem(ctx.db, c.replaces, await postAuthor(ctx.db, ctx.postId, ""), ctx.postId);
+      if (problem) throw new AppError("validation_error", problem, { reason: "check_failed", errors: [issue("replaces_invalid", "replaces", problem, "Trả lại để tác giả bỏ đánh dấu, hoặc chọn skill do chính họ là tác giả.")], warnings: [] });
+    }
     if (!c.name) return;
     const r = await ctx.db.execute(sql`SELECT id FROM posts WHERE /*scope:system*/ kind = 'skill' AND status = 'published' AND archived_at IS NULL AND deleted_at IS NULL AND live_title = ${c.name} AND id <> ${ctx.postId}::uuid`);
     const other = (r.rows[0] as { id: string } | undefined)?.id;

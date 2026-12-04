@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/session";
 import { CLIENT_LABEL, GROUP_LABEL, IssueList, issuesOf, type CheckResult } from "../library/common";
 
 type Pkg = { kind: "zip"; name: string; zip_base64: string } | { kind: "files"; name: string; files: { path: string; content: string; encoding: "utf8" | "base64" }[] };
@@ -57,7 +58,8 @@ export function SkillUploadDialog({ id: initialId, name, onClose, onDone }: { id
   const folder = useRef<HTMLInputElement>(null);
   const zipIn = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLDivElement>(null);
-  const published = useQuery({ queryKey: ["aihub", "published-names"], queryFn: () => api<{ id: string; name: string }[]>("GET", "/aihub/search?limit=50&sort=newest") });
+  const meId = useMe().data?.user.id;
+  const published = useQuery({ queryKey: ["aihub", "published-names", meId], queryFn: () => api<{ id: string; name: string }[]>("GET", `/aihub/search?limit=50&sort=newest&author_id=${meId}`), enabled: !!meId });
   const skillName = useQuery({ queryKey: ["aihub", "skill", initialId], queryFn: () => api<{ name: string }>("GET", `/aihub/skills/${initialId}`), enabled: !!initialId && !name, retry: false });
   const shownName = name ?? skillName.data?.name;
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
@@ -186,12 +188,12 @@ export function SkillUploadDialog({ id: initialId, name, onClose, onDone }: { id
             <legend className={cn(lbl, "mb-1.5")}>Client dùng được</legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Object.entries(CLIENT_LABEL).map(([k, v]) => clientCard(k, v))}</div>
           </fieldset>
-          <Field label="Phiên bản mới của skill đã có" hint="Chọn nếu đây là bản cập nhật: skill cũ được lưu trữ khi bản này xuất bản">
+          {(published.data?.length || form.replaces) ? <Field label="Phiên bản mới của skill đã có" hint="Chọn nếu đây là bản cập nhật: skill cũ được lưu trữ khi bản này xuất bản">
             <Select value={form.replaces} onChange={(e) => set({ replaces: e.target.value })} data-testid="f-replaces">
               <option value="">Không, đây là skill mới</option>
               {published.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-          </Field>
+          </Field> : null}
           <Field label="Ghi chú thay đổi"><Textarea rows={3} placeholder="Mô tả ngắn gọn tính năng chính hoặc điểm cải tiến trong phiên bản này..." value={form.change_note} onChange={(e) => set({ change_note: e.target.value })} /></Field>
         </div>
         <div ref={result} className="flex flex-col gap-2 empty:hidden" aria-label="Kết quả kiểm tra" role="region">

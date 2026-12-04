@@ -93,6 +93,32 @@ describe("AI Hub skills", () => {
     expect(clash.details.reason).toBe("skill_name_taken");
   });
 
+  it("replaces must be a live skill of the same author (check, and again when it goes live)", async () => {
+    const name = `thay-the-${uniq()}`;
+    const a = await userA1("skill.package.submit", base(name));
+    await mgrA("review.decide", { post_id: a.post_id, decision: "approve" });
+    const other = `khac-${uniq()}`;
+    const bad = await fails(userA2("skill.package.submit", base(other, { replaces: a.post_id })));
+    expect(bad.code).toBe("validation_error");
+    expect(bad.details.errors).toEqual(expect.arrayContaining([expect.objectContaining({ code: "replaces_invalid", message: "Chỉ chọn được skill do chính bạn là tác giả." })]));
+    const dry = await userA2("skill.package.submit", { ...base(other, { replaces: a.post_id }), check_only: true });
+    expect(dry.ok).toBe(false);
+    expect(dry.errors.map((x: { code: string }) => x.code)).toContain("replaces_invalid");
+    // A version sent before the rule: pending with someone else's skill in replaces. The reviewer cannot approve it.
+    const sent = await userA2("skill.package.submit", base(other));
+    await t.c.db.db.execute(sql`/*scope:system*/ UPDATE post_versions SET content = jsonb_set(content, '{replaces}', to_jsonb(${a.post_id}::text)) WHERE post_id = ${sent.post_id}::uuid`);
+    const stop = await fails(mgrA("review.decide", { post_id: sent.post_id, decision: "approve" }));
+    expect(stop.details.errors).toEqual(expect.arrayContaining([expect.objectContaining({ code: "replaces_invalid" })]));
+    const live = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT archived_at FROM posts WHERE id = ${a.post_id}::uuid`)).rows[0] as { archived_at: unknown };
+    expect(live.archived_at).toBeNull();
+    // Same author: still works, the old skill is archived.
+    const v2 = await userA1("skill.package.submit", base(name, { replaces: a.post_id, version: "1.1.0" }));
+    expect(v2.status).toBe("pending");
+    await mgrA("review.decide", { post_id: v2.post_id, decision: "approve" });
+    const old = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT archived_at FROM posts WHERE id = ${a.post_id}::uuid`)).rows[0] as { archived_at: unknown };
+    expect(old.archived_at).not.toBeNull();
+  });
+
   it("check_only creates nothing", async () => {
     const before = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM posts`)).rows[0];
     const bad = await userA1("skill.package.submit", { files: [{ path: "README.md", content: "x" }], check_only: true });

@@ -737,7 +737,7 @@ const skillSubmit: ToolDef = {
     clients: { type: "array", items: { type: "string", enum: ["claude_code", "claude_desktop", "claude_ai", "other"] } },
     version: { type: "string", description: "1.0.0" },
     change_note: { type: "string" },
-    replaces: { type: "string", description: "Post id of a published skill this is a new version of." },
+    replaces: { type: "string", description: "Post id of a published skill of yours (you are its author) that this is a new version of." },
     check_only: { type: "boolean" },
   }),
   annotations: { title: "Submit skill" },
