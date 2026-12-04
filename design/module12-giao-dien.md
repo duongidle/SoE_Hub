@@ -52,6 +52,19 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-59 Tải lên skill thành hộp thoại (Dương 04/12/2026)
+
+Dương: trang "Tải lên skill" làm thành popup như mockup `design/giao_dien_mau/soe_hub_ai_hub_skill_cua_toi.html` (hộp "Tải lên Skill mới"). Lấy **khung** của mockup (hộp giữa màn khoảng 560px, bo lớn, nền mờ sau, tiêu đề + nút ✕, chân có Huỷ và nút chính); **nội dung theo luồng hiện có của Module 8** (gói skill zip/thư mục, như quyết định 12H-53), không làm ô slug/mô tả/phân hệ của mockup vì tên và mô tả lấy từ SKILL.md. Không đổi lệnh, quyền, trường dữ liệu, cách kiểm tra.
+
+- **Mở từ** mọi nút đang dẫn tới `/ai-hub/tai-len`: "Tải lên skill" ở AI Hub và Skill của tôi; "Sửa" (gửi bản mới) ở Skill của tôi và trang chi tiết skill mở hộp với skill đó. Hộp mở tại chỗ, không đổi trang.
+- **Tiêu đề:** "Tải lên Skill mới"; gửi bản mới: "Gửi bản mới của skill" + tên skill.
+- **Thân hộp** (cuộn bên trong khi dài, cao tối đa gần hết màn): ô thả gói (zip hoặc thư mục, kéo thả hoặc nút chọn) gọn; khi đã chọn hiện "Đã chọn: tên gói" và nút đổi. Rồi các trường như hiện tại, theo thứ tự: Nhóm và Phiên bản một hàng; Thẻ; Client dùng được (chip bật/tắt thay checkbox); Phiên bản mới của skill đã có; Ghi chú thay đổi. Kết quả kiểm tra hiện ngay trên chân hộp (lỗi, cảnh báo, "Đạt kiểm tra").
+- **Chân:** Huỷ · Kiểm tra (phụ) · Gửi duyệt (nút chính). Giữ chữ "Gửi duyệt" thay "Xuất bản skill" của mockup vì skill qua duyệt (server tự xuất bản khi người gửi được phép, thông báo như hiện tại).
+- **Gửi xong:** đóng hộp, thông báo như hiện tại, làm mới danh sách đang xem; ở lại trang.
+- **Đóng:** ✕, Huỷ, Esc, bấm nền; không hỏi lại.
+- **Đường dẫn cũ** `/ai-hub/tai-len` và `/ai-hub/tai-len/$id` (link trong thông báo, đánh dấu) vẫn chạy: hiện trang AI Hub với hộp mở sẵn; đóng thì về `/ai-hub`.
+- 375px: hộp gần toàn màn, chân dính đáy.
+
 ### 12H-58 Trang Viết bài theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_knowledge_viet_bai.html`. Áp cho `/knowledge/soan` và `/knowledge/soan/$id` (`apps/web/src/pages/knowledge/editor.tsx`). Không đổi lệnh, quyền, trường dữ liệu, cách kiểm tra. Sidebar của mockup là kiểu cũ: giữ cột icon 12H-43.
