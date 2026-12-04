@@ -52,6 +52,19 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-58 Trang Viết bài theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_knowledge_viet_bai.html`. Áp cho `/knowledge/soan` và `/knowledge/soan/$id` (`apps/web/src/pages/knowledge/editor.tsx`). Không đổi lệnh, quyền, trường dữ liệu, cách kiểm tra. Sidebar của mockup là kiểu cũ: giữ cột icon 12H-43.
+
+- **Top bar:** breadcrumb "Knowledge › Bài của tôi › Viết bài" (sửa bài: "Sửa bài"), theo 12H-22 không có mũi tên quay lại; chip trạng thái cạnh breadcrumb: "Bản nháp mới" khi chưa lưu, sau đó trạng thái của bài (Nháp, Chờ duyệt, Đã xuất bản…, chữ như ở Bài viết của tôi). Bỏ `BackLink` và tiêu đề lớn trùng breadcrumb.
+- **Bố cục:** hai cột rộng hết vùng như mockup (cột phải khoảng 420px, dính khi cuộn); dưới 1024px một cột.
+- **Cột trái, một thẻ:** mỗi trường có hàng nhãn (tên + * đỏ bên trái, bộ đếm muted bên phải): Tiêu đề "n / 150 ký tự"; Tóm tắt "n / 300 ký tự · hiện ở thẻ bài và kết quả tìm"; Nội dung "n từ" + nút nhỏ "Xem trước". Bộ đếm vượt giới hạn thì màu đỏ (giới hạn vẫn do server kiểm). Placeholder theo mockup. Bỏ các hint cũ dưới ô (đã nằm ở bộ đếm).
+- **Trình soạn:** khung viền bo, thanh công cụ nền nhạt là nút chữ theo nhóm có vạch ngăn: H2 H3 | Đậm Nghiêng | Danh sách Số thứ tự | Ghi chú Khối code Bảng | Link Ảnh; nút đang bật chữ primary (không nền đặc). Ô địa chỉ link/ảnh đang nằm trên thanh công cụ chuyển vào popover nhỏ mở khi bấm Link hoặc Ảnh (ô URL + nút Chèn; Link có thêm Bỏ link khi đang ở link). Vùng soạn cao tối thiểu khoảng 340px.
+- **Xem trước:** bật thì vùng soạn thay bằng nội dung hiển thị đúng như trang đọc bài (dùng lại cách render của `read.tsx`), nút đổi thành "Sửa"; chỉ là xem, không lưu gì.
+- **Cột phải, thẻ "Thuộc tính"** (bên phải tiêu đề: "Bắt buộc (*)" muted): Danh mục, Loại bài dùng dropdown chung, placeholder "Chọn danh mục…", "Chọn loại bài…"; Thẻ có "n / 10" bên phải nhãn, dòng dưới "Cách nhau dấu phẩy, tối đa 10 thẻ", gợi ý thẻ như hiện tại; vạch ngăn; "Cho sale" là hàng công tắc gạt, dòng phụ "Guest mẫu Sale đọc được bài này"; vạch ngăn; "File đính kèm": file đã tải là danh sách (tên, nút xoá icon), dưới là ô viền đứt (icon kẹp giấy, "Chọn tệp đính kèm…", nút "Chọn tệp"), kéo thả file vào ô cũng tải lên.
+- **Thẻ thao tác** dưới: kết quả kiểm tra như hiện tại; ba nút một hàng rộng đều: Lưu nháp (phụ), Kiểm tra (nền primary nhạt), Gửi duyệt (nút chính). Giữ dòng "Bấm "Kiểm tra"…" khi chưa kiểm tra (có trong mockup).
+- Lỗi kiểm tra theo trường vẫn hiện ngay dưới trường đó.
+
 ### 12H-53 Skill của tôi và Bài viết của tôi theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_ai_hub_skill_cua_toi.html`. Áp cho cả `/ai-hub/cua-toi` và `/knowledge/cua-toi` (cùng thành phần `MineList` ở `apps/web/src/pages/knowledge/mine.tsx`).

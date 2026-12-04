@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Knowledge · Viết bài</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.28), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.22), transparent 38%),
+        var(--bg-canvas);
+      margin: 0;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px -4px rgba(30, 27, 58, 0.04), 0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    .tool-btn {
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.14s ease;
+    }
+    .tool-btn:hover {
+      background: #EEF0FF;
+      color: #4F46E5;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex overflow-hidden select-none">
+
+  <!-- FLOATING APP SHELL -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0">
+
+    <!-- 1. COMPACT FLAT SIDEBAR (68px) -->
+    <aside class="w-[68px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between items-center py-3.5 shrink-0">
+      <div class="flex flex-col items-center gap-2 w-full px-2">
+        <!-- Brand Mark -->
+        <div class="w-9 h-9 rounded-[11px] bg-[#4F46E5] text-white font-bold text-[12px] flex items-center justify-center shadow-sm mb-2">
+          SH
+        </div>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Tổng quan</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Datahub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Quản lý Deal</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Workhub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Dynamic Form</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Onboarding</span>
+        </a>
+
+        <!-- Active: Knowledge -->
+        <a href="#" class="relative w-full py-1.5 rounded-[10px] bg-[#EEF0FF] text-[#4F46E5] flex flex-col items-center gap-1 font-semibold">
+          <span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#4F46E5]"></span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="text-[10px] leading-tight text-center">Knowledge</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">AI Hub</span>
+        </a>
+      </div>
+
+      <!-- Bottom Utility -->
+      <div class="flex flex-col items-center gap-2 w-full px-2 pt-3 border-t border-[#ECEEF5]">
+        <button title="Cài đặt" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button title="Đăng xuất" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. MAIN WORKSPACE COLUMN -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px - 24px aligned) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between gap-4 shrink-0">
+        <!-- Uniform 14px Breadcrumb + Back Link -->
+        <div class="flex items-center gap-3 min-w-0">
+          <a href="#" onclick="showToast('Đang quay lại danh sách Bài của tôi...')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-[12.5px] font-medium text-[#646A82] hover:text-[#4F46E5] hover:bg-[#EEF0FF]/70 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            Bài của tôi
+          </a>
+          <span class="h-4 w-[1px] bg-[#ECEEF5]"></span>
+          <nav class="flex items-center gap-2 text-[14px]">
+            <a href="#" class="text-[#646A82] hover:text-[#4F46E5] font-medium transition-colors">Knowledge</a>
+            <span class="text-[#CBD5E1]">›</span>
+            <span class="font-semibold text-[#1E1B3A]">Viết bài</span>
+          </nav>
+          <span id="draftStatusPill" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-[#646A82] text-[11px] font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+            Bản nháp mới
+          </span>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2.5">
+          <button title="Quy chuẩn viết bài Knowledge" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <button title="Thông báo" class="relative w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="num absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">6</span>
+          </button>
+
+          <div class="flex items-center gap-2 pl-1">
+            <div class="w-7 h-7 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">KV</div>
+            <span class="text-[12.5px] font-semibold text-[#1E1B3A] hidden sm:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE AREA (Strict 24px Alignment, 2-Column Bento Layout) -->
+      <main class="flex-1 overflow-y-auto px-6 py-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- LEFT COLUMN (8/12): ARTICLE COMPOSER BENTO CARD -->
+          <section class="lg:col-span-8 bento-card p-5 sm:p-6 space-y-5">
+
+            <!-- 1. Tiêu đề -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="titleInput" class="text-[13px] font-semibold text-[#1E1B3A]">
+                  Tiêu đề <span class="text-rose-500">*</span>
+                </label>
+                <span class="num text-[11.5px] text-[#94A3B8]">
+                  <span id="titleCount" class="text-[#646A82] font-medium">0</span> / 150 ký tự
+                </span>
+              </div>
+              <input
+                id="titleInput"
+                maxlength="150"
+                oninput="updateCharCount('titleInput', 'titleCount', 150)"
+                type="text"
+                placeholder="Nhập tiêu đề bài viết rõ ràng, súc tích..."
+                class="w-full h-10 px-3.5 rounded-[11px] bg-[#FAF9FE]/60 focus:bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[14px] font-medium text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none transition-colors"
+              />
+            </div>
+
+            <!-- 2. Tóm tắt -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="summaryInput" class="text-[13px] font-semibold text-[#1E1B3A]">
+                  Tóm tắt <span class="text-rose-500">*</span>
+                </label>
+                <span class="num text-[11.5px] text-[#94A3B8]">
+                  <span id="summaryCount" class="text-[#646A82] font-medium">0</span> / 300 ký tự · hiện ở thẻ bài và kết quả tìm
+                </span>
+              </div>
+              <textarea
+                id="summaryInput"
+                rows="2"
+                maxlength="300"
+                oninput="updateCharCount('summaryInput', 'summaryCount', 300)"
+                placeholder="Tóm tắt nội dung cốt lõi giúp đồng nghiệp nắm nhanh ý chính..."
+                class="w-full p-3.5 rounded-[11px] bg-[#FAF9FE]/60 focus:bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[13px] text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none resize-none leading-relaxed transition-colors"
+              ></textarea>
+            </div>
+
+            <!-- 3. Nội dung (Rich Markdown Composer) -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="contentEditor" class="text-[13px] font-semibold text-[#1E1B3A]">
+                  Nội dung <span class="text-rose-500">*</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <span id="wordCountLabel" class="num text-[11.5px] text-[#94A3B8]">0 từ</span>
+                  <button type="button" onclick="togglePreviewMode()" id="previewToggleBtn" class="px-2.5 py-0.5 rounded-[7px] border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[11.5px] font-medium text-[#646A82] transition-colors">
+                    Xem trước
+                  </button>
+                </div>
+              </div>
+
+              <!-- Unified Single-Row Formatting Toolbar + Editor Box -->
+              <div class="rounded-[13px] border border-[#E2E8F0] focus-within:border-[#4F46E5] bg-white overflow-hidden transition-colors">
+                <!-- Single-line Toolbar -->
+                <div class="px-2.5 py-2 bg-[#FAF9FE] border-b border-[#ECEEF5] flex flex-wrap items-center gap-1">
+                  <button type="button" onclick="insertSyntax('## ', '')" class="tool-btn font-semibold">H2</button>
+                  <button type="button" onclick="insertSyntax('### ', '')" class="tool-btn font-semibold">H3</button>
+                  <span class="h-4 w-[1px] bg-[#E2E8F0] mx-0.5"></span>
+                  <button type="button" onclick="insertSyntax('**', '**')" class="tool-btn font-bold">Đậm</button>
+                  <button type="button" onclick="insertSyntax('*', '*')" class="tool-btn italic">Nghiêng</button>
+                  <span class="h-4 w-[1px] bg-[#E2E8F0] mx-0.5"></span>
+                  <button type="button" onclick="insertSyntax('- ', '')" class="tool-btn">Danh sách</button>
+                  <button type="button" onclick="insertSyntax('1. ', '')" class="tool-btn">Số thứ tự</button>
+                  <span class="h-4 w-[1px] bg-[#E2E8F0] mx-0.5"></span>
+                  <button type="button" onclick="insertSyntax('> ', '')" class="tool-btn">Ghi chú</button>
+                  <button type="button" onclick="insertSyntax('\n```\n', '\n```\n')" class="tool-btn">Khối code</button>
+                  <button type="button" onclick="insertTableTemplate()" class="tool-btn">Bảng</button>
+                  <span class="h-4 w-[1px] bg-[#E2E8F0] mx-0.5"></span>
+                  <button type="button" onclick="toggleLinkPopover()" class="tool-btn text-[#4F46E5]">Link</button>
+                  <button type="button" onclick="insertSyntax('![Mô tả ảnh](', ')')" class="tool-btn">Ảnh</button>
+                </div>
+
+                <!-- Optional Inline Link Input Bar (Hidden until Link is clicked, keeping toolbar 1 line!) -->
+                <div id="linkBar" class="hidden px-3 py-2 bg-[#EEF0FF]/60 border-b border-[#C7D2FE]/60 flex items-center gap-2">
+                  <input id="linkUrlInput" type="url" placeholder="https://..." class="flex-1 h-7.5 px-2.5 rounded-[8px] bg-white border border-[#C7D2FE] text-[12px] text-[#1E1B3A] focus:outline-none" />
+                  <button type="button" onclick="applyLink()" class="h-7.5 px-3 rounded-[8px] bg-[#4F46E5] text-white text-[11.5px] font-semibold">Chèn link</button>
+                  <button type="button" onclick="toggleLinkPopover()" class="h-7.5 px-2 rounded-[8px] text-[#646A82] hover:bg-white text-[11.5px]">✕</button>
+                </div>
+
+                <!-- Textarea -->
+                <textarea
+                  id="contentEditor"
+                  rows="14"
+                  oninput="updateWordCount()"
+                  placeholder="Viết nội dung chi tiết bài hướng dẫn, quy trình hoặc tài liệu sản phẩm tại đây..."
+                  class="w-full p-4 text-[13.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none resize-y leading-relaxed select-text"
+                ></textarea>
+
+                <!-- Preview Pane -->
+                <div id="contentPreview" class="hidden p-4 min-h-[310px] text-[13.5px] text-[#1E1B3A] leading-relaxed whitespace-pre-wrap bg-[#FAF9FE]/40 select-text"></div>
+              </div>
+            </div>
+
+          </section>
+
+          <!-- RIGHT COLUMN (4/12): PROPERTIES & PUBLISH ACTIONS -->
+          <aside class="lg:col-span-4 space-y-4">
+
+            <!-- Card 1: Thuộc tính -->
+            <div class="bento-card p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-[14px] font-bold text-[#1E1B3A]">Thuộc tính</h2>
+                <span class="text-[11px] font-medium text-[#94A3B8]">Bắt buộc (*)</span>
+              </div>
+
+              <!-- Danh mục -->
+              <div>
+                <label for="categorySelect" class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">
+                  Danh mục <span class="text-rose-500">*</span>
+                </label>
+                <select id="categorySelect" class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[13px] text-[#1E1B3A] focus:outline-none">
+                  <option value="">Chọn danh mục...</option>
+                  <option value="Sản phẩm (Wework · Request · Service)">Sản phẩm (Wework · Request · Service)</option>
+                  <option value="Quy trình Bán hàng & Deal">Quy trình Bán hàng & Deal</option>
+                  <option value="Chính sách & Hoa hồng">Chính sách & Hoa hồng</option>
+                  <option value="Onboarding & Đào tạo">Onboarding & Đào tạo</option>
+                </select>
+              </div>
+
+              <!-- Loại bài -->
+              <div>
+                <label for="typeSelect" class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">
+                  Loại bài <span class="text-rose-500">*</span>
+                </label>
+                <select id="typeSelect" class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[13px] text-[#1E1B3A] focus:outline-none">
+                  <option value="">Chọn loại bài...</option>
+                  <option value="Hướng dẫn thao tác">Hướng dẫn thao tác</option>
+                  <option value="Quy chuẩn & Chính sách">Quy chuẩn & Chính sách</option>
+                  <option value="Tài liệu tư vấn Sale">Tài liệu tư vấn Sale</option>
+                  <option value="Câu hỏi thường gặp (FAQ)">Câu hỏi thường gặp (FAQ)</option>
+                </select>
+              </div>
+
+              <!-- Thẻ (Tags Pill Input) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="tagInput" class="text-[12.5px] font-semibold text-[#1E1B3A]">Thẻ</label>
+                  <span class="num text-[11px] text-[#94A3B8]"><span id="tagCount">0</span> / 10</span>
+                </div>
+                <div id="tagsContainer" class="flex flex-wrap gap-1.5 mb-1.5"></div>
+                <input
+                  id="tagInput"
+                  onkeydown="handleTagKey(event)"
+                  onblur="commitTagsFromInput()"
+                  type="text"
+                  placeholder="Nhập thẻ, cách nhau dấu phẩy..."
+                  class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none"
+                />
+                <p class="text-[11px] text-[#94A3B8] mt-1">Cách nhau dấu phẩy hoặc nhấn Enter, tối đa <span class="num">10</span> thẻ</p>
+              </div>
+
+              <!-- Cho sale Toggle Switch -->
+              <div class="pt-1 border-t border-[#ECEEF5] flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-[12.5px] font-semibold text-[#1E1B3A]">Cho sale</p>
+                  <p class="text-[11px] text-[#646A82]">Guest mẫu Sale đọc được bài này</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  id="forSaleSwitch"
+                  onclick="toggleSaleSwitch()"
+                  class="w-10 h-5.5 rounded-full bg-slate-200 p-0.5 transition-colors relative shrink-0"
+                >
+                  <span id="forSaleKnob" class="block w-4.5 h-4.5 rounded-full bg-white shadow-xs transition-transform translate-x-0"></span>
+                </button>
+              </div>
+
+              <!-- File đính kèm -->
+              <div class="pt-1 border-t border-[#ECEEF5]">
+                <label class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">File đính kèm</label>
+                <label for="fileInput" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[11px] border border-dashed border-[#CBD5E1] hover:border-[#4F46E5] bg-[#FAF9FE]/70 hover:bg-[#EEF0FF]/40 cursor-pointer transition-colors">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-4 h-4 text-[#4F46E5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                    <span id="fileNameLabel" class="text-[12px] text-[#646A82] truncate">Chọn tệp đính kèm...</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-[6px] bg-white border border-[#E2E8F0] text-[11px] font-semibold text-[#1E1B3A] shrink-0">Chọn tệp</span>
+                </label>
+                <input id="fileInput" type="file" multiple onchange="handleFileSelect(event)" class="hidden" />
+              </div>
+            </div>
+
+            <!-- Card 2: Kiểm tra & Gửi duyệt -->
+            <div class="bento-card p-5 space-y-3.5">
+              <p class="text-[12px] text-[#646A82] leading-relaxed">
+                Bấm <span class="font-semibold text-[#1E1B3A]">"Kiểm tra"</span> để xem lỗi và cảnh báo trước khi gửi duyệt.
+              </p>
+
+              <!-- Validation Result Box (Hidden until Kiểm tra / Gửi duyệt is clicked) -->
+              <div id="validationBox" class="hidden rounded-[11px] p-3 text-[12px] space-y-1.5"></div>
+
+              <div class="grid grid-cols-3 gap-2 pt-0.5">
+                <button type="button" onclick="saveDraft()" class="h-9 px-2.5 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12.5px] font-semibold text-[#1E1B3A] transition-colors">
+                  Lưu nháp
+                </button>
+                <button type="button" onclick="validateArticle(false)" class="h-9 px-2.5 rounded-[10px] bg-[#EEF0FF]/80 hover:bg-[#EEF0FF] border border-[#C7D2FE]/70 text-[12.5px] font-semibold text-[#4F46E5] transition-colors">
+                  Kiểm tra
+                </button>
+                <button type="button" onclick="submitArticle()" class="h-9 px-2.5 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold shadow-xs transition-colors">
+                  Gửi duyệt
+                </button>
+              </div>
+            </div>
+
+          </aside>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[10px] shadow-lg text-[12.5px] font-medium"></div>
+
+  <script>
+    let tags = [];
+    let isForSale = false;
+    let isPreview = false;
+
+    function updateCharCount(inputId, countId, max) {
+      const val = document.getElementById(inputId).value || '';
+      const el = document.getElementById(countId);
+      el.textContent = val.length;
+      el.className = val.length >= max * 0.9 ? 'text-amber-600 font-semibold' : 'text-[#646A82] font-medium';
+    }
+
+    function updateWordCount() {
+      const text = document.getElementById('contentEditor').value.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      document.getElementById('wordCountLabel').textContent = `${words} từ`;
+    }
+
+    function insertSyntax(prefix, suffix) {
+      const editor = document.getElementById('contentEditor');
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const selected = editor.value.substring(start, end) || 'nội dung';
+      const replacement = prefix + selected + suffix;
+      editor.setRangeText(replacement, start, end, 'select');
+      editor.focus();
+      updateWordCount();
+    }
+
+    function insertTableTemplate() {
+      const tpl = '\n| Cột 1 | Cột 2 | Cột 3 |\n| :--- | :--- | :--- |\n| Giá trị 1 | Giá trị 2 | Giá trị 3 |\n';
+      insertSyntax(tpl, '');
+    }
+
+    function toggleLinkPopover() {
+      const bar = document.getElementById('linkBar');
+      bar.classList.toggle('hidden');
+      if (!bar.classList.contains('hidden')) {
+        document.getElementById('linkUrlInput').focus();
+      }
+    }
+
+    function applyLink() {
+      const url = document.getElementById('linkUrlInput').value.trim() || 'https://';
+      insertSyntax('[Liên kết](', url + ')');
+      document.getElementById('linkUrlInput').value = '';
+      document.getElementById('linkBar').classList.add('hidden');
+    }
+
+    function togglePreviewMode() {
+      isPreview = !isPreview;
+      const editor = document.getElementById('contentEditor');
+      const preview = document.getElementById('contentPreview');
+      const btn = document.getElementById('previewToggleBtn');
+
+      if (isPreview) {
+        preview.textContent = editor.value.trim() || 'Chưa có nội dung để xem trước.';
+        editor.classList.add('hidden');
+        preview.classList.remove('hidden');
+        btn.textContent = 'Soạn thảo';
+        btn.className = 'px-2.5 py-0.5 rounded-[7px] bg-[#EEF0FF] text-[11.5px] font-semibold text-[#4F46E5] transition-colors';
+      } else {
+        preview.classList.add('hidden');
+        editor.classList.remove('hidden');
+        btn.textContent = 'Xem trước';
+        btn.className = 'px-2.5 py-0.5 rounded-[7px] border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[11.5px] font-medium text-[#646A82] transition-colors';
+      }
+    }
+
+    function handleTagKey(e) {
+      if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        commitTagsFromInput();
+      }
+    }
+
+    function commitTagsFromInput() {
+      const input = document.getElementById('tagInput');
+      const raw = input.value.split(',').map(t => t.trim()).filter(Boolean);
+      raw.forEach(t => {
+        if (tags.length < 10 && !tags.includes(t)) {
+          tags.push(t);
+        }
+      });
+      input.value = '';
+      renderTags();
+    }
+
+    function removeTag(index) {
+      tags.splice(index, 1);
+      renderTags();
+    }
+
+    function renderTags() {
+      document.getElementById('tagCount').textContent = tags.length;
+      const container = document.getElementById('tagsContainer');
+      container.innerHTML = tags.map((tag, idx) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] text-[11.5px] font-medium">
+          #${tag}
+          <button type="button" onclick="removeTag(${idx})" class="hover:text-rose-600 ml-0.5">×</button>
+        </span>
+      `).join('');
+    }
+
+    function toggleSaleSwitch() {
+      isForSale = !isForSale;
+      const sw = document.getElementById('forSaleSwitch');
+      const knob = document.getElementById('forSaleKnob');
+      sw.setAttribute('aria-checked', String(isForSale));
+      if (isForSale) {
+        sw.className = 'w-10 h-5.5 rounded-full bg-[#4F46E5] p-0.5 transition-colors relative shrink-0';
+        knob.className = 'block w-4.5 h-4.5 rounded-full bg-white shadow-xs transition-transform translate-x-4.5';
+      } else {
+        sw.className = 'w-10 h-5.5 rounded-full bg-slate-200 p-0.5 transition-colors relative shrink-0';
+        knob.className = 'block w-4.5 h-4.5 rounded-full bg-white shadow-xs transition-transform translate-x-0';
+      }
+    }
+
+    function handleFileSelect(e) {
+      const files = Array.from(e.target.files || []);
+      const label = document.getElementById('fileNameLabel');
+      if (files.length === 0) {
+        label.textContent = 'Chọn tệp đính kèm...';
+      } else if (files.length === 1) {
+        label.textContent = files[0].name;
+      } else {
+        label.textContent = `${files.length} tệp đã chọn`;
+      }
+    }
+
+    function validateArticle(isSubmitting) {
+      const title = document.getElementById('titleInput').value.trim();
+      const summary = document.getElementById('summaryInput').value.trim();
+      const content = document.getElementById('contentEditor').value.trim();
+      const category = document.getElementById('categorySelect').value;
+      const type = document.getElementById('typeSelect').value;
+
+      const errors = [];
+      const warnings = [];
+
+      if (!title) errors.push('Thiếu Tiêu đề bài viết');
+      if (!summary) errors.push('Thiếu Tóm tắt nội dung');
+      if (!content) errors.push('Thiếu Nội dung bài viết');
+      if (!category) errors.push('Chưa chọn Danh mục');
+      if (!type) errors.push('Chưa chọn Loại bài');
+
+      if (tags.length === 0) warnings.push('Chưa gắn thẻ (#tag) để dễ tìm kiếm');
+      if (content && content.length < 60) warnings.push('Nội dung bài viết còn khá ngắn');
+
+      const box = document.getElementById('validationBox');
+      box.classList.remove('hidden');
+
+      if (errors.length > 0) {
+        box.className = 'rounded-[11px] p-3 text-[12px] space-y-1 bg-rose-50 border border-rose-200 text-rose-700';
+        box.innerHTML = `
+          <p class="font-semibold">Cần bổ sung (${errors.length} lỗi):</p>
+          <ul class="list-disc pl-4 space-y-0.5">${errors.map(e => `<li>${e}</li>`).join('')}</ul>
+        `;
+        return false;
+      }
+
+      if (warnings.length > 0 && !isSubmitting) {
+        box.className = 'rounded-[11px] p-3 text-[12px] space-y-1 bg-amber-50 border border-amber-200 text-amber-800';
+        box.innerHTML = `
+          <p class="font-semibold">Đủ điều kiện gửi duyệt · ${warnings.length} gợi ý:</p>
+          <ul class="list-disc pl-4 space-y-0.5">${warnings.map(w => `<li>${w}</li>`).join('')}</ul>
+        `;
+        return true;
+      }
+
+      box.className = 'rounded-[11px] p-3 text-[12px] bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium';
+      box.textContent = '✓ Bài viết hợp lệ và sẵn sàng gửi duyệt!';
+      return true;
+    }
+
+    function saveDraft() {
+      const pill = document.getElementById('draftStatusPill');
+      pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-medium';
+      pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã lưu nháp lúc 06:56';
+      showToast('Đã lưu bản nháp bài viết');
+    }
+
+    function submitArticle() {
+      if (validateArticle(true)) {
+        const pill = document.getElementById('draftStatusPill');
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold';
+        pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Chờ duyệt';
+        showToast('Đã gửi bài viết lên hàng chờ duyệt!');
+      } else {
+        showToast('Vui lòng hoàn thiện các trường bắt buộc (*)');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2300);
+    }
+  </script>
+</body>
+</html>
