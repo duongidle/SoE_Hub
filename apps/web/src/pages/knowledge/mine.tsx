@@ -7,6 +7,7 @@ import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form"
 import { EmptyState } from "@/components/ui/states";
 import { api, fmtTime } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { SkillUploadDialog } from "../aihub/upload";
 import { CATEGORY_LABEL, ChipTabs, ColorChip, GROUP_LABEL, SearchBox, StateBadge } from "../library/common";
 
 export interface MineItem {
@@ -49,6 +50,7 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
     mutationFn: (v: { id: string; op: "archive" | "restore" }) => api("POST", `/posts/${v.id}/${v.op}`, {}),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [kind] }),
   });
+  const [uploading, setUploading] = useState<{ id?: string; name?: string } | null>(null);
   const [tab, setTab] = useState("");
   const [term, setTerm] = useState("");
   const shownOf = (p: MineItem) => (p.state === "archived" ? "archived" : p.working?.status ?? p.state);
@@ -64,7 +66,7 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
   const Icon = isArticle ? FileText : Code2;
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle actions={isArticle ? <Link to="/knowledge/soan" className={newBtn}><PenLine size={14} aria-hidden />Viết bài</Link> : <Link to="/ai-hub/tai-len" className={newBtn}><Upload size={14} aria-hidden />Tải lên skill</Link>}>
+      <PageTitle actions={isArticle ? <Link to="/knowledge/soan" className={newBtn}><PenLine size={14} aria-hidden />Viết bài</Link> : <button type="button" className={newBtn} onClick={() => setUploading({})}><Upload size={14} aria-hidden />Tải lên skill</button>}>
         {isArticle ? "Bài viết của tôi" : "Skill của tôi"}
       </PageTitle>
       {all.length > 0 && (
@@ -110,7 +112,7 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 {p.has_live && <Link to={isArticle ? "/knowledge/$id" : "/ai-hub/$id"} params={{ id: p.id }} className={linkBtn(true)}>Xem</Link>}
-                {edit && (isArticle ? <Link to="/knowledge/soan/$id" params={{ id: p.id }} className={linkBtn(false)}>Sửa</Link> : <Link to="/ai-hub/tai-len/$id" params={{ id: p.id }} className={linkBtn(false)}>Sửa</Link>)}
+                {edit && (isArticle ? <Link to="/knowledge/soan/$id" params={{ id: p.id }} className={linkBtn(false)}>Sửa</Link> : <button type="button" className={linkBtn(false)} onClick={() => setUploading({ id: p.id, name: p.title })}>Sửa</button>)}
                 {p.state === "archived" ? <Button variant="secondary" onClick={() => act.mutate({ id: p.id, op: "restore" })}>Bỏ lưu trữ</Button> : <Button variant="secondary" onClick={() => act.mutate({ id: p.id, op: "archive" })}>Lưu trữ</Button>}
               </div>
             </li>
@@ -118,6 +120,7 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
         })}
       </ul>
       {all.length > 0 && items.length === 0 && <EmptyState title="Không có mục nào khớp" hint="Đổi nhóm trạng thái hoặc từ khoá." />}
+      {uploading && <SkillUploadDialog id={uploading.id} name={uploading.name} onClose={() => setUploading(null)} />}
     </div>
   );
 }

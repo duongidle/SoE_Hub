@@ -10,6 +10,7 @@ import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { ChipTabs, CLIENT_LABEL, CodeFrame, ColorChip, CopyButton, GROUP_LABEL, LibraryHead, SearchBox, Snippet, TagStrip } from "../library/common";
 import { SkillDrawer, type SkillDetail } from "./detail";
+import { SkillUploadDialog } from "./upload";
 
 interface SkillCard {
   id: string;
@@ -26,8 +27,9 @@ interface SkillCard {
 const DEFAULTS = { q: "", group: "", client: "", tag: "", sort: "relevance" };
 
 /** The library of skills. `openId` (the /ai-hub/$id route) opens the drawer of that skill over the same list, so the filters stay. */
-export function AiHubPage({ openId }: { openId?: string }) {
+export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai-hub/tai-len[/$id] routes: the list with the upload dialog open. */ upload?: { id?: string } }) {
   const me = useMe().data;
+  const [uploading, setUploading] = useState<{ id?: string } | null>(upload ?? null);
   const nav = useNavigate();
   const qc = useQueryClient();
   const [f, set] = useUrlState(DEFAULTS);
@@ -57,7 +59,7 @@ export function AiHubPage({ openId }: { openId?: string }) {
             {can(me, "aihub:skill:post") && (
               <>
                 <Link to="/ai-hub/cua-toi" className={buttonClass({ variant: "secondary" })}><Bookmark size={14} aria-hidden className="text-muted-foreground" />Skill của tôi</Link>
-                <Link to="/ai-hub/tai-len" className={buttonClass()} data-testid="upload-skill"><Upload size={14} aria-hidden />Tải lên skill</Link>
+                <button type="button" className={buttonClass()} data-testid="upload-skill" onClick={() => setUploading({})}><Upload size={14} aria-hidden />Tải lên skill</button>
               </>
             )}
           </>
@@ -105,9 +107,16 @@ export function AiHubPage({ openId }: { openId?: string }) {
           </li>
         ))}
       </ul>
+      {uploading && <SkillUploadDialog id={uploading.id} onClose={() => { setUploading(null); if (upload) void nav({ to: "/ai-hub" }); }} />}
       {openId && <SkillDrawer key={openId} id={openId} onClose={() => goto(null)} />}
     </div>
   );
+}
+
+/** The routes /ai-hub/tai-len and /ai-hub/tai-len/$id: the library with the upload dialog open. */
+export function UploadRoute() {
+  const { id } = useParams({ strict: false }) as { id?: string };
+  return <AiHubPage key={id ?? "new"} upload={{ id }} />;
 }
 
 /** The route /ai-hub/$id: the library with this skill's drawer open. */

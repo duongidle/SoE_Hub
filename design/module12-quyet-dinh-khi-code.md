@@ -740,3 +740,22 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Thứ Hai: Tuần mới thuận lợi · Khởi động tuần mới nào. Thứ Sáu: Sắp cuối tuần rồi · Thứ Sáu rồi! Thứ Bảy và Chủ nhật: Cuối tuần vẫn ghé à? · Cuối tuần thong thả nhé.
 - Chung: Mừng quay lại · Hôm nay thế nào? · Hôm nay làm gì đây? · Gặp lại rồi.
 - Giao diện (`shell.tsx`): dưới 640px chỉ "<text><mark>" (cho xuống dòng, chữ nhỏ 14px, không cắt); từ 640px thêm ", <tên>" (tên truncate, mark ngoài phần truncate) và ngày muted.
+
+## 12H-58 Trang Viết bài theo mockup (04/12)
+
+- `pages/knowledge/editor.tsx`: hai cột rộng (cột phải 420px, dính), nhãn từng trường có bộ đếm (đỏ khi vượt 150/300/10), thanh công cụ nút chữ có vạch ngăn, Link và Ảnh mở `Popover` (ô URL + "Chèn", Link có "Bỏ link"; ảnh sai địa chỉ báo ngay trong popover), "Xem trước", công tắc "Cho sale" (`<button role="switch" aria-checked data-testid="f-for-sale">`, không dùng `Switch` chung vì nó là checkbox), file đính kèm dạng danh sách + ô viền đứt (chọn hoặc kéo thả, nhiều file), ba nút một hàng. Không đổi payload, lệnh, testid. Thêm `data-testid="preview-toggle"`.
+- Placeholder vùng soạn: không có extension Placeholder, dùng một `<span>` phủ khi `editor.isEmpty`; bộ đếm từ lấy từ `editor.getText()`.
+- Xem trước: vùng soạn ẩn bằng class `hidden` (editor vẫn sống nên không mất nội dung), thay bằng `ArticleView` (tách từ `read.tsx`, dùng chung với trang đọc; trang đọc truyền thêm dòng tác giả và file). Xem trước vẽ với trạng thái "published" để không hiện chip trạng thái.
+- Top bar: `lib/page-chrome.tsx` thêm `setChip` và hook `useLeafChip(label, tone)`; `shell.tsx` vẽ `Badge` sau breadcrumb (ẩn dưới 640px), thêm `crumbs` cho `/knowledge/soan*` ("Knowledge › Bài của tôi") và lớp `main` rộng hết vùng. Nhãn trạng thái dùng `STATE_LABEL` của `library/common.tsx` (nay export); bài chưa lưu "Bản nháp mới", sau Lưu nháp thành "Nháp".
+- Lệch mockup: thanh công cụ cao hơn chút (nút 36px cho chạm ở điện thoại); thẻ "Thuộc tính" dùng `Select` chung nên mũi tên và viền theo chuẩn app; chip trạng thái ẩn ở điện thoại. Sidebar giữ cột icon 12H-43.
+- Test: `pnpm typecheck`, eslint các file sửa sạch; `pnpm test:e2e stage8.spec.ts --project=desktop` 2 passed (không cần sửa spec). Ảnh scratchpad `12h58/`. Ảnh dùng spec tạm (đã xoá); tải file chụp bằng chặn PUT kho lưu trữ vì e2e không có kho thật.
+
+## 12H-59 Tải lên skill thành hộp thoại (04/12)
+
+- Làm theo mockup `soe_hub_ai_hub_popup_tai_len_skill.html`: đầu hộp icon + "Tải lên skill" (gửi bản mới: "Gửi bản mới của skill" + tên) + dòng phụ; thẻ "Gói skill *" viền đứt; thẻ trường (Nhóm *, Phiên bản *, Thẻ với gợi ý bên phải nhãn, Client là 4 ô chọn có checkbox, Phiên bản mới của skill đã có, Ghi chú); chân có dòng nhắc bên trái (sau khi kiểm tra thì thành kết quả gọn), Huỷ · Kiểm tra (primary nhạt) · Gửi duyệt. Client dùng checkbox trong thẻ (theo mockup, thay ý chip trong thiết kế).
+- `Modal` (`components/ui/form.tsx`) thêm hai prop tuỳ chọn `headerNode` và `footer`: có một trong hai thì hộp có đầu, thân cuộn trong hộp, chân cố định; không có thì giữ nguyên bố cục cũ (mọi nơi gọi khác không đổi).
+- Chi tiết lỗi/cảnh báo (`IssueList`, `issues-all`) nằm cuối thân hộp, chân chỉ ghi tóm tắt (n lỗi, cảnh báo / Đạt).
+- Tên skill ở tiêu đề: `Sửa` ở Skill của tôi và chi tiết truyền `name`; đường dẫn cũ `/ai-hub/tai-len/$id` tự đọc tên từ `GET /aihub/skills/:id`.
+- Gửi xong: thông báo như cũ, làm mới `["aihub"]` và `["skill"]`, đóng hộp, ở lại trang. Spec `stage8` sửa theo luồng mới: sau Gửi duyệt hộp đóng và ở `/ai-hub`, rồi vào `/ai-hub/cua-toi` kiểm.
+- Lệch mockup: chữ "Gửi duyệt" giữ (có sẵn trong mockup), nút chọn tệp dùng nút chung 32px, dropdown dùng `Select` chung; ở điện thoại hộp là tấm trượt từ đáy.
+- Ảnh scratchpad `12h59/` (`{light,dark}-{1440,375}-{empty,checked}.png`, `light-1440-newversion.png`); spec tạm đã xoá.

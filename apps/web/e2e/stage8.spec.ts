@@ -96,7 +96,9 @@ test("skill AI Hub: tải zip có đường dẫn cá nhân, gửi kèm cảnh b
   await expect(up.getByText("Đạt, có cảnh báo")).toBeVisible();
   await expect(up.getByTestId("issues-all")).toContainText("đường dẫn máy cá nhân");
   await up.getByTestId("submit").click();
-  await expect(up).toHaveURL(/\/ai-hub\/cua-toi$/);
+  await expect(up.getByRole("dialog")).toHaveCount(0);
+  await expect(up).toHaveURL(/\/ai-hub$/);
+  await up.goto("/ai-hub/cua-toi");
   await expect(up.getByTestId("mine-item").filter({ hasText: name })).toContainText("Chờ duyệt");
 
   const mp = mgrS.page;

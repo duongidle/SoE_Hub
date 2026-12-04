@@ -129,36 +129,69 @@ export function Table({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Dialog with focus trap, Esc to close and a close button. `dirty` asks before closing with unsaved changes. */
-export function Modal({ title, open, onClose, children, dirty, wide, maxWidth }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode; dirty?: boolean; wide?: boolean; maxWidth?: string }) {
+/**
+ * Dialog with focus trap, Esc to close and a close button. `dirty` asks before closing with unsaved changes.
+ * `headerNode` (shown in place of the text of `title`, which stays the accessible name) and `footer` switch to the panel layout: a header strip, a body that scrolls inside the box, and a footer strip that stays at the bottom.
+ */
+export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, headerNode, footer }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode; dirty?: boolean; wide?: boolean; maxWidth?: string; headerNode?: React.ReactNode; footer?: React.ReactNode }) {
   const [asking, setAsking] = React.useState(false);
   const tryClose = () => {
     if (dirty) setAsking(true);
     else onClose();
   };
+  const panel = !!headerNode || !!footer;
+  const closeBtn = (
+    <Button variant="ghost" onClick={tryClose} aria-label="Đóng" className="shrink-0 !px-2">
+      <X size={20} aria-hidden />
+    </Button>
+  );
+  const askBar = asking && (
+    <div role="alertdialog" aria-label="Bỏ thay đổi?" className={cn("flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-sm", panel ? "m-3" : "mt-4")}>
+      <span>Có thay đổi chưa lưu. Đóng và bỏ thay đổi?</span>
+      <span className="flex gap-2">
+        <Button variant="secondary" onClick={() => setAsking(false)}>Tiếp tục sửa</Button>
+        <Button variant="danger" onClick={() => { setAsking(false); onClose(); }}>Bỏ thay đổi</Button>
+      </span>
+    </div>
+  );
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && tryClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={cn("fade-up contain-scroll-y fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 overflow-y-auto rounded-t-card border border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-card", maxWidth ?? (wide ? "max-w-2xl" : "max-w-lg"))}
+          className={cn(
+            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-card border border-border bg-card shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-card",
+            panel ? "flex flex-col overflow-hidden" : "contain-scroll-y overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+            maxWidth ?? (wide ? "max-w-2xl" : "max-w-lg"),
+          )}
         >
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <Dialog.Title className="text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Dialog.Title>
-            <Button variant="ghost" onClick={tryClose} aria-label="Đóng" className="shrink-0 !px-2">
-              <X size={20} aria-hidden />
-            </Button>
-          </div>
-          {children}
-          {asking && (
-            <div role="alertdialog" aria-label="Bỏ thay đổi?" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-sm">
-              <span>Có thay đổi chưa lưu. Đóng và bỏ thay đổi?</span>
-              <span className="flex gap-2">
-                <Button variant="secondary" onClick={() => setAsking(false)}>Tiếp tục sửa</Button>
-                <Button variant="danger" onClick={() => { setAsking(false); onClose(); }}>Bỏ thay đổi</Button>
-              </span>
-            </div>
+          {panel ? (
+            <>
+              <div className="flex items-center justify-between gap-2 border-b border-border-soft px-5 py-4">
+                <Dialog.Title className="min-w-0 flex-1 text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
+                  {headerNode ? (
+                    <>
+                      <span className="sr-only">{title}</span>
+                      <span aria-hidden className="block min-w-0">{headerNode}</span>
+                    </>
+                  ) : title}
+                </Dialog.Title>
+                {closeBtn}
+              </div>
+              <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+              {askBar}
+              {footer && <div className="border-t border-border-soft px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
+            </>
+          ) : (
+            <>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <Dialog.Title className="text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Dialog.Title>
+                {closeBtn}
+              </div>
+              {children}
+              {askBar}
+            </>
           )}
         </Dialog.Content>
       </Dialog.Portal>

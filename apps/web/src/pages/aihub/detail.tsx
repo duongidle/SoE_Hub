@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Download, Monitor, Sparkles, Terminal, FileText, FileCode } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +8,7 @@ import { PersonChip } from "@/components/ui/person";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, fmtTime } from "@/lib/api";
+import { SkillUploadDialog } from "./upload";
 import { ChipTabs, CLIENT_LABEL, CodeFrame, CopyButton, GROUP_LABEL, StateBadge, TagChips } from "../library/common";
 
 export interface SkillDetail {
@@ -56,6 +56,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
   const [tab, setTab] = useState<Tab>("install");
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"unpublish" | "archive" | null>(null);
+  const [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["aihub", "skill", id], queryFn: () => api<SkillDetail>("GET", `/aihub/skills/${id}`) });
   const versions = useQuery({ queryKey: ["aihub", "versions", id], queryFn: () => api<{ items: VersionRow[] }>("GET", `/posts/${id}/versions`) });
   const file = useQuery({ queryKey: ["aihub", "file", id, open], enabled: !!open, queryFn: () => api<SkillDetail>("GET", `/aihub/skills/${id}?path=${encodeURIComponent(open!)}`) });
@@ -103,7 +104,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
               <TagChips tags={s.tags} />
               {(s.is_author || s.can_review) && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {s.is_author && <Link to="/ai-hub/tai-len/$id" params={{ id }} className="inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-primary-soft">Sửa</Link>}
+                  {s.is_author && <Button variant="secondary" onClick={() => setEditing(true)}>Sửa</Button>}
                   {s.can_review && <Button variant="secondary" onClick={() => setConfirm("unpublish")}>Gỡ xuất bản</Button>}
                   <Button variant="secondary" onClick={() => setConfirm("archive")}>Lưu trữ</Button>
                 </div>
@@ -168,6 +169,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
           </div>
         )}
       </Drawer>
+      {editing && <SkillUploadDialog id={id} name={s?.name} onClose={() => setEditing(false)} />}
       {confirm && (
         <ConfirmDialog
           title={confirm === "unpublish" ? "Gỡ xuất bản skill này?" : "Lưu trữ skill này?"}
