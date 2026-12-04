@@ -77,11 +77,20 @@ export async function openFilters(page: Page): Promise<void> {
 }
 
 export async function openSelect(trigger: Locator): Promise<Locator> {
-  const handle = await trigger.elementHandle();
-  if (!handle) throw new Error("openSelect: trigger not found");
-  await handle.click();
-  await expect.poll(() => handle.getAttribute("aria-expanded")).toBe("true");
-  const id = await handle.getAttribute("aria-controls");
+  // The trigger can be replaced by a re-render (data arrived) between finding it and the click: the handle is then detached, so find it again.
+  let handle = await trigger.elementHandle();
+  for (let attempt = 1; ; attempt++) {
+    if (!handle) throw new Error("openSelect: trigger not found");
+    try {
+      await handle.click();
+      break;
+    } catch (e) {
+      if (attempt >= 3 || !/not attached to the DOM/.test(String(e))) throw e;
+      handle = await trigger.elementHandle();
+    }
+  }
+  await expect.poll(() => handle!.getAttribute("aria-expanded")).toBe("true");
+  const id = await handle!.getAttribute("aria-controls");
   const list = trigger.page().locator(`[id="${id}"]`);
   await expect(list).toBeVisible();
   return list;
