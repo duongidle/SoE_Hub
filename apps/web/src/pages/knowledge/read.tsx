@@ -26,6 +26,26 @@ export interface ArticleDetail {
   attachments: { id: string; filename: string; size_bytes: number }[];
 }
 
+/** The article as a reader sees it (badges, title, summary, tags, body). The reading page and the editor's preview both draw it; `meta` and `foot` are the page's own extras (author line, attachments). */
+export function ArticleView({ content: c, state, meta, foot }: { content: ArticleDetail["content"]; state: string; meta?: React.ReactNode; foot?: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-[72ch]">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {c.category && <Badge tone="primary">{CATEGORY_LABEL[c.category] ?? c.category}</Badge>}
+        {c.type && <Badge tone="info">{TYPE_LABEL[c.type] ?? c.type}</Badge>}
+        {c.for_sale && <Badge tone="ai">Cho sale</Badge>}
+        {state !== "published" && <StateBadge state={state} />}
+      </div>
+      <h1 className="mt-3 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl" data-testid="article-title">{c.title}</h1>
+      {meta}
+      <p className="mt-4 text-base leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{c.summary}</p>
+      <div className="mt-3"><TagChips tags={c.tags} /></div>
+      <div className="mt-5 border-t border-border-soft pt-5"><RichView doc={c.body} /></div>
+      {foot}
+    </div>
+  );
+}
+
 export function ArticlePage() {
   const { id } = useParams({ strict: false }) as { id: string };
   const nav = useNavigate();
@@ -54,34 +74,30 @@ export function ArticlePage() {
     <div className="mx-auto max-w-[1100px]">
       <article className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="min-w-0 rounded-card border border-border bg-card p-5 shadow-sm sm:p-8">
-          <div className="mx-auto max-w-[72ch]">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {c.category && <Badge tone="primary">{CATEGORY_LABEL[c.category] ?? c.category}</Badge>}
-              {c.type && <Badge tone="info">{TYPE_LABEL[c.type] ?? c.type}</Badge>}
-              {c.for_sale && <Badge tone="ai">Cho sale</Badge>}
-              {a.state !== "published" && <StateBadge state={a.state} />}
-            </div>
-            <h1 className="mt-3 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl" data-testid="article-title">{c.title}</h1>
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="article-meta">
-              <PersonChip person={{ id: a.author.id, full_name: a.author.name }} />
-              {a.published_at && <span>Xuất bản {fmtTime(a.published_at)}</span>}
-              {a.updated_at && <span>Cập nhật {fmtTime(a.updated_at)}</span>}
-              <span className="inline-flex items-center gap-1"><Eye size={14} aria-hidden />{a.view_count} lượt xem</span>
-            </div>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{c.summary}</p>
-            <div className="mt-3"><TagChips tags={c.tags} /></div>
-            <div className="mt-5 border-t border-border-soft pt-5"><RichView doc={c.body} /></div>
-            {a.attachments.length > 0 && (
-              <section className="mt-6 border-t border-border-soft pt-4">
-                <h2 className="mb-1 text-base font-semibold">File đính kèm</h2>
-                <ul className="text-sm">
-                  {a.attachments.map((f) => (
-                    <li key={f.id}><button type="button" className="min-h-9 text-primary underline" onClick={() => void download(f.id)}>{f.filename}</button> <span className="text-muted-foreground">({Math.ceil(f.size_bytes / 1024)} KB)</span></li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
+          <ArticleView
+            content={c}
+            state={a.state}
+            meta={
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="article-meta">
+                <PersonChip person={{ id: a.author.id, full_name: a.author.name }} />
+                {a.published_at && <span>Xuất bản {fmtTime(a.published_at)}</span>}
+                {a.updated_at && <span>Cập nhật {fmtTime(a.updated_at)}</span>}
+                <span className="inline-flex items-center gap-1"><Eye size={14} aria-hidden />{a.view_count} lượt xem</span>
+              </div>
+            }
+            foot={
+              a.attachments.length > 0 && (
+                <section className="mt-6 border-t border-border-soft pt-4">
+                  <h2 className="mb-1 text-base font-semibold">File đính kèm</h2>
+                  <ul className="text-sm">
+                    {a.attachments.map((f) => (
+                      <li key={f.id}><button type="button" className="min-h-9 text-primary underline" onClick={() => void download(f.id)}>{f.filename}</button> <span className="text-muted-foreground">({Math.ceil(f.size_bytes / 1024)} KB)</span></li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            }
+          />
         </div>
         <aside className="flex flex-col gap-4 text-sm lg:sticky lg:top-2">
           {(a.is_author || a.can_review) && (

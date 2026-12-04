@@ -4,8 +4,12 @@ import * as React from "react";
  * What a page can hand to the shell's top bar: the last breadcrumb (a name the menu does not know, such as a datahub
  * or a form) and its action buttons (rendered into the slot at the right of the bar, before the bell).
  */
+export type LeafChip = { label: string; tone: "ok" | "warn" | "bad" | "muted" };
+
 export type PageChrome = {
   setLeaf: (name: string | null) => void;
+  /** A small status chip next to the breadcrumb (for example the state of the article being edited). */
+  setChip: (chip: LeafChip | null) => void;
   /** Called with +1 / -1 while a page has actions in the slot (the shell shows the "..." button on a narrow screen). */
   addActions: (delta: number) => void;
   /** The node the actions are portaled into (null until the shell has mounted it). */
@@ -24,4 +28,14 @@ export function useCrumbs(name: string | null | undefined) {
     setLeaf(name);
     return () => setLeaf(null);
   }, [setLeaf, name]);
+}
+
+/** Puts a status chip after the breadcrumb for as long as the page is shown. */
+export function useLeafChip(label: string | null | undefined, tone: LeafChip["tone"] = "muted") {
+  const setChip = usePageChrome()?.setChip;
+  React.useEffect(() => {
+    if (!setChip || !label) return;
+    setChip({ label, tone });
+    return () => setChip(null);
+  }, [setChip, label, tone]);
 }

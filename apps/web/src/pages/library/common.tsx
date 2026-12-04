@@ -66,7 +66,7 @@ export function otherIssues(check: CheckResult | null, fields: string[]): CheckR
   return { errors: check.errors.filter((i) => !known(i)), warnings: check.warnings.filter((i) => !known(i)) };
 }
 
-const STATE_LABEL: Record<string, { label: string; tone: "ok" | "warn" | "bad" | "muted" }> = {
+export const STATE_LABEL: Record<string, { label: string; tone: "ok" | "warn" | "bad" | "muted" }> = {
   draft: { label: "Nháp", tone: "muted" },
   pending: { label: "Chờ duyệt", tone: "warn" },
   returned: { label: "Bị trả lại", tone: "bad" },

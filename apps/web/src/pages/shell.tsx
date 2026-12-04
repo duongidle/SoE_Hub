@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
 import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -8,7 +9,7 @@ import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
 import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
-import { PageChromeContext } from "@/lib/page-chrome";
+import { PageChromeContext, type LeafChip } from "@/lib/page-chrome";
 import { api } from "@/lib/api";
 import { ThemeSync } from "@/lib/appearance-sync";
 import { Palette } from "lucide-react";
@@ -107,6 +108,7 @@ type Crumb = { label: string; to?: string };
 function crumbs(path: string): Crumb[] {
   if (path === "/cai-dat") return [{ label: "Cài đặt" }];
   if (path === "/duyet") return reviewKind() === "skill" ? [{ label: "AI Hub", to: "/ai-hub" }, { label: "Duyệt skill" }] : [{ label: "Knowledge", to: "/knowledge" }, { label: "Duyệt bài" }];
+  if (path.startsWith("/knowledge/soan")) return [{ label: "Knowledge", to: "/knowledge" }, { label: "Bài của tôi", to: "/knowledge/cua-toi" }];
   const setting = settingsLinkFor(path);
   if (setting) return [{ label: "Cài đặt", to: "/cai-dat" }, { label: setting.label, to: setting.to }];
   const item = NAV.filter((n) => (n.to === "/" ? path === "/" : path === n.to || path.startsWith(`${n.to}/`))).sort((x, y) => y.to.length - x.to.length)[0];
@@ -202,6 +204,7 @@ export function Shell() {
   const open = openPath === path;
   // Page-owned parts of the top bar: the last breadcrumb and the slot for the page's action buttons.
   const [leaf, setLeaf] = useState<string | null>(null);
+  const [leafChip, setChip] = useState<LeafChip | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const [actionCount, setActionCount] = useState(0);
   const [actionsOpenPath, setActionsOpenPath] = useState<string | null>(null);
@@ -213,7 +216,7 @@ export function Shell() {
     actionsEl.addEventListener("click", close);
     return () => actionsEl.removeEventListener("click", close);
   }, [actionsEl]);
-  const chrome = useMemo(() => ({ setLeaf, addActions: (d: number) => setActionCount((c) => c + d), actionsEl }), [actionsEl]);
+  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl }), [actionsEl]);
   // While the session is being closed the signed-in screens leave first, so no page, focus refetch or live stream goes out with the dying session (stray 401).
   useLiveUpdates(!!me && !closing);
   useSearchHotkey();
@@ -340,6 +343,7 @@ export function Shell() {
                 })}
               </nav>
               )}
+              {leafChip && <Badge tone={leafChip.tone} className="ml-1 shrink-0 whitespace-nowrap max-sm:hidden" data-testid="leaf-chip">{leafChip.label}</Badge>}
               <SaveStatus className="ml-1" />
               <div className="ml-auto flex items-center gap-1">
                 {actionCount > 0 && (
@@ -369,7 +373,7 @@ export function Shell() {
               </div>
             </header>
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
-              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/" ? "mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-6" : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-8"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
+              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-6" : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-8"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
           </div>
         </Dialog.Root>
