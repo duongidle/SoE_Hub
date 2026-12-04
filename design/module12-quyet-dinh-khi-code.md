@@ -819,3 +819,8 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 - `dashboard/filter-bar.tsx` `FilterBar`: bỏ chữ "Lọc" cạnh icon phễu; nút vuông 28px (`!px-0 sm:!min-w-7`) khi chưa lọc, `!px-2` khi đang lọc để số điều kiện vẫn hiện cạnh icon. Giữ `title`/`aria-label` ("Lọc" / "Lọc n"), `data-testid="filter-open"`, `TOOL_ON`. `FilterBar` dùng chung nên dashboard Tổng quan, Datahub và Deal đều đổi (Opus chốt thống nhất).
 - Spec chỉ dùng `filter-open`/`aria-label`, không có chỗ dùng chữ "Lọc" của nút này (`stage1` "Lọc" là nút của form), nên không chạy e2e. `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ `gen-theme-images.mjs`). Ảnh dashboard Datahub: scratchpad `12h68/light-datahub-dashboard.png`.
+
+## 12H-71 Hàng công cụ dashboard cùng cỡ, cùng màu (04/12)
+
+- Dương: phễu lọc nhạt và lệch so với ↗, ghim, "•••". Thêm `TOOL_ICON` (`datahub/view-tools.tsx`): nút icon 28px vuông, bo 7px, `text-foreground`. Phễu (`dashboard/filter-bar.tsx`, khi chưa lọc), ↗, ghim và "•••" (`home-tabs.tsx`) cùng dùng; icon cùng cỡ 16; phễu khi đang lọc vẫn `TOOL_BTN` + `TOOL_ON`.
+- Ô chứa `FilterBar` ở Tổng quan bỏ `pb-1` (làm phễu cao hơn các nút còn lại 2px). Đo ở 1440: cả năm nút và ô "Mọi thời gian" cùng tâm dọc (Tổng quan 112,5; dashboard Datahub 102), nút 28x28, màu icon cùng một giá trị. Ảnh: scratchpad `12h71/`. Chạy `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ); không đổi selector nên không chạy e2e.

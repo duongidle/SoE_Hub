@@ -7,7 +7,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { RANGES, rangeToken } from "@/lib/dashboard/config";
 import { cn } from "@/lib/utils";
 import type { DashCondition, DashFilters, FilterField, PickInfo } from "@/lib/dashboard/types";
-import { TOOL_BTN, TOOL_ON } from "../view-tools";
+import { TOOL_BTN, TOOL_ICON, TOOL_ON } from "../view-tools";
 
 const OP_WORD: Record<DashCondition["op"], string> = { eq: "=", neq: "≠", contains: "chứa", in: "thuộc" };
 const show = (v: DashCondition["value"]) => (Array.isArray(v) ? v.join(", ") : v === true ? "Có" : v === false ? "Không" : String(v));
@@ -142,8 +142,8 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
           align="end"
           width="w-[26rem]"
           trigger={
-            <Button variant="ghost" title="Lọc" aria-label={n ? `Lọc ${n}` : "Lọc"} className={cn(TOOL_BTN, n ? TOOL_ON : "text-foreground hover:!bg-muted", n ? "!px-2" : "!px-0 sm:!min-w-7")} data-testid="filter-open">
-              <Filter size={14} aria-hidden className={cn(!n && "text-faint")} />
+            <Button variant="ghost" title="Lọc" aria-label={n ? `Lọc ${n}` : "Lọc"} className={cn(n ? [TOOL_BTN, TOOL_ON, "!px-2"] : [TOOL_ICON, "hover:!bg-muted"])} data-testid="filter-open">
+              <Filter size={16} aria-hidden />
               {n > 0 && <span aria-hidden className="text-xs font-medium">{n}</span>}
             </Button>
           }

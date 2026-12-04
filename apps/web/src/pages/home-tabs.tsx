@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, Pin, PinOff, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/form";
+import { TOOL_ICON } from "@/pages/datahub/view-tools";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { FitTabs } from "@/components/ui/fit-tabs";
 import { Popover } from "@/components/ui/popover";
@@ -58,7 +59,7 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (id: string)
       onOpenChange={setOpen}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !px-1.5" data-testid="pin-dashboard">
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className={TOOL_ICON} data-testid="pin-dashboard">
           <Pin size={16} aria-hidden />
         </Button>
       }
@@ -106,7 +107,7 @@ function SharedPane({ open, onOpen, filterSlot }: { open: string; onOpen: (id: s
         <button type="button" onClick={() => onOpen("")} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="shared-back">
           <ChevronLeft size={16} aria-hidden /> Dashboard được chia sẻ
         </button>
-        <DashboardView key={open} dashboardId={open} mode="viewer" flat filterSlot={filterSlot} />
+        <DashboardView key={open} dashboardId={open} mode="viewer" filterSlot={filterSlot} />
       </div>
     );
   }
@@ -141,7 +142,7 @@ function SharedPane({ open, onOpen, filterSlot }: { open: string; onOpen: (id: s
 function PinnedPane({ tab, filterSlot }: { tab: PinnedTab; filterSlot: HTMLElement | null }) {
   return (
     <div data-testid="home-dashboard-canvas">
-      <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} flat filterSlot={filterSlot} />
+      <DashboardView key={tab.id} dashboardId={tab.id} mode="viewer" header={false} recent={false} filterSlot={filterSlot} />
     </div>
   );
 }
@@ -198,7 +199,7 @@ export function DashboardTabs() {
   const menu = current && (
     <Menu
       trigger={
-        <Button variant="ghost" aria-label={`Tuỳ chọn tab ${current.name}`} className="!px-1.5">
+        <Button variant="ghost" aria-label={`Tuỳ chọn tab ${current.name}`} className={TOOL_ICON}>
           <MoreHorizontal size={16} aria-hidden />
         </Button>
       }
@@ -245,10 +246,10 @@ export function DashboardTabs() {
           )}
         />
       </div>
-        <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end pb-1 max-sm:order-last max-sm:basis-full empty:hidden" />
+        <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end max-sm:order-last max-sm:basis-full empty:hidden" />
         <div className="flex shrink-0 items-center gap-1">
           {current && (
-              <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: current.datahub_id, dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: "!px-1.5" })} data-testid="home-open-dashboard">
+              <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: current.datahub_id, dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: TOOL_ICON })} data-testid="home-open-dashboard">
               <ArrowUpRight size={16} aria-hidden />
             </Link>
           )}
