@@ -97,7 +97,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 | `SKILL.md` dài quá 500 dòng | Cảnh báo |
 | Có email, tên người cụ thể trong nội dung | Cảnh báo |
 
-Hai skill đã xuất bản không được trùng `name` (để cài không đè nhau): khi duyệt skill trùng `name` với skill của người khác, người duyệt trả lại để đổi tên. **"Phiên bản mới của skill X" (`replaces`) chỉ chọn được skill của chính tác giả** (Dương chốt 04/12/2026, thay "cùng tác giả hoặc người duyệt đồng ý"): web chỉ liệt kê skill đang xuất bản do chính mình là tác giả, server chặn `replaces` trỏ tới skill của người khác. Lý do: bản mới được duyệt sẽ lưu trữ skill cũ, người duyệt dễ bỏ sót, tác giả gốc không được báo. Muốn cải tiến skill người khác thì tải lên skill riêng tên khác; tác giả nghỉ thì chuyển giao skill trước.
+Hai skill đã xuất bản không được trùng `name` (để cài không đè nhau): khi duyệt skill trùng `name` với skill của người khác, người duyệt trả lại để đổi tên. **"Phiên bản mới của skill X" (`replaces`) chỉ chọn được skill của chính tác giả** (Dương chốt 04/12/2026, thay "cùng tác giả hoặc người duyệt đồng ý"): web chỉ liệt kê skill đang xuất bản do chính mình là tác giả, server chặn `replaces` trỏ tới skill của người khác. Lý do: bản mới được duyệt sẽ lưu trữ skill cũ, người duyệt dễ bỏ sót, tác giả gốc không được báo. Muốn cải tiến skill người khác thì tải lên skill riêng tên khác. Chuyển giao (Module 1) **không** chuyển skill và bài Knowledge (Dương chốt 04/12/2026): tác giả nghỉ thì skill của họ giữ nguyên, ai muốn cập nhật thì tải lên skill mới tên khác.
 
 ### 4.3 Cài đặt
 
