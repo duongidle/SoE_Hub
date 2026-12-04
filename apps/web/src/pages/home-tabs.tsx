@@ -261,7 +261,7 @@ export function DashboardTabs() {
           {/* Shared with me: the sharer's datahub may be closed to me, so go to the shared-dashboard page. */}
           {current && (
               current.role === "owner" ? (
-                <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: current.datahub_id, dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: TOOL_ICON })} data-testid="home-open-dashboard">
+                <Link to="/datahub/dashboard/$dashboardId" params={{ dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: TOOL_ICON })} data-testid="home-open-dashboard">
                   <ArrowUpRight size={16} aria-hidden />
                 </Link>
               ) : (

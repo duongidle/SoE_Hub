@@ -15,7 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
-import { createTable, deleteTable, dhKeys, getDatahub, restoreTable, updateTable } from "@/lib/datahub/api";
+import { createTable, deleteTable, dhKeys, getDatahub, getTable, restoreTable, updateTable } from "@/lib/datahub/api";
+import { dashKeys, getDashboard } from "@/lib/dashboard/api";
 import type { DatahubBrief, TableBrief } from "@/lib/datahub/types";
 import { cn } from "@/lib/utils";
 import { nameError } from "./list";
@@ -28,18 +29,25 @@ import { TableView } from "./table-view";
 
 /** `/datahub/:datahubId/:tableId` — the tabs of the tables of one datahub, and the open table below them. */
 export function DatahubPage() {
-  const { datahubId, tableId, dashboardId } = useParams({ strict: false }) as { datahubId: string; tableId?: string; dashboardId?: string };
+  const { datahubId: pathDatahubId, tableId, dashboardId } = useParams({ strict: false }) as { datahubId?: string; tableId?: string; dashboardId?: string };
   const onDashboard = useRouterState({ select: (s) => /\/dashboard(\/|$)/.test(s.location.pathname) });
   const nav = useNavigate();
-  const q = useQuery({ queryKey: dhKeys.datahub(datahubId), queryFn: () => getDatahub(datahubId), retry: (n, e) => !(e instanceof ApiError) && n < 2 });
-  const dh = q.data;
+  // /datahub/bang/<table> and /datahub/dashboard/<dashboard> carry no datahub id: it comes from the table or dashboard itself (12H-78).
+  const retry = (n: number, e: unknown) => !(e instanceof ApiError) && n < 2;
+  const byTable = useQuery({ queryKey: dhKeys.table(tableId ?? ""), queryFn: () => getTable(tableId!), enabled: !pathDatahubId && !!tableId, retry });
+  const byDash = useQuery({ queryKey: dashKeys.one(dashboardId ?? ""), queryFn: () => getDashboard(dashboardId!), enabled: !pathDatahubId && !tableId && !!dashboardId, retry });
+  const lookup = tableId ? byTable : byDash;
+  const datahubId = pathDatahubId ?? lookup.data?.datahub_id ?? "";
+  const dhQ = useQuery({ queryKey: dhKeys.datahub(datahubId), queryFn: () => getDatahub(datahubId), enabled: !!datahubId, retry });
+  const q = pathDatahubId || lookup.data ? dhQ : lookup;
+  const dh = dhQ.data;
 
   // No table in the address: open the first one (the address then holds the table, so the link can be sent).
   useEffect(() => {
-    if (dh && !tableId && !onDashboard && dh.tables[0]) void nav({ to: "/datahub/$datahubId/$tableId", params: { datahubId, tableId: dh.tables[0].id }, replace: true });
+    if (dh && !tableId && !onDashboard && dh.tables[0]) void nav({ to: "/datahub/bang/$tableId", params: { tableId: dh.tables[0].id }, replace: true });
   }, [dh, tableId, onDashboard, datahubId, nav]);
 
-  if (q.isLoading) {
+  if (q.isLoading || (!pathDatahubId && lookup.data && dhQ.isLoading)) {
     return (
       <div className="flex flex-col gap-3" aria-busy="true" aria-label="Đang tải datahub">
         <Skeleton className="h-8 w-64" />
@@ -164,8 +172,8 @@ function TableList({ dh, currentId, onReorder }: { dh: DatahubBrief; currentId?:
     id: t.id,
     name: t.name,
     drag: dh.access === "owner",
-    to: "/datahub/$datahubId/$tableId",
-    params: { datahubId: dh.id, tableId: t.id },
+    to: "/datahub/bang/$tableId",
+    params: { tableId: t.id },
     icon: t.kind === "merged" ? <Layers size={16} aria-hidden className="shrink-0 text-primary" /> : <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />,
     extra: (
       <>
@@ -270,7 +278,7 @@ function TableTabs({ dh, currentId, dashboardOn }: { dh: DatahubBrief; currentId
               const on = t.id === currentId;
               return (
                 <TabBox key={t.id} id={t.id} drag={owner}>
-                  <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: dh.id, tableId: t.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", owner && TAB_MENU_PAD)} title={t.name}>
+                  <Link to="/datahub/bang/$tableId" params={{ tableId: t.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", owner && TAB_MENU_PAD)} title={t.name}>
                     {t.kind === "merged" && <Layers size={14} aria-label="Bảng gộp" className="shrink-0" />}
                     <span className="truncate">{t.name}</span>
                   </Link>
@@ -312,7 +320,7 @@ function TableTabs({ dh, currentId, dashboardOn }: { dh: DatahubBrief; currentId
             const t = await createTable(dh.id, name);
             await qc.invalidateQueries({ queryKey: dhKeys.datahub(dh.id) });
             await qc.invalidateQueries({ queryKey: dhKeys.list });
-            void nav({ to: "/datahub/$datahubId/$tableId", params: { datahubId: dh.id, tableId: t.id } });
+            void nav({ to: "/datahub/bang/$tableId", params: { tableId: t.id } });
             notify.ok(`Đã thêm bảng "${name}"`);
           }}
         />
@@ -339,7 +347,7 @@ function TableTabs({ dh, currentId, dashboardOn }: { dh: DatahubBrief; currentId
           onClose={() => setDialog(null)}
           onDone={() => {
             const rest = dh.tables.filter((x) => x.id !== dialog.t.id);
-            if (dialog.t.id === currentId) void nav({ to: rest[0] ? "/datahub/$datahubId/$tableId" : "/datahub/$datahubId", params: { datahubId: dh.id, tableId: rest[0]?.id ?? "" } as never, replace: true });
+            if (dialog.t.id === currentId) void nav(rest[0] ? { to: "/datahub/bang/$tableId", params: { tableId: rest[0].id }, replace: true } : { to: "/datahub/$datahubId", params: { datahubId: dh.id }, replace: true });
           }}
         />
       )}

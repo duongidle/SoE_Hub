@@ -156,7 +156,7 @@ export function OriginLink({ tableId, rowId }: { tableId: string; rowId: string 
   if (!o.source_datahub_id || !o.source_table_name) return <p className="px-4 pt-2 text-xs text-muted-foreground" data-testid="merge-origin">Dòng gốc không còn (bảng nguồn đã xoá hoặc dòng đã bị xoá).</p>;
   return (
     <p className="px-4 pt-2 text-sm" data-testid="merge-origin">
-      <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: o.source_datahub_id, tableId: o.source_table_id }} className="inline-flex min-h-11 items-center gap-1 text-primary underline sm:min-h-0">
+      <Link to="/datahub/bang/$tableId" params={{ tableId: o.source_table_id }} className="inline-flex min-h-11 items-center gap-1 text-primary underline sm:min-h-0">
         <ExternalLink size={14} aria-hidden /> Mở bảng nguồn "{o.source_table_name}"{o.source_row_no ? ` (dòng #${o.source_row_no})` : ""} để sửa
       </Link>
     </p>

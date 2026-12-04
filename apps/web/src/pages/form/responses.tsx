@@ -71,7 +71,7 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
   const listRef = useRef<HTMLElement>(null);
   const link = `${window.location.origin}/f/${form.code}`;
   const copy = () => { void navigator.clipboard?.writeText(link).then(() => notify.ok("Đã sao chép link")); };
-  const tableTo = table.data ? { to: "/datahub/$datahubId/$tableId" as const, params: { datahubId: table.data.datahub_id, tableId: table.data.id } } : null;
+  const tableTo = table.data ? { to: "/datahub/bang/$tableId" as const, params: { tableId: table.data.id } } : null;
   const none = form.response_count === 0;
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">

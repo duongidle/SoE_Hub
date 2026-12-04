@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, idToPath } from "@soe/shared";
 import { BODY_MAX_BYTES, extractText, fromMarkdown, isDoc, toMarkdown } from "../publish/tiptap";
 import { findSecrets, hasEmail, hasPhone } from "../publish/secrets";
 import { registerKind } from "../publish/kinds";
@@ -120,7 +120,7 @@ const article: PostKind<ArticleContent> = {
   parse,
   summarize: (c) => ({ title: c.title, summary: c.summary, tags: c.tags, text: extractText(c.body), facets: { category: c.category, type: c.type, for_sale: c.for_sale } }),
   check,
-  webPath: (id) => `/knowledge/${id}`,
+  webPath: (id) => `/knowledge/${idToPath(id)}`,
   markdown: (c) => {
     const meta = [c.category ? CATEGORY_LABEL[c.category] : null, c.type ? TYPE_LABEL[c.type] : null, c.tags.length ? `thẻ: ${c.tags.join(", ")}` : null].filter(Boolean).join(" · ");
     return [`# ${c.title}`, meta ? `_${meta}_` : "", c.summary ? `> ${c.summary}` : "", toMarkdown(c.body)].filter(Boolean).join("\n\n");

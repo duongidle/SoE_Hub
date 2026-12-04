@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, idToPath } from "@soe/shared";
 import { reminders, type Db } from "@soe/db";
 import { ownedBy, systemScope } from "../../auth/access";
 import { defineCommand, defineQuery } from "../../core/registry";
@@ -282,7 +282,7 @@ async function linkOf(db: Db, r: ReminderRow): Promise<string | null> {
   if (!r.objectType || !r.objectId) return null;
   const [row] = (await db.execute(sql`SELECT r.table_id, t.datahub_id, d.system_key FROM dh_rows r JOIN dh_tables t ON t.id = r.table_id JOIN dh_datahubs d ON d.id = t.datahub_id WHERE /*scope:system*/ r.id = ${r.objectId}::uuid`)).rows as { table_id: string; datahub_id: string; system_key: string | null }[];
   if (!row) return null;
-  return row.system_key === "deal" || r.objectType === "deal" ? `/quan-ly-deal/${row.table_id}` : `/datahub/${row.datahub_id}/${row.table_id}`;
+  return row.system_key === "deal" || r.objectType === "deal" ? `/quan-ly-deal/${idToPath(row.table_id)}` : `/datahub/bang/${idToPath(row.table_id)}`;
 }
 
 /**

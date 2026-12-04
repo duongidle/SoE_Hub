@@ -59,7 +59,7 @@ export function recentLink(e: RecentItem): { to: string; params?: Record<string,
     case "form":
       return { to: "/form/$id", params: { id: e.id } };
     case "dashboard":
-      return e.meta.role === "owner" && e.meta.datahub_id ? { to: "/datahub/$datahubId/dashboard/$dashboardId", params: { datahubId: e.meta.datahub_id, dashboardId: e.id } } : { to: "/dashboard/$dashboardId", params: { dashboardId: e.id } };
+      return e.meta.role === "owner" && e.meta.datahub_id ? { to: "/datahub/dashboard/$dashboardId", params: { dashboardId: e.id } } : { to: "/dashboard/$dashboardId", params: { dashboardId: e.id } };
     case "article":
       return { to: "/knowledge/$id", params: { id: e.id } };
   }

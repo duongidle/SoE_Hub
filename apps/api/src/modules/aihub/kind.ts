@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Executor } from "@soe/db";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, idToPath } from "@soe/shared";
 import { findSecrets, hasEmail } from "../publish/secrets";
 import { registerKind } from "../publish/kinds";
 import type { CheckResult, PostIssue, PostKind } from "../publish/types";
@@ -158,7 +158,7 @@ const skill: PostKind<SkillContent> = {
     facets: { name: c.name, group: c.group, clients: c.clients, version: c.version, replaces: c.replaces },
   }),
   check,
-  webPath: (id) => `/ai-hub/${id}`,
+  webPath: (id) => `/ai-hub/${idToPath(id)}`,
   markdown: (c) => {
     const meta = [c.group ? GROUP_LABEL[c.group] : null, `v${c.version}`, c.clients.length ? `client: ${c.clients.join(", ")}` : null, c.tags.length ? `thẻ: ${c.tags.join(", ")}` : null].filter(Boolean).join(" · ");
     let left = MD_TOTAL_CAP;

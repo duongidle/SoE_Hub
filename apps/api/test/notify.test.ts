@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { idToPath } from "@soe/shared";
 import { sql } from "drizzle-orm";
 import { businessDate, type ActorRef } from "@soe/shared";
 import { enqueueOutbox, reminders, users } from "@soe/db";
@@ -118,9 +119,9 @@ describe("types", () => {
     await a1("datahub.share.remove", { datahub_id: gone.dhId, share_id: shares[0]!.id });
     await drainOutbox(t);
     const got = await mine(a2, NOTIFICATION_TYPES.datahubShared);
-    expect(got.some((n) => n.link === `/datahub/${x.dhId}`)).toBe(true);
+    expect(got.some((n) => n.link === `/datahub/${idToPath(x.dhId)}`)).toBe(true);
     expect(got.every((n) => n.category === "datahub")).toBe(true);
-    expect((await mine(b1, NOTIFICATION_TYPES.datahubShared)).some((n) => n.link === `/datahub/${gone.dhId}`)).toBe(false);
+    expect((await mine(b1, NOTIFICATION_TYPES.datahubShared)).some((n) => n.link === `/datahub/${idToPath(gone.dhId)}`)).toBe(false);
     // The sharer is not told about their own action.
     expect(await mine(a1, NOTIFICATION_TYPES.datahubShared)).toHaveLength(0);
   });

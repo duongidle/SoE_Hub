@@ -567,7 +567,7 @@ function RunReport({ reports, done, datahubId }: { reports: ImportSheetReport[];
           </p>
           <IssueList issues={r.errors} limit={20} />
           {done && r.table_id && datahubId && (
-            <Link to="/datahub/$datahubId/$tableId" params={{ datahubId, tableId: r.table_id }} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline sm:min-h-8">Mở bảng "{r.table_name}"</Link>
+            <Link to="/datahub/bang/$tableId" params={{ tableId: r.table_id }} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline sm:min-h-8">Mở bảng "{r.table_name}"</Link>
           )}
         </section>
       ))}

@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
+import { idToPath } from "@soe/shared";
 import { listForms, type FormBrief } from "../form/model";
 import { Segmented } from "@/components/ui/segmented";
 import { GROUP_LABEL, KIND_LABEL, KIND_TONE, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
@@ -80,7 +81,7 @@ function NewFormDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
       await api("PUT", `/forms/${f.id}/draft`, { config: seedConfig(kind, name.trim()) });
       return f;
     },
-    onSuccess: (f) => { window.open(`/form/${f.id}`, "_blank", "noopener"); notify.ok("Đã tạo form. Soạn và xuất bản ở tab mới."); onCreated(f); },
+    onSuccess: (f) => { window.open(`/form/${idToPath(f.id)}`, "_blank", "noopener"); notify.ok("Đã tạo form. Soạn và xuất bản ở tab mới."); onCreated(f); },
   });
   return (
     <Modal title="Tạo form mới" open onClose={onClose}>

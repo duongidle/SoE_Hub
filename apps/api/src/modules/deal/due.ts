@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, BUSINESS_TIMEZONE, businessDate } from "@soe/shared";
+import { AppError, BUSINESS_TIMEZONE, businessDate, idToPath } from "@soe/shared";
 import type { Db } from "@soe/db";
 import { loadReader } from "../datahub/access";
 import { entriesOf } from "../datahub/user-values";
@@ -243,7 +243,7 @@ async function sendMilestone(db: Db, tree: Tree, rule: RuleKey, m: Milestone, da
   }
   const text = TEXT[rule];
   const source = stableId("deal.due", rule, `${m.kind}:${m.days}`, day);
-  const link = `/quan-ly-deal/${tree.deals.tableId}`;
+  const link = `/quan-ly-deal/${idToPath(tree.deals.tableId)}`;
   const single: { userId: string; key: string; ctx: DueRow }[] = [];
   const grouped: { userId: string; key: string; ctx: DueRow[] }[] = [];
   for (const [userId, list] of byPerson) {
@@ -422,7 +422,7 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
     sourceEventId: stableId("digest.morning", day),
     render: (_u, _by, ctx) => {
       const c = ctx as DigestCounts;
-      return { title: "Bản tin buổi sáng: việc cần làm hôm nay", body: digestText(c)!, link: c.table ? `/quan-ly-deal/${c.table}?quick=priority` : "/nhac-hen", data: { ...c, day } };
+      return { title: "Bản tin buổi sáng: việc cần làm hôm nay", body: digestText(c)!, link: c.table ? `/quan-ly-deal/${idToPath(c.table)}?quick=priority` : "/nhac-hen", data: { ...c, day } };
     },
   });
 }

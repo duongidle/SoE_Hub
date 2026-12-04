@@ -146,7 +146,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
   const list = q.data ?? [];
   const current = list.find((d) => d.id === dashboardId);
 
-  const go = (id: string, replace = false) => void nav({ to: "/datahub/$datahubId/dashboard/$dashboardId", params: { datahubId: dh.id, dashboardId: id }, replace });
+  const go = (id: string, replace = false) => void nav({ to: "/datahub/dashboard/$dashboardId", params: { dashboardId: id }, replace });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: dashKeys.list(dh.id) });
     void qc.invalidateQueries({ queryKey: dashKeys.trash(dh.id) });
@@ -214,7 +214,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
     <div className={cn(STRIP_CLS, "border-b-0")}>
       <div role="tablist" aria-label="Dashboard" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
         <StripList
-          items={list.map((d) => ({ id: d.id, name: d.name, to: "/datahub/$datahubId/dashboard/$dashboardId", params: { datahubId: dh.id, dashboardId: d.id }, icon: <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />, drag: true }))}
+          items={list.map((d) => ({ id: d.id, name: d.name, to: "/datahub/dashboard/$dashboardId", params: { dashboardId: d.id }, icon: <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />, drag: true }))}
           currentId={dashboardId}
           label="Danh sách dashboard"
           count={list.length}
@@ -238,7 +238,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
                 const i = list.indexOf(d);
                 return (
                   <TabBox key={d.id} id={d.id} drag>
-                    <Link to="/datahub/$datahubId/dashboard/$dashboardId" params={{ datahubId: dh.id, dashboardId: d.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", TAB_MENU_PAD)} title={d.name}><span className="truncate">{d.name}</span></Link>
+                    <Link to="/datahub/dashboard/$dashboardId" params={{ dashboardId: d.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", TAB_MENU_PAD)} title={d.name}><span className="truncate">{d.name}</span></Link>
                     {on && (
                       <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn dashboard ${d.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
                         <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>

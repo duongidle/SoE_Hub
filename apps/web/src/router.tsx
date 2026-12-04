@@ -1,4 +1,5 @@
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import { idFromPath, idToPath, isUuid } from "@soe/shared";
 import { AuditLogPage, DealDefaultsPage, DatahubLimitsPage, ServiceAccountsPage, SettingsPage, TokenApprovalPage, TransferPage } from "@/pages/admin";
 import { AccountPage, TokensPage } from "@/pages/account";
 import { AnnouncementsDialog } from "@/pages/notify/announcements";
@@ -23,7 +24,23 @@ const rootRoute = createRootRoute({
   component: Shell,
   notFoundComponent: () => <p className="text-muted-foreground">Không tìm thấy trang này.</p>,
 });
-const r = <P extends string>(path: P, component: () => React.ReactNode) => createRoute({ getParentRoute: () => rootRoute, path, component });
+/**
+ * Short links (12H-78): an id in the address is the 22-character code of the UUID, but the route params the pages read stay UUIDs
+ * (`parse` on the way in, `stringify` on the way out, so `<Link params={{ id: uuid }}>` writes the short address). An old address with the
+ * UUID still opens and is replaced by the short one (`canonical`).
+ */
+const shortParams = <K extends string>(...names: K[]) => ({
+  parse: (p: Record<string, string>) => Object.fromEntries(names.map((n) => [n, idFromPath(p[n] ?? "")])) as Record<K, string>,
+  stringify: (p: Record<K, string>) => Object.fromEntries(names.map((n) => [n, idToPath(p[n])])) as Record<string, string>,
+});
+const canonical = ({ location }: { location: { pathname: string; search: unknown; hash: string } }) => {
+  const fixed = location.pathname.split("/").map((seg) => (isUuid(seg) ? idToPath(seg) : seg)).join("/");
+  if (fixed !== location.pathname) throw redirect({ to: fixed as never, search: location.search as never, hash: location.hash || undefined, replace: true });
+};
+const _plainRoute = <P extends string>(path: P, component: () => React.ReactNode) => createRoute({ getParentRoute: () => rootRoute, path, component });
+type PlainRoute<P extends string> = ReturnType<typeof _plainRoute<P>>;
+const r = <P extends string>(path: P, component: () => React.ReactNode, ...names: string[]): PlainRoute<P> =>
+  createRoute({ getParentRoute: () => rootRoute, path, component, ...(names.length ? { params: shortParams(...names), beforeLoad: canonical } : {}) } as never);
 
 /** /thong-bao: the Notifications page; the announcements box is open when the history entry says so (see AnnouncementsRoute). */
 function NotificationsRoute(): React.ReactNode {
@@ -43,8 +60,19 @@ function AnnouncementsRoute() {
 }
 
 // The Datahub screens (grid library included) load when first opened, not with the login page.
-const lazyPage = <P extends string>(path: P, load: () => Promise<Record<string, unknown>>, exportName: string) =>
-  createRoute({ getParentRoute: () => rootRoute, path, component: lazyRouteComponent(load as never, exportName as never) });
+const lazyPage = <P extends string>(path: P, load: () => Promise<Record<string, unknown>>, exportName: string, ...names: string[]): PlainRoute<P> =>
+  createRoute({ getParentRoute: () => rootRoute, path, component: lazyRouteComponent(load as never, exportName as never), ...(names.length ? { params: shortParams(...names), beforeLoad: canonical } : {}) } as never);
+
+/** An old address with a parent id and a child id: redirects to the address of the child alone. */
+const legacy = <P extends string>(path: P, names: string[], to: string, keep: string): PlainRoute<P> =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    params: shortParams(...names),
+    beforeLoad: ({ params, location }: { params: Record<string, string>; location: { search: unknown } }) => {
+      throw redirect({ to: to as never, params: { [keep]: params[keep] } as never, search: location.search as never, replace: true });
+    },
+  } as never);
 
 export const router = createRouter({
   // Back or forward returns to the old scroll position; a new page opens at the top. The scrolling box is the Shell's (data-scroll-restoration-id).
@@ -58,40 +86,43 @@ export const router = createRouter({
     r("/dat-mat-khau", SetPasswordPage),
     lazyPage("/datahub", () => import("@/pages/datahub/list"), "DatahubListPage"),
     lazyPage("/datahub/thung-rac", () => import("@/pages/datahub/trash"), "TrashPage"),
-    lazyPage("/datahub/$datahubId", () => import("@/pages/datahub/detail"), "DatahubPage"),
-    lazyPage("/datahub/$datahubId/dashboard", () => import("@/pages/datahub/detail"), "DatahubPage"),
-    lazyPage("/datahub/$datahubId/dashboard/$dashboardId", () => import("@/pages/datahub/detail"), "DatahubPage"),
-    lazyPage("/datahub/$datahubId/$tableId", () => import("@/pages/datahub/detail"), "DatahubPage"),
+    lazyPage("/datahub/$datahubId", () => import("@/pages/datahub/detail"), "DatahubPage", "datahubId"),
+    lazyPage("/datahub/$datahubId/dashboard", () => import("@/pages/datahub/detail"), "DatahubPage", "datahubId"),
+    lazyPage("/datahub/bang/$tableId", () => import("@/pages/datahub/detail"), "DatahubPage", "tableId"),
+    lazyPage("/datahub/dashboard/$dashboardId", () => import("@/pages/datahub/detail"), "DatahubPage", "dashboardId"),
+    // Old addresses with both ids: only a way in, they are replaced by the short ones.
+    legacy("/datahub/$datahubId/dashboard/$dashboardId", ["datahubId", "dashboardId"], "/datahub/dashboard/$dashboardId", "dashboardId"),
+    legacy("/datahub/$datahubId/$tableId", ["datahubId", "tableId"], "/datahub/bang/$tableId", "tableId"),
     lazyPage("/quan-ly-deal", () => import("@/pages/deal/home"), "DealHomePage"),
     lazyPage("/quan-ly-deal/dashboard", () => import("@/pages/deal/home"), "DealDashboardPage"),
     lazyPage("/quan-ly-deal/template", () => import("@/pages/deal/template"), "TemplatePage"),
     lazyPage("/quan-ly-deal/thanh-toan", () => import("@/pages/deal/payments"), "PaymentsPage"),
     lazyPage("/quan-ly-deal/chot-ky", () => import("@/pages/deal/period"), "PeriodPage"),
-    lazyPage("/quan-ly-deal/$tableId", () => import("@/pages/deal/home"), "DealHomePage"),
+    lazyPage("/quan-ly-deal/$tableId", () => import("@/pages/deal/home"), "DealHomePage", "tableId"),
     lazyPage("/f/$code", () => import("@/pages/form/fill"), "FillPage"),
     lazyPage("/workhub", () => import("@/pages/workhub"), "WorkhubPage"),
     lazyPage("/form", () => import("@/pages/form/list"), "FormListPage"),
     lazyPage("/form/cham-bai", () => import("@/pages/form/grading"), "GradingPage"),
     lazyPage("/form/bai-lam", () => import("@/pages/form/grading"), "MyQuizPage"),
-    lazyPage("/form/$id", () => import("@/pages/form/editor"), "FormEditorPage"),
+    lazyPage("/form/$id", () => import("@/pages/form/editor"), "FormEditorPage", "id"),
     lazyPage("/onboarding", () => import("@/pages/onboarding/me"), "MyOnboardingPage"),
     lazyPage("/onboarding/theo-doi", () => import("@/pages/onboarding/follow"), "FollowPage"),
-    lazyPage("/onboarding/nhan-su/$planId", () => import("@/pages/onboarding/follow"), "StaffPage"),
+    lazyPage("/onboarding/nhan-su/$planId", () => import("@/pages/onboarding/follow"), "StaffPage", "planId"),
     lazyPage("/onboarding/lo-trinh", () => import("@/pages/onboarding/plans"), "PlanListPage"),
-    lazyPage("/onboarding/lo-trinh/$planId", () => import("@/pages/onboarding/editor"), "PlanEditorPage"),
+    lazyPage("/onboarding/lo-trinh/$planId", () => import("@/pages/onboarding/editor"), "PlanEditorPage", "planId"),
     lazyPage("/knowledge", () => import("@/pages/knowledge/home"), "KnowledgeHomePage"),
     lazyPage("/knowledge/cua-toi", () => import("@/pages/knowledge/mine-page"), "MyArticlesPage"),
     lazyPage("/knowledge/soan", () => import("@/pages/knowledge/editor"), "ArticleEditorPage"),
-    lazyPage("/knowledge/soan/$id", () => import("@/pages/knowledge/editor"), "ArticleEditorPage"),
-    lazyPage("/knowledge/$id", () => import("@/pages/knowledge/read"), "ArticlePage"),
+    lazyPage("/knowledge/soan/$id", () => import("@/pages/knowledge/editor"), "ArticleEditorPage", "id"),
+    lazyPage("/knowledge/$id", () => import("@/pages/knowledge/read"), "ArticlePage", "id"),
     lazyPage("/ai-hub", () => import("@/pages/aihub/list"), "AiHubPage"),
     lazyPage("/ai-hub/cua-toi", () => import("@/pages/aihub/mine-page"), "MySkillsPage"),
     lazyPage("/ai-hub/tai-len", () => import("@/pages/aihub/list"), "UploadRoute"),
-    lazyPage("/ai-hub/tai-len/$id", () => import("@/pages/aihub/list"), "UploadRoute"),
-    lazyPage("/ai-hub/$id", () => import("@/pages/aihub/list"), "SkillRoute"),
+    lazyPage("/ai-hub/tai-len/$id", () => import("@/pages/aihub/list"), "UploadRoute", "id"),
+    lazyPage("/ai-hub/$id", () => import("@/pages/aihub/list"), "SkillRoute", "id"),
     lazyPage("/duyet", () => import("@/pages/review/queue"), "ReviewQueuePage"),
     r("/dashboard", SharedDashboardsPage),
-    r("/dashboard/$dashboardId", SharedDashboardPage),
+    r("/dashboard/$dashboardId", SharedDashboardPage, "dashboardId"),
     r("/to-chuc", OrgPage),
     r("/cai-dat", SettingsHubPage),
     r("/tai-khoan", AccountPage),
@@ -106,7 +137,7 @@ export const router = createRouter({
     r("/quan-tri/quyen-bo-sung", ExtraPermissionsPage),
     r("/cap-du-lieu", GuestGrantsPage),
     r("/du-lieu-duoc-cap", GuestDataPage),
-    r("/du-lieu-duoc-cap/$tableId", GuestTablePage),
+    r("/du-lieu-duoc-cap/$tableId", GuestTablePage, "tableId"),
     r("/quan-tri/token", TokenApprovalPage),
     r("/quan-tri/tai-khoan-he-thong", ServiceAccountsPage),
     r("/quan-tri/nhat-ky", AuditLogPage),

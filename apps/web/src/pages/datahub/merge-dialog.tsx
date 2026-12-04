@@ -102,7 +102,7 @@ export function MergeDialog({ datahubId, existing, onClose }: { datahubId: strin
       void qc.invalidateQueries({ queryKey: ["dh-merge"] });
       void qc.invalidateQueries({ queryKey: dhKeys.table(tableId) });
       notify.ok(existing ? "Đã lưu cấu hình. Dòng đang được chép lại." : `Đã tạo bảng gộp "${name.trim()}". Dòng được chép trong vài giây.`);
-      if (!existing) void nav({ to: "/datahub/$datahubId/$tableId", params: { datahubId, tableId } });
+      if (!existing) void nav({ to: "/datahub/bang/$tableId", params: { tableId } });
       onClose();
     },
   });

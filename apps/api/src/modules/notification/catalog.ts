@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { BUSINESS_TIMEZONE, businessDate } from "@soe/shared";
+import { BUSINESS_TIMEZONE, businessDate, idToPath } from "@soe/shared";
 import type { Db, OutboxRow } from "@soe/db";
 import { decrypt } from "../../auth/crypto";
 import { CODE_TTL_HOURS } from "../auth/codes";
@@ -296,7 +296,7 @@ for (const [kind, type, label, description, title, text] of [
     recipients: async (ev, { db }) => (await participantChanges(ev, db)).filter((c) => c.kind === kind).map((c) => ({ userId: c.userId, key: c.rowId, ctx: c })),
     render: (_ev, _r, _by, c) => {
       const ch = c as ParticipantChange;
-      return { title, body: text(ch.deal), link: `/quan-ly-deal/${ch.tableId}`, data: { row_id: ch.rowId, table_id: ch.tableId } };
+      return { title, body: text(ch.deal), link: `/quan-ly-deal/${idToPath(ch.tableId)}`, data: { row_id: ch.rowId, table_id: ch.tableId } };
     },
   });
 }
@@ -376,7 +376,7 @@ defineNotification({
   },
   render: (_ev, _r, by, c) => {
     const x = c as { table: string; datahubId: string; tableId: string; rowId: string; columns: string[] };
-    return { title: "Một dòng của bạn vừa được cập nhật", body: `${by} đã sửa ${x.columns.length === 1 ? "cột" : "các cột"} ${x.columns.map((n) => `"${n}"`).join(", ")} ở một dòng của bạn (bảng "${x.table}").`, link: `/datahub/${x.datahubId}/${x.tableId}`, data: { row_id: x.rowId, table_id: x.tableId } };
+    return { title: "Một dòng của bạn vừa được cập nhật", body: `${by} đã sửa ${x.columns.length === 1 ? "cột" : "các cột"} ${x.columns.map((n) => `"${n}"`).join(", ")} ở một dòng của bạn (bảng "${x.table}").`, link: `/datahub/bang/${idToPath(x.tableId)}`, data: { row_id: x.rowId, table_id: x.tableId } };
   },
 });
 
@@ -393,7 +393,7 @@ defineNotification({
   render: (ev, _r, _by, c) => {
     const d = c as { deal_id: string; deal: string; payments: number };
     const table = (ev.payload as { table_id: string }).table_id;
-    return { title: "Tiền về của deal đã được xác nhận", body: d.payments === 1 ? `Một đợt thanh toán của deal "${d.deal}" đã được xác nhận tiền về.` : `${d.payments} đợt thanh toán của deal "${d.deal}" đã được xác nhận tiền về.`, link: `/quan-ly-deal/${table}`, data: { deal_id: d.deal_id } };
+    return { title: "Tiền về của deal đã được xác nhận", body: d.payments === 1 ? `Một đợt thanh toán của deal "${d.deal}" đã được xác nhận tiền về.` : `${d.payments} đợt thanh toán của deal "${d.deal}" đã được xác nhận tiền về.`, link: `/quan-ly-deal/${idToPath(table)}`, data: { deal_id: d.deal_id } };
   },
 });
 
@@ -416,7 +416,7 @@ defineNotification({
   render: async (ev, _r, by, _c, { db }) => {
     const p = ev.payload as { datahub_id: string; table_id: string | null };
     const [d] = (await db.execute(sql`SELECT d.name AS datahub, t.name AS tbl FROM dh_datahubs d LEFT JOIN dh_tables t ON t.id = ${p.table_id}::uuid WHERE /*scope:system*/ d.id = ${p.datahub_id}::uuid`)).rows as { datahub: string; tbl: string | null }[];
-    return { title: p.table_id ? "Bạn được chia sẻ một bảng" : "Bạn được chia sẻ một datahub", body: `${by} chia sẻ ${p.table_id ? `bảng "${d?.tbl ?? ""}" của datahub` : "datahub"} "${d?.datahub ?? ""}" cho bạn.`, link: p.table_id ? `/datahub/${p.datahub_id}/${p.table_id}` : `/datahub/${p.datahub_id}` };
+    return { title: p.table_id ? "Bạn được chia sẻ một bảng" : "Bạn được chia sẻ một datahub", body: `${by} chia sẻ ${p.table_id ? `bảng "${d?.tbl ?? ""}" của datahub` : "datahub"} "${d?.datahub ?? ""}" cho bạn.`, link: p.table_id ? `/datahub/bang/${idToPath(p.table_id)}` : `/datahub/${idToPath(p.datahub_id)}` };
   },
 });
 
@@ -434,7 +434,7 @@ defineNotification({
   },
   render: (ev, _r, by) => {
     const p = ev.payload as { dashboard_id: string; name: string };
-    return { title: "Bạn được chia sẻ một dashboard", body: `${by} chia sẻ dashboard "${p.name}" cho bạn.`, link: `/dashboard/${p.dashboard_id}` };
+    return { title: "Bạn được chia sẻ một dashboard", body: `${by} chia sẻ dashboard "${p.name}" cho bạn.`, link: `/dashboard/${idToPath(p.dashboard_id)}` };
   },
 });
 
@@ -461,7 +461,7 @@ interface JobRow {
 export async function notifyJobEnd(db: Db, job: JobRow): Promise<void> {
   if (job.kind !== "import" && job.kind !== "export") return;
   if (job.status === "cancelled") return;
-  const link = job.datahubId ? (job.tableId ? `/datahub/${job.datahubId}/${job.tableId}` : `/datahub/${job.datahubId}`) : "/datahub";
+  const link = job.datahubId ? (job.tableId ? `/datahub/bang/${idToPath(job.tableId)}` : `/datahub/${idToPath(job.datahubId)}`) : "/datahub";
   const sheets = ((job.report as { sheets?: { error_count?: number; created?: number; updated?: number }[] } | null)?.sheets ?? []).filter((s) => typeof s.error_count === "number");
   const errors = sheets.reduce((n, s) => n + (s.error_count ?? 0), 0);
   const type = job.kind === "import" ? NOTIFICATION_TYPES.importDone : NOTIFICATION_TYPES.exportDone;
@@ -531,7 +531,7 @@ defineNotification({
   render: (ev, _r, _by, c) => {
     const p = ev.payload as { column_name?: string };
     const x = c as { form_id: string; form_name: string };
-    return { title: "Một câu hỏi của form bị tắt", body: `Cột "${p.column_name ?? ""}" bị xoá nên câu hỏi nối với nó trong form "${x.form_name}" đã bị tắt. Form vẫn nhận các câu còn lại; khôi phục cột hoặc nối câu hỏi với cột khác.`, link: `/form/${x.form_id}`, data: { form_id: x.form_id } };
+    return { title: "Một câu hỏi của form bị tắt", body: `Cột "${p.column_name ?? ""}" bị xoá nên câu hỏi nối với nó trong form "${x.form_name}" đã bị tắt. Form vẫn nhận các câu còn lại; khôi phục cột hoặc nối câu hỏi với cột khác.`, link: `/form/${idToPath(x.form_id)}`, data: { form_id: x.form_id } };
   },
 });
 

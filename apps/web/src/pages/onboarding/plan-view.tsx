@@ -179,7 +179,7 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
       {tables.size > 0 && (
         <section data-testid="onb-tables">
           <h2 className="mb-2 text-[15px] font-semibold">{manage ? "Bảng của nhân sự" : "Bảng của tôi"}</h2>
-          <ul className="flex flex-col gap-1 text-sm">{[...tables.values()].map((t) => <li key={t.table}><Link className="text-primary underline" to="/datahub/$datahubId/$tableId" params={{ datahubId: t.dh, tableId: t.table }}>{t.name}</Link></li>)}</ul>
+          <ul className="flex flex-col gap-1 text-sm">{[...tables.values()].map((t) => <li key={t.table}><Link className="text-primary underline" to="/datahub/bang/$tableId" params={{ tableId: t.table }}>{t.name}</Link></li>)}</ul>
         </section>
       )}
       {manage && <MockupLinks plan={plan} />}

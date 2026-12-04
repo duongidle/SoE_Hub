@@ -64,7 +64,7 @@ function GradeForm({ detail, next, skip, onDone }: { detail: Detail; next: () =>
           {(detail.owner || (detail.table_id && detail.datahub_id)) && (
             <div className="flex flex-wrap items-center gap-2">
               {detail.owner && <Link to="/form/$id" params={{ id: detail.form_id }} className={buttonClass({ variant: "secondary" })} data-testid="grade-open-form"><ExternalLink size={14} aria-hidden />Mở form</Link>}
-              {detail.table_id && detail.datahub_id && <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: detail.datahub_id, tableId: detail.table_id }} className={buttonClass({ variant: "secondary" })} data-testid="grade-open-table"><Table2 size={14} aria-hidden />Mở bảng</Link>}
+              {detail.table_id && detail.datahub_id && <Link to="/datahub/bang/$tableId" params={{ tableId: detail.table_id }} className={buttonClass({ variant: "secondary" })} data-testid="grade-open-table"><Table2 size={14} aria-hidden />Mở bảng</Link>}
             </div>
           )}
         </div>

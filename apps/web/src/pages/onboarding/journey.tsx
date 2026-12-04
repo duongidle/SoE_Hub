@@ -301,7 +301,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
                 {shortcuts.map((t) => {
                   const I = ICON(t.kind, t.itemName);
                   return (
-                    <Link key={t.table} to="/datahub/$datahubId/$tableId" params={{ datahubId: t.dh, tableId: t.table }} className="flex min-h-11 items-center gap-3 rounded-xl border border-border-soft bg-workspace px-3 py-2.5 transition-colors hover:border-primary-border hover:bg-primary-soft">
+                    <Link key={t.table} to="/datahub/bang/$tableId" params={{ tableId: t.table }} className="flex min-h-11 items-center gap-3 rounded-xl border border-border-soft bg-workspace px-3 py-2.5 transition-colors hover:border-primary-border hover:bg-primary-soft">
                       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><I size={16} /></span>
                       <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold" title={t.name}>{t.name}</span><span className="num block text-[11px] text-muted-foreground">đã xong {t.done}/{t.total} việc</span></span>
                       <ChevronRight size={16} aria-hidden className="shrink-0 text-faint" />
