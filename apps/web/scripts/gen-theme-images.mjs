@@ -1,3 +1,4 @@
+/* global Image, document */
 /**
  * Builds the 8 backdrop pictures of the personal theme (12H-47): abstract art drawn here as SVG (soft blurred shapes and waves),
  * then exported by headless Chromium to WebP: `<code>.webp` 2560x1600 (<= 250 KB) and `<code>-sm.webp` 320x200 for the picker.
@@ -33,7 +34,7 @@ function rng(seed) {
 function svg(code, a) {
   const r = rng(a.seed);
   const blobs = a.blobs
-    .flatMap((c, i) => [0, 1].map((k) => {
+    .flatMap((c) => [0, 1].map(() => {
       const cx = Math.round(r() * W);
       const cy = Math.round(r() * H * 0.9);
       const rx = Math.round(380 + r() * 520);
