@@ -54,7 +54,7 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ### 12H-59 Tải lên skill thành hộp thoại (Dương 04/12/2026)
 
-Dương: trang "Tải lên skill" làm thành popup như mockup `design/giao_dien_mau/soe_hub_ai_hub_skill_cua_toi.html` (hộp "Tải lên Skill mới"). Lấy **khung** của mockup (hộp giữa màn khoảng 560px, bo lớn, nền mờ sau, tiêu đề + nút ✕, chân có Huỷ và nút chính); **nội dung theo luồng hiện có của Module 8** (gói skill zip/thư mục, như quyết định 12H-53), không làm ô slug/mô tả/phân hệ của mockup vì tên và mô tả lấy từ SKILL.md. Không đổi lệnh, quyền, trường dữ liệu, cách kiểm tra.
+Dương: trang "Tải lên skill" làm thành popup. **Mockup chính: `design/giao_dien_mau/soe_hub_ai_hub_popup_tai_len_skill.html`** (Dương thêm 04/12, đúng luồng gói skill; theo nó khi khác các dòng dưới: đầu hộp có icon + "Tải lên skill" + dòng phụ, thẻ "Gói skill" viền đứt, thẻ trường, Client là bốn ô chọn dạng thẻ, chân có dòng nhắc bên trái và Huỷ · Kiểm tra · Gửi duyệt). Mockup cũ `soe_hub_ai_hub_skill_cua_toi.html` (hộp "Tải lên Skill mới") chỉ còn tham khảo khung. Lấy **khung** của mockup (hộp giữa màn khoảng 560px, bo lớn, nền mờ sau, tiêu đề + nút ✕, chân có Huỷ và nút chính); **nội dung theo luồng hiện có của Module 8** (gói skill zip/thư mục, như quyết định 12H-53), không làm ô slug/mô tả/phân hệ của mockup vì tên và mô tả lấy từ SKILL.md. Không đổi lệnh, quyền, trường dữ liệu, cách kiểm tra.
 
 - **Mở từ** mọi nút đang dẫn tới `/ai-hub/tai-len`: "Tải lên skill" ở AI Hub và Skill của tôi; "Sửa" (gửi bản mới) ở Skill của tôi và trang chi tiết skill mở hộp với skill đó. Hộp mở tại chỗ, không đổi trang.
 - **Tiêu đề:** "Tải lên Skill mới"; gửi bản mới: "Gửi bản mới của skill" + tên skill.

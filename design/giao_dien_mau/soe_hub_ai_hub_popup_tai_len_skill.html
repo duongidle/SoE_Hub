@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — AI Hub · Popup Tải lên Skill</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.28), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.22), transparent 38%),
+        var(--bg-canvas);
+      margin: 0;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px -4px rgba(30, 27, 58, 0.04), 0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    .modal-shadow {
+      box-shadow:
+        0 24px 60px -12px rgba(30, 27, 58, 0.22),
+        0 0 0 1px rgba(226, 232, 240, 0.95);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex overflow-hidden select-none">
+
+  <!-- FLOATING APP SHELL (BACKGROUND: AI HUB › SKILL CỦA TÔI) -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0 relative">
+
+    <!-- 1. COMPACT FLAT SIDEBAR (68px) -->
+    <aside class="w-[68px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between items-center py-3.5 shrink-0">
+      <div class="flex flex-col items-center gap-2 w-full px-2">
+        <div class="w-9 h-9 rounded-[11px] bg-[#4F46E5] text-white font-bold text-[12px] flex items-center justify-center shadow-sm mb-2">
+          SH
+        </div>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Tổng quan</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Datahub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Quản lý Deal</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Workhub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Dynamic Form</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Onboarding</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Knowledge</span>
+        </a>
+
+        <!-- Active: AI Hub -->
+        <a href="#" class="relative w-full py-1.5 rounded-[10px] bg-[#EEF0FF] text-[#4F46E5] flex flex-col items-center gap-1 font-semibold">
+          <span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#4F46E5]"></span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+          <span class="text-[10px] leading-tight text-center">AI Hub</span>
+        </a>
+      </div>
+
+      <div class="flex flex-col items-center gap-2 w-full px-2 pt-3 border-t border-[#ECEEF5]">
+        <button class="w-9 h-9 rounded-[10px] text-[#646A82] flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="w-9 h-9 rounded-[10px] text-[#646A82] flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. BACKGROUND PAGE: AI HUB › SKILL CỦA TÔI -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+      <header class="h-[48px] bg-white/85 border-b border-[#ECEEF5] px-6 flex items-center justify-between shrink-0">
+        <nav class="flex items-center gap-2 text-[14px]">
+          <span class="text-[#646A82] font-medium">AI Hub</span>
+          <span class="text-[#CBD5E1]">›</span>
+          <span class="font-semibold text-[#1E1B3A]">Skill của tôi</span>
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <button onclick="openUploadModal()" class="h-8 px-3.5 rounded-[9px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Tải lên skill
+          </button>
+          <div class="w-8 h-8 rounded-[9px] text-[#646A82] flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <div class="relative w-8 h-8 rounded-[9px] text-[#646A82] flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="num absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">6</span>
+          </div>
+          <div class="flex items-center gap-2 pl-1">
+            <div class="w-7 h-7 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">KV</div>
+            <span class="text-[12.5px] font-semibold text-[#1E1B3A] hidden sm:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-6 space-y-3 overflow-y-auto" id="skillsBackgroundList">
+        <div class="bento-card px-5 py-4 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-[14px] text-[#1E1B3A]">tinh-com-du-kien</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">Đã xuất bản</span>
+            </div>
+            <p class="num text-[12px] text-[#646A82] mt-1">Cập nhật 23/11/2026 09:40:00 · 309 lượt xem</p>
+          </div>
+          <div class="flex items-center gap-3 text-[12.5px] font-semibold">
+            <span class="text-[#4F46E5]">Xem</span>
+            <span class="text-[#4F46E5]">Sửa</span>
+            <span class="text-[#1E1B3A]">Lưu trữ</span>
+          </div>
+        </div>
+
+        <div class="bento-card px-5 py-4 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-[14px] text-[#1E1B3A]">cham-bant-tu-ghi-chu</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">Đã xuất bản</span>
+            </div>
+            <p class="num text-[12px] text-[#646A82] mt-1">Cập nhật 25/08/2026 09:40:00 · 290 lượt xem</p>
+          </div>
+          <div class="flex items-center gap-3 text-[12.5px] font-semibold">
+            <span class="text-[#4F46E5]">Xem</span>
+            <span class="text-[#4F46E5]">Sửa</span>
+            <span class="text-[#1E1B3A]">Lưu trữ</span>
+          </div>
+        </div>
+
+        <div class="bento-card px-5 py-4 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-[14px] text-[#1E1B3A]">soan-de-xuat-giai-phap</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">Đã xuất bản</span>
+            </div>
+            <p class="num text-[12px] text-[#646A82] mt-1">Cập nhật 03/04/2026 09:40:00 · 211 lượt xem</p>
+          </div>
+          <div class="flex items-center gap-3 text-[12.5px] font-semibold">
+            <span class="text-[#4F46E5]">Xem</span>
+            <span class="text-[#4F46E5]">Sửa</span>
+            <span class="text-[#1E1B3A]">Lưu trữ</span>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL POPUP: TẢI LÊN SKILL (LUMINOUS BENTO STYLE)         -->
+    <!-- ========================================================= -->
+    <div id="uploadModalOverlay" onclick="handleBackdropClick(event)" class="fixed inset-0 z-40 bg-[#1E1B3A]/35 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5">
+      <div class="modal-shadow bg-white rounded-[20px] w-full max-w-[640px] max-h-[92vh] flex flex-col overflow-hidden">
+
+        <!-- Modal Header -->
+        <div class="px-6 py-4 bg-white border-b border-[#ECEEF5] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-[11px] bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] flex items-center justify-center shrink-0">
+              <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div>
+              <h2 class="text-[15.5px] font-bold text-[#1E1B3A] leading-tight">Tải lên skill</h2>
+              <p class="text-[12px] text-[#646A82] mt-0.5">Đóng gói tệp <code class="px-1.5 py-0.5 rounded bg-slate-100 text-[#4F46E5] font-mono text-[11px]">SKILL.md</code> để chia sẻ cho đội ngũ trên AI Hub</p>
+            </div>
+          </div>
+
+          <button type="button" onclick="closeUploadModal()" title="Đóng (Esc)" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Modal Scrollable Body -->
+        <div class="p-6 overflow-y-auto space-y-5 bg-[#F8F9FC]/55">
+
+          <!-- 1. Gói skill Dropzone -->
+          <div
+            id="dropZone"
+            ondragover="handleDragOver(event)"
+            ondragleave="handleDragLeave(event)"
+            ondrop="handleDrop(event)"
+            class="rounded-[15px] border border-dashed border-[#A5B4FC] bg-[#EEF0FF]/45 hover:bg-[#EEF0FF]/70 p-4 transition-colors"
+          >
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-[10px] bg-white border border-[#C7D2FE] text-[#4F46E5] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[13.5px] font-bold text-[#1E1B3A]">Gói skill <span class="text-rose-500">*</span></p>
+                  <span id="packageStatusBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">Đã chọn gói</span>
+                </div>
+                <p class="text-[12px] text-[#646A82] mt-1 leading-relaxed">
+                  Chọn file zip, chọn thư mục, hoặc kéo thả vào đây. Thư mục có <span class="font-semibold text-[#1E1B3A]">SKILL.md</span> ở gốc, đầu file có <code class="text-[#4F46E5] font-mono text-[11px]">name</code> và <code class="text-[#4F46E5] font-mono text-[11px]">description</code>.
+                </p>
+
+                <!-- Action Buttons inside Dropzone -->
+                <div class="flex flex-wrap items-center gap-2 mt-3">
+                  <label for="zipFileInput" class="h-8 px-3 rounded-[9px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12px] font-semibold text-[#1E1B3A] inline-flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors">
+                    <svg class="w-3.5 h-3.5 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Chọn file zip
+                  </label>
+                  <input id="zipFileInput" type="file" accept=".zip" onchange="handleZipSelect(event)" class="hidden" />
+
+                  <label for="folderInput" class="h-8 px-3 rounded-[9px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12px] font-semibold text-[#1E1B3A] inline-flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors">
+                    <svg class="w-3.5 h-3.5 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Chọn thư mục
+                  </label>
+                  <input id="folderInput" type="file" webkitdirectory directory multiple onchange="handleFolderSelect(event)" class="hidden" />
+
+                  <span id="selectedPackageLabel" class="text-[12px] text-[#646A82] truncate max-w-[240px]">Chưa có tệp nào được chọn</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Metadata Form Card -->
+          <div class="bg-white rounded-[15px] border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
+
+            <!-- Row 1: Nhóm & Phiên bản -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+              <div class="sm:col-span-7">
+                <label for="skillGroupSelect" class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">
+                  Nhóm <span class="text-rose-500">*</span>
+                </label>
+                <select id="skillGroupSelect" class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[13px] text-[#1E1B3A] focus:outline-none">
+                  <option value="">Chọn nhóm phân hệ...</option>
+                  <option value="Quản lý Deal & Bán hàng">Quản lý Deal & Bán hàng</option>
+                  <option value="Datahub & Phân tích số liệu">Datahub & Phân tích số liệu</option>
+                  <option value="Knowledge & Soạn tài liệu">Knowledge & Soạn tài liệu</option>
+                  <option value="Onboarding & Đào tạo">Onboarding & Đào tạo</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-5">
+                <label for="versionInput" class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">
+                  Phiên bản <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  id="versionInput"
+                  type="text"
+                  value="1.0.0"
+                  placeholder="1.0.0"
+                  class="num w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[13px] font-medium text-[#1E1B3A] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <!-- Row 2: Thẻ -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="skillTagInput" class="text-[12.5px] font-semibold text-[#1E1B3A]">Thẻ</label>
+                <span class="text-[11px] text-[#94A3B8]">Cách nhau dấu phẩy</span>
+              </div>
+              <div id="skillTagsWrap" class="flex flex-wrap gap-1.5 mb-1.5"></div>
+              <input
+                id="skillTagInput"
+                type="text"
+                onkeydown="handleSkillTagKey(event)"
+                onblur="commitSkillTags()"
+                placeholder="Ví dụ: bant, deal, hoa-hong..."
+                class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none"
+              />
+            </div>
+
+            <!-- Row 3: Client dùng được -->
+            <div>
+              <label class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-2">Client dùng được</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <label class="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-[#E2E8F0] hover:border-[#C7D2FE] hover:bg-[#EEF0FF]/35 cursor-pointer text-[12.5px] font-medium text-[#1E1B3A] transition-colors">
+                  <input type="checkbox" value="Claude Code" checked class="accent-[#4F46E5] w-3.5 h-3.5 rounded" />
+                  <span>Claude Code</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-[#E2E8F0] hover:border-[#C7D2FE] hover:bg-[#EEF0FF]/35 cursor-pointer text-[12.5px] font-medium text-[#1E1B3A] transition-colors">
+                  <input type="checkbox" value="Claude Desktop" class="accent-[#4F46E5] w-3.5 h-3.5 rounded" />
+                  <span>Claude Desktop</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-[#E2E8F0] hover:border-[#C7D2FE] hover:bg-[#EEF0FF]/35 cursor-pointer text-[12.5px] font-medium text-[#1E1B3A] transition-colors">
+                  <input type="checkbox" value="claude.ai" class="accent-[#4F46E5] w-3.5 h-3.5 rounded" />
+                  <span>claude.ai</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-[#E2E8F0] hover:border-[#C7D2FE] hover:bg-[#EEF0FF]/35 cursor-pointer text-[12.5px] font-medium text-[#1E1B3A] transition-colors">
+                  <input type="checkbox" value="Khác" class="accent-[#4F46E5] w-3.5 h-3.5 rounded" />
+                  <span>Khác</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Row 4: Phiên bản mới của skill đã có -->
+            <div>
+              <label for="existingSkillSelect" class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">
+                Phiên bản mới của skill đã có
+              </label>
+              <select id="existingSkillSelect" onchange="toggleChangelogRequired()" class="w-full h-9.5 px-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[13px] text-[#1E1B3A] focus:outline-none">
+                <option value="new">Không, đây là skill mới</option>
+                <option value="tinh-com-du-kien">Cập nhật cho: tinh-com-du-kien</option>
+                <option value="cham-bant-tu-ghi-chu">Cập nhật cho: cham-bant-tu-ghi-chu</option>
+                <option value="soan-de-xuat-giai-phap">Cập nhật cho: soan-de-xuat-giai-phap</option>
+              </select>
+              <p class="text-[11px] text-[#646A82] mt-1">Chọn nếu đây là bản cập nhật: skill cũ được lưu trữ khi bản này xuất bản</p>
+            </div>
+
+            <!-- Row 5: Ghi chú thay đổi -->
+            <div>
+              <label for="changelogInput" class="block text-[12.5px] font-semibold text-[#1E1B3A] mb-1.5">
+                Ghi chú thay đổi <span id="changelogReqMark" class="hidden text-rose-500">*</span>
+              </label>
+              <textarea
+                id="changelogInput"
+                rows="2"
+                placeholder="Mô tả ngắn gọn tính năng chính hoặc điểm cải tiến trong phiên bản này..."
+                class="w-full p-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none resize-none leading-relaxed"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- 3. Inline Validation Result Box (Appears when Kiểm tra or Gửi duyệt is clicked) -->
+          <div id="skillValidationBox" class="hidden rounded-[12px] p-3.5 text-[12px] leading-relaxed"></div>
+
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-6 py-3.5 bg-white border-t border-[#ECEEF5] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <p class="text-[11.5px] text-[#646A82]">
+            Chọn gói rồi bấm <span class="font-semibold text-[#1E1B3A]">"Kiểm tra"</span> trước khi gửi duyệt.
+          </p>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeUploadModal()" class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12.5px] font-semibold text-[#646A82] transition-colors">
+              Huỷ
+            </button>
+            <button type="button" onclick="validateSkillPackage(false)" class="h-9 px-3.5 rounded-[10px] bg-[#EEF0FF]/85 hover:bg-[#EEF0FF] border border-[#C7D2FE] text-[12.5px] font-semibold text-[#4F46E5] transition-colors">
+              Kiểm tra
+            </button>
+            <button type="button" id="submitSkillBtn" onclick="submitSkillPackage()" class="h-9 px-4 rounded-[10px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12.5px] font-semibold shadow-xs transition-colors">
+              Gửi duyệt
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[10px] shadow-lg text-[12.5px] font-medium"></div>
+
+  <script>
+    let selectedPackageName = '';
+    let skillTags = [];
+
+    function openUploadModal() {
+      document.getElementById('uploadModalOverlay').classList.remove('hidden');
+    }
+
+    function closeUploadModal() {
+      document.getElementById('uploadModalOverlay').classList.add('hidden');
+      showToast('Đã đóng hộp thoại · Bấm "+ Tải lên skill" để mở lại');
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === 'uploadModalOverlay') {
+        closeUploadModal();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modal = document.getElementById('uploadModalOverlay');
+        if (!modal.classList.contains('hidden')) closeUploadModal();
+      }
+    });
+
+    function setPackageSelected(label) {
+      selectedPackageName = label;
+      const textEl = document.getElementById('selectedPackageLabel');
+      textEl.textContent = label;
+      textEl.className = 'text-[12px] font-semibold text-[#4F46E5] truncate max-w-[240px]';
+      document.getElementById('packageStatusBadge').classList.remove('hidden');
+      document.getElementById('dropZone').className = 'rounded-[15px] border border-solid border-[#818CF8] bg-[#EEF0FF]/70 p-4 transition-colors';
+    }
+
+    function handleZipSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) setPackageSelected(`📦 ${file.name}`);
+    }
+
+    function handleFolderSelect(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length > 0) {
+        const folderName = (files[0].webkitRelativePath || '').split('/')[0] || 'thư-mục-skill';
+        const hasSkillMd = files.some(f => f.name.toLowerCase() === 'skill.md');
+        setPackageSelected(`📁 ${folderName}/ (${files.length} tệp${hasSkillMd ? ' · có SKILL.md' : ''})`);
+      }
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      document.getElementById('dropZone').classList.add('ring-2', 'ring-[#4F46E5]');
+    }
+
+    function handleDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('dropZone').classList.remove('ring-2', 'ring-[#4F46E5]');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById('dropZone').classList.remove('ring-2', 'ring-[#4F46E5]');
+      const files = Array.from(e.dataTransfer.files || []);
+      if (files.length > 0) {
+        setPackageSelected(`📦 ${files[0].name}`);
+      }
+    }
+
+    function handleSkillTagKey(e) {
+      if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        commitSkillTags();
+      }
+    }
+
+    function commitSkillTags() {
+      const input = document.getElementById('skillTagInput');
+      const items = input.value.split(',').map(s => s.trim()).filter(Boolean);
+      items.forEach(tag => {
+        if (!skillTags.includes(tag) && skillTags.length < 10) {
+          skillTags.push(tag);
+        }
+      });
+      input.value = '';
+      renderSkillTags();
+    }
+
+    function removeSkillTag(idx) {
+      skillTags.splice(idx, 1);
+      renderSkillTags();
+    }
+
+    function renderSkillTags() {
+      const wrap = document.getElementById('skillTagsWrap');
+      wrap.innerHTML = skillTags.map((t, i) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] text-[11.5px] font-medium">
+          #${t}
+          <button type="button" onclick="removeSkillTag(${i})" class="hover:text-rose-600 ml-0.5">×</button>
+        </span>
+      `).join('');
+    }
+
+    function toggleChangelogRequired() {
+      const val = document.getElementById('existingSkillSelect').value;
+      const mark = document.getElementById('changelogReqMark');
+      if (val !== 'new') mark.classList.remove('hidden');
+      else mark.classList.add('hidden');
+    }
+
+    function validateSkillPackage(isSubmitting) {
+      const group = document.getElementById('skillGroupSelect').value;
+      const version = document.getElementById('versionInput').value.trim();
+      const existing = document.getElementById('existingSkillSelect').value;
+      const changelog = document.getElementById('changelogInput').value.trim();
+
+      const errors = [];
+      const warnings = [];
+
+      if (!selectedPackageName) errors.push('Chưa chọn gói skill (.zip hoặc thư mục chứa SKILL.md)');
+      if (!group) errors.push('Chưa chọn Nhóm phân hệ');
+      if (!version) errors.push('Chưa nhập Phiên bản');
+      if (existing !== 'new' && !changelog) errors.push('Cần nhập Ghi chú thay đổi khi cập nhật skill đã có');
+
+      if (skillTags.length === 0) warnings.push('Chưa gắn thẻ (#tag) giúp đồng nghiệp tìm kiếm nhanh');
+
+      const box = document.getElementById('skillValidationBox');
+      box.classList.remove('hidden');
+
+      if (errors.length > 0) {
+        box.className = 'rounded-[12px] p-3.5 text-[12px] bg-rose-50 border border-rose-200 text-rose-700 space-y-1';
+        box.innerHTML = `
+          <p class="font-semibold">Lỗi chặn gửi duyệt (${errors.length}):</p>
+          <ul class="list-disc pl-4 space-y-0.5">${errors.map(err => `<li>${err}</li>`).join('')}</ul>
+        `;
+        return false;
+      }
+
+      if (warnings.length > 0 && !isSubmitting) {
+        box.className = 'rounded-[12px] p-3.5 text-[12px] bg-amber-50 border border-amber-200 text-amber-800 space-y-1';
+        box.innerHTML = `
+          <p class="font-semibold">Gói skill hợp lệ · Cảnh báo người duyệt sẽ xem xét:</p>
+          <ul class="list-disc pl-4 space-y-0.5">${warnings.map(w => `<li>${w}</li>`).join('')}</ul>
+        `;
+        return true;
+      }
+
+      box.className = 'rounded-[12px] p-3.5 text-[12px] bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium';
+      box.textContent = '✓ Gói skill hợp lệ (đã xác nhận SKILL.md có name & description) — sẵn sàng gửi duyệt!';
+      return true;
+    }
+
+    function submitSkillPackage() {
+      if (validateSkillPackage(true)) {
+        showToast('Đã gửi gói skill lên hàng chờ duyệt!');
+        setTimeout(() => {
+          document.getElementById('uploadModalOverlay').classList.add('hidden');
+        }, 700);
+      } else {
+        showToast('Vui lòng kiểm tra các lỗi trước khi gửi duyệt');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+  </script>
+</body>
+</html>
