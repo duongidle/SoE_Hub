@@ -52,6 +52,18 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-60 Trang Thông báo theo mockup (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_thong_bao_chung.html`. Trang `/thong-bao` ("Xem tất cả" từ chuông; `NotificationsPage` trong `apps/web/src/pages/notify/inbox.tsx`). Không đổi quyền, cách đánh dấu đọc.
+
+- **Top bar:** "Thông báo" + chip "n chưa đọc" (số chưa đọc đã có); bên phải ba nút viền: "Nhắc hẹn" (icon đồng hồ, tới `/nhac-hen`), "Cài đặt" (icon bánh răng, tới cài đặt thông báo), "Đánh dấu tất cả đã đọc" (nền primary nhạt, icon ✓; mờ khi không còn chưa đọc). Bỏ tiêu đề lớn trong trang.
+- **Hàng lọc:** dropdown "Mọi nhóm" (dropdown chung; các nhóm như hiện tại; không hiện số cạnh từng nhóm vì server không đếm theo nhóm) · nút bật/tắt "Chưa đọc" kèm số chưa đọc (cùng kiểu chip 12H-56) · ô tìm bên phải "Tìm tiêu đề, tên deal, nội dung…".
+- **Tìm:** thêm tham số `q` cho lệnh `notification.list` (server, chỉ trong thông báo của chính người xem như hiện tại; khớp không phân biệt hoa thường trên tiêu đề và nội dung; tối đa 100 ký tự). Web gõ xong chờ khoảng 300ms rồi tải lại. Thêm vào OpenAPI tự sinh; MCP không đổi.
+- **Danh sách:** nhóm theo mốc như hiện tại (tiêu đề nhóm chữ hoa nhỏ, ví dụ "HÔM NAY", "TRƯỚC ĐÓ"), bên phải dòng nhóm đầu "Hiển thị n thông báo" (số đã tải). Một thẻ lớn, mỗi thông báo một hàng: chấm màu theo nhóm (chưa đọc mới có chấm; màu như 12H-49), tiêu đề đậm + chip nhóm nhỏ (ví dụ "Nhắc hẹn"), thời gian bên phải, nội dung dưới với số in đậm (dùng lại cách của 12H-49). Chưa đọc chữ đậm hơn; đã đọc chữ thường.
+- **Thao tác hàng:** bấm mở link liên quan và đánh dấu đã đọc như hiện tại; rê vào hàng chưa đọc hiện nút nhỏ "Đánh dấu đã đọc" (icon ✓) bên phải. **Không làm ngăn kéo chi tiết** của mockup: nội dung thông báo ngắn, đã hiện đủ trên hàng; ngăn kéo thêm một bước trước khi tới nơi cần.
+- "Tải thêm" giữ ở cuối khi còn trang.
+- 375px: nút top bar gom vào menu "…" như các trang khác; ô tìm xuống hàng riêng.
+
 ### 12H-59 Tải lên skill thành hộp thoại (Dương 04/12/2026)
 
 Dương: trang "Tải lên skill" làm thành popup. **Mockup chính: `design/giao_dien_mau/soe_hub_ai_hub_popup_tai_len_skill.html`** (Dương thêm 04/12, đúng luồng gói skill; theo nó khi khác các dòng dưới: đầu hộp có icon + "Tải lên skill" + dòng phụ, thẻ "Gói skill" viền đứt, thẻ trường, Client là bốn ô chọn dạng thẻ, chân có dòng nhắc bên trái và Huỷ · Kiểm tra · Gửi duyệt). Mockup cũ `soe_hub_ai_hub_skill_cua_toi.html` (hộp "Tải lên Skill mới") chỉ còn tham khảo khung. Lấy **khung** của mockup (hộp giữa màn khoảng 560px, bo lớn, nền mờ sau, tiêu đề + nút ✕, chân có Huỷ và nút chính); **nội dung theo luồng hiện có của Module 8** (gói skill zip/thư mục, như quyết định 12H-53), không làm ô slug/mô tả/phân hệ của mockup vì tên và mô tả lấy từ SKILL.md. Không đổi lệnh, quyền, trường dữ liệu, cách kiểm tra.

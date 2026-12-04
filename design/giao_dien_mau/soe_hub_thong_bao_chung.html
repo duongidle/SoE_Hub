@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Thông báo chung</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F8F9FC;
+      --bg-sidebar: #FAF9FE;
+      --border-subtle: #ECEEF5;
+      --border-card: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --text-muted: #94A3B8;
+      --accent-primary: #4F46E5;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.28), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.22), transparent 38%),
+        var(--bg-canvas);
+      margin: 0;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px -4px rgba(30, 27, 58, 0.04), 0 1px 3px rgba(30, 27, 58, 0.02);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="h-screen p-2 sm:p-3 flex overflow-hidden select-none">
+
+  <!-- FLOATING APP SHELL -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0 relative">
+
+    <!-- 1. COMPACT FLAT SIDEBAR (68px) -->
+    <aside class="w-[68px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between items-center py-3.5 shrink-0">
+      <div class="flex flex-col items-center gap-2 w-full px-2">
+        <div class="w-9 h-9 rounded-[11px] bg-[#4F46E5] text-white font-bold text-[12px] flex items-center justify-center shadow-sm mb-2">
+          SH
+        </div>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Tổng quan</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Datahub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Quản lý Deal</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Workhub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Dynamic Form</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Onboarding</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Knowledge</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">AI Hub</span>
+        </a>
+      </div>
+
+      <div class="flex flex-col items-center gap-2 w-full px-2 pt-3 border-t border-[#ECEEF5]">
+        <button onclick="showToast('Mở Cài đặt thông báo')" title="Cài đặt" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#4F46E5] flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button title="Đăng xuất" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. MAIN WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FC]">
+
+      <!-- TOP NAVIGATOR BAR (48px) -->
+      <header class="h-[48px] bg-white/85 backdrop-blur-md border-b border-[#ECEEF5] px-6 flex items-center justify-between shrink-0 z-10">
+        <div class="flex items-center gap-2.5 text-[14px]">
+          <span class="font-semibold text-[#1E1B3A]">Thông báo</span>
+          <span id="headerUnreadPill" class="num px-2 py-0.5 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] text-[11px] font-semibold">4 chưa đọc</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Secondary Action Buttons (Cleaned up from underlined links) -->
+          <button onclick="setGroupFilter('reminder')" class="h-8 px-3 rounded-[9px] bg-white hover:bg-[#EEF0FF]/70 border border-[#E2E8F0] hover:border-[#C7D2FE] text-[12px] font-semibold text-[#1E1B3A] hover:text-[#4F46E5] inline-flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 text-[#4F46E5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Nhắc hẹn
+          </button>
+
+          <button onclick="showToast('Đang mở Cài đặt thông báo')" class="h-8 px-3 rounded-[9px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12px] font-semibold text-[#646A82] hover:text-[#1E1B3A] inline-flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="hidden sm:inline">Cài đặt</span>
+          </button>
+
+          <button onclick="markAllRead()" class="h-8 px-3 rounded-[9px] bg-[#EEF0FF]/80 hover:bg-[#EEF0FF] border border-[#C7D2FE] text-[12px] font-semibold text-[#4F46E5] inline-flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            Đánh dấu tất cả đã đọc
+          </button>
+
+          <div class="h-4 w-[1px] bg-[#ECEEF5] mx-0.5 hidden sm:block"></div>
+
+          <button onclick="showToast('Trung tâm trợ giúp SoE HUB')" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 hidden sm:flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <div class="relative w-8 h-8 rounded-[9px] text-[#646A82] flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="bellBadge" class="num absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">6</span>
+          </div>
+
+          <div class="flex items-center gap-2 pl-1">
+            <div class="w-7 h-7 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#4F46E5] font-bold text-[11px] flex items-center justify-center">KV</div>
+            <span class="text-[12.5px] font-semibold text-[#1E1B3A] hidden md:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- WORKSPACE BODY -->
+      <main class="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+
+        <!-- SINGLE-LINE FILTER & SEARCH TOOLBAR -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Left: Group Dropdown + Unread Toggle -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Group Custom Dropdown -->
+            <div class="relative" id="groupDropdownWrap">
+              <button
+                type="button"
+                onclick="toggleGroupDropdown(event)"
+                id="groupDropdownBtn"
+                class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] focus:border-[#4F46E5] text-[12.5px] font-semibold text-[#1E1B3A] inline-flex items-center gap-2.5 transition-colors"
+              >
+                <span id="groupDropdownLabel">Mọi nhóm</span>
+                <span id="groupDropdownCount" class="num px-1.5 py-0.2 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[11px] font-semibold">8</span>
+                <svg class="w-3.5 h-3.5 text-[#646A82] ml-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+
+              <!-- Dropdown Menu -->
+              <div
+                id="groupDropdownMenu"
+                class="hidden absolute left-0 mt-1.5 w-[220px] bg-white rounded-[12px] border border-[#E2E8F0] shadow-xl py-1.5 z-20"
+              >
+                <button type="button" onclick="selectGroupOption('all')" data-group="all" class="grp-opt w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-[#4F46E5] bg-[#EEF0FF]/60 flex items-center justify-between transition-colors">
+                  <span>Mọi nhóm</span>
+                  <span class="num text-[11.5px]">8</span>
+                </button>
+                <button type="button" onclick="selectGroupOption('reminder')" data-group="reminder" class="grp-opt w-full px-3.5 py-2 text-left text-[12.5px] font-medium text-[#1E1B3A] hover:bg-[#F8F9FC] flex items-center justify-between transition-colors">
+                  <span>Nhắc hẹn</span>
+                  <span class="num text-[11.5px] text-[#646A82]">3</span>
+                </button>
+                <button type="button" onclick="selectGroupOption('digest')" data-group="digest" class="grp-opt w-full px-3.5 py-2 text-left text-[12.5px] font-medium text-[#1E1B3A] hover:bg-[#F8F9FC] flex items-center justify-between transition-colors">
+                  <span>Bản tin sáng</span>
+                  <span class="num text-[11.5px] text-[#646A82]">3</span>
+                </button>
+                <button type="button" onclick="selectGroupOption('policy')" data-group="policy" class="grp-opt w-full px-3.5 py-2 text-left text-[12.5px] font-medium text-[#1E1B3A] hover:bg-[#F8F9FC] flex items-center justify-between transition-colors">
+                  <span>Chính sách & Deal</span>
+                  <span class="num text-[11.5px] text-[#646A82]">2</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Unread Only Pill Toggle -->
+            <button id="unreadToggleBtn" onclick="toggleUnreadOnly()" class="h-9 px-3 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12px] font-semibold text-[#646A82] inline-flex items-center gap-2 transition-colors">
+              <span id="unreadToggleDot" class="w-2 h-2 rounded-full bg-[#CBD5E1] transition-colors"></span>
+              <span>Chưa đọc</span>
+              <span id="unreadToggleCount" class="num px-1.5 py-0.2 rounded-full bg-slate-100 text-[#646A82] text-[11px]">4</span>
+            </button>
+          </div>
+
+          <!-- Right: Single Unified Search -->
+          <div class="relative w-full sm:w-[270px]">
+            <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              id="notifSearchInput"
+              type="text"
+              oninput="renderNotifications()"
+              placeholder="Tìm tiêu đề, tên deal, nội dung..."
+              class="w-full h-9 pl-8.5 pr-3 rounded-[10px] bg-white border border-[#E2E8F0] focus:border-[#4F46E5] text-[12.5px] text-[#1E1B3A] placeholder-[#94A3B8] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- SECTION LABEL -->
+        <div class="flex items-center justify-between pt-0.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#646A82]">Trước đó</span>
+          <span id="visibleCountLabel" class="num text-[11.5px] text-[#646A82]">Hiển thị 8 thông báo</span>
+        </div>
+
+        <!-- UNIFIED CLEAN NOTIFICATION FEED CARD -->
+        <div class="bento-card overflow-hidden divide-y divide-[#F1F3F9]" id="notificationFeedContainer">
+          <!-- Rendered by JS -->
+        </div>
+
+      </main>
+    </div>
+
+    <!-- 3. SLIDE-OVER DETAIL DRAWER (OPEN ON ROW CLICK) -->
+    <div id="detailDrawer" class="hidden fixed inset-y-2 sm:inset-y-3 right-2 sm:right-3 w-full max-w-[440px] bg-white rounded-[20px] border border-[#E2E8F0] shadow-2xl z-30 flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#ECEEF5] flex items-center justify-between">
+        <span id="drawerCategoryPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EEF0FF] text-[#4F46E5]">Thông báo</span>
+        <button onclick="closeDetailDrawer()" class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 hover:text-[#1E1B3A] flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="drawerBody" class="p-5 flex-1 overflow-y-auto space-y-4"></div>
+      <div class="px-5 py-3.5 border-t border-[#ECEEF5] bg-[#FAF9FE] flex items-center justify-between">
+        <button onclick="closeDetailDrawer()" class="h-8.5 px-3.5 rounded-[9px] bg-white border border-[#E2E8F0] text-[12px] font-semibold text-[#646A82] hover:text-[#1E1B3A]">
+          Đóng
+        </button>
+        <button id="drawerPrimaryAction" class="h-8.5 px-4 rounded-[9px] bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[12px] font-semibold shadow-2xs">
+          Mở phân hệ liên quan →
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[10px] shadow-lg text-[12.5px] font-medium"></div>
+
+  <script>
+    const notifications = [
+      {
+        id: 1,
+        group: 'reminder',
+        groupLabel: 'Nhắc hẹn',
+        title: 'Chuẩn bị nội dung buổi review pipeline',
+        body: 'Nhắc hẹn trước buổi họp rà soát tỷ lệ chuyển đổi Deal tuần này với Leader.',
+        time: 'Hôm qua 23:32',
+        unread: true,
+        targetModule: 'Quản lý Deal',
+        metrics: []
+      },
+      {
+        id: 2,
+        group: 'reminder',
+        groupLabel: 'Nhắc hẹn',
+        title: 'Cập nhật BANT cho các deal mở trong tuần',
+        body: 'Rà soát đủ 4 trường Budget, Authority, Need, Timeline cho các deal mới phát sinh.',
+        time: 'Hôm qua 23:32',
+        unread: true,
+        targetModule: 'Quản lý Deal',
+        metrics: []
+      },
+      {
+        id: 3,
+        group: 'reminder',
+        groupLabel: 'Nhắc hẹn',
+        title: 'Họp review pipeline với Leader',
+        body: 'Lịch họp định kỳ kiểm tra tiến độ các deal dự kiến chốt trong 7 ngày tới.',
+        time: 'Hôm qua 23:32',
+        unread: true,
+        targetModule: 'Workhub',
+        metrics: []
+      },
+      {
+        id: 4,
+        group: 'policy',
+        groupLabel: 'Chính sách',
+        title: 'Cập nhật chính sách com áp dụng từ tháng 12',
+        body: 'Bảng tỉ lệ com theo nguồn lead, level và performance không đổi. Cách tính Associate và Advisor vẫn như tháng trước. Có thắc mắc hỏi Hà trước ngày chốt kỳ.',
+        time: '28/11 09:48',
+        unread: false,
+        targetModule: 'Knowledge',
+        metrics: []
+      },
+      {
+        id: 5,
+        group: 'digest',
+        groupLabel: 'Bản tin sáng',
+        title: 'Bản tin buổi sáng: việc cần làm hôm nay',
+        body: '137 deal cần chấm lại hôm nay. 10 deal dự kiến chốt trong 7 ngày tới. 5 đợt thanh toán đến hạn trong 7 ngày tới. 2 đợt thanh toán đã quá hạn.',
+        time: '27/11 08:17',
+        unread: false,
+        targetModule: 'Quản lý Deal',
+        metrics: [
+          { label: 'Deal cần chấm', val: '137', tone: 'indigo' },
+          { label: 'Chốt trong 7 ngày', val: '10', tone: 'emerald' },
+          { label: 'Thanh toán sắp hạn', val: '5', tone: 'amber' },
+          { label: 'Thanh toán quá hạn', val: '2', tone: 'rose' }
+        ]
+      },
+      {
+        id: 6,
+        group: 'policy',
+        groupLabel: 'Khảo sát',
+        title: 'Khảo sát công cụ làm việc quý 4',
+        body: 'Khảo sát mất khoảng 5 phút, kết quả dùng để quyết định ưu tiên cải thiện trong quý 1. Vào mục Dynamic Form để điền trước thứ Tư.',
+        time: '26/11 09:09',
+        unread: false,
+        targetModule: 'Dynamic Form',
+        metrics: []
+      },
+      {
+        id: 7,
+        group: 'digest',
+        groupLabel: 'Bản tin sáng',
+        title: 'Bản tin buổi sáng: việc cần làm hôm nay',
+        body: '137 deal cần chấm lại hôm nay. 10 deal dự kiến chốt trong 7 ngày tới. 4 đợt thanh toán đến hạn trong 7 ngày tới. 2 đợt thanh toán đã quá hạn.',
+        time: '26/11 08:07',
+        unread: false,
+        targetModule: 'Quản lý Deal',
+        metrics: [
+          { label: 'Deal cần chấm', val: '137', tone: 'indigo' },
+          { label: 'Chốt trong 7 ngày', val: '10', tone: 'emerald' },
+          { label: 'Thanh toán sắp hạn', val: '4', tone: 'amber' },
+          { label: 'Thanh toán quá hạn', val: '2', tone: 'rose' }
+        ]
+      },
+      {
+        id: 8,
+        group: 'policy',
+        groupLabel: 'Deal & Thanh toán',
+        title: 'Tiền về của deal đã được xác nhận',
+        body: 'Một đợt thanh toán của deal "Công ty TNHH Vật liệu xây dựng Xuân Hà" đã được xác nhận tiền về.',
+        time: '23/11 13:39',
+        unread: true,
+        targetModule: 'Quản lý Deal',
+        metrics: []
+      }
+    ];
+
+    let activeGroup = 'all';
+    let unreadOnly = false;
+
+    const groupMeta = {
+      all: { label: 'Mọi nhóm', count: 8 },
+      reminder: { label: 'Nhắc hẹn', count: 3 },
+      digest: { label: 'Bản tin sáng', count: 3 },
+      policy: { label: 'Chính sách & Deal', count: 2 }
+    };
+
+    function highlightNumbers(text) {
+      return text.replace(/(\b\d+\b)/g, '<span class="num font-semibold text-[#1E1B3A]">$1</span>');
+    }
+
+    function toggleGroupDropdown(e) {
+      if (e) e.stopPropagation();
+      document.getElementById('groupDropdownMenu').classList.toggle('hidden');
+    }
+
+    function selectGroupOption(group) {
+      setGroupFilter(group);
+      document.getElementById('groupDropdownMenu').classList.add('hidden');
+    }
+
+    function setGroupFilter(group) {
+      activeGroup = group;
+      const meta = groupMeta[group] || groupMeta.all;
+      document.getElementById('groupDropdownLabel').textContent = meta.label;
+      document.getElementById('groupDropdownCount').textContent = meta.count;
+
+      document.querySelectorAll('.grp-opt').forEach(btn => {
+        const isCurrent = btn.dataset.group === group;
+        btn.className = isCurrent
+          ? 'grp-opt w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-[#4F46E5] bg-[#EEF0FF]/60 flex items-center justify-between transition-colors'
+          : 'grp-opt w-full px-3.5 py-2 text-left text-[12.5px] font-medium text-[#1E1B3A] hover:bg-[#F8F9FC] flex items-center justify-between transition-colors';
+      });
+      renderNotifications();
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('groupDropdownWrap');
+      const menu = document.getElementById('groupDropdownMenu');
+      if (wrap && menu && !wrap.contains(e.target)) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    function toggleUnreadOnly() {
+      unreadOnly = !unreadOnly;
+      const btn = document.getElementById('unreadToggleBtn');
+      const dot = document.getElementById('unreadToggleDot');
+      const cnt = document.getElementById('unreadToggleCount');
+      if (unreadOnly) {
+        btn.className = 'h-9 px-3 rounded-[10px] bg-[#EEF0FF] border border-[#C7D2FE] text-[12px] font-semibold text-[#4F46E5] inline-flex items-center gap-2 transition-colors';
+        dot.className = 'w-2 h-2 rounded-full bg-[#4F46E5] transition-colors';
+        cnt.className = 'num px-1.5 py-0.2 rounded-full bg-white text-[#4F46E5] text-[11px] font-bold';
+      } else {
+        btn.className = 'h-9 px-3 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12px] font-semibold text-[#646A82] inline-flex items-center gap-2 transition-colors';
+        dot.className = 'w-2 h-2 rounded-full bg-[#CBD5E1] transition-colors';
+        cnt.className = 'num px-1.5 py-0.2 rounded-full bg-slate-100 text-[#646A82] text-[11px]';
+      }
+      renderNotifications();
+    }
+
+    function updateCounters() {
+      const unreadTotal = notifications.filter(n => n.unread).length;
+      document.getElementById('unreadToggleCount').textContent = unreadTotal;
+      const pill = document.getElementById('headerUnreadPill');
+      if (unreadTotal > 0) {
+        pill.textContent = `${unreadTotal} chưa đọc`;
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    function markSingleRead(e, id) {
+      e.stopPropagation();
+      const item = notifications.find(n => n.id === id);
+      if (item && item.unread) {
+        item.unread = false;
+        updateCounters();
+        renderNotifications();
+        showToast('Đã đánh dấu đã đọc');
+      }
+    }
+
+    function markAllRead() {
+      let changed = 0;
+      notifications.forEach(n => {
+        if (n.unread) {
+          n.unread = false;
+          changed++;
+        }
+      });
+      updateCounters();
+      renderNotifications();
+      showToast(changed > 0 ? `Đã đánh dấu tất cả ${changed} thông báo là đã đọc` : 'Tất cả thông báo đều đã đọc');
+    }
+
+    function openDetailDrawer(id) {
+      const item = notifications.find(n => n.id === id);
+      if (!item) return;
+
+      if (item.unread) {
+        item.unread = false;
+        updateCounters();
+        renderNotifications();
+      }
+
+      document.getElementById('drawerCategoryPill').textContent = item.groupLabel;
+
+      const metricsHtml = item.metrics.length > 0 ? `
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          ${item.metrics.map(m => {
+            const toneMap = {
+              indigo: 'bg-[#EEF0FF]/70 border-[#C7D2FE] text-[#4F46E5]',
+              emerald: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+              amber: 'bg-amber-50 border-amber-200 text-amber-700',
+              rose: 'bg-rose-50 border-rose-200 text-rose-700'
+            };
+            return `
+              <div class="p-3 rounded-[12px] border ${toneMap[m.tone]}">
+                <p class="text-[11px] font-medium opacity-85">${m.label}</p>
+                <p class="num text-[18px] font-bold mt-0.5">${m.val}</p>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '';
+
+      document.getElementById('drawerBody').innerHTML = `
+        <div>
+          <p class="num text-[11.5px] text-[#646A82]">${item.time}</p>
+          <h3 class="text-[16px] font-bold text-[#1E1B3A] mt-1 leading-snug">${item.title}</h3>
+        </div>
+        <div class="p-4 rounded-[14px] bg-[#F8F9FC] border border-[#ECEEF5] text-[13.5px] text-[#1E1B3A] leading-relaxed">
+          ${highlightNumbers(item.body)}
+        </div>
+        ${metricsHtml}
+      `;
+
+      const actionBtn = document.getElementById('drawerPrimaryAction');
+      actionBtn.textContent = `Mở ${item.targetModule} →`;
+      actionBtn.onclick = () => {
+        closeDetailDrawer();
+        showToast(`Đang chuyển sang phân hệ ${item.targetModule}...`);
+      };
+
+      document.getElementById('detailDrawer').classList.remove('hidden');
+    }
+
+    function closeDetailDrawer() {
+      document.getElementById('detailDrawer').classList.add('hidden');
+    }
+
+    function renderNotifications() {
+      const q = (document.getElementById('notifSearchInput').value || '').trim().toLowerCase();
+      const container = document.getElementById('notificationFeedContainer');
+
+      const filtered = notifications.filter(item => {
+        if (activeGroup !== 'all' && item.group !== activeGroup) return false;
+        if (unreadOnly && !item.unread) return false;
+        if (q) {
+          const hay = `${item.title} ${item.body} ${item.groupLabel}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('visibleCountLabel').textContent = `Hiển thị ${filtered.length} thông báo`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-14 px-6 text-center">
+            <p class="text-[14px] font-semibold text-[#1E1B3A]">Không có thông báo phù hợp</p>
+            <p class="text-[12.5px] text-[#646A82] mt-1">Thử bỏ lọc "Chưa đọc" hoặc xóa từ khóa tìm kiếm để xem toàn bộ.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const dotClass = item.unread
+          ? (item.group === 'reminder' ? 'bg-[#4F46E5]' : 'bg-emerald-500')
+          : 'bg-transparent';
+
+        const rowBg = item.unread
+          ? 'bg-[#EEF0FF]/25 hover:bg-[#EEF0FF]/45'
+          : 'bg-white hover:bg-[#F8F9FC]';
+
+        const badgeHtml = item.group === 'reminder'
+          ? '<span class="px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[10.5px] font-semibold">Nhắc hẹn</span>'
+          : '';
+
+        return `
+          <div onclick="openDetailDrawer(${item.id})" class="group relative px-5 py-4 ${rowBg} cursor-pointer transition-colors flex items-start gap-3.5">
+            <!-- Unread indicator dot -->
+            <span class="mt-2 w-2 h-2 rounded-full ${dotClass} shrink-0"></span>
+
+            <!-- Content -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <h3 class="text-[13.5px] ${item.unread ? 'font-bold text-[#1E1B3A]' : 'font-semibold text-[#1E1B3A]'} leading-snug">
+                    ${item.title}
+                  </h3>
+                  ${badgeHtml}
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="num text-[11.5px] text-[#646A82]">${item.time}</span>
+                  ${item.unread ? `
+                    <button
+                      type="button"
+                      onclick="markSingleRead(event, ${item.id})"
+                      title="Đánh dấu đã đọc"
+                      class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-[7px] bg-white border border-[#E2E8F0] hover:border-[#C7D2FE] text-[#4F46E5] flex items-center justify-center transition-opacity"
+                    >
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <p class="text-[12.5px] text-[#646A82] mt-1 leading-relaxed">
+                ${highlightNumbers(item.body)}
+              </p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    updateCounters();
+    renderNotifications();
+  </script>
+</body>
+</html>
