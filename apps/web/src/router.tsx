@@ -1,7 +1,7 @@
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { AuditLogPage, DealDefaultsPage, DatahubLimitsPage, ServiceAccountsPage, SettingsPage, TokenApprovalPage, TransferPage } from "@/pages/admin";
 import { AccountPage, TokensPage } from "@/pages/account";
-import { AnnouncementsPage } from "@/pages/notify/announcements";
+import { AnnouncementsDialog } from "@/pages/notify/announcements";
 import { NotificationsPage } from "@/pages/notify/inbox";
 import { RemindersPage } from "@/pages/notify/reminders";
 import { NotificationSettingsPage } from "@/pages/notify/settings";
@@ -24,6 +24,23 @@ const rootRoute = createRootRoute({
   notFoundComponent: () => <p className="text-muted-foreground">Không tìm thấy trang này.</p>,
 });
 const r = <P extends string>(path: P, component: () => React.ReactNode) => createRoute({ getParentRoute: () => rootRoute, path, component });
+
+/** /thong-bao: the Notifications page; the announcements box is open when the history entry says so (see AnnouncementsRoute). */
+function NotificationsRoute(): React.ReactNode {
+  const nav = useNavigate();
+  const ann: boolean | undefined = useRouterState({ select: (s): boolean | undefined => (s.location.state as { ann?: boolean } | undefined)?.ann });
+  return (
+    <>
+      <NotificationsPage />
+      {ann && <AnnouncementsDialog mode="list" onClose={() => void nav({ to: "/thong-bao", replace: true, state: {} as never })} />}
+    </>
+  );
+}
+
+/** The old route /thong-bao-chung (the link inside an announcement notification) lands on /thong-bao with the box open, so the top bar has one trail. */
+function AnnouncementsRoute() {
+  return <Navigate to="/thong-bao" replace state={{ ann: true } as never} />;
+}
 
 // The Datahub screens (grid library included) load when first opened, not with the login page.
 const lazyPage = <P extends string>(path: P, load: () => Promise<Record<string, unknown>>, exportName: string) =>
@@ -79,8 +96,8 @@ export const router = createRouter({
     r("/cai-dat", SettingsHubPage),
     r("/tai-khoan", AccountPage),
     r("/tai-khoan/token", TokensPage),
-    r("/thong-bao", NotificationsPage),
-    r("/thong-bao-chung", AnnouncementsPage),
+    r("/thong-bao", NotificationsRoute),
+    r("/thong-bao-chung", AnnouncementsRoute),
     r("/nhac-hen", RemindersPage),
     r("/tai-khoan/thong-bao", NotificationSettingsPage),
     r("/tai-khoan/giao-dien", AppearancePage),

@@ -85,7 +85,8 @@ test("Leader gửi thông báo chung cho team: thành viên thấy, người g�
   await lp.getByTestId("ann-new").click();
   await lp.getByTestId("ann-title").fill(title);
   await lp.getByTestId("ann-body").fill("Nội dung họp");
-  await lp.getByTestId(`ann-team-${leadId}`).check();
+  await lp.getByTestId("ann-group").click();
+  await lp.getByTestId(`ann-team-${leadId}`).click();
   await lp.getByTestId("ann-send").click();
   const sent = lp.getByTestId("ann-sent").filter({ hasText: title });
   await expect(sent).toContainText("Đã đọc 0/1");
@@ -98,7 +99,7 @@ test("Leader gửi thông báo chung cho team: thành viên thấy, người g�
   const item = up.getByRole("dialog", { name: "Thông báo" }).getByTestId("notification-item").filter({ hasText: title });
   await expect(item).toBeVisible();
   await item.click();
-  await expect(up).toHaveURL(/\/thong-bao-chung$/);
+  await expect(up).toHaveURL(/\/thong-bao$/);
   await expect(up.getByTestId("ann-received").filter({ hasText: title })).toBeVisible();
 
   await lp.reload();
@@ -122,7 +123,7 @@ test("Chuông có ba nhóm và nút +: tạo nhắc hẹn bằng hộp nhỏ; Le
   const panel = lp.getByRole("dialog", { name: "Thông báo" });
   for (const name of ["Tất cả", "Nhắc hẹn", "Thông báo chung"]) await expect(panel.getByRole("tab", { name, exact: true })).toBeVisible();
   await panel.getByRole("tab", { name: "Thông báo chung" }).click();
-  await expect(panel.getByRole("link", { name: "Gửi thông báo chung" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Gửi thông báo chung" })).toBeVisible();
   await panel.getByRole("button", { name: "Tạo nhắc hẹn mới" }).click();
   const content = `Nhắc từ chuông ${p}`;
   const d = lp.getByRole("dialog", { name: "Tạo nhắc hẹn mới" });
@@ -139,7 +140,7 @@ test("Chuông có ba nhóm và nút +: tạo nhắc hẹn bằng hộp nhỏ; Le
   await bell(userS).click();
   const upPanel = up.getByRole("dialog", { name: "Thông báo" });
   await expect(upPanel.getByRole("button", { name: "Tạo nhắc hẹn mới" })).toBeVisible();
-  await expect(upPanel.getByRole("link", { name: "Gửi thông báo chung" })).toHaveCount(0);
+  await expect(upPanel.getByRole("button", { name: "Gửi thông báo chung" })).toHaveCount(0);
 });
 
 test("Cài đặt thông báo: tắt một loại không bắt buộc, loại bắt buộc bị khoá", async () => {

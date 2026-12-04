@@ -771,3 +771,14 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 ## 12H-62 Thứ tự menu sidebar (04/12)
 
 - Dương đổi thứ tự `NAV` (`shell.tsx`): Tổng quan, Quản lý Deal, Workhub, Onboarding, Datahub, Dữ liệu được cấp (guest, ngay sau Datahub), Dynamic Form, Knowledge, AI Hub. Ngăn kéo điện thoại dùng cùng `NAV`. Không code nào dựa vào vị trí trong mảng (`crumbs` chọn theo tiền tố dài nhất), e2e không kiểm thứ tự nên không chạy e2e. Ảnh scratchpad `12h62/sidebar-1440.png` (tài khoản Admin chỉ thấy Tổng quan, Workhub, Datahub, Knowledge, AI Hub vì thiếu quyền các mục còn lại).
+
+## 12H-61 Thông báo chung thành hộp thoại (04/12)
+
+- `AnnouncementsDialog({mode, onClose})` ở `pages/notify/announcements.tsx` thay `AnnouncementsPage`, `AnnouncementsPanel`, `ComposeForm` (bỏ export). Giữ lệnh `POST /announcements`, thu hồi, `read-status`, mọi `data-testid` (`ann-new` giờ là nút "+ Soạn mới" ở đầu hộp, `ann-send` ở chân hộp, nối với form bằng thuộc tính `form`).
+- `Modal` (`components/ui/form.tsx`) thêm prop tuỳ chọn `headerActions` (nút cạnh nút ✕; không nằm trong `headerNode` vì phần đó `aria-hidden`). Nơi gọi khác không đổi.
+- Mở: "Xem tất cả" ở thẻ Thông báo chung của Tổng quan (`home-side.tsx`, danh sách) và "Gửi thông báo chung" ở chân chuông (`inbox.tsx` `BellButton`, Soạn mới) mở tại chỗ bằng state. Tab mặc định: người gửi được thì "Đã gửi", còn lại "Đã nhận".
+- Đường dẫn cũ `/thong-bao-chung` **chuyển hẳn** sang `/thong-bao` kèm `history.state.ann` (`router.tsx` `AnnouncementsRoute` + `NotificationsRoute`); đóng hộp thì xoá state, ở lại `/thong-bao`. Lý do không giữ URL cũ: thanh trên có crumb riêng cho `/thong-bao-chung` cộng nhãn "Thông báo" của trang 12H-60 thành hai phần tử trùng key (lỗi console). Đã bỏ dòng crumb `/thong-bao-chung` thừa trong `shell.tsx` (một dòng).
+- Soạn mới: ba thẻ chọn đối tượng (Toàn bộ chỉ cho Admin; Theo cây/team chỉ hiện khi có cây/team gửi được; Chọn cá nhân), chọn Toàn bộ thì tắt hai thẻ kia; cây/team và cá nhân bật cùng lúc được. Dòng phụ thẻ Toàn bộ là số người đang hoạt động (bỏ nếu danh sách đủ 200 vì có thể thiếu). Chip cây/team là nút bật/tắt (spec `stage6` bấm `ann-group` rồi chip thay vì tick checkbox).
+- Đã nhận có chấm primary khi chưa đọc (dữ liệu `read` có sẵn). Nút "Gửi thông báo chung" ở chuông là `button` (không còn `link`), spec `stage6` sửa theo.
+- Lệch mockup: không có dòng "Gửi thông báo trực tiếp tới thành viên SoE HUB" (dòng giải thích); "Nội dung" không có dấu * và đếm tới 5000 (như server); công tắc "Quan trọng" theo cờ thật; thẻ "Toàn bộ" không có ở tài khoản không phải Admin.
+- Ảnh scratchpad `12h61/` (`{light,dark}-1440-{list,compose}.png`, `light-375-{list,compose}.png`).

@@ -10,6 +10,7 @@ import { recentLink, useRecent, type RecentItem, type RecentType } from "@/lib/h
 import { can, useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { addDays, todayVn, usePlan, usePlans, useProgress } from "./onboarding/common";
+import { AnnouncementsDialog } from "./notify/announcements";
 import { ReminderForm, type Reminder } from "./notify/reminders";
 
 const TZ = "Asia/Ho_Chi_Minh";
@@ -196,11 +197,13 @@ interface Received {
 export function AnnouncementSide() {
   const me = useMe().data;
   const allowed = can(me, "notification:manage");
+  const [boxOpen, setBoxOpen] = useState(false);
   const q = useQuery({ queryKey: ["announcements", "received"], queryFn: () => api<Received[]>("GET", "/announcements/received"), enabled: allowed });
   if (!allowed) return null;
   const latest = [...(q.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   return (
-    <Side title="Thông báo chung" testid="home-announcement" className="lg:flex-1" action={<Link to="/thong-bao-chung" className={linkCls}>Xem tất cả</Link>}>
+    <>
+    <Side title="Thông báo chung" testid="home-announcement" className="lg:flex-1" action={<button type="button" className={linkCls} onClick={() => setBoxOpen(true)}>Xem tất cả</button>}>
       {q.isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : q.error ? (
@@ -218,5 +221,7 @@ export function AnnouncementSide() {
         </div>
       )}
     </Side>
+    {boxOpen && <AnnouncementsDialog mode="list" onClose={() => setBoxOpen(false)} />}
+    </>
   );
 }

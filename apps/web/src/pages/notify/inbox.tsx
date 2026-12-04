@@ -10,6 +10,7 @@ import { api, apiList, fmtTime, qs, type Page } from "@/lib/api";
 import { useLeafChip } from "@/lib/page-chrome";
 import { can, type Me } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { AnnouncementsDialog } from "./announcements";
 import { ReminderForm } from "./reminders";
 
 export interface NotificationRow {
@@ -194,6 +195,7 @@ function Groups({ rows, onOpened, flat, page }: { rows: NotificationRow[]; onOpe
 export function BellButton({ me }: { me: Me }) {
   const enabled = can(me, "notification:read");
   const [open, setOpen] = useState(false);
+  const [announcing, setAnnouncing] = useState(false);
   const [tab, setTab] = useState<BellTab>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -263,10 +265,11 @@ export function BellButton({ me }: { me: Me }) {
         </div>
         {shown.isLoading ? <p className="px-5 py-6 text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="px-6 py-14 text-center text-[13px] font-semibold text-foreground">Không có thông báo nào</p> : <Groups flat rows={rows} onOpened={() => setOpen(false)} />}
         <div className="flex items-center justify-between gap-2 border-t border-border/60 px-5 py-2.5">
-          {canAnnounce ? <Link to="/thong-bao-chung" onClick={() => setOpen(false)} className="text-xs font-medium text-muted-foreground hover:text-primary">Gửi thông báo chung</Link> : <span />}
+          {canAnnounce ? <button type="button" onClick={() => { setOpen(false); setAnnouncing(true); }} className="text-xs font-medium text-muted-foreground hover:text-primary">Gửi thông báo chung</button> : <span />}
           <Link to="/thong-bao" onClick={() => setOpen(false)} className="text-xs font-medium text-primary hover:underline">Xem tất cả</Link>
         </div>
       </Popover>
+      {announcing && <AnnouncementsDialog mode="compose" onClose={() => setAnnouncing(false)} />}
       <Modal title="Tạo nhắc hẹn mới" open={creating} onClose={() => setCreating(false)} maxWidth="max-w-[380px]">
         <ReminderForm contentLabel="Nội dung nhắc hẹn" submitLabel="Lưu nhắc hẹn" onCancel={() => setCreating(false)} onDone={() => { setCreating(false); setTab("reminder"); setOpen(true); }} />
       </Modal>

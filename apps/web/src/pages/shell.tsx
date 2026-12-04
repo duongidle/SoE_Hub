@@ -116,7 +116,6 @@ function crumbs(path: string): Crumb[] {
   // The shared-dashboard list moved into the home page (its first tab); the route stays for old links.
   if (path === "/dashboard" || path.startsWith("/dashboard/")) return [{ label: "Tổng quan", to: "/" }, { label: "Dashboard được chia sẻ" }];
   if (path === "/nhac-hen") return [{ label: "Thông báo", to: "/thong-bao" }, { label: "Nhắc hẹn" }];
-  if (path === "/thong-bao-chung") return [{ label: "Thông báo", to: "/thong-bao" }, { label: "Thông báo chung" }];
   if (path.startsWith("/thong-bao")) return [{ label: "Thông báo", to: "/thong-bao" }];
   return [{ label: BRAND_NAME, to: "/" }];
 }

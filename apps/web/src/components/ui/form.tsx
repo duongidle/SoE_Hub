@@ -131,9 +131,9 @@ export function Table({ children }: { children: React.ReactNode }) {
 
 /**
  * Dialog with focus trap, Esc to close and a close button. `dirty` asks before closing with unsaved changes.
- * `headerNode` (shown in place of the text of `title`, which stays the accessible name) and `footer` switch to the panel layout: a header strip, a body that scrolls inside the box, and a footer strip that stays at the bottom.
+ * `headerActions` (buttons beside the close button, reachable by a screen reader unlike `headerNode`). `headerNode` (shown in place of the text of `title`, which stays the accessible name) and `footer` switch to the panel layout: a header strip, a body that scrolls inside the box, and a footer strip that stays at the bottom.
  */
-export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, headerNode, footer }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode; dirty?: boolean; wide?: boolean; maxWidth?: string; headerNode?: React.ReactNode; footer?: React.ReactNode }) {
+export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, headerNode, headerActions, footer }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode; dirty?: boolean; wide?: boolean; maxWidth?: string; headerNode?: React.ReactNode; headerActions?: React.ReactNode; footer?: React.ReactNode }) {
   const [asking, setAsking] = React.useState(false);
   const tryClose = () => {
     if (dirty) setAsking(true);
@@ -177,6 +177,7 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
                     </>
                   ) : title}
                 </Dialog.Title>
+                {headerActions}
                 {closeBtn}
               </div>
               <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
