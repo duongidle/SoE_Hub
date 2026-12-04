@@ -328,7 +328,7 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   const c2 = await openTool(pg, "Ẩn cột", "Cột của view");
   await c2.getByRole("button", { name: "Hiện tất cả" }).click();
   await c2.getByRole("button", { name: "Bỏ cố định đến cột Tên" }).click();
-  await dragColumn(pg, c2, "Doanh thu", 1);
+  await dragColumn(pg, c2, "Doanh thu", 2); // back to its place: Tên, Giai đoạn, Doanh thu (the tests after this one read cells by that order)
   await pg.keyboard.press("Escape");
   const rh2 = await openTool(pg, "Dòng", "Chiều cao dòng");
   await rh2.getByRole("radio", { name: "Vừa" }).check();
