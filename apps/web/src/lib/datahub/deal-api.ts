@@ -17,6 +17,8 @@ export interface DealTable {
   template_scope: "tree" | "team" | null;
   /** Column role set of the table (Module 4 mục 3.7): `deals`, `payments`, `receipts`, `ledger`... null for a table without roles. */
   role_set: string | null;
+  /** Who edits the template may drag it to a new place; the order is the owner's, the same for everyone who receives it (12H-66). */
+  template_can_reorder: boolean;
 }
 export interface DealHome { datahub_id: string | null; tables: DealTable[] }
 
@@ -61,6 +63,7 @@ export const listLeaders = async () =>
   (await apiList<{ id: string; full_name: string }>(`/org/members${qs({ limit: 200, filter: { and: [{ field: "roles", op: "contains", value: "leader" }, { field: "status", op: "eq", value: "active" }] } })}`)).data;
 export const updateTemplate = (id: string, body: { name?: string; member_permission?: "view" | "edit_data"; leader_can_add_columns?: boolean }) => api<Template>("PATCH", `/datahub/templates/${id}`, body);
 export const archiveTemplate = (id: string) => api("POST", `/datahub/templates/${id}/archive`, {});
+export const reorderTemplates = (templateIds: string[]) => api("POST", `/datahub/templates/reorder`, { template_ids: templateIds });
 export const restoreTemplate = (id: string) => api("POST", `/datahub/templates/${id}/restore`, {});
 export const columnUsage = (tableId: string, column: string) => api<ColumnUsage>("GET", `/tables/${tableId}/columns/${encodeURIComponent(column)}/usage`);
 export const setColumnRole = (templateId: string, column: string, role: string | null) => api<{ column: Column; previous: Column | null; usage: ColumnUsage }>("PUT", `/datahub/templates/${templateId}/columns/${encodeURIComponent(column)}/role`, { role });

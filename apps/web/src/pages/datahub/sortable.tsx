@@ -1,7 +1,9 @@
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { GripVertical } from "lucide-react";
+import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 /**
@@ -52,4 +54,45 @@ export function Grip({ label, props, className }: { label: string; props: Record
       <GripVertical size={16} aria-hidden />
     </button>
   );
+}
+
+/** Neighbours with the same key form one run (a list that is dragged in pieces: a piece that may move, then one that stays, ...). */
+export function splitRuns<T>(items: T[], key: (t: T) => string): T[][] {
+  const runs: T[][] = [];
+  let last: string | null = null;
+  for (const t of items) {
+    const k = key(t);
+    if (runs.length && k === last) runs[runs.length - 1]!.push(t);
+    else runs.push([t]);
+    last = k;
+  }
+  return runs;
+}
+
+/** Puts the items named by `ids` back into the places they hold in `list`, in the order of `ids` (the others stay where they are). */
+export function placeRun<T extends { id: string }>(list: T[], ids: string[]): T[] {
+  const by = new Map(list.map((x) => [x.id, x]));
+  const next = [...list];
+  const slots = list.flatMap((x, i) => (ids.includes(x.id) ? [i] : []));
+  ids.forEach((id, k) => { if (by.has(id) && slots[k] !== undefined) next[slots[k]!] = by.get(id)!; });
+  return next;
+}
+
+/** Saving a new order: the cache under `queryKey` takes it first (nothing jumps back), a failure puts the old one back and says so, and the key is read again at the end. */
+export function useReorder<D>({ queryKey, apply, save }: { queryKey: readonly unknown[]; apply: (data: D, ids: string[]) => D; save: (ids: string[]) => Promise<unknown> }) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: save,
+    onMutate: async (ids: string[]) => {
+      await qc.cancelQueries({ queryKey });
+      const prev = qc.getQueryData<D>(queryKey);
+      if (prev) qc.setQueryData<D>(queryKey, apply(prev, ids));
+      return { prev };
+    },
+    onError: (_e, _ids, ctx) => {
+      if (ctx?.prev) qc.setQueryData(queryKey, ctx.prev);
+      notify.error("Không đổi được thứ tự bảng. Thử lại.");
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey }),
+  });
 }

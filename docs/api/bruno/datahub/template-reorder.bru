@@ -1,0 +1,27 @@
+meta {
+  name: datahub.template.reorder
+  type: http
+  seq: 122
+}
+
+post {
+  url: {{baseUrl}}/api/v1/datahub/templates/reorder
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "template_ids": ["{{template_id}}"]
+  }
+}
+
+docs {
+  Đặt thứ tự các bảng template (Quản lý Deal) cho mọi người nhận chúng. Chỉ người sửa được template. Quyền: `datahub:template:write`.
+}

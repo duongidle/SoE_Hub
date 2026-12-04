@@ -36,7 +36,7 @@ const EMITS = [STRUCTURE_EVENT, "datahub.share.changed", TEMPLATE_CONFLICT_EVENT
 const has = (p: Principal, r: Role) => p.roles.includes(r);
 
 /** Admin and Manager edit every layer of a template of their tree; a Leader the templates of their own team. */
-function canEditTemplate(p: Principal, t: Template): boolean {
+function canEditTemplate(p: Principal, t: Pick<Template, "scope" | "managerId" | "leaderId">): boolean {
   if (t.scope === "tree") return has(p, "manager") && p.userId === t.managerId;
   return (has(p, "manager") && p.userId === t.managerId) || (has(p, "leader") && p.userId === t.leaderId);
 }
@@ -278,7 +278,7 @@ export const templateOperations = [
       if (!has(p, "manager") && !has(p, "leader") && !has(p, "user")) return [];
       const res = await ctx.db.execute(sql`SELECT * FROM dh_templates WHERE /*scope:system*/ ${i.include_archived ? sql`true` : sql`deleted_at IS NULL`} AND (
         (scope = 'tree' AND manager_id = ${p.managerId ?? p.userId}::uuid)
-        OR (scope = 'team' AND (leader_id = ${p.userId}::uuid OR leader_id = ${p.leaderId ?? p.userId}::uuid OR manager_id = ${p.userId}::uuid))) ORDER BY created_at`);
+        OR (scope = 'team' AND (leader_id = ${p.userId}::uuid OR leader_id = ${p.leaderId ?? p.userId}::uuid OR manager_id = ${p.userId}::uuid))) ORDER BY position, created_at`);
       const out = [];
       for (const r of res.rows as Raw[]) {
         const t = templateFromDb(r);
@@ -300,7 +300,7 @@ export const templateOperations = [
     input: z.object({}),
     output: z.object({
       datahub_id: Id.nullable(),
-      tables: z.array(z.object({ id: Id, datahub_id: Id, name: z.string(), row_count: z.number().int(), access: z.enum(["owner", "edit_data", "view"]), kind: z.enum(["normal", "merged"]), template_id: Id.nullable(), template_kind: z.enum(["shared", "personal"]).nullable(), template_scope: z.enum(["tree", "team"]).nullable(), role_set: z.string().nullable() })),
+      tables: z.array(z.object({ id: Id, datahub_id: Id, name: z.string(), row_count: z.number().int(), access: z.enum(["owner", "edit_data", "view"]), kind: z.enum(["normal", "merged"]), template_id: Id.nullable(), template_kind: z.enum(["shared", "personal"]).nullable(), template_scope: z.enum(["tree", "team"]).nullable(), role_set: z.string().nullable(), template_can_reorder: z.boolean() })),
     }),
     http: { method: "GET", path: "/datahub/deal-home" },
     handler: async (ctx) => {
@@ -313,17 +313,18 @@ export const templateOperations = [
       const byDh = await tablesOf(ctx.db, me, dhIds);
       const all = dhIds.flatMap((d) => (byDh.get(d) ?? []).map((t) => ({ ...t, datahub_id: d })));
       if (!all.length) return { datahub_id: myId, tables: [] };
-      const meta = await ctx.db.execute(sql`SELECT t.id, t.template_id, t.role_set, tp.kind AS tkind, tp.scope AS tscope, tp.created_at AS tcreated
+      const principal = await ctx.access.principal();
+      const meta = await ctx.db.execute(sql`SELECT t.id, t.template_id, t.role_set, tp.kind AS tkind, tp.scope AS tscope, tp.created_at AS tcreated, tp.position AS tpos, tp.manager_id AS tmgr, tp.leader_id AS tleader
         FROM dh_tables t LEFT JOIN dh_templates tp ON tp.id = t.template_id WHERE /*scope*/ t.id = ANY(${`{${all.map((t) => t.id).join(",")}}`}::uuid[])`);
       const info = new Map((meta.rows as Raw[]).map((r) => [r.id as string, r]));
       const rows = all.map((t) => {
         const m = info.get(t.id);
-        return { t, role_set: (m?.role_set as string | null) ?? null, tpl: (m?.template_id as string | null) ?? null, kind: (m?.tkind as "shared" | "personal" | null) ?? null, scope: (m?.tscope as "tree" | "team" | null) ?? null, created: m?.tcreated ? new Date(m.tcreated as string).getTime() : 0 };
+        return { t, role_set: (m?.role_set as string | null) ?? null, tpl: (m?.template_id as string | null) ?? null, kind: (m?.tkind as "shared" | "personal" | null) ?? null, scope: (m?.tscope as "tree" | "team" | null) ?? null, created: m?.tcreated ? new Date(m.tcreated as string).getTime() : 0, pos: Number(m?.tpos ?? 0), can: !!principal && !!m?.template_id && canEditTemplate(principal, { scope: m.tscope as Template["scope"], managerId: m.tmgr as string, leaderId: (m.tleader as string | null) ?? null }) };
       });
-      rows.sort((a, b) => (a.tpl && !b.tpl ? -1 : !a.tpl && b.tpl ? 1 : a.tpl ? a.created - b.created : a.t.position - b.t.position));
+      rows.sort((a, b) => (a.tpl && !b.tpl ? -1 : !a.tpl && b.tpl ? 1 : a.tpl ? a.pos - b.pos || a.created - b.created : a.t.position - b.t.position));
       return {
         datahub_id: myId,
-        tables: rows.map(({ t, tpl, kind, scope, role_set }) => ({ role_set, id: t.id, datahub_id: t.datahub_id, name: t.name, row_count: t.row_count, access: t.access, kind: t.kind, template_id: tpl, template_kind: kind, template_scope: scope })),
+        tables: rows.map(({ t, tpl, kind, scope, role_set, can }) => ({ template_can_reorder: can, role_set, id: t.id, datahub_id: t.datahub_id, name: t.name, row_count: t.row_count, access: t.access, kind: t.kind, template_id: tpl, template_kind: kind, template_scope: scope })),
       };
     },
   }),
@@ -423,6 +424,43 @@ export const templateOperations = [
       await syncTemplate(ctx, tpl.id);
       ctx.audit({ type: "datahub_template", id: tpl.id, details: { name: i.name, member_permission: i.member_permission, leader_can_add_columns: i.leader_can_add_columns } });
       return templateOut(ctx, p, (await loadTemplate(ctx.db, tpl.id))!);
+    },
+  }),
+
+  defineCommand({
+    name: "datahub.template.reorder",
+    summary: "Đặt thứ tự các bảng template trên thanh bảng của mọi người nhận chúng (Quản lý Deal).",
+    description: "`template_ids` là thứ tự mới của các template bạn sửa được, cùng một cây. Chỉ người sửa được template mới đổi (Manager với template của cây và của các team; Leader với template của team mình). Thứ tự áp cho mọi người nhận template, không lưu riêng từng người; template của người khác trong cây giữ nguyên chỗ, các template bạn gửi đổi chỗ cho nhau trong những chỗ chúng đang giữ.",
+    permission: "datahub:template:write",
+    aiAllowed: false,
+    emits: [],
+    input: z.object({ template_ids: z.array(Id).min(1).max(200) }),
+    output: z.object({ template_ids: z.array(Id) }),
+    http: { method: "POST", path: "/datahub/templates/reorder" },
+    handler: async (ctx, i) => {
+      const ids = [...new Set(i.template_ids)];
+      if (ids.length !== i.template_ids.length) throw new AppError("validation_error", "Danh sách template có mục trùng.");
+      let managerId: string | null = null;
+      for (const id of ids) {
+        const { tpl, p } = await loadEditable(ctx, id);
+        if (!canEditTemplate(p, tpl)) notAllowed("đổi thứ tự template này");
+        if (managerId && managerId !== tpl.managerId) throw new AppError("validation_error", "Các template phải cùng một cây.");
+        managerId = tpl.managerId;
+      }
+      // Ranks 0..n-1 of every live template of the tree (position, then creation): the sent ones swap places among the places they hold.
+      const all = await ctx.db.execute(sql`SELECT id, position FROM dh_templates WHERE /*scope:system*/ manager_id = ${managerId}::uuid AND deleted_at IS NULL ORDER BY position, created_at, id`);
+      const order = (all.rows as { id: string; position: number }[]).map((r) => r.id);
+      const slots = order.map((id, rank) => ({ id, rank })).filter((x) => ids.includes(x.id)).map((x) => x.rank);
+      if (slots.length !== ids.length) throw new AppError("not_found", "Không tìm thấy template.");
+      ids.forEach((id, k) => { order[slots[k]!] = id; });
+      const p = await ctx.access.requirePrincipal();
+      const current = new Map((all.rows as { id: string; position: number }[]).map((r) => [r.id, r.position]));
+      for (const [rank, id] of order.entries()) {
+        if (current.get(id) === rank) continue;
+        await ctx.db.execute(sql`UPDATE dh_templates SET position = ${rank}, updated_at = now(), updated_by = ${p.userId}::uuid WHERE /*scope:system*/ id = ${id}::uuid`);
+      }
+      ctx.audit({ type: "datahub_template", id: ids[0]!, details: { reorder: ids } });
+      return { template_ids: ids };
     },
   }),
 

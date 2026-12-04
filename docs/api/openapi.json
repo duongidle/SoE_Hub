@@ -11866,6 +11866,15 @@
               "type": "string",
               "maxLength": 40
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -51299,6 +51308,9 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "template_can_reorder": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -51311,7 +51323,8 @@
                               "template_id",
                               "template_kind",
                               "template_scope",
-                              "role_set"
+                              "role_set",
+                              "template_can_reorder"
                             ],
                             "additionalProperties": false
                           }
@@ -52392,6 +52405,170 @@
           },
           "404": {
             "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/datahub/templates/reorder": {
+      "post": {
+        "operationId": "datahub.template.reorder",
+        "summary": "Đặt thứ tự các bảng template trên thanh bảng của mọi người nhận chúng (Quản lý Deal).",
+        "description": "`template_ids` là thứ tự mới của các template bạn sửa được, cùng một cây. Chỉ người sửa được template mới đổi (Manager với template của cây và của các team; Leader với template của team mình). Thứ tự áp cho mọi người nhận template, không lưu riêng từng người; template của người khác trong cây giữ nguyên chỗ, các template bạn gửi đổi chỗ cho nhau trong những chỗ chúng đang giữ.",
+        "tags": [
+          "datahub"
+        ],
+        "x-command-name": "datahub.template.reorder",
+        "x-ai-allowed": false,
+        "x-permission": "datahub:template:write",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "template_ids": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "template_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "template_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        }
+                      },
+                      "required": [
+                        "template_ids"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -76797,7 +76974,8 @@
               "enum": [
                 "datahub.pins",
                 "form.pins",
-                "home.dashboard_tabs"
+                "home.dashboard_tabs",
+                "theme"
               ]
             }
           }
@@ -76905,7 +77083,7 @@
       },
       "put": {
         "operationId": "home.prefs.set",
-        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form.",
+        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn.",
         "tags": [
           "home"
         ],
@@ -76922,7 +77100,8 @@
               "enum": [
                 "datahub.pins",
                 "form.pins",
-                "home.dashboard_tabs"
+                "home.dashboard_tabs",
+                "theme"
               ]
             }
           },

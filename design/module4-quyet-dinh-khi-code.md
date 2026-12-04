@@ -344,3 +344,10 @@ Việc 1-3 là phần còn của 4.6E (Opus quyết ở mục trên), 4-7 là ph
 ### Cột Năm không có dấu phân cách hàng nghìn (29/11/2026)
 
 Cột `Năm` của template Probation KPI hiện "2.026". `ColumnSpec` của bộ template mặc định nhận thêm `display` (`default-templates.ts`, truyền qua `tree-templates.ts`); cột Năm đặt `display: { thousands: false }`. Migration `0040_year_column_no_thousands.sql` đặt cùng giá trị cho cột có vai trò `nam` đã có (chỉ cách hiển thị, không đổi dữ liệu). Test: `deal-defaults.test.ts`.
+
+## Thứ tự bảng template trong Quản lý Deal (12H-66, Dương chốt 04/12)
+
+- Thứ tự bảng template do chủ template đặt, áp cho mọi người nhận, không lưu riêng từng người. Chủ = người `canEditTemplate` (Manager với template của cây và của các team trong cây, Leader với template của team mình; Admin không có quyền kinh doanh nên không đổi được, khác lời nhắn "Admin với bộ mặc định": bộ mặc định do Manager của cây tạo).
+- Lưu ở `dh_templates.position` (migration 0041, mặc định 0, hoà thì theo `created_at`). `datahub.deal.home` và `datahub.template.list` xếp theo (`position`, `created_at`). Lệnh mới `datahub.template.reorder` (`template_ids`, quyền `datahub:template:write`, không cho AI): mỗi template phải sửa được và cùng cây; server xếp hạng 0..n-1 mọi template sống của cây theo thứ tự hiện tại, các template gửi lên đổi chỗ cho nhau trong những hạng chúng đang giữ, rồi ghi lại `position`. Template của người khác trong cây giữ nguyên chỗ (Leader kéo template team không làm xê dịch template cây).
+- `datahub.deal.home` trả thêm `template_can_reorder` mỗi bảng (có tay nắm kéo và "Chuyển sang trái/phải" chỉ khi true). Bảng người dùng tự tạo (`access = owner`, không thuộc template) xếp sau các template, tự sắp như Datahub thường bằng `position` của bảng, như cũ.
+- Test: `apps/api/test/datahub-deal-home.test.ts` ("datahub.template.reorder": chủ đặt thứ tự, mọi người thấy như nhau; User, Leader với template cây, Admin bị từ chối; cây khác không thấy; trùng id; Leader chỉ sắp template team). Bruno `datahub/template-reorder.bru`, OpenAPI đã sinh lại.

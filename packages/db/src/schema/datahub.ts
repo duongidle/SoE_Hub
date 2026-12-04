@@ -62,6 +62,8 @@ export const dhTemplates = pgTable(
     leaderCanAddColumns: boolean("leader_can_add_columns").notNull().default(false),
     /** Which set of column roles the table uses (module4 3.7): `deals` ... Null = no roles. */
     roleSet: text("role_set"),
+    /** Order of the template tables in the strip of everyone who receives them (12H-66): the owner sets it; ties fall back to `created_at`. */
+    position: integer("position").notNull().default(0),
   },
   (t) => [
     uniqueIndex("dh_templates_name_uq").on(t.managerId, t.nameNorm).where(sql`${t.deletedAt} IS NULL`),

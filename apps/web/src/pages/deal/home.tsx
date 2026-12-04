@@ -1,20 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { BarChart3, CalendarCheck, Check, MoreHorizontal, Pencil, Plus, Rows3, Settings2, Table2, Trash2, Wallet } from "lucide-react";
+import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
+import { Menu, MenuCheckItem, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Badge } from "@/components/ui/badge";
-import { Button, ConfirmDialog, ErrorText, Input, PageTitle } from "@/components/ui/form";
-import { Popover } from "@/components/ui/popover";
+import { Button, ConfirmDialog, ErrorText, PageTitle } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { createTable, deleteTable, updateTable } from "@/lib/datahub/api";
-import { dealKeys, getDealHome, getPrefs, setPrefs, type DealTable } from "@/lib/datahub/deal-api";
+import { dealKeys, getDealHome, getPrefs, reorderTemplates, setPrefs, type DealHome, type DealTable } from "@/lib/datahub/deal-api";
 import { can, useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
-import { ModeSwitch, ScrollStrip, STRIP_CLS, tabCls, TableNameDialog, TAB_MENU_BTN, TAB_MENU_PAD } from "../datahub/detail";
+import { ModeSwitch, ScrollStrip, StripList, type StripItem, STRIP_CLS, tabCls, TabBox, TableNameDialog, TabRun, TAB_MENU_BTN, TAB_MENU_PAD } from "../datahub/detail";
+import { placeRun, splitRuns, useReorder } from "../datahub/sortable";
 import { TableView } from "../datahub/table-view";
 import { SharedPeriodContext, SharedPeriodControlContext, TableMenuExtraContext, useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { PeriodButton, type PeriodScope } from "./period-bar";
@@ -141,31 +141,53 @@ function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: s
       if (t.id === currentId) void nav({ to: "/quan-ly-deal" });
     },
   });
+  // Order (12H-66): template tables are ordered by their owner (one order for everyone who receives them); your own tables, after them, by you.
+  // A run is a stretch of neighbours that move among themselves: the template tables you own, or your own tables.
+  const dragOf = (t: DealTable) => (t.template_id !== null ? t.template_can_reorder : t.access === "owner");
+  const runs = splitRuns(home.tables, (t) => (t.template_id !== null ? "t" : "o") + (dragOf(t) ? "1" : "0"));
+  const templateOf = new Map(home.tables.map((t) => [t.id, t.template_id]));
+  const reorderTemplateRun = useReorder<DealHome>({ queryKey: dealKeys.home, apply: (data, ids) => ({ ...data, tables: placeRun(data.tables, ids) }), save: (ids) => reorderTemplates(ids.map((id) => templateOf.get(id)!)) });
+  const reorderOwnRun = useReorder<DealHome>({ queryKey: dealKeys.home, apply: (data, ids) => ({ ...data, tables: placeRun(data.tables, ids) }), save: (ids) => Promise.all(ids.map((id, i) => updateTable(id, { position: i }))) });
+  const reorder = (first: DealTable, ids: string[]) => (first.template_id !== null ? reorderTemplateRun : reorderOwnRun).mutate(ids);
+  const move = (run: DealTable[], from: number, to: number) => {
+    const ids = run.map((t) => t.id);
+    ids.splice(to, 0, ids.splice(from, 1)[0]!);
+    return ids;
+  };
   return (
     <>
       {/* The same strip as a datahub (12C): the "Dữ liệu | Dashboard" switch, "Bảng ▾ (n)", "+", then the tables as tabs that scroll sideways. */}
       <div className={cn(STRIP_CLS, "border-b-0")}>
         {!dashboard && (
           <div role="tablist" aria-label="Các bảng Quản lý Deal" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
-            <DealTableList home={home} currentId={currentId} />
+            <DealTableList home={home} currentId={currentId} onReorder={(ids, group) => (group === "t" ? reorderTemplateRun : reorderOwnRun).mutate(ids)} />
             <ScrollStrip activeKey={currentId}>
-              {home.tables.map((t) => {
-                const on = t.id === currentId;
-                const mine = t.template_id === null;
-                return (
-                  <div key={t.id} className="relative flex shrink-0 items-center">
-                    <Link to="/quan-ly-deal/$tableId" params={{ tableId: t.id }} role="tab" aria-selected={on} title={t.name} className={cn(tabCls(on), "max-w-48 truncate", mine && TAB_MENU_PAD)}>
-                      <span className="truncate">{t.name}</span>
-                    </Link>
-                    {mine && on && (
-                      <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
-                        <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>
-                        <MenuItem danger onSelect={() => setDialog({ kind: "delete", t })}><Trash2 size={16} aria-hidden /> Xoá bảng</MenuItem>
-                      </Menu>
-                    )}
-                  </div>
-                );
-              })}
+              {runs.map((run) => (
+                <TabRun key={run[0]!.id} ids={run.map((t) => t.id)} onReorder={dragOf(run[0]!) ? (ids) => reorder(run[0]!, ids) : undefined}>
+                  {run.map((t, i) => {
+                    const on = t.id === currentId;
+                    const mine = t.template_id === null;
+                    const drag = dragOf(t);
+                    const menu = mine || drag;
+                    return (
+                      <TabBox key={t.id} id={t.id} drag={drag}>
+                        <Link to="/quan-ly-deal/$tableId" params={{ tableId: t.id }} draggable={false} role="tab" aria-selected={on} title={t.name} className={cn(tabCls(on), "max-w-48 truncate", menu && TAB_MENU_PAD)}>
+                          <span className="truncate">{t.name}</span>
+                        </Link>
+                        {menu && on && (
+                          <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+                            {mine && <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>}
+                            {drag && <MenuItem disabled={i === 0} onSelect={() => reorder(run[0]!, move(run, i, i - 1))}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>}
+                            {drag && <MenuItem disabled={i === run.length - 1} onSelect={() => reorder(run[0]!, move(run, i, i + 1))}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>}
+                            {mine && <MenuSeparator />}
+                            {mine && <MenuItem danger onSelect={() => setDialog({ kind: "delete", t })}><Trash2 size={16} aria-hidden /> Xoá bảng</MenuItem>}
+                          </Menu>
+                        )}
+                      </TabBox>
+                    );
+                  })}
+                </TabRun>
+              ))}
               {home.datahub_id && <Button variant="ghost" aria-label="Thêm bảng" title="Thêm bảng" className="shrink-0 !px-2" onClick={() => setDialog({ kind: "add" })}><Plus size={16} aria-hidden /></Button>}
             </ScrollStrip>
           </div>
@@ -208,28 +230,17 @@ function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: s
   );
 }
 
-/** "Bảng ▾ (n)": every table of the tree in one list (search when there are many), the open one marked; template tables carry the "Chung" chip. */
-function DealTableList({ home, currentId }: { home: { tables: DealTable[] }; currentId?: string }) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const list = home.tables.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
-  return (
-    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }} label="Danh sách bảng" width="w-80" className="p-2"
-      trigger={<Button variant="ghost" aria-label={`Danh sách bảng, ${home.tables.length} bảng`} title="Danh sách bảng" className="shrink-0 !gap-1 !px-2"><Rows3 size={16} aria-hidden /><span className="text-xs tabular-nums text-muted-foreground">{home.tables.length}</span></Button>}>
-      {home.tables.length > 6 && <Input aria-label="Tìm bảng" placeholder="Tìm bảng" value={q} onChange={(ev) => setQ(ev.target.value)} className="mb-2" autoComplete="off" />}
-      <ul className="flex flex-col gap-0.5">
-        {list.map((t) => (
-          <li key={t.id}>
-            <Link to="/quan-ly-deal/$tableId" params={{ tableId: t.id }} onClick={() => setOpen(false)} title={t.name} aria-current={t.id === currentId ? "page" : undefined} className={cn("flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-primary-soft sm:min-h-9", t.id === currentId && "bg-primary-soft font-medium")}>
-              <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{t.name}</span>
-              <Badge tone={t.template_id === null ? "muted" : "ok"}>{t.template_id === null ? "Riêng" : "Chung"}</Badge>
-              {t.id === currentId && <Check size={14} aria-hidden className="shrink-0 text-primary" />}
-            </Link>
-          </li>
-        ))}
-        {list.length === 0 && <li className="px-2 py-3 text-muted-foreground">Không có bảng nào khớp.</li>}
-      </ul>
-    </Popover>
-  );
+/** "Bảng ▾ (n)": every table of the tree in one list (search when there are many), the open one marked; template tables carry the "Chung" chip. The owner of a template drags it; you drag your own tables. */
+function DealTableList({ home, currentId, onReorder }: { home: { tables: DealTable[] }; currentId?: string; onReorder: (ids: string[], group: string) => void }) {
+  const items: StripItem[] = home.tables.map((t) => ({
+    id: t.id,
+    name: t.name,
+    to: "/quan-ly-deal/$tableId",
+    params: { tableId: t.id },
+    icon: <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />,
+    extra: <Badge tone={t.template_id === null ? "muted" : "ok"}>{t.template_id === null ? "Riêng" : "Chung"}</Badge>,
+    group: t.template_id === null ? "o" : "t",
+    drag: t.template_id !== null ? t.template_can_reorder : t.access === "owner",
+  }));
+  return <StripList items={items} currentId={currentId} label="Danh sách bảng" count={home.tables.length} searchLabel="Tìm bảng" onReorder={onReorder} />;
 }

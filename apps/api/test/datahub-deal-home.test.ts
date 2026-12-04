@@ -32,7 +32,7 @@ afterAll(async () => {
   await t.close();
 });
 
-type Home = { datahub_id: string | null; tables: { id: string; datahub_id: string; name: string; template_id: string | null; template_kind: string | null; template_scope: string | null; access: string }[] };
+type Home = { datahub_id: string | null; tables: { id: string; datahub_id: string; name: string; template_id: string | null; template_kind: string | null; template_scope: string | null; access: string; template_can_reorder: boolean }[] };
 
 describe("datahub.deal.home", () => {
   let shared: { id: string; master_table_id: string };
@@ -64,6 +64,47 @@ describe("datahub.deal.home", () => {
     expect(((await userA2("datahub.deal.home", {})) as Home).tables.some((x) => x.name === "Bảng của tôi")).toBe(false);
     for (const who of [admin, guest]) expect(((await who("datahub.deal.home", {}).catch(() => ({ datahub_id: null, tables: [] }))) as Home).tables.some((x) => x.name === "Home chung")).toBe(false);
     expect(((await admin("datahub.deal.home", {}).catch(() => ({ datahub_id: null }))) as Home).datahub_id).toBeNull();
+  });
+});
+
+describe("datahub.template.reorder", () => {
+  const order = async (who: typeof mgrA, names: string[]) => ((await who("datahub.deal.home", {})) as Home).tables.filter((x) => names.includes(x.name)).map((x) => x.name);
+  let ids: Record<string, string>;
+  it("the owner sets the order; it is the same for everyone who receives the templates", async () => {
+    ids = {};
+    for (const n of ["Ord A", "Ord B", "Ord C"]) ids[n] = ((await mgrA("datahub.template.create", { name: n, kind: "shared" })) as { id: string }).id;
+    expect(await order(userA1, ["Ord A", "Ord B", "Ord C"])).toEqual(["Ord A", "Ord B", "Ord C"]); // creation order until someone sets it
+    await mgrA("datahub.template.reorder", { template_ids: [ids["Ord C"]!, ids["Ord A"]!, ids["Ord B"]!] });
+    for (const who of [mgrA, leaderA, userA1, userA2]) expect(await order(who, ["Ord A", "Ord B", "Ord C"])).toEqual(["Ord C", "Ord A", "Ord B"]);
+    // A table of your own still comes after the templates.
+    const home = (await userA1("datahub.deal.home", {})) as Home;
+    expect(home.tables.findIndex((x) => x.template_id === null)).toBeGreaterThan(home.tables.findLastIndex((x) => x.template_id !== null));
+    expect(((await mgrA("datahub.template.list", {})) as { name: string }[]).filter((x) => x.name.startsWith("Ord ")).map((x) => x.name)).toEqual(["Ord C", "Ord A", "Ord B"]);
+  });
+  it("template_can_reorder: the owner only; a member, the Leader of a tree template and another tree cannot", async () => {
+    const flag = async (who: typeof mgrA, name: string) => ((await who("datahub.deal.home", {})) as Home).tables.find((x) => x.name === name)?.template_can_reorder;
+    expect(await flag(mgrA, "Ord A")).toBe(true);
+    expect(await flag(userA1, "Ord A")).toBe(false);
+    expect(await flag(leaderA, "Ord A")).toBe(false);
+    for (const who of [userA1, leaderA]) expect((await fails(who("datahub.template.reorder", { template_ids: [ids["Ord A"]!] }))).code).toBe("forbidden");
+    expect((await fails(mgrB("datahub.template.reorder", { template_ids: [ids["Ord A"]!] }))).code).toBe("not_found");
+    expect((await fails(admin("datahub.template.reorder", { template_ids: [ids["Ord A"]!] }))).code).toBe("forbidden");
+    expect(await order(userA1, ["Ord A", "Ord B", "Ord C"])).toEqual(["Ord C", "Ord A", "Ord B"]); // nothing moved
+    expect((await fails(mgrA("datahub.template.reorder", { template_ids: [ids["Ord A"]!, ids["Ord A"]!] }))).code).toBe("validation_error");
+  });
+  it("a Leader orders the team templates only; the tree templates keep their places", async () => {
+    const team = (await leaderA("datahub.template.create", { name: "Ord Đội 1", kind: "shared", scope: "team" })) as { id: string };
+    const team2 = (await leaderA("datahub.template.create", { name: "Ord Đội 2", kind: "shared", scope: "team" })) as { id: string };
+    const names = ["Ord A", "Ord B", "Ord C", "Ord Đội 1", "Ord Đội 2"];
+    const before = await order(userA1, names);
+    expect((await userA1("datahub.deal.home", {}) as Home).tables.find((x) => x.name === "Ord Đội 1")!.template_can_reorder).toBe(false);
+    expect(((await leaderA("datahub.deal.home", {})) as Home).tables.find((x) => x.name === "Ord Đội 1")!.template_can_reorder).toBe(true);
+    await leaderA("datahub.template.reorder", { template_ids: [team2.id, team.id] });
+    const after = await order(userA1, names);
+    expect(after.indexOf("Ord Đội 2")).toBeLessThan(after.indexOf("Ord Đội 1"));
+    expect(after.filter((n) => !n.includes("Đội"))).toEqual(before.filter((n) => !n.includes("Đội")));
+    // the two team tables swapped the places they held
+    expect(after.map((n) => (n.includes("Đội") ? "T" : n))).toEqual(before.map((n) => (n.includes("Đội") ? "T" : n)));
   });
 });
 
