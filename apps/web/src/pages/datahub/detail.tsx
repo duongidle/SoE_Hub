@@ -57,6 +57,8 @@ export function DatahubPage() {
     );
   }
   if (q.error instanceof ApiError && (q.error.status === 403 || q.error.status === 404)) {
+    if (!pathDatahubId && tableId) return <NoAccessState title="Không mở được bảng" hint="Bảng này không tồn tại, đã bị xoá, hoặc không được chia sẻ cho bạn." />;
+    if (!pathDatahubId) return <NoAccessState title="Không mở được dashboard" hint="Dashboard này không tồn tại, đã bị xoá, hoặc không được chia sẻ cho bạn." />;
     return <NoAccessState title="Không mở được datahub" hint="Datahub này không tồn tại, đã bị xoá, hoặc bạn không được chia sẻ." />;
   }
   if (q.error || !dh) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được datahub" />;

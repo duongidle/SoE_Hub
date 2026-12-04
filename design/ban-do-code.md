@@ -87,6 +87,7 @@ Dương chốt 21/11/2026. File này giúp agent code module mới gọi đúng 
 - Màu, phông, token giao diện → `apps/web/src/lib/theme.ts` `token`. Gộp class → `cn` ở `apps/web/src/lib/utils.ts`.
 - Người đang đăng nhập → `useMe`; ẩn nút theo quyền → `can` (`apps/web/src/lib/session.tsx`). Việc này chỉ để giao diện gọn, server mới là nơi chặn quyền.
 - Chuẩn giao diện đầy đủ ở `design/chuan-giao-dien.md`.
+- Link web (12H-78): mã trên URL là UUID mã hoá base62 22 ký tự, `toShort`/`fromShort`/`idToPath` ở `packages/shared/src/short-id.ts`. Luôn dựng link bằng `toShort`/`idToPath`, không ghép UUID vào URL. Trong web, `params` của route (`router.tsx` `shortParams`) tự đổi UUID thành mã ngắn nên chỉ cần `<Link params={{ id: uuid }}>`; bảng là `/datahub/bang/$tableId`, dashboard của datahub là `/datahub/dashboard/$dashboardId`. Link do server dựng (thông báo, nhắc, bản tin, `webPath`) dùng `idToPath`. Chi tiết: `design/module12-quyet-dinh-khi-code.md` mục 12H-78.
 
 ### Bảng chính
 - `outbox`: hàng đợi sự kiện. `audit_log`: nhật ký chỉ ghi thêm. `row_history`: lịch sử dòng. `idempotency_keys`, `files`, `system_settings`, `period_locks`, `snapshots`, `snapshot_rows`.

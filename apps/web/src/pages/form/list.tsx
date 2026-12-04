@@ -100,7 +100,7 @@ function FormMenu({ f, pinned, onPin, onClone, onDelete }: Actions & { f: FormBr
   return (
     <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn cho ${f.name}`} className="!px-2"><MoreHorizontal size={20} aria-hidden /></Button>}>
       {f.table_id && f.datahub_id && (
-        <MenuItem data-testid="open-responses" onSelect={() => void nav({ to: "/datahub/$datahubId/$tableId", params: { datahubId: f.datahub_id!, tableId: f.table_id! } })}><Table2 size={16} aria-hidden /> Mở bảng phản hồi</MenuItem>
+        <MenuItem data-testid="open-responses" onSelect={() => void nav({ to: "/datahub/bang/$tableId", params: { tableId: f.table_id! } })}><Table2 size={16} aria-hidden /> Mở bảng phản hồi</MenuItem>
       )}
       <MenuItem onSelect={onClone}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
       <MenuItem onSelect={onPin}>{pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />} {pinned ? "Bỏ ghim" : "Ghim"}</MenuItem>

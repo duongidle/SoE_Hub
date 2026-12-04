@@ -79,7 +79,7 @@ test("danh sách rỗng có nút; có form thì thấy chip trạng thái và l�
   await shot(mgr, "list-1440");
   await row.getByRole("button", { name: /^Tuỳ chọn cho/ }).click();
   await page.getByTestId("open-responses").click();
-  await expect(page).toHaveURL(/\/datahub\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/datahub\/bang\/[0-9A-Za-z]{22}$/);
 });
 
 for (const [w, h] of [[1440, 900], [1280, 800]] as const) {

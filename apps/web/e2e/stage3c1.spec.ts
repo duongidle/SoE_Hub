@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fromShort } from "@soe/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { API, Session, type ProjectName, chooseOption, dashboardMore, expectSelectValue } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
@@ -112,8 +113,8 @@ test("tab Dashboard: lần đầu có sẵn một dashboard trống; thêm Thẻ
   const pg = owner.page;
   await pg.goto(`/datahub/${hubId}`);
   await pg.getByTestId("dashboard-tab").click();
-  await expect(pg).toHaveURL(new RegExp(`/datahub/${hubId}/dashboard/[0-9a-f-]{36}$`));
-  dashId = pg.url().split("/").pop()!;
+  await expect(pg).toHaveURL(/\/datahub\/dashboard\/[0-9A-Za-z]{22}$/);
+  dashId = fromShort(pg.url().split("/").pop()!);
   await expect(pg.getByRole("tab", { name: "Dashboard 1" })).toHaveAttribute("aria-selected", "true");
   await expect(pg.getByText("Dashboard chưa có biểu đồ")).toBeVisible();
 

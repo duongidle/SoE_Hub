@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { toShort } from "@soe/shared";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
@@ -141,7 +142,7 @@ test("danh sách datahub: người mới thấy trạng thái rỗng; tên 100 k
   await shot(owner, "1-danh-sach-chia-se");
   // The two datahubs are two different ones and each opens its own.
   await op.getByRole("link", { name: `Mở datahub ${name}` }).click();
-  await expect(op).toHaveURL(new RegExp(`/datahub/${theirs.id}`));
+  await expect(op).toHaveURL(new RegExp(`/datahub/${toShort(theirs.id)}`));
   expect(mine.id).not.toBe(theirs.id);
   await expect(op.getByRole("heading", { level: 1, name })).toBeVisible();
   await rpc("owner", "DELETE", `/datahubs/${mine.id}`);

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { toShort } from "@soe/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { seedLead, seedMany, type LeadFixture } from "./dh-fixtures";
 import { GridDriver } from "./grid";
@@ -186,10 +187,10 @@ test("trang datahub: tab bảng, URL gửi được, thêm / đổi tên / chuy�
   const pg = owner.page;
   await pg.goto(`/datahub/${fx.datahubId}`);
   // No table in the address: the first table opens and the address names it.
-  await expect(pg).toHaveURL(new RegExp(`/datahub/${fx.datahubId}/[0-9a-f-]{36}$`));
+  await expect(pg).toHaveURL(/\/datahub\/bang\/[0-9A-Za-z]{22}$/);
   await expect(pg.getByRole("tab", { name: "Khách hàng" })).toBeVisible();
   await pg.getByRole("tab", { name: "Lead" }).click();
-  await expect(pg).toHaveURL(new RegExp(`/${fx.leadId}$`));
+  await expect(pg).toHaveURL(new RegExp(`/${toShort(fx.leadId)}$`));
 
   await pg.getByRole("button", { name: "Thêm bảng" }).click();
   await pg.getByRole("menuitem", { name: "Thêm bảng" }).click();

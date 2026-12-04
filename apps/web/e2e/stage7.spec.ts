@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fromShort } from "@soe/shared";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { API, Session, type ProjectName, chooseOption } from "./helpers";
@@ -64,8 +65,8 @@ test.describe("7B1", () => {
     await page.getByTestId("form-name").fill(`Khảo sát ${p}`);
     await chooseOption(page.getByTestId("form-target-datahub"), datahubId);
     await page.getByTestId("form-create-submit").click();
-    await expect(page).toHaveURL(/\/form\/[0-9a-f-]{36}$/);
-    const formId = page.url().split("/").pop()!;
+    await expect(page).toHaveURL(/\/form\/[0-9A-Za-z]{22}$/);
+    const formId = fromShort(page.url().split("/").pop()!);
 
     // three questions, then a fourth for the "choose an unlinked column" path
     for (const [kind, label] of [["text", "Họ tên"], ["single_select", "Bạn thích gì"], ["number", "Tuổi"]] as const) {

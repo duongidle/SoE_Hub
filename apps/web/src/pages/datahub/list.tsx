@@ -128,8 +128,8 @@ export function DatahubListPage() {
             {quick.map(({ dh, t }) => (
               <li key={t.id}>
                 <Link
-                  to="/datahub/$datahubId/$tableId"
-                  params={{ datahubId: dh.id, tableId: t.id }}
+                  to="/datahub/bang/$tableId"
+                  params={{ tableId: t.id }}
                   data-testid="dh-quick-table"
                   className="group flex items-center gap-3 rounded-[14px] border border-border bg-card p-3 transition-[border-color,background-color] duration-150 hover:border-primary-border hover:bg-primary-soft/40"
                 >

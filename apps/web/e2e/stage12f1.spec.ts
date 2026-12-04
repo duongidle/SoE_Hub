@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { toShort } from "@soe/shared";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { API, Session, type ProjectName } from "./helpers";
@@ -146,7 +147,7 @@ test("Leader: Theo dõi có dải lộ trình thu nhỏ mỗi người, mở tra
   await shot(sessions.find((s) => s.name === "lead")!, "theo-doi");
   await row.click();
   await expect(lp.getByTestId("onb-plan-view")).toBeVisible();
-  expect(lp.url()).toContain(planId);
+  expect(lp.url()).toContain(toShort(planId));
   await expect(lp.getByTestId("onb-hero")).toBeVisible();
   await shot(sessions.find((s) => s.name === "lead")!, "nhan-su");
   await lp.goto("/onboarding/lo-trinh");

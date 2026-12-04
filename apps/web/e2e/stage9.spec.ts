@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fromShort, toShort } from "@soe/shared";
 import { expect, test } from "@playwright/test";
 import { API, Session, type ProjectName, chooseOption } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
@@ -72,7 +73,7 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   await lp.getByTestId("assign-start").fill(mondayOfWeek());
   await lp.getByTestId("assign-ok").click();
   await expect(lp.getByTestId("onb-plan-view")).toBeVisible();
-  planId = /\/nhan-su\/([0-9a-f-]{36})/.exec(lp.url())![1]!;
+  planId = fromShort(/\/nhan-su\/([0-9A-Za-z]{22})/.exec(lp.url())![1]!);
 
   // The weekly Q&A item moves to today, so the person has something to do today (the editor of a running plan).
   await lp.goto(`/onboarding/lo-trinh/${planId}`);
@@ -119,7 +120,7 @@ test("Leader mở Theo dõi, vào trang nhân sự, xác nhận tay checkpoint; 
   await expect(row.getByTestId("onb-row-progress")).toContainText("%");
   await row.click();
   await expect(lp.getByTestId("onb-plan-view")).toBeVisible();
-  expect(lp.url()).toContain(planId);
+  expect(lp.url()).toContain(toShort(planId));
   await lp.getByRole("tab", { name: "Kết quả" }).click();
   const cp = lp.getByTestId("onb-cp").filter({ hasText: "Mockup done" });
   await cp.getByTestId("cp-confirm").click();

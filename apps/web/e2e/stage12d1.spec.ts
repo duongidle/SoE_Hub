@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { toShort } from "@soe/shared";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { API, Session, type ProjectName } from "./helpers";
@@ -144,7 +145,7 @@ test("ghim dashboard của mình thành tab, đổi thứ tự bằng menu, gi�
   await shot(ph, "phone-pinned.png");
   // "Mở dashboard" goes to the editable one
   await pg.getByTestId("home-open-dashboard").click();
-  await expect(pg).toHaveURL(new RegExp(`/datahub/${hubId}/dashboard/${dashB}$`));
+  await expect(pg).toHaveURL(new RegExp(`/datahub/dashboard/${toShort(dashB)}$`));
   // un-pin
   await pg.goto("/");
   await pg.getByRole("tab", { name: NAME_B }).click();
@@ -174,7 +175,7 @@ test("Mở gần đây: ghi khi mở datahub và dashboard, mục bị xoá thì
   await pg.keyboard.press("Escape");
   // a recent item opens its page
   await recent.filter({ hasText: NAME_B }).click();
-  await expect(pg).toHaveURL(new RegExp(`/datahub/${hubId}/dashboard/${dashB}$`));
+  await expect(pg).toHaveURL(new RegExp(`/datahub/dashboard/${toShort(dashB)}$`));
   // a deleted dashboard is not listed any more
   await pg.goto("/");
   await ownerApi.call("DELETE", `/dashboards/${dashB}`);
@@ -209,9 +210,9 @@ test("ghim dashboard được chia sẻ: có trong danh sách chọn, tab hiện
   await expect(pg.getByTestId("home-dashboard-canvas")).toContainText("Của Minh An");
   await expect.poll(async () => (await new ApiClient(API).login(email("fresh"), PASSWORD()).then((c) => c.call<{ id: string }[]>("GET", "/me/home/tabs"))).map((t) => t.id)).toEqual([dashA]);
   await shot(fresh, "desktop-pinned-shared.png");
-  await expect(pg.getByTestId("home-open-dashboard")).toHaveAttribute("href", `/dashboard/${dashA}`);
+  await expect(pg.getByTestId("home-open-dashboard")).toHaveAttribute("href", `/dashboard/${toShort(dashA)}`);
   await pg.getByTestId("home-open-dashboard").click();
-  await expect(pg).toHaveURL(new RegExp(`/dashboard/${dashA}$`));
+  await expect(pg).toHaveURL(new RegExp(`/dashboard/${toShort(dashA)}$`));
   await expect(pg.getByTestId("kpi-value")).toHaveText("750");
   // the share is withdrawn: the pin no longer shows
   await ownerApi.call("DELETE", `/dashboards/${dashA}/shares/${share.id}`);

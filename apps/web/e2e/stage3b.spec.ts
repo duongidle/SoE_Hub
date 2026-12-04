@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fromShort } from "@soe/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { API, Session, type ProjectName, chooseOption, closeSelect, openSelect, expectMore } from "./helpers";
 import { seedMany } from "./dh-fixtures";
@@ -164,8 +165,8 @@ test("tạo bảng gộp trong giao diện: nguồn theo thứ tự ưu tiên, g
   await d.getByTestId("merge-submit").click();
   await expect(dialog(pg, "Thêm bảng gộp")).toBeHidden();
   await toast(pg, `Đã tạo bảng gộp "Gộp khách ${p}"`);
-  await expect(pg).toHaveURL(new RegExp(`/datahub/${hubId}/[0-9a-f-]{36}$`));
-  mergedId = pg.url().split("/").pop()!;
+  await expect(pg).toHaveURL(/\/datahub\/bang\/[0-9A-Za-z]{22}$/);
+  mergedId = fromShort(pg.url().split("/").pop()!);
 
   // The bar shows read-only and, after the worker is done, up to date with the diagnosis.
   const bar = pg.getByTestId("merge-bar");
