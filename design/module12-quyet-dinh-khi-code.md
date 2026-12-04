@@ -759,3 +759,11 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Gửi xong: thông báo như cũ, làm mới `["aihub"]` và `["skill"]`, đóng hộp, ở lại trang. Spec `stage8` sửa theo luồng mới: sau Gửi duyệt hộp đóng và ở `/ai-hub`, rồi vào `/ai-hub/cua-toi` kiểm.
 - Lệch mockup: chữ "Gửi duyệt" giữ (có sẵn trong mockup), nút chọn tệp dùng nút chung 32px, dropdown dùng `Select` chung; ở điện thoại hộp là tấm trượt từ đáy.
 - Ảnh scratchpad `12h59/` (`{light,dark}-{1440,375}-{empty,checked}.png`, `light-1440-newversion.png`); spec tạm đã xoá.
+
+## 12H-60 Trang Thông báo theo mockup (04/12)
+
+- Server: `notification.list` thêm `q` (trim, tối đa 100): `qWhere` ILIKE trên `title` và `body`, escape `\`, `%`, `_`, vẫn nằm sau `ownedBy`. Test `notify.test.ts` "notification.list q". Bruno `notification/list.bru` thêm `category` và `q`.
+- Web: `NotificationsPage` đẩy ba nút lên top bar bằng `PageTitle actions` (portal có sẵn); chip "n chưa đọc" bằng `useLeafChip` (chỉ có tông muted/ok/warn/bad, không có primary như mockup, nên chip xám; ẩn ở 375px theo shell). `Item` thêm biến thể `page`; `UnreadToggle` thêm số.
+- Nhắc hẹn do job gửi có tiêu đề cố định "Nhắc hẹn" + nội dung: trên trang này nội dung làm tiêu đề (chip nhóm đã ghi "Nhắc hẹn"), không in dòng nội dung lần hai. Chỉ trình bày, dữ liệu không đổi.
+- Nút "Đánh dấu đã đọc" ở hàng: desktop hiện khi rê/focus và giờ ẩn lúc đó; 375px luôn hiện (chừa lề phải cho nút).
+- Lệch mockup: không hiện số cạnh từng nhóm (server không đếm); cột nội dung rộng tối đa `max-w-6xl` của shell như mọi trang, không tràn hết màn như mockup; không có ngăn kéo chi tiết (đã chốt).

@@ -121,6 +121,13 @@ const fields: FieldMap = {
   created_at: { type: "datetime", expr: sql`created_at` },
 };
 
+/** Case-insensitive match of the search text in title or body; `\\`, `%` and `_` in the text are literal. */
+const qWhere = (q: string | undefined) => {
+  if (!q) return sql``;
+  const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  return sql` AND (title ILIKE ${like} ESCAPE '\\' OR body ILIKE ${like} ESCAPE '\\')`;
+};
+
 export const notificationOperations = [
   defineQuery({
     name: "notification.list",
@@ -128,14 +135,14 @@ export const notificationOperations = [
     permission: "notification:read",
     aiAllowed: true,
     list: true,
-    input: z.object({ ...listParamsShape, unread_only: z.enum(["true", "false"]).default("false").transform((v) => v === "true"), category: z.string().max(40).optional() }),
+    input: z.object({ ...listParamsShape, unread_only: z.enum(["true", "false"]).default("false").transform((v) => v === "true"), category: z.string().max(40).optional(), q: z.string().trim().max(100).optional() }),
     output: z.record(z.string(), z.unknown()),
     http: { method: "GET", path: "/notifications" },
     handler: async (ctx, i): Promise<ListOutput> => {
       const page = await listPage(ctx.db, {
         from: sql`notifications`,
         fields,
-        baseWhere: sql`${ownedBy(sql`user_id`, ctx.actor.userId)}${i.unread_only ? sql` AND read_at IS NULL` : sql``}${i.category ? sql` AND category = ${i.category}` : sql``}`,
+        baseWhere: sql`${ownedBy(sql`user_id`, ctx.actor.userId)}${i.unread_only ? sql` AND read_at IS NULL` : sql``}${i.category ? sql` AND category = ${i.category}` : sql``}${qWhere(i.q)}`,
         filter: i.filter,
         sort: i.sort,
         defaultSort: [{ field: "created_at", dir: "desc" }],

@@ -452,7 +452,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Test: `apps/api/test/notify-digest-due.test.ts`.
 
 **6B: giao diện** (`apps/web/src/pages/notify/`)
-- `inbox.tsx`: `BellButton` (đếm chưa đọc, hộp 20 thông báo, toast khi có thông báo `important` mới: so với danh sách đã thấy, vì SSE chỉ mang tín hiệu) và `NotificationsPage` (`/thong-bao`, lọc nhóm, phân trang keyset). `reminders.tsx`: `RemindersPage` (`/nhac-hen`), `RemindMeButton` (gắn vào `RowPanel`, dùng chung cho deal và dòng datahub), `ReminderForm`. `settings.tsx`: `/tai-khoan/thong-bao` (loại thông báo, bản tin, quy tắc nhắc hạn của Manager). `announcements.tsx`: `/thong-bao-chung`.
+- `inbox.tsx`: `BellButton` (đếm chưa đọc, hộp 20 thông báo, toast khi có thông báo `important` mới: so với danh sách đã thấy, vì SSE chỉ mang tín hiệu) và `NotificationsPage` (`/thong-bao`, lọc nhóm, ô tìm `q` gọi server sau 300ms, phân trang keyset; hàng dùng `Item page`, chip nhóm cạnh tiêu đề, nút ✓ đánh dấu đã đọc khi rê). `notification.list` có tham số `q` (ILIKE tiêu đề và nội dung, `qWhere` ở `modules/notification/index.ts`). `reminders.tsx`: `RemindersPage` (`/nhac-hen`), `RemindMeButton` (gắn vào `RowPanel`, dùng chung cho deal và dòng datahub), `ReminderForm`. `settings.tsx`: `/tai-khoan/thong-bao` (loại thông báo, bản tin, quy tắc nhắc hạn của Manager). `announcements.tsx`: `/thong-bao-chung`.
 - Link thông báo mở thẳng trang đích; trang đích (`DealHomePage`, `DatahubPage`) tự hiện `NoAccessState` khi mất quyền hay đã xoá. `?quick=priority` đọc ở `table-view.tsx`.
 - Xác nhận trong ứng dụng: `ConfirmDialog` (`form.tsx`); luật lint `no-alert` bật cho `apps/web`.
 

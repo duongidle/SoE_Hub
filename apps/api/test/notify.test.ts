@@ -92,6 +92,22 @@ describe("notify.send", () => {
   });
 });
 
+describe("notification.list q", () => {
+  it("filters title and body (case-insensitive), only my own, and % is literal", async () => {
+    const send = (userId: string, title: string, body: string) => notify.send(db(), { type: NOTIFICATION_TYPES.importDone, recipients: [userId], actor: null, render: () => ({ title, body }) });
+    await send(org.userA1.id, "Họp Pipeline-Zq", "nội dung thường");
+    await send(org.userA1.id, "Tin khác", "đạt 50% mục tiêu zq-body");
+    await send(org.userA1.id, "Tin khác nữa", "đạt 500 điểm");
+    await send(org.userA2.id, "Họp Pipeline-Zq của người khác", "zq-body");
+    const titles = async (q: string) => ((await a1("notification.list", { limit: 100, q })) as { items: { title: string }[] }).items.map((n) => n.title);
+    expect(await titles("pipeline-ZQ")).toEqual(["Họp Pipeline-Zq"]);
+    expect(await titles("zq-body")).toEqual(["Tin khác"]);
+    expect(await titles("50%")).toEqual(["Tin khác"]);
+    expect(await titles("%")).toEqual(["Tin khác"]);
+    expect(await titles("5_0")).toEqual([]);
+  });
+});
+
 describe("types", () => {
   it("a share the person lost before the event is handled is not told; a live one is", async () => {
     const x = await makeTable(a1);
