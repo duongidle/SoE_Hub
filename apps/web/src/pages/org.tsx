@@ -6,7 +6,7 @@ import { GUEST_PRESET_LABELS, ROLES, ROLE_LABELS, USER_STATUS_LABELS, type Role 
 import { Badge } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/person";
 import { disambiguate } from "@/lib/people";
-import { ChevronDown, ChevronRight, Maximize2, Minus, Plus, UserPlus } from "lucide-react";
+import { ChevronDown, ChevronRight, Maximize2, Minus, Plus, Search, UserPlus } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Select, Table } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -51,12 +51,13 @@ export function OrgPage() {
       <PageTitle actions={writable && <Button onClick={() => setEditing("new")}><UserPlus size={14} aria-hidden />Thêm người</Button>}>Org chart</PageTitle>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented role="tab" value={tab} onChange={setTab} label="Cách xem" items={[{ value: "table", label: "Bảng" }, { value: "tree", label: "Dạng cây" }]} />
-      </div>
-      {tab === "table" ? (
-        <>
-          <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-            <Input placeholder="Tìm theo tên hoặc email" aria-label="Tìm theo tên hoặc email" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="sm:w-48" aria-label="Trạng thái">
+        {tab === "table" && (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+            <div className="relative w-full sm:w-[300px]">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+              <Input className="pl-8 sm:min-h-[38px]" placeholder="Tìm theo tên hoặc email" aria-label="Tìm theo tên hoặc email" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:w-[180px] sm:min-h-[38px]" aria-label="Trạng thái">
               <option value="">Mọi trạng thái</option>
               {Object.entries(USER_STATUS_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -65,6 +66,10 @@ export function OrgPage() {
               ))}
             </Select>
           </div>
+        )}
+      </div>
+      {tab === "table" ? (
+        <>
           <ErrorText error={members.error} />
           <Table>
             <thead>

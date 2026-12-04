@@ -786,3 +786,7 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 ## 12H-63 Bỏ toast thừa khi bấm Kiểm tra (04/12)
 
 - `aihub/upload.tsx` và `knowledge/editor.tsx`: mutation `dry` chỉ còn `setCheck(r)`, bỏ `notify.ok` (kết quả đã hiện ngay ở chân hộp skill / thẻ thao tác Viết bài). `notify` vẫn dùng ở chỗ khác trong hai file nên giữ import. Spec `stage8` dòng 96 đổi từ chữ toast "Đạt, có cảnh báo" sang chữ tại chỗ `/Đạt, \d+ cảnh báo/`.
+
+## 12H-64 Ô tìm và lọc trạng thái lên hàng Segmented trang Org chart (04/12)
+
+- `org.tsx`: một hàng với Segmented bên trái; ô tìm (kính lúp, 300px) và dropdown trạng thái (180px, cao 38px bằng Segmented) bên phải, chỉ ở tab Bảng; dưới `sm` xuống dòng. Giữ aria-label, state `search`/`status`, query `?q=`. Dùng lại mẫu ô tìm kính lúp của trang Thông báo (inline, không có thành phần chung).

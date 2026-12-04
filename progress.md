@@ -17,6 +17,7 @@ Cập nhật: 28/11/2026
 
 ## Bước tiếp
 
+0. **12H-64 Ô tìm + lọc trạng thái lên hàng Segmented (Org chart)** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint `org.tsx` sạch; không chạy e2e (selector/aria-label giữ nguyên, không spec nào dựa vào bố cục). Ảnh `12h64/`. Mã: commit "12H-64". Chi tiết mục 12H-64.
 0. **Replaces chỉ skill của chính tác giả** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint file sửa sạch; `vitest run apps/api/test/aihub.test.ts` 6 pass (thêm test replaces); `pnpm test:e2e stage8.spec.ts --project=desktop` 2 passed. Mã: commit "Replaces chỉ skill của chính tác giả". Chi tiết `module8-quyet-dinh-khi-code.md` dòng 24.
 0. **12H-63 Bỏ toast thừa khi Kiểm tra** (Dương 04/12): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint 3 file sạch; `pnpm test:e2e stage8.spec.ts --project=desktop` 2 passed. Mã: commit "12H-63". Chi tiết mục 12H-63.
 0. **12H-61 Thông báo chung thành hộp thoại** (Dương 04/12; `module12-giao-dien.md` mục 12H-61): xong 04/12, chờ Opus rà. `pnpm typecheck`, eslint file sửa sạch; `pnpm test:e2e stage6.spec.ts --project=desktop` 4 passed (spec sửa theo luồng hộp; sửa lỗi trùng key "Thông báo" bằng cách chuyển `/thong-bao-chung` sang `/thong-bao`); không chạy vitest. Ảnh scratchpad `12h61/`. Mã: commit "12H-61". Chi tiết `module12-quyet-dinh-khi-code.md` mục 12H-61.
