@@ -240,8 +240,8 @@ export function BellButton({ me }: { me: Me }) {
   );
   return (
     <>
-      <Popover trigger={trigger} label="Thông báo" align="end" width="w-[27.5rem]" className="!rounded-[20px] !p-0 shadow-2xl" open={open} onOpenChange={setOpen}>
-        <div className="sticky top-0 z-10 border-b border-border/60 bg-card px-5 pb-3 pt-4">
+      <Popover trigger={trigger} label="Thông báo" align="end" width="w-[27.5rem]" className="!flex !flex-col !overflow-hidden !rounded-[20px] !p-0 shadow-2xl" open={open} onOpenChange={setOpen}>
+        <div className="shrink-0 border-b border-border/60 bg-card px-5 pb-3 pt-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-[15.5px] font-bold tracking-tight text-foreground">Thông báo</h2>
@@ -263,8 +263,10 @@ export function BellButton({ me }: { me: Me }) {
             <UnreadToggle on={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} />
           </div>
         </div>
-        {shown.isLoading ? <p className="px-5 py-6 text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="px-6 py-14 text-center text-[13px] font-semibold text-foreground">Không có thông báo nào</p> : <Groups flat rows={rows} onOpened={() => setOpen(false)} />}
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-5 py-2.5">
+        <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto">
+          {shown.isLoading ? <p className="px-5 py-6 text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="px-6 py-14 text-center text-[13px] font-semibold text-foreground">Không có thông báo nào</p> : <Groups flat rows={rows} onOpened={() => setOpen(false)} />}
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 px-5 py-2.5">
           {canAnnounce ? <button type="button" onClick={() => { setOpen(false); setAnnouncing(true); }} className="text-xs font-medium text-muted-foreground hover:text-primary">Gửi thông báo chung</button> : <span />}
           <Link to="/thong-bao" onClick={() => setOpen(false)} className="text-xs font-medium text-primary hover:underline">Xem tất cả</Link>
         </div>
