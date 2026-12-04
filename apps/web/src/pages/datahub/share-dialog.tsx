@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SHARE_PERMISSIONS, SHARE_PERMISSION_LABELS, type SharePermission } from "@soe/shared";
-import { Info } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Info, Layers, Table2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog, ErrorText, Field, Select } from "@/components/ui/form";
 import { type PersonInfo } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,6 +45,13 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
   const qc = useQueryClient();
   const q = useQuery({ queryKey: keyOf(dh.id), queryFn: () => listShares(dh.id) });
   const [scope, setScope] = useState("");
+  // Picking a table from the whole-datahub list moves the scope there and scrolls to its row-level section.
+  const jump = useRef(false);
+  useEffect(() => {
+    if (!jump.current || scope === "") return;
+    jump.current = false;
+    requestAnimationFrame(() => document.querySelector('[data-testid="split-options"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }, [scope, q.data]);
   const scopeName = scope === "" ? "Cả datahub" : (dh.tables.find((t) => t.id === scope)?.name ?? "Bảng đã xoá");
   const change = useMutation({
     mutationFn: (v: { s: Share; permission: SharePermission }) => setShare(dh.id, { grantee_id: v.s.grantee_id, table_id: v.s.table_id, permission: v.permission }),
@@ -75,7 +82,12 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
   const splitTable = dh.tables.find((t) => t.id === scope && t.kind !== "merged");
   return (
     <ShareFrame title={`Chia sẻ "${dh.name}"`} onClose={onClose}>
-        <Select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Phạm vi chia sẻ">
+        <Select
+          value={scope}
+          onChange={(e) => setScope(e.target.value)}
+          aria-label="Phạm vi chia sẻ"
+          leading={<span className="inline-flex items-center gap-1.5 text-[13px]">{scope === "" ? <Layers size={16} /> : <Table2 size={16} />}Phạm vi:</span>}
+        >
           <option value="">Cả datahub</option>
           {dh.tables.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
@@ -115,6 +127,15 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
         {!q.isLoading && !q.error && rows.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa chia sẻ cho ai</p>}
         <ErrorText error={change.error ?? revoke.error ?? askRevoke.error} />
         {splitTable && <SplitOptions key={splitTable.id} tableId={splitTable.id} />}
+        {scope === "" && (
+          <SplitOverview
+            tables={dh.tables.filter((t) => t.kind !== "merged")}
+            onPick={(id) => {
+              jump.current = true;
+              setScope(id);
+            }}
+          />
+        )}
       {warn && (
         <ConfirmDialog
           title="Thu hồi quyền của người đang được tag?"
@@ -184,8 +205,32 @@ function AddShare({ dh, scope }: { dh: DatahubBrief; scope: string }) {
 function SplitOptions({ tableId }: { tableId: string }) {
   const q = useQuery({ queryKey: dhKeys.table(tableId), queryFn: () => getTable(tableId), enabled: tableId !== "" });
   return (
-    <FoldSection label="Phân quyền theo dòng" testid="split-options" defaultOpen={!!q.data?.key_split?.enabled}>
+    <FoldSection label="Phân quyền theo dòng" testid="split-options" defaultOpen>
       {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.error || !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bảng" /> : <SplitForm key={q.data.id} table={q.data} />}
+    </FoldSection>
+  );
+}
+
+/** At the whole-datahub scope: every normal table with its split-lock state; a row moves the scope to that table. */
+function SplitOverview({ tables, onPick }: { tables: DatahubBrief["tables"]; onPick: (id: string) => void }) {
+  const qs = useQueries({ queries: tables.map((t) => ({ queryKey: dhKeys.table(t.id), queryFn: () => getTable(t.id) })) });
+  if (tables.length === 0) return null;
+  return (
+    <FoldSection label="Phân quyền theo dòng" testid="split-overview" defaultOpen>
+      <ul className="-mx-2 flex flex-col">
+        {tables.map((t, i) => {
+          const d = qs[i]?.data;
+          return (
+            <li key={t.id}>
+              <button type="button" onClick={() => onPick(t.id)} data-testid="split-table" className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[13px] hover:bg-muted/60 sm:min-h-9">
+                <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
+                <span className="shrink-0 text-muted-foreground">{d ? `Khoá phân chia: ${d.key_split?.enabled ? "Bật" : "Tắt"}` : "…"}</span>
+                <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </FoldSection>
   );
 }

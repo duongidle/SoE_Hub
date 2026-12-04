@@ -107,13 +107,18 @@ export function AccessList({ children, testid }: { children: ReactNode; testid?:
   );
 }
 
+const ROW = "flex min-h-14 items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/60";
+
 /** The owner always opens the list; no menu, nothing to change. */
 export function OwnerRow({ id, name }: { id: string; name?: string | null }) {
   const info = usePersonInfo(id, !name);
   const full = name ?? info.data?.full_name ?? "…";
   return (
-    <li className="flex min-h-14 items-center gap-2 rounded-lg px-2" data-testid="share-owner">
-      <PersonChip person={{ id, full_name: full }} avatarClassName="size-7" className="text-[13px] font-medium" />
+    <li className={cn(ROW, "hover:bg-transparent")} data-testid="share-owner">
+      <div className="min-w-0 flex-1">
+        <PersonChip person={{ id, full_name: full }} avatarClassName="size-7" className="text-[13px] font-medium" />
+        <div className="pl-9 text-xs">&nbsp;</div>
+      </div>
       <span className="ml-auto shrink-0 px-2 text-[13px] text-muted-foreground">Chủ sở hữu</span>
     </li>
   );
@@ -140,8 +145,6 @@ const MenuButton = ({ label, disabled, children, ...rest }: { label: string; dis
     <ChevronDown size={14} aria-hidden />
   </button>
 );
-
-const ROW = "flex min-h-14 items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/60";
 
 /** The grant of one person: its permission menu. `inherited` = it comes from a wider scope: the permission is plain text, with that note. */
 export interface Grant<P extends string> {

@@ -119,11 +119,13 @@ test("khoá phân chia: chủ bật trong hộp thoại Chia sẻ; thành viên 
   await pg.goto(`/datahub/${dhId}/${tableId}`);
   await pg.getByRole("button", { name: "Chia sẻ" }).first().click();
   const d = dialog(pg, /^Chia sẻ/);
-  await chooseOption(d.getByLabel("Phạm vi chia sẻ"), { label: "Deals" });
+  // Whole-datahub scope lists every table with its lock state; a row moves the scope there, section already open.
+  const row = d.getByTestId("split-table").filter({ hasText: "Deals" });
+  await expect(row).toContainText("Khoá phân chia: Tắt");
+  await row.click();
   const sec = d.getByTestId("split-options");
   await expect(sec).toBeVisible();
-  await sec.getByRole("button", { name: "Phân quyền theo dòng" }).click();
-  // No user column is chosen yet: the key list offers only Người dùng columns.
+  await expect(sec.getByTestId("split-enabled")).toBeVisible();  // No user column is chosen yet: the key list offers only Người dùng columns.
   await sec.getByTestId("split-enabled").check();
   const keysBox = sec.getByTestId("split-keys");
   await expect(keysBox.getByRole("checkbox")).toHaveCount(1);

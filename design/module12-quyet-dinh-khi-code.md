@@ -876,3 +876,31 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Số đếm của Segmented đổi từ chữ "(n)" sang chip (`count`): tên truy cập của tab thành "Của tôi 0"; spec `stage2e` sửa theo. Công tắc thẻ/danh sách nằm cuối hàng (`lg:ml-auto`); dưới sm mỗi nhóm một dòng.
 - Hàng tiêu đề bảng gọn (chế độ danh sách) của hai trang dùng chung `LIST_HEAD_CLS` trong `list-parts.tsx`, chữ 11px lên 12px. `Table` chung không đổi.
 - Kiểm: typecheck, eslint sạch; e2e `stage2e` test danh sách datahub pass; test "bảng 10.000 dòng" fail vì "Lỗi console/network" ở phiên owner (không thuộc phần đổi, chưa tìm nguyên nhân). Ảnh scratchpad `12h76/`; chưa có ảnh bảng Form vì demo chưa có form.
+
+## 12H-78 URL gọn (Dương chốt 04/12)
+
+- Mã trên đường dẫn web là UUID mã hoá base62, luôn 22 ký tự (đệm "0" đầu), hai chiều, không bảng, không migration: `packages/shared/src/short-id.ts` (`toShort`, `fromShort`, `isUuid`, `isShortId`, `idToPath`, `idFromPath`), test `packages/shared/test/short-id.test.ts`. API, MCP, Bruno, DB vẫn UUID.
+- Cách làm ở router (`apps/web/src/router.tsx`): mỗi route có tham số id khai `params: { parse, stringify }` (`shortParams`). Trang đọc `useParams` vẫn nhận UUID; `<Link params={{ id: uuid }}>` và `navigate` tự viết ra mã ngắn. Vì vậy chỗ dựng link trong web chỉ cần đưa UUID vào `params`, không ghép chuỗi. `parse` nhận cả mã ngắn lẫn UUID, chuỗi lạ giữ nguyên để trang báo "không mở được".
+- Link cũ dạng UUID: `beforeLoad: canonical` thay (replace) các đoạn UUID của đường dẫn bằng mã ngắn, giữ search và hash. Hai dạng cũ hai id có route riêng chỉ để chuyển hướng (`legacy`).
+- Bảng route cũ -> mới:
+
+| Cũ | Mới |
+| --- | --- |
+| `/datahub/$datahubId` | `/datahub/<22>` |
+| `/datahub/$datahubId/$tableId` | `/datahub/bang/<22 của bảng>` |
+| `/datahub/$datahubId/dashboard` | `/datahub/<22>/dashboard` (giữ) |
+| `/datahub/$datahubId/dashboard/$dashboardId` | `/datahub/dashboard/<22 của dashboard>` |
+| `/dashboard/$id`, `/quan-ly-deal/$id`, `/du-lieu-duoc-cap/$id`, `/form/$id`, `/knowledge/$id`, `/knowledge/soan/$id`, `/ai-hub/$id`, `/ai-hub/tai-len/$id`, `/onboarding/lo-trinh/$id`, `/onboarding/nhan-su/$id` | giữ khung, id là mã 22 ký tự |
+| `/f/$code` | giữ nguyên |
+
+- `/datahub/bang/<id>` và `/datahub/dashboard/<id>` không mang mã datahub: `DatahubPage` (`pages/datahub/detail.tsx`) lấy `datahub_id` từ `getTable` / `getDashboard` (cả hai đã trả `datahub_id`, không đổi server; cùng khoá cache với `TableView` và `DashboardView`). Thứ tự route không cần canh: segment tĩnh `bang` và `dashboard` thắng tham số, mà mã 22 ký tự không bao giờ trùng hai chữ đó.
+- Server dựng link (thông báo, nhắc hẹn, bản tin buổi sáng, nhắc hạn Deal, `webPath` của Knowledge và AI Hub): dùng `idToPath`; bảng đi qua `/datahub/bang/<22>`. Thông báo cũ đã lưu link UUID vẫn chạy nhờ chuyển hướng. "Mở gần đây", ghim, `recent_tables` lưu UUID, chỉ đổi lúc dựng link.
+- Kiểm: typecheck, lint, vitest `short-id`, `notify`, `notify-due-layout`, `notify-digest-due`, `knowledge`, `aihub`; e2e desktop: spec mới `stage12h78` (link cũ UUID của bảng, datahub, dashboard về dạng ngắn, trang hiện đúng) và các spec có kỳ vọng URL đã sửa theo dạng mới (`stage12e1`, `stage9`, `stage12f1`, `stage3c1`, `stage7`, `stage3b`, `stage2c1`, `stage2e`, `stage12d1`).
+
+## 12H-77 Hộp Chia sẻ Datahub: phạm vi rõ ràng và khoá phân chia ở Cả datahub (04/12)
+
+- Ô phạm vi có tiền tố "Phạm vi:" kèm icon đầu (`Select leading`: Layers cho Cả datahub, Table2 cho bảng); nhãn lựa chọn giữ nguyên.
+- Phạm vi Cả datahub: cuối hộp có mục "Phân quyền theo dòng" (`SplitOverview`, `data-testid` `split-overview`) liệt kê từng bảng thường (không bảng gộp): tên, "Khoá phân chia: Bật/Tắt", chevron (`split-table`). Trạng thái lấy từ `getTable` (`key_split`, query `dhKeys.table` sẵn có, `useQueries`), server không đổi. Bấm một hàng thì đổi ô phạm vi sang bảng và cuộn tới mục `split-options`.
+- Phạm vi một bảng: mục Phân quyền theo dòng mở sẵn (bỏ `defaultOpen` theo `key_split.enabled`).
+- `OwnerRow` dùng cùng bố cục hai dòng với `PersonAccess` (dòng thứ hai trống), cùng chiều cao.
+- Spec `stage4-1d` đi qua hàng bảng ở Cả datahub (kiểm "Khoá phân chia: Tắt") thay cho chọn Select rồi bấm mở mục. Kiểm: tsc và eslint sạch; e2e desktop `stage2c4` + `stage4-1d` pass (12 test, chạy một lần khi không có lượt khác). Ảnh scratchpad `12h77/whole.png`, `table.png`.

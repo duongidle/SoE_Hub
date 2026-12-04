@@ -6,6 +6,8 @@ Cập nhật: 04/12/2026
 
 - **Thiết kế:** Module 0–9, 11, 12 đã chốt. Module 10 (Workspace) là đề xuất của Khuê, chờ Dương duyệt; menu "Workhub" là trang "đang phát triển". Automation hoãn.
 - **Code:** Stage 0–9, 11, 12 xong (Stage 5–7 bản rút gọn; Stage 8–9 test tối giản). 12H (sửa giao diện sau dùng thử, 12H-1…12H-64, 28/11–04/12) xong và Opus đã rà; chi tiết từng mục: `design/module12-quyet-dinh-khi-code.md`, thiết kế: `design/module12-giao-dien.md` mục "Sửa sau dùng thử".
+- **12H-78 (04/12):** URL gọn: id trên đường dẫn web là mã base62 22 ký tự (`packages/shared/src/short-id.ts`), bảng `/datahub/bang/<mã>`, dashboard `/datahub/dashboard/<mã>`, link cũ UUID chuyển hướng; chi tiết file quyết định Module 12.
+- **12H-77 (04/12):** hộp Chia sẻ Datahub: ô "Phạm vi:" có icon; Cả datahub liệt kê từng bảng với "Khoá phân chia: Bật/Tắt" (bấm chuyển sang bảng); mục Phân quyền theo dòng mở sẵn ở phạm vi bảng; e2e `stage2c4` + `stage4-1d` pass.
 - **12H-73 (04/12):** ghim được dashboard được chia sẻ ở Tổng quan (`pin_not_visible`, `PinPicker` thêm nhóm "Được chia sẻ"); vitest `home.test.ts` 19 pass, e2e `stage12d1` desktop 5 pass; chi tiết file quyết định Module 12.
 - **12H-71 (04/12):** hàng công cụ dashboard (phễu, ↗, ghim, •••) cùng nút 28px, icon 16, màu `text-foreground`, cùng tâm dọc với ô thời gian (`TOOL_ICON`).
 - **12H-70 (04/12):** dải tab dashboard Datahub gọn: bỏ đường kẻ và chip "n biểu đồ", "+" sát tab cuối, kéo thả đổi thứ tự (tab và dropdown), Nhập JSON + Thùng rác vào menu "•••"; chi tiết file quyết định Module 12.
