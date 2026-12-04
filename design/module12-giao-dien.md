@@ -52,6 +52,17 @@ Thống nhất concept giao diện cho Stage 12. File này ngắn, chỉ nói c�
 
 ## Sửa sau dùng thử (Dương chốt 28/11/2026) — bước 12H
 
+### 12H-61 Thông báo chung thành hộp thoại (Dương 04/12/2026)
+
+Mockup: `design/giao_dien_mau/soe_hub_popup_gui_thong_bao_chung.html` (hai chế độ: danh sách Đã nhận/Đã gửi và Soạn mới). Thay trang `/thong-bao-chung` (`apps/web/src/pages/notify/announcements.tsx`) bằng hộp thoại dùng `Modal` kiểu có đầu/chân (12H-59). Không đổi lệnh, quyền, phạm vi gửi (Module 6 mục 7).
+
+- **Mở:** "Gửi thông báo chung" ở chân hộp chuông mở hộp ở chế độ **Soạn mới**; "Xem tất cả" ở thẻ Thông báo chung của Tổng quan mở chế độ **danh sách**. Mở tại chỗ. Đường dẫn cũ `/thong-bao-chung` hiện trang `/thong-bao` với hộp mở sẵn (danh sách); đóng thì ở lại `/thong-bao`.
+- **Đầu hộp:** icon gửi + "Thông báo chung" + dòng phụ "Quản lý thông báo nội bộ & theo dõi trạng thái người nhận"; nút chính "+ Soạn mới" (chỉ người có quyền gửi, chỉ ở chế độ danh sách); ✕.
+- **Danh sách:** nút phân đoạn "Đã nhận n" / "Đã gửi n" (tab Đã gửi chỉ người có quyền gửi). Mỗi thông báo: tiêu đề đậm, giờ gửi, nội dung; quan trọng có chip "Quan trọng". Đã gửi: chip xanh "Đã đọc x/y" (bấm mở danh sách chưa đọc như hiện tại) và nút "Thu hồi" (hỏi xác nhận như hiện tại); đã thu hồi ghi chip "Đã thu hồi". Đã nhận: người gửi, chấm chưa đọc như hiện tại.
+- **Soạn mới:** dải trên "‹ Quay lại danh sách". "Đối tượng nhận *" là các thẻ chọn: **Toàn bộ** (chỉ hiện khi người gửi được gửi toàn bộ như hiện tại; dòng phụ số người nếu có sẵn, không thì bỏ), **Theo cây / team** (dòng phụ tên vài cây/team; chọn thì hiện dải chip "Cả cây của …", "Team của …" bật/tắt, đúng danh sách cây/team người gửi được gửi như hiện tại), **Chọn cá nhân** (chọn thì hiện ô chọn người `PeopleField` như hiện tại). Cây/team và cá nhân bật cùng lúc được (giữ khả năng gửi kết hợp như hiện tại); Toàn bộ thì tắt hai thẻ kia. Tiêu đề * có "n / 120"; Nội dung (không bắt buộc, như server) có "n / 5000". Hàng công tắc **"Quan trọng"** dòng phụ "Ghim đầu hộp thông báo tới khi người nhận đọc, có toast" (thay "Ghim lên đầu bảng tin 48 giờ" của mockup, vì cờ thật là `important`). Chân: "Huỷ bỏ" bên trái, "Gửi thông báo" (icon gửi, nút chính) bên phải; gửi xong về chế độ danh sách tab Đã gửi, thông báo như hiện tại.
+- Dữ liệu mẫu của mockup (28 thành viên, Sales/CSKH/Tech) không dùng; mọi tên lấy từ dữ liệu thật.
+- 375px: hộp trượt từ đáy như 12H-59.
+
 ### 12H-60 Trang Thông báo theo mockup (Dương 04/12/2026)
 
 Mockup: `design/giao_dien_mau/soe_hub_thong_bao_chung.html`. Trang `/thong-bao` ("Xem tất cả" từ chuông; `NotificationsPage` trong `apps/web/src/pages/notify/inbox.tsx`). Không đổi quyền, cách đánh dấu đọc.
