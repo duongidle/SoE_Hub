@@ -108,10 +108,16 @@ describe("time filter (design module2 section 5.4)", () => {
     });
   });
 
+  // The "đầu tháng" row sits on the 1st of the current month, so it also falls inside short windows early in the month.
+  const withMonthStart = (names: string[], oldestOffset: number) => {
+    const monthStart = `${day().slice(0, 7)}-01`;
+    return (monthStart >= day(oldestOffset) ? [...names, "đầu tháng"] : names).sort();
+  };
+
   it("presets resolve in Vietnam time and drift with the day", async () => {
-    expect(await names(tf(["Nhận"], { kind: "preset", preset: "today" }))).toEqual(["hôm nay"]);
-    expect(await names(tf(["Nhận"], { kind: "preset", preset: "last_n_days", n: 2 }))).toEqual(["hôm nay", "hôm qua"]);
-    expect(await names(tf(["Nhận"], { kind: "preset", preset: "last_n_days", n: 6 }))).toEqual(["5 ngày trước", "hôm nay", "hôm qua"]);
+    expect((await names(tf(["Nhận"], { kind: "preset", preset: "today" }))).sort()).toEqual(withMonthStart(["hôm nay"], 0));
+    expect((await names(tf(["Nhận"], { kind: "preset", preset: "last_n_days", n: 2 }))).sort()).toEqual(withMonthStart(["hôm nay", "hôm qua"], -1));
+    expect((await names(tf(["Nhận"], { kind: "preset", preset: "last_n_days", n: 6 }))).sort()).toEqual(withMonthStart(["5 ngày trước", "hôm nay", "hôm qua"], -5));
     const month = await names(tf(["Nhận"], { kind: "preset", preset: "this_month" }));
     expect(month).toContain("hôm nay");
     expect(month).toContain("đầu tháng");
@@ -127,8 +133,8 @@ describe("time filter (design module2 section 5.4)", () => {
     expect(await names(tf(["Nhận"], { kind: "period", unit: "quarter", year: y - 1, index: 2 }))).toEqual(["năm ngoái"]);
     expect(await names(tf(["Nhận"], { kind: "period", unit: "month", year: y - 1, index: 6 }))).toEqual(["năm ngoái"]);
     expect(await names(tf(["Nhận"], { kind: "period", unit: "month", year: y - 1, index: 7 }))).toEqual([]);
-    expect(await names(tf(["Nhận"], { kind: "between", from: day(-1), to: day() }))).toEqual(["hôm nay", "hôm qua"]);
-    expect(await names(tf(["Nhận"], { kind: "between", from: day(-1) }))).toEqual(["hôm nay", "hôm qua"]);
+    expect((await names(tf(["Nhận"], { kind: "between", from: day(-1), to: day() }))).sort()).toEqual(withMonthStart(["hôm nay", "hôm qua"], -1));
+    expect((await names(tf(["Nhận"], { kind: "between", from: day(-1) }))).sort()).toEqual(withMonthStart(["hôm nay", "hôm qua"], -1));
     const monthStart = `${day().slice(0, 7)}-01`;
     expect([...(await names(tf(["Nhận"], { kind: "between", to: day(-4) })))].sort()).toEqual(["5 ngày trước", ...(monthStart <= day(-4) ? ["đầu tháng"] : []), "năm ngoái"].sort());
   });
@@ -145,7 +151,7 @@ describe("time filter (design module2 section 5.4)", () => {
     expect(await names(tf(["Nhận", "Chốt"], { kind: "between", from: day(1), to: day(3) }))).toEqual(["5 ngày trước"]);
     expect(await names(tf(["Nhận", "Chốt"], { kind: "preset", preset: "this_year" }))).toContain("năm ngoái"); // closes on 2 January
     const both = await names({ ...tf(["Nhận"], { kind: "preset", preset: "last_n_days", n: 6 }), filter: { field: "Tiền", op: "gte", value: 20 } });
-    expect(both).toEqual(["5 ngày trước", "hôm qua"]);
+    expect([...both].sort()).toEqual(withMonthStart(["5 ngày trước", "hôm qua"], -5));
     expect((await names(tf(["_created_at"], { kind: "preset", preset: "today" }))).length).toBe(10);
     // Total reflects the time filter.
     const r = await a("datahub.row.list", { table_id: x.tableId, include_total: "true", time_filter: JSON.stringify({ columns: ["Nhận"], range: { kind: "preset", preset: "today" } }) });
