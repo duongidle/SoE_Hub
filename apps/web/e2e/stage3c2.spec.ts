@@ -364,6 +364,8 @@ test("chia sẻ dashboard: người nhận thấy số mà không có quyền b�
   await cardOf(vp, "Theo loại").getByRole("button", { name: /Tuỳ chọn biểu đồ Theo loại/ }).click();
   await expect(vp.getByRole("menuitem", { name: /Xem các dòng/ })).toHaveCount(0);
   await expect(vp.getByRole("menuitem", { name: "Sửa biểu đồ" })).toHaveCount(0);
+  // A busy machine runs the timer that gives the focus back to the closed menu's button late (regression: that late focus closed the filter panel opened in the meantime).
+  await vp.evaluate(() => { const o = window.setTimeout.bind(window); (window as unknown as { setTimeout: unknown }).setTimeout = (f: TimerHandler, t?: number, ...a: unknown[]) => o(f, !t ? 400 : t, ...a); });
   await vp.keyboard.press("Escape");
   // the person's own filter works on the numbers the owner computed
   await openFilters(vp);

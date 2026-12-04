@@ -71,10 +71,11 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
   const issues = useMemo(() => (fresh && pq.data && !pq.data.ok ? pq.data.errors : []), [fresh, pq.data]);
   const parts = useMemo(() => segments(value, issues, offset), [value, issues, offset]);
 
-  const focusLater = (pos: number) =>
+  // The caret goes to `pos` only while the box still holds `text` (what was put in). If the person has typed since (a slow frame), moving the caret would scramble what they typed.
+  const focusLater = (pos: number, text: string) =>
     requestAnimationFrame(() => {
       const el = area.current;
-      if (!el) return;
+      if (!el || el.value !== text) return;
       el.focus();
       el.setSelectionRange(pos, pos);
       setCaret(pos);
@@ -85,7 +86,7 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
     const r = applySuggestion(value, sug, sug.items[i]!);
     onChange(r.text);
     setDismissed(false);
-    focusLater(r.caret);
+    focusLater(r.caret, r.text);
   };
 
   /** Puts text at the caret (or over the selection) and leaves the caret after it. */
@@ -96,8 +97,9 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
     const base = value.trim() === "" ? "=" : value;
     const from = value.trim() === "" ? 1 : a;
     const to = value.trim() === "" ? 1 : b;
-    onChange(base.slice(0, from) + text + base.slice(to));
-    focusLater(from + text.length);
+    const next = base.slice(0, from) + text + base.slice(to);
+    onChange(next);
+    focusLater(from + text.length, next);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -122,7 +124,7 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Công cụ công thức">
         <FunctionPicker fns={fns} loading={fq.isLoading} onPick={(f) => insert(f.max_args === 0 ? `${f.name}()` : `${f.name}(`)} />
         <RefPicker table={table} scope={scope} ensure={ensure} columnsOf={columnsOf} onInsert={insert} />
-        <SamplePicker table={table} scope={scope} ensure={ensure} columnsOf={columnsOf} hasFormula={value.trim().replace(/^=/, "") !== ""} onUse={(f) => { onChange(f); focusLater(f.length); }} />
+        <SamplePicker table={table} scope={scope} ensure={ensure} columnsOf={columnsOf} hasFormula={value.trim().replace(/^=/, "") !== ""} onUse={(f) => { onChange(f); focusLater(f.length, f); }} />
       </div>
 
       <div className="relative">

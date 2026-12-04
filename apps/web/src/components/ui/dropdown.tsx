@@ -2,6 +2,7 @@ import * as D from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
+import { keepFocusIfMoved } from "./popover";
 
 /** Menu in a portal (never cut by a scroll box); arrow keys, Esc and type-ahead come from Radix. */
 export function Menu({ trigger, children, align = "end", onCloseAutoFocus }: { trigger: React.ReactNode; children: React.ReactNode; align?: "start" | "center" | "end"; onCloseAutoFocus?: (e: Event) => void }) {
@@ -9,7 +10,7 @@ export function Menu({ trigger, children, align = "end", onCloseAutoFocus }: { t
     <D.Root>
       <D.Trigger asChild>{trigger}</D.Trigger>
       <D.Portal>
-        <D.Content align={align} sideOffset={4} onCloseAutoFocus={onCloseAutoFocus} className="contain-scroll-y z-[60] min-w-52 max-w-xs fade-up rounded-[13px] border border-border bg-card p-1.5 text-[13px] shadow-xl">
+        <D.Content align={align} sideOffset={4} onCloseAutoFocus={(e) => { keepFocusIfMoved(e); if (!e.defaultPrevented) onCloseAutoFocus?.(e); }} className="contain-scroll-y z-[60] min-w-52 max-w-xs fade-up rounded-[13px] border border-border bg-card p-1.5 text-[13px] shadow-xl">
           {children}
         </D.Content>
       </D.Portal>

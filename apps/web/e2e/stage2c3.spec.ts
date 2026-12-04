@@ -238,9 +238,20 @@ test("công thức: gợi ý, cú pháp, lỗi báo ngay rồi sửa, xem trư�
   // Suggestions of a column: typing [ lists the columns, the tables and the datahubs; Enter puts the column in.
   await box.fill("=[do");
   await expect(d.getByRole("option", { name: /^Doanh thu/ })).toBeVisible();
+  // The frame that puts the caret back after a pick can run late (busy machine), after the next keys: it must not move the caret under them (regression: "=[Doanh thu] [Không có] *").
+  await pg.evaluate(() => {
+    const w = window as unknown as { requestAnimationFrame: (f: FrameRequestCallback) => number; __release: () => void };
+    const real = w.requestAnimationFrame.bind(window);
+    const held: FrameRequestCallback[] = [];
+    w.requestAnimationFrame = (f) => (held.push(f), 0);
+    w.__release = () => { w.requestAnimationFrame = real; held.splice(0).forEach((f) => f(performance.now())); };
+  });
   await box.press("Enter");
   await expect(box).toHaveValue("=[Doanh thu]");
-  await box.pressSequentially(" * [Không có]");
+  await box.pressSequentially(" ");
+  await pg.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await box.pressSequentially("* [Không có]");
+  await expect(box).toHaveValue("=[Doanh thu] * [Không có]");
   // The server finds the bad name; it is underlined and said in words.
   await expect(d.getByRole("alert").filter({ hasText: /Không có cột "Không có"/ })).toBeVisible();
   await expect(d.locator("mark")).toHaveText(/Không có/);
