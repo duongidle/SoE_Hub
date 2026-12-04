@@ -1,32 +1,23 @@
 # Tiến độ
 
-Cập nhật: 04/12/2026
+Cập nhật: 05/12/2026
 
 ## Trạng thái
 
-- **Thiết kế:** Module 0–9, 11, 12 đã chốt. Module 10 (Workspace) là đề xuất của Khuê, chờ Dương duyệt; menu "Workhub" là trang "đang phát triển". Automation hoãn.
-- **Code:** Stage 0–9, 11, 12 xong (Stage 5–7 bản rút gọn; Stage 8–9 test tối giản). 12H (sửa giao diện sau dùng thử, 12H-1…12H-64, 28/11–04/12) xong và Opus đã rà; chi tiết từng mục: `design/module12-quyet-dinh-khi-code.md`, thiết kế: `design/module12-giao-dien.md` mục "Sửa sau dùng thử".
-- **12H-78 (04/12):** URL gọn: id trên đường dẫn web là mã base62 22 ký tự (`packages/shared/src/short-id.ts`), bảng `/datahub/bang/<mã>`, dashboard `/datahub/dashboard/<mã>`, link cũ UUID chuyển hướng; chi tiết file quyết định Module 12.
-- **12H-77 (04/12):** hộp Chia sẻ Datahub: ô "Phạm vi:" có icon; Cả datahub liệt kê từng bảng với "Khoá phân chia: Bật/Tắt" (bấm chuyển sang bảng); mục Phân quyền theo dòng mở sẵn ở phạm vi bảng; e2e `stage2c4` + `stage4-1d` pass.
-- **12H-73 (04/12):** ghim được dashboard được chia sẻ ở Tổng quan (`pin_not_visible`, `PinPicker` thêm nhóm "Được chia sẻ"); vitest `home.test.ts` 19 pass, e2e `stage12d1` desktop 5 pass; chi tiết file quyết định Module 12.
-- **12H-71 (04/12):** hàng công cụ dashboard (phễu, ↗, ghim, •••) cùng nút 28px, icon 16, màu `text-foreground`, cùng tâm dọc với ô thời gian (`TOOL_ICON`).
-- **12H-70 (04/12):** dải tab dashboard Datahub gọn: bỏ đường kẻ và chip "n biểu đồ", "+" sát tab cuối, kéo thả đổi thứ tự (tab và dropdown), Nhập JSON + Thùng rác vào menu "•••"; chi tiết file quyết định Module 12.
-- **12H-69 (04/12):** hộp Chia sẻ Datahub làm lại quanh một ô phạm vi (Cả datahub / từng bảng); hộp dashboard dùng chung khung `ShareFrame`; chi tiết file quyết định Module 12.
-- **12H-72 (04/12):** bộ chọn thời gian dùng chung `ui/time-range-picker.tsx` (nút ‹ › + popover mốc nhanh | Tháng/Quý/Năm/Khoảng ngày) thay mọi chỗ chọn thời gian (thanh lọc dashboard, cấu hình biểu đồ, nút Thời gian của bảng, nút kỳ Deal); typecheck, vitest time-ui, e2e stage2c2/3c2/4-5/12d2/4-6 phần liên quan pass; chi tiết file quyết định Module 12.
-- **12H-68 (04/12):** nút lọc của thanh dashboard chỉ còn icon (cả ba nơi dùng `FilterBar`).
-- **12H-67 (04/12):** popover chuông ghim đầu và chân, chỉ danh sách cuộn.
-- **12H-66 (04/12):** nền tiêu đề lưới xám trung tính (6%), dải tab Deal giống Datahub (kéo thả, không giật), thứ tự bảng template Deal do chủ template đặt (`dh_templates.position`, lệnh `datahub.template.reorder`); chi tiết file quyết định Module 12 và Module 4.
-- **12H-65 (04/12):** tiêu đề lưới đậm/rõ hơn và nền theo màu nhấn, bỏ đường kẻ dưới tab bảng, kéo thả thứ tự cột (popover) và bảng (dải tab, dropdown); chi tiết trong file quyết định.
-- **Quyết định 04/12 (Dương):** `replaces` của skill chỉ trỏ skill của chính tác giả (server chặn cả lúc check và lúc xuất bản); chuyển giao Module 1 không chuyển skill/bài Knowledge (`module8-knowledge-aihub.md`).
+- **Phiên bản: v0.1 hoàn thiện (05/12/2026, Dương chốt)** — bản đầu tiên để dùng thử (MVP). Mọi test cả bộ pass trên mã `b5e9cfb` (bên dưới). Đã push `dev` và `main`.
+- **Thiết kế:** Module 0–9, 11, 12 đã chốt. Module 10 (Workspace/Workhub) là đề xuất của Khuê, chờ Dương duyệt; menu "Workhub" là trang "đang phát triển". Automation hoãn.
+- **Code:** Stage 0–9, 11, 12 xong (Stage 5–7 bản rút gọn; Stage 8–9 test tối giản). 12H (sửa giao diện sau dùng thử, 12H-1…12H-78, 28/11–04/12) xong; chi tiết từng mục ở `design/module12-quyet-dinh-khi-code.md`, thiết kế ở `design/module12-giao-dien.md` mục "Sửa sau dùng thử". Đợt 04/12 (12H-65…78): tiêu đề lưới, kéo thả thứ tự cột/bảng/dashboard, thứ tự bảng template Deal do chủ template đặt (migration 0041), hộp chia sẻ theo phạm vi, bộ chọn thời gian dùng chung, ghim dashboard được chia sẻ, thanh lọc dùng chung (FilterCard), URL gọn 22 ký tự (`packages/shared/src/short-id.ts`).
+- **Quyết định 04/12 (Dương):** `replaces` của skill chỉ trỏ skill của chính tác giả; chuyển giao Module 1 không chuyển skill/bài Knowledge; chỉ chủ template đổi thứ tự bảng template Deal, thứ tự chung cho mọi người nhận; ghim được mọi dashboard mình xem được; URL dùng mã base62 22 ký tự, link cũ UUID chuyển hướng.
 - **Mốc test cả bộ gần nhất (05/12, hồi quy trước v0.1), mã b5e9cfb:** vitest `DH_EQUIV_EDITS=2500 pnpm test`: 1470 pass / 0 fail / 10 skip (3 file skip: golden cần `examples/`). e2e desktop cả bộ `node apps/web/e2e/run.mjs --project=desktop`: 210 pass / 0 fail / 0 flaky / 3 skip, worker không còn lỗi "already exists". e2e phone `stage12e2`: 5 pass. Lỗi đã sửa đợt này: (1) tên view SQL trùng ("relation already exists"): hậu tố là 12 hex cuối của id thay vì 6 hex đầu (UUIDv7 = giờ), migration `0042`, khoá tuần tự; test `datahub-infra` (commit 73e1d92). (2) `stage3c2:334`, `stage3e:364`: Radix trả focus về nút menu bằng timer; máy bận thì timer chạy muộn, kéo focus khỏi hộp lọc vừa mở nên hộp đóng; `keepFocusIfMoved` trong `popover.tsx` (Popover, Menu); tái hiện bằng làm chậm timer trong `stage3c2`. (3) `stage2c3:220`: `focusLater` của ô công thức đặt con trỏ trong một frame chạy muộn, giữa lúc đang gõ nên chữ bị đảo ("=[Doanh thu] [Không có] *"); chỉ đặt khi ô còn đúng nội dung vừa đưa vào; test giữ frame trong `stage2c3` (commit b5e9cfb). Trước đó: `ViewAutosave` báo "đã lưu" sớm (c7b8ad5), spec 2c2 trả cột sai vị trí, `datahub-view-query` phụ thuộc ngày, đường dẫn `ban-do-code`, openapi, lint `gen-theme-images`, `openSelect` (ef06375). Chưa tái hiện lại, đã gác: `stage2c2` "bảng rất lớn" 1 lần "#LOADING", `stage4-7:102` toast 1 lần (không thấy trong lượt cuối). Không chạy hai lệnh vitest song song (chung DB); không chạy hai lượt e2e chồng nhau (chung cổng 5273/3100 và DB `soe_hub_e2e`).
-- **Git:** `main` và `dev` push 04/12 (sau 12H-64).
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.md`; giao diện → `design/stage12.md`.
 
-## Bước tiếp
+## Bước tiếp: v1 (update đầu tiên)
 
-1. **Kiểm thử hồi quy trước khi gọi là version 1** (đề xuất Opus 04/12, chờ Dương): một lượt `pnpm test` (vitest cả bộ) và cả bộ e2e desktop trên `main`, theo `design/kiem-thu.md`; ghi mã commit và số pass/fail/skip vào đây. Lý do: 12H đổi hơn 60 màn chỉ với e2e từng phần.
-2. Module 10 (Workspace): chờ Dương duyệt đề xuất; code thì gắn vào menu "Workhub".
-3. `design/update_v1.md`: update đầu tiên sau phiên bản đầu.
+v1 = `design/update_v1.md` + Workhub (Module 10). Dương chốt 05/12/2026.
+
+1. Module 10 (Workspace/Workhub): Dương duyệt đề xuất → chốt thiết kế `design/module10-workspace.md` → code, gắn vào menu "Workhub".
+2. `design/update_v1.md`: rà phạm vi theo `design/kinh-nghiem-quyet-dinh.md`, Dương chốt thứ tự rồi làm.
+3. Kết thúc v1 bằng một lượt kiểm thử cả bộ như v0.1.
 
 ## Dữ liệu hệ thống test trên DB dev (29/11)
 
@@ -48,6 +39,7 @@ Cập nhật: 04/12/2026
 - Module 2 mục 11 chưa ghi giới hạn 150 cột cho bảng có form.
 - Chưa thử thật: chuyển cả cây bằng giao diện, Google Sheet, `docker-compose.yml`, đăng nhập Google (`design/ha-tang.md` mục 4).
 - Dữ liệu demo: bài test Work+ dùng đáp án tạm; có đáp án thật thì thêm `k` vào `../SoE_hub_demo-test.json` rồi `pnpm --filter @soe/api demo:seed --reset-onboarding`.
+- Hộp chia sẻ: hàng Chủ sở hữu để trống dòng email nên cao hơn các hàng khác (12H-77).
 - Rải rác 1/30 lượt: `stage2c1:261` đọc ô % ngay sau gõ khi chạy chung (12H-47B).
 
 ## Lỗi điện thoại để sau (Dương 04/12: không kiểm điện thoại lúc này)
@@ -64,6 +56,3 @@ Cập nhật: 04/12/2026
 - Grid và trình đọc màn hình: có bắt buộc bảng DOM song song không. Cột Mã dòng `#<số>` hay uuid ở export/API.
 - Đối soát công thức: ngân sách 1.000.000 dòng/đêm, chờ 5 s là giá trị tự chọn.
 - Deal: cây tạo trước 4.4 giữ `Đã thu` là cột thường; bảng Tiền về "chỉ Manager" làm bằng khoá phân chia theo cột `Người xem` luôn trống.
-- 12H-76 (04/12): FilterCard/FilterDivider/FilterSearch (`components/ui/filter-bar.tsx`) cho Onboarding, Datahub, Form; tiêu đề bảng gọn 12px; typecheck, lint sạch, stage2e (danh sách) pass, test 10.000 dòng fail lỗi console chưa rõ.
-- 12H-75 (04/12): thanh lọc Theo dõi Onboarding một hàng theo mockup, Select thêm prop `leading`; typecheck, lint sạch; chưa có ảnh (tài khoản demo khoá).
-- 12H-74 (04/12): chữ nút công cụ bảng Datahub font-normal (TOOL_BTN); typecheck, lint sạch; chưa có ảnh vì tài khoản demo khoá.

@@ -56,6 +56,12 @@ Mục đích: hết quota giữa chừng thì phiên mới đọc `progress.md` 
 3. **Commit ngay sau mỗi lần cập nhật `progress.md`**, kèm phần vừa xong.
 4. **Push và merge chỉ khi Dương yêu cầu.** Làm trên `dev` (hoặc nhánh tách từ `dev`). Repo `https://github.com/duongidle/SoE_Hub` đang **public**: không commit dữ liệu thật, secret hay `.env`.
 
+## Phiên bản
+
+- **v0.1** (hoàn thiện 05/12/2026, Dương chốt): bản đầu tiên để dùng thử (MVP), gồm Stage 0–9, 11, 12 và đợt sửa giao diện 12H. Mọi test cả bộ pass (vitest, e2e desktop, e2e điện thoại luồng điền form); số liệu và mã commit ở `progress.md`.
+- **v1** (update đầu tiên, đang làm): `design/update_v1.md` + Workhub (Module 10, Stage 10). Kết thúc bằng một lượt kiểm thử cả bộ như v0.1.
+- Mỗi phiên bản đóng gói việc kiểm thử: chỉ gọi là xong khi kiểm thử cả bộ pass, rồi push `dev` và `main`.
+
 ## Module và stage
 
 Module sau chỉ dựa vào module trước nên code lần lượt; thiết kế đi trước code ít nhất một module. Module 0–5 là engine.
@@ -72,7 +78,7 @@ Module sau chỉ dựa vào module trước nên code lần lượt; thiết k�
 | 7 | M7 `module7-dynamic-form.md` | 2, 3, 5, 6 | Builder kéo thả, form công khai, nháp, chấm điểm, nguồn dữ liệu, JSON | Đã chốt | Đã xong (bản rút gọn mục 14) |
 | 8 | M8 `module8-knowledge-aihub.md` | 1, 5, 6 | Đăng → kiểm tra → duyệt → xuất bản; Knowledge; AI Hub | Đã chốt | Đã xong |
 | 9 | M9 `module9-onboarding.md` | 1, 2, 3, 5, 6, 7 | Lộ trình, checkpoint bằng engine chỉ số, bài test và form, theo dõi chung | Đã chốt | Đã xong |
-| 10 | M10 `module10-workspace.md` | 4, 6 | Giao việc | Chưa | |
+| 10 | M10 `module10-workspace.md` | 4, 6 | Giao việc (Workhub). **Thuộc v1** | Chưa | |
 | 11 | M11 `module11-cai-dat-feedback.md` | 0, 1, 5, 6, 12 | Feedback (nút "?", hộp Admin), trang Phân quyền bổ sung. **Code trước Stage 10** (Dương 28/11) | Đã chốt | Đã xong |
 | 12 | M12 `module12-giao-dien.md` | tất cả | Làm lại giao diện theo concept Luminous Bento, rà toàn bộ chuẩn giao diện | Đã chốt | Đã xong |
 | — | Automation | 0, 2, 6 | Module lõi, hoãn; kiến trúc để sẵn chỗ (Module 0 mục 19) | Hoãn | |
