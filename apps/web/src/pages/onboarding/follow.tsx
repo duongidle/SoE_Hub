@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { CheckCircle2, ChevronRight, Clock, FileText, Inbox, Plus, Route, Search, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, FileText, Inbox, Plus, Route, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button, buttonClass, Input, PageTitle, Select } from "@/components/ui/form";
+import { Button, buttonClass, PageTitle, Select } from "@/components/ui/form";
+import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
 import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -75,19 +76,16 @@ export function OverviewBody() {
         <StatCard label="Có việc trễ" value={lateActive} note={lateActive === 0 ? <span className="font-medium text-ok">Không có cảnh báo</span> : "nhân sự trễ hạn"} dot="bg-warn-dot" tile="bg-warn-bg text-warn" icon={<Clock size={20} />} onClick={() => setF({ status: "active", view: "late" })} testid="onb-stat-late" />
         <StatCard label="Sắp xong trong 2 tuần" value={active.filter((r) => r.total_weeks - r.current_week <= 2).length} note={<span className="num">· {completed} đã hoàn thành</span>} dot="bg-ok-dot" tile="bg-ok-bg text-ok" icon={<CheckCircle2 size={20} />} onClick={() => setF({ status: "completed", view: "all" })} testid="onb-stat-soon" />
       </div>
-      <section className="flex flex-col gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card lg:flex-row lg:items-center" data-testid="onb-toolbar">
+      <FilterCard testid="onb-toolbar">
         <Segmented label="Lọc danh sách" value={f.view} onChange={(v) => setF({ view: v })} items={[{ value: "all", label: "Tất cả" }, ...(a.followingIds.size > 0 ? [{ value: "following", label: "Tôi theo dõi" }] : []), { value: "late", label: "Trễ", count: lateCount }]} />
-        <span className="hidden h-6 w-px shrink-0 bg-border lg:block" aria-hidden />
-        <div className="relative w-full lg:w-72 lg:shrink-0">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-          <Input className="border-transparent bg-muted pl-9 sm:min-h-[38px]" aria-label="Tìm" placeholder="Tìm tên hoặc lộ trình..." value={f.q} onChange={(e) => setF({ q: e.target.value })} data-testid="onb-q" />
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-1 lg:items-center">
+        <FilterDivider />
+        <FilterSearch value={f.q} onChange={(v) => setF({ q: v })} label="Tìm" placeholder="Tìm tên hoặc lộ trình..." testid="onb-q" />
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-1 lg:items-center">
           <div className="min-w-0 lg:w-40"><Select className="sm:min-h-[38px]" leading={<Users size={15} />} aria-label="Team" value={f.team} onChange={(e) => setF({ team: e.target.value })}><option value="">Mọi team</option>{leaders.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
           <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={<Route size={15} />} aria-label="Lộ trình" value={f.plan} onChange={(e) => setF({ plan: e.target.value })}><option value="">Mọi lộ trình</option>{plans.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
           <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={STATUS_DOT[f.status] ? <span className={cn("size-2 rounded-full", STATUS_DOT[f.status])} /> : undefined} aria-label="Trạng thái" value={f.status} onChange={(e) => setF({ status: e.target.value })}><option value="active">Đang chạy</option><option value="completed">Đã hoàn thành{completed > 0 ? ` (${completed})` : ""}</option><option value="stopped">Đã dừng</option><option value="all">Tất cả trạng thái</option></Select></div>
         </div>
-      </section>
+      </FilterCard>
       {res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
         : res.isLoading ? <div className="flex flex-col gap-2" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /><p className="sr-only">Đang tải...</p></div>
         : rows.length === 0 ? (filtered ? <FilteredEmptyState onClear={() => setF({ q: "", team: "", plan: "", status: "active", view: "all" })} /> : (

@@ -1,4 +1,3 @@
-import { Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 /** Parts shared by the list pages of Datahub and Dynamic Form (module 12 mockup "split studio"). */
@@ -13,22 +12,8 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/** The search box of the control row (250px from 640px up, the rest of the row below it). */
-export function ListSearch({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
-  return (
-    <label className="relative block flex-1 sm:w-[250px] sm:flex-none">
-      <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label={label}
-        className="h-9 w-full rounded-[11px] border border-border bg-card pl-9 pr-3 text-[13px] shadow-2xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
-      />
-    </label>
-  );
-}
+/** The header row of the compact table of a list page (Datahub, Dynamic Form): 12px. */
+export const LIST_HEAD_CLS = "grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-xs font-semibold text-muted-foreground";
 
 export type ListView = "grid" | "list";
 

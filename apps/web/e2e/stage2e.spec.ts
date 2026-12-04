@@ -113,7 +113,7 @@ test("danh sách datahub: người mới thấy trạng thái rỗng; tên 100 k
   await pg.goto("/datahub");
   await expect(pg.getByRole("heading", { level: 1, name: "Datahub" })).toBeVisible();
   await expect(pg.getByText("Bạn chưa có datahub nào")).toBeVisible();
-  await expect(pg.getByRole("tab", { name: "Của tôi (0)" })).toBeVisible();
+  await expect(pg.getByRole("tab", { name: "Của tôi 0" })).toBeVisible();
   await pg.getByRole("tab", { name: /^Được chia sẻ/ }).click();
   await expect(pg.getByText("Chưa có datahub nào được chia sẻ với bạn")).toBeVisible();
   await shot(newbie, "1-danh-sach-rong");
@@ -127,7 +127,7 @@ test("danh sách datahub: người mới thấy trạng thái rỗng; tên 100 k
   const owner = await sessionOf(browser, "owner");
   const op = owner.page;
   await op.goto("/datahub");
-  await expect(op.getByRole("tab", { name: /^Của tôi \(\d+\)/ })).toBeVisible();
+  await expect(op.getByRole("tab", { name: /^Của tôi \d+/ })).toBeVisible();
   // "Tất cả" (the default tab) holds both datahubs of the same name; the two other tabs split them.
   await expect(op.getByRole("link", { name: `Mở datahub ${name}` })).toHaveCount(2);
   await op.getByRole("tab", { name: /^Của tôi/ }).click();
@@ -135,7 +135,7 @@ test("danh sách datahub: người mới thấy trạng thái rỗng; tên 100 k
   // The name is text: no <b> or <script> element was made out of it.
   await expect(op.locator("main b, main script")).toHaveCount(0);
   await expect(op.getByText(name, { exact: true })).toBeVisible();
-  await op.getByRole("tab", { name: /^Được chia sẻ \(1\)/ }).click();
+  await op.getByRole("tab", { name: /^Được chia sẻ 1/ }).click();
   await expect(op.getByRole("link", { name: `Mở datahub ${name}` })).toHaveCount(1);
   await expect(op.getByText(`Chủ: ${personName("editor")}`)).toBeVisible();
   await shot(owner, "1-danh-sach-chia-se");

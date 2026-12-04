@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
-import { ListSearch, SectionTitle, useListView } from "@/components/ui/list-parts";
+import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { LIST_HEAD_CLS, SectionTitle, useListView } from "@/components/ui/list-parts";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
@@ -145,23 +146,20 @@ export function DatahubListPage() {
       )}
 
       <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Segmented role="tab" label="Lọc datahub" value={tab} onChange={setTab} items={[
-              { value: "all", label: `Tất cả${q.data ? ` (${all.length})` : ""}` },
-              { value: "mine", label: `Của tôi${q.data ? ` (${mine.length})` : ""}` },
-              { value: "shared", label: `Được chia sẻ${q.data ? ` (${shared.length})` : ""}` },
-              { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
-            ]} />
-          </div>
-          <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
-            <ListSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" />
-            <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
-              { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
-              { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
-            ]} />
-          </div>
-        </div>
+        <FilterCard>
+          <Segmented role="tab" label="Lọc datahub" value={tab} onChange={setTab} items={[
+            { value: "all", label: "Tất cả", count: q.data ? all.length : undefined },
+            { value: "mine", label: "Của tôi", count: q.data ? mine.length : undefined },
+            { value: "shared", label: "Được chia sẻ", count: q.data ? shared.length : undefined },
+            { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
+          ]} />
+          <FilterDivider />
+          <FilterSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" />
+          <Segmented role="pressed" label="Kiểu xem" className="lg:ml-auto" value={view} onChange={setView} items={[
+            { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
+            { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+          ]} />
+        </FilterCard>
 
         {q.isLoading ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3" aria-busy="true" aria-label="Đang tải danh sách datahub">
@@ -271,7 +269,7 @@ function DatahubTable({ items, actions }: { items: DatahubBrief[]; actions: (d: 
   const cols = "grid-cols-[minmax(0,1fr)_56px_72px_40px] md:grid-cols-[minmax(0,1fr)_64px_80px_minmax(0,160px)_150px_40px]";
   return (
     <div role="table" aria-label="Danh sách datahub" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div role="row" className={cn("grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-[11px] font-semibold text-muted-foreground", cols)}>
+      <div role="row" className={cn(LIST_HEAD_CLS, cols)}>
         <span role="columnheader">Datahub</span>
         <span role="columnheader" className="text-right">Bảng</span>
         <span role="columnheader" className="text-right">Dòng</span>

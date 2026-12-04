@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
-import { ListSearch, SectionTitle, useListView } from "@/components/ui/list-parts";
+import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { LIST_HEAD_CLS, SectionTitle, useListView } from "@/components/ui/list-parts";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -137,7 +138,7 @@ function FormTable({ items, actions, restore }: { items: FormBrief[]; actions?: 
   const cols = "grid-cols-[minmax(0,1fr)_88px_40px] md:grid-cols-[minmax(0,1fr)_110px_80px_minmax(0,160px)_150px_40px]";
   return (
     <div role="table" aria-label="Danh sách form" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div role="row" className={cn("grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-[11px] font-semibold text-muted-foreground", cols)}>
+      <div role="row" className={cn(LIST_HEAD_CLS, cols)}>
         <span role="columnheader">Form</span>
         <span role="columnheader">Trạng thái</span>
         <span role="columnheader" className="text-right max-md:hidden">Phản hồi</span>
@@ -219,7 +220,7 @@ export function FormListPage() {
     .flatMap((r) => { const f = all.find((x) => x.id === r.id); return f ? [f] : []; })
     .slice(0, 4);
   const trash = mode === "trash";
-  const count = (n: number) => (liveQ.data ? ` (${n})` : "");
+  const cnt = (n: number) => (liveQ.data ? n : undefined);
 
   return (
     <div className="flex flex-col gap-6">
@@ -254,22 +255,21 @@ export function FormListPage() {
             </section>
           )}
           <section className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <FilterCard>
               <Segmented role="tab" label="Lọc form" value={tab} onChange={setTab} items={[
-                { value: "all", label: `Tất cả${count(all.length)}` },
-                { value: "open", label: `Đang nhận${count(open.length)}` },
-                { value: "draft", label: `Nháp${count(drafts.length)}` },
-                { value: "closed", label: `Đã đóng${count(closed.length)}` },
+                { value: "all", label: "Tất cả", count: cnt(all.length) },
+                { value: "open", label: "Đang nhận", count: cnt(open.length) },
+                { value: "draft", label: "Nháp", count: cnt(drafts.length) },
+                { value: "closed", label: "Đã đóng", count: cnt(closed.length) },
                 { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
               ]} />
-              <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
-                <ListSearch value={search} onChange={setSearch} placeholder="Tìm form hoặc tên bảng…" label="Tìm form hoặc tên bảng" />
-                <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
-                  { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
-                  { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
-                ]} />
-              </div>
-            </div>
+              <FilterDivider />
+              <FilterSearch value={search} onChange={setSearch} placeholder="Tìm form hoặc tên bảng…" label="Tìm form hoặc tên bảng" />
+              <Segmented role="pressed" label="Kiểu xem" className="lg:ml-auto" value={view} onChange={setView} items={[
+                { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
+                { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+              ]} />
+            </FilterCard>
             {liveQ.isLoading ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Đang tải danh sách form">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div>
             ) : liveQ.error ? (
