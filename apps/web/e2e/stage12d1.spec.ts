@@ -24,6 +24,7 @@ let ownerApi: ApiClient;
 let hubId: string;
 let dashA = "";
 let dashB = "";
+let freshId = "";
 const NAME_A = `Doanh thu quý ${RUN}`;
 const NAME_B = `Theo dõi lead ${RUN}`;
 let sessions: Session[] = [];
@@ -37,7 +38,7 @@ test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
   test.skip(p === "phone", "12D-1 chỉ chạy ở desktop");
   const adm = await createAdmin(API, email("admin"), `Admin 12D1 ${RUN}`, PASSWORD(), ROOT);
-  await seedPeople(
+  const people = await seedPeople(
     API,
     adm,
     [
@@ -47,6 +48,7 @@ test.beforeAll(async ({ browser }, info) => {
     ],
     PASSWORD(),
   );
+  freshId = people[email("fresh")]!;
   ownerApi = await new ApiClient(API).login(email("owner"), PASSWORD());
   hubId = (await ownerApi.call<{ id: string }>("POST", "/datahubs", { name: `Lead Q4 ${RUN}` })).id;
   const tableId = (await ownerApi.call<{ id: string }>("POST", `/datahubs/${hubId}/tables`, { name: "Deals" })).id;
@@ -94,8 +96,10 @@ test("Tổng quan: lời chào, không còn menu Dashboard chia sẻ, trạng th
   await expect(pg.getByTestId("home-announcement").getByRole("link", { name: /Mở hộp thông báo/ })).toBeVisible();
   await expect(pg.getByTestId("home-onboarding")).toHaveCount(0); // no running plan
   // "Ghim dashboard": a person without dashboards is told what to do
+  // (12H-73: the picker also lists what is shared with me, here the Manager's Deals dashboard; no "Của tôi" group)
   await pg.getByTestId("pin-dashboard").click();
-  await expect(pg.getByText("Bạn chưa có dashboard nào")).toBeVisible();
+  await expect(pg.getByRole("list", { name: "Được chia sẻ" })).toBeVisible();
+  await expect(pg.getByRole("list", { name: "Của tôi" })).toHaveCount(0);
   await pg.keyboard.press("Escape");
   await shot(fresh, "desktop-empty.png");
   const ph = await Session.open(pg.context().browser()!, "phone", "phone-empty");
@@ -191,4 +195,27 @@ test("tình trạng hệ thống nằm ở Cài đặt (Admin), không còn ở 
   await (await owner.menuLink("Tổng quan")).click();
   await owner.page.goto("/cai-dat");
   await expect(owner.page.getByRole("navigation", { name: "Menu cài đặt" }).getByRole("link", { name: "Tình trạng hệ thống" })).toHaveCount(0);
+});
+
+test("ghim dashboard được chia sẻ: có trong danh sách chọn, tab hiện dòng \"Của ...\", mở ra trang chia sẻ; mất quyền thì tab biến mất (12H-73)", async () => {
+  const pg = fresh.page;
+  const share = await ownerApi.call<{ id: string }>("PUT", `/dashboards/${dashA}/shares`, { grantee_id: freshId });
+  await pg.goto("/");
+  await pg.getByTestId("pin-dashboard").click();
+  await expect(pg.getByTestId("pin-option").filter({ hasText: NAME_B })).toHaveCount(0); // not shared with this person
+  await pg.getByTestId("pin-option").filter({ hasText: NAME_A }).click();
+  await expect(pg.getByRole("tab", { name: NAME_A })).toHaveAttribute("aria-selected", "true");
+  await expect(pg.getByTestId("home-dashboard-canvas").getByTestId("kpi-value")).toHaveText("750");
+  await expect(pg.getByTestId("home-dashboard-canvas")).toContainText("Của Minh An");
+  await expect.poll(async () => (await new ApiClient(API).login(email("fresh"), PASSWORD()).then((c) => c.call<{ id: string }[]>("GET", "/me/home/tabs"))).map((t) => t.id)).toEqual([dashA]);
+  await shot(fresh, "desktop-pinned-shared.png");
+  await expect(pg.getByTestId("home-open-dashboard")).toHaveAttribute("href", `/dashboard/${dashA}`);
+  await pg.getByTestId("home-open-dashboard").click();
+  await expect(pg).toHaveURL(new RegExp(`/dashboard/${dashA}$`));
+  await expect(pg.getByTestId("kpi-value")).toHaveText("750");
+  // the share is withdrawn: the pin no longer shows
+  await ownerApi.call("DELETE", `/dashboards/${dashA}/shares/${share.id}`);
+  await pg.goto("/");
+  await expect(pg.getByTestId("home-tab")).toHaveCount(0);
+  await expect(pg.getByRole("tab", { name: "Được chia sẻ" })).toHaveAttribute("aria-selected", "true");
 });

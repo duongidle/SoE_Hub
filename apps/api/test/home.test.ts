@@ -52,14 +52,27 @@ describe("pinned dashboard tabs (home.prefs, home.tabs.list)", () => {
     expect(ids(await a2("home.dashboards.mine"))).not.toContain(dashId);
   });
 
-  it("another person has their own, empty preferences and cannot pin a dashboard that is not theirs", async () => {
+  it("another person has their own, empty preferences; may pin only a dashboard they can view (12H-73)", async () => {
     expect((await a2("home.prefs.get", { key: "home.dashboard_tabs" })).value).toEqual([]);
     expect((await a2("home.tabs.list")).items).toEqual([]);
-    expect((await fails(a2("home.prefs.set", { key: "home.dashboard_tabs", value: [dashId] }))).details.reason).toBe("pin_not_own");
-    // a dashboard shared with me is seen on the shared tab, not pinned
-    await a1("metrics.dashboard.share.set", { dashboard_id: dashId, grantee_id: org.userA2.id });
-    expect((await fails(a2("home.prefs.set", { key: "home.dashboard_tabs", value: [dashId] }))).details.reason).toBe("pin_not_own");
+    expect((await fails(a2("home.prefs.set", { key: "home.dashboard_tabs", value: [dashId] }))).details.reason).toBe("pin_not_visible");
     expect((await a1("home.prefs.get", { key: "home.dashboard_tabs" })).value).toEqual([dash2Id, dashId]);
+  });
+
+  it("a dashboard shared with me can be pinned; one that is not is refused; losing the share drops it from the tabs", async () => {
+    const sh = await a1("metrics.dashboard.share.set", { dashboard_id: dashId, grantee_id: org.userA2.id });
+    expect((await a2("home.prefs.set", { key: "home.dashboard_tabs", value: [dashId] })).value).toEqual([dashId]);
+    // one shared, one not: the whole write is refused
+    expect((await fails(a2("home.prefs.set", { key: "home.dashboard_tabs", value: [dashId, dash2Id] }))).details.reason).toBe("pin_not_visible");
+    const tabs = await a2("home.tabs.list");
+    expect(tabs.items.map((x: { id: string; role: string }) => [x.id, x.role])).toEqual([[dashId, "shared"]]);
+    const list = await a1("metrics.dashboard.share.list", { dashboard_id: dashId });
+    const shareId = (list.items.find((x: { id: string; grantee_id?: string }) => x.grantee_id === org.userA2.id) ?? sh).id;
+    await a1("metrics.dashboard.share.remove", { dashboard_id: dashId, share_id: shareId });
+    expect((await a2("home.tabs.list")).items).toEqual([]);
+    // the pin stays in the saved list but never shows; pinning it again is refused
+    expect((await fails(a2("home.prefs.set", { key: "home.dashboard_tabs", value: [dashId] }))).details.reason).toBe("pin_not_visible");
+    await a2("home.prefs.set", { key: "home.dashboard_tabs", value: [] });
   });
 
   it("refuses unknown keys, bad values and more than 20 tabs; the server-only key `recent` is not writable", async () => {

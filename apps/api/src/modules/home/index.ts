@@ -114,7 +114,7 @@ export const homeOperations = [
 
   defineCommand({
     name: "home.prefs.set",
-    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard của mình ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn.",
+    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard mình xem được (của mình hoặc được chia sẻ) ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn.",
     permission: "system:whoami",
     aiAllowed: false,
     audit: "none",
@@ -149,10 +149,16 @@ export const homeOperations = [
             throw e;
           }
         }
-      } else if (ids.length) {
-        const own = await ctx.db.execute(sql`SELECT d.id FROM mt_dashboards d JOIN dh_datahubs h ON h.id = d.datahub_id
-          WHERE /*scope*/ d.id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND h.owner_id = ${ctx.actor.userId}::uuid AND d.deleted_at IS NULL AND h.deleted_at IS NULL`);
-        if (own.rows.length !== ids.length) throw new AppError("validation_error", "Chỉ ghim được dashboard của chính mình.", { reason: "pin_not_own" });
+      } else {
+        // Every id must be a dashboard the person may view (own, shared, or opened to a Guest; 12H-73): a refused one stops the whole write.
+        for (const id of ids) {
+          try {
+            await viewDash(ctx, id);
+          } catch (e) {
+            if (e instanceof AppError && (e.code === "not_found" || e.code === "forbidden")) throw new AppError("validation_error", "Chỉ ghim được dashboard mình xem được.", { reason: "pin_not_visible" });
+            throw e;
+          }
+        }
       }
       await writePref(ctx.db, ctx.actor.userId, i.key, ids);
       return { key: i.key, value: ids };
