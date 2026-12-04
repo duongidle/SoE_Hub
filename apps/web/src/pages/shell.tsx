@@ -28,12 +28,12 @@ type NavItem = { to: string; label: string; icon: LucideIcon; permission: string
 /** Menu items. A user sees an item only when the permission list returned by the API contains its permission. */
 const NAV: NavItem[] = [
   { to: "/", label: "Tổng quan", icon: LayoutDashboard, permission: null },
-  { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
-  { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
   { to: "/quan-ly-deal", label: "Quản lý Deal", lines: ["Quản lý", "Deal"], icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
   { to: "/workhub", label: "Workhub", icon: BriefcaseBusiness, permission: null, noGuest: true },
-  { to: "/form", label: "Dynamic Form", lines: ["Dynamic", "Form"], icon: FileText, permission: "form:form:create" },
   { to: "/onboarding", label: "Onboarding", icon: UserCheck, permission: "onboarding:path:read", onboarding: true },
+  { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
+  { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
+  { to: "/form", label: "Dynamic Form", lines: ["Dynamic", "Form"], icon: FileText, permission: "form:form:create" },
   { to: "/knowledge", label: "Knowledge", icon: BookOpen, permission: "knowledge:article:read" },
   { to: "/ai-hub", label: "AI Hub", icon: Sparkles, permission: "aihub:skill:read" },
 ];

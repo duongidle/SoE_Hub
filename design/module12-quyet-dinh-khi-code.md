@@ -767,3 +767,7 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Nhắc hẹn do job gửi có tiêu đề cố định "Nhắc hẹn" + nội dung: trên trang này nội dung làm tiêu đề (chip nhóm đã ghi "Nhắc hẹn"), không in dòng nội dung lần hai. Chỉ trình bày, dữ liệu không đổi.
 - Nút "Đánh dấu đã đọc" ở hàng: desktop hiện khi rê/focus và giờ ẩn lúc đó; 375px luôn hiện (chừa lề phải cho nút).
 - Lệch mockup: không hiện số cạnh từng nhóm (server không đếm); cột nội dung rộng tối đa `max-w-6xl` của shell như mọi trang, không tràn hết màn như mockup; không có ngăn kéo chi tiết (đã chốt).
+
+## 12H-62 Thứ tự menu sidebar (04/12)
+
+- Dương đổi thứ tự `NAV` (`shell.tsx`): Tổng quan, Quản lý Deal, Workhub, Onboarding, Datahub, Dữ liệu được cấp (guest, ngay sau Datahub), Dynamic Form, Knowledge, AI Hub. Ngăn kéo điện thoại dùng cùng `NAV`. Không code nào dựa vào vị trí trong mảng (`crumbs` chọn theo tiền tố dài nhất), e2e không kiểm thứ tự nên không chạy e2e. Ảnh scratchpad `12h62/sidebar-1440.png` (tài khoản Admin chỉ thấy Tổng quan, Workhub, Datahub, Knowledge, AI Hub vì thiếu quyền các mục còn lại).
