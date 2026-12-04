@@ -382,3 +382,7 @@ Giao diện ở `apps/web/src/pages/datahub/` (`column-editor.tsx`, `column-mana
 ## Deadlock `dh_columns` (Opus quyết 28/11/2026)
 
 Log Postgres có "deadlock detected" giữa hai câu của `lockAndMark` (`change-queue.ts`): một số lệnh (`refreshReaderScoped` ở `reader-scope.ts`, cập nhật cấu trúc ở `columns.ts`, `template-sync.ts`, bộ đếm số tự động ở `rows.ts`) giữ sẵn dòng cột trước vòng khoá sắp theo id. `columnTx` chạy lại cả giao dịch khi gặp 40P01 (tối đa 4 lần, test `datahub-touch-order.test.ts`). Không tái hiện khi chạy lại e2e, không mất dữ liệu → giữ nguyên. Nếu production báo lỗi hết lượt chạy lại thì sửa tận gốc: mọi lệnh ghi `dh_columns` khoá theo thứ tự id trước khi ghi (hoặc gộp các cột giữ sớm vào vòng `lockColumnsAtFlush`).
+
+## Tên view SQL trùng (Opus quyết, sửa 05/12/2026)
+
+Worker ghi lỗi "relation ... already exists" từ `soe_dh_regenerate_view`: hậu tố khi trùng tên là 6 hex ĐẦU của id bảng (UUIDv7 = phần thời gian), nên các bảng tạo gần nhau cùng tiền tố dài ra cùng tên. Migration `0042_view_name_suffix`: hậu tố là 12 hex CUỐI của id (phần ngẫu nhiên; tiền tố cắt 49 ký tự để tên vẫn ≤ 63 byte), tên vẫn ổn định theo id bảng. Hàm còn khoá `pg_advisory_xact_lock` để hai lần dựng lại cùng lúc không chọn cùng tên, và bỏ view cùng tên không bảng nào sở hữu (còn sót). View đã có đổi tên ở lần dựng lại kế tiếp (view cũ bị bỏ theo `dh_tables.sql_view`, không đoán theo tiền tố). Test: `datahub-infra.test.ts` "three tables with the same long prefix".

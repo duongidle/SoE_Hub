@@ -124,6 +124,30 @@ describe("SQL export views in schema dh_views (design module2 section 3)", () =>
     }
   });
 
+  it("three tables with the same long prefix created together get three different view names", async () => {
+    const x = await makeTable(owner, { name: "Datahub tên dài để thử ba bảng trùng tiền tố view của Postgres" });
+    const mk = (n: string) => owner("datahub.table.create", { datahub_id: x.dhId, name: "Bảng cùng tiền tố rất dài để thử trùng tên view " + n });
+    const t2 = await mk("hai");
+    const t3 = await mk("ba");
+    const t4 = await mk("bốn");
+    await drainOutbox(t);
+    const db = await ownerClient();
+    try {
+      const names = (await db.query(`SELECT sql_view FROM dh_tables WHERE id = ANY($1::uuid[])`, [[x.tableId, t2.id, t3.id, t4.id]])).rows.map((r) => r.sql_view as string);
+      expect(names.every((n) => n)).toBe(true);
+      expect(new Set(names).size).toBe(4);
+      for (const n of names) expect(Buffer.byteLength(n)).toBeLessThanOrEqual(63);
+      // regenerate lại vẫn giữ tên, không lỗi
+      for (const id of [t2.id, t3.id, t4.id]) await db.query(`SELECT soe_dh_regenerate_view($1::uuid)`, [id]);
+      const again = (await db.query(`SELECT sql_view FROM dh_tables WHERE id = ANY($1::uuid[])`, [[x.tableId, t2.id, t3.id, t4.id]])).rows.map((r) => r.sql_view as string);
+      expect(new Set(again).size).toBe(4);
+      const n = (await db.query(`SELECT count(*)::int AS n FROM pg_views WHERE schemaname = 'dh_views' AND viewname = ANY($1::text[])`, [again])).rows[0].n;
+      expect(n).toBe(4);
+    } finally {
+      await db.end();
+    }
+  });
+
   it("long names are cut to the 63-byte identifier limit and two tables never share a view name", async () => {
     const long = "Một cái tên rất dài của datahub để thử giới hạn định danh của Postgres";
     const x = await makeTable(owner, { name: long });
