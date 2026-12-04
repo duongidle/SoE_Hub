@@ -195,6 +195,9 @@ export function ScrollStrip({ children, activeKey }: { children: React.ReactNode
 /** One tab of the strip, underline style (Airtable/Lark): muted 13px/500; the open one is ink 600 with a 2px primary line under it. */
 export const tabCls = (on: boolean) => cn("relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-[13px] sm:min-h-9", on ? "font-medium text-primary after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary" : "font-medium text-muted-foreground hover:text-foreground");
 /** The strip line: a 1px line under it that the underline of the open tab sits on. */
+/** A tab with a "•••" menu: every such tab keeps the room on its right (the button floats over it only on the open tab), so choosing a tab never moves the text. */
+export const TAB_MENU_PAD = "!pr-7";
+export const TAB_MENU_BTN = "!absolute right-1 top-1/2 !min-h-6 !w-6 -translate-y-1/2 !px-0 sm:!min-h-6 sm:!min-w-6";
 export const STRIP_CLS = "flex min-w-0 flex-wrap items-center gap-1 border-b border-border-soft sm:flex-nowrap";
 
 /** The "Dữ liệu | Dashboard" switch, a small segmented control (28px) in the top bar, BEFORE the page's own buttons (render it before `PageTitle`). */
@@ -257,12 +260,12 @@ function TableTabs({ dh, currentId, dashboardOn }: { dh: DatahubBrief; currentId
               return (
                 <SortableItem key={t.id} id={t.id} axis="x" whole disabled={!owner} render={(box) => (
                 <div {...box} className={cn("relative flex shrink-0 items-center", box.className as string | undefined)}>
-                  <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: dh.id, tableId: t.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", owner && "!pr-7")} title={t.name}>
+                  <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: dh.id, tableId: t.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", owner && TAB_MENU_PAD)} title={t.name}>
                     {t.kind === "merged" && <Layers size={14} aria-label="Bảng gộp" className="shrink-0" />}
                     <span className="truncate">{t.name}</span>
                   </Link>
                   {owner && on && (
-                    <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className="!absolute right-1 top-1/2 !min-h-6 !w-6 -translate-y-1/2 !px-0 sm:!min-h-6 sm:!min-w-6"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+                    <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
                       <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>
                       <MenuItem disabled={i === 0} onSelect={() => move(t, i - 1)}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
                       <MenuItem disabled={i === dh.tables.length - 1} onSelect={() => move(t, i + 1)}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>

@@ -61,6 +61,7 @@ function gridTheme(): Partial<Theme> {
     bgCell: token("--card"),
     bgCellMedium: token("--workspace"),
     bgHeader: token("--grid-head"),
+    headerBottomBorderColor: token("--grid-head-line"),
     bgHeaderHasFocus: token("--primary-soft"),
     bgHeaderHovered: token("--muted"),
     bgIconHeader: token("--faint"),

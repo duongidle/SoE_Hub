@@ -14,7 +14,7 @@ import { dealKeys, getDealHome, getPrefs, setPrefs, type DealTable } from "@/lib
 import { can, useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
-import { ModeSwitch, ScrollStrip, STRIP_CLS, tabCls, TableNameDialog } from "../datahub/detail";
+import { ModeSwitch, ScrollStrip, STRIP_CLS, tabCls, TableNameDialog, TAB_MENU_BTN, TAB_MENU_PAD } from "../datahub/detail";
 import { TableView } from "../datahub/table-view";
 import { SharedPeriodContext, SharedPeriodControlContext, TableMenuExtraContext, useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { PeriodButton, type PeriodScope } from "./period-bar";
@@ -144,7 +144,7 @@ function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: s
   return (
     <>
       {/* The same strip as a datahub (12C): the "Dữ liệu | Dashboard" switch, "Bảng ▾ (n)", "+", then the tables as tabs that scroll sideways. */}
-      <div className={cn(STRIP_CLS, dashboard && "border-b-0")}>
+      <div className={cn(STRIP_CLS, "border-b-0")}>
         {!dashboard && (
           <div role="tablist" aria-label="Các bảng Quản lý Deal" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
             <DealTableList home={home} currentId={currentId} />
@@ -153,12 +153,12 @@ function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: s
                 const on = t.id === currentId;
                 const mine = t.template_id === null;
                 return (
-                  <div key={t.id} className="flex shrink-0 items-center">
-                    <Link to="/quan-ly-deal/$tableId" params={{ tableId: t.id }} role="tab" aria-selected={on} title={t.name} className={cn(tabCls(on), "max-w-48 truncate", on && mine && "pr-1")}>
+                  <div key={t.id} className="relative flex shrink-0 items-center">
+                    <Link to="/quan-ly-deal/$tableId" params={{ tableId: t.id }} role="tab" aria-selected={on} title={t.name} className={cn(tabCls(on), "max-w-48 truncate", mine && TAB_MENU_PAD)}>
                       <span className="truncate">{t.name}</span>
                     </Link>
                     {mine && on && (
-                      <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className="!min-h-8 !px-1.5"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+                      <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
                         <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>
                         <MenuItem danger onSelect={() => setDialog({ kind: "delete", t })}><Trash2 size={16} aria-hidden /> Xoá bảng</MenuItem>
                       </Menu>

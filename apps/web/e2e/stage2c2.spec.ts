@@ -92,12 +92,18 @@ const url = () => `/datahub/${dhId}/${tableId}`;
 const lines = async (g: GridDriver) => Number(await g.root.getAttribute("data-lines"));
 const panel = (page: Page, name: string): Locator => page.getByRole("dialog", { name });
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Công cụ view" });
-/** The grip of a column in "Cột của view" moves with the keyboard: Space lifts it, an arrow moves it one place, Space drops it. */
-async function moveColumnByKey(pg: Page, panel: Locator, column: string, arrow: "ArrowUp" | "ArrowDown") {
-  await panel.getByRole("button", { name: `Kéo cột ${column} để đổi chỗ` }).focus();
-  await pg.keyboard.press("Space");
-  await pg.keyboard.press(arrow);
-  await pg.keyboard.press("Space");
+/** Drags the grip of a column in "Cột của view" onto the row at place `to` (0-based) and waits for the list to show it there (it re-orders, and saves, when the drop animation ends). */
+async function dragColumn(pg: Page, panel: Locator, column: string, to: number) {
+  const grips = panel.getByRole("button", { name: /^Kéo cột / });
+  const me = panel.getByRole("button", { name: `Kéo cột ${column} để đổi chỗ` });
+  const a = (await me.boundingBox())!;
+  const b = (await grips.nth(to).boundingBox())!;
+  await pg.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await pg.mouse.down();
+  await pg.mouse.move(a.x + a.width / 2, a.y + (b.y < a.y ? -6 : 6), { steps: 4 });
+  await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + (b.y < a.y ? -2 : 2), { steps: 12 });
+  await pg.mouse.up();
+  await expect(grips.nth(to)).toHaveAccessibleName(`Kéo cột ${column} để đổi chỗ`);
 }
 
 async function open(s: Session): Promise<GridDriver> {
@@ -290,7 +296,7 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   const c = await openTool(pg, "Ẩn cột", "Cột của view");
   await c.getByLabel("Hiện cột Ngày nhận").uncheck();
   await expect.poll(widths).toBe(5);
-  await moveColumnByKey(pg, c, "Doanh thu", "ArrowUp");
+  await dragColumn(pg, c, "Doanh thu", 0);
   await c.getByRole("button", { name: "Cố định đến cột Tên" }).click();
   await pg.keyboard.press("Escape");
   // Row height and a colour rule: stage "Chốt" in green.
@@ -314,13 +320,14 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   expect(Number(await g.root.getAttribute("data-row-height"))).toBe(56);
   const cfg = (await sharedView(ownerApi)).config as Record<string, unknown>;
   expect(cfg.hidden).toEqual([keys["Ngày nhận"]]);
-  expect(cfg.frozen).toBe(1);
+  expect(cfg.frozen).toBe(2); // "Tên" is second after the drag, so pinning up to it holds two columns
+  expect((cfg.order as string[])[0]).toBe(keys["Doanh thu"]);
   expect(cfg.row_height).toBe("tall");
   // Undo all of it through the same toolbar.
   const c2 = await openTool(pg, "Ẩn cột", "Cột của view");
   await c2.getByRole("button", { name: "Hiện tất cả" }).click();
-  await moveColumnByKey(pg, c2, "Doanh thu", "ArrowDown");
   await c2.getByRole("button", { name: "Bỏ cố định đến cột Tên" }).click();
+  await dragColumn(pg, c2, "Doanh thu", 1);
   await pg.keyboard.press("Escape");
   const rh2 = await openTool(pg, "Dòng", "Chiều cao dòng");
   await rh2.getByRole("radio", { name: "Vừa" }).check();
