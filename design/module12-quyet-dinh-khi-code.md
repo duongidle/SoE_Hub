@@ -814,3 +814,8 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 - `BellButton` (`notify/inbox.tsx`): popover là cột flex `overflow-hidden` (lớp `!flex !flex-col !overflow-hidden` đè lớp cuộn mặc định của `Popover`); đầu (bỏ `sticky`, giờ `shrink-0`) và hàng chân "Gửi thông báo chung · Xem tất cả" (`shrink-0`) đứng yên; chỉ vùng danh sách `contain-scroll-y min-h-0 flex-1 overflow-y-auto` cuộn, nên thanh cuộn nằm trong vùng đó, không đè góc bo. Không đổi `data-testid` hay nhãn nên không chạy e2e.
 - Kiểm: `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ `gen-theme-images.mjs`), ảnh sáng 1440 với 30 thông báo cuộn giữa chừng và ảnh 375px ở scratchpad `12h67/` (`desktop-bell.png`, `phone-bell.png`); chân cách đáy popover 11px cả hai bề ngang.
+
+## 12H-68 Nút lọc của thanh dashboard chỉ còn icon (04/12)
+
+- `dashboard/filter-bar.tsx` `FilterBar`: bỏ chữ "Lọc" cạnh icon phễu; nút vuông 28px (`!px-0 sm:!min-w-7`) khi chưa lọc, `!px-2` khi đang lọc để số điều kiện vẫn hiện cạnh icon. Giữ `title`/`aria-label` ("Lọc" / "Lọc n"), `data-testid="filter-open"`, `TOOL_ON`. `FilterBar` dùng chung nên dashboard Tổng quan, Datahub và Deal đều đổi (Opus chốt thống nhất).
+- Spec chỉ dùng `filter-open`/`aria-label`, không có chỗ dùng chữ "Lọc" của nút này (`stage1` "Lọc" là nút của form), nên không chạy e2e. `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ `gen-theme-images.mjs`). Ảnh dashboard Datahub: scratchpad `12h68/light-datahub-dashboard.png`.

@@ -142,9 +142,8 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
           align="end"
           width="w-[26rem]"
           trigger={
-            <Button variant="ghost" title="Lọc" aria-label={n ? `Lọc ${n}` : "Lọc"} className={cn(TOOL_BTN, n ? TOOL_ON : "text-foreground hover:!bg-muted")} data-testid="filter-open">
+            <Button variant="ghost" title="Lọc" aria-label={n ? `Lọc ${n}` : "Lọc"} className={cn(TOOL_BTN, n ? TOOL_ON : "text-foreground hover:!bg-muted", n ? "!px-2" : "!px-0 sm:!min-w-7")} data-testid="filter-open">
               <Filter size={14} aria-hidden className={cn(!n && "text-faint")} />
-              <span aria-hidden>Lọc</span>
               {n > 0 && <span aria-hidden className="text-xs font-medium">{n}</span>}
             </Button>
           }
