@@ -58,3 +58,4 @@ Cập nhật: 04/12/2026
 - Grid và trình đọc màn hình: có bắt buộc bảng DOM song song không. Cột Mã dòng `#<số>` hay uuid ở export/API.
 - Đối soát công thức: ngân sách 1.000.000 dòng/đêm, chờ 5 s là giá trị tự chọn.
 - Deal: cây tạo trước 4.4 giữ `Đã thu` là cột thường; bảng Tiền về "chỉ Manager" làm bằng khoá phân chia theo cột `Người xem` luôn trống.
+- 12H-74 (04/12): chữ nút công cụ bảng Datahub font-normal (TOOL_BTN); typecheck, lint sạch; chưa có ảnh vì tài khoản demo khoá.

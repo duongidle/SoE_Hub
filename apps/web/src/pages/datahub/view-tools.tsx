@@ -44,7 +44,7 @@ type ToolId = "filter" | "sort" | "group" | "columns" | "colors" | "time" | "den
 const FOLD_ORDER: ToolId[] = ["density", "colors", "time", "columns", "group"];
 /** The width the line needs (without the period button) with the search open, then with it folded, then one more tool folded each step. */
 /** The look of a button of the toolbar line (mockup `.lark-tool`, design module12 12H-15): 28px, radius 7px, 12px text, 10px of side padding. */
-export const TOOL_BTN = "shrink-0 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0";
+export const TOOL_BTN = "shrink-0 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs !font-normal sm:!min-h-7 sm:!py-0";
 /** A tool button that holds only an icon: 28px square, radius 7px, foreground colour (12H-71). */
 export const TOOL_ICON = "shrink-0 !rounded-[7px] !px-0 text-foreground sm:!min-h-7 sm:!min-w-7 sm:!py-0";
 /** The one "on" look of a tool that holds settings: a pale primary tint and primary text, no border. */

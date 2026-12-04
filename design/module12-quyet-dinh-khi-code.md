@@ -824,3 +824,8 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 
 - Dương: phễu lọc nhạt và lệch so với ↗, ghim, "•••". Thêm `TOOL_ICON` (`datahub/view-tools.tsx`): nút icon 28px vuông, bo 7px, `text-foreground`. Phễu (`dashboard/filter-bar.tsx`, khi chưa lọc), ↗, ghim và "•••" (`home-tabs.tsx`) cùng dùng; icon cùng cỡ 16; phễu khi đang lọc vẫn `TOOL_BTN` + `TOOL_ON`.
 - Ô chứa `FilterBar` ở Tổng quan bỏ `pb-1` (làm phễu cao hơn các nút còn lại 2px). Đo ở 1440: cả năm nút và ô "Mọi thời gian" cùng tâm dọc (Tổng quan 112,5; dashboard Datahub 102), nút 28x28, màu icon cùng một giá trị. Ảnh: scratchpad `12h71/`. Chạy `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ); không đổi selector nên không chạy e2e.
+
+## 12H-74 Chữ nút công cụ bảng Datahub nhẹ hơn (04/12)
+
+- Dương: chữ các nút thanh công cụ bảng (Lọc, Sắp xếp, Nhóm, Ẩn cột, Tô màu, Thời gian, Dòng) còn đậm. `TOOL_BTN` (`datahub/view-tools.tsx`) thêm `!font-normal` (400, đè font-medium của `Button`); `Button` chung, tiêu đề lưới và ViewSwitcher không đổi. `TOOL_BTN` còn dùng cho "Thêm dòng", "Thu gọn/Mở nhóm", "Lưu làm mặc định" nên cũng nhẹ theo.
+- Kiểm: `pnpm typecheck`, `pnpm lint` (chỉ lỗi cũ `gen-theme-images.mjs`). Chưa có ảnh 1440: tài khoản admin không có datahub, các tài khoản demo đang bị khoá; không chạy e2e.
