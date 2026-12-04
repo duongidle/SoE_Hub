@@ -93,7 +93,7 @@ test("skill AI Hub: tải zip có đường dẫn cá nhân, gửi kèm cảnh b
   await expect(up.getByTestId("pkg-name")).toContainText(`${name}.zip`);
   await chooseOption(up.getByTestId("f-group"), "sales");
   await up.getByTestId("check").click();
-  await expect(up.getByText("Đạt, có cảnh báo")).toBeVisible();
+  await expect(up.getByText(/Đạt, \d+ cảnh báo/)).toBeVisible();
   await expect(up.getByTestId("issues-all")).toContainText("đường dẫn máy cá nhân");
   await up.getByTestId("submit").click();
   await expect(up.getByRole("dialog")).toHaveCount(0);

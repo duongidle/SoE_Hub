@@ -782,3 +782,7 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Đã nhận có chấm primary khi chưa đọc (dữ liệu `read` có sẵn). Nút "Gửi thông báo chung" ở chuông là `button` (không còn `link`), spec `stage6` sửa theo.
 - Lệch mockup: không có dòng "Gửi thông báo trực tiếp tới thành viên SoE HUB" (dòng giải thích); "Nội dung" không có dấu * và đếm tới 5000 (như server); công tắc "Quan trọng" theo cờ thật; thẻ "Toàn bộ" không có ở tài khoản không phải Admin.
 - Ảnh scratchpad `12h61/` (`{light,dark}-1440-{list,compose}.png`, `light-375-{list,compose}.png`).
+
+## 12H-63 Bỏ toast thừa khi bấm Kiểm tra (04/12)
+
+- `aihub/upload.tsx` và `knowledge/editor.tsx`: mutation `dry` chỉ còn `setCheck(r)`, bỏ `notify.ok` (kết quả đã hiện ngay ở chân hộp skill / thẻ thao tác Viết bài). `notify` vẫn dùng ở chỗ khác trong hai file nên giữ import. Spec `stage8` dòng 96 đổi từ chữ toast "Đạt, có cảnh báo" sang chữ tại chỗ `/Đạt, \d+ cảnh báo/`.

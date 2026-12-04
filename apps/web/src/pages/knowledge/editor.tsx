@@ -134,7 +134,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   });
   const dry = useMutation({
     mutationFn: () => api<{ ok: boolean } & CheckResult>("POST", "/knowledge/articles/submit", { id, check_only: true, ...payload() }),
-    onSuccess: (r) => { setCheck(r); notify.ok(r.ok ? (r.warnings.length ? "Đạt, có cảnh báo" : "Đạt kiểm tra") : "Chưa đạt kiểm tra"); },
+    onSuccess: (r) => setCheck(r),
   });
   const send = useMutation({
     mutationFn: () => api<{ published: boolean }>("POST", "/knowledge/articles/submit", { id, ...payload() }),

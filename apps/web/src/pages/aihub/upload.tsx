@@ -77,7 +77,7 @@ export function SkillUploadDialog({ id: initialId, name, onClose, onDone }: { id
   const onZip = (f: File) => void pick(async () => ({ kind: "zip", name: f.name, zip_base64: toBase64(await f.arrayBuffer()) }));
   const dry = useMutation({
     mutationFn: () => api<{ ok: boolean } & CheckResult>("POST", "/aihub/skills/submit", { id, check_only: true, ...body() }),
-    onSuccess: (r) => { setCheck(r); notify.ok(r.ok ? (r.warnings.length ? "Đạt, có cảnh báo" : "Đạt kiểm tra") : "Chưa đạt kiểm tra"); },
+    onSuccess: (r) => setCheck(r),
   });
   const send = useMutation({
     mutationFn: () => api<{ post_id: string; published: boolean; check: CheckResult }>("POST", "/aihub/skills/submit", { id, ...body() }),
