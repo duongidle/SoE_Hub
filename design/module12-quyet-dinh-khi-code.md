@@ -847,3 +847,9 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Khung chung `share-parts.tsx`: `ShareFrame` (đầu cố định, thân cuộn một lần: `Modal` thêm prop `fixedHeader`), `FoldSection` (mục gập cuối hộp), `PersonAccess` một quyền mỗi người (bỏ dạng nhiều quyền và chữ "· phạm vi" cạnh email), `AccessList` bỏ cuộn lồng. Hộp dashboard dùng cùng khung; dashboard chỉ có một phạm vi nên không có ô chọn; công tắc Guest nằm trong `FoldSection` "Guest" (mở sẵn).
 - Spec `stage2c4` (chọn phạm vi trước, rồi thêm người; kiểm nhãn "Từ cả datahub") và `stage4-1d` (chọn bảng Deals trước khi mở mục Phân quyền theo dòng) sửa theo luồng mới, kỳ vọng về quyền giữ nguyên. Spec chia sẻ bị skip ở project phone nên chưa có ảnh 375.
 - Kiểm: `pnpm --filter @soe/web exec tsc --noEmit` sạch; e2e desktop `stage2c4` (2 test chia sẻ), `stage4-1d` (khoá phân chia, gỡ thành viên), `stage3c2` chia sẻ dashboard pass. `stage3c2` "bộ lọc chung" fail ở lượt chạy chung (hộp lọc dashboard, không thuộc hộp chia sẻ; việc khác đang sửa). Ảnh scratchpad `12h69/`.
+
+## 12H-75 Thanh lọc trang Theo dõi Onboarding (04/12)
+
+- Một hàng trong một thẻ: Segmented, vạch dọc, ô tìm nền xám không viền (rộng 288px), ba Select cao 38px có icon đầu (Users, Route, chấm màu trạng thái: Đang chạy xanh lá, Đã hoàn thành primary, Đã dừng xám, Tất cả không chấm). Dưới lg xuống dòng, ba Select thành lưới 1 cột (375px) hoặc 3 cột (sm).
+- `Select` (`components/ui/select.tsx`) thêm prop tuỳ chọn `leading` (icon/chấm trước nhãn); không truyền thì không đổi gì.
+- Giữ nguyên state, aria-label, `data-testid` (`onb-q`, `onb-toolbar`). Không spec e2e nào dùng các ô này. Kiểm: typecheck, eslint sạch; chưa có ảnh vì tài khoản demo đang khoá.

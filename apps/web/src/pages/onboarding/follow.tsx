@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { CheckCircle2, ChevronRight, Clock, FileText, Inbox, Plus, Search, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, FileText, Inbox, Plus, Route, Search, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, buttonClass, Input, PageTitle, Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/person";
@@ -22,6 +22,7 @@ interface Row {
 }
 const FILTERS = { q: "", status: "active", team: "", plan: "", view: "all" };
 const STATUS_TONE: Record<string, Tone> = { active: "info", completed: "ok", stopped: "neutral" };
+const STATUS_DOT: Record<string, string> = { active: "bg-ok-dot", completed: "bg-primary", stopped: "bg-faint" };
 const fmtFull = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 /** One of the three number cards: a dot and label, a big number with its note, an icon tile. Clicking it sets a filter. */
@@ -74,16 +75,17 @@ export function OverviewBody() {
         <StatCard label="Có việc trễ" value={lateActive} note={lateActive === 0 ? <span className="font-medium text-ok">Không có cảnh báo</span> : "nhân sự trễ hạn"} dot="bg-warn-dot" tile="bg-warn-bg text-warn" icon={<Clock size={20} />} onClick={() => setF({ status: "active", view: "late" })} testid="onb-stat-late" />
         <StatCard label="Sắp xong trong 2 tuần" value={active.filter((r) => r.total_weeks - r.current_week <= 2).length} note={<span className="num">· {completed} đã hoàn thành</span>} dot="bg-ok-dot" tile="bg-ok-bg text-ok" icon={<CheckCircle2 size={20} />} onClick={() => setF({ status: "completed", view: "all" })} testid="onb-stat-soon" />
       </div>
-      <section className="flex flex-col gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card sm:flex-row sm:flex-wrap sm:items-center sm:justify-between" data-testid="onb-toolbar">
+      <section className="flex flex-col gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card lg:flex-row lg:items-center" data-testid="onb-toolbar">
         <Segmented label="Lọc danh sách" value={f.view} onChange={(v) => setF({ view: v })} items={[{ value: "all", label: "Tất cả" }, ...(a.followingIds.size > 0 ? [{ value: "following", label: "Tôi theo dõi" }] : []), { value: "late", label: "Trễ", count: lateCount }]} />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:justify-end">
-          <div className="relative w-full sm:w-60">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-            <Input className="pl-8" aria-label="Tìm" placeholder="Tìm tên hoặc lộ trình" value={f.q} onChange={(e) => setF({ q: e.target.value })} data-testid="onb-q" />
-          </div>
-          <div className="min-w-0 basis-full sm:basis-40"><Select aria-label="Team" value={f.team} onChange={(e) => setF({ team: e.target.value })}><option value="">Mọi team</option>{leaders.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
-          <div className="min-w-0 basis-full sm:basis-48"><Select aria-label="Lộ trình" value={f.plan} onChange={(e) => setF({ plan: e.target.value })}><option value="">Mọi lộ trình</option>{plans.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
-          <div className="min-w-0 basis-full sm:basis-44"><Select aria-label="Trạng thái" value={f.status} onChange={(e) => setF({ status: e.target.value })}><option value="active">Đang chạy</option><option value="completed">Đã hoàn thành{completed > 0 ? ` (${completed})` : ""}</option><option value="stopped">Đã dừng</option><option value="all">Tất cả trạng thái</option></Select></div>
+        <span className="hidden h-6 w-px shrink-0 bg-border lg:block" aria-hidden />
+        <div className="relative w-full lg:w-72 lg:shrink-0">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+          <Input className="border-transparent bg-muted pl-9 sm:min-h-[38px]" aria-label="Tìm" placeholder="Tìm tên hoặc lộ trình..." value={f.q} onChange={(e) => setF({ q: e.target.value })} data-testid="onb-q" />
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-1 lg:items-center">
+          <div className="min-w-0 lg:w-40"><Select className="sm:min-h-[38px]" leading={<Users size={15} />} aria-label="Team" value={f.team} onChange={(e) => setF({ team: e.target.value })}><option value="">Mọi team</option>{leaders.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
+          <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={<Route size={15} />} aria-label="Lộ trình" value={f.plan} onChange={(e) => setF({ plan: e.target.value })}><option value="">Mọi lộ trình</option>{plans.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+          <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={STATUS_DOT[f.status] ? <span className={cn("size-2 rounded-full", STATUS_DOT[f.status])} /> : undefined} aria-label="Trạng thái" value={f.status} onChange={(e) => setF({ status: e.target.value })}><option value="active">Đang chạy</option><option value="completed">Đã hoàn thành{completed > 0 ? ` (${completed})` : ""}</option><option value="stopped">Đã dừng</option><option value="all">Tất cả trạng thái</option></Select></div>
         </div>
       </section>
       {res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />

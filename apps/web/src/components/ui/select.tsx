@@ -39,7 +39,7 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, 
  * defaultValue, onChange(e) with `e.target.value`, disabled, name, required, id, aria-*. A panel in a portal; a search box above
  * 8 options; arrows, Home/End, Enter, Esc and type-ahead; rows are 44px high on a phone.
  */
-export function Select({ className, children, value, defaultValue, onChange, disabled, name, required, id, onBlur, onFocus, ...rest }: Omit<React.ComponentProps<"select">, "onChange" | "multiple" | "size"> & { onChange?: (e: SelectChange) => void }) {
+export function Select({ className, children, value, defaultValue, onChange, disabled, name, required, id, onBlur, onFocus, leading, ...rest }: Omit<React.ComponentProps<"select">, "onChange" | "multiple" | "size"> & { onChange?: (e: SelectChange) => void; /** Optional icon or dot shown before the label. */ leading?: React.ReactNode }) {
   const options = React.useMemo(() => readOptions(children), [children]);
   const first = options.find((o) => !o.disabled)?.value ?? "";
   const [inner, setInner] = React.useState(defaultValue === undefined ? first : String(defaultValue));
@@ -129,6 +129,7 @@ export function Select({ className, children, value, defaultValue, onChange, dis
       className={cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-[9px] border border-border bg-card px-3 py-1.5 text-left text-[16px] outline-none transition-colors hover:border-primary-border focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-bad sm:min-h-9 sm:text-sm", className)}
       {...(rest as Record<string, unknown>)}
     >
+      {leading != null && leading !== false && <span className="flex shrink-0 items-center text-muted-foreground" aria-hidden>{leading}</span>}
       <span className={cn("min-w-0 flex-1 truncate", !selected && "text-faint")}>{selected?.label ?? ""}</span>
       <ChevronDown size={16} aria-hidden className="shrink-0 text-muted-foreground" />
     </button>
