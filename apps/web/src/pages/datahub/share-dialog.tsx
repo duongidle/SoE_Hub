@@ -1,33 +1,51 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SHARE_PERMISSIONS, SHARE_PERMISSION_LABELS, type SharePermission } from "@soe/shared";
-import { ChevronDown, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { useState } from "react";
-import { ConfirmDialog, ErrorText, Field, Modal, Select } from "@/components/ui/form";
+import { ConfirmDialog, ErrorText, Field, Select } from "@/components/ui/form";
 import { type PersonInfo } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { AccessList, AddPeopleRow, OwnerRow, PersonAccess, SHARE_WIDTH } from "./share-parts";
+import { AccessList, AddPeopleRow, FoldSection, OwnerRow, PersonAccess, ShareFrame } from "./share-parts";
 import { dhKeys, getTable, listShares, removeShare, setShare, setShareOptions, sharedTagged, type Share, type ShareOptionsBody } from "@/lib/datahub/api";
 import type { DatahubBrief, TableDetail } from "@/lib/datahub/types";
 
-/** The shares of one person together, people in the order of their first share. */
-const groupByPerson = (shares: Share[]) => {
-  const m = new Map<string, Share[]>();
-  for (const s of shares) m.set(s.grantee_id, [...(m.get(s.grantee_id) ?? []), s]);
+const keyOf = (datahubId: string) => ["dh-shares", datahubId] as const;
+
+/** One person at the chosen scope: their share of that table, and/or their share of the whole datahub (which also covers the table). */
+interface Access {
+  who: Share;
+  own: Share | null;
+  wide: Share | null;
+}
+
+/** Who has access at a scope: "" = whole datahub (only whole-datahub shares); a table id = its own shares plus the whole-datahub ones. People in the order of their first share. */
+const accessAt = (shares: Share[], scope: string): Access[] => {
+  const m = new Map<string, Access>();
+  for (const s of shares) {
+    const wide = s.table_id === null;
+    if (!wide && s.table_id !== scope) continue;
+    const cur = m.get(s.grantee_id) ?? { who: s, own: null, wide: null };
+    if (wide && scope !== "") cur.wide = s;
+    else cur.own = s;
+    m.set(s.grantee_id, cur);
+  }
   return [...m.values()];
 };
 
-const keyOf = (datahubId: string) => ["dh-shares", datahubId] as const;
-
-/** Share a whole datahub or one table with a person, as Xem or Sửa dữ liệu (design module2 section 10). Only the owner opens it. */
+/**
+ * Share a whole datahub or one table with a person, as Xem or Sửa dữ liệu (design module2 section 10). Only the owner opens it. One scope box
+ * at the top drives the whole box: who is added, who is listed, and (for a table) the row-level rights. A person with both a whole-datahub
+ * share and a share of the table really has the higher of the two (the server takes the best level), so a weaker table share carries a note.
+ */
 export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: keyOf(dh.id), queryFn: () => listShares(dh.id) });
-  const tableName = (id: string | null) => (id === null ? "Cả datahub" : (dh.tables.find((t) => t.id === id)?.name ?? "Bảng đã xoá"));
+  const [scope, setScope] = useState("");
+  const scopeName = scope === "" ? "Cả datahub" : (dh.tables.find((t) => t.id === scope)?.name ?? "Bảng đã xoá");
   const change = useMutation({
     mutationFn: (v: { s: Share; permission: SharePermission }) => setShare(dh.id, { grantee_id: v.s.grantee_id, table_id: v.s.table_id, permission: v.permission }),
     onSuccess: () => {
@@ -52,11 +70,18 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
     onSuccess: (r, s) => (r.rows > 0 ? setWarn({ s, rows: r.rows }) : revoke.mutate(s)),
   });
 
-  const shares = q.data ?? [];
+  const rows = accessAt(q.data ?? [], scope);
+  const perms = SHARE_PERMISSIONS.map((p) => ({ value: p, label: SHARE_PERMISSION_LABELS[p] }));
+  const splitTable = dh.tables.find((t) => t.id === scope && t.kind !== "merged");
   return (
-    <Modal title={`Chia sẻ "${dh.name}"`} open onClose={onClose} maxWidth={SHARE_WIDTH}>
-      <div className="flex flex-col gap-4">
-        <AddShare dh={dh} />
+    <ShareFrame title={`Chia sẻ "${dh.name}"`} onClose={onClose}>
+        <Select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Phạm vi chia sẻ">
+          <option value="">Cả datahub</option>
+          {dh.tables.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </Select>
+        <AddShare dh={dh} scope={scope} />
         <AccessList testid="share-list">
           <OwnerRow id={dh.owner_id} name={dh.owner_name} />
           {q.isLoading ? (
@@ -64,29 +89,32 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
           ) : q.error ? (
             <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách chia sẻ" />
           ) : (
-            groupByPerson(shares).map((g) => (
-              <PersonAccess
-                key={g[0]!.grantee_id}
-                testid="share-row"
-                person={{ id: g[0]!.grantee_id, full_name: g[0]!.grantee_name ?? "—", email: g[0]!.grantee_email }}
-                permissions={SHARE_PERMISSIONS.map((p) => ({ value: p, label: SHARE_PERMISSION_LABELS[p] }))}
-                grants={g.map((s) => ({
-                  id: s.id,
-                  scope: tableName(s.table_id),
-                  permission: s.permission,
-                  menuLabel: `Quyền của ${s.grantee_name ?? "người này"} với ${tableName(s.table_id)}`,
-                  busy: change.isPending || (askRevoke.isPending && askRevoke.variables?.id === s.id) || (revoke.isPending && revoke.variables?.id === s.id),
-                  onPermission: (permission: SharePermission) => change.mutate({ s, permission }),
-                  onRevoke: () => askRevoke.mutate(s),
-                }))}
-              />
-            ))
+            rows.map((r) => {
+              const s = r.own ?? r.wide!;
+              const inherited = !r.own;
+              return (
+                <PersonAccess
+                  key={s.grantee_id}
+                  testid="share-row"
+                  person={{ id: s.grantee_id, full_name: s.grantee_name ?? "—", email: s.grantee_email }}
+                  permissions={perms}
+                  grant={{
+                    permission: s.permission,
+                    menuLabel: `Quyền của ${s.grantee_name ?? "người này"} với ${scopeName}`,
+                    busy: change.isPending || (askRevoke.isPending && askRevoke.variables?.id === s.id) || (revoke.isPending && revoke.variables?.id === s.id),
+                    inherited: inherited ? "Từ cả datahub" : undefined,
+                    stronger: !inherited && r.wide?.permission === "edit_data" && s.permission === "view" ? "Cả datahub: Sửa dữ liệu" : undefined,
+                    onPermission: (permission: SharePermission) => change.mutate({ s, permission }),
+                    onRevoke: () => askRevoke.mutate(s),
+                  }}
+                />
+              );
+            })
           )}
         </AccessList>
-        {!q.isLoading && !q.error && shares.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa chia sẻ cho ai</p>}
+        {!q.isLoading && !q.error && rows.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa chia sẻ cho ai</p>}
         <ErrorText error={change.error ?? revoke.error ?? askRevoke.error} />
-        <SplitOptions dh={dh} />
-      </div>
+        {splitTable && <SplitOptions key={splitTable.id} tableId={splitTable.id} />}
       {warn && (
         <ConfirmDialog
           title="Thu hồi quyền của người đang được tag?"
@@ -97,14 +125,13 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
           onClose={() => setWarn(null)}
         />
       )}
-    </Modal>
+    </ShareFrame>
   );
 }
 
-function AddShare({ dh }: { dh: DatahubBrief }) {
+function AddShare({ dh, scope }: { dh: DatahubBrief; scope: string }) {
   const qc = useQueryClient();
   const [people, setPeople] = useState<PersonInfo[]>([]);
-  const [scope, setScope] = useState<string>("");
   const [permission, setPermission] = useState<SharePermission>("view");
   const [failure, setFailure] = useState<unknown>(null);
   const m = useMutation({
@@ -140,12 +167,6 @@ function AddShare({ dh }: { dh: DatahubBrief }) {
       error={<ErrorText error={m.error ?? failure} />}
       pickedTestid="share-picked"
     >
-      <Select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Phạm vi chia sẻ" className="w-auto min-w-0 flex-1 sm:max-w-[220px]">
-        <option value="">Cả datahub (kể cả bảng tạo sau)</option>
-        {dh.tables.map((t) => (
-          <option key={t.id} value={t.id}>Chỉ bảng: {t.name}</option>
-        ))}
-      </Select>
       <Select value={permission} onChange={(e) => setPermission(e.target.value as SharePermission)} aria-label="Quyền chia sẻ" className="w-auto min-w-0">
         {SHARE_PERMISSIONS.map((p) => (
           <option key={p} value={p}>{SHARE_PERMISSION_LABELS[p]}</option>
@@ -160,33 +181,12 @@ function AddShare({ dh }: { dh: DatahubBrief }) {
  * may add many rows at once. A fold at the foot of the box, closed unless the chosen table already has the lock. Every switch saves at once
  * (a failed save puts the switch back); the server checks everything (key columns must be Người dùng columns).
  */
-function SplitOptions({ dh }: { dh: DatahubBrief }) {
-  const tables = dh.tables.filter((t) => t.kind !== "merged");
-  const [tableId, setTableId] = useState(tables[0]?.id ?? "");
-  const [folded, setFolded] = useState<boolean | null>(null);
+function SplitOptions({ tableId }: { tableId: string }) {
   const q = useQuery({ queryKey: dhKeys.table(tableId), queryFn: () => getTable(tableId), enabled: tableId !== "" });
-  const open = folded ?? !!q.data?.key_split?.enabled;
   return (
-    <section aria-label="Phân quyền theo dòng" className="border-t border-border-soft pt-2" data-testid="split-options">
-      <button type="button" aria-expanded={open} onClick={() => setFolded(!open)} className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md text-[13px] font-semibold hover:text-primary sm:min-h-9">
-        Phân quyền theo dòng
-        <ChevronDown size={16} aria-hidden className={cn("text-muted-foreground transition-transform", open && "rotate-180")} />
-      </button>
-      {open && (
-        <div className="flex flex-col gap-2 pt-1">
-          {tables.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">Datahub chưa có bảng nào.</p>
-          ) : (
-            <>
-              <Select value={tableId} onChange={(e) => setTableId(e.target.value)} aria-label="Bảng cần đặt phân quyền">
-                {tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </Select>
-              {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.error || !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bảng" /> : <SplitForm key={q.data.id} table={q.data} />}
-            </>
-          )}
-        </div>
-      )}
-    </section>
+    <FoldSection label="Phân quyền theo dòng" testid="split-options" defaultOpen={!!q.data?.key_split?.enabled}>
+      {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.error || !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bảng" /> : <SplitForm key={q.data.id} table={q.data} />}
+    </FoldSection>
   );
 }
 

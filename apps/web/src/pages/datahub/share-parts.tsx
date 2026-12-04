@@ -1,14 +1,39 @@
 import { ChevronDown, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type * as React from "react";
-import { Button } from "@/components/ui/form";
+import { Button, Modal } from "@/components/ui/form";
 import { Menu, MenuCheckItem, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { PeoplePicker } from "@/components/ui/people-picker";
 import { PersonChip, usePersonInfo, type PersonInfo } from "@/components/ui/person";
 import { Popover } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 /** The width of both share boxes (datahub and dashboard). */
 export const SHARE_WIDTH = "max-w-[560px]";
+
+/** The frame of both share boxes (datahub and dashboard): fixed header, the body scrolls as a whole, sections stacked. */
+export function ShareFrame({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal title={title} open onClose={onClose} maxWidth={SHARE_WIDTH} fixedHeader>
+      <div className="flex flex-col gap-4">{children}</div>
+    </Modal>
+  );
+}
+
+/** A fold at the foot of a share box (row-level rights, Guest setting). Closed unless `defaultOpen`; the label is the button. */
+export function FoldSection({ label, testid, defaultOpen, children }: { label: string; testid: string; defaultOpen?: boolean; children: ReactNode }) {
+  const [folded, setFolded] = useState<boolean | null>(null);
+  const open = folded ?? !!defaultOpen;
+  return (
+    <section aria-label={label} className="border-t border-border-soft pt-2" data-testid={testid}>
+      <button type="button" aria-expanded={open} onClick={() => setFolded(!open)} className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md text-[13px] font-semibold hover:text-primary sm:min-h-9">
+        {label}
+        <ChevronDown size={16} aria-hidden className={cn("text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && <div className="flex flex-col gap-2 pt-1">{children}</div>}
+    </section>
+  );
+}
 
 /**
  * The add row of a share box: one field "Thêm người hoặc team" that opens the people picker; once someone is chosen the chips and one row
@@ -72,12 +97,12 @@ export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLab
   );
 }
 
-/** The list heading and the scroll box of the rows (about 6 rows high, then it scrolls). */
+/** The list heading and the rows (the box scrolls as a whole, no inner scroll). */
 export function AccessList({ children, testid }: { children: ReactNode; testid?: string }) {
   return (
     <section aria-label="Người đang được chia sẻ" className="flex flex-col gap-1">
       <h3 className="text-[13px] font-semibold">Người có quyền truy cập</h3>
-      <ul className="-mx-2 flex max-h-[280px] flex-col gap-1 overflow-y-auto" data-testid={testid}>{children}</ul>
+      <ul className="-mx-2 flex flex-col gap-1" data-testid={testid}>{children}</ul>
     </section>
   );
 }
@@ -87,7 +112,7 @@ export function OwnerRow({ id, name }: { id: string; name?: string | null }) {
   const info = usePersonInfo(id, !name);
   const full = name ?? info.data?.full_name ?? "…";
   return (
-    <li className="flex min-h-12 items-center gap-2 rounded-lg px-2" data-testid="share-owner">
+    <li className="flex min-h-14 items-center gap-2 rounded-lg px-2" data-testid="share-owner">
       <PersonChip person={{ id, full_name: full }} avatarClassName="size-7" className="text-[13px] font-medium" />
       <span className="ml-auto shrink-0 px-2 text-[13px] text-muted-foreground">Chủ sở hữu</span>
     </li>
@@ -116,67 +141,41 @@ const MenuButton = ({ label, disabled, children, ...rest }: { label: string; dis
   </button>
 );
 
-const ROW = "flex min-h-12 items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted/60";
+const ROW = "flex min-h-14 items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/60";
 
-/** One grant of a person: scope name and its permission menu. */
+/** The grant of one person: its permission menu. `inherited` = it comes from a wider scope: the permission is plain text, with that note. */
 export interface Grant<P extends string> {
-  id: string;
-  scope: string;
   permission: P;
   menuLabel: string;
   busy?: boolean;
+  inherited?: string;
+  /** The wider grant is stronger than this one, so the person really has it: shown as a small note. */
+  stronger?: string;
   onPermission: (p: P) => void;
   onRevoke: () => void;
 }
 
-/**
- * One person, one row. One grant: "email · scope" and the permission menu. Several grants: "email · 3 bảng" and a button (with the shared
- * permission when all are equal) that unfolds the grants in place, each indented with its own permission menu.
- */
-export function PersonAccess<P extends string>({ person, grants, permissions, testid, scopeNoun = "bảng" }: { person: PersonInfo; grants: Grant<P>[]; permissions: PermOption<P>[]; testid: string; scopeNoun?: string }) {
-  const [open, setOpen] = useState(false);
-  const name = person.full_name;
+/** One person, one row: avatar, name above and email below on the left; the permission (a menu, or plain text when inherited) centred on the right. */
+export function PersonAccess<P extends string>({ person, grant, permissions, testid }: { person: PersonInfo; grant: Grant<P>; permissions: PermOption<P>[]; testid: string }) {
+  const label = permissions.find((x) => x.value === grant.permission)?.label ?? grant.permission;
   const email = person.email ?? "";
-  const first = grants[0]!;
-  if (grants.length === 1) {
-    const sub = first.scope ? `${email} · ${first.scope}` : email;
-    return (
-      <li className={ROW} data-testid={testid}>
-        <div className="min-w-0 flex-1">
-          <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
-          <div className="mt-0.5 truncate pl-9 text-xs text-muted-foreground" title={sub}>{sub}</div>
-        </div>
-        <PermMenu permission={first.permission} permissions={permissions} menuLabel={first.menuLabel} busy={first.busy} onPermission={first.onPermission} onRevoke={first.onRevoke} />
-      </li>
-    );
-  }
-  const hasAll = grants.some((g) => g.scope === ALL_SCOPE);
-  const sub = `${email} · ${hasAll ? ALL_SCOPE : `${grants.length} ${scopeNoun}`}`;
-  const same = grants.every((g) => g.permission === first.permission);
-  const count = `${grants.length} ${hasAll ? "phạm vi" : scopeNoun}`;
-  const summary = same ? `${permissions.find((x) => x.value === first.permission)?.label ?? first.permission} · ${count}` : count;
   return (
-    <li className="flex flex-col" data-testid={testid}>
-      <div className={ROW}>
-        <div className="min-w-0 flex-1">
-          <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
-          <div className="mt-0.5 truncate pl-9 text-xs text-muted-foreground" title={sub}>{sub}</div>
-        </div>
-        <MenuButton label={`${name}: ${count}`} aria-expanded={open} onClick={() => setOpen(!open)}>{summary}</MenuButton>
+    <li className={ROW} data-testid={testid}>
+      <div className="min-w-0 flex-1">
+        <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
+        <div className="truncate pl-9 text-xs text-muted-foreground" title={email}>{email}</div>
       </div>
-      {open && (
-        <ul className="flex flex-col">
-          {grants.map((g) => (
-            <li key={g.id} className="flex min-h-10 items-center gap-2 rounded-lg py-0.5 pl-11 pr-2 hover:bg-muted/60" data-testid={`${testid}-grant`}>
-              <span className="min-w-0 flex-1 truncate text-[13px]" title={g.scope}>{g.scope}</span>
-              <PermMenu permission={g.permission} permissions={permissions} menuLabel={g.menuLabel} busy={g.busy} onPermission={g.onPermission} onRevoke={g.onRevoke} />
-            </li>
-          ))}
-        </ul>
+      {grant.inherited ? (
+        <div className="flex shrink-0 flex-col items-end px-2 text-[13px] text-muted-foreground">
+          <span>{label}</span>
+          <span className="text-[11px]">{grant.inherited}</span>
+        </div>
+      ) : (
+        <div className="flex shrink-0 flex-col items-end">
+          <PermMenu permission={grant.permission} permissions={permissions} menuLabel={grant.menuLabel} busy={grant.busy} onPermission={grant.onPermission} onRevoke={grant.onRevoke} />
+          {grant.stronger && <span className="px-2 text-[11px] text-muted-foreground">{grant.stronger}</span>}
+        </div>
       )}
     </li>
   );
 }
-
-/** The scope text of a share that covers the whole datahub. */
-export const ALL_SCOPE = "Cả datahub";

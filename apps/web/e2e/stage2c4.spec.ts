@@ -104,12 +104,12 @@ async function openDatahub(s: Session, tableId?: string): Promise<void> {
 }
 async function share(page: Page, who: string, scope: string, permission: string): Promise<void> {
   const d = dialog(page, /^Chia sẻ/);
+  await chooseOption(d.getByLabel("Phạm vi chia sẻ"), { label: scope });
   await d.getByRole("button", { name: "Chọn người" }).click();
   const pk = page.getByTestId("people-picker");
   await pk.getByLabel("Tìm người").fill(who);
   await pk.getByRole("option", { name: new RegExp(who) }).click();
   await pk.getByRole("button", { name: /^Xong/ }).click();
-  await chooseOption(d.getByLabel("Phạm vi chia sẻ"), { label: scope });
   await chooseOption(d.getByLabel("Quyền chia sẻ"), { label: permission });
   await d.getByRole("button", { name: "Chia sẻ", exact: true }).click();
 }
@@ -135,12 +135,17 @@ test("chia sẻ: chủ chia sẻ Xem cả datahub và Sửa một bảng; quyề
   await expect(pk.getByText("Không tìm thấy ai.")).toBeVisible();
   await pk.getByRole("button", { name: "Huỷ" }).click();
 
-  await share(pg, `Người Xem 4C ${p}`, "Cả datahub (kể cả bảng tạo sau)", "Xem");
+  await share(pg, `Người Xem 4C ${p}`, "Cả datahub", "Xem");
   await toast(pg, "Đã chia sẻ cho");
   await expect(d.getByTestId("share-row")).toHaveCount(1);
-  await share(pg, `Người Sửa 4C ${p}`, "Chỉ bảng: Deals", "Sửa dữ liệu");
+  await share(pg, `Người Sửa 4C ${p}`, "Deals", "Sửa dữ liệu");
   await expect(d.getByTestId("share-row")).toHaveCount(2);
   await owner.shot("share-dialog");
+  await chooseOption(d.getByLabel("Phạm vi chia sẻ"), { label: "Deals" });
+  await expect(d.getByTestId("share-row")).toHaveCount(2);
+  await expect(d.getByTestId("share-row").filter({ hasText: "Từ cả datahub" })).toHaveCount(1);
+  await expect(d.getByTestId("split-options")).toBeVisible();
+  await owner.shot("share-dialog-table");
   await expect.poll(async () => (await ownerApi.call<{ permission: string; table_id: string | null }[]>("GET", `/datahubs/${dhId}/shares`)).map((s) => `${s.table_id === null ? "dh" : "tb"}:${s.permission}`).sort()).toEqual(["dh:view", "tb:edit_data"]);
 
   // What each person can really do (server answers).
@@ -177,7 +182,8 @@ test("chia sẻ: chủ chia sẻ Xem cả datahub và Sửa một bảng; quyề
   await expect.poll(() => statusOf(() => editorApi.call("POST", `/tables/${dealsId}/rows`, { data: { Tên: "lại được" } }))).toBe(200);
 
   // Revoke both: they lose access.
-  for (const [name, scope] of [[`Người Xem 4C ${p}`, "Cả datahub"], [`Người Sửa 4C ${p}`, "Deals"]] as const) {
+  for (const [name, scope] of [[`Người Sửa 4C ${p}`, "Deals"], [`Người Xem 4C ${p}`, "Cả datahub"]] as const) {
+    await chooseOption(d.getByLabel("Phạm vi chia sẻ"), { label: scope });
     await d.getByRole("button", { name: new RegExp(`Quyền của ${name} với ${scope}`) }).click();
     await pg.getByRole("menuitem", { name: "Thu hồi quyền" }).click();
     await toast(pg, `Đã thu hồi quyền của ${name}`);

@@ -119,6 +119,7 @@ test("khoá phân chia: chủ bật trong hộp thoại Chia sẻ; thành viên 
   await pg.goto(`/datahub/${dhId}/${tableId}`);
   await pg.getByRole("button", { name: "Chia sẻ" }).first().click();
   const d = dialog(pg, /^Chia sẻ/);
+  await chooseOption(d.getByLabel("Phạm vi chia sẻ"), { label: "Deals" });
   const sec = d.getByTestId("split-options");
   await expect(sec).toBeVisible();
   await sec.getByRole("button", { name: "Phân quyền theo dòng" }).click();

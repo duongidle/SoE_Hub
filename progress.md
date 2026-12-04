@@ -8,6 +8,7 @@ Cập nhật: 04/12/2026
 - **Code:** Stage 0–9, 11, 12 xong (Stage 5–7 bản rút gọn; Stage 8–9 test tối giản). 12H (sửa giao diện sau dùng thử, 12H-1…12H-64, 28/11–04/12) xong và Opus đã rà; chi tiết từng mục: `design/module12-quyet-dinh-khi-code.md`, thiết kế: `design/module12-giao-dien.md` mục "Sửa sau dùng thử".
 - **12H-71 (04/12):** hàng công cụ dashboard (phễu, ↗, ghim, •••) cùng nút 28px, icon 16, màu `text-foreground`, cùng tâm dọc với ô thời gian (`TOOL_ICON`).
 - **12H-70 (04/12):** dải tab dashboard Datahub gọn: bỏ đường kẻ và chip "n biểu đồ", "+" sát tab cuối, kéo thả đổi thứ tự (tab và dropdown), Nhập JSON + Thùng rác vào menu "•••"; chi tiết file quyết định Module 12.
+- **12H-69 (04/12):** hộp Chia sẻ Datahub làm lại quanh một ô phạm vi (Cả datahub / từng bảng); hộp dashboard dùng chung khung `ShareFrame`; chi tiết file quyết định Module 12.
 - **12H-68 (04/12):** nút lọc của thanh dashboard chỉ còn icon (cả ba nơi dùng `FilterBar`).
 - **12H-67 (04/12):** popover chuông ghim đầu và chân, chỉ danh sách cuộn.
 - **12H-66 (04/12):** nền tiêu đề lưới xám trung tính (6%), dải tab Deal giống Datahub (kéo thả, không giật), thứ tự bảng template Deal do chủ template đặt (`dh_templates.position`, lệnh `datahub.template.reorder`); chi tiết file quyết định Module 12 và Module 4.
