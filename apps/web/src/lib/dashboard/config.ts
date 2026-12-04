@@ -72,25 +72,6 @@ export const BUCKET_LABELS: Record<Bucket, string> = { day: "Ngày", week: "Tu�
 
 export const FORMAT_LABELS = { "": "Theo chỉ số", number: "Số", money: "Tiền (₫)", compact: "Tiền gọn (1,2 tỷ, 350 tr)", percent: "Phần trăm", days: "Số ngày" } as const;
 
-export const RANGES: { token: string; label: string; value: unknown }[] = [
-  { token: "", label: "Mọi thời gian", value: undefined },
-  { token: "this_month", label: "Tháng này", value: { kind: "preset", preset: "this_month" } },
-  { token: "last_month", label: "Tháng trước", value: { kind: "preset", preset: "last_month" } },
-  { token: "this_quarter", label: "Quý này", value: { kind: "preset", preset: "this_quarter" } },
-  { token: "last_quarter", label: "Quý trước", value: { kind: "preset", preset: "last_quarter" } },
-  { token: "this_year", label: "Năm nay", value: { kind: "preset", preset: "this_year" } },
-  { token: "last_year", label: "Năm trước", value: { kind: "preset", preset: "last_year" } },
-  { token: "d30", label: "30 ngày qua", value: { kind: "preset", preset: "last_n_days", n: 30 } },
-  { token: "m6", label: "6 tháng gần nhất", value: { kind: "last_n_months", n: 6 } },
-  { token: "m12", label: "12 tháng gần nhất", value: { kind: "last_n_months", n: 12 } },
-];
-
-export const rangeToken = (r: unknown): string => {
-  if (!r) return "";
-  const s = JSON.stringify(r);
-  return RANGES.find((x) => x.value && JSON.stringify(x.value) === s)?.token ?? "custom";
-};
-
 export const MAX_SERIES_PER_CHART = 4;
 const MULTI = new Set<ChartType>(["column", "bar", "line", "area", "combo", "funnel", "waterfall"]);
 export const allowsManySeries = (t: ChartType) => MULTI.has(t);

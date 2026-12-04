@@ -283,19 +283,21 @@ test("thanh chọn kỳ: đổi kỳ và cách hiểu thì Deals lọc đúng; K
   await openTab(page, "Deals");
   await expect(page.getByTestId("period-name")).toHaveText("Tháng 11/2026");
   await expectLines(page, 1); // Delta started on 5 Nov
-  await page.getByTestId("period-button").click(); // the panel stays open while the period is stepped
-  await page.getByTestId("period-prev").click();
+  await page.getByTestId("period-prev").click(); // ‹ beside the button (12H-72)
   await expect(page.getByTestId("period-name")).toHaveText("Tháng 10/2026");
   await expectLines(page, 1); // Gamma started on 2 Oct
+  await page.getByTestId("period-button").click();
   await page.getByTestId("period-rule-closed").check();
   await expectLines(page, 1); // Gamma closed on 15 Oct
   await page.getByTestId("period-prev").click();
   await expectLines(page, 0); // nothing closed in September
   // "Toàn bộ thời gian": no period at all, both deals show.
-  await page.getByTestId("period-all").click();
+  await page.getByTestId("period-button").click();
+  await page.getByTestId("time-quick-all").click();
   await expect(page.getByTestId("period-name")).toHaveText("Toàn bộ thời gian");
   await expectLines(page, 2);
-  await page.getByTestId("period-all").click();
+  await page.getByTestId("time-month-9").click(); // back to September of the year the panel shows
+  await expect(page.getByTestId("period-name")).toHaveText("Tháng 9/2026");
   await expectLines(page, 0);
   // Leave the shared period: the view keeps its own (no) time range and shows both deals; the choice is saved in the view.
   await page.getByTestId("follow-period").uncheck();
@@ -307,7 +309,7 @@ test("thanh chọn kỳ: đổi kỳ và cách hiểu thì Deals lọc đúng; K
   await expectLines(page, 2);
   await page.getByTestId("follow-period").check();
   await expectLines(page, 0);
-  await page.getByTestId("period-quick-quarter").click();
+  await page.getByTestId("time-quick-this_quarter").click();
   await expect(page.getByTestId("period-name")).toHaveText(/^Quý [1-4]\/\d{4}$/);
 });
 

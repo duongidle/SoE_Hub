@@ -263,11 +263,11 @@ test("sắp xếp nhiều cấp và theo cột công thức; nhóm có dòng t�
   await expect.poll(async () => JSON.stringify([(await sharedView(ownerApi)).config.group, (await sharedView(ownerApi)).config.sort])).toBe("[null,null]");
 });
 
-test("ô Thời gian: khoảng có sẵn, kỳ cụ thể có ‹ ›, chip bỏ được; số dòng khớp server", async () => {
+test("ô Thời gian: mốc nhanh, khoảng ngày gõ tay, chip bỏ được; số dòng khớp server", async () => {
   const pg = owner.page;
   await open(owner);
   const d = await openTool(pg, "Thời gian", "Lọc theo thời gian");
-  await chooseOption(d.getByLabel("Khoảng thời gian"), { label: "Tháng này" });
+  await d.getByTestId("time-quick-this_month").click();
   const expected = await apiTotal(`&time_filter=${encodeURIComponent(JSON.stringify({ columns: [keys["Ngày nhận"]], range: { kind: "preset", preset: "this_month" } }))}`);
   expect(expected).toBe(6);
   await expect(pg.getByText("6 dòng", { exact: true })).toBeVisible();
@@ -277,10 +277,11 @@ test("ô Thời gian: khoảng có sẵn, kỳ cụ thể có ‹ ›, chip bỏ
   await expect(chip).toContainText("Tháng này");
   await expect(chip).toContainText(/\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}/);
   await owner.shot("view-time");
-  // A specific month, one step back: the rows of this month are out.
-  await chooseOption(d.getByLabel("Khoảng thời gian"), { label: "Một kỳ cụ thể (tháng, quý, năm)" });
-  await expect(chip).toContainText(/Tháng \d+\/\d{4}/);
-  await d.getByRole("button", { name: "Kỳ trước" }).click();
+  // A range of days typed by hand, long before the rows: none match.
+  await d.getByTestId("time-mode-range").click();
+  await d.getByTestId("time-from").fill("01/01/2000");
+  await d.getByTestId("time-to").fill("02/01/2000");
+  await expect(chip).toContainText("Từ 01/01/2000 đến 02/01/2000");
   await expect(pg.getByRole("heading", { name: "Không có dòng nào khớp" })).toBeVisible();
   await pg.keyboard.press("Escape");
   await chip.getByRole("button", { name: "Bỏ lọc theo thời gian" }).click();

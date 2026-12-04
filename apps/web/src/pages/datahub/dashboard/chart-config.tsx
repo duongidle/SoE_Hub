@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createChart, dashKeys, listMetrics, listSources, saveMetric, saveSource, updateChart } from "@/lib/dashboard/api";
-import { AGG_LABELS, BUCKET_LABELS, FORMAT_LABELS, MAX_SERIES_PER_CHART, RANGES, TYPE_HINTS, TYPE_LABELS, allowsManySeries, chartReady, emptySeries, isDateCol, isGroupCol, isNumberCol, mirrorGroups, needsTwoSeries, newChart, rangeToken, retype, usesGroups, usesRawValues, usesTime } from "@/lib/dashboard/config";
+import { AGG_LABELS, BUCKET_LABELS, FORMAT_LABELS, MAX_SERIES_PER_CHART, TYPE_HINTS, TYPE_LABELS, allowsManySeries, chartReady, emptySeries, isDateCol, isGroupCol, isNumberCol, mirrorGroups, needsTwoSeries, newChart, retype, usesGroups, usesRawValues, usesTime } from "@/lib/dashboard/config";
+import { TimeRangePicker } from "@/components/ui/time-range-picker";
+import type { PickerRange } from "@/lib/datahub/time-ui";
 import { bottom, defaultSizeOf } from "@/lib/dashboard/layout";
 import { CHART_TYPES, type Agg, type Bucket, type ChartDef, type ChartRecord, type ChartType, type SavedMetric, type SavedSource, type SeriesDef } from "@/lib/dashboard/types";
 import { dhKeys, getTable } from "@/lib/datahub/api";
@@ -304,10 +306,7 @@ function SeriesEditor({ dh, chart, index, series: s, metrics, sources, onChange,
               )}
               {(saved || time.field) && (
                 <Field label="Khoảng thời gian">
-                  <Select value={rangeToken(time.range)} onChange={(e) => patchTime({ range: RANGES.find((r) => r.token === e.target.value)?.value })}>
-                    {RANGES.map((r) => <option key={r.token} value={r.token}>{r.label}</option>)}
-                    {rangeToken(time.range) === "custom" && <option value="custom">Tuỳ chỉnh (giữ nguyên)</option>}
-                  </Select>
+                  <div><TimeRangePicker value={time.range as PickerRange | undefined} onChange={(r) => patchTime({ range: r })} testid="chart-time-range" modal className="!border !border-border !bg-card" /></div>
                 </Field>
               )}
               {(saved || time.field) && chart.type !== "kpi" && (

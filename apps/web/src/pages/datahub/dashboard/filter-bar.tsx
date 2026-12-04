@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { Button, Input, Select } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
-import { RANGES, rangeToken } from "@/lib/dashboard/config";
+import { TimeRangePicker } from "@/components/ui/time-range-picker";
+import type { PickerRange } from "@/lib/datahub/time-ui";
 import { cn } from "@/lib/utils";
 import type { DashCondition, DashFilters, FilterField, PickInfo } from "@/lib/dashboard/types";
 import { TOOL_BTN, TOOL_ICON, TOOL_ON } from "../view-tools";
@@ -109,8 +110,7 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
   slot: HTMLElement | null;
 }) {
   const conds = value.conditions ?? [];
-  const setRange = (token: string) => {
-    const r = RANGES.find((x) => x.token === token)?.value;
+  const setRange = (r: PickerRange | undefined) => {
     const { range: _old, ...rest } = value;
     void _old;
     onChange(r ? { ...rest, range: r } : rest);
@@ -122,7 +122,6 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
     void _c;
     onChange(next.length ? { ...rest, conditions: next } : rest);
   };
-  const tok = rangeToken(value.range);
 
   if (!slot) return null;
   const n = conds.length + picks.length;
@@ -131,10 +130,7 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
       {rangeLocked ? (
         <span className="px-1 text-xs text-muted-foreground" data-testid="filter-range-locked">Theo kỳ chung</span>
       ) : (
-        <Select value={tok} onChange={(e) => setRange(e.target.value)} aria-label="Khoảng thời gian chung" className="w-auto min-w-0 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0" data-testid="filter-range">
-          {RANGES.map((r) => <option key={r.token} value={r.token}>{r.label}</option>)}
-          {tok === "custom" && <option value="custom">Tuỳ chỉnh (giữ nguyên)</option>}
-        </Select>
+        <TimeRangePicker value={value.range as PickerRange | undefined} onChange={setRange} label="Khoảng thời gian chung" testid="filter-range" />
       )}
       {(fields.length > 0 || n > 0) && (
         <Popover

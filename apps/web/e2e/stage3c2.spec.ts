@@ -196,9 +196,11 @@ test("bộ lọc chung: khoảng thời gian và cột; bản riêng tự lưu, 
   await expect(k2).toHaveText("2.150"); // opted out of the common filter
   await expect(pg.getByTestId("filter-chip")).toHaveText(/Loại = POD/);
   await pg.keyboard.press("Escape");
-  await chooseOption(pg.getByTestId("filter-range"), { label: "Năm nay" });
+  await pg.getByTestId("filter-range").getByRole("button", { name: /Khoảng thời gian chung/ }).click();
+  await pg.getByTestId("time-quick-this_year").click();
   await expect(k1).toHaveText(/^\d/); // the dashboard filters are applied together; the exact number depends on today's date
-  await chooseOption(pg.getByTestId("filter-range"), { label: "Mọi thời gian" });
+  await pg.getByTestId("filter-range").getByRole("button", { name: /Khoảng thời gian chung/ }).click();
+  await pg.getByTestId("time-quick-all").click();
   await expect(k1).toHaveText("1.425");
   // saved as the person's own copy: it survives a reload
   await expect.poll(async () => (await ownerApi.call<{ my_filters: unknown }>("GET", `/dashboards/${d2.id}`)).my_filters).not.toBeNull();

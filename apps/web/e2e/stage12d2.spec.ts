@@ -100,11 +100,11 @@ test("nút kỳ trên thanh công cụ: bảng nhỏ nói lọc theo cột nào,
   await expect(pg.getByTestId("period-name")).toHaveText(/^Quý [1-4]\/\d{4}$/);
   await pg.getByTestId("period-button").click();
   await expect(pg.getByTestId("period-rule-related")).toBeChecked();
-  await pg.getByTestId("period-all").click();
+  await pg.getByTestId("time-quick-all").click();
   await expect(pg.getByTestId("period-name")).toHaveText("Toàn bộ thời gian");
   await expect(pg.getByTestId("period-sub")).toContainText("Không lọc theo kỳ");
   await expect(pg.getByTestId("period-rule")).toHaveCount(0); // no period: no way to read it
-  await pg.getByTestId("period-quick-quarter").click();
+  await pg.getByTestId("time-quick-this_quarter").click();
   await expect(pg.getByTestId("period-name")).toHaveText(/^Quý [1-4]\/\d{4}$/);
   await pg.evaluate(() => localStorage.setItem("soe.deal.period", JSON.stringify({ choice: null, rule: "closed" })));
   await pg.reload();

@@ -1,13 +1,14 @@
-import { parseLocaleDate, TIME_PRESETS, TIME_PRESET_LABELS, formatNumber, type FilterNode, type TimeFilter, type TimeRange } from "@soe/shared";
+import { formatNumber, type FilterNode, type TimeFilter, type TimeRange } from "@soe/shared";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, ChevronLeft, ChevronRight, EyeOff, Filter, Group, MoreHorizontal, PaintBucket, Pin, Plus, Search, Trash2, X, ArrowUpDown, Rows3 } from "lucide-react";
+import { CalendarRange, EyeOff, Filter, Group, MoreHorizontal, PaintBucket, Pin, Plus, Search, Trash2, X, ArrowUpDown, Rows3 } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Button, Input, Select } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { dhKeys, resolveTimeRange } from "@/lib/datahub/api";
-import { currentPeriod, PERIOD_UNIT_LABELS, rangeDates, rangeName, stepPeriod } from "@/lib/datahub/time-ui";
+import { TimeRangePanel, TABLE_QUICK } from "@/components/ui/time-range-picker";
+import { rangeDates, rangeName, type PickerRange } from "@/lib/datahub/time-ui";
 import type { Column } from "@/lib/datahub/types";
 import {
   countConditions,
@@ -509,68 +510,27 @@ function dateChoices(dateCols: Column[]): { key: string; name: string }[] {
   return [...real, ...META_DATE_COLUMNS.filter((m) => !(m.key === "_created_at" && hasCreated) && !(m.key === "_updated_at" && hasModified))];
 }
 
-const PRESET_OPTIONS = TIME_PRESETS.filter((p) => p !== "last_n_days");
-
 function useRangeInfo(range: TimeRange | undefined) {
   return useQuery({ queryKey: dhKeys.timeRange(range), queryFn: () => resolveTimeRange(range!), enabled: !!range, staleTime: 60_000 });
 }
 
+/** The time filter: the shared range picker (12H-72), then which date columns it is read on. */
 function TimeButton({ columns, dateCols, config, change, meta }: { columns: Column[]; dateCols: Column[]; config: ViewConfig; change: Change; meta: ToolMeta }) {
   const tf = config.time_filter;
   const choices = dateChoices(dateCols);
   const info = useRangeInfo(tf?.range);
   const set = (next: TimeFilter | undefined) => change({ time_filter: next });
   const nameOf = (key: string) => choices.find((c) => c.key === key)?.name ?? columns.find((c) => c.key === key)?.name ?? key;
-  const kind = !tf ? "none" : tf.range.kind === "preset" ? (tf.range.preset === "last_n_days" ? "last_n_days" : tf.range.preset) : tf.range.kind;
   const defaultColumns = [dateCols[0]?.key ?? "_created_at"];
-
-  const choose = (value: string) => {
-    const cols = tf?.columns ?? defaultColumns;
-    if (value === "none") return set(undefined);
-    if (value === "period") {
-      const today = info.data;
-      return set({ columns: cols, range: today ? currentPeriod("month", today) : { kind: "period", unit: "month", year: new Date().getFullYear(), index: new Date().getMonth() + 1 } });
-    }
-    if (value === "between") return set({ columns: cols, range: { kind: "between", from: null, to: null } });
-    if (value === "last_n_days") return set({ columns: cols, range: { kind: "preset", preset: "last_n_days", n: 30 } });
-    set({ columns: cols, range: { kind: "preset", preset: value as (typeof TIME_PRESETS)[number] } });
-  };
-
-  const period = tf?.range.kind === "period" ? tf.range : null;
-  const setPeriodUnit = (unit: "month" | "quarter" | "year") => {
-    if (!tf || !info.data) return;
-    set({ ...tf, range: currentPeriod(unit, info.data) });
+  const pick = (range: PickerRange | undefined) => {
+    if (!range) return set(undefined);
+    if (range.kind === "last_n_months") return; // only metrics know it; the picker is not given it here
+    set({ ...tf, columns: tf?.columns ?? defaultColumns, range });
   };
   return (
-    <ToolPopover meta={meta} label="Lọc theo thời gian" title="Lọc theo thời gian" width="w-[28rem]" footer="Kết hợp với bộ lọc điều kiện. Tuần bắt đầu từ thứ Hai, giờ Việt Nam.">
+    <ToolPopover meta={meta} label="Lọc theo thời gian" title="Lọc theo thời gian" width="w-[38rem]" footer="Kết hợp với bộ lọc điều kiện. Tuần bắt đầu từ thứ Hai, giờ Việt Nam.">
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5">
-          <Label>Khoảng thời gian</Label>
-          <Select aria-label="Khoảng thời gian" value={kind} onChange={(e) => choose(e.target.value)}>
-            <option value="none">Không lọc theo thời gian</option>
-            {PRESET_OPTIONS.map((p) => <option key={p} value={p}>{TIME_PRESET_LABELS[p]}</option>)}
-            <option value="last_n_days">N ngày qua</option>
-            <option value="period">Một kỳ cụ thể (tháng, quý, năm)</option>
-            <option value="between">Từ ngày – đến ngày</option>
-          </Select>
-        </div>
-        {tf?.range.kind === "preset" && tf.range.preset === "last_n_days" && (
-          <label className="flex items-center gap-2">
-            <Input aria-label="Số ngày" className="!w-24" inputMode="numeric" value={tf.range.n ?? ""} onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= 3660) set({ ...tf, range: { kind: "preset", preset: "last_n_days", n } }); }} />
-            ngày gần nhất, tính cả hôm nay
-          </label>
-        )}
-        {period && tf && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select aria-label="Loại kỳ" className="!w-28" value={period.unit} onChange={(e) => setPeriodUnit(e.target.value as "month" | "quarter" | "year")}>
-              {(Object.keys(PERIOD_UNIT_LABELS) as (keyof typeof PERIOD_UNIT_LABELS)[]).map((u) => <option key={u} value={u}>{PERIOD_UNIT_LABELS[u]}</option>)}
-            </Select>
-            <Button variant="secondary" className="!px-2" aria-label="Kỳ trước" onClick={() => set({ ...tf, range: stepPeriod(period, -1) })}><ChevronLeft size={16} aria-hidden /></Button>
-            <span className="min-w-28 text-center font-medium">{rangeName(period, info.data?.fiscal_start_month)}</span>
-            <Button variant="secondary" className="!px-2" aria-label="Kỳ sau" onClick={() => set({ ...tf, range: stepPeriod(period, 1) })}><ChevronRight size={16} aria-hidden /></Button>
-          </div>
-        )}
-        {tf?.range.kind === "between" && <BetweenInputs key={tf.range.kind} tf={tf} range={tf.range} set={set} />}
+        <TimeRangePanel value={tf?.range} onChange={pick} quick={TABLE_QUICK} />
         {tf && (
           <>
             <p className="text-muted-foreground" aria-live="polite">{rangeDates(info.data) || (info.isLoading ? "…" : "")}</p>
@@ -592,35 +552,6 @@ function TimeButton({ columns, dateCols, config, change, meta }: { columns: Colu
       </div>
     </ToolPopover>
   );
-}
-
-function BetweenInputs({ tf, range, set }: { tf: TimeFilter; range: Extract<TimeRange, { kind: "between" }>; set: (next: TimeFilter) => void }) {
-  // The text the person types is kept as typed; a range is saved only once the text reads as a date (or is empty).
-  const [text, setText] = useState({ from: range.from ? isoToText(range.from) : "", to: range.to ? isoToText(range.to) : "" });
-  const change = (side: "from" | "to", value: string) => {
-    setText((t) => ({ ...t, [side]: value }));
-    const iso = value.trim() === "" ? null : parseLocaleDate(value);
-    if (value.trim() !== "" && !iso) return;
-    set({ ...tf, range: { ...range, [side]: iso } });
-  };
-  const textError = (v: string) => (v.trim() !== "" && !parseLocaleDate(v) ? "Nhập dạng dd/mm/yyyy, ví dụ 18/11/2026." : null);
-  const order = range.from && range.to && range.from > range.to ? "Ngày bắt đầu phải trước hoặc cùng ngày kết thúc." : null;
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input aria-label="Từ ngày" className="!w-36" inputMode="numeric" placeholder="Từ dd/mm/yyyy" value={text.from} onChange={(e) => change("from", e.target.value)} />
-        <span>đến</span>
-        <Input aria-label="Đến ngày" className="!w-36" inputMode="numeric" placeholder="Đến dd/mm/yyyy" value={text.to} onChange={(e) => change("to", e.target.value)} />
-      </div>
-      {[textError(text.from), textError(text.to), order].filter(Boolean).map((m) => <p key={m} role="alert" className="text-xs text-bad">{m}</p>)}
-      <p className="text-xs text-muted-foreground">Bỏ trống một đầu để không giới hạn đầu đó.</p>
-    </div>
-  );
-}
-
-function isoToText(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
 }
 
 // ------------------------------------------------------------------------------------------------ chips

@@ -3,9 +3,10 @@ import { DEAL_PERIOD_RULES, type DealPeriodRule } from "@soe/shared";
 import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
+import { TimeRangePanel } from "@/components/ui/time-range-picker";
 import { dhKeys, resolveTimeRange } from "@/lib/datahub/api";
-import { type PeriodUnit, type SharedPeriodState } from "@/lib/datahub/deal-view";
-import { currentPeriod, rangeDates, rangeName, stepPeriod } from "@/lib/datahub/time-ui";
+import { type SharedPeriodState } from "@/lib/datahub/deal-view";
+import { rangeName, stepPeriod, type PickerRange } from "@/lib/datahub/time-ui";
 import { cn } from "@/lib/utils";
 
 const RULE_LABEL: Record<DealPeriodRule, string> = {
@@ -37,32 +38,31 @@ function infoLine(scope: PeriodScope, rule: DealPeriodRule): string {
 
 /**
  * The period of Quản lý Deal as ONE button of the toolbar (design module12, 12H quyết định 1 and 10): "📅 Quý 4/2026 ▾". The panel reads from top to bottom:
- * (1) "Hiện deal trong": quick buttons Quý này / Tháng này / Năm nay / Toàn bộ, and under them the step "‹ Quý 1/2021 ›" with its days (only on a period; the unit is the quick button last chosen);
+ * (1) the shared time-range panel (12H-72: quick ranges on the left, Tháng | Quý | Năm on the right; ‹ › step the period outside the popover, beside the button);
  * (2) "Tính deal vào kỳ khi": the four ways a deal belongs to the period (Deals only; the other tables get one line saying what is cut);
  * (3) at the end, apart: the switch "Áp dụng cho cả trang Deal" (the table's own switch; off = the table keeps its own range).
  */
 export function PeriodButton({ state, scope, showRule, follow }: { state: SharedPeriodState; scope: PeriodScope; showRule: boolean; follow?: { checked: boolean; onChange: (v: boolean) => void } }) {
   const v = state.value;
   const info = useQuery({ queryKey: dhKeys.timeRange(v?.range), queryFn: () => resolveTimeRange(v!.range), enabled: !!v, staleTime: 60_000 });
-  const today = useQuery({ queryKey: dhKeys.timeRange({ kind: "preset", preset: "today" }), queryFn: () => resolveTimeRange({ kind: "preset", preset: "today" }), staleTime: 60_000 });
   if (!v) return null;
   const all = v.all;
-  const set = (unit: PeriodUnit) => { if (today.data) { const p = currentPeriod(unit, today.data); state.setChoice({ unit, year: p.year, index: p.index }); } };
   const step = (by: 1 | -1) => { const p = stepPeriod(v.range, by); state.setChoice({ unit: p.unit, year: p.year, index: p.index }); };
   const name = rangeName(v.range, info.data?.fiscal_start_month);
   const off = follow ? !follow.checked : false;
   const label = all ? "Toàn bộ thời gian" : name;
-  const quick: { id: string; text: string; unit?: PeriodUnit }[] = [
-    { id: "quarter", text: "Quý này", unit: "quarter" },
-    { id: "month", text: "Tháng này", unit: "month" },
-    { id: "year", text: "Năm nay", unit: "year" },
-    { id: "all", text: "Toàn bộ" },
-  ];
+  const pick = (r: PickerRange | undefined) => {
+    if (!r) return state.setAll(true);
+    if (r.kind === "period") state.setChoice({ unit: r.unit, year: r.year, index: r.index });
+  };
   const sectionTitle = "text-xs font-semibold text-muted-foreground";
+  const arrow = "shrink-0 !rounded-[7px] !px-0 text-muted-foreground sm:!min-h-7 sm:!min-w-6 sm:!py-0 hover:!bg-muted";
   return (
+    <div className="inline-flex shrink-0 items-center gap-0.5">
+    {!all && <Button variant="ghost" className={arrow} aria-label="Kỳ trước" data-testid="period-prev" onClick={() => step(-1)}><ChevronLeft size={14} aria-hidden /></Button>}
     <Popover
       label="Chọn kỳ"
-      width="w-[22rem]"
+      width="w-[38rem]"
       trigger={
         <Button variant="ghost" data-testid="period-button" title="Kỳ của Quản lý Deal" className={cn("shrink-0 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0", state.isDefault ? "hover:!bg-muted" : "!bg-primary-soft !text-primary")}>
           <CalendarRange size={14} aria-hidden className={state.isDefault ? "text-faint" : undefined} />
@@ -72,27 +72,7 @@ export function PeriodButton({ state, scope, showRule, follow }: { state: Shared
       }
     >
       <div className="flex flex-col gap-3" data-testid="shared-period">
-        <div className="flex flex-col gap-2">
-          <p className={sectionTitle}>Hiện deal trong</p>
-          <div className="flex flex-wrap gap-1.5">
-            {quick.map((q) => {
-              const on = q.unit ? !all && v.range.unit === q.unit : all;
-              return (
-                <Button key={q.id} variant="secondary" aria-pressed={on} data-testid={q.unit ? `period-quick-${q.id}` : "period-all"} className={cn("!px-2.5 !text-xs sm:!min-h-7", on && "!border-primary-border !bg-primary-soft !text-primary")} onClick={() => (q.unit ? set(q.unit) : state.setAll(!all))}>{q.text}</Button>
-              );
-            })}
-          </div>
-          {!all && (
-            <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" className="!px-1.5" aria-label="Kỳ trước" data-testid="period-prev" onClick={() => step(-1)}><ChevronLeft size={16} aria-hidden /></Button>
-                <span className="min-w-0 flex-1 text-center text-[13px] font-medium tabular-nums" data-testid="period-pop-name">{name}</span>
-                <Button variant="ghost" className="!px-1.5" aria-label="Kỳ sau" data-testid="period-next" onClick={() => step(1)}><ChevronRight size={16} aria-hidden /></Button>
-              </div>
-              <p className="text-center text-xs tabular-nums text-muted-foreground">{rangeDates(info.data)}</p>
-            </div>
-          )}
-        </div>
+        <TimeRangePanel value={all ? undefined : v.range} onChange={pick} concrete quick={["all", "this_month", "last_month", "this_quarter", "last_quarter", "this_year", "last_year"]} modes={["month", "quarter", "year"]} />
         {showRule && !all ? (
           <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Tính deal vào kỳ khi" data-testid="period-rule">
             <p className={sectionTitle}>Tính deal vào kỳ khi</p>
@@ -131,5 +111,7 @@ export function PeriodButton({ state, scope, showRule, follow }: { state: Shared
         )}
       </div>
     </Popover>
+    {!all && <Button variant="ghost" className={arrow} aria-label="Kỳ sau" data-testid="period-next" onClick={() => step(1)}><ChevronRight size={14} aria-hidden /></Button>}
+    </div>
   );
 }
