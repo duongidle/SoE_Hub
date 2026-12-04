@@ -11,6 +11,8 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error";
 export class ViewAutosave {
   config: ViewConfig;
   status: SaveStatus = "idle";
+  /** The state the last save left (what to show again when a change turns out to need no request). */
+  private settled: SaveStatus = "idle";
   private saved: ViewConfig;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running: Promise<void> | null = null;
@@ -50,6 +52,7 @@ export class ViewAutosave {
     for (const [k, v] of Object.entries(patch)) norm[k] = v === undefined ? null : v;
     this.config = applyPatch(this.config, norm);
     this.dirty = true;
+    this.status = "saving"; // A change that waits for its request is not saved yet: the page must not say "saved" meanwhile.
     this.emit();
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), this.opts.delay ?? 400);
@@ -73,14 +76,17 @@ export class ViewAutosave {
     while (this.dirty) {
       this.dirty = false;
       const patch = diffConfig(this.saved, this.config);
-      if (!patch) break;
+      if (!patch) {
+        this.status = this.settled;
+        break;
+      }
       this.status = "saving";
       this.emit();
       try {
         this.saved = await this.opts.save(patch);
-        this.status = "saved";
+        this.status = this.settled = "saved";
       } catch (e) {
-        this.status = "error";
+        this.status = this.settled = "error";
         this.dirty = false;
         this.config = this.saved;
         this.opts.onError(e);

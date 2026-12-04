@@ -141,6 +141,21 @@ describe("autosave", () => {
     expect(a.status).toBe("saved");
     vi.useRealTimers();
   });
+  it("is \"saving\" from the change until the server answers, so the page never says saved while a change waits", async () => {
+    vi.useFakeTimers();
+    const a = new ViewAutosave({}, { save: async (p) => applyPatch({}, p), onError: () => undefined, delay: 100 });
+    a.change({ frozen: 1 });
+    await a.flush();
+    expect(a.status).toBe("saved");
+    a.change({ row_height: "tall" });
+    expect(a.status).toBe("saving"); // waiting for the pause, nothing sent yet
+    await vi.advanceTimersByTimeAsync(150);
+    expect(a.status).toBe("saved");
+    a.change({ row_height: "tall" }); // same as the server holds: no request, the earlier state comes back
+    await a.flush();
+    expect(a.status).toBe("saved");
+    vi.useRealTimers();
+  });
   it("a change made while a save is running is sent right after it", async () => {
     let release!: () => void;
     const sent: Record<string, unknown>[] = [];
