@@ -207,7 +207,7 @@ test("trang datahub: tab bảng, URL gửi được, thêm / đổi tên / chuy�
 
   await pg.getByRole("button", { name: "Tuỳ chọn bảng Tạm 2" }).click();
   await pg.getByRole("menuitem", { name: "Chuyển sang trái" }).click();
-  await expect(pg.getByRole("tab").nth(2)).toHaveText("Tạm 2"); // the first tab is Dashboard, pinned on the left
+  await expect(pg.getByRole("tablist", { name: "Các bảng" }).getByRole("tab").nth(1)).toHaveText("Tạm 2");
 
   await pg.getByRole("button", { name: "Tuỳ chọn bảng Tạm 2" }).click();
   await pg.getByRole("menuitem", { name: "Xoá bảng" }).click();

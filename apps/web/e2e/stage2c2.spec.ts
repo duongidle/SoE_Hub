@@ -92,6 +92,14 @@ const url = () => `/datahub/${dhId}/${tableId}`;
 const lines = async (g: GridDriver) => Number(await g.root.getAttribute("data-lines"));
 const panel = (page: Page, name: string): Locator => page.getByRole("dialog", { name });
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Công cụ view" });
+/** The grip of a column in "Cột của view" moves with the keyboard: Space lifts it, an arrow moves it one place, Space drops it. */
+async function moveColumnByKey(pg: Page, panel: Locator, column: string, arrow: "ArrowUp" | "ArrowDown") {
+  await panel.getByRole("button", { name: `Kéo cột ${column} để đổi chỗ` }).focus();
+  await pg.keyboard.press("Space");
+  await pg.keyboard.press(arrow);
+  await pg.keyboard.press("Space");
+}
+
 async function open(s: Session): Promise<GridDriver> {
   await s.page.goto(url());
   await expect(s.page.getByRole("heading", { level: 1, name: `Deal view ${p}` })).toBeVisible();
@@ -282,7 +290,7 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   const c = await openTool(pg, "Ẩn cột", "Cột của view");
   await c.getByLabel("Hiện cột Ngày nhận").uncheck();
   await expect.poll(widths).toBe(5);
-  await c.getByRole("button", { name: "Đưa cột Doanh thu lên" }).click();
+  await moveColumnByKey(pg, c, "Doanh thu", "ArrowUp");
   await c.getByRole("button", { name: "Cố định đến cột Tên" }).click();
   await pg.keyboard.press("Escape");
   // Row height and a colour rule: stage "Chốt" in green.
@@ -311,7 +319,7 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   // Undo all of it through the same toolbar.
   const c2 = await openTool(pg, "Ẩn cột", "Cột của view");
   await c2.getByRole("button", { name: "Hiện tất cả" }).click();
-  await c2.getByRole("button", { name: "Đưa cột Doanh thu xuống" }).click();
+  await moveColumnByKey(pg, c2, "Doanh thu", "ArrowDown");
   await c2.getByRole("button", { name: "Bỏ cố định đến cột Tên" }).click();
   await pg.keyboard.press("Escape");
   const rh2 = await openTool(pg, "Dòng", "Chiều cao dòng");

@@ -6,6 +6,7 @@ Cập nhật: 04/12/2026
 
 - **Thiết kế:** Module 0–9, 11, 12 đã chốt. Module 10 (Workspace) là đề xuất của Khuê, chờ Dương duyệt; menu "Workhub" là trang "đang phát triển". Automation hoãn.
 - **Code:** Stage 0–9, 11, 12 xong (Stage 5–7 bản rút gọn; Stage 8–9 test tối giản). 12H (sửa giao diện sau dùng thử, 12H-1…12H-64, 28/11–04/12) xong và Opus đã rà; chi tiết từng mục: `design/module12-quyet-dinh-khi-code.md`, thiết kế: `design/module12-giao-dien.md` mục "Sửa sau dùng thử".
+- **12H-65 (04/12):** tiêu đề lưới đậm/rõ hơn và nền theo màu nhấn, bỏ đường kẻ dưới tab bảng, kéo thả thứ tự cột (popover) và bảng (dải tab, dropdown); chi tiết trong file quyết định.
 - **Quyết định 04/12 (Dương):** `replaces` của skill chỉ trỏ skill của chính tác giả (server chặn cả lúc check và lúc xuất bản); chuyển giao Module 1 không chuyển skill/bài Knowledge (`module8-knowledge-aihub.md`).
 - **Mốc test cả bộ gần nhất:** vitest `pnpm exec vitest run apps packages` 1414 pass / 0 fail / 10 skip (mã 8afbe0d, 29/11); e2e desktop cả bộ 179 pass / 1 fail đã sửa (12G, 28/11). Từ đó tới nay (12H-35…64) chỉ chạy typecheck, lint, vitest và e2e của phần bị chạm; ghi ở từng mục 12H trong file quyết định. Không chạy hai lệnh vitest song song (chung DB); không chạy hai lượt e2e chồng nhau (chung cổng 5273/3100 và DB `soe_hub_e2e`).
 - **Git:** `main` và `dev` push 04/12 (sau 12H-64).

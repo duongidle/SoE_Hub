@@ -790,3 +790,14 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 ## 12H-64 Ô tìm và lọc trạng thái lên hàng Segmented trang Org chart (04/12)
 
 - `org.tsx`: một hàng với Segmented bên trái; ô tìm (kính lúp, 300px) và dropdown trạng thái (180px, cao 38px bằng Segmented) bên phải, chỉ ở tab Bảng; dưới `sm` xuống dòng. Giữ aria-label, state `search`/`status`, query `?q=`. Dùng lại mẫu ô tìm kính lúp của trang Thông báo (inline, không có thành phần chung).
+
+## 12H-65 Tiêu đề lưới, kéo thả cột và bảng (04/12)
+
+- Tiêu đề lưới (`grid.tsx` `gridTheme`): `textHeader` = `--foreground` (trước là muted), `bgIconHeader` = `--faint`; font vẫn "500 12px", cùng độ đậm và cỡ với tên tool (`ToolButton` `!text-xs` font-medium). `--grid-head` (`index.css`) = `color-mix(in srgb, var(--primary) 12%, var(--card))` ở sáng, 13% ở tối: một sắc nhạt theo màu nhấn cá nhân, tách khỏi nền trang xám và hoà với thẻ bảng; `token()` giải được color-mix (đã xem ảnh Classic, Xanh ngọc, Cam tối). Bảng nhỏ ở `form.tsx` và dashboard data-views dùng cùng token nên theo luôn.
+- Bỏ đường kẻ dưới dải tab bảng: `TableTabs` dùng `border-b-0`; `STRIP_CLS` chung (Deal, dashboard) giữ nguyên.
+- `pages/datahub/sortable.tsx` mới: `SortableRoot` (dnd-kit; chuột kéo sau 5px, chạm giữ 220ms, bàn phím Space + mũi tên), `SortableItem`, `Grip`. Dùng `CSS.Translate` (không scale, nên tên không co khi hai mục khác rộng). Sau khi thả, một click chặn một lần để kéo xong không mở bảng.
+- Popover "Cột của view": tay nắm kéo thay hai nút mũi tên; bỏ footer và dòng "Hiện, ẩn, đổi thứ tự và cố định cột"; "Hiện tất cả" canh phải khi có cột ẩn. Ghi vẫn qua `change({order})`. Spec `stage2c2` đổi sang bàn phím (`moveColumnByKey`).
+- Thứ tự bảng (chỉ chủ datahub): kéo tab trên dải và kéo trong dropdown "Danh sách bảng" (`StripList` prop `onReorder`, tắt khi ô tìm có chữ). Một mutation `reorder(ids)` viết lại position 0..n-1 (server không đổi), cập nhật lạc quan cache `dhKeys.datahub`, lỗi thì hoàn lại + toast. Menu "Chuyển sang trái/phải" giữ, dùng cùng mutation.
+- Dải tab hết giật: nút "•••" nay tuyệt đối trong tab, mọi tab của chủ có `pr-7` cố định (trước chỉ tab mở có nút và `pr-1` nên bề rộng đổi khi chọn). Đo toạ độ chữ ba tab trước/sau khi bấm: không đổi.
+- Spec `stage2c1` "trang datahub: tab bảng": chọn tab trong `tablist "Các bảng"` thay cho `getByRole("tab").nth(2)` (phụ thuộc thứ tự DOM, chập chờn khi chạy lại bản cũ).
+- Lệnh: `pnpm typecheck` sạch; `pnpm lint` chỉ còn 4 lỗi cũ ở `scripts/gen-theme-images.mjs` (không phải của 12H-65); e2e desktop `stage2c2` "cột của view" và `stage2c1` "trang datahub: tab bảng" 2 pass. Ảnh: scratchpad `12h65/`.

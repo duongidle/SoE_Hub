@@ -185,8 +185,8 @@
   --ring: #4f46e5;
   /* Selected cell / row in a data grid, and the "calculating" mark. */
   --selected: #e4e7ff;
-  /* Data grid (mockup): header fill and the thin lines. */
-  --grid-head: #f8f9fb;
+  /* Data grid: the header fill is the accent thinned into the card (12H-65), so it follows the personal accent and stands off the page tone; and the thin lines. */
+  --grid-head: color-mix(in srgb, var(--primary) 12%, var(--card));
   --grid-line: #eef0f6;
   --calc: #6366f1;
   /* Two soft glows behind the frame. */
@@ -266,7 +266,7 @@
   --gray-bg: #232636;
   --gray-border: #343850;
   --gray-dot: #7c819a;
-  --grid-head: #1f2335;
+  --grid-head: color-mix(in srgb, var(--primary) 13%, var(--card));
   --grid-line: #272c40;
   --overlay: rgba(2, 4, 12, 0.6);
   --axis-text: #8a91aa;

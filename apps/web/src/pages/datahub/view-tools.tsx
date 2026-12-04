@@ -1,6 +1,6 @@
 import { parseLocaleDate, TIME_PRESETS, TIME_PRESET_LABELS, formatNumber, type FilterNode, type TimeFilter, type TimeRange } from "@soe/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CalendarRange, ChevronLeft, ChevronRight, EyeOff, Filter, Group, MoreHorizontal, PaintBucket, Pin, Plus, Search, Trash2, X, ArrowUpDown, Rows3 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, EyeOff, Filter, Group, MoreHorizontal, PaintBucket, Pin, Plus, Search, Trash2, X, ArrowUpDown, Rows3 } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -19,7 +19,6 @@ import {
   MAX_COLORS,
   MAX_GROUP,
   MAX_SORT,
-  moveColumn,
   ROW_HEIGHT_LABELS,
   type ColorRule,
   type DeadRefs,
@@ -34,6 +33,7 @@ import { OPTION_COLORS, optionVar } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { searchHotkeyProps } from "@/lib/search-hotkey";
 import { FilterEditor } from "./filter-editor";
+import { Grip, SortableItem, SortableRoot } from "./sortable";
 
 export type Change = (patch: Partial<Record<keyof ViewConfig, unknown>>) => void;
 
@@ -387,43 +387,40 @@ function ColumnsButton({ columns, config, change, meta }: { columns: Column[]; c
     else if (visible.length > 1) next.add(key);
     change({ hidden: next.size ? [...next] : undefined });
   };
-  const move = (key: string, by: -1 | 1) => {
-    const at = order.indexOf(key);
-    change({ order: moveColumn(order, key, at + by) });
-  };
+  const reorder = (next: string[]) => change({ order: next });
   return (
-    <ToolPopover meta={meta} label="Cột của view" title="Cột của view" width="w-[26rem]" footer="Kéo mép tiêu đề để đổi độ rộng, kéo tiêu đề để đổi chỗ. Cột có ghim được cố định bên trái khi cuộn ngang.">
+    <ToolPopover meta={meta} label="Cột của view" title="Cột của view" width="w-[26rem]">
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label>Hiện, ẩn, đổi thứ tự và cố định cột</Label>
-          {hidden.size > 0 && <Button variant="ghost" onClick={() => change({ hidden: undefined })}>Hiện tất cả</Button>}
-        </div>
-        <ul className="contain-scroll-y flex max-h-72 flex-col overflow-y-auto">
-          {order.map((k, i) => {
-            const c = byKey.get(k)!;
-            const on = !hidden.has(k);
-            const vi = visible.findIndex((v) => v.key === k);
-            return (
-              <li key={k} className="flex items-center gap-1">
-                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 sm:min-h-8">
-                  <input type="checkbox" className="h-5 w-5 shrink-0" checked={on} onChange={() => toggle(k)} aria-label={`Hiện cột ${c.name}`} />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
-                </label>
-                {on && (
-                  <Button variant="ghost" className="!px-2" aria-label={vi + 1 === frozen ? `Bỏ cố định đến cột ${c.name}` : `Cố định đến cột ${c.name}`} title={vi + 1 === frozen ? "Bỏ cố định" : "Cố định đến cột này"} onClick={() => change({ frozen: vi + 1 === frozen ? undefined : vi + 1 })}>
-                    <Pin size={16} aria-hidden className={vi < frozen ? "fill-primary text-primary" : "text-muted-foreground"} />
-                  </Button>
-                )}
-                <Button variant="ghost" className="!px-2" aria-label={`Đưa cột ${c.name} lên`} disabled={i === 0} onClick={() => move(k, -1)}>
-                  <ArrowUp size={16} aria-hidden />
-                </Button>
-                <Button variant="ghost" className="!px-2" aria-label={`Đưa cột ${c.name} xuống`} disabled={i === order.length - 1} onClick={() => move(k, 1)}>
-                  <ArrowDown size={16} aria-hidden />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+        {hidden.size > 0 && (
+          <div className="flex justify-end">
+            <Button variant="ghost" onClick={() => change({ hidden: undefined })}>Hiện tất cả</Button>
+          </div>
+        )}
+        <SortableRoot ids={order} axis="y" onReorder={reorder}>
+          <ul className="contain-scroll-y flex max-h-72 flex-col overflow-y-auto">
+            {order.map((k) => {
+              const c = byKey.get(k)!;
+              const on = !hidden.has(k);
+              const vi = visible.findIndex((v) => v.key === k);
+              return (
+                <SortableItem key={k} id={k} axis="y" render={(box, grip) => (
+                  <li {...box} className={cn("flex items-center gap-1 rounded-md bg-card", box.className)}>
+                    <Grip label={`Kéo cột ${c.name} để đổi chỗ`} props={grip} />
+                    <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 sm:min-h-8">
+                      <input type="checkbox" className="h-5 w-5 shrink-0" checked={on} onChange={() => toggle(k)} aria-label={`Hiện cột ${c.name}`} />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
+                    </label>
+                    {on && (
+                      <Button variant="ghost" className="!px-2" aria-label={vi + 1 === frozen ? `Bỏ cố định đến cột ${c.name}` : `Cố định đến cột ${c.name}`} title={vi + 1 === frozen ? "Bỏ cố định" : "Cố định đến cột này"} onClick={() => change({ frozen: vi + 1 === frozen ? undefined : vi + 1 })}>
+                        <Pin size={16} aria-hidden className={vi < frozen ? "fill-primary text-primary" : "text-muted-foreground"} />
+                      </Button>
+                    )}
+                  </li>
+                )} />
+              );
+            })}
+          </ul>
+        </SortableRoot>
       </div>
     </ToolPopover>
   );

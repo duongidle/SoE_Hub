@@ -23,6 +23,7 @@ import { DashboardArea } from "./dashboard/dashboard-area";
 import { ImportDialog } from "./import-dialog";
 import { MergeDialog } from "./merge-dialog";
 import { ShareDialog } from "./share-dialog";
+import { Grip, SortableItem, SortableRoot } from "./sortable";
 import { TableView } from "./table-view";
 
 /** `/datahub/:datahubId/:tableId` — the tabs of the tables of one datahub, and the open table below them. */
@@ -113,26 +114,32 @@ export interface StripItem {
 }
 
 /** "Bảng ▾ (n)" / "Dashboard ▾ (n)": every item of the strip in one searchable list, for when the strip cannot show them all. */
-export function StripList({ items, currentId, label, count, searchLabel }: { items: StripItem[]; currentId?: string; label: string; count: number; searchLabel: string }) {
+export function StripList({ items, currentId, label, count, searchLabel, onReorder }: { items: StripItem[]; currentId?: string; label: string; count: number; searchLabel: string; /** Given: each row gets a grip and the list reorders by drag (off while the search holds text). */ onReorder?: (ids: string[]) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const list = items.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
   const L = Link as unknown as React.ComponentType<Record<string, unknown>>;
+  const drag = !!onReorder && q.trim() === "";
+  const row = (t: StripItem, box?: Record<string, unknown>, grip?: Record<string, unknown>) => (
+    <li key={t.id} {...box} className={cn(drag && "flex items-center rounded-md bg-card", box?.className as string | undefined)}>
+      {drag && grip && <Grip label={`Kéo bảng ${t.name} để đổi chỗ`} props={grip} className="-mr-1" />}
+      <L to={t.to} params={t.params} onClick={() => setOpen(false)} title={t.name} aria-current={t.id === currentId ? "page" : undefined} draggable={false} className={cn("flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-primary-soft sm:min-h-9", drag && "min-w-0 flex-1", t.id === currentId && "bg-primary-soft font-medium")}>
+        {t.icon}
+        <span className="min-w-0 flex-1 truncate">{t.name}</span>
+        {t.extra}
+        {t.id === currentId && <Check size={14} aria-hidden className="shrink-0 text-primary" />}
+      </L>
+    </li>
+  );
+  const rows = drag
+    ? <SortableRoot ids={list.map((t) => t.id)} axis="y" onReorder={onReorder}>{list.map((t) => <SortableItem key={t.id} id={t.id} axis="y" render={(box, grip) => row(t, box, grip)} />)}</SortableRoot>
+    : list.map((t) => row(t));
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }} label={label} width="w-80" className="p-2"
       trigger={<Button variant="ghost" aria-label={`${label}, ${count}`} title={label} className="shrink-0 !gap-1 !px-2"><Rows3 size={16} aria-hidden /><span className="text-xs tabular-nums text-muted-foreground">{count}</span></Button>}>
       {items.length > 6 && <Input aria-label={searchLabel} placeholder={searchLabel} value={q} onChange={(ev) => setQ(ev.target.value)} className="mb-2" autoComplete="off" />}
       <ul className="flex flex-col gap-0.5">
-        {list.map((t) => (
-          <li key={t.id}>
-            <L to={t.to} params={t.params} onClick={() => setOpen(false)} title={t.name} aria-current={t.id === currentId ? "page" : undefined} className={cn("flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-primary-soft sm:min-h-9", t.id === currentId && "bg-primary-soft font-medium")}>
-              {t.icon}
-              <span className="min-w-0 flex-1 truncate">{t.name}</span>
-              {t.extra}
-              {t.id === currentId && <Check size={14} aria-hidden className="shrink-0 text-primary" />}
-            </L>
-          </li>
-        ))}
+        {rows}
         {list.length === 0 && <li className="px-2 py-3 text-muted-foreground">Không có mục nào khớp.</li>}
       </ul>
     </Popover>
@@ -140,7 +147,7 @@ export function StripList({ items, currentId, label, count, searchLabel }: { ite
 }
 
 /** The table list of a datahub. */
-function TableList({ dh, currentId }: { dh: DatahubBrief; currentId?: string }) {
+function TableList({ dh, currentId, onReorder }: { dh: DatahubBrief; currentId?: string; onReorder?: (ids: string[]) => void }) {
   const items: StripItem[] = dh.tables.map((t) => ({
     id: t.id,
     name: t.name,
@@ -155,7 +162,7 @@ function TableList({ dh, currentId }: { dh: DatahubBrief; currentId?: string }) 
       </>
     ),
   }));
-  return <StripList items={items} currentId={currentId} label="Danh sách bảng" count={dh.tables.length} searchLabel="Tìm bảng" />;
+  return <StripList items={items} currentId={currentId} label="Danh sách bảng" count={dh.tables.length} searchLabel="Tìm bảng" onReorder={onReorder} />;
 }
 
 /** The scrolling part of the strip: the open tab scrolls into view, a fade and an arrow on an edge show that tabs are hidden there. */
@@ -208,44 +215,66 @@ function TableTabs({ dh, currentId, dashboardOn }: { dh: DatahubBrief; currentId
   const [dialog, setDialog] = useState<{ kind: "add" } | { kind: "merge" } | { kind: "rename"; t: TableBrief } | { kind: "delete"; t: TableBrief } | null>(null);
   const qc = useQueryClient();
   const nav = useNavigate();
-  // Positions are plain numbers (not renumbered by the server): rewrite them as 0..n-1 in the new order.
-  const move = useMutation({
-    mutationFn: async ({ t, to }: { t: TableBrief; to: number }) => {
-      const order = dh.tables.filter((x) => x.id !== t.id);
-      order.splice(to, 0, t);
-      await Promise.all(order.map((x, i) => (x.position === i ? null : updateTable(x.id, { position: i }))));
+  // Positions are plain numbers (not renumbered by the server): rewrite them as 0..n-1 in the new order. The cache moves first, so nothing jumps back.
+  const reorder = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const at = new Map(dh.tables.map((x) => [x.id, x]));
+      await Promise.all(ids.map((id, i) => (at.get(id)?.position === i ? null : updateTable(id, { position: i }))));
+    },
+    onMutate: async (ids: string[]) => {
+      await qc.cancelQueries({ queryKey: dhKeys.datahub(dh.id) });
+      const prev = qc.getQueryData<DatahubBrief>(dhKeys.datahub(dh.id));
+      if (prev) {
+        const at = new Map(prev.tables.map((x) => [x.id, x]));
+        qc.setQueryData<DatahubBrief>(dhKeys.datahub(dh.id), { ...prev, tables: ids.flatMap((id, i) => (at.has(id) ? [{ ...at.get(id)!, position: i }] : [])) });
+      }
+      return { prev };
+    },
+    onError: (_e, _ids, ctx) => {
+      if (ctx?.prev) qc.setQueryData(dhKeys.datahub(dh.id), ctx.prev);
+      notify.error("Không đổi được thứ tự bảng. Thử lại.");
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: dhKeys.datahub(dh.id) }),
-    onError: () => notify.error("Không đổi được thứ tự bảng. Thử lại."),
   });
+  const ids = dh.tables.map((t) => t.id);
+  const move = (t: TableBrief, to: number) => {
+    const next = ids.filter((x) => x !== t.id);
+    next.splice(to, 0, t.id);
+    reorder.mutate(next);
+  };
+  const onReorder = owner ? (next: string[]) => reorder.mutate(next) : undefined;
 
   return (
     <>
-      <div className={cn(STRIP_CLS, dashboardOn && "border-b-0")}>
+      <div className={cn(STRIP_CLS, "border-b-0")}>
         {!dashboardOn && (
         <div role="tablist" aria-label="Các bảng" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
-          <TableList dh={dh} currentId={currentId} />
+          <TableList dh={dh} currentId={currentId} onReorder={onReorder} />
           <ScrollStrip activeKey={currentId}>
+            <SortableRoot ids={ids} axis="x" keyboard={false} onReorder={(next) => reorder.mutate(next)}>
             {dh.tables.map((t, i) => {
               const on = t.id === currentId;
               return (
-                <div key={t.id} className="flex shrink-0 items-center">
-                  <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: dh.id, tableId: t.id }} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", on && owner && "pr-1")} title={t.name}>
+                <SortableItem key={t.id} id={t.id} axis="x" whole disabled={!owner} render={(box) => (
+                <div {...box} className={cn("relative flex shrink-0 items-center", box.className as string | undefined)}>
+                  <Link to="/datahub/$datahubId/$tableId" params={{ datahubId: dh.id, tableId: t.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", owner && "!pr-7")} title={t.name}>
                     {t.kind === "merged" && <Layers size={14} aria-label="Bảng gộp" className="shrink-0" />}
                     <span className="truncate">{t.name}</span>
                   </Link>
                   {owner && on && (
-                    <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className="!min-h-8 !px-1.5"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+                    <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className="!absolute right-1 top-1/2 !min-h-6 !w-6 -translate-y-1/2 !px-0 sm:!min-h-6 sm:!min-w-6"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
                       <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>
-                      <MenuItem disabled={i === 0} onSelect={() => move.mutate({ t, to: i - 1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
-                      <MenuItem disabled={i === dh.tables.length - 1} onSelect={() => move.mutate({ t, to: i + 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
+                      <MenuItem disabled={i === 0} onSelect={() => move(t, i - 1)}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
+                      <MenuItem disabled={i === dh.tables.length - 1} onSelect={() => move(t, i + 1)}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
                       <MenuSeparator />
                       <MenuItem danger onSelect={() => setDialog({ kind: "delete", t })}><Trash2 size={16} aria-hidden /> Xoá bảng</MenuItem>
                     </Menu>
                   )}
                 </div>
+                )} />
               );
             })}
+            </SortableRoot>
             {owner && (
               <Menu trigger={<Button variant="ghost" aria-label="Thêm bảng" title="Thêm bảng" className="shrink-0 !px-2"><Plus size={16} aria-hidden /></Button>} align="start">
                 <MenuItem onSelect={() => setDialog({ kind: "add" })}><Plus size={16} aria-hidden /> Thêm bảng</MenuItem>
