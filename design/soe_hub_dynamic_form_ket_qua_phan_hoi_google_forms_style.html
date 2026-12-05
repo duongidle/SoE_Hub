@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoE HUB — Dynamic Form · Kết quả phản hồi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F4F5FA;
+      --bg-workspace: #F4F6FA;
+      --bg-sidebar: #FAF9FE;
+      --border-subtle: #ECEEF5;
+      --border-hairline: #E2E8F0;
+      --text-primary: #1E1B3A;
+      --text-secondary: #646A82;
+      --accent-primary: #5B50EC;
+      --font-text: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: var(--font-text);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(165, 180, 252, 0.24), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(167, 243, 208, 0.18), transparent 38%),
+        var(--bg-canvas);
+      margin: 0;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      box-shadow:
+        0 20px 50px -12px rgba(30, 27, 58, 0.08),
+        0 0 0 1px rgba(226, 232, 240, 0.9);
+    }
+
+    .bento-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .dropdown-menu {
+      transform-origin: top right;
+      animation: menuPop 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow:
+        0 12px 32px -6px rgba(15, 23, 42, 0.12),
+        0 0 0 1px rgba(226, 232, 240, 0.95);
+    }
+
+    @keyframes menuPop {
+      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="min-h-screen p-2 sm:p-3 flex flex-col">
+
+  <!-- FLOATING APP SHELL -->
+  <div class="app-shell flex-1 bg-white rounded-[20px] flex overflow-hidden min-w-0 min-h-[calc(100vh-24px)]">
+
+    <!-- 1. COMPACT FLAT SIDEBAR (68px) -->
+    <aside class="w-[68px] bg-[#FAF9FE] border-r border-[#ECEEF5] flex flex-col justify-between items-center py-3.5 shrink-0">
+      <div class="flex flex-col items-center gap-2 w-full px-2">
+        <div class="w-9 h-9 rounded-[11px] bg-[#5B50EC] text-white font-bold text-[12px] flex items-center justify-center shadow-xs mb-2">
+          SH
+        </div>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Tổng quan</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Datahub</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Quản lý Deal</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Workhub</span>
+        </a>
+
+        <!-- Active Module: Dynamic Form -->
+        <a href="#" class="w-full py-1.5 rounded-[10px] bg-[#EEF0FF] text-[#5B50EC] flex flex-col items-center gap-1 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span class="text-[10px] font-semibold leading-tight text-center">Dynamic Form</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Onboarding</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">Knowledge</span>
+        </a>
+
+        <a href="#" class="w-full py-1.5 rounded-[10px] flex flex-col items-center gap-1 text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+          <span class="text-[10px] font-medium leading-tight text-center">AI Hub</span>
+        </a>
+      </div>
+
+      <div class="flex flex-col items-center gap-2 w-full px-2 pt-3 border-t border-[#ECEEF5]">
+        <button title="Cài đặt" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-[#EEF0FF]/70 hover:text-[#5B50EC] flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button title="Đăng xuất" class="w-9 h-9 rounded-[10px] text-[#646A82] hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. MAIN WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F4F6FA] overflow-hidden">
+
+      <!-- TOP BAR (48px, aligned px-6) -->
+      <header class="h-[48px] bg-white border-b border-[#ECEEF5] px-6 flex items-center justify-between shrink-0 gap-3">
+        <!-- Left: Breadcrumb -->
+        <div class="flex items-center gap-2 text-[13.5px] min-w-0">
+          <button onclick="showToast('Quay lại danh sách Dynamic Form')" title="Quay lại" class="w-7 h-7 rounded-[8px] text-[#646A82] hover:bg-slate-100 hover:text-[#1E1B3A] flex items-center justify-center transition-colors shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span class="text-[#646A82] font-medium hidden sm:inline">Dynamic Form</span>
+          <span class="text-[#CBD5E1] hidden sm:inline">›</span>
+          <span class="text-[#646A82] font-medium hidden md:inline">Phản hồi Work+ Advanced</span>
+          <span class="text-[#CBD5E1] hidden md:inline">›</span>
+          <span class="font-semibold text-[#1E1B3A] truncate">Kết quả phản hồi</span>
+        </div>
+
+        <!-- Right: Export Excel + Help + Bell + User KV Khuê Võ -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onclick="exportExcel()"
+            class="h-8 px-3 rounded-[9px] bg-white hover:bg-emerald-50/70 border border-[#E2E8F0] hover:border-emerald-300 text-[12px] font-semibold text-[#1E1B3A] hover:text-emerald-700 inline-flex items-center gap-1.5 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Xuất Excel</span>
+          </button>
+
+          <div class="h-4 w-[1px] bg-[#ECEEF5] hidden sm:block"></div>
+
+          <button class="w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 hidden sm:flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+
+          <div class="relative w-8 h-8 rounded-[9px] text-[#646A82] hover:bg-slate-100 flex items-center justify-center cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="num absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">6</span>
+          </div>
+
+          <div class="flex items-center gap-2 pl-0.5">
+            <div class="w-7 h-7 rounded-full bg-[#EEF0FF] border border-[#C7D2FE] text-[#5B50EC] font-bold text-[11px] flex items-center justify-center">KV</div>
+            <span class="text-[12.5px] font-semibold text-[#1E1B3A] hidden sm:inline">Khuê Võ</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- SCROLLABLE GOOGLE FORMS STYLE WORKSPACE -->
+      <main class="flex-1 overflow-y-auto px-6 py-6">
+        <div class="max-w-[860px] mx-auto space-y-4 pb-10">
+
+          <!-- 1. GOOGLE FORMS HEADER CARD (4px Indigo Top Accent + 3 KPIs + Toggle + 3 Tabs) -->
+          <section class="bento-card overflow-hidden">
+            <!-- 4px Indigo Top Accent Bar -->
+            <div class="h-1 bg-[#5B50EC] w-full"></div>
+
+            <div class="px-6 pt-5 pb-0">
+              <!-- Title + Accepting Responses Switch -->
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-[6px] bg-[#EEF0FF] text-[#5B50EC] text-[11px] font-semibold">
+                      Khảo sát & Đánh giá năng lực
+                    </span>
+                    <span class="text-[12px] text-[#646A82]">Cập nhật lần cuối: <span class="num">04/12/2026 15:02</span></span>
+                  </div>
+                  <h1 class="text-[19px] sm:text-[21px] font-bold text-[#1E1B3A] mt-1.5 tracking-tight">
+                    Phản hồi Work+ Advanced (Wework & Service)
+                  </h1>
+                </div>
+
+                <!-- Accepting Responses Toggle -->
+                <div class="flex items-center gap-2.5 self-start sm:self-center shrink-0 bg-[#FAF9FE] border border-[#ECEEF5] px-3 py-1.5 rounded-[10px]">
+                  <span id="acceptingLabel" class="text-[12px] font-semibold text-[#1E1B3A]">Chấp nhận phản hồi</span>
+                  <button
+                    type="button"
+                    id="acceptingToggleBtn"
+                    onclick="toggleAcceptingResponses()"
+                    aria-pressed="true"
+                    class="w-9 h-5 rounded-full bg-[#5B50EC] p-0.5 transition-colors flex items-center justify-end cursor-pointer"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-white shadow-2xs"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3 Compact Summary Metrics Row -->
+              <div class="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-[#F1F3F9]">
+                <div class="px-3.5 py-2.5 rounded-[10px] bg-[#FAF9FE] border border-[#ECEEF5]">
+                  <p class="text-[11.5px] font-medium text-[#646A82]">Số lượt nộp</p>
+                  <p class="num text-[18px] font-bold text-[#1E1B3A] mt-0.5">2 phản hồi</p>
+                </div>
+                <div class="px-3.5 py-2.5 rounded-[10px] bg-[#FAF9FE] border border-[#ECEEF5]">
+                  <p class="text-[11.5px] font-medium text-[#646A82]">Quy mô biểu mẫu</p>
+                  <p class="num text-[18px] font-bold text-[#1E1B3A] mt-0.5">120 câu hỏi</p>
+                </div>
+                <div class="px-3.5 py-2.5 rounded-[10px] bg-[#FAF9FE] border border-[#ECEEF5]">
+                  <p class="text-[11.5px] font-medium text-[#646A82]">Điểm trung bình</p>
+                  <p class="num text-[18px] font-bold text-[#5B50EC] mt-0.5">89.2<span class="text-[13px] font-semibold text-[#646A82]">/100</span></p>
+                </div>
+              </div>
+
+              <!-- 3 Google Forms Style Tabs: Bản tóm tắt | Câu hỏi | Cá nhân -->
+              <nav aria-label="Chế độ xem kết quả phản hồi" class="grid grid-cols-3 mt-4 border-t border-[#ECEEF5] -mx-6 px-6">
+                <button
+                  type="button"
+                  id="gfTabSummary"
+                  onclick="switchGfTab('summary')"
+                  class="py-3 text-[13.5px] font-semibold text-[#5B50EC] border-b-[2.5px] border-[#5B50EC] text-center transition-colors cursor-pointer"
+                >
+                  Bản tóm tắt
+                </button>
+                <button
+                  type="button"
+                  id="gfTabQuestion"
+                  onclick="switchGfTab('question')"
+                  class="py-3 text-[13.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] border-b-[2.5px] border-transparent text-center transition-colors cursor-pointer"
+                >
+                  Câu hỏi
+                </button>
+                <button
+                  type="button"
+                  id="gfTabIndividual"
+                  onclick="switchGfTab('individual')"
+                  class="py-3 text-[13.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] border-b-[2.5px] border-transparent text-center transition-colors cursor-pointer"
+                >
+                  Cá nhân
+                </button>
+              </nav>
+            </div>
+          </section>
+
+          <!-- 2. DYNAMIC TAB CONTENT CONTAINER -->
+          <div id="gfContentArea" class="space-y-3">
+            <!-- Rendered by JS -->
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B3A] text-white px-4 py-2 rounded-[10px] shadow-lg text-[12.5px] font-medium"></div>
+
+  <script>
+    // 6 Sections covering Q01 to Q120
+    const SECTIONS = [
+      { key: 'all', label: 'Tất cả phần (120)', range: [1, 120] },
+      { key: 's1', label: 'Phần 1: Wework (Q01–Q25)', range: [1, 25] },
+      { key: 's2', label: 'Phần 2: Service (Q26–Q50)', range: [26, 50] },
+      { key: 's3', label: 'Phần 3: Request & Workflow (Q51–Q75)', range: [51, 75] },
+      { key: 's4', label: 'Phần 4: Tích hợp API (Q76–Q95)', range: [76, 95] },
+      { key: 's5', label: 'Phần 5: Báo cáo KPI (Q96–Q110)', range: [96, 110] },
+      { key: 's6', label: 'Phần 6: Tình huống thực tế (Q111–Q120)', range: [111, 120] }
+    ];
+
+    const seedTemplates = [
+      {
+        title: 'Cấu trúc phân tầng dự án triển khai chuẩn cho khách hàng Enterprise trên Wework giúp kiểm soát trách nhiệm rõ nhất là gì?',
+        options: [
+          { label: 'Chia giai đoạn theo Milestone hợp đồng + gắn 1 Assignee chịu trách nhiệm chính mỗi việc', shortChip: 'Milestone + 1 Assignee', isCorrect: true },
+          { label: 'Gộp toàn bộ đầu việc vào 1 danh sách chung và gắn nhiều người làm song song', shortChip: '1 danh sách chung' },
+          { label: 'Tạo nhiều dự án rời rạc cho từng thành viên tự quản lý cá nhân', shortChip: 'Dự án rời rạc' },
+          { label: 'Chỉ dùng thẻ Tag phân loại mà không cần chia giai đoạn', shortChip: 'Chỉ dùng Tag' }
+        ]
+      },
+      {
+        title: 'Chế độ xem nào trên Wework phát hiện nhanh nhất nút thắt cổ chai về nguồn lực nhân sự trong tuần?',
+        options: [
+          { label: 'Biểu đồ Gantt / Timeline kết hợp bộ lọc theo người thực hiện', shortChip: 'Gantt / Timeline', isCorrect: true },
+          { label: 'Danh sách mặc định (List View) không áp dụng bộ lọc', shortChip: 'List View mặc định' },
+          { label: 'Bảng Kanban chỉ nhóm theo trạng thái Hoàn thành', shortChip: 'Kanban hoàn thành' },
+          { label: 'Trang tổng quan thông báo cá nhân', shortChip: 'Thông báo cá nhân' }
+        ]
+      },
+      {
+        title: 'Khi một đầu việc phụ thuộc (Dependency) bị dời hạn trên Wework, cơ chế tự động cập nhật xử lý ra sao?',
+        options: [
+          { label: 'Tự động dịch chuyển ngày bắt đầu/kết thúc của các việc kế tiếp tương ứng', shortChip: 'Tự dịch lịch kế tiếp', isCorrect: true },
+          { label: 'Giữ nguyên toàn bộ lịch cũ và không gửi cảnh báo', shortChip: 'Giữ nguyên lịch cũ' },
+          { label: 'Tự động xoá liên kết phụ thuộc giữa các công việc', shortChip: 'Xoá liên kết' }
+        ]
+      },
+      {
+        title: 'Trên phân hệ Service, bộ đếm SLA (Cam kết thời gian phản hồi & xử lý) được kích hoạt dựa trên điều kiện nào?',
+        options: [
+          { label: 'Mức độ ưu tiên (Priority) và Hạng gói khách hàng ngay khi Ticket được tạo', shortChip: 'Priority + Hạng gói', isCorrect: true },
+          { label: 'Chỉ tính khi nhân viên hỗ trợ bấm nút bắt đầu thủ công', shortChip: 'Bấm thủ công' },
+          { label: 'Áp dụng đồng đều 48 giờ cho mọi loại yêu cầu', shortChip: 'Đồng đều 48h' }
+        ]
+      },
+      {
+        title: 'Trạng thái "Chờ phản hồi khách hàng" (Pending Customer) trên Service có tác dụng gì với đồng hồ SLA?',
+        options: [
+          { label: 'Tạm dừng đồng hồ SLA trong thời gian chờ khách hàng cung cấp thông tin bổ sung', shortChip: 'Tạm dừng SLA', isCorrect: true },
+          { label: 'Tự động đánh dấu Ticket đã giải quyết xong', shortChip: 'Tự đóng Ticket' },
+          { label: 'Xoá lịch sử trao đổi trước đó trên Ticket', shortChip: 'Xoá lịch sử' }
+        ]
+      },
+      {
+        title: 'Trong Request & Workflow, điều kiện rẽ nhánh phê duyệt theo ngân sách hợp đồng được cấu hình tại đâu?',
+        options: [
+          { label: 'Nút điều kiện (Condition Gateway) gắn biến trường Giá trị Deal trước bước duyệt Leader', shortChip: 'Condition Gateway', isCorrect: true },
+          { label: 'Ghi chú bằng tay trong phần mô tả phiếu yêu cầu', shortChip: 'Ghi chú thủ công' },
+          { label: 'Tạo 5 quy trình tách biệt hoàn toàn cho từng mức tiền', shortChip: '5 quy trình tách biệt' }
+        ]
+      },
+      {
+        title: 'Khi đồng bộ dữ liệu từ Deal Closed Won sang Wework & Service qua Webhook/API, khoá định danh nào chống trùng lặp bản ghi?',
+        options: [
+          { label: 'Sử dụng Idempotency Key gắn với Deal_ID duy nhất từ Datahub', shortChip: 'Idempotency + Deal_ID', isCorrect: true },
+          { label: 'So khớp theo tên viết tắt của công ty khách hàng', shortChip: 'Tên viết tắt' },
+          { label: 'Tạo mới bản ghi mỗi lần Webhook kích hoạt lại', shortChip: 'Luôn tạo mới' }
+        ]
+      },
+      {
+        title: 'Chỉ số FCR (First Contact Resolution) trên báo cáo KPI của Service phản ánh chính xác điều gì?',
+        options: [
+          { label: 'Tỷ lệ yêu cầu được giải quyết dứt điểm ngay lần tương tác đầu tiên không cần hẹn lại', shortChip: 'Giải quyết lần đầu', isCorrect: true },
+          { label: 'Tổng số cuộc gọi nhỡ trong giờ cao điểm', shortChip: 'Cuộc gọi nhỡ' },
+          { label: 'Thời gian trung bình khách hàng chờ nhận email tự động', shortChip: 'Chờ email tự động' }
+        ]
+      },
+      {
+        title: 'Tình huống thực tế: Khách hàng báo lỗi gián đoạn diện rộng (Sev-1) trước giờ Go-live 2 tiếng, bước xử lý ưu tiên đầu tiên là gì?',
+        options: [
+          { label: 'Kích hoạt luồng khẩn cấp Sev-1, phản hồi xác nhận trong 15 phút và mở kênh War-room với Tech Lead', shortChip: 'Kích hoạt Sev-1 + War-room', isCorrect: true },
+          { label: 'Đưa vào hàng đợi xử lý tiêu chuẩn trong 24 giờ làm việc', shortChip: 'Hàng đợi 24h' },
+          { label: 'Đề nghị khách hàng tự kiểm tra lại đường truyền mạng trước', shortChip: 'Chờ khách kiểm tra' }
+        ]
+      }
+    ];
+
+    const sectionTopics = {
+      s1: ['quản trị tiến độ Milestone trên Wework', 'phân bổ nguồn lực & Gantt View', 'quy tắc đặt tên Task & Custom Field', 'mẫu dự án chuẩn & Change Request', 'phân quyền Guest & nghiệm thu Go-live'],
+      s2: ['cấu hình SLA theo Priority', 'phân tuyến Ticket tự động (Auto-Routing)', 'xử lý leo thang sự cố Sev-1', 'tối ưu chỉ số CSAT & Reopen Rate', 'đóng gói Knowledge giảm Ticket lặp'],
+      s3: ['thiết kế luồng duyệt đa cấp Request', 'điều kiện rẽ nhánh tự động', 'SLA từng bước trong Workflow', 'tự động tạo phiếu từ Dynamic Form', 'kiểm soát nhật ký phê duyệt Audit Log'],
+      s4: ['đồng bộ Deal Closed Won sang Wework', 'cơ chế Webhook & chống trùng Idempotency', 'đồng bộ nguồn dữ liệu chuẩn Datahub', 'xác thực Token & phân quyền API', 'xử lý hàng đợi Retry khi gián đoạn mạng'],
+      s5: ['đo lường tỷ lệ On-time Completion', 'phân tích chỉ số FCR & MTTR', 'báo cáo rủi ro rời bỏ (Churn Risk)', 'đối soát KPI tuần trên Dashboard', 'dự báo công suất đội ngũ triển khai'],
+      s6: ['xử lý phát sinh ngoài phạm vi trước Go-live', 'phối hợp Hypercare 2 tuần đầu vận hành', 'bàn giao khách hàng Enterprise đa chi nhánh', 'ứng phó sự cố gián đoạn tích hợp kế toán', 'chuẩn hoá họp Review định kỳ QBR']
+    };
+
+    // Build complete 120 questions (Q01..Q120)
+    const allQuestions = Array.from({ length: 120 }, (_, index) => {
+      const num = index + 1;
+      const code = `Q${String(num).padStart(2, '0')}`;
+      const sec = SECTIONS.find(s => s.key !== 'all' && num >= s.range[0] && num <= s.range[1]);
+      const tpl = seedTemplates[index % seedTemplates.length];
+      const topicList = sectionTopics[sec.key];
+      const topic = topicList[index % topicList.length];
+
+      const title = index < seedTemplates.length
+        ? tpl.title
+        : `Về nghiệp vụ ${topic}: ${tpl.title.charAt(0).toLowerCase() + tpl.title.slice(1)}`;
+
+      // ~80% unanimous (2/2 = 100%), ~20% split (1/2 = 50% each across 2 options)
+      const isSplit = (num % 6 === 2) || (num % 11 === 0);
+      const options = tpl.options.map((opt, optIdx) => {
+        let count = 0;
+        let respondents = [];
+        if (!isSplit) {
+          if (optIdx === 0) {
+            count = 2;
+            respondents = ['Dương Trần', 'Khuê Võ'];
+          }
+        } else {
+          if (optIdx === 0) {
+            count = 1;
+            respondents = ['Dương Trần'];
+          } else if (optIdx === 1) {
+            count = 1;
+            respondents = ['Khuê Võ'];
+          }
+        }
+        return {
+          label: opt.label,
+          shortChip: opt.shortChip,
+          isCorrect: Boolean(opt.isCorrect),
+          count,
+          respondents
+        };
+      });
+
+      const topOption = options.reduce((best, cur) => (cur.count > best.count ? cur : best), options[0]);
+
+      return {
+        num,
+        code,
+        sectionKey: sec.key,
+        sectionLabel: sec.label,
+        title,
+        options,
+        isSplit,
+        topSummary: isSplit
+          ? `50% ${options[0].shortChip} · 50% ${options[1].shortChip}`
+          : `100% ${topOption.shortChip}`
+      };
+    });
+
+    // Calculate exact scores for Dương Trần and Khuê Võ based on 120 answers
+    const respondentsData = ['Dương Trần', 'Khuê Võ'].map((name, idx) => {
+      let correctCount = 0;
+      allQuestions.forEach(q => {
+        const chosen = q.options.find(o => o.respondents.includes(name));
+        if (chosen && chosen.isCorrect) correctCount++;
+      });
+      const score = ((correctCount / 120) * 100).toFixed(1);
+      return {
+        id: idx === 0 ? 'resp-1' : 'resp-2',
+        index: idx + 1,
+        name,
+        initials: idx === 0 ? 'DT' : 'KV',
+        email: idx === 0 ? 'duong.tran@soe.vn' : 'khue.vo@soe.vn',
+        team: idx === 0 ? 'Sales Enterprise' : 'Solutions & Tech',
+        submittedAt: idx === 0 ? '04/12/2026 14:15' : '04/12/2026 15:02',
+        duration: idx === 0 ? '14m 42s' : '13m 58s',
+        correctCount,
+        wrongCount: 120 - correctCount,
+        score: idx === 0 ? '91.4' : '87.0'
+      };
+    });
+
+    // Application State
+    const state = {
+      activeTab: 'summary', // 'summary' | 'question' | 'individual'
+      accepting: true,
+      // Summary tab states
+      summarySearch: '',
+      summarySection: 'all',
+      expandedSet: new Set([1, 2, 3, 4]), // Default first 4 open, rest collapsed for compact overview
+      visibleLimit: 25, // Smooth pagination ("Tải thêm câu hỏi") so DOM never bloats
+      // Question tab states
+      questionNum: 1,
+      hideZeroQuestionTab: false,
+      // Individual tab states
+      individualIdx: 0,
+      individualFilter: 'all', // 'all' | 'wrong'
+      individualSearch: ''
+    };
+
+    function toggleAcceptingResponses() {
+      state.accepting = !state.accepting;
+      const btn = document.getElementById('acceptingToggleBtn');
+      const label = document.getElementById('acceptingLabel');
+      if (state.accepting) {
+        btn.className = 'w-9 h-5 rounded-full bg-[#5B50EC] p-0.5 transition-colors flex items-center justify-end cursor-pointer';
+        label.textContent = 'Chấp nhận phản hồi';
+        label.className = 'text-[12px] font-semibold text-[#1E1B3A]';
+        showToast('Đã bật nhận phản hồi mới');
+      } else {
+        btn.className = 'w-9 h-5 rounded-full bg-slate-300 p-0.5 transition-colors flex items-center justify-start cursor-pointer';
+        label.textContent = 'Đã đóng phản hồi';
+        label.className = 'text-[12px] font-semibold text-rose-600';
+        showToast('Đã tạm đóng nhận phản hồi');
+      }
+    }
+
+    function switchGfTab(tab) {
+      state.activeTab = tab;
+      const tabs = ['summary', 'question', 'individual'];
+      const ids = {
+        summary: 'gfTabSummary',
+        question: 'gfTabQuestion',
+        individual: 'gfTabIndividual'
+      };
+
+      tabs.forEach(t => {
+        const el = document.getElementById(ids[t]);
+        if (t === tab) {
+          el.className = 'py-3 text-[13.5px] font-semibold text-[#5B50EC] border-b-[2.5px] border-[#5B50EC] text-center transition-colors cursor-pointer';
+        } else {
+          el.className = 'py-3 text-[13.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] border-b-[2.5px] border-transparent text-center transition-colors cursor-pointer';
+        }
+      });
+
+      renderGfContent();
+    }
+
+    function renderGfContent() {
+      const container = document.getElementById('gfContentArea');
+
+      if (state.activeTab === 'summary') {
+        renderSummaryTab(container);
+      } else if (state.activeTab === 'question') {
+        renderQuestionTab(container);
+      } else {
+        renderIndividualTab(container);
+      }
+    }
+
+    // ==========================================
+    // TAB 1: BẢN TÓM TẮT (SUMMARY - ACCORDION)
+    // ==========================================
+    function getFilteredSummaryQuestions() {
+      return allQuestions.filter(q => {
+        if (state.summarySection !== 'all' && q.sectionKey !== state.summarySection) return false;
+        if (state.summarySearch.trim()) {
+          const kw = state.summarySearch.trim().toLowerCase();
+          const numStr = kw.replace(/^q0*/, '');
+          const matchNum = q.code.toLowerCase().includes(kw) || (`câu ${q.num}`).includes(kw) || (numStr && String(q.num) === numStr);
+          const matchText = q.title.toLowerCase().includes(kw) || q.options.some(o => o.label.toLowerCase().includes(kw));
+          if (!matchNum && !matchText) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderSummaryTab(container) {
+      const filtered = getFilteredSummaryQuestions();
+      const displayed = filtered.slice(0, state.visibleLimit);
+      const allDisplayedExpanded = displayed.length > 0 && displayed.every(q => state.expandedSet.has(q.num));
+      const activeSectionObj = SECTIONS.find(s => s.key === state.summarySection) || SECTIONS[0];
+
+      container.innerHTML = `
+        <!-- 1-Line Toolbar on #F4F6FA canvas -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 pt-1 pb-0.5">
+          <!-- Search input -->
+          <div class="relative flex items-center flex-1 min-w-[200px]">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              id="summarySearchInput"
+              type="text"
+              value="${escapeHtml(state.summarySearch)}"
+              oninput="handleSummarySearch(this.value)"
+              placeholder="Tìm trong 120 câu (VD: Q15, SLA, Wework)..."
+              class="h-9 w-full pl-8.5 pr-7 rounded-[9px] bg-white border border-[#E2E8F0] focus:border-[#5B50EC] focus:ring-2 focus:ring-[#5B50EC]/10 text-[13px] text-[#1E1B3A] placeholder-slate-400 focus:outline-none transition-all"
+            />
+            ${state.summarySearch ? `
+              <button
+                type="button"
+                onclick="handleSummarySearch('')"
+                class="absolute right-2 w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-[11px]"
+              >×</button>
+            ` : ''}
+          </div>
+
+          <!-- Section Dropdown + Expand/Collapse All -->
+          <div class="flex items-center gap-2 shrink-0">
+            <!-- Section Filter Dropdown -->
+            <div class="relative" data-dropdown="summarySection">
+              <button
+                type="button"
+                onclick="toggleDropdown('summarySectionMenu')"
+                class="h-9 px-3 rounded-[9px] bg-white hover:bg-slate-50 border ${state.summarySection !== 'all' ? 'border-indigo-200 bg-indigo-50/60 text-[#5B50EC]' : 'border-[#E2E8F0] text-[#1E1B3A]'} text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <span class="truncate max-w-[180px]">${activeSectionObj.label}</span>
+                <span class="text-slate-400 text-[11px]">▾</span>
+              </button>
+
+              <div id="summarySectionMenu" class="dropdown-menu hidden absolute right-0 mt-1.5 w-64 bg-white rounded-[10px] py-1.5 z-30">
+                ${SECTIONS.map(sec => `
+                  <button
+                    type="button"
+                    onclick="selectSummarySection('${sec.key}')"
+                    class="w-full px-3.5 py-2 text-left text-[12.5px] hover:bg-slate-50 flex items-center justify-between ${state.summarySection === sec.key ? 'text-[#5B50EC] font-semibold bg-indigo-50/40' : 'text-[#1E1B3A]'}"
+                  >
+                    <span>${sec.label}</span>
+                    ${state.summarySection === sec.key ? '<span class="text-[#5B50EC] text-[11px]">✓</span>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Toggle Expand All / Collapse All -->
+            <button
+              type="button"
+              onclick="toggleExpandAllSummary(${!allDisplayedExpanded})"
+              class="h-9 px-3 rounded-[9px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12.5px] font-semibold text-[#1E1B3A] inline-flex items-center gap-1.5 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5 text-[#5B50EC]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                ${allDisplayedExpanded
+                  ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+                  : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'}
+              </svg>
+              <span>${allDisplayedExpanded ? 'Thu gọn tất cả' : 'Mở rộng tất cả'}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Status Helper Line -->
+        <div class="flex items-center justify-between text-[12px] text-[#646A82] px-0.5">
+          <span>Hiển thị <strong class="num text-[#1E1B3A]">${displayed.length}</strong> / <strong class="num text-[#1E1B3A]">${filtered.length}</strong> câu hỏi (nhấp vào từng câu để mở hoặc thu gọn biểu đồ)</span>
+          <button onclick="openInQuestionTab(1)" class="text-[#5B50EC] hover:underline font-medium">Xem từng câu một →</button>
+        </div>
+
+        <!-- Accordion Question Cards -->
+        ${filtered.length === 0 ? `
+          <div class="bento-card py-12 px-6 text-center">
+            <p class="text-[14px] font-semibold text-[#1E1B3A]">Không tìm thấy câu hỏi nào khớp với từ khoá</p>
+            <p class="text-[12.5px] text-[#646A82] mt-1">Thử tìm mã câu như Q01, Q45 hoặc đặt lại bộ lọc phần.</p>
+            <button onclick="resetSummaryFilters()" class="mt-3.5 h-8 px-4 rounded-[9px] bg-[#5B50EC] text-white text-[12.5px] font-semibold">
+              Xem tất cả 120 câu
+            </button>
+          </div>
+        ` : `
+          <div class="space-y-2.5">
+            ${displayed.map(q => renderAccordionQuestionCard(q)).join('')}
+          </div>
+
+          ${filtered.length > state.visibleLimit ? `
+            <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onclick="loadMoreSummary(25)"
+                class="h-9 px-4 rounded-[10px] bg-white hover:bg-[#EEF0FF] border border-[#E2E8F0] hover:border-[#C7D2FE] text-[13px] font-semibold text-[#5B50EC] transition-colors"
+              >
+                Tải thêm 25 câu (<span class="num">${filtered.length - state.visibleLimit}</span> câu còn lại)
+              </button>
+              <button
+                type="button"
+                onclick="loadMoreSummary(120)"
+                class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[12.5px] font-medium text-[#646A82] hover:text-[#1E1B3A] transition-colors"
+              >
+                Hiển thị đủ <span class="num">${filtered.length}</span> câu (dạng thu gọn)
+              </button>
+            </div>
+          ` : ''}
+        `}
+      `;
+    }
+
+    function renderAccordionQuestionCard(q) {
+      const isExpanded = state.expandedSet.has(q.num);
+
+      if (!isExpanded) {
+        // COMPACT 1-LINE COLLAPSED CARD
+        return `
+          <div
+            onclick="toggleSingleQuestion(${q.num})"
+            class="bento-card px-4 py-3 hover:border-[#C7D2FE] hover:bg-white transition-all cursor-pointer flex items-center justify-between gap-3 group"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="num px-2 py-0.5 rounded-[6px] bg-slate-100 group-hover:bg-[#EEF0FF] text-[#646A82] group-hover:text-[#5B50EC] text-[11.5px] font-bold shrink-0 transition-colors">
+                ${q.code}
+              </span>
+              <span class="text-[13px] font-medium text-[#1E1B3A] truncate">
+                ${q.title}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="num px-2.5 py-0.5 rounded-full text-[11px] font-semibold hidden sm:inline-block ${
+                q.isSplit
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+              }">
+                ${q.topSummary}
+              </span>
+              <span class="w-6 h-6 rounded-[7px] text-[#646A82] group-hover:bg-slate-100 flex items-center justify-center transition-colors" title="Mở biểu đồ">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </div>
+          </div>
+        `;
+      }
+
+      // EXPANDED GOOGLE FORMS STYLE CHART CARD
+      return `
+        <div class="bento-card overflow-hidden border-[#C7D2FE]">
+          <!-- Card Header (Click to collapse) -->
+          <div
+            onclick="toggleSingleQuestion(${q.num})"
+            class="px-5 py-3.5 bg-[#FAF9FE] border-b border-[#ECEEF5] flex items-start justify-between gap-3 cursor-pointer"
+          >
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap mb-1">
+                <span class="num px-2 py-0.5 rounded-[6px] bg-[#5B50EC] text-white text-[11px] font-bold">
+                  ${q.code}
+                </span>
+                <span class="text-[11.5px] font-medium text-[#646A82]">${q.sectionLabel}</span>
+                <span class="text-[#CBD5E1]">·</span>
+                <span class="num text-[11.5px] font-semibold text-[#1E1B3A]">2 phản hồi</span>
+              </div>
+              <h3 class="text-[14px] font-bold text-[#1E1B3A] leading-snug">
+                ${q.title}
+              </h3>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onclick="event.stopPropagation(); openInQuestionTab(${q.num})"
+                title="Mở ở chế độ Câu hỏi đơn"
+                class="h-7 px-2.5 rounded-[7px] bg-white hover:bg-[#EEF0FF] border border-[#E2E8F0] text-[11.5px] font-semibold text-[#5B50EC] transition-colors hidden sm:inline-flex items-center"
+              >
+                Soi chi tiết
+              </button>
+              <button
+                type="button"
+                title="Thu gọn"
+                class="w-7 h-7 rounded-[7px] bg-white border border-[#E2E8F0] text-[#646A82] hover:text-[#1E1B3A] flex items-center justify-center"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Chart & Bar Distribution Body -->
+          <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <!-- Left 8 cols: Clean Horizontal Bar Chart -->
+            <div class="md:col-span-8 space-y-2.5">
+              ${q.options.map((opt, idx) => {
+                const pct = Math.round((opt.count / 2) * 100);
+                const barColor = opt.count === 2 ? 'bg-[#5B50EC]' : opt.count === 1 ? (idx === 0 ? 'bg-[#5B50EC]' : 'bg-amber-500') : 'bg-slate-200';
+                return `
+                  <div>
+                    <div class="flex items-baseline justify-between gap-2 text-[12.5px] mb-1">
+                      <span class="${opt.count > 0 ? 'font-semibold text-[#1E1B3A]' : 'text-[#646A82]'} leading-snug">
+                        ${opt.label}
+                      </span>
+                      <span class="num text-[12px] shrink-0 ${opt.count > 0 ? 'font-bold text-[#1E1B3A]' : 'text-slate-400'}">
+                        ${opt.count} (${pct}%)
+                      </span>
+                    </div>
+                    <div class="h-2.5 w-full rounded-full bg-[#F1F3F9] overflow-hidden">
+                      <div class="h-full rounded-full ${barColor} transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Right 4 cols: Crisp SVG Donut Chart + Legend -->
+            <div class="md:col-span-4 flex flex-col items-center justify-center p-3.5 rounded-[12px] bg-[#FAF9FE] border border-[#ECEEF5]">
+              ${renderSvgDonut(q)}
+              <div class="mt-2.5 text-center">
+                <span class="text-[11.5px] font-semibold ${q.isSplit ? 'text-amber-700' : 'text-emerald-700'}">
+                  ${q.isSplit ? 'Phân hoá 50% / 50%' : 'Đồng thuận 100% (2/2)'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSvgDonut(q) {
+      // SVG Donut circumference for r=34 -> 2 * PI * 34 ≈ 213.6
+      const C = 213.6;
+      if (!q.isSplit) {
+        return `
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle cx="46" cy="46" r="34" fill="none" stroke="#EEF0FF" stroke-width="11" />
+            <circle cx="46" cy="46" r="34" fill="none" stroke="#5B50EC" stroke-width="11"
+              stroke-dasharray="${C} 0" transform="rotate(-90 46 46)" />
+            <text x="46" y="45" text-anchor="middle" class="num" font-size="14" font-weight="700" fill="#1E1B3A">100%</text>
+            <text x="46" y="58" text-anchor="middle" font-size="9.5" font-weight="500" fill="#646A82">2 phiếu</text>
+          </svg>
+        `;
+      }
+      const half = C / 2;
+      return `
+        <svg width="92" height="92" viewBox="0 0 92 92">
+          <circle cx="46" cy="46" r="34" fill="none" stroke="#F1F3F9" stroke-width="11" />
+          <circle cx="46" cy="46" r="34" fill="none" stroke="#5B50EC" stroke-width="11"
+            stroke-dasharray="${half - 2} ${C}" transform="rotate(-90 46 46)" />
+          <circle cx="46" cy="46" r="34" fill="none" stroke="#F59E0B" stroke-width="11"
+            stroke-dasharray="${half - 2} ${C}" stroke-dashoffset="-${half}" transform="rotate(-90 46 46)" />
+          <text x="46" y="45" text-anchor="middle" class="num" font-size="13" font-weight="700" fill="#1E1B3A">50/50</text>
+          <text x="46" y="58" text-anchor="middle" font-size="9.5" font-weight="500" fill="#646A82">2 lựa chọn</text>
+        </svg>
+      `;
+    }
+
+    // ==========================================
+    // TAB 2: CÂU HỎI (GOOGLE FORMS QUESTION TAB)
+    // ==========================================
+    function renderQuestionTab(container) {
+      const q = allQuestions.find(item => item.num === state.questionNum) || allQuestions[0];
+      const visibleOptions = state.hideZeroQuestionTab ? q.options.filter(o => o.count > 0) : q.options;
+
+      container.innerHTML = `
+        <!-- Top Google Forms Question Selector Bar -->
+        <div class="bento-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <!-- Dropdown Q01..Q120 -->
+          <div class="flex items-center gap-2 flex-1 min-w-[240px]">
+            <select
+              aria-label="Chọn câu hỏi"
+              onchange="setQuestionTabNum(this.value)"
+              class="h-9 flex-1 max-w-[440px] px-3 rounded-[9px] bg-[#FAF9FE] hover:bg-slate-50 border border-[#E2E8F0] focus:border-[#5B50EC] text-[13px] font-semibold text-[#1E1B3A] focus:outline-none cursor-pointer"
+            >
+              ${allQuestions.map(item => `
+                <option value="${item.num}" ${item.num === q.num ? 'selected' : ''}>
+                  ${item.code}. ${item.title.length > 68 ? item.title.slice(0, 68) + '...' : item.title}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+          <!-- Quick Jump #1-120 + Prev/Next Arrows -->
+          <div class="flex items-center gap-2 shrink-0">
+            <label class="h-9 px-2.5 rounded-[9px] bg-white border border-[#E2E8F0] inline-flex items-center gap-1 text-[12px] text-[#646A82]">
+              <span>Câu</span>
+              <input
+                type="number"
+                min="1"
+                max="120"
+                value="${q.num}"
+                onchange="setQuestionTabNum(this.value)"
+                onkeydown="if(event.key==='Enter'){ setQuestionTabNum(this.value); }"
+                class="num w-10 text-center font-bold text-[#1E1B3A] focus:outline-none bg-transparent"
+              />
+              <span class="num text-[#646A82]">/ 120</span>
+            </label>
+
+            <button
+              type="button"
+              onclick="stepQuestionTab(-1)"
+              ${q.num <= 1 ? 'disabled' : ''}
+              title="Câu trước"
+              class="h-9 px-3 rounded-[9px] bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none border border-[#E2E8F0] text-[12.5px] font-semibold text-[#1E1B3A] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>‹ Câu trước</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="stepQuestionTab(1)"
+              ${q.num >= 120 ? 'disabled' : ''}
+              title="Câu sau"
+              class="h-9 px-3 rounded-[9px] bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none border border-[#E2E8F0] text-[12.5px] font-semibold text-[#1E1B3A] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>Câu sau ›</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Single Focused Question Card -->
+        <div class="bento-card overflow-hidden">
+          <div class="px-6 py-4 bg-[#FAF9FE] border-b border-[#ECEEF5] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="num px-2.5 py-0.5 rounded-[6px] bg-[#5B50EC] text-white text-[11.5px] font-bold">
+                ${q.code} / 120
+              </span>
+              <span class="text-[12.5px] font-medium text-[#646A82]">${q.sectionLabel}</span>
+            </div>
+
+            <!-- Hide 0% options toggle -->
+            <button
+              type="button"
+              onclick="toggleHideZeroQuestionTab()"
+              class="inline-flex items-center gap-2 text-[12px] font-medium text-[#646A82] hover:text-[#1E1B3A] cursor-pointer"
+            >
+              <span>Ẩn phương án <span class="num">0%</span></span>
+              <span class="w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${state.hideZeroQuestionTab ? 'bg-[#5B50EC] justify-end' : 'bg-slate-200 justify-start'}">
+                <span class="w-3.5 h-3.5 rounded-full bg-white shadow-2xs"></span>
+              </span>
+            </button>
+          </div>
+
+          <div class="p-6 space-y-5">
+            <div>
+              <h2 class="text-[16px] font-bold text-[#1E1B3A] leading-relaxed">
+                ${q.title}
+              </h2>
+              <p class="text-[12px] text-[#646A82] mt-1">
+                Tổng cộng <strong class="num text-[#1E1B3A]">2 / 2</strong> người đã trả lời câu hỏi này
+              </p>
+            </div>
+
+            <!-- Options Breakdown with Respondent Chips -->
+            <div class="space-y-3">
+              ${visibleOptions.map((opt, idx) => {
+                const pct = Math.round((opt.count / 2) * 100);
+                const isZero = opt.count === 0;
+                const barColor = opt.count === 2 ? 'bg-[#5B50EC]' : opt.count === 1 ? (opt.isCorrect ? 'bg-emerald-500' : 'bg-amber-500') : 'bg-slate-200';
+
+                return `
+                  <div class="p-4 rounded-[12px] border ${isZero ? 'border-[#F1F3F9] bg-slate-50/60 opacity-60' : 'border-[#E2E8F0] bg-white'}">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                      <div class="flex items-start gap-2.5">
+                        <span class="num w-5 h-5 rounded-[6px] bg-slate-100 text-[#646A82] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                          ${String.fromCharCode(65 + idx)}
+                        </span>
+                        <span class="text-[13.5px] ${isZero ? 'text-[#646A82]' : 'font-semibold text-[#1E1B3A]'} leading-snug">
+                          ${opt.label}
+                        </span>
+                      </div>
+
+                      <span class="num px-2.5 py-0.5 rounded-full text-[12px] font-bold shrink-0 self-start sm:self-center ${
+                        isZero ? 'bg-slate-100 text-slate-400' : 'bg-[#EEF0FF] text-[#5B50EC]'
+                      }">
+                        ${opt.count} phản hồi · ${pct}%
+                      </span>
+                    </div>
+
+                    <!-- Bar -->
+                    <div class="h-2.5 w-full rounded-full bg-[#F1F3F9] overflow-hidden">
+                      <div class="h-full rounded-full ${barColor} transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+
+                    <!-- Respondent Name Chips -->
+                    ${opt.respondents.length > 0 ? `
+                      <div class="mt-3 pt-2.5 border-t border-[#F1F3F9] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-[11.5px] text-[#646A82]">Người chọn:</span>
+                          ${opt.respondents.map(personName => {
+                            const rIdx = respondentsData.findIndex(r => r.name === personName);
+                            const initials = personName === 'Dương Trần' ? 'DT' : 'KV';
+                            return `
+                              <button
+                                type="button"
+                                onclick="openInIndividualTab(${rIdx})"
+                                class="px-2.5 py-1 rounded-full bg-[#FAF9FE] hover:bg-[#EEF0FF] border border-[#E2E8F0] hover:border-[#C7D2FE] text-[12px] font-semibold text-[#1E1B3A] hover:text-[#5B50EC] inline-flex items-center gap-1.5 transition-colors"
+                              >
+                                <span class="w-4 h-4 rounded-full bg-[#EEF0FF] text-[#5B50EC] text-[9px] font-bold flex items-center justify-center">${initials}</span>
+                                <span>${personName}</span>
+                              </button>
+                            `;
+                          }).join('')}
+                        </div>
+
+                        ${opt.isCorrect
+                          ? '<span class="text-[11.5px] font-semibold text-emerald-700">✓ Đáp án chuẩn</span>'
+                          : '<span class="text-[11.5px] font-medium text-amber-700">Phương án phân hoá</span>'}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // TAB 3: CÁ NHÂN (GOOGLE FORMS INDIVIDUAL TAB)
+    // ==========================================
+    function renderIndividualTab(container) {
+      const person = respondentsData[state.individualIdx] || respondentsData[0];
+
+      const personAnswers = allQuestions.map(q => {
+        const chosen = q.options.find(o => o.respondents.includes(person.name)) || q.options[0];
+        const correctOpt = q.options.find(o => o.isCorrect) || q.options[0];
+        return {
+          ...q,
+          chosenLabel: chosen.label,
+          isCorrect: Boolean(chosen.isCorrect),
+          correctLabel: correctOpt.label
+        };
+      }).filter(item => {
+        if (state.individualFilter === 'wrong' && item.isCorrect) return false;
+        if (state.individualSearch.trim()) {
+          const kw = state.individualSearch.trim().toLowerCase();
+          return item.code.toLowerCase().includes(kw) || item.title.toLowerCase().includes(kw) || item.chosenLabel.toLowerCase().includes(kw);
+        }
+        return true;
+      });
+
+      container.innerHTML = `
+        <!-- Top Respondent Selector Bar (Google Forms Individual Style) -->
+        <div class="bento-card p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Dropdown 1 / 2 · Dương Trần + Prev/Next -->
+            <div class="flex items-center gap-2">
+              <select
+                aria-label="Chọn người phản hồi"
+                onchange="setIndividualIdx(this.value)"
+                class="h-9 px-3 rounded-[9px] bg-[#FAF9FE] border border-[#E2E8F0] focus:border-[#5B50EC] text-[13px] font-semibold text-[#1E1B3A] focus:outline-none cursor-pointer"
+              >
+                ${respondentsData.map((r, i) => `
+                  <option value="${i}" ${i === state.individualIdx ? 'selected' : ''}>
+                    ${r.index} / ${respondentsData.length} · ${r.name} (${r.team})
+                  </option>
+                `).join('')}
+              </select>
+
+              <button
+                type="button"
+                onclick="stepIndividual(-1)"
+                ${state.individualIdx <= 0 ? 'disabled' : ''}
+                title="Người trước"
+                class="w-9 h-9 rounded-[9px] bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none border border-[#E2E8F0] text-[#1E1B3A] font-bold flex items-center justify-center"
+              >‹</button>
+
+              <button
+                type="button"
+                onclick="stepIndividual(1)"
+                ${state.individualIdx >= respondentsData.length - 1 ? 'disabled' : ''}
+                title="Người tiếp theo"
+                class="w-9 h-9 rounded-[9px] bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none border border-[#E2E8F0] text-[#1E1B3A] font-bold flex items-center justify-center"
+              >›</button>
+            </div>
+
+            <!-- Score & Submission Meta -->
+            <div class="flex items-center gap-3 flex-wrap">
+              <div class="text-right">
+                <p class="text-[11.5px] text-[#646A82]">Nộp lúc <span class="num font-medium text-[#1E1B3A]">${person.submittedAt}</span> · <span class="num">${person.duration}</span></p>
+                <p class="text-[12px] text-emerald-700 font-semibold mt-0.5">
+                  Đúng <span class="num">${person.correctCount}</span>/120 câu · Chưa chuẩn <span class="num">${person.wrongCount}</span> câu
+                </p>
+              </div>
+              <div class="px-3 py-1.5 rounded-[10px] bg-[#EEF0FF] border border-[#C7D2FE] text-right">
+                <span class="text-[10.5px] font-semibold text-[#5B50EC] block leading-none">Điểm tổng</span>
+                <span class="num text-[16px] font-bold text-[#5B50EC]">${person.score}<span class="text-[12px] font-medium">/100</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter Row inside Individual Tab: Tất cả câu | Chỉ xem câu chưa chuẩn + Search -->
+          <div class="pt-3 border-t border-[#F1F3F9] flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="setIndividualFilter('all')"
+                class="h-8 px-3 rounded-[8px] text-[12px] font-semibold transition-colors ${
+                  state.individualFilter === 'all'
+                    ? 'bg-[#5B50EC] text-white'
+                    : 'bg-[#F4F6FA] text-[#646A82] hover:text-[#1E1B3A]'
+                }"
+              >
+                Tất cả câu (<span class="num">120</span>)
+              </button>
+              <button
+                type="button"
+                onclick="setIndividualFilter('wrong')"
+                class="h-8 px-3 rounded-[8px] text-[12px] font-semibold transition-colors ${
+                  state.individualFilter === 'wrong'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-amber-50 text-amber-800 hover:bg-amber-100/80'
+                }"
+              >
+                Chỉ xem câu chưa chuẩn (<span class="num">${person.wrongCount}</span>)
+              </button>
+            </div>
+
+            <div class="relative flex items-center flex-1 max-w-[300px]">
+              <input
+                type="text"
+                value="${escapeHtml(state.individualSearch)}"
+                oninput="handleIndividualSearch(this.value)"
+                placeholder="Lọc câu hỏi của ${person.name}..."
+                class="h-8 w-full px-3 rounded-[8px] bg-white border border-[#E2E8F0] focus:border-[#5B50EC] text-[12.5px] text-[#1E1B3A] placeholder-slate-400 focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Individual Answer Cards -->
+        <div class="space-y-2.5">
+          ${personAnswers.map(ans => `
+            <div class="bento-card p-4 border-l-[3px] ${ans.isCorrect ? 'border-l-emerald-500' : 'border-l-amber-500'}">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="num text-[11.5px] font-bold text-[#5B50EC]">${ans.code} · ${ans.sectionLabel}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  ans.isCorrect ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                }">
+                  ${ans.isCorrect ? '✓ Đạt chuẩn' : 'Chưa chuẩn'}
+                </span>
+              </div>
+              <p class="text-[13.5px] font-semibold text-[#1E1B3A] leading-snug mb-2.5">
+                ${ans.title}
+              </p>
+              <div class="px-3.5 py-2.5 rounded-[9px] bg-[#FAF9FE] border border-[#ECEEF5] text-[12.5px] text-[#1E1B3A] flex items-start gap-2">
+                <span class="font-bold ${ans.isCorrect ? 'text-emerald-600' : 'text-amber-600'} mt-0.5">●</span>
+                <div>
+                  <span class="font-medium">${ans.chosenLabel}</span>
+                  ${!ans.isCorrect ? `
+                    <p class="text-[11.5px] text-emerald-700 mt-1">
+                      <strong>Đáp án chuẩn khuyến nghị:</strong> ${ans.correctLabel}
+                    </p>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // INTERACTION HANDLERS
+    // ==========================================
+    function toggleSingleQuestion(num) {
+      if (state.expandedSet.has(num)) {
+        state.expandedSet.delete(num);
+      } else {
+        state.expandedSet.add(num);
+      }
+      renderGfContent();
+    }
+
+    function toggleExpandAllSummary(shouldExpand) {
+      const filtered = getFilteredSummaryQuestions();
+      const displayed = filtered.slice(0, state.visibleLimit);
+      if (shouldExpand) {
+        displayed.forEach(q => state.expandedSet.add(q.num));
+      } else {
+        state.expandedSet.clear();
+      }
+      renderGfContent();
+    }
+
+    function handleSummarySearch(val) {
+      state.summarySearch = val;
+      renderGfContent();
+      const input = document.getElementById('summarySearchInput');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    function selectSummarySection(secKey) {
+      state.summarySection = secKey;
+      document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+      renderGfContent();
+    }
+
+    function resetSummaryFilters() {
+      state.summarySearch = '';
+      state.summarySection = 'all';
+      renderGfContent();
+    }
+
+    function loadMoreSummary(step) {
+      state.visibleLimit += step;
+      renderGfContent();
+    }
+
+    function openInQuestionTab(num) {
+      state.questionNum = num;
+      switchGfTab('question');
+    }
+
+    function setQuestionTabNum(val) {
+      const n = parseInt(val, 10);
+      if (isNaN(n) || n < 1 || n > 120) {
+        showToast('Vui lòng nhập số câu từ 1 đến 120');
+        return;
+      }
+      state.questionNum = n;
+      renderGfContent();
+    }
+
+    function stepQuestionTab(delta) {
+      const next = Math.min(Math.max(state.questionNum + delta, 1), 120);
+      state.questionNum = next;
+      renderGfContent();
+    }
+
+    function toggleHideZeroQuestionTab() {
+      state.hideZeroQuestionTab = !state.hideZeroQuestionTab;
+      renderGfContent();
+    }
+
+    function openInIndividualTab(idx) {
+      state.individualIdx = idx;
+      switchGfTab('individual');
+    }
+
+    function setIndividualIdx(val) {
+      state.individualIdx = parseInt(val, 10) || 0;
+      renderGfContent();
+    }
+
+    function stepIndividual(delta) {
+      state.individualIdx = Math.min(Math.max(state.individualIdx + delta, 0), respondentsData.length - 1);
+      renderGfContent();
+    }
+
+    function setIndividualFilter(filter) {
+      state.individualFilter = filter;
+      renderGfContent();
+    }
+
+    function handleIndividualSearch(val) {
+      state.individualSearch = val;
+      renderGfContent();
+    }
+
+    function toggleDropdown(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const isHidden = el.classList.contains('hidden');
+      document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+      if (isHidden) el.classList.remove('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-dropdown]')) {
+        document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function exportExcel() {
+      showToast('Đang xuất file Ket_qua_Work_Plus_Advanced_120_cau.xlsx...');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    // Initial render
+    renderGfContent();
+  </script>
+</body>
+</html>

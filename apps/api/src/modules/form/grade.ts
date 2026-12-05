@@ -12,7 +12,7 @@ import { TableSchema } from "../datahub/table-schema";
 import { assertColumnKey } from "../datahub/types";
 import { userIdsOf } from "../datahub/user-values";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
-import { labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
+import { flatten, labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
 import { isGraded, isManual, RESULT_LABEL, rubricPoints, scoreCells, summarize, totals, round, type ItemScore, type Result } from "./quiz";
 import { Id, liveColumns, loadFormRow, ownerCtx, responseCount, stateOf, tableAlive, versionConfig, type FormRow } from "./shared";
 
@@ -148,6 +148,180 @@ async function ownAnswers(ctx: Ctx, f: FormRow, responseId: string): Promise<Rec
     if (e instanceof AppError && (e.code === "not_found" || e.code === "conflict")) return {};
     throw e;
   }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// response page, Google Forms style (design module7 7): shared pieces of summary / question / get
+// ---------------------------------------------------------------------------------------------
+
+const MAX_RESPONDENTS = 50;
+const isSelectInput = (input: string) => input === "single_select" || input === "multi_select";
+const NUMERIC = new Set(["number", "currency", "percent", "rating", "scale"]);
+
+const OptionStatOut = z.object({
+  label: z.string(), count: z.number().int(), percent: z.number(),
+  correct: z.boolean().optional(),
+  respondents: z.array(z.object({ row_id: Id, name: z.string().nullable() })).optional(),
+  respondent_total: z.number().int().optional(),
+});
+const QuestionStatOut = z.object({
+  question_id: z.string(), label: z.string(), input: z.string(), index: z.number().int(), section: z.string().nullable(), answered: z.number().int(),
+  options: z.array(OptionStatOut).optional(),
+  number: z.object({ avg: z.number(), min: z.number(), max: z.number() }).optional(),
+  latest: z.array(z.string()).optional(),
+  correct_rate: z.number().nullable().optional(),
+  expected: z.unknown().optional(),
+});
+type QuestionStat = z.infer<typeof QuestionStatOut>;
+
+/** Names of people by id, one query. */
+async function userNames(db: Executor, ids: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const uniq = [...new Set(ids)];
+  if (!uniq.length) return out;
+  for (const p of (await db.execute(sql`/*scope:system*/ SELECT id, full_name FROM users WHERE id = ANY(${`{${uniq.join(",")}}`}::uuid[])`)).rows as { id: string; full_name: string | null }[]) out.set(p.id, p.full_name);
+  return out;
+}
+/** A "user" answer (one id, or a list) as the name(s). */
+function personValue(v: unknown, names: Map<string, string | null>): unknown {
+  const ids = userIdsOf(v);
+  if (!ids.length) return null;
+  return typeof v === "string" ? (names.get(v) ?? v) : ids.map((id) => names.get(id) ?? id);
+}
+
+/**
+ * Section of each question: the title of its group when the group has one, else the nearest heading (or titled page break) before it in reading order.
+ * A page break without a title does not start a section (decision 05/12, module7-quyet-dinh-khi-code.md).
+ */
+function sectionsOf(cfg: FormConfig): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  let cur: string | null = null;
+  for (const fl of flatten(cfg.blocks)) {
+    const b = fl.block as { id: string; type: string; text?: unknown; title?: unknown };
+    if (b.type === "heading" || b.type === "page_break") {
+      const t = String((b.type === "heading" ? b.text : b.title) ?? "").trim();
+      if (t) cur = t;
+    } else if (b.type === "question") {
+      const g = (fl.group?.block as { title?: unknown } | undefined)?.title;
+      out.set(b.id, typeof g === "string" && g.trim() ? g.trim() : cur);
+    }
+  }
+  return out;
+}
+
+interface Live { pub: FormConfig; cols: Awaited<ReturnType<typeof liveColumns>>; qs: ReturnType<typeof questionsOf>; sec: Map<string, string | null> }
+/** The questions a response page shows: the published version's questions whose column is still alive, in reading order. */
+async function liveQuestions(db: Executor, f: FormRow): Promise<Live> {
+  const pub = f.publishedVersion ? ((await versionConfig(db, f.id, f.publishedVersion)) ?? f.draft) : f.draft;
+  const cols = await liveColumns(db, f.tableId);
+  return { pub, cols, qs: questionsOf(pub).filter((q) => q.column_id && cols.has(q.column_id)), sec: sectionsOf(pub) };
+}
+
+type Opts = { options?: { id?: string; label: string }[] };
+/** Option names of the question's column (id -> name), so a stored id finds the option the form shows. */
+const optionNamesOf = (cols: Live["cols"], q: { column_id?: string | null }) => new Map<string, string>((cols.get(q.column_id!)?.options ?? []).map((o) => [o.id, o.name] as [string, string]));
+/** Index of the configured option a stored value (id or name) stands for; -1 when none. */
+function optionAt(q: Opts, v: unknown): number {
+  const s = String(v ?? "").trim();
+  const opts = q.options ?? [];
+  const i = opts.findIndex((o) => o.id === s);
+  return i >= 0 ? i : opts.findIndex((o) => o.label.trim().toLowerCase() === s.toLowerCase());
+}
+const slotOf = (q: Opts, v: string, names: Map<string, string>): number => {
+  const i = optionAt(q, v);
+  return i >= 0 ? i : (names.has(v) ? optionAt(q, names.get(v)) : -1);
+};
+/** Key that joins a stored value to its option row: "o<index>" for a configured option, "x:<label>" for a value the form does not list. */
+const optionSlot = (q: Opts, v: string, names: Map<string, string>): string => {
+  const i = slotOf(q, v, names);
+  return i >= 0 ? "o" + i : "x:" + (names.get(v) ?? v);
+};
+const slotKey = (q: Opts, o: { label: string }, n: number): string => (n < (q.options?.length ?? 0) ? "o" + n : "x:" + o.label);
+
+/**
+ * Statistics of the given questions: one query for the totals and every answered/number figure, one for all option counts,
+ * one for the latest texts, one for the right-answer rate of a quiz. Not one query per question (a real form has 120+ questions).
+ */
+async function questionStats(db: Executor, f: FormRow, live: Live, subset: Live["qs"], from: ReturnType<typeof sql>, where: ReturnType<typeof sql>): Promise<{ head: { total: number; today: number; last_at: string | null }; questions: QuestionStat[] }> {
+  const day = sql`date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh'`;
+  const keyOf = (q: { column_id?: string | null }) => sql.raw(`'${assertColumnKey(q.column_id!)}'`);
+  const cols: ReturnType<typeof sql>[] = [];
+  subset.forEach((q, n) => {
+    const k = keyOf(q);
+    const a = sql.raw("a" + n);
+    if (NUMERIC.has(q.input)) {
+      const isNum = sql`jsonb_typeof(data->${k}) = 'number'`;
+      const v = sql`(data->>${k})::double precision`;
+      cols.push(sql`(count(*) FILTER (WHERE ${isNum}))::int AS ${a}, avg(${v}) FILTER (WHERE ${isNum}) AS ${sql.raw("v" + n)}, min(${v}) FILTER (WHERE ${isNum}) AS ${sql.raw("lo" + n)}, max(${v}) FILTER (WHERE ${isNum}) AS ${sql.raw("hi" + n)}`);
+    } else {
+      cols.push(sql`(count(*) FILTER (WHERE data->${k} IS NOT NULL AND data->${k} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))::int AS ${a}`);
+    }
+  });
+  const h = (await db.execute(sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE created_at >= ${day}))::int AS today, max(created_at) AS last_at${cols.length ? sql`, ` : sql``}${sql.join(cols, sql`, `)} FROM ${from} WHERE ${where}`)).rows[0] as Raw;
+  // option counts of every select question in one statement
+  const counts = new Map<number, Map<string, number>>();
+  const selects = subset.map((q, n) => ({ q, n })).filter((x) => isSelectInput(x.q.input));
+  if (selects.length) {
+    const parts = selects.map(({ q, n }) => {
+      const k = keyOf(q);
+      return q.input === "multi_select"
+        ? sql`SELECT ${sql.raw(String(n))} AS n, e AS v, count(*)::int AS c FROM ${from}, jsonb_array_elements_text(CASE WHEN jsonb_typeof(data->${k}) = 'array' THEN data->${k} ELSE '[]'::jsonb END) e WHERE ${where} AND e <> '' GROUP BY e`
+        : sql`SELECT ${sql.raw(String(n))} AS n, data->>${k} AS v, count(*)::int AS c FROM ${from} WHERE ${where} AND data->>${k} IS NOT NULL AND data->>${k} <> '' GROUP BY data->>${k}`;
+    });
+    for (const r of (await db.execute(sql.join(parts, sql` UNION ALL `))).rows as { n: number; v: string; c: number }[]) {
+      const m = counts.get(Number(r.n)) ?? new Map<string, number>();
+      m.set(r.v, r.c);
+      counts.set(Number(r.n), m);
+    }
+  }
+  // the 3 latest answers of every text question in one statement
+  const latest = new Map<number, string[]>();
+  const texts = subset.map((q, n) => ({ q, n })).filter((x) => x.q.input === "text" || x.q.input === "long_text");
+  if (texts.length) {
+    const parts = texts.map(({ q, n }) => {
+      const t = sql`data->>${keyOf(q)}`;
+      return sql`(SELECT ${sql.raw(String(n))} AS n, left(${t}, 200) AS t FROM ${from} WHERE ${where} AND ${t} IS NOT NULL AND ${t} <> '' ORDER BY created_at DESC, id DESC LIMIT 3)`;
+    });
+    for (const r of (await db.execute(sql.join(parts, sql` UNION ALL `))).rows as { n: number; t: string }[]) latest.set(Number(r.n), [...(latest.get(Number(r.n)) ?? []), r.t]);
+  }
+  // quiz: share of the graded papers that got the question right (one place that computes it: form_scores.details)
+  const quizOn = !!live.pub.quiz?.enabled;
+  const rate = new Map<string, number>();
+  if (quizOn) {
+    for (const r of (await db.execute(sql`/*scope:system*/ SELECT d->>'question_id' AS qid, (count(*) FILTER (WHERE d->>'correct' = 'true'))::int AS ok, (count(*) FILTER (WHERE d->>'correct' IS NOT NULL))::int AS n FROM form_scores s, jsonb_array_elements(s.details) d WHERE s.form_id = ${f.id}::uuid AND s.result <> 'pending' AND s.row_id IN (SELECT id FROM ${from} WHERE ${where}) GROUP BY 1`)).rows as { qid: string; ok: number; n: number }[]) if (r.n > 0) rate.set(r.qid, round((r.ok / r.n) * 100));
+  }
+  const questions = subset.map((q, n): QuestionStat => {
+    const base: QuestionStat = { question_id: q.id, label: q.label, input: q.input, index: live.qs.indexOf(q) + 1, section: live.sec.get(q.id) ?? null, answered: Number(h["a" + n] ?? 0) };
+    const auto = quizOn && isGraded(q) && !isManual(q) && q.answer !== undefined && q.answer !== null;
+    if (quizOn) {
+      base.correct_rate = auto ? (rate.get(q.id) ?? null) : null;
+      base.expected = auto ? (labelValue(q, q.answer) ?? null) : null;
+    }
+    if (isSelectInput(q.input)) {
+      const names = optionNamesOf(live.cols, q);
+      const opts = q.options ?? [];
+      const right = new Set(auto ? (Array.isArray(q.answer) ? q.answer : [q.answer]).map((x) => optionAt(q, x)).filter((x) => x >= 0) : []);
+      const per = new Array<number>(opts.length).fill(0);
+      const strange = new Map<string, number>();
+      for (const [v, c] of counts.get(n) ?? []) {
+        const i = slotOf(q, v, names);
+        if (i >= 0) per[i]! += c;
+        else strange.set(names.get(v) ?? v, (strange.get(names.get(v) ?? v) ?? 0) + c);
+      }
+      const pct = (c: number) => (base.answered ? round((c / base.answered) * 100) : 0);
+      base.options = [
+        ...opts.map((o, i) => ({ label: o.label, count: per[i]!, percent: pct(per[i]!), ...(quizOn ? { correct: right.has(i) } : {}) })),
+        ...[...strange].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label, c]) => ({ label, count: c, percent: pct(c), ...(quizOn ? { correct: false } : {}) })),
+      ];
+    } else if (NUMERIC.has(q.input) && base.answered > 0) {
+      base.number = { avg: round(Number(h["v" + n])), min: Number(h["lo" + n]), max: Number(h["hi" + n]) };
+    } else if (q.input === "text" || q.input === "long_text") {
+      base.latest = latest.get(n) ?? [];
+    }
+    return base;
+  });
+  return { head: { total: h.total as number, today: h.today as number, last_at: h.last_at ? new Date(h.last_at as string | Date).toISOString() : null }, questions };
 }
 
 export const gradeOperations = [
@@ -378,7 +552,7 @@ export const gradeOperations = [
       const names = new Map<string, string>();
       if (personQs.length) {
         const pids = [...new Set(res.items.flatMap((r) => personQs.flatMap((q) => userIdsOf(r.data[q.column_id!]))))];
-        if (pids.length) for (const p of (await ctx.db.execute(sql`/*scope:system*/ SELECT id, full_name FROM users WHERE id = ANY(${`{${pids.join(",")}}`}::uuid[])`)).rows as { id: string; full_name: string | null }[]) names.set(p.id, p.full_name ?? p.id);
+        for (const [id, n] of await userNames(ctx.db, pids)) names.set(id, n ?? id);
       }
       const personName = (v: unknown) => { const ids = userIdsOf(v); if (!ids.length) return null; return typeof v === "string" ? (names.get(v) ?? v) : ids.map((id) => names.get(id) ?? id); };
       const items = res.items.map((r) => {
@@ -393,8 +567,8 @@ export const gradeOperations = [
 
   defineQuery({
     name: "form.response.summary",
-    summary: "Tóm tắt phản hồi của form: tổng, hôm nay (giờ Việt Nam), phản hồi gần nhất, thống kê theo từng câu và điểm bài kiểm tra.",
-    description: "Tính bằng SQL trên đúng các dòng mà `form.response.list` đọc (bằng quyền chủ form, không tính dòng đã xoá). Câu chọn một/nhiều: số và % từng lựa chọn, mẫu số là số phản hồi có trả lời câu đó (chọn nhiều thì mỗi phản hồi tính một lần cho mỗi lựa chọn nó chứa, nên tổng % có thể quá 100). Câu số/tiền/phần trăm/sao/thang: trung bình, nhỏ nhất, lớn nhất. Câu văn bản: 3 câu trả lời mới nhất, cắt 200 ký tự. Bài kiểm tra: điểm trung bình và tỉ lệ đạt của bài đã chấm; bài chờ chấm không tính và được đếm riêng.",
+    summary: "Tóm tắt phản hồi của form: tổng, hôm nay (giờ Việt Nam), phản hồi gần nhất, thống kê MỌI câu (có cột nối còn sống) và điểm bài kiểm tra.",
+    description: "Tính bằng SQL trên đúng các dòng mà `form.response.list` đọc (bằng quyền chủ form, không tính dòng đã xoá); cả form là vài truy vấn, không phải mỗi câu một truy vấn. Mỗi câu có `index` (số thứ tự, từ 1) và `section` (tiêu đề phần gần nhất phía trước). Câu chọn một/nhiều: MỌI lựa chọn theo thứ tự cấu hình (kể cả 0 lượt), giá trị lạ nối cuối; mẫu số là số phản hồi có trả lời câu đó (chọn nhiều thì tổng % có thể quá 100). Câu số/tiền/phần trăm/sao/thang: trung bình, nhỏ nhất, lớn nhất. Câu văn bản: 3 câu trả lời mới nhất, cắt 200 ký tự. Bài kiểm tra: mỗi lựa chọn có `correct`, mỗi câu chấm tự động có `correct_rate` (% bài đã chấm làm đúng) và `expected` (đáp án đúng; chỉ chủ form đọc được lệnh này); điểm trung bình và tỉ lệ đạt của bài đã chấm, bài chờ chấm đếm riêng.",
     permission: "form:form:create",
     aiAllowed: true,
     menu: "form",
@@ -403,51 +577,22 @@ export const gradeOperations = [
       total: z.number().int(),
       today: z.number().int(),
       last_at: z.string().nullable(),
-      questions: z.array(z.object({
-        question_id: z.string(), label: z.string(), input: z.string(), answered: z.number().int(),
-        options: z.array(z.object({ label: z.string(), count: z.number().int(), percent: z.number() })).optional(),
-        number: z.object({ avg: z.number(), min: z.number(), max: z.number() }).optional(),
-        latest: z.array(z.string()).optional(),
-      })),
+      question_count: z.number().int(),
+      questions: z.array(QuestionStatOut),
       quiz: z.object({ graded: z.number().int(), pending: z.number().int(), avg_score: z.number().nullable(), max_score: z.number().nullable(), pass_rate: z.number().nullable() }).nullable(),
     }),
     http: { method: "GET", path: "/forms/:form_id/responses/summary" },
     handler: async (ctx, i) => {
       const f = await formOf(ctx.db, i.form_id);
       if (f.ownerId !== ctx.actor.userId) throw new AppError("not_found", "Không tìm thấy form.");
-      const empty = { total: 0, today: 0, last_at: null, questions: [], quiz: null };
+      const empty = { total: 0, today: 0, last_at: null, question_count: 0, questions: [], quiz: null };
       if (!f.tableId) return empty;
-      const cfg = f.draft;
-      const pub = f.publishedVersion ? ((await versionConfig(ctx.db, f.id, f.publishedVersion)) ?? cfg) : cfg;
-      const cols = await liveColumns(ctx.db, f.tableId);
-      const qs = questionsOf(pub).filter((q) => q.column_id && cols.has(q.column_id)).slice(0, 40);
+      const live = await liveQuestions(ctx.db, f);
       const { acc } = await ownerAccess(ctx, f);
       const from = sql`${acc.rel()} dh_rows`;
       const where = sql`${acc.rows()} AND deleted_at IS NULL`;
-      const day = sql`date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh'`;
-      const head = (await ctx.db.execute(sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE created_at >= ${day}))::int AS today, max(created_at) AS last_at FROM ${from} WHERE ${where}`)).rows[0] as Raw;
-      const out: { question_id: string; label: string; input: string; answered: number; options?: { label: string; count: number; percent: number }[]; number?: { avg: number; min: number; max: number }; latest?: string[] }[] = [];
-      for (const q of qs) {
-        const key = sql.raw(`'${assertColumnKey(q.column_id!)}'`);
-        const base = { question_id: q.id, label: q.label, input: q.input, answered: 0 };
-        if (q.input === "single_select" || q.input === "multi_select") {
-          const multi = q.input === "multi_select";
-          const val = multi ? sql`jsonb_array_elements_text(CASE WHEN jsonb_typeof(data->${key}) = 'array' THEN data->${key} ELSE '[]'::jsonb END)` : sql`data->>${key}`;
-          const rows = (await ctx.db.execute(sql`SELECT v, count(*)::int AS n FROM (SELECT ${val} AS v FROM ${from} WHERE ${where}${multi ? sql`` : sql` AND data->>${key} IS NOT NULL AND data->>${key} <> ''`}) s WHERE v IS NOT NULL AND v <> '' GROUP BY v ORDER BY n DESC, v`)).rows as { v: string; n: number }[];
-          const ans = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM ${from} WHERE ${where} AND data->${key} IS NOT NULL AND data->${key} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)`)).rows[0] as { n: number };
-          const names = new Map<string, string>([...(cols.get(q.column_id!)?.options ?? []).map((o) => [o.id, o.name] as [string, string]), ...(q.options ?? []).filter((o) => o.id).map((o) => [o.id!, o.label] as [string, string])]);
-          out.push({ ...base, answered: ans.n, options: rows.map((r) => ({ label: names.get(r.v) ?? r.v, count: r.n, percent: ans.n ? round((r.n / ans.n) * 100) : 0 })) });
-        } else if (["number", "currency", "percent", "rating", "scale"].includes(q.input)) {
-          const num = sql`(data->>${key})::double precision`;
-          const r = (await ctx.db.execute(sql`SELECT count(*)::int AS n, avg(${num}) AS a, min(${num}) AS lo, max(${num}) AS hi FROM ${from} WHERE ${where} AND jsonb_typeof(data->${key}) = 'number'`)).rows[0] as Raw;
-          out.push({ ...base, answered: r.n as number, ...((r.n as number) > 0 ? { number: { avg: round(Number(r.a)), min: Number(r.lo), max: Number(r.hi) } } : {}) });
-        } else if (q.input === "text" || q.input === "long_text") {
-          const txt = sql`data->>${key}`;
-          const ans = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM ${from} WHERE ${where} AND ${txt} IS NOT NULL AND ${txt} <> ''`)).rows[0] as { n: number };
-          const last = (await ctx.db.execute(sql`SELECT left(${txt}, 200) AS t FROM ${from} WHERE ${where} AND ${txt} IS NOT NULL AND ${txt} <> '' ORDER BY created_at DESC, id DESC LIMIT 3`)).rows as { t: string }[];
-          out.push({ ...base, answered: ans.n, latest: last.map((x) => x.t) });
-        }
-      }
+      const { head, questions } = await questionStats(ctx.db, f, live, live.qs, from, where);
+      const pub = live.pub;
       let quiz: { graded: number; pending: number; avg_score: number | null; max_score: number | null; pass_rate: number | null } | null = null;
       if (pub.quiz?.enabled) {
         const hundred = pub.quiz.scale === "100";
@@ -461,7 +606,116 @@ export const gradeOperations = [
           FROM form_scores s WHERE s.form_id = ${f.id}::uuid AND s.row_id IN (SELECT id FROM ${from} WHERE ${where})`)).rows[0] as Raw;
         quiz = { graded: s.graded as number, pending: s.pending as number, avg_score: s.avg_score === null ? null : round(Number(s.avg_score)), max_score: s.avg_score === null ? null : hundred ? 100 : round(Number(s.avg_max)), pass_rate: (s.judged as number) > 0 ? round(((s.pass_n as number) / (s.judged as number)) * 100) : null };
       }
-      return { total: head.total as number, today: head.today as number, last_at: head.last_at ? new Date(head.last_at as string | Date).toISOString() : null, questions: out, quiz };
+      return { ...head, question_count: questions.length, questions, quiz };
+    },
+  }),
+
+  defineQuery({
+    name: "form.response.question",
+    summary: "Một câu hỏi của form xem theo phản hồi: câu chọn có người chọn từng lựa chọn; câu văn bản/số/ngày có danh sách câu trả lời kèm tên người điền (phân trang).",
+    description: "Chỉ chủ form. Câu chọn: như một phần tử của `form.response.summary` và mỗi lựa chọn có `respondents` (tối đa 50 người, mới nhất trước) cùng `respondent_total`. Các câu khác: `answers` mới nhất trước, phân trang bằng `cursor` (`next_cursor` của trang trước). `name` là tên tài khoản tạo dòng; form công khai không đăng nhập thì null.",
+    permission: "form:form:create",
+    aiAllowed: true,
+    menu: "form",
+    input: z.object({ form_id: Id, question_id: z.string().max(60), limit: z.coerce.number().int().min(1).max(200).default(50), cursor: z.string().max(200).optional() }),
+    output: QuestionStatOut.extend({
+      total: z.number().int(),
+      answers: z.array(z.object({ row_id: Id, name: z.string().nullable(), value: z.unknown(), created_at: z.string() })).optional(),
+      next_cursor: z.string().nullable().optional(),
+    }),
+    http: { method: "GET", path: "/forms/:form_id/responses/questions/:question_id" },
+    handler: async (ctx, i) => {
+      const f = await formOf(ctx.db, i.form_id);
+      if (f.ownerId !== ctx.actor.userId) throw new AppError("not_found", "Không tìm thấy form.");
+      const live = await liveQuestions(ctx.db, f);
+      const q = live.qs.find((x) => x.id === i.question_id);
+      if (!q || !f.tableId) throw new AppError("not_found", "Không tìm thấy câu hỏi.");
+      const { acc } = await ownerAccess(ctx, f);
+      const from = sql`${acc.rel()} dh_rows`;
+      const where = sql`${acc.rows()} AND deleted_at IS NULL`;
+      const { questions } = await questionStats(ctx.db, f, live, [q], from, where);
+      const stat = questions[0]!;
+      const key = sql.raw(`'${assertColumnKey(q.column_id!)}'`);
+      if (isSelectInput(q.input)) {
+        const multi = q.input === "multi_select";
+        const val = multi ? sql`e` : sql`data->>${key}`;
+        const lateral = multi ? sql`, jsonb_array_elements_text(CASE WHEN jsonb_typeof(data->${key}) = 'array' THEN data->${key} ELSE '[]'::jsonb END) e` : sql``;
+        const rows = (await ctx.db.execute(sql`SELECT id, created_by, created_at, v FROM (
+            SELECT id, created_by, created_at, v, row_number() OVER (PARTITION BY v ORDER BY created_at DESC, id DESC) AS rn
+            FROM (SELECT dh_rows.id, dh_rows.created_by, dh_rows.created_at, ${val} AS v FROM ${from}${lateral} WHERE ${where}) x WHERE v IS NOT NULL AND v <> ''
+          ) y WHERE rn <= ${MAX_RESPONDENTS}`)).rows as { id: string; created_by: string | null; created_at: string | Date; v: string }[];
+        const names = await userNames(ctx.db, rows.map((r) => r.created_by).filter((x): x is string => !!x));
+        const optNames = optionNamesOf(live.cols, q);
+        const slot = new Map<string, typeof rows>();
+        for (const r of rows) {
+          const k = optionSlot(q, r.v, optNames);
+          slot.set(k, [...(slot.get(k) ?? []), r]);
+        }
+        const options = (stat.options ?? []).map((o, n) => {
+          const list = [...(slot.get(slotKey(q, o, n)) ?? [])].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, MAX_RESPONDENTS);
+          return { ...o, respondents: list.map((r) => ({ row_id: r.id, name: r.created_by ? (names.get(r.created_by) ?? null) : null })), respondent_total: o.count };
+        });
+        return { ...stat, options, total: stat.answered };
+      }
+      const present = sql`data->${key} IS NOT NULL AND data->${key} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)`;
+      let cur = sql``;
+      if (i.cursor) {
+        const [ct, cid] = i.cursor.split("|");
+        if (!ct || !cid || !/^[0-9a-f-]{36}$/i.test(cid) || Number.isNaN(Date.parse(ct))) throw new AppError("validation_error", "Cursor không hợp lệ.");
+        cur = sql`AND (created_at, id) < (${ct}::timestamptz, ${cid}::uuid)`;
+      }
+      const rows = (await ctx.db.execute(sql`SELECT id, created_by, created_at::text AS ct, data->${key} AS v FROM ${from} WHERE ${where} AND ${present} ${cur} ORDER BY created_at DESC, id DESC LIMIT ${i.limit + 1}`)).rows as { id: string; created_by: string | null; ct: string; v: unknown }[];
+      const page = rows.slice(0, i.limit);
+      const pids = q.input === "user" ? page.flatMap((r) => userIdsOf(r.v)) : [];
+      const names = await userNames(ctx.db, [...page.map((r) => r.created_by).filter((x): x is string => !!x), ...pids]);
+      const answers = page.map((r) => ({ row_id: r.id, name: r.created_by ? (names.get(r.created_by) ?? null) : null, value: q.input === "user" ? personValue(r.v, names) : r.v, created_at: new Date(r.ct).toISOString() }));
+      const last = page[page.length - 1];
+      return { ...stat, total: stat.answered, answers, next_cursor: rows.length > i.limit && last ? `${last.ct}|${last.id}` : null };
+    },
+  }),
+
+  defineQuery({
+    name: "form.response.get",
+    summary: "Một phản hồi: người điền, ngày, mọi câu (kể cả câu bỏ trống) theo thứ tự đọc; bài kiểm tra có điểm và từng câu đúng/sai, đáp án đúng.",
+    description: "Chỉ chủ form. Điểm lấy từ `form_scores` (không chấm lại). `correct` là null khi câu chấm tay chưa chấm hoặc câu không chấm điểm.",
+    permission: "form:form:create",
+    aiAllowed: true,
+    menu: "form",
+    input: z.object({ form_id: Id, row_id: Id }),
+    output: z.object({
+      row_id: Id,
+      name: z.string().nullable(),
+      created_at: z.string(),
+      quiz: z.object({ score: z.number(), max: z.number(), result: z.string().nullable(), pending: z.boolean(), attempt: z.number().int(), graded_at: z.string().nullable() }).nullable(),
+      items: z.array(z.object({ question_id: z.string(), index: z.number().int(), section: z.string().nullable(), label: z.string(), input: z.string(), value: z.unknown(), correct: z.boolean().nullable().optional(), points: z.number().nullable().optional(), max: z.number().nullable().optional(), expected: z.unknown().optional() })),
+    }),
+    http: { method: "GET", path: "/forms/:form_id/responses/:row_id" },
+    handler: async (ctx, i) => {
+      const f = await formOf(ctx.db, i.form_id);
+      if (f.ownerId !== ctx.actor.userId) throw new AppError("not_found", "Không tìm thấy form.");
+      const live = await liveQuestions(ctx.db, f);
+      const { acc, schema } = await ownerAccess(ctx, f);
+      const row = (await getRow(ctx.db, acc, schema, i.row_id, { labels: true })) as unknown as { id: string; created_at: string | Date; created_by?: string | null; data: Record<string, unknown> };
+      const [sc] = (await ctx.db.execute(sql`/*scope:system*/ SELECT * FROM form_scores WHERE form_id = ${f.id}::uuid AND row_id = ${i.row_id}::uuid`)).rows as unknown as (ScoreRow | undefined)[];
+      const quizCfg = sc ? ((await versionConfig(ctx.db, f.id, sc.form_version)) ?? live.pub) : live.pub;
+      const quizOn = !!quizCfg.quiz?.enabled && !!sc;
+      const byId = new Map((sc?.details ?? []).map((d) => [d.question_id, d]));
+      const pids = live.qs.filter((q) => q.input === "user").flatMap((q) => userIdsOf(row.data[q.column_id!]));
+      const names = await userNames(ctx.db, [...pids, ...(row.created_by ? [row.created_by] : [])]);
+      const items = live.qs.map((q, n) => {
+        const raw = row.data[q.column_id!] ?? null;
+        const base = { question_id: q.id, index: n + 1, section: live.sec.get(q.id) ?? null, label: q.label, input: q.input, value: q.input === "user" ? personValue(raw, names) : raw };
+        if (!quizOn) return base;
+        const d = byId.get(q.id);
+        const auto = isGraded(q) && !isManual(q) && q.answer !== undefined && q.answer !== null;
+        return { ...base, correct: d?.correct ?? null, points: d ? round(d.points) : null, max: d?.max ?? null, expected: auto ? (labelValue(q, q.answer) ?? null) : null };
+      });
+      let quiz = null;
+      if (quizOn && quizCfg.quiz?.enabled) {
+        const sum = summarize(quizCfg.quiz, { score: sc!.score, max: sc!.max_score, pending: sc!.result === "pending", floorFailed: sc!.floor_failed });
+        quiz = { score: sum.score, max: sum.max, result: RESULT_LABEL[sc!.result], pending: sc!.result === "pending", attempt: sc!.attempt_no, graded_at: iso(sc!.graded_at) };
+      }
+      return { row_id: row.id, name: row.created_by ? (names.get(row.created_by) ?? null) : null, created_at: new Date(row.created_at).toISOString(), quiz, items };
     },
   }),
 ];

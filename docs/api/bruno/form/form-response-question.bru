@@ -1,0 +1,25 @@
+meta {
+  name: form.response.question
+  type: http
+  seq: 35
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/responses/questions/{{question_id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  ~limit: 50
+  ~cursor: cursor
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Một câu hỏi của form xem theo phản hồi: câu chọn có người chọn từng lựa chọn; câu văn bản/số/ngày có danh sách câu trả lời kèm tên người điền (phân trang).
+  Quyền: `form:form:create`.
+}

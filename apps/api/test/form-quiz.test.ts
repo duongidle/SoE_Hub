@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
-import { makeApp, type TestApp } from "./helpers";
+import { devHeaders, makeApp, type TestApp } from "./helpers";
 import { fillToken, resetSpamState } from "../src/modules/form";
 
 let t: TestApp;
@@ -362,12 +362,65 @@ describe("form: clone, responses, transfer, trash", () => {
     const sm = await a("form.response.summary", { form_id: x.id });
     expect(sm).toMatchObject({ total: 3, today: 3, quiz: { graded: 3, pending: 0, avg_score: 66.67, max_score: 100, pass_rate: 66.67 } });
     const by = Object.fromEntries((sm.questions as { question_id: string }[]).map((z) => [z.question_id, z])) as Record<string, Record<string, unknown>>;
-    expect(by.s!.options).toEqual([{ label: "A", count: 2, percent: 66.67 }, { label: "B", count: 1, percent: 33.33 }]);
+    expect(by.s!.options).toEqual([{ label: "A", count: 2, percent: 66.67, correct: true }, { label: "B", count: 1, percent: 33.33, correct: false }]);
     expect(by.n).toMatchObject({ answered: 3, number: { avg: 5, min: 2, max: 9 } });
     expect(by.t!.latest).toEqual(["ba", "hai", "một"]);
     expect((await fails(u("form.response.summary", { form_id: x.id }))).code).toBe("not_found");
     const none = await quizForm([q("s", "text", { answer: ["x"], points: 1 })], {});
     expect(await a("form.response.summary", { form_id: none.id })).toMatchObject({ total: 0, today: 0, last_at: null });
+  });
+
+  it("summary of a long form: every question, every option in config order (0 votes too), sections, quiz correct / correct_rate; question and get; only the owner", async () => {
+    const heading = (id: string, text: string) => ({ id, type: "heading", text });
+    const blocks: unknown[] = [
+      heading("h1", "Phần 1"),
+      q("s", "single_select", { options: [{ label: "A" }, { label: "B" }, { label: "C" }], answer: "B", points: 2 }),
+      q("m", "multi_select", { options: [{ label: "X" }, { label: "Y" }, { label: "Z" }], answer: ["X", "Z"], points: 2 }),
+      { id: "pb", type: "page_break" },
+      heading("h2", "Phần 2"),
+      q("free", "long_text", { points: 5 }),
+      q("n", "number"),
+      ...Array.from({ length: 56 }, (_, i) => q(`t${i}`, "text")),
+    ];
+    const x = await quizForm(blocks, { show: "score", scale: "100", max_attempts: 5, pass: { type: "percent", value: 50 } });
+    await submit(x.code, { s: "B", m: ["X", "Z"], free: "bài dài", n: 4, t0: "một" });
+    await submit(x.code, { s: "A", m: ["X"], n: 6, t0: "hai" });
+    const sm = await a("form.response.summary", { form_id: x.id });
+    expect(sm.question_count).toBe(60);
+    expect(sm.questions).toHaveLength(60);
+    const by = Object.fromEntries((sm.questions as { question_id: string }[]).map((z) => [z.question_id, z])) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(by.s.options).toEqual([{ label: "A", count: 1, percent: 50, correct: false }, { label: "B", count: 1, percent: 50, correct: true }, { label: "C", count: 0, percent: 0, correct: false }]);
+    expect(by.m.options.map((o: { label: string; count: number; correct: boolean }) => [o.label, o.count, o.correct])).toEqual([["X", 2, true], ["Y", 0, false], ["Z", 1, true]]);
+    expect([by.s.index, by.s.section, by.free.index, by.free.section, by.t55.index, by.t55.section]).toEqual([1, "Phần 1", 3, "Phần 2", 60, "Phần 2"]);
+    expect(by.s.expected).toBe("B");
+    expect(by.free.correct_rate).toBeNull();
+    // both papers wait for the grader, so nothing is graded yet and there is no rate
+    expect(by.s.correct_rate).toBeNull();
+    const firstPaper = ((await a("form.grade.list", { form_id: x.id })).items as { response_id: string }[])[0]!.response_id;
+    await a("form.grade.submit", { response_id: firstPaper, items: [{ question_id: "free", points: 5 }] });
+    const after = await a("form.response.summary", { form_id: x.id });
+    expect((after.questions as { question_id: string; correct_rate: number | null }[]).find((z) => z.question_id === "s")!.correct_rate).toBe(100);
+
+    const one = await a("form.response.question", { form_id: x.id, question_id: "s" });
+    expect(one.options.map((o: { label: string; respondent_total: number; respondents: { name: string }[] }) => [o.label, o.respondent_total, o.respondents.map((p) => p.name)])).toEqual([["A", 1, [org.userA2.name]], ["B", 1, [org.userA2.name]], ["C", 0, []]]);
+    const txt = await a("form.response.question", { form_id: x.id, question_id: "t0", limit: 1 });
+    expect(txt.answers.map((z: { value: string; name: string }) => [z.value, z.name])).toEqual([["hai", org.userA2.name]]);
+    const next = await a("form.response.question", { form_id: x.id, question_id: "t0", limit: 1, cursor: txt.next_cursor });
+    expect(next.answers.map((z: { value: string }) => z.value)).toEqual(["một"]);
+    expect(next.next_cursor).toBeNull();
+
+    const rid = ((await a("form.response.list", { form_id: x.id })).items as { row_id: string; answers: Record<string, unknown> }[]).find((z) => z.answers.t0 === "một")!.row_id;
+    const got = await a("form.response.get", { form_id: x.id, row_id: rid });
+    expect(got).toMatchObject({ row_id: rid, name: org.userA2.name, quiz: { max: 100, attempt: 1, pending: false } });
+    expect(got.items).toHaveLength(60);
+    expect(got.items.find((z: { question_id: string }) => z.question_id === "s")).toMatchObject({ value: "B", correct: true, expected: "B", index: 1, section: "Phần 1" });
+    expect(got.items.find((z: { question_id: string }) => z.question_id === "free")).toMatchObject({ correct: null, points: 5, max: 5 });
+    expect(got.items.find((z: { question_id: string }) => z.question_id === "t5")).toMatchObject({ value: null });
+
+    for (const call of [u("form.response.question", { form_id: x.id, question_id: "s" }), u("form.response.get", { form_id: x.id, row_id: rid })]) expect((await fails(call)).code).toBe("not_found");
+    // "summary" is a path of its own, not a response id
+    const http = await t.app.inject({ method: "GET", url: `/api/v1/forms/${x.id}/responses/summary`, headers: devHeaders(org.userA1.id) });
+    expect(http.statusCode).toBe(200);
   });
 
   it("an owner change moves the forms with the datahubs; a deleted column switches the question off and tells the owner", async () => {

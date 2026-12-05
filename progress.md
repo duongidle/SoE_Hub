@@ -17,8 +17,15 @@ Cập nhật: 05/12/2026
 
 Mockup: `design/soe_hub_dynamic_form_ket_qua_phan_hoi_google_forms_style.html` (3 tab Tóm tắt / Câu hỏi / Cá nhân). Thay `apps/web/src/pages/form/responses.tsx`. Hai agent Sonnet:
 
-- [ ] A (server): `form.response.summary` bỏ giới hạn 40 câu, trả mọi lựa chọn theo thứ tự cấu hình (kể cả 0), `correct` từng lựa chọn và tỉ lệ đúng từng câu (bài kiểm tra), `section` của câu; lệnh mới `form.response.question` (một câu: ai chọn gì, câu trả lời văn bản/số kèm tên, phân trang) và `form.response.get` (một phản hồi: mọi câu, đúng/sai, đáp án đúng). Test `form-quiz`, OpenAPI, Bruno. Bàn giao ở đây.
+- [x] A (server) xong. Test: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/api/test/form-quiz.test.ts apps/api/test/form.test.ts` 46 pass / 0 fail / 0 skip. OpenAPI và Bruno (`form-response-get.bru`, `form-response-question.bru`) đã sinh. Quyết định: `module7-quyet-dinh-khi-code.md` cuối file.
 - [ ] B (web): dựng lại `responses.tsx` theo mockup, sửa e2e `stage7`, `stage12e2`.
+
+**Bàn giao cho nửa B (web)** (chủ form gọi; người khác nhận `not_found`). Mọi đường dưới `/api/v1`.
+- `GET /forms/:form_id/responses/summary` -> `{ total, today, last_at, question_count, quiz|null, questions: [...] }`. Mỗi câu: `{ question_id, label, input, index (từ 1), section (string|null), answered, options?, number?{avg,min,max}, latest?[string], correct_rate?, expected? }`. Câu chọn: `options: [{ label, count, percent, correct? }]` đủ mọi lựa chọn theo thứ tự cấu hình (0 lượt vẫn có), giá trị lạ nối cuối. Chỉ bài kiểm tra mới có `correct` (mỗi lựa chọn), `correct_rate` (% đúng của bài đã chấm, null nếu câu chấm tay hoặc chưa có bài chấm) và `expected` (nhãn đáp án; số/khoảng thì giữ dạng gốc). Câu ngày, người, file... chỉ có `answered`. `quiz` cấp ngoài như cũ `{ graded, pending, avg_score, max_score, pass_rate }`.
+- `GET /forms/:form_id/responses/questions/:question_id?limit=50&cursor=` -> phần tử như trên cộng `total`. Câu chọn: mỗi option có `respondents: [{ row_id, name }]` (tối đa 50, mới nhất trước) và `respondent_total`. Câu khác: `answers: [{ row_id, name, value, created_at }]` mới nhất trước, `next_cursor` (string|null, gửi lại làm `cursor`). `name` null với form công khai. `value`: câu người đã đổi ra tên, ngày giữ ISO.
+- `GET /forms/:form_id/responses/:row_id` -> `{ row_id, name, created_at, quiz: { score, max, result, pending, attempt, graded_at }|null, items: [{ question_id, index, section, label, input, value, correct?, points?, max?, expected? }] }`. Mọi câu kể cả bỏ trống (`value: null`) theo thứ tự đọc; `correct/points/max/expected` chỉ có khi là bài kiểm tra (correct null khi câu chấm tay chưa chấm). `value` câu chọn đã là tên lựa chọn. `row_id` lấy từ `respondents`, `answers` hay `form.response.list`.
+- `section`: tên nhóm nếu nhóm có tên, không thì tiêu đề (heading) gần nhất phía trước; ngắt trang không tên không mở phần mới; câu trước tiêu đề đầu tiên có null.
+- Chưa có: thời gian làm bài (hệ thống không lưu), tên người điền cho form công khai. Không chỗ dở.
 
 ## Bước tiếp: v1 (update đầu tiên)
 

@@ -1,0 +1,20 @@
+meta {
+  name: form.response.get
+  type: http
+  seq: 36
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/responses/{{row_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Một phản hồi: người điền, ngày, mọi câu (kể cả câu bỏ trống) theo thứ tự đọc; bài kiểm tra có điểm và từng câu đúng/sai, đáp án đúng.
+  Quyền: `form:form:create`.
+}
