@@ -44,8 +44,7 @@ function Body({ q, quiz, onOpen }: { q: QSum; quiz: boolean; onOpen: () => void 
             <button type="button" onClick={onOpen} className="mt-2 text-xs font-medium text-primary hover:underline">Xem tất cả</button>
           </>
         ))}
-        {!q.options && !q.number && !q.latest && <p className="text-xs text-muted-foreground">Câu này chưa có thống kê. Xem từng người ở tab Cá nhân.</p>}
-      </div>
+              </div>
       {ring && <div className="flex justify-center sm:justify-end"><Ring percent={ring.p} tone={ring.tone} label={ring.label} /></div>}
     </div>
   );
@@ -95,20 +94,21 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
       {list.length === 0 ? <FilteredEmptyState onClear={clear} /> : (
         <div className="flex flex-col gap-3">
           {shown.map((q) => {
-            const o = isOpen(q);
+            const bare = !q.options && !q.number && !q.latest;
+            const o = isOpen(q) && !bare;
             return (
               <section key={q.question_id} className="rounded-card border border-border bg-card" data-testid="question-summary">
                 <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
                   <button type="button" className="flex min-w-0 flex-1 items-start gap-3 text-left" aria-expanded={o} onClick={() => setOpen((s) => ({ ...s, [q.question_id]: !o }))}>
                     <span className="mt-0.5 shrink-0 rounded-md bg-primary-soft px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary">{codeOf(q.index, total)}</span>
                     <span className="min-w-0 flex-1">
-                      {o && <span className="mb-0.5 block text-xs text-muted-foreground">{q.section ? `${q.section} · ` : ""}<span className="tabular-nums">{q.answered} trả lời</span></span>}
-                      <span className={cn("block text-sm font-medium [overflow-wrap:anywhere]", !o && "truncate")}>{q.label}</span>
+                      {(o || bare) && <span className="mb-0.5 block text-xs text-muted-foreground">{q.section ? `${q.section} · ` : ""}<span className="tabular-nums">{q.answered} trả lời</span></span>}
+                      <span className={cn("block text-sm font-medium [overflow-wrap:anywhere]", !o && !bare && "truncate")}>{q.label}</span>
                     </span>
                   </button>
-                  {!o && <ChipRate q={q} quiz={quiz} />}
-                  {o && <button type="button" className={smallBtn} onClick={() => onOpenQuestion(q.index)}>Xem chi tiết</button>}
-                  <button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label={o ? "Thu gọn câu" : "Mở câu"} onClick={() => setOpen((s) => ({ ...s, [q.question_id]: !o }))}>{o ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
+                  {!o && !bare && <ChipRate q={q} quiz={quiz} />}
+                  {(o || bare) && <button type="button" className={smallBtn} onClick={() => onOpenQuestion(q.index)}>Xem chi tiết</button>}
+                  {!bare && (<button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label={o ? "Thu gọn câu" : "Mở câu"} onClick={() => setOpen((s) => ({ ...s, [q.question_id]: !o }))}>{o ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>)}
                 </div>
                 {o && <Body q={q} quiz={quiz} onOpen={() => onOpenQuestion(q.index)} />}
               </section>

@@ -21,7 +21,7 @@ const STATE_LABEL: Record<string, string> = { open: "Đang nhận", paused: "T�
 const VIEWS = { muc: "tom-tat", cau: "1" };
 type View = "tom-tat" | "cau-hoi" | "ca-nhan";
 
-const Stat = ({ label, children, sub, testid }: { label: string; children: React.ReactNode; sub?: React.ReactNode; testid?: string }) => (
+const Stat = ({ label, children, sub, testid }: { label: React.ReactNode; children: React.ReactNode; sub?: React.ReactNode; testid?: string }) => (
   <div className="min-w-0 rounded-xl border border-border-soft bg-muted/40 px-3 py-2 sm:px-4 sm:py-3" data-testid={testid}>
     <span className="text-xs font-medium text-muted-foreground">{label}</span>
     <div className="mt-0.5 text-lg font-semibold leading-tight tabular-nums sm:text-[22px]">{children}</div>
@@ -61,11 +61,11 @@ export function ResponsesTab({ form, onShare, reload }: { form: FormDetail; onSh
           </Stat>
           <Stat label="Câu hỏi" testid="stat-questions">{s?.question_count ?? "—"}</Stat>
           {s?.quiz ? (
-            <Stat label="Điểm trung bình" testid="stat-avg" sub={<>{s.quiz.pass_rate !== null && <span>Đạt {fmtNum(s.quiz.pass_rate)}%</span>}{s.quiz.pending > 0 && <span className="text-warn">{s.quiz.pass_rate !== null ? " · " : ""}{s.quiz.pending} chờ chấm</span>}</>}>
-              {s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<span className="text-sm font-medium text-muted-foreground"> / {fmtNum(s.quiz.max_score ?? 0)}</span></>}
+            <Stat label={<><span className="sm:hidden">Điểm TB</span><span className="hidden sm:inline">Điểm trung bình</span></>} testid="stat-avg" sub={<>{s.quiz.pass_rate !== null && <span>Đạt {fmtNum(s.quiz.pass_rate)}%</span>}{s.quiz.pending > 0 && <span className="text-warn">{s.quiz.pass_rate !== null ? " · " : ""}{s.quiz.pending} chờ chấm</span>}</>}>
+              {s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<span className="whitespace-nowrap text-xs font-medium text-muted-foreground sm:text-sm"> / {fmtNum(s.quiz.max_score ?? 0)}</span></>}
             </Stat>
           ) : (
-            <Stat label="Phản hồi gần nhất" testid="stat-last"><span className="text-xs sm:text-base">{formatDateTime(s?.last_at ?? form.last_response_at)}</span></Stat>
+            <Stat label={<><span className="sm:hidden">Gần nhất</span><span className="hidden sm:inline">Phản hồi gần nhất</span></>} testid="stat-last"><span className="text-xs sm:text-base">{formatDateTime(s?.last_at ?? form.last_response_at)}</span></Stat>
           )}
         </div>
         {!none && <UnderTabs value={view} onChange={(v) => setUrl({ muc: v })} items={[{ value: "tom-tat", label: "Tóm tắt" }, { value: "cau-hoi", label: "Câu hỏi" }, { value: "ca-nhan", label: "Cá nhân" }]} />}

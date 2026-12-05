@@ -13,7 +13,7 @@ export interface QSum {
 export interface QuizSum { graded: number; pending: number; avg_score: number | null; max_score: number | null; pass_rate: number | null }
 export interface Summary { total: number; today: number; last_at: string | null; question_count: number; quiz: QuizSum | null; questions: QSum[] }
 
-export const fmtNum = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(n);
+export const fmtNum = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(n);
 export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export const optLetter = (i: number) => (i < 26 ? LETTERS[i]! : String(i + 1));
 /** "Q07" padded to the digits of the total, so codes line up. */
