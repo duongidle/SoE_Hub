@@ -10,6 +10,7 @@ import { getRow, listRows } from "../datahub/rows-read";
 import { ROW_EVENTS } from "../datahub/shared";
 import { TableSchema } from "../datahub/table-schema";
 import { assertColumnKey } from "../datahub/types";
+import { userIdsOf } from "../datahub/user-values";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
 import { isGraded, isManual, RESULT_LABEL, rubricPoints, scoreCells, summarize, totals, round, type ItemScore, type Result } from "./quiz";
@@ -372,9 +373,17 @@ export const gradeOperations = [
       const ids = res.items.map((r) => r.id as string);
       if (ids.length) for (const s of (await ctx.db.execute(sql`/*scope:system*/ SELECT row_id, score, max_score, result, floor_failed, attempt_no, form_version FROM form_scores WHERE form_id = ${f.id}::uuid AND row_id = ANY(${`{${ids.join(",")}}`}::uuid[])`)).rows as Raw[]) scores.set(s.row_id as string, s);
       const quiz = pub.quiz?.enabled ? pub.quiz : null;
+      // "user" questions store person ids (one id, or a list with attributes): show names, one query for the whole page.
+      const personQs = qs.filter((q) => q.input === "user");
+      const names = new Map<string, string>();
+      if (personQs.length) {
+        const pids = [...new Set(res.items.flatMap((r) => personQs.flatMap((q) => userIdsOf(r.data[q.column_id!]))))];
+        if (pids.length) for (const p of (await ctx.db.execute(sql`/*scope:system*/ SELECT id, full_name FROM users WHERE id = ANY(${`{${pids.join(",")}}`}::uuid[])`)).rows as { id: string; full_name: string | null }[]) names.set(p.id, p.full_name ?? p.id);
+      }
+      const personName = (v: unknown) => { const ids = userIdsOf(v); if (!ids.length) return null; return typeof v === "string" ? (names.get(v) ?? v) : ids.map((id) => names.get(id) ?? id); };
       const items = res.items.map((r) => {
         const s = scores.get(r.id as string);
-        const answers = Object.fromEntries(qs.map((q) => [q.id, r.data[q.column_id!] ?? null]));
+        const answers = Object.fromEntries(qs.map((q) => [q.id, q.input === "user" ? personName(r.data[q.column_id!]) : (r.data[q.column_id!] ?? null)]));
         const sum = s && quiz ? summarize(quiz, { score: s.score as number, max: s.max_score as number, pending: s.result === "pending", floorFailed: !!s.floor_failed }) : null;
         return { row_id: r.id as string, created_at: new Date(r.created_at as string | Date).toISOString(), created_by: (r.created_by as string | null) ?? null, answers, quiz: s && sum ? { score: sum.score, max: sum.max, result: RESULT_LABEL[s.result as Result], attempt: s.attempt_no } : null };
       });

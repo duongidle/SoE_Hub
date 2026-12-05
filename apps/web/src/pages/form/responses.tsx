@@ -1,5 +1,5 @@
 // Tab Responses (design module7 7, 14): the count, the list, and the link to the table that holds the rows.
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Copy, ExternalLink, Search, Share2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -7,12 +7,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button, Input } from "@/components/ui/form";
 import { ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, apiList, fmtTime } from "@/lib/api";
+import { formatDate, formatDateTime } from "@soe/shared";
+import { api, apiList, fmtTime, qs as qsOf, type Page } from "@/lib/api";
 import { getTable } from "@/lib/datahub/api";
 import type { FormDetail } from "./model";
 
 interface Resp { row_id: string; created_at: string; created_by: string | null; answers: Record<string, unknown>; quiz: { score: number; max: number; result: string | null; attempt: number } | null }
-const show = (v: unknown): string => (v === undefined || v === null || v === "" ? "" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v));
+const show = (v: unknown, input?: string): string => {
+  if (v === undefined || v === null || v === "") return "";
+  if (input === "date" && typeof v === "string") return formatDate(v);
+  if (input === "datetime" && typeof v === "string") return formatDateTime(v);
+  return Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v);
+};
 
 interface QSummary { question_id: string; label: string; input: string; answered: number; options?: { label: string; count: number; percent: number }[]; number?: { avg: number; min: number; max: number }; latest?: string[] }
 interface Summary { total: number; today: number; last_at: string | null; questions: QSummary[]; quiz: { graded: number; pending: number; avg_score: number | null; max_score: number | null; pass_rate: number | null } | null }
@@ -64,9 +70,16 @@ const Stat = ({ label, children, testid }: { label: string; children: React.Reac
 /** `onShare` jumps to the Share step (the editor passes it); without it the empty state only offers to copy the link. */
 export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: () => void }) {
   const [search, setSearch] = useState("");
-  const q = useQuery({ queryKey: ["form-responses", form.id, search], queryFn: () => apiList<Resp>(`/forms/${form.id}/responses?limit=50${search ? `&search=${encodeURIComponent(search)}` : ""}`) });
+  const q = useInfiniteQuery({
+    queryKey: ["form-responses", form.id, search],
+    initialPageParam: "" as string,
+    queryFn: ({ pageParam }): Promise<Page<Resp>> => apiList<Resp>(`/forms/${form.id}/responses${qsOf({ limit: 50, search, cursor: pageParam })}`),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
   const table = useQuery({ queryKey: ["form-table", form.table_id], queryFn: () => getTable(form.table_id!), enabled: !!form.table_id });
-  const qs = ((q.data as unknown as { questions?: { question_id: string; label: string }[] } | undefined)?.questions ?? []).slice(0, 6);
+  const qs = ((q.data?.pages[0] as unknown as { questions?: { question_id: string; label: string; input: string }[] } | undefined)?.questions ?? []).slice(0, 6);
+  const showResult = form.is_quiz || rows.some((r) => r.quiz);
   const sum = useQuery({ queryKey: ["form-summary", form.id, form.response_count], queryFn: () => api<Summary>("GET", `/forms/${form.id}/responses/summary`), enabled: form.response_count > 0 });
   const listRef = useRef<HTMLElement>(null);
   const link = `${window.location.origin}/f/${form.code}`;
@@ -122,12 +135,13 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
                 <Input className="pl-8" placeholder="Tìm trong phản hồi" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Tìm phản hồi" />
               </div>
             </div>
-            {q.error ? <ErrorState error={q.error} /> : q.data?.data.length === 0 ? <FilteredEmptyState onClear={() => setSearch("")} /> : (
+            {q.error ? <ErrorState error={q.error} /> : q.data && rows.length === 0 ? <FilteredEmptyState onClear={() => setSearch("")} /> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="response-table">
-                  <thead className="bg-muted text-left text-xs font-medium text-muted-foreground"><tr><th className="p-2 pl-4">Lúc</th>{qs.map((x) => <th key={x.question_id} className="p-2">{x.label}</th>)}<th className="p-2">Kết quả</th></tr></thead>
-                  <tbody>{q.data?.data.map((r) => <tr key={r.row_id} className="border-t border-border"><td className="whitespace-nowrap p-2 pl-4">{fmtTime(r.created_at)}</td>{qs.map((x) => <td key={x.question_id} className="max-w-48 truncate p-2">{show(r.answers[x.question_id])}</td>)}<td className="p-2">{r.quiz ? <span className="inline-flex items-center gap-2"><span className="tabular-nums">{r.quiz.score}/{r.quiz.max}</span><Badge tone={r.quiz.result === null ? "warn" : /^không/i.test(r.quiz.result) ? "bad" : /^đạt$/i.test(r.quiz.result) ? "ok" : "muted"}>{r.quiz.result ?? "Chờ chấm"}</Badge></span> : ""}</td></tr>)}</tbody>
+                  <thead className="bg-muted text-left text-xs font-medium text-muted-foreground"><tr><th className="p-2 pl-4">Lúc</th>{qs.map((x) => <th key={x.question_id} className="p-2">{x.label}</th>)}{showResult && <th className="p-2">Kết quả</th>}</tr></thead>
+                  <tbody>{rows.map((r) => <tr key={r.row_id} className="border-t border-border"><td className="whitespace-nowrap p-2 pl-4">{fmtTime(r.created_at)}</td>{qs.map((x) => <td key={x.question_id} className="max-w-48 truncate p-2">{show(r.answers[x.question_id], x.input)}</td>)}{showResult && <td className="p-2">{r.quiz ? <span className="inline-flex items-center gap-2"><span className="tabular-nums">{r.quiz.score}/{r.quiz.max}</span><Badge tone={r.quiz.result === null ? "warn" : /^không/i.test(r.quiz.result) ? "bad" : /^đạt$/i.test(r.quiz.result) ? "ok" : "muted"}>{r.quiz.result ?? "Chờ chấm"}</Badge></span> : ""}</td>}</tr>)}</tbody>
                 </table>
+                {q.hasNextPage && <div className="flex justify-center border-t border-border p-3"><Button variant="secondary" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage} data-testid="responses-more">{q.isFetchingNextPage ? "Đang tải…" : "Tải thêm"}</Button></div>}
               </div>
             )}
           </section>

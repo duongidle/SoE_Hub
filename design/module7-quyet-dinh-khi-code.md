@@ -80,3 +80,7 @@
 
 ## Bài làm của tôi nằm trong Cài đặt (Opus quyết thay Dương, 29/11/2026, 12H-34)
 - Admin và Guest có `form:response:submit` nhưng không có `form:form:create` nên không thấy menu Dynamic Form. Thêm "Bài làm của tôi" vào Cài đặt nhóm Cá nhân (`SETTINGS_LINKS` ở `shell.tsx`, cạnh "Góp ý của tôi", icon `ClipboardCheck`, `permission: null`: ai đăng nhập cũng thấy). Route `/form/bai-lam` vẫn cần `form:response:submit` (`ROUTE_PERMISSIONS`, đứng trước `/form`). Trang hiện trong khung Cài đặt hai cột, breadcrumb "Cài đặt / Bài làm của tôi". Nút "Bài làm của tôi" ở trang Dynamic Form giữ, trỏ cùng route.
+
+## Danh sách phản hồi (05/12/2026)
+- `form.response.list` đổi id người của câu kiểu `user` thành `users.full_name` (một truy vấn cho cả trang, `userIdsOf` đọc cả dạng có thuộc tính); MCP `form_responses` đi cùng lệnh nên cũng trả tên. Không đổi `toLabel` của kiểu cột user (phần dùng chung).
+- Web `responses.tsx`: ngày/ngày giờ theo `input` của câu (`formatDate`/`formatDateTime`), "Tải thêm" theo `next_cursor` (`useInfiniteQuery`), cột "Kết quả" chỉ hiện khi form là bài kiểm tra (`is_quiz`) hoặc có dòng có điểm.

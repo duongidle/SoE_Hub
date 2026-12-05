@@ -331,6 +331,17 @@ describe("form: clone, responses, transfer, trash", () => {
     expect((await fails(u("form.response.list", { form_id: x.id }))).code).toBeDefined();
   });
 
+  it("lists a user question as the person's name, not the id", async () => {
+    const x = await newForm();
+    await a("form.form.save_draft", { form_id: x.id, config: cfgOf([q("p", "user"), q("n", "number")], null) });
+    await a("form.question.create_columns", { form_id: x.id });
+    await a("form.form.publish", { form_id: x.id });
+    await submit(x.code, { p: org.userA1.id, n: 3 });
+    const res = await a("form.response.list", { form_id: x.id });
+    const first = (res.data ?? res.items)[0];
+    expect(first.answers).toEqual({ p: org.userA1.name, n: 3 });
+  });
+
   it("summary: totals, today, per-question numbers computed in SQL, the quiz average and pass rate; only the owner reads it", async () => {
     const x = await quizForm([q("s", "single_select", { options: [{ label: "A" }, { label: "B" }], answer: "A", points: 1 }), q("n", "number"), q("t", "text")], { show: "score", scale: "100", max_attempts: 5, pass: { type: "percent", value: 50 } });
     await submit(x.code, { s: "A", n: 2, t: "một" });
