@@ -313,7 +313,7 @@ export function Shell() {
               </Dialog.Trigger>
               {shown === "/" ? (
                 <p data-testid="home-greeting" className="flex min-w-0 items-baseline gap-1.5 text-[15px]">
-                  <span className="flex min-w-0 font-medium text-foreground">{(() => {
+                  <span className="flex min-w-0 items-baseline font-medium text-foreground">{(() => {
                     const gr = greetingFor(new Date(), me?.user.id ?? "");
                     return (
                       <>
