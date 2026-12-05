@@ -342,6 +342,18 @@ describe("form: clone, responses, transfer, trash", () => {
     expect(first.answers).toEqual({ p: org.userA1.name, n: 3 });
   });
 
+  it("lists a form with more than 50 questions (Postgres allows 50 key/value pairs per jsonb_build_object)", async () => {
+    const x = await newForm();
+    const blocks = Array.from({ length: 60 }, (_, i) => q(`q${i}`, "text"));
+    await a("form.form.save_draft", { form_id: x.id, config: cfgOf(blocks, null) });
+    await a("form.question.create_columns", { form_id: x.id });
+    await a("form.form.publish", { form_id: x.id });
+    await submit(x.code, { q0: "đầu", q49: "giữa", q59: "cuối" });
+    const first = ((await a("form.response.list", { form_id: x.id })).items as { answers: Record<string, unknown> }[])[0]!;
+    expect(Object.keys(first.answers)).toHaveLength(60);
+    expect([first.answers.q0, first.answers.q49, first.answers.q59, first.answers.q1]).toEqual(["đầu", "giữa", "cuối", null]);
+  });
+
   it("summary: totals, today, per-question numbers computed in SQL, the quiz average and pass rate; only the owner reads it", async () => {
     const x = await quizForm([q("s", "single_select", { options: [{ label: "A" }, { label: "B" }], answer: "A", points: 1 }), q("n", "number"), q("t", "text")], { show: "score", scale: "100", max_attempts: 5, pass: { type: "percent", value: 50 } });
     await submit(x.code, { s: "A", n: 2, t: "một" });

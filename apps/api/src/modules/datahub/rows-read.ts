@@ -73,7 +73,10 @@ function dataSelect(schema: TableSchema, sel: ReturnType<TableSchema["parseSelec
   if (sel.columns.length === 0) return sql`'{}'::jsonb AS cells`;
   const parts = sel.columns.map((c) => sql`${sql.raw(`'${assertColumnKey(c.key)}'`)}, ${sourceOf(c).readExpr(c)}`);
   void schema;
-  return sql`jsonb_strip_nulls(jsonb_build_object(${sql.join(parts, sql`, `)})) AS cells`;
+  // Postgres caps a function at 100 arguments, so jsonb_build_object takes at most 50 key/value pairs: wider selections are built in chunks and merged.
+  const chunks: SQL[] = [];
+  for (let i = 0; i < parts.length; i += 50) chunks.push(sql`jsonb_build_object(${sql.join(parts.slice(i, i + 50), sql`, `)})`);
+  return sql`jsonb_strip_nulls(${sql.join(chunks, sql` || `)}) AS cells`;
 }
 
 /** `marks`: the indexes of the colour rules a row satisfies (empty when none), computed by the same filter compiler as `filter`. */
