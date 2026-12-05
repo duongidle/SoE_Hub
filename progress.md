@@ -13,6 +13,13 @@ Cập nhật: 05/12/2026
 - **Sửa 05/12 (lỗi 500 danh sách phản hồi form >50 câu):** `dataSelect` (`rows-read.ts`) dùng một `jsonb_build_object` cho mọi cột chọn, Postgres giới hạn 100 đối số (50 cặp) nên form Work+ Advanced (~125 cột) lỗi; nay chia từng 50 cặp rồi nối `||`. Lỗi có từ trước 39a26a3. Test `form-quiz` (60 câu): `form-quiz` + `form` 45 pass, typecheck, lint sạch.
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.md`; giao diện → `design/stage12.md`.
 
+## Đang làm: trang Kết quả phản hồi kiểu Google Forms (05/12, Dương yêu cầu)
+
+Mockup: `design/soe_hub_dynamic_form_ket_qua_phan_hoi_google_forms_style.html` (3 tab Tóm tắt / Câu hỏi / Cá nhân). Thay `apps/web/src/pages/form/responses.tsx`. Hai agent Sonnet:
+
+- [ ] A (server): `form.response.summary` bỏ giới hạn 40 câu, trả mọi lựa chọn theo thứ tự cấu hình (kể cả 0), `correct` từng lựa chọn và tỉ lệ đúng từng câu (bài kiểm tra), `section` của câu; lệnh mới `form.response.question` (một câu: ai chọn gì, câu trả lời văn bản/số kèm tên, phân trang) và `form.response.get` (một phản hồi: mọi câu, đúng/sai, đáp án đúng). Test `form-quiz`, OpenAPI, Bruno. Bàn giao ở đây.
+- [ ] B (web): dựng lại `responses.tsx` theo mockup, sửa e2e `stage7`, `stage12e2`.
+
 ## Bước tiếp: v1 (update đầu tiên)
 
 v1 = `design/update_v1.md` + Workhub (Module 10). Dương chốt 05/12/2026.
