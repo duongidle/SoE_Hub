@@ -291,9 +291,19 @@ test.describe("7B2", () => {
     // the row shows in the Responses tab, the hidden field came from the link
     await mgr.page.goto(`/form/${publicForm.id}`);
     await mgr.page.getByRole("tab", { name: /Phản hồi/ }).click();
-    await expect(mgr.page.getByTestId("response-table")).toContainText("Công ty ABC");
-    await expect(mgr.page.getByTestId("response-table")).toContainText("facebook");
-    await expect(mgr.page.getByTestId("response-table")).toContainText("Doanh nghiệp");
+    await expect(mgr.page.getByTestId("response-count")).toContainText("1");
+    await expect(mgr.page.getByTestId("resp-summary").getByTestId("question-summary").first()).toBeVisible();
+    // tab Câu hỏi: the first question lists its answer with the author and the date dd/mm/yyyy (a public form is filled by the system account)
+    await mgr.page.getByTestId("resp-tab-cau-hoi").click();
+    await expect(mgr.page.getByTestId("question-answers")).toContainText("Nguyễn An");
+    await expect(mgr.page.getByTestId("question-answers")).toContainText(/\d{2}\/\d{2}\/\d{4}/);
+    // tab Cá nhân: the whole submission, the hidden field from the link included
+    await mgr.page.getByTestId("resp-tab-ca-nhan").click();
+    const person = mgr.page.getByTestId("resp-person");
+    await expect(person).toContainText("Công ty ABC");
+    await expect(person).toContainText("facebook");
+    await expect(person).toContainText("Doanh nghiệp");
+    await expect(person.getByTestId("person-score")).toHaveCount(0);
   });
 
   test("cùng form ở 375px: không tràn ngang, điền sẵn qua link (tên lựa chọn), gửi được", async ({ browser }) => {

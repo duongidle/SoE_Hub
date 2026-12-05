@@ -192,8 +192,26 @@ test("Chấm bài và bảng chọn loại câu (máy tính)", async ({ browser 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/form/${exam.id}`);
   await page.getByRole("tab", { name: /Phản hồi/ }).click();
-  await expect(page.getByTestId("response-table")).toContainText("Đạt");
+  await expect(page.getByTestId("response-count")).toContainText("1");
+  await expect(page.getByTestId("stat-avg")).toBeVisible();
   await shot(mgr, "responses-1440");
+  // tab Tóm tắt -> Câu hỏi: who chose which option, the right answer marked
+  await expect(page.getByTestId("question-summary")).toHaveCount(2);
+  await page.getByTestId("resp-tab-cau-hoi").click();
+  await expect(page.getByTestId("question-card")).toContainText("Thủ đô của Việt Nam");
+  await expect(page.getByTestId("question-card")).toContainText("Người chọn:");
+  await expect(page.getByTestId("question-card")).toContainText("Đáp án đúng");
+  await page.getByTestId("question-next").click();
+  await expect(page.getByTestId("question-card")).toContainText("Viết về team của bạn");
+  await expect(page.getByTestId("question-answers")).toContainText("Team nhỏ");
+  // tab Cá nhân: right/wrong per question and the result
+  await page.getByTestId("resp-tab-ca-nhan").click();
+  await expect(page.getByTestId("person-score")).toContainText("Đạt");
+  await expect(page.getByTestId("person-item").filter({ hasText: "Thủ đô của Việt Nam" })).toContainText("Đúng");
+  await page.getByTestId("person-filter-wrong").click();
+  await expect(page.getByTestId("person-item")).toHaveCount(0);
+  await page.getByTestId("person-filter-all").click();
+  await shot(mgr, "responses-person-1440");
 
   // the type picker fits a 900px screen (and a 800px one) without scrolling
   for (const h of [900, 800]) {
