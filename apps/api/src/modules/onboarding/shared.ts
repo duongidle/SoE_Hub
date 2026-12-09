@@ -71,6 +71,8 @@ export interface PlanRow {
   sourcePlanId: string | null;
   finalResult: "passed" | "failed" | null;
   finalNote: string | null;
+  /** The Workhub list "Onboarding – <name>" of a running plan (module10 5.2); null until the first task is made. */
+  listId: string | null;
   version: number;
 }
 export const ds = (v: unknown): string | null => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
@@ -79,7 +81,7 @@ export function planFrom(r: Record<string, unknown>): PlanRow {
     id: r.id as string, ownerId: r.owner_id as string, treeId: r.tree_id as string, name: r.name as string, isTemplate: !!r.is_template,
     staffId: (r.staff_id as string | null) ?? null, startDate: ds(r.start_date), followers: ((r.followers as string[] | null) ?? []), status: r.status as PlanRow["status"],
     stopReason: (r.stop_reason as string | null) ?? null, endedAt: r.ended_at ? new Date(r.ended_at as string).toISOString() : null, sourcePlanId: (r.source_plan_id as string | null) ?? null,
-    finalResult: (r.final_result as PlanRow["finalResult"]) ?? null, finalNote: (r.final_note as string | null) ?? null, version: r.version as number,
+    finalResult: (r.final_result as PlanRow["finalResult"]) ?? null, finalNote: (r.final_note as string | null) ?? null, listId: (r.list_id as string | null) ?? null, version: r.version as number,
   };
 }
 export async function loadPlan(db: Executor, id: string): Promise<PlanRow> {
@@ -153,7 +155,9 @@ export async function syncOccurrences(db: Executor, plan: PlanRow): Promise<void
   const items = ((await db.execute(sql`/*scope:system*/ SELECT id, week_no, weekday, repeat, until_week_no, due_time FROM onb_items WHERE plan_id = ${plan.id}::uuid`)).rows as Record<string, unknown>[]).map((r) => ({ id: r.id as string, weekNo: r.week_no as number, weekday: r.weekday as number, repeat: r.repeat as ItemRow["repeat"], untilWeekNo: (r.until_week_no as number | null) ?? null, dueTime: (r.due_time as string | null) ?? null }));
   const want = new Map<string, { item: string; date: string; due: Date | null }>();
   for (const it of items) for (const o of expand(plan.startDate, it)) want.set(`${it.id}|${o.date}`, { item: it.id, date: o.date, due: o.due });
-  const have = (await db.execute(sql`/*scope:system*/ SELECT id, item_id, on_date, done_at FROM onb_occurrences WHERE plan_id = ${plan.id}::uuid`)).rows as { id: string; item_id: string; on_date: unknown; done_at: unknown }[];
+  // Done = the task is done (module10 5.2); `done_at` of the old table still counts for a tick made before the move.
+  const have = (await db.execute(sql`/*scope:system*/ SELECT o.id, o.item_id, o.on_date, (o.done_at IS NOT NULL OR (wt.status = 'done' AND wt.deleted_at IS NULL)) AS done_at
+    FROM onb_occurrences o LEFT JOIN ws_tasks wt ON wt.id = o.task_id WHERE o.plan_id = ${plan.id}::uuid`)).rows as { id: string; item_id: string; on_date: unknown; done_at: unknown }[];
   const seen = new Set<string>();
   for (const h of have) {
     const key = `${h.item_id}|${ds(h.on_date)}`;
@@ -161,10 +165,20 @@ export async function syncOccurrences(db: Executor, plan: PlanRow): Promise<void
     if (w) {
       seen.add(key);
       await db.execute(sql`/*scope:system*/ UPDATE onb_occurrences SET due_at = ${w.due ? w.due.toISOString() : null}::timestamptz WHERE id = ${h.id}::uuid`);
-    } else if (!h.done_at) await db.execute(sql`/*scope:system*/ DELETE FROM onb_occurrences WHERE id = ${h.id}::uuid`);
+    } else if (!h.done_at) {
+      await dropUntouchedTasks(db, [h.id]);
+      await db.execute(sql`/*scope:system*/ DELETE FROM onb_occurrences WHERE id = ${h.id}::uuid`);
+    }
   }
   for (const [key, w] of want) {
     if (seen.has(key)) continue;
     await db.execute(sql`INSERT INTO onb_occurrences (id, plan_id, item_id, on_date, due_at) VALUES (${newId()}::uuid, ${plan.id}::uuid, ${w.item}::uuid, ${w.date}::date, ${w.due ? w.due.toISOString() : null}::timestamptz) ON CONFLICT (item_id, on_date) DO NOTHING`);
   }
+}
+
+/** Tasks of occurrences about to disappear (an item removed, a date moved) are removed when nobody touched them (version 1, still Cần làm); a touched or done one stays in Workhub. */
+export async function dropUntouchedTasks(db: Executor, occurrenceIds: string[]): Promise<void> {
+  if (!occurrenceIds.length) return;
+  await db.execute(sql`/*scope:system*/ UPDATE ws_tasks SET deleted_at = now() WHERE deleted_at IS NULL AND version = 1 AND status = 'todo'
+    AND id IN (SELECT task_id FROM onb_occurrences WHERE id = ANY(${`{${occurrenceIds.join(",")}}`}::uuid[]) AND task_id IS NOT NULL)`);
 }

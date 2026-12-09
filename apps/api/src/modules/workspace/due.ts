@@ -64,7 +64,7 @@ async function tasksDue(db: Db, people: string[], dates: string[]): Promise<DueT
   const rows = (await db.execute(sql`SELECT t.id, t.name, t.due_date::text AS due, t.due_at IS NOT NULL AS timed, t.assignee_id AS assignee, u.full_name AS assignee_name, t.assigner_id AS assigner,
       coalesce((SELECT array_agg(w.user_id) FROM ws_task_watchers w WHERE w.task_id = t.id), '{}') AS watchers
     FROM ws_tasks t JOIN users u ON u.id = t.assignee_id
-    WHERE /*scope:system*/ t.deleted_at IS NULL AND t.status IN ('todo', 'doing') AND t.kind = 'task' AND t.assignee_id = ANY(${`{${people.join(",")}}`}::uuid[]) AND t.due_date = ANY(${`{${dates.join(",")}}`}::date[])`)).rows as
+    WHERE /*scope:system*/ t.deleted_at IS NULL AND t.status IN ('todo', 'doing') AND t.kind = 'task' AND t.source_module IS DISTINCT FROM 'onboarding' AND t.assignee_id = ANY(${`{${people.join(",")}}`}::uuid[]) AND t.due_date = ANY(${`{${dates.join(",")}}`}::date[])`)).rows as
     { id: string; name: string; due: string; timed: boolean; assignee: string; assignee_name: string | null; assigner: string; watchers: string[] }[];
   return rows.map((r) => ({ id: r.id, name: r.name, due: r.due, timed: r.timed, assignee: r.assignee, assigneeName: r.assignee_name ?? "", assigner: r.assigner, watchers: r.watchers }));
 }
@@ -137,7 +137,7 @@ interface Soon {
 async function soon(db: Db, o: { column: "due_at" | "plan_start"; kind: "task" | "meeting"; minutes: number; now: Date }): Promise<Soon[]> {
   const col = sql.raw(o.column);
   const rows = (await db.execute(sql`SELECT t.id, t.name, t.${col} AS at, t.assignee_id AS assignee, coalesce((SELECT array_agg(w.user_id) FROM ws_task_watchers w WHERE w.task_id = t.id), '{}') AS watchers
-    FROM ws_tasks t WHERE /*scope:system*/ t.deleted_at IS NULL AND t.status IN ('todo', 'doing') AND t.kind = ${o.kind} AND t.${col} > ${o.now.toISOString()}::timestamptz
+    FROM ws_tasks t WHERE /*scope:system*/ t.deleted_at IS NULL AND t.status IN ('todo', 'doing') AND t.kind = ${o.kind} AND t.source_module IS DISTINCT FROM 'onboarding' AND t.${col} > ${o.now.toISOString()}::timestamptz
       AND t.${col} <= ${new Date(o.now.getTime() + o.minutes * 60_000).toISOString()}::timestamptz`)).rows as { id: string; name: string; at: Date; assignee: string | null; watchers: string[] }[];
   return rows.map((r) => ({ ...r, at: new Date(r.at) }));
 }

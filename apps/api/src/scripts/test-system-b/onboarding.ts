@@ -231,7 +231,7 @@ async function onboardOne(e: Env, o: One): Promise<void> {
     ticks.push([x.id, t]);
   }
   await applyStamps(e, stamps);
-  await backdate(e, async () => { for (const [id, t] of ticks) await e.owner.query("UPDATE onb_occurrences SET done_at = $2 WHERE id = $1", [id, t]); });
+  await backdate(e, async () => { for (const [id, t] of ticks) await e.owner.query("UPDATE ws_tasks SET completed_at = $2 WHERE id = (SELECT task_id FROM onb_occurrences WHERE id = $1)", [id, t]); });
   // xác nhận tay của Leader
   const prog0 = await L("onboarding.progress.get", { plan_id: planId });
   const manual: [string, string][] = [];

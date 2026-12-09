@@ -18,14 +18,15 @@ interface Occ { id: string; plan_id: string; item_id: string; due_at: string; na
 /** Who is told with the staff: the direct Leader, else the Manager of the tree (a person under the Manager directly has no Leader). */
 const boss = (o: { leader_id: string | null; manager_id: string | null }): string[] => (o.leader_id ? [o.leader_id] : o.manager_id ? [o.manager_id] : []);
 
-/** Every 5 minutes: an item reaching its reminder time and not ticked reminds the person; past its deadline it tells the person and the Leader. Once per occurrence (unique source id). */
+/** Every 5 minutes (the reminder of the template replaces the default Workhub reminder for these tasks, so nobody is told twice; module10 5.2). The state is the Workhub task: an item reaching its reminder time and not ticked reminds the person; past its deadline it tells the person and the Leader. Once per occurrence (unique source id). */
 export async function runOnboardingDue(db: Db, now = new Date()): Promise<{ reminded: number; overdue: number }> {
   const at = now.toISOString();
-  const rows = (await db.execute(sql`/*scope:system*/ SELECT o.id, o.plan_id, o.item_id, o.due_at, i.name, p.staff_id, u.full_name AS staff_name, m.leader_id, m.manager_id
-    FROM onb_occurrences o JOIN onb_items i ON i.id = o.item_id JOIN onb_plans p ON p.id = o.plan_id AND p.status = 'active'
+  const rows = (await db.execute(sql`/*scope:system*/ SELECT o.id, o.plan_id, o.item_id, wt.due_at, i.name, p.staff_id, u.full_name AS staff_name, m.leader_id, m.manager_id
+    FROM onb_occurrences o JOIN ws_tasks wt ON wt.id = o.task_id AND wt.deleted_at IS NULL AND wt.status IN ('todo', 'doing', 'review')
+    JOIN onb_items i ON i.id = o.item_id JOIN onb_plans p ON p.id = o.plan_id AND p.status = 'active'
     JOIN users u ON u.id = p.staff_id LEFT JOIN org_memberships m ON m.user_id = p.staff_id AND m.valid_to IS NULL
-    WHERE o.done_at IS NULL AND o.due_at IS NOT NULL AND o.due_at > ${at}::timestamptz - make_interval(days => ${OVERDUE_DAYS})
-      AND (o.due_at <= ${at}::timestamptz OR (i.remind_before_min IS NOT NULL AND o.due_at - make_interval(mins => i.remind_before_min) <= ${at}::timestamptz))`)).rows as unknown as Occ[];
+    WHERE wt.due_at IS NOT NULL AND wt.due_at > ${at}::timestamptz - make_interval(days => ${OVERDUE_DAYS})
+      AND (wt.due_at <= ${at}::timestamptz OR (i.remind_before_min IS NOT NULL AND wt.due_at - make_interval(mins => i.remind_before_min) <= ${at}::timestamptz))`)).rows as unknown as Occ[];
   let reminded = 0;
   let overdueN = 0;
   for (const o of rows) {

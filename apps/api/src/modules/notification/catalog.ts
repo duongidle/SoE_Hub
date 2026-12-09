@@ -48,6 +48,7 @@ export const NOTIFICATION_TYPES = {
   onboardingDue: "onboarding.due",
   onboardingOverdue: "onboarding.overdue",
   onboardingWeekMissed: "onboarding.week_missed",
+  onboardingEnded: "onboarding.plan_ended",
   workspaceAssigned: "workspace.task.assigned",
   workspaceReview: "workspace.task.review",
   workspaceApproved: "workspace.task.approved",
@@ -573,7 +574,7 @@ defineNotification({
     const p = ev.payload as { plan_id: string; staff_id: string };
     const day = businessDate(ev.createdAt);
     const [u] = (await db.execute(sql`SELECT full_name FROM users WHERE /*scope:system*/ id = ${p.staff_id}::uuid`)).rows as { full_name: string }[];
-    const [t] = (await db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM onb_occurrences WHERE plan_id = ${p.plan_id}::uuid AND (done_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${day}::date`)).rows as { n: number }[];
+    const [t] = (await db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM onb_occurrences o JOIN ws_tasks wt ON wt.id = o.task_id WHERE o.plan_id = ${p.plan_id}::uuid AND wt.status = 'done' AND wt.deleted_at IS NULL AND (wt.completed_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${day}::date`)).rows as { n: number }[];
     const cps = (await db.execute(sql`/*scope:system*/ SELECT name FROM onb_checkpoints WHERE plan_id = ${p.plan_id}::uuid AND (passed_notified_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${day}::date ORDER BY position`)).rows as { name: string }[];
     const parts = [`xong ${t?.n ?? 0} việc`];
     if (cps.length) parts.push(`checkpoint đạt: ${cps.map((c) => `"${c.name}"`).join(", ")}`);
@@ -583,4 +584,25 @@ defineNotification({
 /** Job-sent (no event): a work item reaches its reminder time, goes overdue, or a checkpoint of the week is still not met on Sunday evening. */
 defineNotification({ type: NOTIFICATION_TYPES.onboardingDue, category: "onboarding", label: "Việc onboarding sắp đến hạn", description: "Nhắc việc onboarding sắp đến hạn.", priority: "important", mandatory: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.onboardingOverdue, category: "onboarding", label: "Việc onboarding quá hạn", description: "Việc onboarding đã quá hạn.", priority: "important", mandatory: true, render: () => null });
+/** A plan ended with Workhub tasks still open: the Leader chooses to cancel them all or keep them (module10 5.2). */
+defineNotification({
+  type: NOTIFICATION_TYPES.onboardingEnded,
+  category: "onboarding",
+  label: "Lộ trình onboarding kết thúc còn việc mở",
+  description: "Lộ trình onboarding kết thúc mà còn việc Workhub đang mở: huỷ hết hay giữ.",
+  on: "onboarding.plan.ended",
+  mandatory: true,
+  priority: "important",
+  recipients: (ev) => {
+    const p = ev.payload as { notify_id?: string | null; open_tasks?: number };
+    return p.notify_id && (p.open_tasks ?? 0) > 0 ? [p.notify_id] : [];
+  },
+  object: (ev) => ({ type: "onboarding_plan", id: (ev.payload as { plan_id: string }).plan_id }),
+  render: async (ev, _r, _by, _c, { db }) => {
+    const p = ev.payload as { plan_id: string; staff_id: string; status: string; open_tasks?: number; list_id?: string | null };
+    const [u] = (await db.execute(sql`/*scope:system*/ SELECT full_name FROM users WHERE id = ${p.staff_id}::uuid`)).rows as { full_name: string }[];
+    const who = u?.full_name ?? "Nhân sự";
+    return { title: `Lộ trình của ${who} đã kết thúc`, body: `${who} còn ${p.open_tasks} việc onboarding đang mở. Giữ nguyên, hoặc huỷ hết ở trang Theo dõi.`, link: "/onboarding/theo-doi", data: { plan_id: p.plan_id, staff_id: p.staff_id, open_tasks: p.open_tasks ?? 0, list_id: p.list_id ?? null } };
+  },
+});
 defineNotification({ type: NOTIFICATION_TYPES.onboardingWeekMissed, category: "onboarding", label: "Tuần onboarding bị lỡ", description: "Một tuần trong lộ trình onboarding không hoàn thành.", priority: "important", mandatory: true, render: () => null });

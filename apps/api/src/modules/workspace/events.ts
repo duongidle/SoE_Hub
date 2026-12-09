@@ -221,8 +221,16 @@ export async function emitTaskUpdated(ctx: EmitCtx, t: TaskRow, changes: { field
   await write(ctx, "ws.task.updated", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), changed: changes.map((c) => c.field), changes: changes.map((c) => ({ field: c.field, old: c.old ?? null, new: c.new ?? null })) });
 }
 
+/** A module that must hear of every status change of the tasks it made (Onboarding: a tick folds into the Leader's daily summary). Called inside the same transaction. */
+export type StatusHook = (ctx: EmitCtx, t: TaskRow, from: string) => Promise<void>;
+const statusHooks: StatusHook[] = [];
+export function onTaskStatus(hook: StatusHook): void {
+  statusHooks.push(hook);
+}
+
 export async function emitTaskStatus(ctx: EmitCtx, t: TaskRow, from: string, reason?: string): Promise<void> {
   await write(ctx, "ws.task.status_changed", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), from, to: t.status, reason: reason ?? t.cancelReason });
+  for (const hook of statusHooks) await hook(ctx, t, from);
 }
 
 export async function emitComment(ctx: EmitCtx, p: z.infer<typeof CommentEvent>): Promise<void> {

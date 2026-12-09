@@ -7,6 +7,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { runDefinition } from "../metrics/engine";
 import { applyGrants, ownerOf } from "./grants";
+import { DONE_AT, TASK_JOIN, closePlanList, noticeTo } from "./workhub";
 import { FILLER_COLUMN_DEFAULT, Id, KINDS, addDays, dateOf, guardAi, loadPlan, requirePlan, rights, type PlanRow } from "./shared";
 
 type Ctx = HandlerCtx<Actor>;
@@ -235,9 +236,9 @@ export const checkpointOperations = [
       const plan = await requirePlan(ctx, i.plan_id, "view");
       if (!plan.staffId || !plan.startDate) throw new AppError("conflict", "Lộ trình chưa gắn cho nhân sự.", { reason: "plan_not_assigned" });
       const out = (await evaluatePlan(ctx, plan)).map(({ cp: c, status, results }) => ({ id: c.id, week_no: c.weekNo, name: c.name, is_final: c.isFinal, group: groupOf(c), status, conditions: results, confirmed_at: c.confirmedAt?.toISOString() ?? null }));
-      const kinds = (await ctx.db.execute(sql`/*scope:system*/ SELECT i.kind, count(*)::int AS total, count(o.done_at)::int AS done,
-          count(*) FILTER (WHERE o.done_at IS NULL AND o.due_at IS NOT NULL AND o.due_at < now())::int AS overdue
-        FROM onb_occurrences o JOIN onb_items i ON i.id = o.item_id WHERE o.plan_id = ${plan.id}::uuid GROUP BY i.kind`)).rows as { kind: string; total: number; done: number; overdue: number }[];
+      const kinds = (await ctx.db.execute(sql`/*scope:system*/ SELECT i.kind, count(*)::int AS total, count(${DONE_AT})::int AS done,
+          count(*) FILTER (WHERE ${DONE_AT} IS NULL AND o.due_at IS NOT NULL AND o.due_at < now())::int AS overdue
+        FROM onb_occurrences o ${TASK_JOIN} JOIN onb_items i ON i.id = o.item_id WHERE o.plan_id = ${plan.id}::uuid GROUP BY i.kind`)).rows as { kind: string; total: number; done: number; overdue: number }[];
       const [wk] = (await ctx.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS total FROM onb_weeks WHERE plan_id = ${plan.id}::uuid`)).rows as { total: number }[];
       const todayWeek = Math.max(1, Math.floor((new Date(`${businessDate(new Date())}T00:00:00Z`).getTime() - new Date(`${plan.startDate}T00:00:00Z`).getTime()) / 604800000) + 1);
       const r = await rights(ctx.db, plan, ctx.actor.userId);
@@ -286,7 +287,8 @@ export const checkpointOperations = [
       await applyGrants(ctx, plan, plan.staffId, "down");
       await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${plan.id}::uuid`);
       ctx.audit({ type: "onboarding_plan", id: plan.id, details: { result: i.result } });
-      await ctx.emit("onboarding.plan.ended", { aggregateType: "onboarding_plan", aggregateId: plan.id, payload: { plan_id: plan.id, staff_id: plan.staffId, status: "completed" } });
+      const closed = await closePlanList(ctx, plan);
+      await ctx.emit("onboarding.plan.ended", { aggregateType: "onboarding_plan", aggregateId: plan.id, payload: { plan_id: plan.id, staff_id: plan.staffId, status: "completed", notify_id: await noticeTo(ctx, plan), open_tasks: closed.open, list_id: closed.listId } });
       const after = await loadPlan(ctx.db, plan.id);
       return { plan_id: after.id, status: after.status, final_result: after.finalResult, final_note: after.finalNote, ended_at: after.endedAt };
     },

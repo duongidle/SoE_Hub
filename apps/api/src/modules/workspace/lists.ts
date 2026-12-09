@@ -195,7 +195,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
 }
 
 /** Cancels the open tasks of a list that is being closed (the choice "huỷ hết"). Each one gets its history row and its status event. */
-async function cancelOpenTasks(ctx: Ctx, listId: string, reason: string): Promise<number> {
+export async function cancelOpenTasks(ctx: Ctx, listId: string, reason: string): Promise<number> {
   const open = and(systemScope(), eq(wsTasks.listId, listId), isNull(wsTasks.deletedAt), sql`${wsTasks.status} IN ('todo', 'doing', 'review')`);
   const before = await ctx.db.select({ id: wsTasks.id, status: wsTasks.status }).from(wsTasks).where(open);
   if (before.length === 0) return 0;

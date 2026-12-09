@@ -8,8 +8,11 @@ import type { HandlerCtx } from "../../core/types";
 import { CheckpointIn, checkpointOperations, copyCheckpoints, readCheckpoints, writeCheckpoints } from "./checkpoints";
 import { applyGrants } from "./grants";
 import { overviewOperations } from "./overview";
+import { DONE_AT, TASK_JOIN, cancelPlanTasks, closePlanList, materializePlan, noticeTo, syncTasks, taskOfOccurrence } from "./workhub";
+import { applyStatus, changeStatus, loadTask } from "../workspace/tasks";
+import { viewerOf } from "../workspace/visibility";
 import {
-  Id, StructureIn, guardAi, isMonday, loadPerson, loadPlan, planFrom, requirePlan, rights, syncOccurrences, treeOf, type ItemInput, type PlanRow, type Structure,
+  Id, StructureIn, dropUntouchedTasks, guardAi, isMonday, loadPerson, loadPlan, planFrom, requirePlan, rights, syncOccurrences, treeOf, type ItemInput, type PlanRow, type Structure,
 } from "./shared";
 
 type Ctx = HandlerCtx<Actor>;
@@ -20,7 +23,7 @@ const R = { permission: "onboarding:path:read" as const, aiAllowed: true };
 export const onboardingEvents: EventDef[] = [
   { name: "onboarding.plan.assigned", version: 1, description: "Một lộ trình được gắn cho nhân sự.", schema: z.object({ plan_id: z.uuid(), staff_id: z.uuid(), leader_id: z.uuid().nullable(), start_date: z.string() }), audience: (p: { staff_id: string; leader_id: string | null }) => ({ users: [p.staff_id, ...(p.leader_id ? [p.leader_id] : [])] }) },
   { name: "onboarding.item.due", version: 1, description: "Một việc của lộ trình tới hạn hoặc quá hạn (job nhắc của 9B phát).", schema: z.object({ plan_id: z.uuid(), occurrence_id: z.uuid(), item_id: z.uuid(), staff_id: z.uuid(), due_at: z.string(), overdue: z.boolean() }), audience: (p: { staff_id: string }) => ({ users: [p.staff_id] }) },
-  { name: "onboarding.plan.ended", version: 1, description: "Một lộ trình kết thúc (dừng hoặc hoàn thành).", schema: z.object({ plan_id: z.uuid(), staff_id: z.uuid(), status: z.enum(["stopped", "completed"]) }), audience: (p: { staff_id: string }) => ({ users: [p.staff_id] }) },
+  { name: "onboarding.plan.ended", version: 1, description: "Một lộ trình kết thúc (dừng hoặc hoàn thành).", schema: z.object({ plan_id: z.uuid(), staff_id: z.uuid(), status: z.enum(["stopped", "completed"]), notify_id: z.uuid().nullable().optional(), open_tasks: z.number().int().optional(), list_id: z.uuid().nullable().optional() }), audience: (p: { staff_id: string }) => ({ users: [p.staff_id] }) },
   { name: "onboarding.item.ticked", version: 1, description: "Nhân sự tick xong một việc (đi tới thông báo gom theo ngày cho leader).", schema: z.object({ plan_id: z.uuid(), staff_id: z.uuid(), notify_id: z.uuid().nullable() }) },
   { name: "onboarding.checkpoint.passed", version: 1, description: "Một checkpoint chuyển sang Đạt (job quét phát; đi tới thông báo gom theo ngày cho leader).", schema: z.object({ plan_id: z.uuid(), staff_id: z.uuid(), notify_id: z.uuid().nullable(), checkpoint_id: z.uuid() }) },
 ];
@@ -72,6 +75,8 @@ async function writeStructure(ctx: Ctx, plan: PlanRow, s: Structure): Promise<vo
       await upsertItem(ctx.db, plan.id, id, no, pos++, it, !!it.id);
     }
   }
+  const gone = (await ctx.db.execute(sql`/*scope:system*/ SELECT id FROM onb_occurrences WHERE plan_id = ${plan.id}::uuid AND NOT (item_id = ANY(${`{${keep.join(",")}}`}::uuid[]))`)).rows as { id: string }[];
+  await dropUntouchedTasks(ctx.db, gone.map((g) => g.id));
   await ctx.db.execute(sql`/*scope:system*/ DELETE FROM onb_items WHERE plan_id = ${plan.id}::uuid AND NOT (id = ANY(${`{${keep.join(",")}}`}::uuid[]))`);
 }
 
@@ -93,11 +98,11 @@ async function readStructure(db: Executor, planId: string): Promise<{ stages: { 
   const stages = (await db.execute(sql`/*scope:system*/ SELECT id, name FROM onb_stages WHERE plan_id = ${planId}::uuid ORDER BY position`)).rows as { id: string; name: string }[];
   const weeks = (await db.execute(sql`/*scope:system*/ SELECT stage_id, week_no, name, goal, is_break FROM onb_weeks WHERE plan_id = ${planId}::uuid ORDER BY week_no`)).rows as { stage_id: string | null; week_no: number; name: string; goal: string | null; is_break: boolean }[];
   const items = (await db.execute(sql`/*scope:system*/ SELECT * FROM onb_items WHERE plan_id = ${planId}::uuid ORDER BY week_no, position`)).rows as Record<string, unknown>[];
-  const occ = (await db.execute(sql`/*scope:system*/ SELECT id, item_id, on_date, due_at, done_at FROM onb_occurrences WHERE plan_id = ${planId}::uuid ORDER BY on_date`)).rows as Record<string, unknown>[];
+  const occ = (await db.execute(sql`/*scope:system*/ SELECT o.id, o.item_id, o.on_date, o.due_at, ${DONE_AT} AS done_at, o.task_id FROM onb_occurrences o ${TASK_JOIN} WHERE o.plan_id = ${planId}::uuid ORDER BY o.on_date`)).rows as Record<string, unknown>[];
   const occBy = new Map<string, Record<string, unknown>[]>();
   for (const o of occ) {
     const l = occBy.get(o.item_id as string) ?? [];
-    l.push({ id: o.id, on_date: o.on_date instanceof Date ? o.on_date.toISOString().slice(0, 10) : String(o.on_date).slice(0, 10), due_at: o.due_at ? new Date(o.due_at as string).toISOString() : null, done_at: o.done_at ? new Date(o.done_at as string).toISOString() : null });
+    l.push({ id: o.id, on_date: o.on_date instanceof Date ? o.on_date.toISOString().slice(0, 10) : String(o.on_date).slice(0, 10), due_at: o.due_at ? new Date(o.due_at as string).toISOString() : null, task_id: o.task_id ?? null, done_at: o.done_at ? new Date(o.done_at as string).toISOString() : null });
     occBy.set(o.item_id as string, l);
   }
   const formIds = [...new Set(items.map((i) => i.form_id as string | null).filter((x): x is string => !!x))];
@@ -191,7 +196,11 @@ export const onboardingOperations = [
         await writeStructure(ctx, plan, i.structure);
         if (plan.staffId) {
           await syncOccurrences(ctx.db, plan);
-          if (plan.status === "active") await applyGrants(ctx, plan, plan.staffId, "up");
+          await syncTasks(ctx.db, plan);
+          if (plan.status === "active") {
+            await materializePlan(ctx.db, plan, new Date(), ctx.requestId);
+            await applyGrants(ctx, plan, plan.staffId, "up");
+          }
         }
       }
       if (i.checkpoints) await writeCheckpoints(ctx, plan, i.checkpoints);
@@ -220,7 +229,7 @@ export const onboardingOperations = [
         : i.scope === "following" ? sql`${a}::uuid = ANY(p.followers)`
         : sql`p.staff_id IS NOT NULL AND (s.leader_id = ${a}::uuid OR (${me.roles.includes("manager")} AND p.tree_id = ${a}::uuid))`;
       const res = await ctx.db.execute(sql`/*scope:system*/ SELECT p.*, u.full_name AS staff_name,
-          (SELECT count(*) FROM onb_occurrences o WHERE o.plan_id = p.id)::int AS total, (SELECT count(*) FROM onb_occurrences o WHERE o.plan_id = p.id AND o.done_at IS NOT NULL)::int AS done,
+          (SELECT count(*) FROM onb_occurrences o WHERE o.plan_id = p.id)::int AS total, (SELECT count(*) FROM onb_occurrences o ${TASK_JOIN} WHERE o.plan_id = p.id AND ${DONE_AT} IS NOT NULL)::int AS done,
           (SELECT count(*) FROM onb_weeks w WHERE w.plan_id = p.id)::int AS weeks
         FROM onb_plans p LEFT JOIN users u ON u.id = p.staff_id LEFT JOIN org_memberships s ON s.user_id = p.staff_id AND s.valid_to IS NULL
         WHERE ${where} ORDER BY p.updated_at DESC LIMIT 200`);
@@ -240,7 +249,7 @@ export const onboardingOperations = [
       const plan = await requirePlan(ctx, i.plan_id, "view");
       const r = await rights(ctx.db, plan, ctx.actor.userId);
       const st = await readStructure(ctx.db, plan.id);
-      const [c] = (await ctx.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS total, count(done_at)::int AS done FROM onb_occurrences WHERE plan_id = ${plan.id}::uuid`)).rows as { total: number; done: number }[];
+      const [c] = (await ctx.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS total, count(${DONE_AT})::int AS done FROM onb_occurrences o ${TASK_JOIN} WHERE o.plan_id = ${plan.id}::uuid`)).rows as { total: number; done: number }[];
       return planOut(plan, { stages: st.stages, checkpoints: await readCheckpoints(ctx.db, plan.id), can_edit: r.edit, occurrences_total: c?.total ?? 0, occurrences_done: c?.done ?? 0 });
     },
   }),
@@ -305,6 +314,7 @@ export const onboardingOperations = [
       await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET staff_id = ${staff.id}::uuid, start_date = ${i.start_date}::date, status = 'active', followers = ${`{${(i.followers ?? plan.followers).join(",")}}`}::uuid[] WHERE id = ${plan.id}::uuid`);
       plan = await loadPlan(ctx.db, plan.id);
       await syncOccurrences(ctx.db, plan);
+      await materializePlan(ctx.db, plan, new Date(), ctx.requestId);
       await applyGrants(ctx, plan, staff.id, "up");
       await touch(ctx, plan.id);
       ctx.audit({ type: "onboarding_plan", id: plan.id, details: { staff_id: staff.id, start_date: i.start_date } });
@@ -350,7 +360,11 @@ export const onboardingOperations = [
         const stage = wk?.stage_id ?? ((await ctx.db.execute(sql`/*scope:system*/ SELECT stage_id FROM onb_weeks WHERE plan_id = ${pid}::uuid AND week_no < ${i.week_no}::int ORDER BY week_no DESC LIMIT 1`)).rows[0] as { stage_id: string | null }).stage_id;
         await ctx.db.execute(sql`INSERT INTO onb_weeks (id, plan_id, stage_id, week_no, name, goal, is_break) VALUES (${newId()}::uuid, ${pid}::uuid, ${stage}::uuid, ${i.week_no}::int, ${i.name ?? "Tuần nghỉ"}, NULL, true)`);
       }
-      if (plan.staffId) await syncOccurrences(ctx.db, plan);
+      if (plan.staffId) {
+        await syncOccurrences(ctx.db, plan);
+        await syncTasks(ctx.db, plan);
+        if (plan.status === "active") await materializePlan(ctx.db, plan, new Date(), ctx.requestId);
+      }
       await touch(ctx, pid);
       ctx.audit({ type: "onboarding_plan", id: pid, details: { week_no: i.week_no, is_break: i.is_break } });
       return planOut(await loadPlan(ctx.db, pid));
@@ -373,7 +387,8 @@ export const onboardingOperations = [
       await applyGrants(ctx, plan, plan.staffId, "down");
       await touch(ctx, plan.id);
       ctx.audit({ type: "onboarding_plan", id: plan.id, details: { reason: i.reason } });
-      await ctx.emit("onboarding.plan.ended", { aggregateType: "onboarding_plan", aggregateId: plan.id, payload: { plan_id: plan.id, staff_id: plan.staffId, status: "stopped" } });
+      const closed = await closePlanList(ctx, plan);
+      await ctx.emit("onboarding.plan.ended", { aggregateType: "onboarding_plan", aggregateId: plan.id, payload: { plan_id: plan.id, staff_id: plan.staffId, status: "stopped", notify_id: await noticeTo(ctx, plan), open_tasks: closed.open, list_id: closed.listId } });
       return planOut(await loadPlan(ctx.db, plan.id));
     },
   }),
@@ -396,11 +411,26 @@ export const onboardingOperations = [
   }),
 
   defineCommand({
+    name: "onboarding.plan.cancel_open_tasks",
+    summary: "Lộ trình đã kết thúc: huỷ hết các việc Workhub còn mở của lộ trình (chọn \"huỷ hết\"; không gọi thì các việc được giữ).",
+    ...C,
+    input: z.object({ plan_id: Id }),
+    output: z.object({ plan_id: Id, cancelled: z.number().int() }),
+    http: { method: "POST", path: "/onboarding/plans/:plan_id/cancel-open-tasks" },
+    handler: async (ctx, i) => {
+      await guardAi(ctx);
+      const plan = await requirePlan(ctx, i.plan_id, "edit");
+      if (plan.status !== "completed" && plan.status !== "stopped") throw new AppError("conflict", "Lộ trình còn chạy: dừng hoặc chốt trước.", { reason: "plan_active" });
+      ctx.audit({ type: "onboarding_plan", id: plan.id, details: { action: "cancel_open_tasks" } });
+      return { plan_id: plan.id, cancelled: await cancelPlanTasks(ctx, plan) };
+    },
+  }),
+
+  defineCommand({
     name: "onboarding.item.tick",
-    summary: "Nhân sự tick xong (hoặc bỏ tick) một việc của mình ở một ngày. AI không làm được.",
+    summary: "Nhân sự tick xong (hoặc bỏ tick) một việc của mình ở một ngày: đúng là Báo xong (hoặc mở lại) việc Workhub của lần đó. AI không làm được.",
     permission: "onboarding:path:read",
     aiAllowed: false,
-    emits: ["onboarding.item.ticked"],
     input: z.object({ occurrence_id: Id, done: z.boolean().default(true) }),
     output: Out,
     http: { method: "POST", path: "/onboarding/occurrences/:occurrence_id/tick" },
@@ -409,15 +439,16 @@ export const onboardingOperations = [
       const o = r.rows[0] as { id: string; plan_id: string; staff_id: string | null; status: string } | undefined;
       if (!o || o.staff_id !== ctx.actor.userId) throw new AppError("not_found", "Không tìm thấy việc.");
       if (o.status !== "active") throw new AppError("conflict", "Lộ trình không còn chạy.", { reason: "plan_not_active" });
-      await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_occurrences SET done_at = ${i.done ? sql`now()` : sql`NULL`}, done_by = ${i.done ? ctx.actor.userId : null}::uuid WHERE id = ${o.id}::uuid`);
-      ctx.audit({ type: "onboarding_plan", id: o.plan_id, details: { occurrence_id: o.id, done: i.done } });
-      if (i.done) {
-        const me = await loadPerson(ctx.db, ctx.actor.userId);
-        await ctx.emit("onboarding.item.ticked", { aggregateType: "onboarding_plan", aggregateId: o.plan_id, payload: { plan_id: o.plan_id, staff_id: ctx.actor.userId, notify_id: me?.leaderId ?? me?.managerId ?? null } });
-      }
-      const [x] = (await ctx.db.execute(sql`/*scope:system*/ SELECT id, plan_id, item_id, on_date, due_at, done_at FROM onb_occurrences WHERE id = ${o.id}::uuid`)).rows as Record<string, unknown>[];
+      const taskId = await taskOfOccurrence(ctx.db, await loadPlan(ctx.db, o.plan_id), o.id, ctx.requestId);
+      if (!taskId) throw new AppError("not_found", "Không tìm thấy việc.");
+      const v = await viewerOf(ctx);
+      const t = await loadTask(ctx, v, taskId);
+      if (i.done && t.status !== "done") await changeStatus(ctx, { id: taskId, action: "complete" });
+      // Un-ticking is the person's own undo (the Workhub "reopen" is the giver's): same task, back to Đang làm.
+      else if (!i.done && t.status === "done") await applyStatus(ctx, v, t, undefined, { status: "doing", completedAt: null });
+      ctx.audit({ type: "onboarding_plan", id: o.plan_id, details: { occurrence_id: o.id, task_id: taskId, done: i.done } });
+      const [x] = (await ctx.db.execute(sql`/*scope:system*/ SELECT o.id, o.plan_id, o.item_id, o.on_date, o.due_at, ${DONE_AT} AS done_at, o.task_id FROM onb_occurrences o ${TASK_JOIN} WHERE o.id = ${o.id}::uuid`)).rows as Record<string, unknown>[];
       return { ...x, on_date: x!.on_date instanceof Date ? (x!.on_date as Date).toISOString().slice(0, 10) : String(x!.on_date).slice(0, 10) };
     },
   }),
 ];
-

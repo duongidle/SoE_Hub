@@ -1,0 +1,236 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { businessDate } from "@soe/shared";
+import { actorOf, as, drainOutbox, fails, unlimit } from "./dh-helpers";
+import { activeToken, seedOrg, type Org } from "./fixtures";
+import { makeApp, type TestApp } from "./helpers";
+import { NOTIFICATION_TYPES } from "../src/modules/notification";
+import { runOnboardingDue } from "../src/modules/onboarding/reminders";
+import { runOnboardingMaterialize } from "../src/modules/onboarding/workhub";
+import { runTimedReminders } from "../src/modules/workspace/due";
+
+/**
+ * Stage 10E: Onboarding as a view of Workhub (design module10 5.2). Invented data only. Tree A: MgrA > LeaderA > UserA1; UserA2 under MgrA.
+ */
+let t: TestApp;
+let org: Org;
+let leader: ReturnType<typeof as>;
+let staff: ReturnType<typeof as>;
+let mgr: ReturnType<typeof as>;
+const db = () => t.c.db.db;
+
+const mondayThisWeek = (): string => {
+  const d = businessDate(new Date());
+  const m = new Date(`${d}T00:00:00Z`);
+  m.setUTCDate(m.getUTCDate() - ((m.getUTCDay() + 6) % 7));
+  return m.toISOString().slice(0, 10);
+};
+const plusDays = (d: string, n: number): string => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86400_000).toISOString().slice(0, 10);
+const occurrences = (plan: any) => plan.stages.flatMap((s: any) => s.weeks.flatMap((w: any) => w.items.flatMap((i: any) => i.occurrences.map((o: any) => ({ item: i.name, ...o })))));
+const taskRows = async (planId: string) => (await db().execute(sql`/*scope:system*/ SELECT t.* FROM ws_tasks t JOIN onb_occurrences o ON o.task_id = t.id WHERE o.plan_id = ${planId}::uuid AND t.deleted_at IS NULL ORDER BY t.due_date, t.name`)).rows as any[];
+const mineN = async (who: typeof staff, type: string) => ((await who("notification.list", { limit: 200 })) as { items: { type: string; body: string }[] }).items.filter((n) => n.type === type);
+
+/** Four weeks: week 1 is this week (inside the 7-day window), week 4 is three weeks later (outside it). */
+const structure = (extra: Record<string, unknown>[] = []) => ({
+  stages: [{ name: "Tháng 1", weeks: [
+    { name: "W1 - Làm quen", items: [{ name: "Session 1", weekday: 2, kind: "session", due_time: "10:00", description: "Gặp leader" }, { name: "Báo cáo cuối ngày", repeat: "daily_workdays", until_week_no: 1, due_time: "18:00", remind_before_min: 60 }, ...extra] },
+    { name: "W2", items: [] },
+    { name: "W3", items: [] },
+    { name: "W4 - Xa", items: [{ name: "Review xa", weekday: 1, kind: "review_1_1" }] },
+  ] }],
+});
+async function run(userId = org.userA1.id, s: unknown = structure()) {
+  await db().execute(sql`/*scope:system*/ UPDATE onb_plans SET status = 'stopped' WHERE staff_id = ${userId}::uuid AND status = 'active'`);
+  const made = await leader("onboarding.plan.create", { name: `Lộ trình ${randomUUID().slice(0, 6)}`, structure: s });
+  await (userId === org.userA1.id ? leader : mgr)("onboarding.plan.assign", { plan_id: made.id, staff_id: userId, start_date: mondayThisWeek(), followers: [] });
+  return made.id as string;
+}
+
+beforeAll(async () => {
+  t = await makeApp();
+  org = await seedOrg(t);
+  for (const p of [org.leaderA, org.mgrA, org.userA1, org.userA2]) await unlimit(t, p.id);
+  leader = as(t, org.leaderA.id, "web");
+  mgr = as(t, org.mgrA.id, "web");
+  staff = as(t, org.userA1.id, "web");
+});
+afterAll(async () => {
+  await t.close();
+});
+
+describe("onboarding as a view of Workhub", () => {
+  it("assigning makes the team list and one task per occurrence of the next 7 days; nothing for later ones", async () => {
+    const id = await run();
+    const plan = await leader("onboarding.plan.get", { plan_id: id });
+    const occ = occurrences(plan);
+    const tasks = await taskRows(id);
+    const horizon = plusDays(businessDate(new Date()), 7);
+    expect(tasks).toHaveLength(occ.filter((o: any) => o.on_date <= horizon).length);
+    expect(occ.find((o: any) => o.item === "Review xa").task_id).toBeNull();
+    const one = tasks.find((x) => x.name === "Session 1");
+    expect(one).toMatchObject({ source_module: "onboarding", human_only: true, assignee_id: org.userA1.id, assigner_id: org.leaderA.id, approval: "none", priority: "medium", status: "todo" });
+    expect(one.source_ref).toBe(occ.find((o: any) => o.item === "Session 1").id);
+    expect(one.due_at).not.toBeNull();
+    // the list "Onboarding – <name>": Leader manages, the person is a Member
+    const [l] = (await db().execute(sql`/*scope:system*/ SELECT l.id, l.name, l.kind FROM ws_lists l JOIN onb_plans p ON p.list_id = l.id WHERE p.id = ${id}::uuid`)).rows as any[];
+    expect(l.name).toMatch(/^Onboarding – /);
+    expect(one.list_id).toBe(l.id);
+    const members = Object.fromEntries(((await db().execute(sql`/*scope:system*/ SELECT user_id, role FROM ws_list_members WHERE list_id = ${l.id}::uuid`)).rows as any[]).map((m) => [m.user_id, m.role]));
+    expect(members).toMatchObject({ [org.leaderA.id]: "manager", [org.userA1.id]: "member" });
+    // the person sees them in Workhub; a plain assigned-notice is not sent for tasks a module made
+    const seen = ((await staff("workspace.task.list", { limit: 100 })) as any).items.filter((x: any) => x.source_module === "onboarding");
+    expect(seen.length).toBe(tasks.length);
+    await drainOutbox(t);
+    expect(await mineN(staff, NOTIFICATION_TYPES.workspaceAssigned)).toHaveLength(0);
+  });
+
+  it("the job is idempotent and makes the later task when its day comes inside the window", async () => {
+    const id = await run();
+    const before = (await taskRows(id)).length;
+    expect(await runOnboardingMaterialize(db())).toBe(0);
+    expect(await runOnboardingMaterialize(db())).toBe(0);
+    expect((await taskRows(id)).length).toBe(before);
+    // 3 weeks later the far item is inside the window of that day
+    const far = await runOnboardingMaterialize(db(), new Date(Date.now() + 22 * 86400_000));
+    expect(far).toBeGreaterThanOrEqual(1);
+    expect((await taskRows(id)).some((x) => x.name === "Review xa")).toBe(true);
+    expect(await runOnboardingMaterialize(db(), new Date(Date.now() + 22 * 86400_000))).toBe(0);
+  });
+
+  it("a tick in Workhub is the tick of the onboarding page: progress, the occurrence and the Leader's daily summary follow", async () => {
+    const id = await run();
+    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id }));
+    const s1 = occ.find((o: any) => o.item === "Session 1");
+    expect(s1.done_at).toBeNull();
+    await staff("workspace.task.complete", { id: s1.task_id });
+    const after = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.id === s1.id);
+    expect(after.done_at).not.toBeNull();
+    const prog = (await leader("onboarding.progress.get", { plan_id: id })) as any;
+    expect(prog.items_by_kind.session.done).toBe(1);
+    await drainOutbox(t);
+    expect((await mineN(leader, "onboarding.daily")).some((n) => n.body.includes("xong 1 việc"))).toBe(true);
+    // the page's own tick goes through the same task, and the undo reopens it
+    const daily = occ.find((o: any) => o.item === "Báo cáo cuối ngày");
+    const ticked = await staff("onboarding.item.tick", { occurrence_id: daily.id });
+    expect(ticked.done_at).not.toBeNull();
+    expect((await db().execute(sql`/*scope:system*/ SELECT status FROM ws_tasks WHERE id = ${ticked.task_id}::uuid`)).rows[0]).toMatchObject({ status: "done" });
+    expect((await staff("onboarding.item.tick", { occurrence_id: daily.id, done: false })).done_at).toBeNull();
+    // a later occurrence has no task yet: the tick makes it first
+    const far = occ.find((o: any) => o.item === "Review xa");
+    expect((await staff("onboarding.item.tick", { occurrence_id: far.id })).task_id).not.toBeNull();
+  });
+
+  it("human_only: no AI channel changes the status of an onboarding task", async () => {
+    const id = await run();
+    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id }));
+    const s1 = occ.find((o: any) => o.item === "Session 1");
+    const conn = async (userId: string) => {
+      const tk = await activeToken(t, userId, [], { menus: { workspace: "write" as const } });
+      const actor = { ...actorOf(userId, "mcp"), connectionId: tk.id, connectionKind: "personal" as const, connectionName: "test" };
+      return async (name: string, input: Record<string, unknown> = {}) => (await t.c.executor.execute(name, input, { actor, requestId: randomUUID() })).result as any;
+    };
+    const ai = await conn(org.userA1.id);
+    const e = await fails(ai("workspace.task.complete", { id: s1.task_id }));
+    expect(e.code).toBe("ai_not_allowed");
+    expect(e.details).toMatchObject({ reason: "human_only" });
+    const lead = await conn(org.leaderA.id);
+    expect((await fails(lead("workspace.task.cancel", { id: s1.task_id, reason: "thử" }))).code).toBe("ai_not_allowed");
+    expect((await db().execute(sql`/*scope:system*/ SELECT status FROM ws_tasks WHERE id = ${s1.task_id}::uuid`)).rows[0]).toMatchObject({ status: "todo" });
+    await staff("workspace.task.complete", { id: s1.task_id }); // the person themselves can
+  });
+
+  it("legacy ticks (done_at of the old table, no task) are carried over once, as done tasks", async () => {
+    const id = await run();
+    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id }));
+    const s1 = occ.find((o: any) => o.item === "Session 1");
+    const doneAt = "2026-12-01T03:00:00.000Z";
+    // the state before the move: tick in the old column, no task
+    await db().execute(sql`/*scope:system*/ UPDATE ws_tasks SET deleted_at = now() WHERE id = ${s1.task_id}::uuid`);
+    await db().execute(sql`/*scope:system*/ UPDATE onb_occurrences SET task_id = NULL, done_at = ${doneAt}::timestamptz WHERE id = ${s1.id}::uuid`);
+    const total = (await taskRows(id)).length;
+    const mid = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.id === s1.id);
+    expect(mid.done_at).toBe(doneAt); // read from the old column while no task exists
+    expect(await runOnboardingMaterialize(db())).toBe(1);
+    expect(await runOnboardingMaterialize(db())).toBe(0);
+    const rows = await taskRows(id);
+    expect(rows).toHaveLength(total + 1);
+    const made = rows.find((x) => x.source_ref === s1.id);
+    expect(made).toMatchObject({ status: "done" });
+    expect(new Date(made.completed_at).toISOString()).toBe(doneAt);
+    const after = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.id === s1.id);
+    expect(after.done_at).toBe(doneAt);
+    expect((await leader("onboarding.progress.get", { plan_id: id }) as any).items_by_kind.session.done).toBe(1);
+  });
+
+  it("one place reminds: the template's reminder replaces the default Workhub reminders for these tasks", async () => {
+    const id = await run();
+    const [x] = (await db().execute(sql`/*scope:system*/ SELECT t.id, t.due_at FROM ws_tasks t JOIN onb_occurrences o ON o.task_id = t.id JOIN onb_items i ON i.id = o.item_id
+      WHERE o.plan_id = ${id}::uuid AND i.name = 'Báo cáo cuối ngày' ORDER BY t.due_at DESC LIMIT 1`)).rows as any[];
+    const due = new Date(x.due_at);
+    // 30 minutes before the deadline: Workhub's "one hour before" would fire; for an onboarding task it must not
+    await runTimedReminders(db(), new Date(due.getTime() - 30 * 60_000));
+    await runOnboardingDue(db(), new Date(due.getTime() - 30 * 60_000));
+    await drainOutbox(t);
+    const body = (n: { body: string }) => n.body.includes("Báo cáo cuối ngày");
+    expect((await mineN(staff, NOTIFICATION_TYPES.workspaceDue)).filter(body)).toHaveLength(0);
+    expect((await mineN(staff, "onboarding.due")).filter(body).length).toBeGreaterThanOrEqual(1);
+    // once the person ticked it, the template's reminder is silent too
+    await staff("workspace.task.complete", { id: x.id });
+    const n = (await mineN(staff, "onboarding.due")).length;
+    await runOnboardingDue(db(), new Date(due.getTime() - 20 * 60_000));
+    expect((await mineN(staff, "onboarding.due")).length).toBe(n);
+  });
+
+  it("changing the plan: untouched tasks follow, a touched one stays, a removed item takes its untouched tasks away", async () => {
+    const id = await run();
+    const plan = await leader("onboarding.plan.get", { plan_id: id });
+    const s1 = plan.stages[0].weeks[0].items.find((i: any) => i.name === "Session 1");
+    const rep = plan.stages[0].weeks[0].items.find((i: any) => i.name === "Báo cáo cuối ngày");
+    const touched = occurrences(plan).filter((o: any) => o.item === "Báo cáo cuối ngày")[0];
+    const cur = await staff("workspace.task.get", { id: touched.task_id });
+    await staff("workspace.task.update", { id: touched.task_id, version: cur.version, estimate_min: 30 }); // the person edited it
+    const items = plan.stages[0].weeks[0].items.map((i: any) => ({ id: i.id, name: i.id === s1.id ? "Session 1 (đổi tên)" : i.name, weekday: i.weekday, repeat: i.repeat, until_week_no: i.until_week_no ?? undefined, due_time: i.due_time ?? undefined, kind: i.kind }));
+    const next = { stages: [{ name: "Tháng 1", weeks: [
+      { week_no: 1, name: "W1 - Làm quen", items: items.filter((i: any) => i.id !== rep.id).concat([{ ...items.find((i: any) => i.id === rep.id), name: "Báo cáo (mới)" }]) },
+      { week_no: 2, name: "W2", items: [] }, { week_no: 3, name: "W3", items: [] },
+      { week_no: 4, name: "W4 - Xa", items: [{ id: plan.stages[0].weeks[3].items[0].id, name: "Review xa", weekday: 1, kind: "review_1_1" }] },
+    ] }] };
+    await leader("onboarding.plan.save", { plan_id: id, structure: next });
+    const names = (await taskRows(id)).map((x) => x.name);
+    expect(names).toContain("Session 1 (đổi tên)"); // untouched: followed
+    expect(names).not.toContain("Session 1");
+    expect(names).toContain("Báo cáo cuối ngày"); // the one the person edited keeps its old name
+    // drop the item: untouched tasks go, the touched one stays
+    const without = { stages: [{ name: "Tháng 1", weeks: [{ week_no: 1, name: "W1 - Làm quen", items: items.filter((i: any) => i.id === s1.id) }, { week_no: 2, name: "W2", items: [] }, { week_no: 3, name: "W3", items: [] }, { week_no: 4, name: "W4 - Xa", items: [] }] }] };
+    await leader("onboarding.plan.save", { plan_id: id, structure: without });
+    const refs = occurrences(plan).filter((o: any) => o.item === "Báo cáo cuối ngày").map((o: any) => o.id);
+    const left = (await db().execute(sql`/*scope:system*/ SELECT id FROM ws_tasks WHERE deleted_at IS NULL AND source_ref = ANY(${`{${refs.join(",")}}`}::text[])`)).rows as any[];
+    expect(left.map((x) => x.id)).toEqual([touched.task_id]);
+  });
+
+  it("ending the plan: the list goes to Xong, open tasks are kept and the Leader is told; 'huỷ hết' cancels them", async () => {
+    const id = await run();
+    await mgr("onboarding.plan.stop", { plan_id: id, reason: "thử" });
+    const [l] = (await db().execute(sql`/*scope:system*/ SELECT l.status FROM ws_lists l JOIN onb_plans p ON p.list_id = l.id WHERE p.id = ${id}::uuid`)).rows as any[];
+    expect(l.status).toBe("done");
+    const open = (await taskRows(id)).filter((x) => x.status === "todo").length;
+    expect(open).toBeGreaterThan(0);
+    await drainOutbox(t);
+    expect((await mineN(leader, NOTIFICATION_TYPES.onboardingEnded)).some((n) => n.body.includes(`${open} việc`))).toBe(true);
+    expect((await fails(staff("onboarding.plan.cancel_open_tasks", { plan_id: id }))).code).toMatch(/forbidden|not_found/);
+    const res = await leader("onboarding.plan.cancel_open_tasks", { plan_id: id });
+    expect(res.cancelled).toBe(open);
+    expect((await taskRows(id)).filter((x) => x.status === "todo")).toHaveLength(0);
+    // an ended plan makes no more tasks
+    expect(await runOnboardingMaterialize(db(), new Date(Date.now() + 30 * 86400_000))).toBe(0);
+  });
+
+  it("a person under the Manager directly: the Manager is the giver and manages the list", async () => {
+    const id = await run(org.userA2.id);
+    const tasks = await taskRows(id);
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.every((x) => x.assigner_id === org.mgrA.id && x.assignee_id === org.userA2.id)).toBe(true);
+  });
+});

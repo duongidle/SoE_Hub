@@ -4,6 +4,7 @@ import { businessDate } from "@soe/shared";
 import { defineQuery } from "../../core/registry";
 import { GROUPS, evaluatePlan, groupOf } from "./checkpoints";
 import { Id, guardAi, loadPerson, planFrom } from "./shared";
+import { DONE_AT, TASK_JOIN } from "./workhub";
 
 type State = "passed" | "failed" | "running" | "not_yet";
 /** Colour of a column of the follow-up table: all met = passed; one failed = failed; else running (some started) or not yet. */
@@ -37,8 +38,8 @@ export const overviewOperations = [
         ORDER BY u.full_name LIMIT 300`)).rows as Record<string, unknown>[];
       if (plans.length === 0) return [];
       const ids = `{${plans.map((p) => p.id as string).join(",")}}`;
-      const occ = new Map(((await ctx.db.execute(sql`/*scope:system*/ SELECT plan_id, count(*)::int AS total, count(done_at)::int AS done,
-          count(*) FILTER (WHERE done_at IS NULL AND due_at IS NOT NULL AND due_at < now())::int AS overdue FROM onb_occurrences WHERE plan_id = ANY(${ids}::uuid[]) GROUP BY plan_id`)).rows as { plan_id: string; total: number; done: number; overdue: number }[]).map((r) => [r.plan_id, r]));
+      const occ = new Map(((await ctx.db.execute(sql`/*scope:system*/ SELECT o.plan_id, count(*)::int AS total, count(${DONE_AT})::int AS done,
+          count(*) FILTER (WHERE ${DONE_AT} IS NULL AND o.due_at IS NOT NULL AND o.due_at < now())::int AS overdue FROM onb_occurrences o ${TASK_JOIN} WHERE o.plan_id = ANY(${ids}::uuid[]) GROUP BY o.plan_id`)).rows as { plan_id: string; total: number; done: number; overdue: number }[]).map((r) => [r.plan_id, r]));
       const weeks = new Map(((await ctx.db.execute(sql`/*scope:system*/ SELECT plan_id, count(*)::int AS n FROM onb_weeks WHERE plan_id = ANY(${ids}::uuid[]) GROUP BY plan_id`)).rows as { plan_id: string; n: number }[]).map((r) => [r.plan_id, r.n]));
       const today = new Date(`${businessDate(new Date())}T00:00:00Z`).getTime();
       const out: Record<string, unknown>[] = [];

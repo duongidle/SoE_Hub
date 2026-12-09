@@ -337,6 +337,13 @@
       "when": 1797186575332,
       "tag": "0047_workspace_rows_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797190175332,
+      "tag": "0048_onboarding_workhub",
+      "breakpoints": true
     }
   ]
 }

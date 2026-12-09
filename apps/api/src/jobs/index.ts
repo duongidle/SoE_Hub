@@ -9,6 +9,7 @@ import { addIndexMonths, runDueRules, runMorningDigest, snapshotAllTrees } from 
 import { sweepRecurrences } from "../modules/workspace/recurrence";
 import { runTimedReminders, runWorkspaceDueRules } from "../modules/workspace/due";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
+import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
 
 /** The internal system account (a row of `users`, kind `system`, created by migration 0003). */
@@ -168,6 +169,15 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await notifyExpiringConnections(db);
       logger.info({ job: "notification-ai-expiring", notified: n }, "expiring connections notified");
+    },
+  },
+  {
+    name: "onboarding-tasks",
+    cron: "*/10 * * * *",
+    description: "Mỗi 10 phút: việc onboard sắp tới trong 7 ngày (và việc đã tick ở bảng cũ) thành việc Workhub trong list \"Onboarding – <tên>\". Mỗi lần xuất hiện đúng một việc.",
+    async run({ db, logger }) {
+      const n = await runOnboardingMaterialize(db);
+      if (n > 0) logger.info({ job: "onboarding-tasks", made: n }, "onboarding tasks made");
     },
   },
   {
