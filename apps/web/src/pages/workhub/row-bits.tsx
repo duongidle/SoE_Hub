@@ -95,7 +95,7 @@ export function DealSearch({ onPick, autoFocus, picked }: { onPick: (d: DealCand
   const hide = new Set(picked ?? []);
   const list = s.candidates.filter((d) => !hide.has(d.row_id));
   return (
-    <div className="flex flex-col gap-2" data-testid="deal-search">
+    <div className="flex flex-col gap-2" data-testid="ws-deal-search">
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
         <Input autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Gõ tên công ty hoặc mã deal" aria-label="Tìm deal" className="pl-8" maxLength={100} />
@@ -105,7 +105,7 @@ export function DealSearch({ onPick, autoFocus, picked }: { onPick: (d: DealCand
       {s.term && !s.loading && !s.error && list.length === 0 && <p className="px-1 text-sm text-muted-foreground">Không thấy deal nào như vậy.</p>}
       <ul className="flex flex-col">
         {list.map((d) => (
-          <li key={d.row_id}><button type="button" data-testid="deal-option" onClick={() => onPick(d)} className="flex min-h-11 w-full items-center rounded-lg px-2 text-left text-sm hover:bg-primary-soft sm:min-h-9"><span className="truncate">{dealText(d)}</span></button></li>
+          <li key={d.row_id}><button type="button" data-testid="ws-deal-option" onClick={() => onPick(d)} className="flex min-h-11 w-full items-center rounded-lg px-2 text-left text-sm hover:bg-primary-soft sm:min-h-9"><span className="truncate">{dealText(d)}</span></button></li>
         ))}
       </ul>
     </div>

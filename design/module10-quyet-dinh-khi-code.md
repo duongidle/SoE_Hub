@@ -134,3 +134,20 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 17. **Bình luận trên việc** hiện qua đường mở từ dòng cho việc công gắn dòng: ai xem dòng thì bình luận được trên việc đó.
 
 - **Opus 10/12 (trả lời câu 10-17 của 10DA):** (10) File đính kèm bình luận → đợt 2. (11) Giữ tăng `version` dòng khi ghi cột Việc tiếp theo: web sửa ô gửi `base`, server gộp theo ô nên không xung đột; có test ghi cột giữa lúc người dùng sửa ô khác (gửi `base`) không lỗi. (12) Bốn luật chọn việc tiếp theo giữ nguyên, Opus hỏi Dương xác nhận. (13) Dùng lại quyền `workspace:task:*`. (14) **Sửa:** bù cột chỉ chạy một lần cho mỗi Deals datahub: dấu `deal.next_task_filled:<mã bảng Deals>` trong `system_settings`, ghi sau lượt bù đầu; cột/view Admin hoặc Manager xoá sau đó không thêm lại (test). (15) **Làm:** `ws.comment.changed` có tín hiệu SSE tới người xem được đối tượng (việc: như `ws.task.*`; việc riêng: chủ; list: chủ, đội ngũ, Manager cây; dòng: `rowAudience` theo khoá phân chia). (16) **Sửa:** bảng và datahub bị xoá hẳn: `beforePurge` của `dh_tables` và `dh_datahubs` xoá bình luận và gỡ dòng gắn của việc, tính lại riêng tư (test cả hai). (17) Đồng ý. Thứ tự riêng dạng mảng một hàng mỗi (người, list, nhóm): đồng ý, **lệch thiết kế** (bản phác thảo là một hàng mỗi việc).
+
+## 10DB (10/12/2026, web: Việc ở ngăn dòng, Việc theo deal, bình luận, dòng gắn, thứ tự riêng)
+
+- **Tên trường:** `deal_candidates` của `workspace.quick.parse` trả `table_id` (không phải `row_table_id` như bản bàn giao 10DA ghi); web theo server.
+- **Tìm deal ở nơi khác ngoài nhập nhanh** (hàng "Dòng gắn" của việc, nút "Thêm deal" của Việc theo deal) dùng lại `workspace.quick.parse` với `$từ khoá` thay vì lệnh riêng: cùng luật xem dòng, cùng danh sách tối đa 8. Dòng của bảng khác ngoài Deals chỉ gắn từ ngăn chi tiết dòng đó.
+- **$ trong nhập nhanh:** nếu còn nhận diện `$` mà chưa chọn deal thì Enter báo "Chọn deal sau $, hoặc bỏ nhận diện $." (không âm thầm tạo việc không gắn). Bỏ nhận diện thì chữ `$...` ở lại trong tên việc như các chip khác.
+- **Việc theo deal, theo view:** gửi bộ lọc và bộ lọc thời gian của view đúng như bảng Deals đọc (cả kỳ chung ở thanh kỳ khi view không "Không theo kỳ chung"); view quá 500 deal thì server báo `too_many_deals` và màn hiện lời đó. Không có kỳ và không có bộ lọc: `deals_required`.
+- **Bình luận:** gợi ý @ lấy từ danh sách người của cây (`lookupPeople`), chưa lọc theo "xem được đối tượng" (chưa có lệnh hỏi); server chặn và ô nhập nêu tên người không xem được. Người sửa bình luận giữ danh sách mention của lần trước (chỉ tên còn trong nội dung mới tính). Chưa làm: file đính kèm bình luận, `anchor`/`resolved` (đợt 2).
+- **Tab Việc/Bình luận ở ngăn dòng** chỉ cho người có `workspace:task:read`; số việc mở và số bình luận đọc ngay khi mở ngăn (hai yêu cầu nhỏ).
+- **Thứ tự riêng:** ghi ngay vào bộ nhớ đệm rồi gửi `PUT`; lỗi thì báo và tải lại từ server. Bỏ `list-views/local-order.ts` (localStorage); thứ tự cũ lưu trên máy không chuyển lên server.
+- **Dev DB:** máy dev chưa chạy migration 0047 nên mọi lệnh bình luận/thứ tự trả 500; đã chạy `pnpm db:migrate` trên `soe_hub` (chỉ thêm bảng).
+
+### Câu hỏi cho Opus (10DB)
+
+18. **Gợi ý @ theo quyền xem:** thiết kế mục 6 muốn chỉ gợi ý người xem được đối tượng. Cần lệnh server (ví dụ `workspace.comment.mentionable`: đối tượng + từ khoá → người xem được). Hiện gợi ý cả cây, server chặn khi gửi. Nghiêng về thêm lệnh ở 10F.
+19. **Việc theo deal theo view và kỳ chung:** kỳ chung (localStorage) áp vào view như bảng Deals; người đổi kỳ ở trang Deals sẽ thấy đổi cả ở Workhub (khi mở lại màn). Chấp nhận, hay màn có chọn kỳ riêng?
+20. **Lọc theo "list" và "loại"** của Việc theo deal đã có; chưa có lọc theo tag/ưu tiên (đợt 2 cùng bộ lọc đã lưu).
