@@ -1,0 +1,207 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { as, drainOutbox, fails, makeTable, unlimit } from "./dh-helpers";
+import { seedOrg, type Org } from "./fixtures";
+import { makeApp, type TestApp } from "./helpers";
+import { makeList } from "./workspace-helpers";
+import { ensureTreeTemplates } from "../src/modules/deal";
+import { workerEmit } from "../src/modules/datahub/template-sync";
+
+/** Stage 10D (server): attached rows, the section "Việc" of a row, "Việc theo deal", the $deal lookup, the person's own order. Invented data only. */
+let t: TestApp;
+let org: Org;
+let userA1: ReturnType<typeof as>;
+let userA2: ReturnType<typeof as>;
+let leaderA: ReturnType<typeof as>;
+let mgrA: ReturnType<typeof as>;
+let mgrB: ReturnType<typeof as>;
+let dealsTable = "";
+const rid: Record<string, string> = {};
+
+beforeAll(async () => {
+  t = await makeApp();
+  org = await seedOrg(t);
+  for (const p of [org.userA1, org.userA2, org.leaderA, org.mgrA, org.mgrB]) await unlimit(t, p.id);
+  userA1 = as(t, org.userA1.id);
+  userA2 = as(t, org.userA2.id);
+  leaderA = as(t, org.leaderA.id);
+  mgrA = as(t, org.mgrA.id);
+  mgrB = as(t, org.mgrB.id);
+  await ensureTreeTemplates(t.c.db.db, workerEmit(t.c.db.db), org.mgrA.id);
+  await drainOutbox(t);
+  dealsTable = (await mgrA("datahub.template.list")).find((x: { name: string }) => x.name === "Deals").master_table_id;
+  // Two deals: Alpha is UserA1's, Beta is UserA2's. The split lock shows each person only their own rows.
+  for (const [name, who] of [["Công ty Alpha", org.userA1.id], ["Công ty Beta", org.userA2.id]] as const) {
+    rid[name] = (await mgrA("datahub.row.create", { table_id: dealsTable, data: { "Tên công ty": name, "Loại deal": "POD bán mới", "Start date": "2026-01-05", "Người tham gia": [{ id: who, attrs: { vai_tro: "Leading" } }] } })).id;
+  }
+  await drainOutbox(t);
+});
+afterAll(async () => {
+  await t.close();
+});
+
+const mk = (who: typeof userA1, o: Record<string, unknown> = {}) => who("workspace.task.create", { name: "Gọi lại khách", ...o });
+const ids = (r: unknown) => (r as { items: { id: string }[] }).items.map((x) => x.id);
+
+describe("attaching a row to a task", () => {
+  it("only a row the caller sees: a deal of someone else is not_found, with no hint it exists", async () => {
+    const ok = await mk(userA1, { assignee_id: org.userA2.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    expect(ok.row_id).toBe(rid["Công ty Alpha"]);
+    expect((await fails(mk(userA1, { row_table_id: dealsTable, row_id: rid["Công ty Beta"] }))).code).toBe("not_found");
+    expect((await fails(mk(userA1, { row_table_id: dealsTable, row_id: randomUUID() }))).code).toBe("not_found");
+    expect((await fails(mk(userA1, { row_table_id: randomUUID(), row_id: randomUUID() }))).code).toBe("not_found");
+    expect((await fails(mk(userA1, { row_id: rid["Công ty Alpha"] }))).details.reason).toBe("row_pair");
+    // A Leader sees the deals of the team, a Manager of the tree sees all.
+    expect((await mk(mgrA, { row_table_id: dealsTable, row_id: rid["Công ty Beta"] })).id).toBeTruthy();
+  });
+
+  it("update: attach, move, detach; the old row stays visible in the event for the consumers; a sub-task follows the parent", async () => {
+    const x = await mk(userA1, { assignee_id: org.userA2.id });
+    const a = await userA1("workspace.task.update", { id: x.id, version: x.version, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    expect(a.row_id).toBe(rid["Công ty Alpha"]);
+    expect((await fails(userA1("workspace.task.update", { id: x.id, version: a.version, row_id: null }))).details.reason).toBe("row_pair");
+    expect((await fails(userA1("workspace.task.update", { id: x.id, version: a.version, row_table_id: dealsTable, row_id: rid["Công ty Beta"] }))).code).toBe("not_found");
+    const kid = await mk(userA1, { assignee_id: org.userA2.id, parent_id: x.id });
+    expect(kid.row_id).toBe(rid["Công ty Alpha"]);
+    expect((await fails(userA1("workspace.task.update", { id: kid.id, version: kid.version, row_table_id: null, row_id: null }))).details.reason).toBe("subtask_follows_parent");
+    const d = await userA1("workspace.task.update", { id: x.id, version: a.version, row_table_id: null, row_id: null });
+    expect(d.row_id).toBeNull();
+    expect((await userA1("workspace.task.get", { id: kid.id })).row_id).toBeNull();
+    // The event of the detach carries the OLD row, so the consumers can refresh the row the task left.
+    const ev = await t.c.db.db.execute(sql`SELECT payload FROM outbox WHERE event = 'ws.task.updated' AND aggregate_id = ${x.id} ORDER BY created_at DESC, id DESC LIMIT 1`);
+    const changes = (ev.rows[0] as { payload: { changes: { field: string; old: unknown; new: unknown }[] } }).payload.changes;
+    expect(changes.find((c) => c.field === "row_id")).toMatchObject({ old: rid["Công ty Alpha"], new: null });
+  });
+
+  it("the receiver may attach a row only while the giver left it empty", async () => {
+    const x = await mk(userA2, { assignee_id: org.userA1.id });
+    const y = await userA1("workspace.task.update", { id: x.id, version: x.version, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    expect(y.row_id).toBe(rid["Công ty Alpha"]);
+    expect((await fails(userA1("workspace.task.update", { id: x.id, version: y.version, row_table_id: null, row_id: null }))).code).toBe("forbidden");
+  });
+
+  it("a Deal row makes a self-assigned task public; a row of the person's own datahub keeps it private", async () => {
+    const own = await makeTable(userA1, { columns: [{ name: "Tên", type: "text" }] });
+    const row = await userA1("datahub.row.create", { table_id: own.tableId, data: { Tên: "Dòng riêng" } });
+    const priv = await mk(userA1, { assignee_id: org.userA1.id, row_table_id: own.tableId, row_id: row.id });
+    expect(priv.is_private).toBe(true);
+    const deal = await mk(userA1, { assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    expect(deal.is_private).toBe(false);
+    const moved = await userA1("workspace.task.update", { id: priv.id, version: priv.version, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    expect(moved.is_private).toBe(false);
+  });
+});
+
+describe("opening tasks from a row", () => {
+  it("whoever sees the row sees every public task of it, but never a private one; a row not seen is not_found", async () => {
+    const own = await makeTable(userA1, { columns: [{ name: "Tên", type: "text" }] });
+    const row = await userA1("datahub.row.create", { table_id: own.tableId, data: { Tên: "Dòng chung" } });
+    await userA1("datahub.share.set", { datahub_id: own.dhId, grantee_id: org.userA2.id, permission: "view" });
+    const pub = await mk(userA1, { name: "Việc công", assignee_id: org.leaderA.id, row_table_id: own.tableId, row_id: row.id });
+    const priv = await mk(userA1, { name: "Việc riêng", assignee_id: org.userA1.id, row_table_id: own.tableId, row_id: row.id });
+    expect(priv.is_private).toBe(true);
+    // UserA2 has no role on the task, only sees the row.
+    expect((await fails(userA2("workspace.task.get", { id: pub.id }))).code).toBe("not_found");
+    const seen = ids(await userA2("workspace.row.tasks", { table_id: own.tableId, row_id: row.id }));
+    expect(seen).toEqual([pub.id]);
+    expect(ids(await userA1("workspace.row.tasks", { table_id: own.tableId, row_id: row.id })).sort()).toEqual([pub.id, priv.id].sort());
+    // The shared list reader (search, Ctrl+K, lists) does NOT use this branch.
+    expect(ids(await userA2("workspace.task.list", { status: "all", limit: 500 }))).not.toContain(pub.id);
+    // A person who does not see the table gets not_found; so does a row that does not exist.
+    expect((await fails(mgrB("workspace.row.tasks", { table_id: own.tableId, row_id: row.id }))).code).toBe("not_found");
+    expect((await fails(userA2("workspace.row.tasks", { table_id: own.tableId, row_id: randomUUID() }))).code).toBe("not_found");
+  });
+
+  it("status filter: all by default, open or closed on request; closed tasks come back after Xong", async () => {
+    const a = await mk(userA1, { name: "Soạn báo giá", assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    const b = await mk(userA1, { name: "Gửi hợp đồng", assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    await userA1("workspace.task.complete", { id: b.id });
+    const all = ids(await userA1("workspace.row.tasks", { table_id: dealsTable, row_id: rid["Công ty Alpha"] }));
+    expect(all).toEqual(expect.arrayContaining([a.id, b.id]));
+    expect(ids(await userA1("workspace.row.tasks", { table_id: dealsTable, row_id: rid["Công ty Alpha"], status: "open" }))).toContain(a.id);
+    expect(ids(await userA1("workspace.row.tasks", { table_id: dealsTable, row_id: rid["Công ty Alpha"], status: "open" }))).not.toContain(b.id);
+    expect(ids(await userA1("workspace.row.tasks", { table_id: dealsTable, row_id: rid["Công ty Alpha"], status: "closed" }))).toEqual([b.id]);
+  });
+});
+
+describe("Việc theo deal", () => {
+  it("lists the tasks of the deals the caller sees; deals of others are left out; a view filter picks deals", async () => {
+    const a = await mk(userA1, { name: "Họp khách Alpha", assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    const b = await mk(mgrA, { name: "Báo giá Beta", assignee_id: org.userA2.id, row_table_id: dealsTable, row_id: rid["Công ty Beta"] });
+    // UserA1 asks for both deals: only Alpha is theirs.
+    const both = ids(await userA1("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Alpha"], rid["Công ty Beta"]]) }));
+    expect(both).toContain(a.id);
+    expect(both).not.toContain(b.id);
+    // The Manager sees both.
+    const mgr = ids(await mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Alpha"], rid["Công ty Beta"]]) }));
+    expect(mgr).toEqual(expect.arrayContaining([a.id, b.id]));
+    // A filter like a saved view ("Tên công ty" contains Beta).
+    const byFilter = ids(await mgrA("workspace.deal.tasks", { table_id: dealsTable, row_search: "Beta" }));
+    expect(byFilter).toContain(b.id);
+    expect(byFilter).not.toContain(a.id);
+    // Filters on the tasks work too.
+    expect(ids(await mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Beta"]]), assignee_id: org.userA1.id }))).toEqual([]);
+    expect((await fails(mgrA("workspace.deal.tasks", { table_id: dealsTable }))).details.reason).toBe("deals_required");
+    expect((await fails(userA1("workspace.deal.tasks", { table_id: randomUUID(), row_ids: JSON.stringify([randomUUID()]) }))).code).toBe("not_found");
+  });
+
+  it("refuses a table that is not Deals, and more than 500 deals", async () => {
+    const own = await makeTable(userA1, { columns: [{ name: "Tên", type: "text" }] });
+    expect((await fails(userA1("workspace.deal.tasks", { table_id: own.tableId, row_ids: JSON.stringify([randomUUID()]) }))).details.reason).toBe("not_deals_table");
+    const many = Array.from({ length: 501 }, () => randomUUID());
+    expect((await fails(mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify(many) }))).code).toBe("validation_error");
+  });
+
+  it("Admin and Guest cannot open it", async () => {
+    const admin = as(t, org.admin.id);
+    expect((await fails(admin("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Alpha"]]) }))).code).toBe("forbidden");
+  });
+});
+
+describe("$deal in quick add", () => {
+  it("returns the deals the caller sees, found by name; nothing for the deals of others", async () => {
+    const r = await userA1("workspace.quick.parse", { text: "Gửi báo giá $Alpha ngày mai" });
+    expect(r.deal_query).toBe("Alpha");
+    expect(r.deal_candidates.map((x: { row_id: string }) => x.row_id)).toEqual([rid["Công ty Alpha"]]);
+    expect(r.deal_candidates[0].table_id).toBe(dealsTable);
+    expect(r.deal_candidates[0].name).toBe("Công ty Alpha");
+    const none = await userA1("workspace.quick.parse", { text: "Gọi $Beta" });
+    expect(none.deal_candidates).toEqual([]);
+    const mgr = await mgrA("workspace.quick.parse", { text: "Gọi $Beta" });
+    expect(mgr.deal_candidates.map((x: { row_id: string }) => x.row_id)).toEqual([rid["Công ty Beta"]]);
+    // Another tree has no Deals table: nothing.
+    expect((await mgrB("workspace.quick.parse", { text: "Gọi $Alpha" })).deal_candidates).toEqual([]);
+  });
+});
+
+describe("a person's own order in a list", () => {
+  it("is saved per person and group, ignores tasks that are not seen, and nobody else reads it", async () => {
+    const listId = await makeList(t, { ownerId: org.userA1.id, treeId: org.mgrA.id, members: [{ userId: org.userA1.id, role: "manager" }, { userId: org.userA2.id, role: "member" }] });
+    const a = await mk(userA1, { name: "A", assignee_id: org.userA1.id, list_id: listId });
+    const b = await mk(userA1, { name: "B", assignee_id: org.userA1.id, list_id: listId });
+    const c = await mk(userA1, { name: "C", assignee_id: org.userA1.id, list_id: listId });
+    const stray = await mk(userA1, { name: "Ngoài list", assignee_id: org.userA1.id });
+    const set = await userA1("workspace.list.order.set", { id: listId, task_ids: [c.id, a.id, b.id, stray.id, a.id] });
+    expect(set.orders).toHaveLength(1);
+    expect(set.orders[0].section_id).toBeNull();
+    expect(set.orders[0].task_ids).toEqual([c.id, a.id, b.id]);
+    const sec = (await userA1("workspace.section.create", { id: listId, name: "Nhóm 1" })).id;
+    await userA1("workspace.list.order.set", { id: listId, section_id: sec, task_ids: [b.id] });
+    const mine = await userA1("workspace.list.order.get", { id: listId });
+    expect(mine.orders.map((o: { section_id: string | null }) => o.section_id).sort()).toEqual([null, sec].sort());
+    // Another member of the list has their own, empty order.
+    expect((await userA2("workspace.list.order.get", { id: listId })).orders).toEqual([]);
+    await userA2("workspace.list.order.set", { id: listId, task_ids: [a.id, b.id] });
+    expect((await userA1("workspace.list.order.get", { id: listId })).orders.find((o: { section_id: string | null }) => o.section_id === null).task_ids).toEqual([c.id, a.id, b.id]);
+    // Replace, then clear with an empty list.
+    await userA1("workspace.list.order.set", { id: listId, task_ids: [b.id, c.id] });
+    expect((await userA1("workspace.list.order.get", { id: listId })).orders.find((o: { section_id: string | null }) => o.section_id === null).task_ids).toEqual([b.id, c.id]);
+    await userA1("workspace.list.order.set", { id: listId, task_ids: [] });
+    expect((await userA1("workspace.list.order.get", { id: listId })).orders.map((o: { section_id: string | null }) => o.section_id)).toEqual([sec]);
+    // Wrong section, a list that is not theirs, too many ids.
+    expect((await fails(userA1("workspace.list.order.set", { id: listId, section_id: randomUUID(), task_ids: [] }))).details.reason).toBe("section_invalid");
+    expect((await fails(leaderA("workspace.list.order.get", { id: listId }))).code).toBe("not_found");
+    expect((await fails(userA1("workspace.list.order.set", { id: listId, task_ids: Array.from({ length: 1001 }, () => randomUUID()) }))).code).toBe("validation_error");
+  });
+});

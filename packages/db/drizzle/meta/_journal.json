@@ -330,6 +330,13 @@
       "when": 1797182975332,
       "tag": "0046_workspace_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797186575332,
+      "tag": "0047_workspace_rows_comments",
+      "breakpoints": true
     }
   ]
 }

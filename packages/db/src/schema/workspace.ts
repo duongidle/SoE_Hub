@@ -393,3 +393,69 @@ export const wsTaskAttachments = pgTable(
   },
   (t) => [primaryKey({ columns: [t.taskId, t.fileId] })],
 );
+
+/**
+ * A person's own order of the tasks inside one group of a list (design 9.4, "thứ tự riêng"; Opus 10/12). One row per person, list and group
+ * (`section_key` is the section id, or empty for "no group"); `task_ids` is the whole order of that group, at most 1000 ids. Ids that no longer belong
+ * to the group are simply ignored by the reader, so a task that moves leaves nothing to clean.
+ */
+export const wsTaskOrder = pgTable(
+  "ws_task_order",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => wsLists.id),
+    sectionKey: text("section_key").notNull().default(""),
+    taskIds: uuid("task_ids").array().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.listId, t.sectionKey] })],
+);
+
+/**
+ * Comments, one engine for tasks, lists and Datahub rows (design 6). `object_id` has no foreign key (a row of a Datahub table lives in another table):
+ * who may read or write a comment is decided from the object, at the time of the call. `created_by` is the author. A deleted comment keeps its row
+ * (`deleted_at`, shown as "Đã xoá"); its text is dropped and the older texts stay in `comment_versions`.
+ */
+export const comments = pgTable(
+  "comments",
+  {
+    ...standardColumns(),
+    /** `task` | `list` | `row`. */
+    objectType: text("object_type").notNull(),
+    objectId: uuid("object_id").notNull(),
+    /** The Datahub table of a `row` comment. */
+    tableId: uuid("table_id"),
+    body: text("body").notNull(),
+    /** People named with @ in the text (they all see the object). */
+    mentions: uuid("mentions").array().notNull().default(sql`'{}'::uuid[]`),
+    /** The comment this one answers (two levels only: a root and its answers). */
+    parentId: uuid("parent_id").references((): AnyPgColumn => comments.id),
+    /** Region, block and range of a comment on a piece of text (round 2). Empty for a comment on the whole object. */
+    anchor: jsonb("anchor"),
+    resolved: boolean("resolved").notNull().default(false),
+    editedAt: timestamp("edited_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [
+    index("comments_object_idx").on(t.objectType, t.objectId, t.createdAt, t.id),
+    index("comments_parent_idx").on(t.parentId).where(sql`${t.parentId} IS NOT NULL`),
+  ],
+);
+
+/** The texts a comment had before it was edited or deleted (design 6: "bản cũ vào lịch sử"). Append only. */
+export const commentVersions = pgTable(
+  "comment_versions",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => comments.id),
+    body: text("body").notNull(),
+    savedAt: timestamp("saved_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    savedBy: uuid("saved_by").references(() => users.id),
+  },
+  (t) => [index("comment_versions_comment_idx").on(t.commentId, t.savedAt)],
+);

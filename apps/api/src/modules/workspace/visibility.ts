@@ -40,7 +40,7 @@ export async function viewerOf(ctx: Ctx): Promise<Viewer> {
   return { userId: p.userId, member, isManager, isLeader, tree: member && isManager ? await others("manager") : [], team: member && isLeader ? await others("leader") : [] };
 }
 
-const uuidArray = (ids: string[]): SQL => sql`${`{${ids.join(",")}}`}::uuid[]`;
+export const uuidArray = (ids: string[]): SQL => sql`${`{${ids.join(",")}}`}::uuid[]`;
 
 /**
  * `SELECT id` of the tasks the viewer sees. `ids` narrows every branch to those tasks (a point lookup), which is how a single-task command checks access

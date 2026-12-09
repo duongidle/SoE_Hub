@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { addDays, dateStr, firstOnOrAfter, isoWeekday, pinRule, RecurrenceRule, type RecurrenceRuleT } from "./recurrence-rule";
 import { listLists, nameKey } from "./lists";
 import type { Ctx } from "./tasks";
+import { dealCandidates, type DealCandidate } from "./rows";
 import { viewerOf } from "./visibility";
 
 /**
@@ -264,6 +265,8 @@ export interface QuickResolved extends QuickParse {
   assignee_candidates: { id: string; full_name: string }[];
   resolved_tags: { name: string; tag_id: string | null; scope: "personal" | "shared" | null }[];
   list_candidates: { id: string; name: string; kind: string }[];
+  /** Deals the text after `$` may mean: only deals the caller sees (the row rule of the Datahub), at most 8 (design 9.3). */
+  deal_candidates: DealCandidate[];
   /** The date as TickTick shows it: `dateStr` of the day. Kept so that clients can show it without parsing. */
   today: string;
 }
@@ -273,7 +276,7 @@ export async function quickParse(ctx: Ctx, i: { text: string; keep_date_text?: b
   const v = await viewerOf(ctx);
   const now = i.now ? new Date(i.now) : new Date();
   const p = parseQuickAdd(i.text, now, { keepDateText: i.keep_date_text });
-  const out: QuickResolved = { ...p, assignee: null, assignee_candidates: [], resolved_tags: [], list_candidates: [], today: dateStr(new Date(now.getTime() + VN_MS)) };
+  const out: QuickResolved = { ...p, assignee: null, assignee_candidates: [], resolved_tags: [], list_candidates: [], deal_candidates: [], today: dateStr(new Date(now.getTime() + VN_MS)) };
   if (!v.member) return out;
   const principal = await ctx.access.requirePrincipal();
   if (p.assignee_query !== null && p.assignee_query !== "") {
@@ -306,5 +309,6 @@ export async function quickParse(ctx: Ctx, i: { text: string; keep_date_text?: b
     const lists = (await listLists(ctx, { status: "not_archived" })).items as { id: string; name: string; kind: string; status: string }[];
     out.list_candidates = lists.filter((l) => l.status !== "done" && (q === "" || nameKey(l.name).includes(q))).slice(0, 8).map((l) => ({ id: l.id, name: l.name, kind: l.kind }));
   }
+  if (p.deal_query !== null && p.deal_query !== "") out.deal_candidates = await dealCandidates(ctx, principal.managerId ?? null, p.deal_query);
   return out;
 }

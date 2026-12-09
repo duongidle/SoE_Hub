@@ -6,6 +6,7 @@ import type { Actor } from "@soe/shared";
 import { scopeIncludes, systemScope } from "../../auth/access";
 import { isConnectionActor } from "../../core/ai-gate";
 import type { HandlerCtx } from "../../core/types";
+import { assertRowSeen } from "./row-access";
 import { addStep, approvalOf, approverOf, currentRound } from "./approval";
 import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
 import { activeChain, attachRecurrence, assertCanRecur, endRecurrence, generateNext } from "./recurrence";
@@ -113,7 +114,7 @@ export function diff(before: TaskRow, after: TaskRow, fields: [string, keyof Tas
   return out;
 }
 export const TRACKED: [string, keyof TaskRow][] = [
-  ["name", "name"], ["status", "status"], ["list_id", "listId"], ["section_id", "sectionId"], ["assigner_id", "assignerId"], ["assignee_id", "assigneeId"],
+  ["name", "name"], ["status", "status"], ["list_id", "listId"], ["section_id", "sectionId"], ["row_table_id", "rowTableId"], ["row_id", "rowId"], ["assigner_id", "assignerId"], ["assignee_id", "assigneeId"],
   ["priority", "priority"], ["due_date", "dueDate"], ["due_at", "dueAt"], ["plan_start", "planStart"], ["plan_end", "planEnd"], ["estimate_min", "estimateMin"],
   ["cancel_reason", "cancelReason"], ["completed_at", "completedAt"], ["meeting", "meeting"], ["is_private", "isPrivate"], ["approval", "approval"], ["current_approver_id", "currentApproverId"],
 ];
@@ -227,6 +228,9 @@ export const CreateInput = z.object({
   list_id: Uuid.nullish(),
   section_id: Uuid.nullish(),
   parent_id: Uuid.nullish(),
+  /** The attached Datahub row (design 5.1): both or neither. The caller must see the row. A sub-task follows its parent. */
+  row_table_id: Uuid.nullish(),
+  row_id: Uuid.nullish(),
   priority: Priority.nullish(),
   due_date: DateStr.nullish(),
   due_time: TimeStr.nullish(),
@@ -297,6 +301,14 @@ export async function createTask(ctx: Ctx, i: CreateInputT): Promise<TaskRow> {
     await checkListForTask(ctx, v, listId, { assignerId, assigneeId });
     if (sectionId) await checkSection(ctx.db, listId, sectionId);
   } else if (!listId) sectionId = null;
+  if (i.row_id || i.row_table_id) {
+    if (!i.row_id || !i.row_table_id) throw invalid("row_pair", "Dòng gắn gồm cả mã bảng và mã dòng.");
+    if (parent) throw invalid("subtask_follows_parent", "Việc con đi theo dòng gắn của việc cha.");
+    // A module that makes tasks for the system (Deal, Onboarding) names rows it owns; a person may only attach a row they see.
+    if (p.kind !== "system") await assertRowSeen(ctx, i.row_table_id, i.row_id);
+    rowTableId = i.row_table_id;
+    rowId = i.row_id;
+  }
 
   // Times.
   let planStart = i.plan_start ? new Date(i.plan_start) : null;
@@ -349,6 +361,9 @@ export const UpdateInput = z.object({
   assigner_id: Uuid.optional(),
   list_id: Uuid.nullable().optional(),
   section_id: Uuid.nullable().optional(),
+  /** The attached Datahub row: both together; both `null` detaches. */
+  row_table_id: Uuid.nullable().optional(),
+  row_id: Uuid.nullable().optional(),
   priority: Priority.nullable().optional(),
   due_date: DateStr.nullable().optional(),
   due_time: TimeStr.nullable().optional(),
@@ -362,7 +377,7 @@ export type UpdateInputT = z.infer<typeof UpdateInput>;
 /** Fields the receiver changes alone (design 4): status is separate, these are priority, planning time, estimate. */
 const ASSIGNEE_FIELDS = new Set(["priority", "plan_start", "plan_end", "estimate_min"]);
 /** Fields the receiver may fill only while the giver left them empty (Inbox sorting). */
-const ASSIGNEE_IF_EMPTY = new Set(["list_id", "section_id", "due_date", "due_time"]);
+const ASSIGNEE_IF_EMPTY = new Set(["list_id", "section_id", "due_date", "due_time", "row_table_id", "row_id"]);
 
 export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
   const v = await viewerOf(ctx);
@@ -379,6 +394,7 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
     if (r.isAssignee && ASSIGNEE_IF_EMPTY.has(k)) {
       if (k === "list_id") return t.listId === null;
       if (k === "section_id") return t.sectionId === null;
+      if (k === "row_table_id" || k === "row_id") return t.rowId === null;
       return t.dueDate === null;
     }
     return false;
@@ -433,6 +449,17 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
     if (l?.kind === "personal" && (newAssignee !== t.assignerId || newAssigner !== t.assignerId)) throw invalid("personal_list_self_only", "List cá nhân chỉ chứa việc bạn tự giao cho mình.");
   }
 
+  // The attached row (design 5.1): both fields together; the caller must see the row they attach; a sub-task follows its parent.
+  let rowChanged = false;
+  if (i.row_id !== undefined || i.row_table_id !== undefined) {
+    if (i.row_id === undefined || i.row_table_id === undefined || (i.row_id === null) !== (i.row_table_id === null)) throw invalid("row_pair", "Dòng gắn gồm cả mã bảng và mã dòng.");
+    if (t.parentId) throw invalid("subtask_follows_parent", "Việc con đi theo dòng gắn của việc cha: đổi ở việc cha.");
+    rowChanged = i.row_id !== t.rowId || i.row_table_id !== t.rowTableId;
+    if (rowChanged && i.row_id && i.row_table_id && (await ctx.access.requirePrincipal()).kind !== "system") await assertRowSeen(ctx, i.row_table_id, i.row_id);
+    set.rowTableId = i.row_table_id;
+    set.rowId = i.row_id;
+  }
+
   // Times.
   const planStart = i.plan_start !== undefined ? (i.plan_start ? new Date(i.plan_start) : null) : t.planStart;
   const planEnd = i.plan_end !== undefined ? (i.plan_end ? new Date(i.plan_end) : null) : t.planEnd;
@@ -479,13 +506,14 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
   // The list of a parent carries over to its sub-tasks; privacy follows every change of people or list.
   let touched = [t.id];
   let kidIds: string[] = [];
-  if (listChanged) {
-    const kids = await ctx.db.execute(sql`UPDATE ws_tasks SET list_id = ${i.list_id ?? null}, section_id = ${(set.sectionId as string | null | undefined) ?? null}, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1
+  if (listChanged || rowChanged) {
+    const kids = await ctx.db.execute(sql`UPDATE ws_tasks SET ${listChanged ? sql`list_id = ${i.list_id ?? null}, section_id = ${(set.sectionId as string | null | undefined) ?? null},` : sql``}
+      ${rowChanged ? sql`row_table_id = ${i.row_table_id ?? null}, row_id = ${i.row_id ?? null},` : sql``} updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1
       WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL RETURNING id`);
     kidIds = (kids.rows as { id: string }[]).map((x) => x.id);
     touched = [t.id, ...kidIds];
   }
-  const flipped = listChanged || i.assignee_id !== undefined || i.assigner_id !== undefined ? await recomputePrivacy(ctx.db, { ids: touched }) : [];
+  const flipped = listChanged || rowChanged || i.assignee_id !== undefined || i.assigner_id !== undefined ? await recomputePrivacy(ctx.db, { ids: touched }) : [];
   const [fresh] = await ctx.db.select().from(wsTasks).where(and(eq(wsTasks.id, t.id), sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`)).limit(1);
   const after = fresh ?? upd;
   const changes = diff(t, after, TRACKED);
@@ -496,7 +524,9 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
   if (kidIds.length > 0) {
     const kids = await ctx.db.select().from(wsTasks).where(and(systemScope(), inArray(wsTasks.id, kidIds)));
     for (const k of kids) {
-      const kc: Change[] = [{ field: "list_id", old: t.listId, new: k.listId }, { field: "section_id", old: t.sectionId, new: k.sectionId }];
+      const kc: Change[] = [];
+      if (listChanged) kc.push({ field: "list_id", old: t.listId, new: k.listId }, { field: "section_id", old: t.sectionId, new: k.sectionId });
+      if (rowChanged) kc.push({ field: "row_table_id", old: t.rowTableId, new: k.rowTableId }, { field: "row_id", old: t.rowId, new: k.rowId });
       const f = flipped.find((x) => x.id === k.id);
       if (f) kc.push({ field: "is_private", old: !f.isPrivate, new: f.isPrivate });
       await emitTaskUpdated(ctx, k, kc);

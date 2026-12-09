@@ -9,7 +9,9 @@ import type { ListOutput } from "../../core/types";
 import { CreateFolderInput, createFolder, deleteFolder, FolderOut, listFolders, pinList, reorderFolders, setPersonalFolder, UpdateFolderInput, updateFolder } from "./folders";
 import { CreateSectionInput, createSection, deleteSection, reorderSections, SectionOut, UpdateSectionInput, updateSection } from "./folders";
 import { CreateListInput, createList, deleteList, getList, leaveList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setMember, setPermission, UpdateListInput, updateList } from "./lists";
+import { getOrder, OrderOut, OrderSetInput, setOrder } from "./order";
 import { getTask, listTasks, taskHistory } from "./queries";
+import { dealTasks, DealTasksInput, rowTasks, RowTasksInput } from "./rows";
 import { staffOverview, StaffOverviewInput, StaffOverviewOut, staffTasks, StaffTasksInput } from "./staff";
 import "./transfer";
 import "./notify";
@@ -18,7 +20,7 @@ import { LIST_ROLES, viewerOf } from "./visibility";
 export { workspaceFlowOperations } from "./flow-ops";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
-for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "comments", "comment_versions"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");
@@ -38,7 +40,7 @@ export function registerWorkspaceTrash(): void {
     beforePurge: async (ex, cutoff) => {
       const doomed = sql`(SELECT id FROM ws_lists WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff})`;
       await ex.execute(sql`UPDATE ws_tasks SET list_id = NULL, section_id = NULL WHERE /*scope:system*/ list_id IN ${doomed}`);
-      for (const t of ["ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_sections"]) {
+      for (const t of ["ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_task_order", "ws_sections"]) {
         await ex.execute(sql`DELETE FROM ${sql.raw(t)} WHERE /*scope:system*/ list_id IN ${doomed}`);
       }
     },
@@ -246,6 +248,32 @@ export const workspaceOperations = [
   }),
 
   defineQuery({
+    name: "workspace.row.tasks",
+    summary: "Việc gắn một dòng Datahub (mục Việc ở ngăn chi tiết dòng): ai xem được dòng thấy mọi việc công gắn dòng đó, kể cả việc mình không có vai trò. Việc riêng tư vẫn chỉ chủ thấy.",
+    description: "Tham số status mặc định là all (việc mở và đã đóng). Dòng không xem được: not_found. Nhánh này chỉ có khi mở từ dòng; tìm kiếm và danh sách chung không dùng nó.",
+    permission: READ,
+    aiAllowed: true,
+    list: true,
+    input: RowTasksInput,
+    output: z.record(z.string(), z.unknown()),
+    http: { method: "GET", path: "/workspace/rows/:table_id/:row_id/tasks" },
+    handler: async (ctx, i): Promise<ListOutput> => rowTasks(ctx, i),
+  }),
+
+  defineQuery({
+    name: "workspace.deal.tasks",
+    summary: "Việc theo deal: việc gắn một hay nhiều deal (tối đa 500) của bảng Deals, chọn theo mã dòng (row_ids) hoặc theo bộ lọc của một view (row_filter, row_time_filter, row_search). Chỉ tính deal người gọi xem được.",
+    description: "Lọc thêm theo người nhận, người giao, list, loại, trạng thái (mặc định all), khoảng hạn.",
+    permission: READ,
+    aiAllowed: true,
+    list: true,
+    input: DealTasksInput,
+    output: z.record(z.string(), z.unknown()),
+    http: { method: "GET", path: "/workspace/deal-tasks" },
+    handler: async (ctx, i): Promise<ListOutput> => dealTasks(ctx, i),
+  }),
+
+  defineQuery({
     name: "workspace.task.history",
     summary: "Lịch sử thay đổi trường của một việc, từ cũ đến mới (không chứa nội dung Mô tả, Kết quả).",
     permission: READ,
@@ -357,6 +385,26 @@ export const workspaceListOperations = [
     output: z.object({ members: z.array(MemberOut), moved_to_inbox: z.number().int() }),
     http: { method: "POST", path: "/workspace/lists/:id/leave" },
     handler: async (ctx, i) => leaveList(ctx, { list_id: i.id }),
+  }),
+  defineQuery({
+    name: "workspace.list.order.get",
+    summary: "Thứ tự xếp riêng của tôi trong một list: mỗi nhóm công việc đã kéo xếp có một danh sách mã việc. Không ai khác đọc được.",
+    permission: LREAD,
+    aiAllowed: false,
+    input: z.object({ id: Id }),
+    output: OrderOut,
+    http: { method: "GET", path: "/workspace/lists/:id/order" },
+    handler: async (ctx, i) => getOrder(ctx, { list_id: i.id }),
+  }),
+  defineCommand({
+    name: "workspace.list.order.set",
+    summary: "Lưu thứ tự xếp riêng của tôi cho một nhóm của list (section_id trống: việc chưa có nhóm). Mã việc mình không thấy trong list bị bỏ; danh sách rỗng xoá thứ tự.",
+    permission: LWRITE,
+    aiAllowed: false,
+    input: z.object({ id: Id, section_id: OrderSetInput.shape.section_id, task_ids: OrderSetInput.shape.task_ids }),
+    output: OrderOut,
+    http: { method: "PUT", path: "/workspace/lists/:id/order" },
+    handler: async (ctx, i) => setOrder(ctx, { list_id: i.id, section_id: i.section_id, task_ids: i.task_ids }),
   }),
   defineCommand({
     name: "workspace.list.pin",

@@ -86,9 +86,10 @@ export interface TaskListFilters {
 
 /** Every read of tasks goes through here: the visibility function is part of the base condition. */
 /** `extra`: conditions of the caller inside the module (the staff page), added to the base condition. */
-export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = []): Promise<ListOutput> {
+/** `opts.visible`: a `SELECT id` that replaces the shared visibility function, for the one path that opens tasks from a Datahub row (design 4, rule 7; `rows.ts`). */
+export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = [], opts: { visible?: SQL } = {}): Promise<ListOutput> {
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
-  const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${taskVisibleSql(v)})`];
+  const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${opts.visible ?? taskVisibleSql(v)})`];
   if (i.assignee_id) conds.push(sql`t.assignee_id = ${i.assignee_id}::uuid`);
   if (i.assigner_id) conds.push(sql`t.assigner_id = ${i.assigner_id}::uuid`);
   if (i.list_id) conds.push(sql`t.list_id = ${i.list_id}::uuid`);
