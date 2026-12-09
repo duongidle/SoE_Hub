@@ -268,9 +268,11 @@ export async function runDueRules(db: Db, now = new Date()): Promise<number> {
 // ---- morning digest ------------------------------------------------------------------------------------------------------------------------------
 
 interface DigestRow {
-  kind: "recheck" | "expected" | "payment";
+  kind: "recheck" | "expected" | "payment" | "no_next";
   due: string | null;
   people: string[];
+  /** Who is Leading on the deal (only filled for `no_next`). */
+  leading?: string[];
 }
 
 /** Rows that can count in a digest of `day`, read once per tree by role: the queue "Cần chấm lại", open deals with an expected closing date within 7 days or past, unpaid instalments due within 7 days or past. */
@@ -288,6 +290,14 @@ async function digestRows(db: Db, tree: Tree, day: string): Promise<DigestRow[]>
     const people = dealOf(tree, r.id, r.data).people;
     if (r.recheck) out.push({ kind: "recheck", due: null, people });
     if (r.due && r.due <= horizon) out.push({ kind: "expected", due: r.due, people });
+  }
+  // Open deals with no next task (Workhub fills the column "Việc tiếp theo"): told to the Leading of each. A tree without the column has nothing to say.
+  const kNext = tree.deals.key("viec_tiep_theo");
+  if (kNext) {
+    const bare = (await db.execute(sql`SELECT id, data FROM dh_rows WHERE /*scope:system*/ table_id = ${tree.deals.tableId}::uuid AND deleted_at IS NULL AND ${openCond(tree, kStatus)} AND coalesce(data ->> ${kNext}::text, '') = ''`)).rows as { id: string; data: Record<string, unknown> }[];
+    const found = bare.map((r) => dealOf(tree, r.id, r.data));
+    await settleLeading(db, tree, found);
+    for (const d of found) if (d.leading.length > 0) out.push({ kind: "no_next", due: null, people: d.people, leading: d.leading });
   }
   const pay = tree.pay;
   const kDue = pay?.key("han");
@@ -310,6 +320,8 @@ interface DigestCounts {
   overdue: number;
   dotSoon: number;
   dotOver: number;
+  /** Open deals where the person is Leading and no task is open on them. */
+  noNext: number;
   reminders: number;
   table: string | null;
 }
@@ -322,6 +334,7 @@ function digestText(c: DigestCounts): string | null {
   if (c.overdue) lines.push(`${c.overdue} deal đã quá ngày dự kiến chốt mà vẫn mở.`);
   if (c.dotSoon) lines.push(`${c.dotSoon} đợt thanh toán đến hạn trong 7 ngày tới.`);
   if (c.dotOver) lines.push(`${c.dotOver} đợt thanh toán đã quá hạn.`);
+  if (c.noNext) lines.push(`${c.noNext} deal bạn là Leading chưa có việc tiếp theo.`);
   if (c.reminders) lines.push(`${c.reminders} nhắc hẹn trong ngày.`);
   return lines.length ? lines.join("\n") : null;
 }
@@ -342,7 +355,7 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
   const counts = new Map<string, DigestCounts>();
   const byTree = new Map<string, string[]>();
   for (const p of people) {
-    counts.set(p.id, { recheck: 0, soon: 0, overdue: 0, dotSoon: 0, dotOver: 0, reminders: reminders.get(p.id) ?? 0, table: null });
+    counts.set(p.id, { recheck: 0, soon: 0, overdue: 0, dotSoon: 0, dotOver: 0, noNext: 0, reminders: reminders.get(p.id) ?? 0, table: null });
     if (p.manager_id) byTree.set(p.manager_id, [...(byTree.get(p.manager_id) ?? []), p.id]);
   }
   for (const [managerId, members] of byTree) {
@@ -354,6 +367,10 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
       const c = counts.get(id)!;
       c.table = tree.deals.tableId;
       for (const r of rows) {
+        if (r.kind === "no_next") {
+          if (r.leading!.includes(id)) c.noNext++;
+          continue;
+        }
         if (!(await canSee(id, r.people))) continue;
         if (r.kind === "recheck") c.recheck++;
         else if (r.kind === "expected") c[r.due! < day ? "overdue" : "soon"]++;

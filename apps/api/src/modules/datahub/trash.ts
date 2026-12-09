@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { registerTrashTable } from "@soe/db";
+import { purgeRowComments } from "../workspace/comments";
 
 /**
  * Trash of the Datahub tables (design module2 section 12, Module 0 section 12). The nightly job `system-trash-purge`
@@ -7,7 +8,8 @@ import { registerTrashTable } from "@soe/db";
  * Foreign keys cascade, so purging a table also removes its rows, views and shares. Row history is kept forever.
  */
 export function registerDatahubTrash(): void {
-  registerTrashTable({ name: "dh_rows" });
+  // A purged row takes its comments with it and lets go of the tasks attached to it (Workhub, design module10 6).
+  registerTrashTable({ name: "dh_rows", beforePurge: (ex, cutoff) => purgeRowComments(ex, cutoff) });
   registerTrashTable({
     name: "dh_columns",
     // A template column is archived, never purged (design module4 3.1).

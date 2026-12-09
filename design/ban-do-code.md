@@ -576,11 +576,16 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 
 **Bảng chính** (`packages/db/src/schema/workspace.ts`, migration `0043_workspace.sql`, `0044_workspace_lists.sql`, `0045_workspace_flow.sql`, `0046_workspace_reminders.sql`: hai chỉ mục một phần `due_at`, `plan_start` cho nhắc theo giờ): `ws_tasks` (`wsTasks`), `ws_task_contents`, `ws_task_watchers`, `ws_task_history`, `ws_lists`, `ws_list_members`, `ws_list_permissions`, `ws_list_pins`, `ws_list_folder_links`, `ws_sections`, `ws_folders`. Mọi bảng đăng ký `registerOwnedTable`; `ws_lists` và `ws_sections` có thùng rác (`registerWorkspaceTrash`).
 
+- **Dòng gắn, Việc theo dòng/deal, thứ tự riêng, bình luận (10DA):** `workspace/row-access.ts` (`seenRowIds`/`assertRowSeen`: MỘT nơi hỏi Datahub "người này xem được dòng nào"); `workspace/rows.ts` (`rowTasks`, `dealTasks`, `dealCandidates`; nhánh "xem được dòng" chỉ ở đây, không ở `taskVisibleSql`); `workspace/order.ts` (`ws_task_order`: một hàng một (người, list, nhóm) giữ mảng mã việc); `workspace/comments.ts` (`seeObject` hỏi quyền xem đối tượng, kể cả khi hỏi thay người khác để kiểm người được nhắc; `purgeRowComments` gọi từ `datahub/trash.ts`); sự kiện `ws.comment.changed` mang sẵn người cần báo, ba loại thông báo ở `workspace/notify.ts`.
+- **Cột Việc tiếp theo (10DA):** `workspace/next-task.ts` là MỘT nơi tính (`nextTaskOf`) và MỘT nơi ghi (`refreshNextTask`: chỉ ghi dòng đổi, phiên bản dòng +1, lịch sử dòng do hệ thống, `datahub.row.updated`); `nextTaskSubscriber` nghe `ws.task.*` và `ws.next_task.refill` (phát khi tạo cột). Kiểu cột `next_task`/`next_task_due` khai ở `datahub/column-types.ts` (thêm kiểu cột mới phải sửa cả `cell-values.ts`, `export-job.ts`, `computed.ts`, `import-job.ts`, `field-modified.ts`, `column-roles.ts`). Template: `deal/default-templates.ts`; cây đã có: `deal/tree-templates.ts` `ensureNextTaskForAllTrees` (chạy mỗi nhịp vòng mặc định, idempotent) + view `NEXT_TASK_VIEW`. Bản tin: `deal/due.ts` `digestRows` (kind `no_next`).
+
 **Luật cấm**
 - Không đọc `ws_tasks` mà không qua `taskVisibleSql` (trừ truy vấn nội bộ đã kiểm quyền, mang dấu `/*scope:system*/`).
 - Không viết quyền xem thành một điều kiện OR (chậm 4-5 lần ở 500.000 việc).
 - Không đặt `is_private` bằng tay; không ghi nội dung Mô tả/Kết quả vào lịch sử hay audit.
-- Nhánh "xem được dòng gắn" KHÔNG nằm trong `taskVisibleSql` (10D làm ở đường mở từ dòng).
+- Nhánh "xem được dòng gắn" KHÔNG nằm trong `taskVisibleSql` (chỉ ở `workspace/rows.ts`, đường mở từ dòng và Việc theo deal).
+- Không ghi cột `next_task`/`next_task_due` ở đâu ngoài `refreshNextTask`; không tính "việc tiếp theo" ở nơi khác (web, bản tin, dashboard đọc cột).
+- Không bỏ nội dung bình luận vào audit hay payload sự kiện (chỉ mã và đoạn trích 160 ký tự).
 - Không tính "cần duyệt" hay "ai duyệt" ở chỗ khác ngoài `approvalOf` / `approverOf`; không sinh việc lặp ngoài `generateNext`; tag riêng không được ghi vào `ws_task_history` hay outbox; tải file đính kèm phải qua `loadTask` (không trả link theo `file_id` trần).
 - Không viết engine nhắc hạn thứ hai: nguồn mới dùng `apps/api/src/modules/notification/due-engine.ts`. Không gọi `notify.send` từ trong lệnh Workhub: thêm loại ở `apps/api/src/modules/workspace/notify.ts` nghe sự kiện. Thông báo về việc riêng tư không báo ai ngoài chủ.
 - Không viết lệnh list mà không đi qua `loadList` (người không mở được list nhận `not_found`, không lộ list tồn tại); không báo tên list cá nhân qua lỗi trùng tên; mọi nơi đổi việc phải phát sự kiện (`events.ts`) trong cùng giao dịch.

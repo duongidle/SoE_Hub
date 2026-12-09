@@ -3,7 +3,8 @@ import { sql } from "drizzle-orm";
 import { as, drainOutbox, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
-import { ensureNextTaskForAllTrees, ensureTreeTemplates, NEXT_TASK_VIEW } from "../src/modules/deal";
+import { NOTIFICATION_TYPES } from "../src/modules/notification";
+import { ensureNextTaskForAllTrees, ensureTreeTemplates, NEXT_TASK_VIEW, runMorningDigest } from "../src/modules/deal";
 import { refreshNextTask } from "../src/modules/workspace/next-task";
 import { workerEmit } from "../src/modules/datahub/template-sync";
 
@@ -143,5 +144,27 @@ describe("the backfill and the view of a tree that exists", () => {
     const got = (res.items as { id: string }[]).map((x) => x.id);
     expect(got).toContain(empty);
     expect(got).not.toContain(deal);
+  });
+});
+
+describe("the 08:00 digest", () => {
+  it("tells the Leading person how many open deals have no next task, and stops when a task is open", async () => {
+    const lines = async (now: Date) => {
+      await runMorningDigest(db(), now);
+      await drainOutbox(t);
+      const r = (await userA1("notification.list", { limit: 200 })) as { items: { type: string; body: string; created_at?: string }[] };
+      return r.items.filter((n) => n.type === NOTIFICATION_TYPES.morningDigest).map((n) => n.body);
+    };
+    const bare = (await mgrA("datahub.row.create", { table_id: dealsTable, data: { "Tên công ty": "Công ty Epsilon", "Loại deal": "POD bán mới", "Start date": "2026-01-09", "Người tham gia": [{ id: org.userA1.id, attrs: { vai_tro: "Leading" } }] } })).id;
+    await drainOutbox(t);
+    const first = await lines(new Date("2027-02-01T01:00:00Z"));
+    expect(first.some((b) => /\d+ deal bạn là Leading chưa có việc tiếp theo\./.test(b))).toBe(true);
+    const count = (b: string) => Number(/(\d+) deal bạn là Leading chưa có việc tiếp theo/.exec(b)?.[1] ?? 0);
+    const before = count(first[0]!);
+    await mk({ name: "Hẹn khách", row_id: bare, due_date: "2027-02-10" });
+    await drainOutbox(t);
+    const second = await lines(new Date("2027-02-02T01:00:00Z"));
+    expect(second.length).toBe(first.length + 1);
+    expect(count(second[0]!)).toBe(before - 1);
   });
 });

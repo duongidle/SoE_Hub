@@ -1,0 +1,294 @@
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { AppError, idToPath } from "@soe/shared";
+import { newId, commentVersions, comments, wsTasks, type Executor } from "@soe/db";
+import { AccessContext, PrincipalLoader, systemScope } from "../../auth/access";
+import { defineCommand, defineQuery } from "../../core/registry";
+import { emitComment } from "./events";
+import { loadList } from "./lists";
+import { assertRowSeen, seenRowIds } from "./row-access";
+import { loadTask, type Ctx } from "./tasks";
+import { viewerOf } from "./visibility";
+
+/**
+ * Comments (design module10 6): one engine for a task, a list and a row of a Datahub table. Who sees the object sees its comments and may write
+ * (permission `workspace:task:*`, decided when coding: the rule is "whoever sees the object", the object check below is the real gate). Nobody edits or deletes
+ * another person's comment. Two levels only (a root and its answers). A mention must name a person who sees the object, or the call fails (so nobody learns
+ * of an object by being named). The text lives only here: the audit log and the events carry ids and a short excerpt, never the whole text of a private task.
+ */
+export const OBJECT_TYPES = ["task", "list", "row"] as const;
+export type ObjectType = (typeof OBJECT_TYPES)[number];
+const Id = z.uuid();
+const MAX_BODY = 10_000;
+const MAX_MENTIONS = 20;
+const MAX_LIST = 1000;
+const EXCERPT = 160;
+
+interface Target {
+  type: ObjectType;
+  id: string;
+  /** The Datahub table of a row. */
+  tableId: string | null;
+}
+
+interface Seen {
+  label: string;
+  link: string;
+  /** Who is told about a new comment besides the ones named or answered (task: giver, receiver, followers; list: its managers; row: nobody). */
+  audience: string[];
+  isPrivate: boolean;
+}
+
+/** A context that acts as another person, to ask the same access questions the person's own call would ask. */
+const asUser = (ctx: Ctx, userId: string): Ctx => {
+  const actor = { ...ctx.actor, userId };
+  return { ...ctx, actor, access: new AccessContext(actor, ctx.db, new PrincipalLoader(ctx.db)) } as Ctx;
+};
+
+const isNotFound = (e: unknown): boolean => e instanceof AppError && (e.code === "not_found" || e.code === "forbidden" || e.code === "unauthenticated");
+
+/** What the person sees of the object, or null. A task is seen by the shared visibility, or (a public one) through the row it is attached to. */
+async function seeObject(c: Ctx, t: Target): Promise<Seen | null> {
+  try {
+    const v = await viewerOf(c);
+    if (!v.member) return null;
+    if (t.type === "task") {
+      let row;
+      try {
+        row = await loadTask(c, v, t.id);
+      } catch (e) {
+        if (!isNotFound(e)) throw e;
+        const [open] = await c.db.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, t.id), sql`deleted_at IS NULL AND NOT is_private AND row_id IS NOT NULL`)).limit(1);
+        if (!open?.rowTableId || !open.rowId || !(await seenRowIds(c, open.rowTableId, [open.rowId])).has(open.rowId)) return null;
+        row = open;
+      }
+      const w = await c.db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${row.id}::uuid`);
+      const audience = row.isPrivate ? [] : [...new Set([row.assignerId, ...(row.assigneeId ? [row.assigneeId] : []), ...(w.rows as { user_id: string }[]).map((x) => x.user_id)])];
+      return { label: row.name, link: `/workhub?viec=${idToPath(row.id)}`, audience, isPrivate: row.isPrivate };
+    }
+    if (t.type === "list") {
+      const l = await loadList(c, t.id, "open");
+      const m = await c.db.execute(sql`SELECT user_id FROM ws_list_members WHERE /*scope:system*/ list_id = ${t.id}::uuid AND role = 'manager'`);
+      return { label: l.list.name, link: `/workhub?list=${idToPath(t.id)}`, audience: [...new Set([l.list.ownerId, ...(m.rows as { user_id: string }[]).map((x) => x.user_id)])], isPrivate: false };
+    }
+    if (!t.tableId) return null;
+    await assertRowSeen(c, t.tableId, t.id);
+    const r = await c.db.execute(sql`SELECT t.name, t.role_set, (SELECT r.data ->> c.key FROM dh_rows r JOIN dh_columns c ON c.table_id = r.table_id AND c.role = 'ten_cong_ty' AND c.deleted_at IS NULL WHERE /*scope:system*/ r.id = ${t.id}::uuid LIMIT 1) AS title
+      FROM dh_tables t WHERE /*scope:system*/ t.id = ${t.tableId}::uuid`);
+    const x = r.rows[0] as { name: string; role_set: string | null; title: string | null } | undefined;
+    return { label: x?.title || x?.name || "dòng", link: x?.role_set === "deals" ? `/quan-ly-deal/${idToPath(t.tableId)}` : `/datahub/bang/${idToPath(t.tableId)}`, audience: [], isPrivate: false };
+  } catch (e) {
+    if (isNotFound(e)) return null;
+    throw e;
+  }
+}
+
+const gone = (t: Target): AppError => new AppError("not_found", t.type === "task" ? "Không tìm thấy việc này." : t.type === "list" ? "Không tìm thấy list này." : "Không tìm thấy dòng này.");
+
+async function mustSee(ctx: Ctx, t: Target): Promise<Seen> {
+  const s = await seeObject(ctx, t);
+  if (!s) throw gone(t);
+  return s;
+}
+
+/** Every named person must see the object, or the call fails and says who (design 6: "báo lỗi ngay ở ô nhập"). */
+async function checkMentions(ctx: Ctx, t: Target, ids: string[]): Promise<void> {
+  const blind: string[] = [];
+  await Promise.all(ids.map(async (id) => ((await seeObject(asUser(ctx, id), t)) ? undefined : void blind.push(id))));
+  if (blind.length > 0) throw new AppError("validation_error", "Có người được nhắc tên không xem được nội dung này.", { reason: "mention_cannot_see", user_ids: blind });
+}
+
+const excerpt = (s: string): string => (s.length > EXCERPT ? `${s.slice(0, EXCERPT - 1)}…` : s);
+
+// ---- shapes -------------------------------------------------------------------------------------------------------------------------------------
+
+const Body = z.string().trim().min(1, "Bình luận không được để trống.").max(MAX_BODY);
+const Mentions = z.array(Id).max(MAX_MENTIONS).default([]);
+const Obj = { object_type: z.enum(OBJECT_TYPES), object_id: Id, table_id: Id.optional().describe("Mã bảng Datahub, bắt buộc khi object_type là row.") };
+
+export const CommentOut = z.object({
+  id: Id,
+  object_type: z.enum(OBJECT_TYPES),
+  object_id: Id,
+  parent_id: Id.nullable(),
+  author_id: Id.nullable(),
+  author_name: z.string().nullable(),
+  /** Empty when the comment was deleted. */
+  body: z.string(),
+  mentions: z.array(Id),
+  created_at: z.string(),
+  edited_at: z.string().nullable(),
+  deleted: z.boolean(),
+  deleted_at: z.string().nullable(),
+  deleted_by: Id.nullable(),
+  deleted_by_name: z.string().nullable(),
+  anchor: z.unknown().nullable(),
+  resolved: z.boolean(),
+});
+type CommentOutT = z.infer<typeof CommentOut>;
+
+interface DbComment {
+  id: string; object_type: ObjectType; object_id: string; table_id: string | null; parent_id: string | null; created_by: string | null; author_name: string | null; body: string; mentions: string[];
+  created_at: Date; edited_at: Date | null; deleted_at: Date | null; deleted_by: string | null; deleted_by_name: string | null; anchor: unknown; resolved: boolean;
+}
+
+const SELECT = sql`SELECT c.id, c.object_type, c.object_id, c.table_id, c.parent_id, c.created_by, u.full_name AS author_name, c.body, c.mentions, c.created_at, c.edited_at, c.deleted_at, c.deleted_by, d.full_name AS deleted_by_name, c.anchor, c.resolved
+  FROM comments c LEFT JOIN users u ON u.id = c.created_by LEFT JOIN users d ON d.id = c.deleted_by`;
+
+const iso = (d: Date | string | null): string | null => (d ? new Date(d).toISOString() : null);
+const out = (r: DbComment): CommentOutT => ({
+  id: r.id, object_type: r.object_type, object_id: r.object_id, parent_id: r.parent_id, author_id: r.created_by, author_name: r.author_name,
+  body: r.deleted_at ? "" : r.body, mentions: r.deleted_at ? [] : r.mentions, created_at: iso(r.created_at)!, edited_at: iso(r.edited_at), deleted: r.deleted_at !== null, deleted_at: iso(r.deleted_at),
+  deleted_by: r.deleted_by, deleted_by_name: r.deleted_by_name, anchor: r.anchor ?? null, resolved: r.resolved,
+});
+
+const targetOf = (i: { object_type: ObjectType; object_id: string; table_id?: string }): Target => {
+  if (i.object_type === "row" && !i.table_id) throw new AppError("validation_error", "Bình luận trên dòng cần mã bảng.", { reason: "table_required" });
+  return { type: i.object_type, id: i.object_id, tableId: i.object_type === "row" ? (i.table_id ?? null) : null };
+};
+
+/** A comment of an object the caller sees (the object check runs first, so a comment of an unseen object is not_found). */
+async function loadComment(ctx: Ctx, id: string): Promise<{ row: DbComment; target: Target; seen: Seen }> {
+  const r = await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.id = ${id}::uuid`);
+  const row = r.rows[0] as unknown as DbComment | undefined | undefined;
+  if (!row) throw new AppError("not_found", "Không tìm thấy bình luận này.");
+  const target: Target = { type: row.object_type, id: row.object_id, tableId: row.table_id };
+  const seen = await seeObject(ctx, target);
+  if (!seen) throw new AppError("not_found", "Không tìm thấy bình luận này.");
+  return { row, target, seen };
+}
+
+// ---- commands -----------------------------------------------------------------------------------------------------------------------------------
+
+const READ = "workspace:task:read" as const;
+const WRITE = "workspace:task:write" as const;
+
+export const workspaceCommentOperations = [
+  defineQuery({
+    name: "workspace.comment.list",
+    summary: "Bình luận của một việc, list hoặc dòng Datahub, cũ trước mới sau; bình luận đã xoá vẫn có mặt (trống nội dung, kèm người xoá).",
+    description: "Ai xem được đối tượng thì xem được bình luận (dòng Datahub theo khoá phân chia); không xem được: not_found. Trả tối đa 1000 bình luận, kèm tổng số bình luận chưa xoá (để hiện ở đầu ngăn).",
+    permission: READ,
+    aiAllowed: true,
+    input: z.object(Obj),
+    output: z.object({ items: z.array(CommentOut), total: z.number().int() }),
+    http: { method: "GET", path: "/workspace/comments" },
+    handler: async (ctx, i) => {
+      const t = targetOf(i);
+      await mustSee(ctx, t);
+      const r = await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.object_type = ${t.type} AND c.object_id = ${t.id}::uuid ORDER BY c.created_at, c.id LIMIT ${MAX_LIST}`);
+      const items = (r.rows as unknown as DbComment[]).map(out);
+      return { items, total: items.filter((x) => !x.deleted).length };
+    },
+  }),
+
+  defineCommand({
+    name: "workspace.comment.create",
+    summary: "Viết bình luận trên việc, list hoặc dòng Datahub; trả lời một bình luận gốc (tối đa hai cấp); nhắc tên bằng mentions.",
+    description: "Người được nhắc phải xem được đối tượng, nếu không lỗi validation_error (reason mention_cannot_see, kèm user_ids). Thông báo: người được nhắc, người được trả lời; việc: người giao, người nhận, người theo dõi; list: Quản lý list; dòng Datahub: chỉ người được nhắc. Không báo cho người viết. Việc riêng tư: chỉ chủ bình luận.",
+    permission: WRITE,
+    aiAllowed: true,
+    audit: "write",
+    input: z.object({ ...Obj, body: Body, mentions: Mentions, parent_id: Id.optional() }),
+    output: CommentOut,
+    http: { method: "POST", path: "/workspace/comments" },
+    handler: async (ctx, i) => {
+      const t = targetOf(i);
+      const seen = await mustSee(ctx, t);
+      const me = ctx.actor.userId;
+      let replyTo: string | null = null;
+      if (i.parent_id) {
+        const [p] = (await ctx.db.execute(sql`SELECT object_type, object_id, parent_id, created_by, deleted_at FROM comments WHERE /*scope:system*/ id = ${i.parent_id}::uuid`)).rows as { object_type: string; object_id: string; parent_id: string | null; created_by: string | null; deleted_at: Date | null }[];
+        if (!p || p.object_type !== t.type || p.object_id !== t.id) throw new AppError("not_found", "Không tìm thấy bình luận cần trả lời.");
+        if (p.parent_id) throw new AppError("validation_error", "Chỉ trả lời được bình luận gốc (tối đa hai cấp).", { reason: "reply_depth" });
+        replyTo = p.created_by;
+      }
+      const mentions = [...new Set(i.mentions)];
+      await checkMentions(ctx, t, mentions.filter((x) => x !== me));
+      const id = newId();
+      await ctx.db.insert(comments).values({ id, objectType: t.type, objectId: t.id, tableId: t.tableId, body: i.body, mentions, parentId: i.parent_id ?? null, createdBy: me, updatedBy: me });
+      ctx.audit({ type: "ws_comment", id, details: { action: "create", object_type: t.type, object_id: t.id, ...(seen.isPrivate ? {} : { mentions: mentions.length }) } });
+      const named = new Set(mentions);
+      const reply = replyTo && !named.has(replyTo) ? replyTo : null;
+      const audience = t.type === "row" ? [] : seen.audience.filter((x) => !named.has(x) && x !== reply);
+      await emitComment(ctx, { comment_id: id, object_type: t.type, object_id: t.id, table_id: t.tableId, object_label: seen.label, link: seen.link, state: "created", author_id: me, parent_id: i.parent_id ?? null, reply_to_id: reply, mention_ids: mentions, audience_ids: audience, excerpt: excerpt(i.body), is_private: seen.isPrivate });
+      return out((await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.id = ${id}::uuid`)).rows[0] as unknown as DbComment);
+    },
+  }),
+
+  defineCommand({
+    name: "workspace.comment.update",
+    summary: "Sửa bình luận của chính mình: hiện \"đã sửa lúc …\", bản cũ vào lịch sử. Người được nhắc thêm mới nhận thông báo.",
+    description: "Không ai sửa bình luận của người khác (forbidden); bình luận đã xoá không sửa được (not_found).",
+    permission: WRITE,
+    aiAllowed: true,
+    audit: "write",
+    input: z.object({ id: Id, body: Body, mentions: Mentions }),
+    output: CommentOut,
+    http: { method: "PATCH", path: "/workspace/comments/:id" },
+    handler: async (ctx, i) => {
+      const { row, target, seen } = await loadComment(ctx, i.id);
+      if (row.deleted_at) throw new AppError("not_found", "Không tìm thấy bình luận này.");
+      if (row.created_by !== ctx.actor.userId) throw new AppError("forbidden", "Chỉ người viết sửa được bình luận của mình.");
+      const mentions = [...new Set(i.mentions)];
+      const fresh = mentions.filter((x) => !row.mentions.includes(x) && x !== ctx.actor.userId);
+      await checkMentions(ctx, target, fresh);
+      if (i.body === row.body && mentions.length === row.mentions.length && fresh.length === 0) return out(row);
+      await ctx.db.insert(commentVersions).values({ commentId: row.id, body: row.body, savedBy: ctx.actor.userId });
+      await ctx.db.execute(sql`UPDATE comments SET body = ${i.body}, mentions = ${`{${mentions.join(",")}}`}::uuid[], edited_at = now(), updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1 WHERE /*scope:system*/ id = ${row.id}::uuid`);
+      ctx.audit({ type: "ws_comment", id: row.id, details: { action: "update", object_type: target.type, object_id: target.id } });
+      await emitComment(ctx, { comment_id: row.id, object_type: target.type, object_id: target.id, table_id: target.tableId, object_label: seen.label, link: seen.link, state: "updated", author_id: ctx.actor.userId, parent_id: row.parent_id, reply_to_id: null, mention_ids: fresh, audience_ids: [], excerpt: excerpt(i.body), is_private: seen.isPrivate });
+      return out((await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.id = ${row.id}::uuid`)).rows[0] as unknown as DbComment);
+    },
+  }),
+
+  defineCommand({
+    name: "workspace.comment.delete",
+    summary: "Xoá bình luận của chính mình: hiện \"Đã xoá\" kèm người xoá và lúc xoá; nội dung cũ vào lịch sử.",
+    description: "Xoá mềm. Không ai xoá bình luận của người khác (forbidden). Xoá bình luận gốc không xoá các trả lời.",
+    permission: WRITE,
+    aiAllowed: true,
+    audit: "write",
+    input: z.object({ id: Id }),
+    output: CommentOut,
+    http: { method: "DELETE", path: "/workspace/comments/:id" },
+    handler: async (ctx, i) => {
+      const { row, target, seen } = await loadComment(ctx, i.id);
+      if (row.deleted_at) return out(row);
+      if (row.created_by !== ctx.actor.userId) throw new AppError("forbidden", "Chỉ người viết xoá được bình luận của mình.");
+      await ctx.db.insert(commentVersions).values({ commentId: row.id, body: row.body, savedBy: ctx.actor.userId });
+      await ctx.db.execute(sql`UPDATE comments SET deleted_at = now(), deleted_by = ${ctx.actor.userId}::uuid, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1 WHERE /*scope:system*/ id = ${row.id}::uuid`);
+      ctx.audit({ type: "ws_comment", id: row.id, details: { action: "delete", object_type: target.type, object_id: target.id } });
+      await emitComment(ctx, { comment_id: row.id, object_type: target.type, object_id: target.id, table_id: target.tableId, object_label: seen.label, link: seen.link, state: "deleted", author_id: ctx.actor.userId, parent_id: row.parent_id, reply_to_id: null, mention_ids: [], audience_ids: [], excerpt: "", is_private: seen.isPrivate });
+      return out((await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.id = ${row.id}::uuid`)).rows[0] as unknown as DbComment);
+    },
+  }),
+
+  defineQuery({
+    name: "workspace.comment.versions",
+    summary: "Các bản cũ của một bình luận (trước mỗi lần sửa hoặc xoá), mới nhất trước.",
+    description: "Ai xem được đối tượng xem được bản cũ.",
+    permission: READ,
+    aiAllowed: true,
+    input: z.object({ id: Id }),
+    output: z.object({ items: z.array(z.object({ id: Id, body: z.string(), saved_at: z.string(), saved_by: Id.nullable() })) }),
+    http: { method: "GET", path: "/workspace/comments/:id/versions" },
+    handler: async (ctx, i) => {
+      await loadComment(ctx, i.id);
+      const r = await ctx.db.execute(sql`SELECT id, body, saved_at, saved_by FROM comment_versions WHERE /*scope:system*/ comment_id = ${i.id}::uuid ORDER BY saved_at DESC, id DESC`);
+      return { items: (r.rows as { id: string; body: string; saved_at: Date; saved_by: string | null }[]).map((x) => ({ id: x.id, body: x.body, saved_at: iso(x.saved_at)!, saved_by: x.saved_by })) };
+    },
+  }),
+];
+
+/**
+ * Rows of a Datahub table that are about to be purged for good (the nightly trash job): their comments go with them (no foreign key from `comments` to `dh_rows`), and a
+ * task attached to such a row is detached (the task is the person's work, only the link goes). A Deals row is never purged (design 6).
+ */
+export async function purgeRowComments(ex: Executor, cutoff: Date): Promise<void> {
+  const doomed = sql`SELECT id FROM dh_rows WHERE /*scope:system*/ deleted_at IS NOT NULL AND deleted_at < ${cutoff}`;
+  await ex.execute(sql`DELETE FROM comment_versions WHERE /*scope:system*/ comment_id IN (SELECT id FROM comments WHERE object_type = 'row' AND object_id IN (${doomed}))`);
+  await ex.execute(sql`DELETE FROM comments WHERE /*scope:system*/ object_type = 'row' AND parent_id IS NOT NULL AND object_id IN (${doomed})`);
+  await ex.execute(sql`DELETE FROM comments WHERE /*scope:system*/ object_type = 'row' AND object_id IN (${doomed})`);
+  await ex.execute(sql`UPDATE ws_tasks SET row_table_id = NULL, row_id = NULL WHERE /*scope:system*/ row_id IN (${doomed})`);
+}

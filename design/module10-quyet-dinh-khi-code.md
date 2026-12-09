@@ -111,3 +111,24 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 9. (10C2B) Dạng xem Lịch bỏ lọc tên/ưu tiên và hiện việc mở + việc có ngày (kể cả đã xong, gạch ngang). Có cần lọc trạng thái ở Lịch không?
 
 - **Opus 10/12 (trả lời câu 8, 9 của 10C2B):** (8) Thứ tự kéo tay là "thứ tự riêng" của người xem (mục 4 bảng quyền) → lưu server: bảng `ws_task_order` (người, list, nhóm, việc, vị trí) + lệnh `workspace.list.order.get|set`, bỏ localStorage. Làm ở 10D (nửa A). (9) Lịch giữ như 10C2B: hiện cả việc đã xong (gạch ngang), không thêm bộ lọc ở đợt 1; bộ lọc nâng cao ở đợt 2.
+
+## 10DA (10/12/2026, server: dòng gắn, Việc tiếp theo, bình luận, thứ tự riêng)
+
+- **Dòng gắn:** `row_table_id`/`row_id` cùng có hoặc cùng `null`; tạo hoặc đổi sang dòng phải xem được dòng (`not_found` nếu không), người nhận chỉ điền khi trống (như `list_id`); việc con không gắn riêng mà theo cha. Đổi dòng thì tính lại riêng tư (dòng Deals làm việc tự giao thành công khai, dòng bảng của chính người đó vẫn riêng).
+- **Việc theo dòng / theo deal:** chỉ có ở đường mở từ dòng (`workspace/rows.ts`); việc công của dòng xem được là mở được, việc riêng vẫn chỉ chủ. Deal chọn theo `row_ids` hoặc bộ lọc của view (tối đa 500).
+- **Thứ tự riêng:** một hàng `ws_task_order` cho mỗi (người, list, nhóm) giữ mảng mã việc (không một hàng một việc như bản phác thảo), tối đa 1000; `set` chỉ giữ việc thuộc list mà người gọi thấy; mảng rỗng xoá hàng.
+- **Việc tiếp theo:** chỉ việc **công**, **không phải việc con**, trạng thái Cần làm / Đang làm / Chờ duyệt (họp tính tới khi đóng); xếp theo hạn sớm nhất (không hạn xếp cuối nhưng vẫn tính: tên có, hạn trống), rồi ưu tiên cao trước, rồi ngày tạo. Ghi bằng `refreshNextTask` (xem bản đồ code). Ghi tăng `version` dòng (cần cho `row_history` duy nhất theo phiên bản) nhưng không đổi `updated_at`/`updated_by`.
+- **Bù cột:** `ensureNextTaskForAllTrees` thêm hai cột (theo vai trò, không trùng) vào template Deals của cây thiếu và tạo view chung "Chưa có việc tiếp theo" (Trạng thái mở và Việc tiếp theo trống); chạy ở vòng mặc định nên cả bộ mặc định Admin đã sửa cũng được bù. Cột tạo mới phát `ws.next_task.refill` để worker điền từ việc đã gắn.
+- **Bình luận:** quyền `workspace:task:read|write` (luật thật là "ai thấy đối tượng"); nhắc tên kiểm bằng cách hỏi quyền xem như chính người đó (`seeObject` với `AccessContext` của người được nhắc); hai cấp; sửa/xoá chỉ tác giả, bản cũ vào `comment_versions`; xoá mềm hiện "Đã xoá" kèm người, lúc. Ba loại thông báo: nhắc tên (bắt buộc), được trả lời, bình luận mới (việc: người giao/nhận/theo dõi; list: Quản lý list và chủ list; dòng: không ai). Người nhận không trùng nhau. Dòng bị xoá hẳn: `beforePurge` của `dh_rows` xoá bình luận và gỡ việc khỏi dòng.
+- **Bản tin 08:00:** dòng "N deal bạn là Leading chưa có việc tiếp theo" (deal mở, người đó là Leading theo cùng nguồn như lệnh tiền, cột Việc tiếp theo trống).
+
+## Câu hỏi cho Opus (10DA)
+
+10. **File đính kèm của bình luận** (tối đa 5 theo thiết kế) chưa làm: chưa có đường tải file cho đối tượng `comments`. Đề xuất dời sang đợt 2 cùng tài liệu của list.
+11. **Ghi cột Việc tiếp theo tăng `version` dòng Deals.** Người đang sửa dòng gửi `version` cũ có thể gặp xung đột phiên bản (client gửi `base` thì không). Phương án thay: không tăng version, bỏ `row_history` cho ghi hệ thống (mất dấu lịch sử). Đang nghiêng giữ tăng version.
+12. **Việc con không tính** vào Việc tiếp theo, **việc không hạn vẫn tính** (xếp sau việc có hạn), **việc riêng không tính** (bảng có thể chia sẻ). Cần Dương xác nhận?
+13. **Quyền bình luận dùng lại `workspace:task:*`** (kể cả bình luận list và dòng). Tách quyền riêng khi nào cần.
+14. **Bộ mặc định Admin đã sửa:** bù cột chạy riêng nên vẫn thêm cột; nếu Admin xoá hai cột khỏi bộ mặc định, vòng mặc định sẽ thêm lại mỗi nhịp cho cây nào thiếu. Có chấp nhận không, hay thêm cờ "đã gỡ"?
+15. **SSE cho bình luận** chưa có (`audience` null). Web làm tải lại khi mở; cần tín hiệu sống thì thêm ở 10F.
+16. **Bảng `dh_tables` bị xoá hẳn** (cascade theo datahub) chưa dọn bình luận và việc gắn dòng của bảng đó; chỉ dòng bị xoá hẳn lẻ được dọn.
+17. **Bình luận trên việc** hiện qua đường mở từ dòng cho việc công gắn dòng: ai xem dòng thì bình luận được trên việc đó.

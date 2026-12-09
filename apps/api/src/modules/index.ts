@@ -19,7 +19,7 @@ import { onboardingEvents, onboardingOperations } from "./onboarding";
 import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
 import { feedbackOperations } from "./feedback";
-import { workspaceDueOperations, workspaceEvents, workspaceFlowOperations, workspaceListOperations, workspaceOperations, registerWorkspaceTrash } from "./workspace";
+import { workspaceCommentOperations, workspaceDueOperations, workspaceEvents, workspaceFlowOperations, workspaceListOperations, workspaceOperations, registerWorkspaceTrash } from "./workspace";
 import { publishOperations } from "./publish/ops";
 import { guestEvents, guestOperations } from "./guest";
 import { announcementOperations, notificationEvents, notificationOperations, reminderOperations } from "./notification";
@@ -56,6 +56,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...feedbackOperations(deps.config, deps.storage),
     ...workspaceOperations,
     ...workspaceListOperations,
+    ...workspaceCommentOperations,
     ...workspaceDueOperations,
     ...workspaceFlowOperations(deps.config, deps.storage),
     ...guestOperations,

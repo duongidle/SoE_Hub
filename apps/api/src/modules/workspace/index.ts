@@ -18,6 +18,7 @@ import "./notify";
 import { addWatcher, changeStatus, CreateInput, createTask, DateStr, KINDS, Priority, REGIONS, removeWatcher, setContent, STATUSES, TaskOut, taskOut, UpdateInput, updateTask } from "./tasks";
 import { LIST_ROLES, viewerOf } from "./visibility";
 export { workspaceFlowOperations } from "./flow-ops";
+export { workspaceCommentOperations } from "./comments";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
 for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "comments", "comment_versions"]) registerOwnedTable(t);

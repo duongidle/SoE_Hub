@@ -19,6 +19,26 @@ import type { TaskRow } from "./tasks";
 const Id = z.uuid();
 const Change = z.object({ field: z.string(), old: z.unknown(), new: z.unknown() });
 
+export const CommentEvent = z.object({
+  comment_id: Id,
+  object_type: z.enum(["task", "list", "row"]),
+  object_id: Id,
+  table_id: Id.nullable(),
+  object_label: z.string(),
+  link: z.string(),
+  state: z.enum(["created", "updated", "deleted"]),
+  author_id: Id,
+  parent_id: Id.nullable(),
+  /** The author of the comment answered (not already named), told as a reply. */
+  reply_to_id: Id.nullable(),
+  /** The people named (on an edit: only the ones newly named). */
+  mention_ids: z.array(Id),
+  /** Task: giver, receiver, followers; list: its managers; row: nobody. Never holds the author, the named or the answered. */
+  audience_ids: z.array(Id),
+  excerpt: z.string(),
+  is_private: z.boolean(),
+});
+
 export const TaskEventBase = z.object({
   task_id: Id,
   name: z.string(),
@@ -118,6 +138,13 @@ export const workspaceEvents: EventDef[] = [
     },
   },
   {
+    name: "ws.comment.changed",
+    version: 1,
+    description: "Một bình luận được viết, sửa hoặc xoá (việc, list hoặc dòng Datahub). Mang người cần báo; nội dung chỉ là đoạn trích. Chưa có tín hiệu SSE.",
+    schema: CommentEvent,
+    audience: () => null,
+  },
+  {
     name: "ws.next_task.refill",
     version: 1,
     description: "Một bảng Datahub vừa có cột Việc tiếp theo hoặc Hạn việc tiếp theo: worker điền giá trị từ các việc đã gắn dòng. Chỉ để worker nghe, không có tín hiệu SSE.",
@@ -174,6 +201,10 @@ export async function emitTaskUpdated(ctx: EmitCtx, t: TaskRow, changes: { field
 
 export async function emitTaskStatus(ctx: EmitCtx, t: TaskRow, from: string, reason?: string): Promise<void> {
   await write(ctx, "ws.task.status_changed", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), from, to: t.status, reason: reason ?? t.cancelReason });
+}
+
+export async function emitComment(ctx: EmitCtx, p: z.infer<typeof CommentEvent>): Promise<void> {
+  await write(ctx, "ws.comment.changed", "ws_comment", p.comment_id, p);
 }
 
 export async function emitDueRequest(

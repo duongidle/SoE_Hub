@@ -61,6 +61,9 @@ export const NOTIFICATION_TYPES = {
   workspaceDue: "workspace.task.due",
   workspaceMeetingSoon: "workspace.meeting.soon",
   workspacePlanSoon: "workspace.task.plan_soon",
+  workspaceCommentMention: "workspace.comment.mention",
+  workspaceCommentReply: "workspace.comment.reply",
+  workspaceComment: "workspace.comment.new",
 } as const;
 
 const vnTime = (iso: string): string =>

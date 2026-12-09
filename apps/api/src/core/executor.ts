@@ -94,8 +94,7 @@ export class OperationExecutor {
   }
 
   private wrapUnexpected(err: Error, log: Logger): AppError {
-    log.error({ err }, "unexpected error in operation");
-    return new AppError("internal_error");
+    log.error({ err }, "unexpected error in operation");    return new AppError("internal_error");
   }
 
   private async checkAccess(op: Operation, opts: ExecuteOptions, input: unknown): Promise<void> {

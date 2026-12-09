@@ -3,7 +3,7 @@ import { NOTIFICATION_TYPES } from "../notification/catalog";
 import { defineNotification } from "../notification/notify";
 import { vnShow } from "../notification/due-engine";
 import type { z } from "zod";
-import type { TaskEventBase } from "./events";
+import type { CommentEvent, TaskEventBase } from "./events";
 
 /**
  * Notifications of Workhub (design module10 7). They listen to the `ws.*` outbox events and go through the one door `notify.send` (module 6): the person who
@@ -225,6 +225,69 @@ defineNotification({
   render: (ev, _r, by) => {
     const p = ev.payload as ListEv;
     return { title: "Bạn được thêm vào một list", body: `${by} thêm bạn vào list ${quoted(p.name)} với vai trò ${ROLE_NAME[p.member_role ?? ""] ?? "Thành viên"}.`, link: `/workhub?list=${idToPath(p.list_id)}`, data: { list_id: p.list_id } };
+  },
+});
+
+// ---- comments (design module10 6, 7) ----------------------------------------------------------------------------------------------------------
+type CommentEv = z.infer<typeof CommentEvent>;
+const WHAT: Record<string, string> = { task: "việc", list: "list", row: "dòng" };
+const commentBody = (by: string, p: CommentEv, verb: string): string => `${by} ${verb} ${WHAT[p.object_type]} ${quoted(p.object_label)}: ${quoted(p.excerpt)}`;
+const commentObject = (ev: { payload: unknown }) => {
+  const p = ev.payload as CommentEv;
+  return { type: p.object_type === "task" ? "ws_task" : p.object_type === "list" ? "ws_list" : "dh_row", id: p.object_id };
+};
+const commentData = (p: CommentEv) => ({ comment_id: p.comment_id, object_type: p.object_type, object_id: p.object_id, ...(p.table_id ? { table_id: p.table_id } : {}) });
+
+defineNotification({
+  type: NOTIFICATION_TYPES.workspaceCommentMention,
+  category: CAT,
+  label: "Bạn được nhắc tên trong bình luận",
+  description: "Có người nhắc tên bạn (@) trong bình luận trên việc, list hoặc dòng Datahub bạn xem được.",
+  on: "ws.comment.changed",
+  mandatory: true,
+  priority: "important",
+  recipients: (ev) => {
+    const p = ev.payload as CommentEv;
+    return p.state === "deleted" ? [] : p.mention_ids;
+  },
+  object: commentObject,
+  render: (ev, _r, by) => {
+    const p = ev.payload as CommentEv;
+    return { title: "Bạn được nhắc tên trong một bình luận", body: commentBody(by, p, "nhắc bạn ở"), link: p.link, data: commentData(p) };
+  },
+});
+
+defineNotification({
+  type: NOTIFICATION_TYPES.workspaceCommentReply,
+  category: CAT,
+  label: "Bình luận của bạn có trả lời",
+  description: "Có người trả lời bình luận của bạn.",
+  on: "ws.comment.changed",
+  recipients: (ev) => {
+    const p = ev.payload as CommentEv;
+    return p.state === "created" ? one(p.reply_to_id) : [];
+  },
+  object: commentObject,
+  render: (ev, _r, by) => {
+    const p = ev.payload as CommentEv;
+    return { title: "Có người trả lời bình luận của bạn", body: commentBody(by, p, "trả lời bạn ở"), link: p.link, data: commentData(p) };
+  },
+});
+
+defineNotification({
+  type: NOTIFICATION_TYPES.workspaceComment,
+  category: CAT,
+  label: "Bình luận mới trên việc hoặc list của bạn",
+  description: "Việc: có bình luận mới khi bạn là người giao, người nhận hoặc người theo dõi. List: bạn là Quản lý list. Dòng Datahub chỉ báo người được nhắc tên.",
+  on: "ws.comment.changed",
+  recipients: (ev) => {
+    const p = ev.payload as CommentEv;
+    return p.state === "created" && !p.is_private ? p.audience_ids : [];
+  },
+  object: commentObject,
+  render: (ev, _r, by) => {
+    const p = ev.payload as CommentEv;
+    return { title: p.object_type === "list" ? "Bình luận mới trên list" : "Bình luận mới trên việc", body: commentBody(by, p, "bình luận ở"), link: p.link, data: commentData(p) };
   },
 });
 
