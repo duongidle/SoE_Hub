@@ -337,3 +337,30 @@ describe("list filters", () => {
     void c;
   });
 });
+
+describe("sub-tasks follow the privacy of the parent (Opus 09/12)", () => {
+  it("a self-assigned sub-task under a public parent is public; the parent's change carries to its sub-tasks; a private parent's sub-tasks stay with the owner", async () => {
+    const parent = await mk(userA2, { assignee_id: org.userA2.id });
+    expect(parent.is_private).toBe(true);
+    const own = await mk(userA2, { assignee_id: org.userA2.id, parent_id: parent.id });
+    expect(own.is_private).toBe(true);
+    expect((await fails(mk(userA2, { assignee_id: org.userA1.id, parent_id: parent.id }))).details.reason).toBe("private_parent_self_only");
+    expect(ids(await mgrA("workspace.task.list", { limit: 200, status: "all" }))).not.toContain(own.id);
+    // parent turns public: the sub-task follows in the same transaction
+    await userA2("workspace.task.watcher.add", { id: parent.id, user_id: org.userA1.id });
+    expect((await userA2("workspace.task.get", { id: own.id })).is_private).toBe(false);
+    expect(ids(await mgrA("workspace.task.list", { limit: 200 }))).toContain(own.id);
+    // a self-assigned sub-task of a public parent is public: the giver of the parent and the Leader see it
+    const pub = await mk(userA1, { assignee_id: org.userA2.id });
+    const sub = await mk(userA2, { assignee_id: org.userA2.id, parent_id: pub.id });
+    expect(sub.is_private).toBe(false);
+    expect(ids(await mgrA("workspace.task.list", { limit: 200 }))).toContain(sub.id);
+    expect((await userA1("workspace.task.get", { id: pub.id })).children.map((c: { id: string }) => c.id)).toContain(sub.id);
+    const sub1 = await mk(userA1, { assignee_id: org.userA1.id, parent_id: pub.id });
+    expect(sub1.is_private).toBe(false);
+    expect(ids(await leaderA("workspace.task.list", { limit: 200 }))).toContain(sub1.id);
+    // and back to private
+    await userA2("workspace.task.watcher.remove", { id: parent.id, user_id: org.userA1.id });
+    expect((await userA2("workspace.task.get", { id: own.id })).is_private).toBe(true);
+  });
+});

@@ -20,7 +20,10 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 - **Sự kiện outbox/SSE** của việc chưa khai (10B thông báo, 10C1 cập nhật trực tiếp thêm).
 - **Hiệu năng:** danh sách dùng `t.id IN (UNION)` nguyên; chưa đo ở 500.000 việc (đo ở 10G, Module 10 mục 12.2). Nếu trượt ngưỡng thì mới xét bảng quyền tính sẵn.
 
+- **Opus 09/12: việc con theo riêng tư của việc cha.** Việc con có `parent_id` thì `is_private` bằng đúng của việc cha, không xét bốn điều kiện mục 4.0 riêng. `recomputePrivacy` tính việc không có cha bằng `PRIVATE_COND`, rồi đặt việc con theo cờ mới của cha trong cùng giao dịch (đổi riêng tư của cha kéo theo mọi việc con). Việc con của việc riêng tư vẫn chỉ giao cho chính chủ. Người giao việc cha thấy việc con qua danh sách việc con ở chi tiết việc cha; việc con tự giao của người khác chỉ hiện trong danh sách chung với Leader/Manager của người giao hoặc nhận (chưa có nhánh "người giao việc cha thấy mọi việc con").
+
 ## Câu hỏi cho Opus
 
-1. **Việc con tự giao dưới việc công.** Theo bốn điều kiện mục 4.0, một việc con có người giao = người nhận = X, nơi chứa theo việc cha: nếu việc cha chưa có list và không gắn dòng thì việc con thành riêng tư (Leader, người giao việc cha không thấy; vẫn thấy tên, người nhận, trạng thái trong danh sách việc con ở chi tiết việc cha). Đang làm đúng chữ mục 4.0. Phương án khác: việc con chỉ riêng tư khi việc cha riêng tư.
-2. **Bruno:** test `openapi.test.ts` "has a request for each OpenAPI path" đỏ cho 14 endpoint mới cho tới khi gom Bruno cuối stage (10F), theo CLAUDE.md "gom làm một lần ở bước kiểm thử cuối stage".
+1. (Đã quyết, phương án B, xem trên.)
+2. **Bruno:** test `openapi.test.ts` "has a request for each OpenAPI path" đỏ cho 14 endpoint mới cho tới khi gom Bruno ở 10F, theo CLAUDE.md.
+3. Có cần thêm nhánh quyền xem "người giao việc cha thấy mọi việc con công" không? Hiện chỉ thấy tên, người nhận, trạng thái ở chi tiết việc cha.

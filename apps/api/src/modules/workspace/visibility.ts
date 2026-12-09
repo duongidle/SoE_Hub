@@ -77,7 +77,7 @@ export function taskVisibleSql(v: Viewer, opts: { ids?: string[] } = {}): SQL {
   return sql`/*scope*/ ${sql.join(branches, sql` UNION `)}`;
 }
 
-/** The condition of design 4.0, as SQL over the alias `t` of `ws_tasks`: the task is private. Same text for the recompute and for the tests. */
+/** The condition of design 4.0 for a task without a parent, as SQL over the alias `t` of `ws_tasks`: the task is private. Same text for the recompute and for the tests. */
 export const PRIVATE_COND = sql`(
   t.assignee_id IS NOT NULL AND t.assigner_id = t.assignee_id
   AND NOT EXISTS (SELECT 1 FROM ws_task_watchers w WHERE w.task_id = t.id)
@@ -90,11 +90,16 @@ export const PRIVATE_COND = sql`(
  * followers, list or attached row (design 4.0). Returns the tasks whose flag changed, with the new value.
  */
 export async function recomputePrivacy(db: Executor, target: { ids?: string[]; listId?: string }): Promise<{ id: string; isPrivate: boolean }[]> {
-  const which = target.ids ? sql`t.id = ANY(${uuidArray(target.ids)})` : sql`t.list_id = ${target.listId}::uuid`;
   if (target.ids && target.ids.length === 0) return [];
+  const which = target.ids ? sql`t.id = ANY(${uuidArray(target.ids)})` : sql`t.list_id = ${target.listId}::uuid`;
   // Maintenance of a derived flag on rows the caller already may change: no user scope applies.
-  const r = await db.execute(sql`UPDATE ws_tasks t SET is_private = ${PRIVATE_COND}
-    WHERE /*scope:system*/ t.deleted_at IS NULL AND ${which} AND t.is_private IS DISTINCT FROM ${PRIVATE_COND}
+  // Tasks without a parent follow design 4.0; a sub-task is private exactly when its parent is (Opus 09/12), so it is set in a second step from the parent's new flag.
+  const top = await db.execute(sql`UPDATE ws_tasks t SET is_private = ${PRIVATE_COND}
+    WHERE /*scope:system*/ t.deleted_at IS NULL AND t.parent_id IS NULL AND ${which} AND t.is_private IS DISTINCT FROM ${PRIVATE_COND}
     RETURNING t.id, t.is_private`);
-  return (r.rows as { id: string; is_private: boolean }[]).map((x) => ({ id: x.id, isPrivate: x.is_private }));
+  const childWhich = target.ids ? sql`(c.id = ANY(${uuidArray(target.ids)}) OR c.parent_id = ANY(${uuidArray(target.ids)}))` : sql`c.list_id = ${target.listId}::uuid`;
+  const kids = await db.execute(sql`UPDATE ws_tasks c SET is_private = p.is_private FROM ws_tasks p
+    WHERE /*scope:system*/ p.id = c.parent_id AND c.deleted_at IS NULL AND ${childWhich} AND c.is_private IS DISTINCT FROM p.is_private
+    RETURNING c.id, c.is_private`);
+  return [...top.rows, ...kids.rows].map((x) => ({ id: (x as { id: string }).id, isPrivate: (x as { is_private: boolean }).is_private }));
 }
