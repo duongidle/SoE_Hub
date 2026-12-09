@@ -1,7 +1,7 @@
 import { Check, ArrowUpRight, Flag } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { cn } from "@/lib/utils";
-import { CP_STATUS, CP_TONE, KIND_LABEL, KIND_TONE, OPS, Pill, dayLabel, fmtDate, fmtNum, todayVn, useJustPassed, type CondResult, type FlatOcc, type PlanFull, type ProgressCp } from "./common";
+import { CP_STATUS, CP_TONE, KIND_LABEL, OpenTaskContext, KIND_TONE, OPS, Pill, dayLabel, fmtDate, fmtNum, todayVn, useJustPassed, type CondResult, type FlatOcc, type PlanFull, type ProgressCp } from "./common";
 
 export function ProgressBar({ ratio, tone = "primary", className }: { ratio: number; tone?: "primary" | "ok" | "warn"; className?: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
@@ -19,6 +19,7 @@ export function TaskRow({ f, canTick, onTick, showDate }: { f: FlatOcc; canTick:
   const [pop, setPop] = useState(false);
   const late = !done && occ.on_date < todayVn();
   const formLabel = item.kind === "test" ? "Làm bài test" : "Mở form";
+  const openTask = useContext(OpenTaskContext);
   return (
     <li className="flex min-h-9 items-center gap-3 py-1.5" data-testid="onb-occ">
       <span className="relative inline-flex size-5 shrink-0">
@@ -31,7 +32,9 @@ export function TaskRow({ f, canTick, onTick, showDate }: { f: FlatOcc; canTick:
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
           <Pill tone={KIND_TONE[item.kind] ?? "neutral"} className="h-5 shrink-0 text-[11px]">{KIND_LABEL[item.kind] ?? item.kind}</Pill>
-          <span className={cn("min-w-0 text-sm [overflow-wrap:anywhere]", done && "text-muted-foreground line-through")}>{item.name}</span>
+          {occ.task_id && openTask
+            ? <button type="button" onClick={() => openTask(occ.task_id!)} className={cn("min-w-0 text-left text-sm [overflow-wrap:anywhere] hover:underline", done && "text-muted-foreground line-through")} aria-label={`Mở việc ${item.name}`} data-testid="occ-open">{item.name}</button>
+            : <span className={cn("min-w-0 text-sm [overflow-wrap:anywhere]", done && "text-muted-foreground line-through")}>{item.name}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {(showDate || late) && <span className={cn("num", late && "font-medium text-bad")}>{late ? "Trễ · " : ""}{fmtDate(occ.on_date)}</span>}

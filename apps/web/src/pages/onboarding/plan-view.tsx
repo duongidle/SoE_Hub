@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, CheckCircle2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, CalendarDays, CheckCircle2, ListChecks } from "lucide-react";
+import { idToPath } from "@soe/shared";
+import { lazy, Suspense, useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,8 +12,10 @@ import { useUrlState } from "@/lib/use-url-state";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
-import { CP_TONE, OPS, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
+import { CP_TONE, OPS, OpenTaskContext, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
 import { JourneyTab } from "./journey";
+// The Workhub task drawer: the same component Workhub opens (module10 5.2). Loaded when a task is opened.
+const TaskPanel = lazy(() => import("../workhub/task-panel").then((m) => ({ default: m.TaskPanel })));
 import { ProgressBar, TaskRow, condLabel, cpLinks } from "./parts";
 
 function useRefresh(planId: string) {
@@ -229,6 +232,12 @@ function StopDialog({ plan, onClose, refresh }: { plan: PlanFull; onClose: () =>
 
 const VIEWS = { muc: "journey" };
 
+/** The plan ended with Workhub tasks still open: the Leader may cancel them all (the default is to keep them). */
+function CancelOpenTasks({ planId, refresh }: { planId: string; refresh: () => Promise<unknown> }) {
+  const m = useMutation({ mutationFn: () => api<{ cancelled: number }>("POST", `/onboarding/plans/${planId}/cancel-open-tasks`, {}), onSuccess: async (r) => { await refresh(); notify.ok(r.cancelled > 0 ? `Đã huỷ ${r.cancelled} việc còn mở.` : "Không còn việc mở."); }, onError: (e) => notify.error(e instanceof Error ? e.message : "Không huỷ được.") });
+  return <Button variant="secondary" loading={m.isPending} onClick={() => m.mutate()} data-testid="plan-cancel-open">Huỷ việc còn mở</Button>;
+}
+
 /** One person's plan: Journey, Today, My results (a segmented control kept in the URL). `manage` adds what a Leader/Manager does on the same page. */
 export function PlanView({ planId, manage = false }: { planId: string; manage?: boolean }) {
   const me = useMe().data;
@@ -238,6 +247,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const [{ muc }, setUrl] = useUrlState(VIEWS);
   const tab = (["journey", "today", "results"].includes(muc) ? muc : "journey") as "journey" | "today" | "results";
   const [dlg, setDlg] = useState<"finish" | "stop" | null>(null);
+  const [openTask, setOpenTask] = useState<string | null>(null);
   const tick = useMutation({ mutationFn: (v: { id: string; done: boolean }) => api("POST", `/onboarding/occurrences/${v.id}/tick`, { done: v.done }), onSuccess: refresh, onError: (e) => notify.error(e instanceof Error ? e.message : "Không lưu được.") });
   const brk = useMutation({ mutationFn: (v: { week_no: number; is_break: boolean }) => api("POST", `/onboarding/plans/${planId}/week-break`, v), onSuccess: refresh, onError: (e) => notify.error(e instanceof Error ? e.message : "Không lưu được.") });
   if (plan.isLoading) return <div className="flex flex-col gap-4" aria-busy="true"><Skeleton className="h-9 w-72" /><Skeleton className="h-40 w-full" /><Skeleton className="h-72 w-full" /><p className="sr-only">Đang tải...</p></div>;
@@ -248,6 +258,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const canTick = !manage && active;
   const onTick = (id: string, done: boolean) => tick.mutate({ id, done });
   return (
+    <OpenTaskContext.Provider value={setOpenTask}>
     <div data-testid="onb-plan-view" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -256,6 +267,8 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
           {p.start_date && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays size={14} aria-hidden />Bắt đầu {fmtDate(p.start_date)}/{p.start_date.slice(0, 4)}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {p.list_id && <Link to="/workhub" search={{ list: idToPath(p.list_id) }} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline" data-testid="plan-list-link"><ListChecks size={15} aria-hidden />Mở list trong Workhub</Link>}
+          {manage && p.can_edit && !active && (p.status === "stopped" || p.status === "completed") && <CancelOpenTasks planId={p.id} refresh={refresh} />}
           {manage && p.can_edit && active && (
             <>
               <Button variant="secondary" onClick={() => setDlg("stop")} data-testid="plan-stop">Dừng</Button>
@@ -272,6 +285,12 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
       {tab === "results" && <ResultsTab plan={p} prog={prog.data} manage={manage} refresh={refresh} />}
       {dlg === "finish" && <FinishDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
       {dlg === "stop" && <StopDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
+      {openTask && me && (
+        <Suspense fallback={null}>
+          <TaskPanel key={openTask} id={openTask} me={me.user.id} onClose={() => { setOpenTask(null); void refresh(); }} onOpenTask={setOpenTask} />
+        </Suspense>
+      )}
     </div>
+    </OpenTaskContext.Provider>
   );
 }

@@ -120,7 +120,7 @@ async function readStructure(db: Executor, planId: string): Promise<{ stages: { 
   };
 }
 
-const planOut = (p: PlanRow, extra: Record<string, unknown> = {}) => ({ id: p.id, name: p.name, owner_id: p.ownerId, tree_id: p.treeId, is_template: p.isTemplate, staff_id: p.staffId, start_date: p.startDate, followers: p.followers, status: p.status, stop_reason: p.stopReason, ended_at: p.endedAt, source_plan_id: p.sourcePlanId, final_result: p.finalResult, final_note: p.finalNote, version: p.version, ...extra });
+const planOut = (p: PlanRow, extra: Record<string, unknown> = {}) => ({ id: p.id, name: p.name, owner_id: p.ownerId, list_id: p.listId, tree_id: p.treeId, is_template: p.isTemplate, staff_id: p.staffId, start_date: p.startDate, followers: p.followers, status: p.status, stop_reason: p.stopReason, ended_at: p.endedAt, source_plan_id: p.sourcePlanId, final_result: p.finalResult, final_note: p.finalNote, version: p.version, ...extra });
 
 /** Structure input from a stored plan: `keepForms` false drops the form (the person has to choose their own), `keepIds` false makes every item new. */
 async function structureFor(db: Executor, planId: string, opts: { forms: Map<string, string> | "keep" | "drop" }): Promise<Structure> {

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,10 @@ export const CP_STATUS: Record<string, { label: string; cls: string }> = {
 };
 export const PLAN_STATUS: Record<string, string> = { draft: "Nháp", active: "Đang chạy", completed: "Hoàn thành", stopped: "Đã dừng" };
 
-export interface Occ { id: string; on_date: string; due_at: string | null; done_at: string | null }
+/** `task_id`: the Workhub task of this day (module10 5.2); null until it is made (7 days ahead). */
+export interface Occ { id: string; on_date: string; due_at: string | null; done_at: string | null; task_id?: string | null }
+/** Opens the Workhub task of an occurrence in its detail drawer: the same task is ticked and edited here and in Workhub. */
+export const OpenTaskContext = createContext<((taskId: string) => void) | null>(null);
 export interface Item {
   id?: string; name: string; description?: string | null; kind: string; weekday: number; repeat: string; until_week_no?: number | null; due_time?: string | null; remind_before_min?: number | null;
   form_id?: string | null; need_form?: boolean; share_table?: boolean; filler_column?: string | null; leader_columns?: string[] | null; link?: string | null;
@@ -30,7 +33,7 @@ export interface Stage { id?: string; name: string; weeks: Week[] }
 export type Cond = Record<string, any> & { type: "metric" | "weighted" | "vs_items" | "manual" };
 export interface Cp { id?: string; week_no?: number | null; name: string; is_final: boolean; group?: string | null; conditions: Cond[]; confirmed_at?: string | null }
 export interface PlanFull {
-  id: string; name: string; owner_id: string; status: string; staff_id: string | null; staff_name?: string | null; start_date: string | null; followers: string[]; is_template: boolean; final_result: string | null; final_note: string | null;
+  id: string; name: string; owner_id: string; list_id?: string | null; status: string; staff_id: string | null; staff_name?: string | null; start_date: string | null; followers: string[]; is_template: boolean; final_result: string | null; final_note: string | null;
   stages: Stage[]; checkpoints: Cp[]; can_edit: boolean; version: number; stop_reason?: string | null; occurrences_total?: number; occurrences_done?: number; weeks?: number;
 }
 export interface CondResult { type: string; label: string; value: number | null; op: string; threshold: number | null; met: boolean; columns?: { field: string; avg: number | null; weight: number; floor: number | null; met: boolean }[]; note?: string }

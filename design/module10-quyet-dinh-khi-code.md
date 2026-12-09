@@ -153,3 +153,22 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 20. **Lọc theo "list" và "loại"** của Việc theo deal đã có; chưa có lọc theo tag/ưu tiên (đợt 2 cùng bộ lọc đã lưu).
 
 - **Opus 10/12 (câu 18–20 của 10DB):** (18) Gợi ý `@` chỉ người xem được: thêm lệnh `workspace.comment.mentionable` ở 10F. (19) Việc theo deal dùng chung kỳ với thanh kỳ Deals ở đợt 1 (nhất quán với Deals); kỳ riêng để đợt 2 nếu Dương thấy vướng. (20) Lọc tag/ưu tiên ở Việc theo deal → đợt 2.
+
+## 10E (10/12/2026, Onboarding thành lớp hiển thị)
+
+- **`onb_occurrences` giữ làm lịch**, thêm `task_id` (migration 0048): tổng số việc của lộ trình biết trước dù việc Workhub chỉ tạo trước 7 ngày; xong/chưa xong đọc từ việc (`DONE_AT`). Lần xuất hiện chưa có việc mà còn `done_at` cũ (chưa chuyển) vẫn đọc `done_at` cũ. `onb_plans.list_id` trỏ list "Onboarding – <tên>" (trùng tên thì thêm " (2)").
+- **Tạo việc:** lúc gắn lộ trình (7 ngày tới, kể cả đã qua) và job `onboarding-tasks` 10 phút; tick một lần xa hơn thì tạo việc ngay lúc tick. `source_ref` = mã lần xuất hiện (idempotency theo (lộ trình, việc, ngày) nhờ `UNIQUE(item_id, on_date)` + `task_id`, khoá dòng `FOR UPDATE SKIP LOCKED`). Người giao = Leader trực tiếp, không thì Manager, không thì Manager của cây; chạy bằng actor `worker` mang mã người giao, qua đúng `createTask` (cùng kiểm tra như làm tay). Người giao được thêm làm Quản lý list và người theo dõi làm Theo dõi bằng SQL trực tiếp (không phát "được thêm vào đội ngũ"), không hạ vai trò Quản lý. Nhóm: "Tuần n: tên tuần".
+- **Mô tả việc** = mô tả của việc lộ trình + "Liên kết: …". Link form chỉ hiện ở trang Onboarding (hàng việc), chưa có ở `TaskPanel`.
+- **Sửa lộ trình:** việc chưa ai đụng (`version = 1`, còn Cần làm) theo khuôn mới (tên, ngày, giờ hạn); việc đã đụng giữ; việc bị xoá khỏi khuôn hoặc ngày dời đi: việc chưa đụng bị xoá mềm, việc đã đụng hay đã xong giữ trong Workhub (mất liên kết với lần xuất hiện).
+- **Tick:** `onboarding.item.tick` thành vỏ mỏng. Bỏ tick (`done: false`) vẫn là việc của chính nhân sự (đổi việc về Đang làm bằng `applyStatus`), khác nút Mở lại của Workhub (chỉ người giao). Thông báo gom theo ngày cho Leader phát từ hook `onTaskStatus` nên tick ở đâu cũng báo.
+- **Nhắc:** nhắc theo khuôn (`remind_before_min`) và quá hạn do `runOnboardingDue` đọc việc Workhub (hạn của việc); việc `onboarding` bị loại khỏi nhắc hạn ngày và nhắc "1 giờ trước" của Workhub. Việc không đặt `remind_before_min` không nhắc trước (chỉ báo quá hạn), đúng "thay nhắc hạn mặc định".
+- **Kết thúc lộ trình (dừng, chốt):** list sang Xong, việc mở giữ nguyên; Leader (không phải người vừa thao tác) nhận thông báo `onboarding.plan_ended` kèm số việc mở; `onboarding.plan.cancel_open_tasks` huỷ hết (nút "Huỷ việc còn mở" ở trang lộ trình). Lộ trình đã kết thúc không tạo thêm việc.
+- **Dữ liệu cũ:** `pnpm --filter @soe/api onboarding:migrate-tasks` (job làm đúng việc đó). DB dev 10/12: trước 342 lần xuất hiện, 342 đã tick ở cột cũ, 0 việc onboarding; sau 342 có `task_id`, 342 việc onboarding `done`; chạy lại tạo 0. Cột `done_at`, `done_by` và bảng cũ không xoá (dừng ghi). Seed `test-system-b/onboarding.ts` đổi lùi giờ tick vào `ws_tasks.completed_at` (chưa chạy lại).
+- **Test:** `onboarding-workhub.test.ts` (9 test: list và việc 7 ngày, job idempotent, tick hai chiều + thông báo gom, `human_only` chặn AI, chuyển `done_at` cũ, nhắc một nơi, sửa lộ trình, kết thúc + huỷ hết, nhân sự dưới Manager). Test cũ `onboarding.test.ts` giữ nguyên, 17 pass.
+
+### Câu hỏi cho Opus (10E)
+
+21. **Form gắn kèm: "tick mở form, nộp xong mới Xong"** (mục 5.2) chưa làm: hiện vẫn tick tay và form mở từ link ở trang Onboarding, như Module 9. Làm cần Module 7 phát sự kiện nộp phiếu của form gắn việc để đóng việc (hoặc chặn tick tay việc có form). Nghiêng về dời đợt 2. Đổi luồng người dùng thấy nên chờ Opus.
+22. **Bỏ tick:** giữ quyền của chính nhân sự (như Module 9), hay theo Workhub (chỉ người giao mở lại)? Đang giữ như cũ.
+23. **Xoá cột/bảng cũ** (`done_at`, `done_by`): chờ Opus kiểm số rồi quyết; `onb_occurrences` không xoá vì là lịch.
+24. **Việc đã đụng bị mất liên kết** khi item bị xoá khỏi khuôn (cascade xoá lần xuất hiện): việc còn trong Workhub nhưng không tính vào tiến độ. Chấp nhận?
