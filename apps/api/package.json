@@ -15,6 +15,7 @@
     "cli": "tsx --env-file-if-exists=../../.env src/cli.ts",
     "start:cli": "node dist/cli.js",
     "notify:vapid": "tsx src/scripts/notify-vapid.ts",
+    "load-test:workhub": "tsx --env-file-if-exists=../../.env src/scripts/load-test-workhub.ts",
     "docs:bruno": "tsx src/scripts/bruno-gen.ts",
     "demo:seed": "tsx --env-file-if-exists=../../.env src/scripts/demo-seed.ts",
     "test-system:reset": "tsx --env-file-if-exists=../../.env src/scripts/test-system-reset.ts",

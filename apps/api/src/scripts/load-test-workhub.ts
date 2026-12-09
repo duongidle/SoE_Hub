@@ -1,0 +1,210 @@
+import { performance } from "node:perf_hooks";
+import { randomUUID } from "node:crypto";
+import os from "node:os";
+import pg from "pg";
+import { orgMemberships, users, dhUserLimits } from "@soe/db";
+import { runMigrations } from "@soe/db/migrate";
+import type { Actor, Role } from "@soe/shared";
+import { createContainer, type Container } from "../bootstrap";
+import { ensureAllTrees } from "../modules/deal/tree-templates";
+
+/**
+ * Load test của Workhub (design/module10-workspace.md 12.2). Chạy trên Postgres RIÊNG (không phải DB dev hay DB test):
+ *   bash apps/api/src/scripts/load-test-pg.sh start          cấu hình như VPS 4 GB (shared_buffers 1GB, work_mem 4MB, không song song)
+ *   pnpm --filter @soe/api load-test:workhub                 dựng dữ liệu (xoá và tạo lại DB soe_loadtest), đo, in bảng và so ngưỡng
+ *   --skip-seed: chỉ đo trên dữ liệu đã dựng.  Biến: LOADTEST_ADMIN_URL (mặc định postgres://<user>@localhost:5544/postgres),
+ *   LOADTEST_TASKS (500000), LOADTEST_DEALS (20000), LOADTEST_PEOPLE (100), LOADTEST_ITER (20 lượt mỗi phép đo).
+ * Dữ liệu: 1 Manager, 10% Leader, còn lại User; 20.000 deal qua lệnh datahub.row.batch của cây Deal; list của team; việc sinh bằng SQL
+ * (80% đã đóng, 20% đang mở ≈ 1.000 việc mở mỗi người; 30% tự giao; 10% gắn deal; riêng tư theo luật). Đo ở mức lệnh của hệ thống (executor, không tính HTTP).
+ * Ngưỡng (một phần ba ngưỡng VPS): màn chính < 100 ms, tìm kiếm < 150 ms, ghi < 20 ms (p95). Thoát mã 1 khi có phép đo trượt.
+ */
+const arg = (n: string): boolean => process.argv.includes("--" + n);
+const num = (n: string, d: number): number => Number(process.env[n] ?? d);
+const N = num("LOADTEST_TASKS", 500_000);
+const DEALS = num("LOADTEST_DEALS", 20_000);
+const PEOPLE = num("LOADTEST_PEOPLE", 100);
+const ITER = num("LOADTEST_ITER", 20);
+const LISTS = Math.max(50, Math.round(N / 500));
+const DB = "soe_loadtest";
+const ROLE = "soe_app";
+const PASS = "soe_app_loadtest";
+const adminUrl = process.env.LOADTEST_ADMIN_URL ?? "postgres://" + os.userInfo().username + "@localhost:5544/postgres";
+const ownerUrl = new URL(adminUrl);
+ownerUrl.pathname = "/" + DB;
+const appUrl = new URL(ownerUrl);
+appUrl.username = ROLE;
+appUrl.password = PASS;
+
+const t0 = Date.now();
+const log = (...a: unknown[]): void => console.log("[" + ((Date.now() - t0) / 1000).toFixed(0) + "s]", ...a);
+const actorOf = (userId: string): Actor => ({ userId, via: "web", connectionId: null, automationId: null, sessionId: null, scopes: [], ip: null, userAgent: null });
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Call = (name: string, input?: Record<string, unknown>) => Promise<any>;
+const as = (c: Container, userId: string): Call => async (name, input = {}) => (await c.executor.execute(name, input, { actor: actorOf(userId), requestId: randomUUID() })).result;
+const arr = (a: string[]): string => "{" + a.join(",") + "}";
+
+interface World { mgr: string; leaders: string[]; staff: string[]; dealsTable: string; dealRows: string[]; lists: string[] }
+
+const TASK_SQL = "INSERT INTO ws_tasks (id, created_at, created_by, updated_at, name, list_id, row_table_id, row_id, is_private, assigner_id, assignee_id, priority, due_date, status, completed_at, current_approver_id) " +
+  "SELECT id, created_at, assigner, CASE WHEN closed THEN completed ELSE created_at END, name, list_id, CASE WHEN row_id IS NOT NULL THEN $5::uuid END, row_id, " +
+  "(assigner = assignee AND list_id IS NULL AND row_id IS NULL), assigner, assignee, priority, " +
+  "CASE WHEN r_due < 0.05 THEN NULL WHEN closed THEN (created_at + (floor(random() * 14) || ' days')::interval)::date ELSE current_date + (floor(random() * 90) - 30)::int END, " +
+  "CASE WHEN closed THEN 'done' WHEN r_state < 0.6 THEN 'todo' WHEN r_state < 0.85 THEN 'doing' ELSE 'review' END, " +
+  "CASE WHEN closed THEN completed END, CASE WHEN NOT closed AND r_state >= 0.85 THEN assigner END " +
+  "FROM (SELECT gen_random_uuid() AS id, g, assignee, r_due, r_state, closed, " +
+  "CASE WHEN r_self < 0.3 THEN assignee ELSE ($2::uuid[])[1 + floor(random() * $6::int)::int] END AS assigner, " +
+  "CASE WHEN r_list < 0.85 THEN ($3::uuid[])[1 + floor(random() * $7::int)::int] END AS list_id, " +
+  "CASE WHEN r_row < 0.10 THEN ($4::uuid[])[1 + floor(random() * $8::int)::int] END AS row_id, " +
+  "CASE WHEN r_prio < 0.9 THEN (ARRAY['high','medium','low'])[1 + floor(random() * 3)::int] END AS priority, " +
+  "ts AS created_at, ts + (floor(random() * 7) || ' days')::interval AS completed, " +
+  "(ARRAY['Gửi báo giá','Gọi lại khách','Chuẩn bị demo','Soạn hợp đồng','Họp nội bộ','Cập nhật CRM','Theo dõi thanh toán','Review đề xuất','Làm báo cáo tuần','Đào tạo khách'])[1 + (g % 10)] || ' #' || g AS name " +
+  "FROM (SELECT g, ($1::uuid[])[1 + floor(random() * $9::int)::int] AS assignee, random() AS r_self, random() AS r_list, random() AS r_row, random() AS r_state, random() AS r_prio, random() AS r_due, " +
+  "(random() < 0.8) AS closed, now() - (floor(random() * 1825) || ' days')::interval - (floor(random() * 86400) || ' seconds')::interval AS ts " +
+  "FROM generate_series($10::int, $11::int) g) b) x";
+
+async function seed(c: Container, owner: pg.Client): Promise<World> {
+  const db = c.db.db;
+  const leadersN = Math.max(2, Math.round(PEOPLE / 10));
+  const mk = async (i: number, roles: Role[]): Promise<string> => {
+    const [u] = await db.insert(users).values({ email: "lt" + i + "." + Date.now().toString(36) + "@base.vn", fullName: "Người tải " + i, roles, status: "active" }).returning({ id: users.id });
+    return u!.id;
+  };
+  const mgr = await mk(0, ["manager"]);
+  await db.insert(orgMemberships).values({ userId: mgr, managerId: mgr, leaderId: null });
+  const leaders: string[] = [];
+  for (let i = 1; i <= leadersN; i++) { const id = await mk(i, ["leader"]); leaders.push(id); await db.insert(orgMemberships).values({ userId: id, managerId: mgr, leaderId: null }); }
+  const staff: string[] = [];
+  for (let i = leadersN + 1; i < PEOPLE; i++) { const id = await mk(i, ["user"]); staff.push(id); await db.insert(orgMemberships).values({ userId: id, managerId: mgr, leaderId: leaders[i % leadersN]! }); }
+  for (const id of [mgr, ...leaders, ...staff]) await db.insert(dhUserLimits).values({ userId: id, maxDatahubs: 100, maxTables: 50, maxColumns: 200 }).onConflictDoNothing();
+  log("người: 1 Manager, " + leaders.length + " Leader, " + staff.length + " User");
+
+  await ensureAllTrees(db, mgr);
+  log("cây Deal đã dựng");
+  const [tb] = (await owner.query("SELECT t.id FROM dh_tables t JOIN dh_datahubs d ON d.id = t.datahub_id WHERE t.role_set = 'deals' AND d.owner_id = $1 LIMIT 1", [mgr])).rows as { id: string }[];
+  if (!tb) throw new Error("Không có bảng Deals của cây");
+  const dealsTable = tb.id;
+  const callMgr = as(c, mgr);
+  const dealRows: string[] = [];
+  const all = [...leaders, ...staff];
+  for (let done = 0; done < DEALS; ) {
+    const n = Math.min(200, DEALS - done);
+    const ops = Array.from({ length: n }, (_, k) => ({ op: "create", data: { "Tên công ty": "Công ty tải " + (done + k), "Loại deal": "POD bán mới", "Start date": "2026-0" + (1 + ((done + k) % 9)) + "-1" + ((done + k) % 9), "Nguồn lead": "ML", "Người tham gia": [{ id: all[(done + k) % all.length]!, attrs: { vai_tro: "Leading", ty_le_com: 0.2 } }] } }));
+    const res = (await callMgr("datahub.row.batch", { table_id: dealsTable, ops })) as { results: { id: string }[] };
+    for (const r of res.results) dealRows.push(r.id);
+    done += n;
+    if (done % 1000 === 0 || done === DEALS) log("deal " + done + "/" + DEALS);
+  }
+
+  await owner.query("INSERT INTO ws_lists (id, name, kind, tree_id, owner_id, status, approval, name_key, created_by) SELECT gen_random_uuid(), 'List tải ' || g, 'team', $1::uuid, ($2::uuid[])[1 + (g % $3::int)], 'active', 'required', 'lt-' || g, $1::uuid FROM generate_series(1, $4::int) g", [mgr, arr(leaders), leaders.length, LISTS]);
+  const listIds = ((await owner.query("SELECT id FROM ws_lists WHERE tree_id = $1 ORDER BY name_key", [mgr])).rows as { id: string }[]).map((l) => l.id);
+  await owner.query("INSERT INTO ws_list_members (list_id, user_id, role) SELECT id, owner_id, 'manager' FROM ws_lists WHERE tree_id = $1", [mgr]);
+  await owner.query("INSERT INTO ws_list_members (list_id, user_id, role) SELECT l.id, ($2::uuid[])[1 + floor(random() * $3::int)::int], 'member' FROM ws_lists l, generate_series(1, 8) k WHERE l.tree_id = $1 ON CONFLICT DO NOTHING", [mgr, arr(all), all.length]);
+  log("list: " + listIds.length);
+
+  const givers = arr([mgr, ...leaders]);
+  log("sinh " + N + " việc bằng SQL…");
+  for (let from = 1; from <= N; from += 100_000) {
+    const to = Math.min(N, from + 99_999);
+    await owner.query(TASK_SQL, [arr(all), givers, arr(listIds), arr(dealRows), dealsTable, leaders.length + 1, listIds.length, dealRows.length, all.length, from, to]);
+    log("việc " + to + "/" + N);
+  }
+  await owner.query("UPDATE ws_tasks SET created_at = now() - (floor(random() * 120) || ' days')::interval, updated_at = now() WHERE status IN ('todo','doing','review')");
+  await owner.query("INSERT INTO ws_task_watchers (task_id, user_id) SELECT t.id, ($1::uuid[])[1 + floor(random() * $2::int)::int] FROM (SELECT id FROM ws_tasks TABLESAMPLE SYSTEM (30)) t ON CONFLICT DO NOTHING", [arr(all), all.length]);
+  await owner.query("INSERT INTO ws_task_history (id, task_id, actor_id, via, field, old_value, new_value) SELECT gen_random_uuid(), id, assignee_id, 'web', 'status', '\"todo\"'::jsonb, '\"done\"'::jsonb FROM ws_tasks WHERE status = 'done'");
+  log("VACUUM ANALYZE…");
+  await owner.query("VACUUM (ANALYZE) ws_tasks, ws_task_watchers, ws_task_history, ws_lists, ws_list_members");
+  return { mgr, leaders, staff, dealsTable, dealRows, lists: listIds };
+}
+
+interface Stat { name: string; kind: "main" | "search" | "write"; limit: number; p50: number; p95: number; max: number; n: number }
+const stats: Stat[] = [];
+
+async function measure(name: string, kind: Stat["kind"], runs: (i: number) => Promise<unknown>): Promise<void> {
+  const ms: number[] = [];
+  await runs(-1).catch(() => undefined); // một lượt nóng máy, không tính
+  for (let i = 0; i < ITER; i++) { const s = performance.now(); await runs(i); ms.push(performance.now() - s); }
+  ms.sort((a, b) => a - b);
+  const q = (p: number): number => ms[Math.min(ms.length - 1, Math.floor(p * ms.length))]!;
+  const limit = kind === "main" ? 100 : kind === "search" ? 150 : 20;
+  const st = { name, kind, limit, p50: q(0.5), p95: q(0.95), max: ms[ms.length - 1]!, n: ms.length };
+  stats.push(st);
+  log((st.p95 > limit ? "TRƯỢT " : "ok     ") + name.padEnd(46) + " p50 " + st.p50.toFixed(1).padStart(7) + "  p95 " + st.p95.toFixed(1).padStart(7) + "  max " + st.max.toFixed(1).padStart(7) + " ms (ngưỡng " + limit + ")");
+}
+
+async function run(c: Container, owner: pg.Client, w: World): Promise<void> {
+  const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const pick = <T>(a: T[], i: number): T => a[(i + 1000) % a.length]!;
+  const peopleAll = [...w.leaders, ...w.staff];
+  const callOf = new Map<string, Call>();
+  const as_ = (u: string): Call => { let f = callOf.get(u); if (!f) { f = as(c, u); callOf.set(u, f); } return f; };
+
+  await measure("Việc của tôi (User, mở, 50 dòng)", "main", (i) => as_(pick(w.staff, i))("workspace.task.list", { assignee_id: pick(w.staff, i), status: "open", limit: 50 }));
+  await measure("Hôm nay (User, hạn đến hôm nay)", "main", (i) => as_(pick(w.staff, i))("workspace.task.list", { assignee_id: pick(w.staff, i), status: "open", due_to: today, limit: 50 }));
+  await measure("Tôi giao (Leader)", "main", (i) => as_(pick(w.leaders, i))("workspace.task.list", { assigner_id: pick(w.leaders, i), status: "open", limit: 50 }));
+  await measure("Inbox (User)", "main", (i) => as_(pick(w.staff, i))("workspace.task.inbox", { limit: 50 }));
+  await measure("Danh sách list của tôi (thanh bên)", "main", (i) => as_(pick(w.staff, i))("workspace.list.list", {}));
+  const memberLists = (await owner.query("SELECT list_id, user_id FROM ws_list_members WHERE role = 'member' LIMIT 200")).rows as { list_id: string; user_id: string }[];
+  await measure("Mở một list (get + việc của list)", "main", async (i) => { const m = pick(memberLists, i); const f = as_(m.user_id); await f("workspace.list.get", { id: m.list_id }); await f("workspace.task.list", { list_id: m.list_id, status: "open", limit: 100 }); });
+  await measure("Nhân viên của tôi: tổng quan (Leader)", "main", (i) => as_(pick(w.leaders, i))("workspace.staff.overview", {}));
+  await measure("Nhân viên của tôi: tổng quan (Manager, cả cây)", "main", () => as_(w.mgr)("workspace.staff.overview", {}));
+  const team = (await owner.query("SELECT user_id, leader_id FROM org_memberships WHERE leader_id IS NOT NULL")).rows as { user_id: string; leader_id: string }[];
+  await measure("Nhân viên của tôi: việc một người (Leader)", "main", (i) => { const m = pick(team, i); return as_(m.leader_id)("workspace.staff.tasks", { person_id: m.user_id, type: "open", limit: 50 }); });
+  await measure("Việc theo deal (50 deal, Manager)", "main", (i) => as_(w.mgr)("workspace.deal.tasks", { table_id: w.dealsTable, row_ids: w.dealRows.slice((i + 1) * 50, (i + 2) * 50), limit: 100 }));
+  await measure("Việc của một dòng deal (ngăn dòng)", "main", (i) => as_(w.mgr)("workspace.row.tasks", { table_id: w.dealsTable, row_id: pick(w.dealRows, i * 37) }));
+  await measure("Mở một việc (task.get)", "main", async (i) => {
+    const t = (await owner.query("SELECT id, assignee_id FROM ws_tasks WHERE assignee_id = $1 AND status = 'todo' AND deleted_at IS NULL LIMIT 1 OFFSET $2", [pick(w.staff, i), (i + 1) % 20])).rows[0] as { id: string; assignee_id: string } | undefined;
+    if (t) await as_(t.assignee_id)("workspace.task.get", { id: t.id });
+  });
+
+  const search = (term: string): Record<string, unknown> => ({ status: "all", filter: { field: "name", op: "contains", value: term }, limit: 50 });
+  await measure("Tìm 'giá' (từ thường gặp, User)", "search", (i) => as_(pick(w.staff, i))("workspace.task.list", search("giá")));
+  await measure("Tìm 'giá' (Manager, mọi việc trong cây)", "search", () => as_(w.mgr)("workspace.task.list", search("giá")));
+  await measure("Tìm '#4821x' (từ hiếm, Leader)", "search", (i) => as_(pick(w.leaders, i))("workspace.task.list", search("#4821" + (i % 10))));
+  await measure("Tìm 'báo cáo tuần' (Leader)", "search", (i) => as_(pick(w.leaders, i))("workspace.task.list", search("báo cáo tuần")));
+
+  const mine = (await owner.query("SELECT id, version, assignee_id FROM ws_tasks WHERE assigner_id = assignee_id AND status IN ('todo','doing') AND list_id IS NOT NULL AND deleted_at IS NULL ORDER BY random() LIMIT $1", [(ITER + 1) * 3 + 8])).rows as { id: string; version: number; assignee_id: string }[];
+  let at = 0;
+  await measure("Sửa một việc (đổi tên, kèm lịch sử)", "write", async () => { const t = mine[at++]!; await as_(t.assignee_id)("workspace.task.update", { id: t.id, version: t.version, name: "Đã sửa " + at }); });
+  await measure("Đổi trạng thái Đang làm", "write", async () => { const t = mine[at++]!; await as_(t.assignee_id)("workspace.task.status.set", { id: t.id, status: "doing" }); });
+  await measure("Báo xong (việc tự giao)", "write", async () => { const t = mine[at++]!; await as_(t.assignee_id)("workspace.task.complete", { id: t.id }); });
+  await measure("Tạo việc (có list, hạn, ưu tiên)", "write", async (i) => { const l = pick(memberLists, i); await as_(l.user_id)("workspace.task.create", { name: "Việc mới " + i, assignee_id: l.user_id, list_id: l.list_id, priority: "medium", due_date: today }); });
+  await measure("Tạo việc gắn dòng deal", "write", async (i) => { await as_(w.mgr)("workspace.task.create", { name: "Việc deal " + i, assignee_id: pick(peopleAll, i), row_table_id: w.dealsTable, row_id: pick(w.dealRows, i * 11), priority: "high", due_date: today }); });
+}
+
+async function main(): Promise<void> {
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  const skip = arg("skip-seed");
+  if (!skip) {
+    await admin.query("DROP DATABASE IF EXISTS " + DB + " WITH (FORCE)");
+    await admin.query("CREATE DATABASE " + DB);
+  }
+  const ver = (await admin.query("SELECT current_setting('shared_buffers') sb, current_setting('work_mem') wm, current_setting('max_parallel_workers_per_gather') mp, version() v")).rows[0] as Record<string, string>;
+  log("Postgres: shared_buffers " + ver.sb + ", work_mem " + ver.wm + ", parallel/gather " + ver.mp + " (" + ver.v!.slice(0, 40) + ")");
+  await admin.end();
+  if (!skip) await runMigrations({ url: ownerUrl.toString(), appPassword: PASS, appRole: ROLE });
+  process.env.DATABASE_URL = appUrl.toString();
+  process.env.NODE_ENV = "development";
+  const c = createContainer({ queryGuard: false, DB_POOL_MAX: 4, LOG_LEVEL: "warn" } as never, "load-test");
+  const owner = new pg.Client({ connectionString: ownerUrl.toString() });
+  await owner.connect();
+  try {
+    let w: World;
+    if (skip) {
+      const ids = async (role: string): Promise<string[]> => ((await owner.query("SELECT id FROM users WHERE roles @> ARRAY[$1]::text[] ORDER BY created_at", [role])).rows as { id: string }[]).map((r) => r.id);
+      const dealsTable = ((await owner.query("SELECT id FROM dh_tables WHERE role_set = 'deals' LIMIT 1")).rows[0] as { id: string }).id;
+      const dealRows = ((await owner.query("SELECT DISTINCT row_id FROM ws_tasks WHERE row_id IS NOT NULL LIMIT 20000")).rows as { row_id: string }[]).map((r) => r.row_id);
+      w = { mgr: (await ids("manager"))[0]!, leaders: await ids("leader"), staff: await ids("user"), dealsTable, dealRows, lists: [] };
+    } else w = await seed(c, owner);
+    const counts = (await owner.query("SELECT (SELECT count(*) FROM ws_tasks) tasks, (SELECT count(*) FROM ws_tasks WHERE status IN ('todo','doing','review')) open, (SELECT count(*) FROM ws_lists) lists, (SELECT pg_size_pretty(pg_total_relation_size('ws_tasks'))) size")).rows[0];
+    log("dữ liệu: " + JSON.stringify(counts));
+    await run(c, owner, w);
+    const bad = stats.filter((s) => s.p95 > s.limit);
+    log(bad.length ? "TRƯỢT " + bad.length + "/" + stats.length + " phép đo: " + bad.map((b) => b.name).join("; ") : "ĐẠT cả " + stats.length + " phép đo");
+    process.exitCode = bad.length ? 1 : 0;
+  } finally {
+    await owner.end();
+    await c.db.close();
+  }
+}
+main().catch((e) => { console.error(e); process.exit(2); });
