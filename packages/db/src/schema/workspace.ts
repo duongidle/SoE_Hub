@@ -39,8 +39,10 @@ export const wsLists = pgTable(
     folderId: uuid("folder_id"),
     /** `active` | `paused` | `done` | `archived`. */
     status: text("status").notNull().default("active"),
-    /** `required` | `none` (design 3.5, used from 10B). */
+    /** `required` | `none` (design 3.5): the value of the list, the last level of the approval chain. */
     approval: text("approval").notNull().default("required"),
+    /** Who approves first when the section sets nobody (design 3.9); empty = the giver. */
+    defaultApproverId: uuid("default_approver_id").references((): AnyPgColumn => users.id),
   },
   (t) => [
     index("ws_lists_tree_idx").on(t.treeId, t.status).where(sql`${t.deletedAt} IS NULL`),
@@ -112,6 +114,9 @@ export const wsSections = pgTable(
     /** Optional deadline of the section (design 2.4). */
     dueDate: date("due_date", { mode: "string" }),
     position: integer("position").notNull().default(0),
+    /** `required` | `none` | null (inherit the list), design 3.5. */
+    approval: text("approval"),
+    defaultApproverId: uuid("default_approver_id").references((): AnyPgColumn => users.id),
   },
   (t) => [index("ws_sections_list_idx").on(t.listId, t.position).where(sql`${t.deletedAt} IS NULL`)],
 );
@@ -185,6 +190,10 @@ export const wsTasks = pgTable(
     approval: text("approval"),
     currentApproverId: uuid("current_approver_id").references(() => users.id),
     recurrenceId: uuid("recurrence_id"),
+    /** The N-th task of its recurrence chain (1 = the first). `(recurrence_id, recurrence_seq)` is unique: generating the same N twice makes nothing new. */
+    recurrenceSeq: integer("recurrence_seq"),
+    /** `{ rule }`: a rule used ONLY to make the next task, then dropped ("only this time", design 3.7). */
+    recurrenceOnce: jsonb("recurrence_once"),
     dueChangeCount: integer("due_change_count").notNull().default(0),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
     cancelReason: text("cancel_reason"),
@@ -204,6 +213,7 @@ export const wsTasks = pgTable(
       index("ws_tasks_list_idx").on(t.listId, t.status).where(sql`${t.deletedAt} IS NULL AND ${t.listId} IS NOT NULL`),
       index("ws_tasks_row_idx").on(t.rowTableId, t.rowId).where(sql`${t.deletedAt} IS NULL AND ${t.rowId} IS NOT NULL`),
       index("ws_tasks_parent_idx").on(t.parentId).where(sql`${t.deletedAt} IS NULL AND ${t.parentId} IS NOT NULL`),
+      uniqueIndex("ws_tasks_recurrence_uq").on(t.recurrenceId, t.recurrenceSeq).where(sql`${t.recurrenceId} IS NOT NULL`),
     ];
   },
 );
@@ -260,4 +270,123 @@ export const wsTaskHistory = pgTable(
     newValue: jsonb("new_value"),
   },
   (t) => [index("ws_task_history_task_idx").on(t.taskId, t.createdAt, t.id)],
+);
+
+/** The approval chain of a task, one row per event (design 3.5). `round` counts the chains: a return closes the chain and the next report starts a new one. */
+export const wsApprovalSteps = pgTable(
+  "ws_approval_steps",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    round: integer("round").notNull(),
+    /** `submit` (the receiver reported done) | `approve` | `return`. */
+    kind: text("kind").notNull(),
+    actorId: uuid("actor_id").references(() => users.id),
+    /** Who holds the approval after this step (for `submit`: the first approver). */
+    approverId: uuid("approver_id").references(() => users.id),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("ws_approval_steps_task_idx").on(t.taskId, t.createdAt, t.id)],
+);
+
+/** A request of the receiver to move the deadline (design 3.6). One open request per task. */
+export const wsDueRequests = pgTable(
+  "ws_due_requests",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    requestedBy: uuid("requested_by")
+      .notNull()
+      .references(() => users.id),
+    oldDueDate: date("old_due_date", { mode: "string" }),
+    oldDueAt: timestamp("old_due_at", { withTimezone: true, mode: "date" }),
+    newDueDate: date("new_due_date", { mode: "string" }).notNull(),
+    newDueAt: timestamp("new_due_at", { withTimezone: true, mode: "date" }),
+    reason: text("reason").notNull(),
+    /** `open` | `accepted` | `rejected` | `withdrawn`. */
+    status: text("status").notNull().default("open"),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
+    decisionNote: text("decision_note"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("ws_due_requests_task_idx").on(t.taskId, t.createdAt),
+    uniqueIndex("ws_due_requests_open_uq").on(t.taskId).where(sql`${t.status} = 'open'`),
+  ],
+);
+
+/** The recurrence rule shared by the tasks of one chain (design 3.7). Each occurrence is a task of its own. */
+export const wsRecurrences = pgTable("ws_recurrences", {
+  ...standardColumns(),
+  /** The rule (frequency, interval, weekdays, month mode); validated by `RecurrenceRule` in the workspace module. */
+  rule: jsonb("rule").notNull(),
+  /** `due` (fixed schedule) | `completion` (count from the day it was done). */
+  anchor: text("anchor").notNull().default("due"),
+  /** `never` | `until` | `count`. */
+  endKind: text("end_kind").notNull().default("never"),
+  untilDate: date("until_date", { mode: "string" }),
+  maxCount: integer("max_count"),
+  /** Tasks made so far in the chain, the first one included. */
+  madeCount: integer("made_count").notNull().default(1),
+  /** `active` | `ended`. */
+  status: text("status").notNull().default("active"),
+  endedReason: text("ended_reason"),
+  ownerId: uuid("owner_id").references(() => users.id),
+});
+
+/** Tags (design 9.5): `shared` of a tree, or `personal` of one person. One level for now. */
+export const wsTags = pgTable(
+  "ws_tags",
+  {
+    ...standardColumns(),
+    /** `shared` | `personal`. */
+    scope: text("scope").notNull(),
+    treeId: uuid("tree_id").references(() => users.id),
+    ownerId: uuid("owner_id").references(() => users.id),
+    name: text("name").notNull(),
+    /** Folded name (no case, no accents), for finding and for the unique rule. */
+    nameNorm: text("name_norm").notNull(),
+    color: text("color"),
+  },
+  (t) => [
+    uniqueIndex("ws_tags_shared_uq").on(t.treeId, t.nameNorm).where(sql`${t.scope} = 'shared'`),
+    uniqueIndex("ws_tags_personal_uq").on(t.ownerId, t.nameNorm).where(sql`${t.scope} = 'personal'`),
+  ],
+);
+
+export const wsTaskTags = pgTable(
+  "ws_task_tags",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => wsTags.id),
+    addedBy: uuid("added_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.tagId] }), index("ws_task_tags_tag_idx").on(t.tagId, t.taskId)],
+);
+
+/** A file attached to a task (design 3.10): the file stays the uploader's (Module 0); whoever sees the task may download it. */
+export const wsTaskAttachments = pgTable(
+  "ws_task_attachments",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    fileId: uuid("file_id").notNull(),
+    /** `description` | `result`. */
+    region: text("region").notNull(),
+    addedBy: uuid("added_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.fileId] })],
 );
