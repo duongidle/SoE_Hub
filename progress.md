@@ -13,25 +13,24 @@ Cập nhật: 09/12/2026
 - **Sửa 05/12 (lỗi 500 danh sách phản hồi form >50 câu):** `dataSelect` (`rows-read.ts`) dùng một `jsonb_build_object` cho mọi cột chọn, Postgres giới hạn 100 đối số (50 cặp) nên form Work+ Advanced (~125 cột) lỗi; nay chia từng 50 cặp rồi nối `||`. Lỗi có từ trước 39a26a3. Test `form-quiz` (60 câu): `form-quiz` + `form` 45 pass, typecheck, lint sạch.
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.md`; giao diện → `design/stage12.md`.
 
-## Đang làm: trang Kết quả phản hồi kiểu Google Forms (05/12, Dương yêu cầu)
+## Đang làm: Stage 10 Workhub, đợt 1 (Dương chốt phạm vi 09/12)
 
-Mockup: `design/soe_hub_dynamic_form_ket_qua_phan_hoi_google_forms_style.html` (3 tab Tóm tắt / Câu hỏi / Cá nhân). Thay `apps/web/src/pages/form/responses.tsx`. Hai agent Sonnet:
+Thiết kế: `design/module10-workspace.md` (mục 16 bảng bước con và ước token; mục 12.2 số đo). Mỗi bước con hai agent Sonnet (A server, B web) trừ khi ghi khác. Không làm bảng quyền tính sẵn ở đợt 1 (một hàm quyền xem dùng chung, UNION; cấm viết một điều kiện OR).
 
-- [x] A (server) xong. Test: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/api/test/form-quiz.test.ts apps/api/test/form.test.ts` 46 pass / 0 fail / 0 skip. OpenAPI và Bruno (`form-response-get.bru`, `form-response-question.bru`) đã sinh. Quyết định: `module7-quyet-dinh-khi-code.md` cuối file.
-- [x] B (web) xong: `responses.tsx` + `responses-summary/question/person/parts.tsx`, e2e `stage7` + `stage12e2` sửa theo giao diện mới và thêm kiểm 3 tab. Test: `pnpm typecheck`, `pnpm lint` sạch; `node apps/web/e2e/run.mjs --project=desktop stage7 stage12e2` 9 pass / 0 fail / 0 flaky / 0 skip (trên mã cha 2a9873e, sửa chưa commit lúc chạy). Ảnh chụp (1440 và 375, form Work+ Advanced và Báo cáo ngày trên DB dev): `/private/tmp/claude-501/s/304091086198/scratchpad/resp-*.png`, `r2-*.png`. Quyết định: `module7-quyet-dinh-khi-code.md` cuối file. Opus rà ảnh, sửa thêm 4 chỗ giao diện (câu không thống kê chỉ còn phần đầu, giờ không giây, điểm tối đa 1 chữ số thập phân ở mọi chỗ, ô số gọn ở 375px): typecheck, lint sạch, tự xem ảnh. Chưa kiểm 375px bằng e2e (điện thoại ưu tiên thấp).
-
-**Bàn giao cho nửa B (web)** (chủ form gọi; người khác nhận `not_found`). Mọi đường dưới `/api/v1`.
-- `GET /forms/:form_id/responses/summary` -> `{ total, today, last_at, question_count, quiz|null, questions: [...] }`. Mỗi câu: `{ question_id, label, input, index (từ 1), section (string|null), answered, options?, number?{avg,min,max}, latest?[string], correct_rate?, expected? }`. Câu chọn: `options: [{ label, count, percent, correct? }]` đủ mọi lựa chọn theo thứ tự cấu hình (0 lượt vẫn có), giá trị lạ nối cuối. Chỉ bài kiểm tra mới có `correct` (mỗi lựa chọn), `correct_rate` (% đúng của bài đã chấm, null nếu câu chấm tay hoặc chưa có bài chấm) và `expected` (nhãn đáp án; số/khoảng thì giữ dạng gốc). Câu ngày, người, file... chỉ có `answered`. `quiz` cấp ngoài như cũ `{ graded, pending, avg_score, max_score, pass_rate }`.
-- `GET /forms/:form_id/responses/questions/:question_id?limit=50&cursor=` -> phần tử như trên cộng `total`. Câu chọn: mỗi option có `respondents: [{ row_id, name }]` (tối đa 50, mới nhất trước) và `respondent_total`. Câu khác: `answers: [{ row_id, name, value, created_at }]` mới nhất trước, `next_cursor` (string|null, gửi lại làm `cursor`). `name` null với form công khai. `value`: câu người đã đổi ra tên, ngày giữ ISO.
-- `GET /forms/:form_id/responses/:row_id` -> `{ row_id, name, created_at, quiz: { score, max, result, pending, attempt, graded_at }|null, items: [{ question_id, index, section, label, input, value, correct?, points?, max?, expected? }] }`. Mọi câu kể cả bỏ trống (`value: null`) theo thứ tự đọc; `correct/points/max/expected` chỉ có khi là bài kiểm tra (correct null khi câu chấm tay chưa chấm). `value` câu chọn đã là tên lựa chọn. `row_id` lấy từ `respondents`, `answers` hay `form.response.list`.
-- `section`: tên nhóm nếu nhóm có tên, không thì tiêu đề (heading) gần nhất phía trước; ngắt trang không tên không mở phần mới; câu trước tiêu đề đầu tiên có null.
-- Chưa có: thời gian làm bài (hệ thống không lưu), tên người điền cho form công khai. Không chỗ dở.
+- [ ] 10A Lõi việc (server): A1 bảng `ws_*` + migration, việc, việc con, Họp, trạng thái, tick, riêng tư, hàm quyền xem, Inbox; A2 list (team/cá nhân), thư mục, nhóm, đội ngũ, công tắc "Thấy việc của người khác", lịch sử trường, `workspace.task.create`, chuyển giao
+- [ ] 10B Luồng giao việc (server): duyệt một lượt + Trả lại + cài đặt ba cấp, xin dời hạn, việc lặp, nhận diện nhập nhanh, tag, đính kèm; thông báo, nhắc hạn (tổng quát engine Module 6), bản tin
+- [ ] 10C1 Web lõi: Inbox, Hôm nay, Việc của tôi, Tôi giao, ngăn chi tiết, nhập nhanh, đính kèm, Nhân viên của tôi, 375px
+- [ ] 10C2 Trang list; Danh sách, Kanban, Lịch kèm kéo thả
+- [ ] 10D Dòng gắn, mục Việc ở ngăn chi tiết dòng, Việc theo deal, cột Việc tiếp theo (+ template, bù cột, view), bình luận chung
+- [ ] 10E Onboarding thành lớp hiển thị (Module 9), cờ chỉ người thật tick, seed
+- [ ] 10F Web Push, 6 tool MCP, OpenAPI, Bruno
+- [ ] 10G Kiểm thử đợt 1
 
 ## Bước tiếp: v1 (update đầu tiên)
 
 v1 = `design/update_v1.md` + Workhub (Module 10). Dương chốt 05/12/2026.
 
-1. Module 10 (Workhub): thiết kế đã chốt 09/12. Việc tiếp: Opus rà phạm vi **đợt 1** (mục 16) theo `design/kinh-nghiem-quyet-dinh.md`, chia bước con, ước token, đưa Dương chốt rồi giao Sonnet. Trước bước chạm engine chỉ số (mục 5.5) Opus tra `mt_sources` và đưa phương án; trước bước Onboarding (mục 5.2) tra code `apps/api/src/modules/onboarding/`. Số đo hiệu năng 09/12 ở mục 12.2 (DB thử đã xoá).
+1. Module 10 (Workhub): thiết kế và phạm vi đợt 1 đã chốt 09/12 (mục "Đang làm" ở trên). Việc tiếp: giao 10A1 cho Sonnet. Trước bước chạm engine chỉ số (mục 5.5) Opus tra `mt_sources` và đưa phương án; trước bước Onboarding (mục 5.2) tra code `apps/api/src/modules/onboarding/`. Số đo hiệu năng 09/12 ở mục 12.2 (DB thử đã xoá).
 2. `design/update_v1.md`: rà phạm vi theo `design/kinh-nghiem-quyet-dinh.md`, Dương chốt thứ tự rồi làm.
 3. Kết thúc v1 bằng một lượt kiểm thử cả bộ như v0.1.
 

@@ -786,7 +786,7 @@ Mỗi bảng có chủ đăng ký `registerOwnedTable`; mọi truy vấn có đi
 | `ws_tasks` | Cây, tên, **loại** (`task`/`meeting`), `list_id` + `section_id`, **`parent_id`** (việc con), **`row_table_id` + `row_id`** (dòng gắn), **`is_private`** (hệ thống tính, mục 4.0), **`human_only`** (cờ chỉ người thật tick), nguồn (`source_module`, `source_ref`), người tạo, người giao, người nhận, **`priority`** (một giá trị), thời hạn (`due_date`, `due_at`), `plan_start`, `plan_end`, trạng thái, `estimate_min`, `approval`, `current_approver_id`, `recurrence_id`, số lần dời, ngày xong, lý do huỷ, `version`. **Không chứa nội dung editor** |
 | **`ws_task_contents`** | Nội dung hiện hành của Mô tả, Kết quả (JSON editor + văn bản thuần để tìm): việc, vùng, nội dung, `version`. Tách khỏi `ws_tasks` để bảng việc gọn (đo 09/12: nội dung chiếm 2,4/3,2 GB) |
 | `ws_content_versions` | Phiên bản nội dung (việc, vùng, ghi chú list), giữ 365 ngày (mục 3.8) |
-| **`ws_task_access`** | Quyền xem tính sẵn: (người, việc). Worker cập nhật qua outbox khi đổi người giao, người nhận, người theo dõi, người duyệt, list, đội ngũ list, ma trận, cây tổ chức, riêng tư. Không gồm nhánh "xem được dòng" (nhánh đó kiểm lúc mở dòng, mục 5.1) |
+| `ws_task_access` (chỉ khi cần) | Quyền xem tính sẵn (người, việc), worker cập nhật qua outbox. **Không làm ở đợt 1** (Opus 09/12, đo lại ở 500.000 việc: truy vấn UNION 52 ms, dưới ngưỡng). Chỉ thêm khi load test cuối stage trượt ngưỡng. Đợt 1 dùng **một hàm quyền xem dùng chung** (UNION các nhánh mục 4) cho mọi màn, tìm kiếm, AI, nguồn chỉ số |
 | `ws_lists` | Như bản Khuê, thêm **`kind`** (`team`/`personal`) |
 | `ws_list_members`, `ws_list_permissions`, `ws_list_pins`, `ws_folders`, `ws_list_folder_links`, `ws_sections` | Như bản Khuê |
 | **`ws_templates`** | Mẫu list (mục 2.7): chủ hoặc cây, nội dung mẫu (JSON: nhóm, trường, cài đặt duyệt, việc mẫu với hạn tương đối và người nhận theo vai trò) |
@@ -803,7 +803,7 @@ Mỗi bảng có chủ đăng ký `registerOwnedTable`; mọi truy vấn có đi
 | `push_subscriptions` | Phần chung Web Push (Module 6 mục 8) |
 | Module 0: phiên bản file, `file_texts` | Phần chung (mục 2.5) |
 
-Partial index chính: việc mở theo người nhận và thời hạn; việc mở theo người giao; Inbox (việc mở thiếu nơi chứa, ưu tiên, thời hạn hoặc người nhận); việc theo list; việc theo dòng gắn; `ws_task_access (user_id, task_id)`; trigram trên tên việc.
+Partial index chính: việc mở theo người nhận và thời hạn; việc mở theo người giao; Inbox (việc mở thiếu nơi chứa, ưu tiên, thời hạn hoặc người nhận); việc theo list; việc theo dòng gắn; người theo dõi theo người; trigram trên tên việc.
 
 ### 12.2 Số đo và mốc load test
 
@@ -820,7 +820,9 @@ Partial index chính: việc mở theo người nhận và thời hạn; việc 
 | Manager đếm quá hạn cả cây | 200 ms |
 | Tìm trong "mọi việc mình thấy" | 2,1 s (một điều kiện OR) → 0,57 s (UNION) → **0,19 s** (bảng quyền tính sẵn) |
 
-Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, quyền xem tính sẵn (`ws_task_access`), nhánh "xem được dòng" chỉ kiểm khi mở từ dòng, ưu tiên thành cột.
+Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, nhánh "xem được dòng" chỉ kiểm khi mở từ dòng, ưu tiên thành cột, quyền xem viết bằng UNION trong một hàm dùng chung.
+
+**Đo lại ở 500.000 việc** (09/12, mỗi truy vấn một nhân, `work_mem` 4 MB, gồm cả nhánh "xem được deal" mà thiết kế đã bỏ khỏi tìm kiếm): Việc của tôi 2–3 ms; Inbox 2 ms; Leader 6–12 ms; Việc theo deal 20–24 ms; Manager đếm quá hạn 34–47 ms; tìm trong mọi việc mình thấy 52 ms (UNION), 213–257 ms (một điều kiện OR: cấm viết kiểu này). Nên đợt 1 chưa cần bảng quyền tính sẵn.
 
 **Mốc load test trước khi phát hành** (như Module 0 mục 1; Dương 09/12: không có VPS, nên đo trên máy dev nhưng ép điều kiện giống VPS nhỏ và để dư):
 
@@ -853,7 +855,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, quyền xe
   - **Việc con:** hạn không quá việc cha; tick việc cha khi còn việc con mở; quyền xem việc cha của người nhận việc con.
   - **Dòng gắn và cột Việc tiếp theo:** đúng việc sớm nhất, cập nhật khi đổi hạn, trạng thái, gỡ gắn; người xem được deal thấy việc ở ngăn chi tiết nhưng không thấy ở tìm kiếm nếu không có vai trò.
   - **Nguồn chỉ số:** chỉ đếm việc công; cùng một người ra cùng số khi người đó, Leader, Manager xem.
-  - **Bảng quyền tính sẵn:** đổi đội ngũ list, ma trận, cây tổ chức thì quyền đúng ngay sau khi worker chạy; test so `ws_task_access` với luật mục 4 trên dữ liệu ngẫu nhiên.
+  - **Hàm quyền xem dùng chung:** test so kết quả với luật mục 4 trên dữ liệu ngẫu nhiên (mọi vai trò, riêng tư, ma trận, Leader, Manager); mọi màn, tìm kiếm, `tasks_list`, nguồn chỉ số đi qua hàm này.
   - **Mẫu:** áp mẫu vào deal đúng hạn tương đối, người nhận theo vai trò; chạy hai lần không trùng.
   - **MCP:** `tasks_save` 50 việc một lệnh, lỗi từng việc trả riêng; `ws_find` trả danh sách khi tên trùng.
   - **Web Push:** đăng ký, gửi thử, giờ yên lặng (unit + e2e Chrome).
@@ -924,9 +926,21 @@ Ghi cùng ở `update_v1.md` mục Module 10.
 
 Làm trọn trong v1, code liền ba đợt, không dời sang update sau (Dương 09/12). Trước khi giao mỗi bước con, Opus rà phạm vi theo `kinh-nghiem-quyet-dinh.md` và đưa Dương ước token (`CLAUDE.md` "Thiết kế" bước 5). Chưa có số ước đáng tin: ước sau khi rà.
 
-**Đợt 1: giao việc và deal.** Việc, list của team và list cá nhân, thư mục, nhóm, Inbox, Hôm nay, Việc của tôi, Tôi giao; dạng xem Danh sách, Kanban, Lịch; nhập nhanh có nhận diện, tag; trạng thái, tick là xong, duyệt một lượt kèm Trả lại, xin dời hạn, việc lặp, việc con, Họp; quyền mục 4 kèm việc riêng tư và bảng quyền tính sẵn; dòng gắn, mục Việc ở ngăn chi tiết dòng, màn Việc theo deal, cột Việc tiếp theo, view "Chưa có việc tiếp theo"; bình luận chung; thông báo, nhắc hạn (tổng quát engine Module 6), bản tin, **Web Push**; **Onboarding thành lớp hiển thị** (sửa Module 9); `workspace.task.create`; MCP mục 10; chuyển giao; lịch sử trường; trang Nhân viên của tôi (tab Việc); điện thoại mục 9.8.
+**Đợt 1: giao việc và deal** (rà phạm vi 09/12, Dương chốt). Việc, list của team và list cá nhân, thư mục, nhóm, đội ngũ; Inbox, Hôm nay, Việc của tôi, Tôi giao; dạng xem **Danh sách, Kanban, Lịch** (Ngày, N ngày, Tuần, Tháng) **kèm kéo thả** trên ba dạng này (Lịch làm, xin dời hạn khi kéo quá thời hạn, đổi trạng thái/nhóm trên Kanban; Dương giữ Lịch ở đợt 1); nhập nhanh có nhận diện, tag chung và riêng (một tầng); trạng thái, tick là xong, duyệt một lượt kèm Trả lại và cài đặt duyệt ba cấp, xin dời hạn, việc lặp, việc con, Họp; **đính kèm file thường** vào việc (kho file Module 0, chưa phiên bản); quyền mục 4 kèm việc riêng tư, bằng một hàm quyền xem dùng chung; ma trận phân quyền list **chỉ công tắc "Thấy việc của người khác"** (dữ liệu đủ cả ma trận; Dương chốt 09/12); dòng gắn, mục Việc ở ngăn chi tiết dòng, màn Việc theo deal, cột Việc tiếp theo, view "Chưa có việc tiếp theo"; bình luận chung; thông báo, nhắc hạn (tổng quát engine Module 6), bản tin, **Web Push**; **Onboarding thành lớp hiển thị** (sửa Module 9); `workspace.task.create`; MCP mục 10; chuyển giao; lịch sử trường; trang Nhân viên của tôi (tab Việc); điện thoại mục 9.8.
 
-**Đợt 2: chất TickTick.** Editor kiểu Notion (dùng chung với Knowledge), phiên bản nội dung, comment theo đoạn; custom field ba vùng; chuỗi duyệt bốn hành động, người duyệt mặc định; dạng xem Bảng, Gantt, Ma trận; kéo thả đủ (Lịch làm tách thời hạn); Focus, Sticky, cửa sổ nổi; Ctrl+K, Summary, phím tắt; bộ lọc nâng cao, view đã lưu, tag nhiều tầng; mẫu list, áp mẫu vào deal; Workload (chưa trừ họp Google), tab Workload; trang Các list, cờ cần chú ý; nguồn chỉ số (mục 5.5).
+| Bước con | Nội dung | Ước (chưa đo) |
+|---|---|---|
+| 10A | Lõi việc (server): bảng `ws_*`, việc, việc con, Họp, trạng thái, riêng tư, hàm quyền xem, Inbox, list/thư mục/nhóm/đội ngũ, lịch sử trường, `workspace.task.create`, chuyển giao | 40–50M |
+| 10B | Luồng giao việc (server): duyệt, xin dời hạn, việc lặp, nhận diện nhập nhanh, tag, đính kèm, thông báo, nhắc hạn, bản tin | 30–35M |
+| 10C1 | Web lõi: Inbox, Hôm nay, Việc của tôi, Tôi giao, ngăn chi tiết việc, nhập nhanh, đính kèm, Nhân viên của tôi, 375px | 35–45M |
+| 10C2 | Trang list; Danh sách, Kanban, Lịch kèm kéo thả | 25–35M |
+| 10D | Dòng gắn, mục Việc ở ngăn chi tiết dòng, Việc theo deal, cột Việc tiếp theo (+ template, bù cột, view), bình luận chung | 30–35M |
+| 10E | Onboarding thành lớp hiển thị (Module 9), cờ chỉ người thật tick, seed | 20–25M |
+| 10F | Web Push, 6 tool MCP, OpenAPI, Bruno | 25–30M |
+| 10G | Kiểm thử đợt 1 | 15–20M |
+| | Tổng đợt 1 | khoảng 220–275M |
+
+**Đợt 2: chất TickTick.** Editor kiểu Notion (dùng chung với Knowledge), phiên bản nội dung, comment theo đoạn; custom field ba vùng; chuỗi duyệt bốn hành động, người duyệt mặc định; dạng xem Bảng, Gantt, Ma trận; kéo thả ở các dạng còn lại, menu chuột phải; các ô còn lại của ma trận phân quyền list; Focus, Sticky, cửa sổ nổi; Ctrl+K, Summary, phím tắt; bộ lọc nâng cao, view đã lưu, tag nhiều tầng; mẫu list, áp mẫu vào deal; Workload (chưa trừ họp Google), tab Workload; trang Các list, cờ cần chú ý; nguồn chỉ số (mục 5.5).
 
 **Đợt 3: tài liệu và Google.** Phiên bản file và trích văn bản ở Module 0; Tài liệu của list (tự gom, tìm trong nội dung, quyền riêng, chặn tải); Form tạo việc; nối Google (Calendar chỉ đọc, Drive picker, "Gắn vào deal" cho họp Google) — cần domain thật và Google Cloud project.
 
