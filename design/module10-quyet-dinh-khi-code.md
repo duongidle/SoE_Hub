@@ -47,3 +47,4 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 3. (Đã quyết 09/12: ai thấy việc cha thì thấy đủ việc con công; chi tiết ở mục 10A2.)
 4. (10A2, Opus xem lại) Nhánh việc con **không** đi qua nhánh "người nhận việc con thấy việc cha" (mục 10A2). Nếu muốn người nhận một việc con thấy cả các việc con khác của cha thì đổi `ownBranches` thành cả nhánh 4; nhưng lộ rộng hơn.
 5. (10A2) Tự rời list (người thường tự bỏ mình khỏi đội ngũ) chưa có lệnh vì mục 4 chưa nói; thêm khi Opus chốt.
+- **Opus 09/12 (trả lời câu hỏi 4, 5 của 10A2):** (4) Nhánh "thấy việc cha → thấy việc con công" chỉ tính khi thấy việc cha qua vai trò, list, Leader, Manager; thấy cha nhờ là người nhận một việc con thì **không** kéo theo các việc con khác (giữ như 10A2 làm, lộ hẹp hơn). (5) Mỗi người được tự rời list (lệnh riêng), trừ khi là Quản lý list cuối cùng; việc mở họ nhận về Inbox như khi bị bỏ. Làm ở 10B1.
