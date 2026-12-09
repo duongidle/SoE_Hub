@@ -69,7 +69,8 @@ test("nhập nhanh: chip nhận diện, bỏ được một chip, Enter tạo vi
   await page.getByRole("button", { name: "Thêm", exact: true }).click();
   await expect(row(page, T("Gửi báo giá"))).toBeVisible();
   await expect(row(page, T("Gửi báo giá")).getByText("Ngày mai 15:00")).toBeVisible();
-  await expect(row(page, T("Gửi báo giá")).getByText("Cao")).toBeHidden();
+  // Bỏ nhận diện thì "!cao" ở lại trong tên việc, chỉ không có nhãn ưu tiên "Cao".
+  await expect(row(page, T("Gửi báo giá")).getByText("Cao", { exact: true })).toBeHidden();
 });
 
 test("Inbox: việc không có list vào Inbox, phân loại nhanh thì việc rời Inbox", async () => {
@@ -103,6 +104,7 @@ test("giao việc: người nhận thấy ở Việc của tôi (nhóm quá hạ
 
 test("tick việc cha còn việc con mở: hỏi, Xong hết; việc cần duyệt sang Chờ duyệt", async () => {
   const page = userS.page;
+  userS.allow(409, /\/workspace\/tasks\/[^/]+\/complete$/); // việc con còn mở: máy chủ trả 409 để giao diện hỏi
   await page.goto("/workhub?v=mine");
   await page.getByRole("checkbox", { name: new RegExp(`Xong: ${T("Báo cáo tuần")}`) }).click();
   const ask = page.getByRole("dialog", { name: "Còn việc con đang mở" });
@@ -199,8 +201,8 @@ test("375px: Hôm nay, nút +, nhập nhanh và chi tiết việc không tràn n
   await page.getByTestId("task-row").first().getByRole("button", { name: /Mở việc/ }).click();
   const panel = page.getByTestId("task-panel");
   await expect(panel).toBeVisible();
-  const pb = await panel.boundingBox();
-  expect(pb!.x + pb!.width).toBeLessThanOrEqual(375);
+  // Ngăn trượt vào: đo lại tới khi hết hiệu ứng (nếu nội dung rộng hơn màn hình thì vẫn không bao giờ đạt).
+  await expect.poll(async () => { const b = await panel.boundingBox(); return b ? Math.round(b.x + b.width) : 9999; }, { timeout: 4000 }).toBeLessThanOrEqual(375);
   await userS.shot("wh-375-panel");
   await page.setViewportSize({ width: 1280, height: 800 });
 });

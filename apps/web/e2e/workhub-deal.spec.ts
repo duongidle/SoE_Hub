@@ -157,9 +157,11 @@ test("gõ @ mở danh sách người; chọn thì tên vào ô", async () => {
 });
 
 test("bình luận của người khác hiện ở màn đang mở, không cần tải lại", async () => {
+  // Việc giao cho Linh (người nhận mở được). Linh chỉ có vai trò người tham gia trên dòng thì task.get trả 404 (câu hỏi cho Opus ở 10G).
+  const mine = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Chốt hợp đồng"), assignee_id: ids[email("u1")], row_table_id: dealsTable, row_id: dealId, due_date: "2099-01-01", priority: "high" });
   const page = userS.page;
-  await page.goto(`/workhub?viec=${taskId}`);
+  await page.goto(`/workhub?viec=${mine.id}`);
   await expect(page.getByTestId("task-comments")).toBeVisible();
-  await mgr.call("POST", "/workspace/comments", { object_type: "task", object_id: taskId, body: T("Báo giá đã gửi") });
+  await mgr.call("POST", "/workspace/comments", { object_type: "task", object_id: mine.id, body: T("Báo giá đã gửi") });
   await expect(page.getByTestId("task-comments").getByText(T("Báo giá đã gửi"))).toBeVisible({ timeout: 15_000 });
 });

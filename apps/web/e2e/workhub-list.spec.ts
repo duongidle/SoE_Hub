@@ -58,8 +58,10 @@ test("tạo list từ thanh bên, thêm nhóm trong cài đặt, thêm việc", 
   await page.getByRole("menuitem", { name: "List mới" }).click();
   await page.getByTestId("new-list-name").fill(T("List thử"));
   await page.getByTestId("new-list-submit").click();
-  await expect(page.getByTestId("list-page")).toBeVisible();
-  listId = (await page.getByTestId("list-page").getAttribute("data-list-id"))!;
+  // Khung chờ cũng mang data-testid="list-page" nhưng chưa có data-list-id: chờ tới khi có.
+  const lp = page.locator('[data-testid="list-page"][data-list-id]');
+  await expect(lp).toBeVisible();
+  listId = (await lp.getAttribute("data-list-id"))!;
   await page.getByTestId("list-settings-btn").click();
   await page.getByRole("tab", { name: "Nhóm công việc" }).click();
   for (const n of ["Chuẩn bị", "Triển khai"]) {
@@ -89,7 +91,10 @@ test("Kanban: kéo thẻ sang cột nhóm và cột trạng thái", async () => 
   const page = leadS.page;
   await page.goto(`/workhub?list=${listId}&xem=board`);
   await drag(page, page.getByTestId("board-card").filter({ hasText: T("Việc C") }), page.getByTestId("col-sec|none"));
-  await page.getByText("Theo trạng thái").click();
+  await expect(page.getByTestId("col-sec|none").getByText(T("Việc C"))).toBeVisible();
+  // dnd-kit nuốt cú nhấp đến trong ~50 ms sau khi thả (người thật không nhanh vậy): nhấp lại tới khi nhận.
+  const byStatus = page.getByRole("radio", { name: "Theo trạng thái" });
+  await expect(async () => { await byStatus.click(); await expect(byStatus).toBeChecked({ timeout: 800 }); }).toPass({ timeout: 8000 });
   await drag(page, page.getByTestId("board-card").filter({ hasText: T("Việc C") }), page.getByTestId("col-st|doing"));
   await expect(page.getByTestId("col-st|doing").getByText(T("Việc C"))).toBeVisible();
 });
@@ -103,7 +108,7 @@ test("Lịch: kéo việc ở khay vào một giờ đặt Lịch làm; chế đ
   await expect(page.getByTestId("cal-tray").getByText(T("Việc B"))).toHaveCount(0);
   await page.getByRole("radio", { name: "Tháng" }).click();
   await expect(page.locator('[data-testid^="cal-cell-"]').first()).toBeVisible();
-  await page.getByRole("radio", { name: "Ngày" }).click();
+  await page.getByRole("radio", { name: "Ngày", exact: true }).click();
   await expect(page.getByTestId("cal-title")).toBeVisible();
 });
 
@@ -112,7 +117,7 @@ test("cài đặt: công tắc Thấy việc của người khác và Tổng qua
   await page.goto(`/workhub?list=${listId}`);
   await page.getByTestId("list-settings-btn").click();
   await page.getByRole("tab", { name: "Duyệt và quyền" }).click();
-  await page.getByTestId("see-others-member").uncheck();
+  await page.getByTestId("see-others-member").click(); // lưu ở máy chủ rồi mới đổi trạng thái: không dùng uncheck()
   await expect(page.getByTestId("see-others-member")).not.toBeChecked();
   await page.keyboard.press("Escape");
   await page.getByTestId("tab-tq").click();
@@ -128,6 +133,6 @@ test("375px: chọn list, Kanban cuộn ngang, Lịch dạng Ngày", async () =>
   await page.getByTestId("view-board").click();
   await expect(page.getByTestId("board")).toBeVisible();
   await page.getByTestId("view-calendar").click();
-  await expect(page.getByRole("radio", { name: "Ngày" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Ngày", exact: true })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

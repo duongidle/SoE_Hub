@@ -22,7 +22,15 @@ test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
   test.skip(p === "phone", "Cài đặt thông báo ở điện thoại không thuộc đợt này");
   const admin = await createAdmin(API, email("admin"), `Admin WP ${RUN}`, PASSWORD(), ROOT);
-  await seedPeople(API, admin, [{ email: email("u1"), name: `Linh WP ${RUN}`, roles: ["user"] }], PASSWORD());
+  await seedPeople(
+    API,
+    admin,
+    [
+      { email: email("mgr"), name: `Manager WP ${RUN}`, roles: ["manager"] },
+      { email: email("u1"), name: `Linh WP ${RUN}`, roles: ["user"], manager: email("mgr") },
+    ],
+    PASSWORD(),
+  );
   userS = await Session.open(browser, p, "u1");
   await userS.login(email("u1"), PASSWORD());
 });
