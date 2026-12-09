@@ -7,6 +7,7 @@ import { entriesOf } from "../datahub/user-values";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { NOTIFICATION_TYPES } from "../notification/catalog";
 import { notify, stableId } from "../notification/notify";
+import { addDays, collectDigest, milestoneSchema, dueFor, GROUP_OVER, readSetting, runCaughtUp, sendDueByPerson, vnShow, whenText, writeSetting, type Milestone as EngineMilestone } from "../notification/due-engine";
 import { roleTable, type RoleTable } from "./forecast";
 import { entryRole, isLeadingRole, storedRoles } from "./participants";
 
@@ -22,14 +23,9 @@ export type RuleKey = (typeof RULE_KEYS)[number];
 export const WHO = ["leading", "participants", "leader", "manager"] as const;
 export type Who = (typeof WHO)[number];
 export const MAX_MILESTONES = 5;
-/** More matching rows than this for one person: one grouped notification (design module6 6.5). */
-export const GROUP_OVER = 50;
+export { GROUP_OVER };
 
-export interface Milestone {
-  kind: "before" | "on" | "after";
-  days: number;
-  to: Who[];
-}
+export type Milestone = EngineMilestone<Who>;
 export interface DueRule {
   key: RuleKey;
   enabled: boolean;
@@ -58,24 +54,11 @@ export const DEFAULT_RULES: DueRule[] = [
   },
 ];
 
-const MilestoneSchema = z.strictObject({
-  kind: z.enum(["before", "on", "after"]),
-  days: z.number().int().min(0).max(365),
-  to: z.array(z.enum(WHO)).min(1).max(4),
-});
+const MilestoneSchema = milestoneSchema(WHO);
 export const RuleSchema = z.strictObject({ key: z.enum(RULE_KEYS), enabled: z.boolean(), milestones: z.array(MilestoneSchema).max(MAX_MILESTONES) });
 
 const settingKey = (managerId: string) => `deal.due_rules:${managerId}`;
 const lastRunKey = (managerId: string) => `deal.due_rules.last_run:${managerId}`;
-
-async function readSetting<T>(db: Db, key: string): Promise<T | null> {
-  const r = await db.execute(sql`SELECT value FROM system_settings WHERE key = ${key}`);
-  return ((r.rows[0] as { value: T } | undefined)?.value ?? null) as T | null;
-}
-async function writeSetting(db: Db, key: string, value: unknown): Promise<void> {
-  await db.execute(sql`INSERT INTO system_settings (id, key, value, created_at, updated_at, version) VALUES (gen_random_uuid(), ${key}, ${JSON.stringify(value)}::jsonb, now(), now(), 1)
-    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), version = system_settings.version + 1`);
-}
 
 /** The rules of a tree: what the Manager saved, a rule they never touched keeps its default. */
 export async function rulesOf(db: Db, managerId: string): Promise<DueRule[]> {
@@ -177,13 +160,7 @@ function visibility(db: Db, tree: Tree) {
   };
 }
 
-const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const vnShow = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
-
 // ---- due-date rules ------------------------------------------------------------------------------------------------------------------------------
-
-/** The due date a milestone fires on when the job runs for `day`. */
-const dueFor = (m: Milestone, day: string): string => (m.kind === "before" ? addDays(day, m.days) : m.kind === "on" ? day : addDays(day, -m.days));
 
 interface DueRow {
   id: string;
@@ -224,10 +201,6 @@ const TEXT: Record<RuleKey, { what: string; verb: string }> = {
   payment_due: { what: "Đợt thanh toán của deal", verb: "đến hạn" },
 };
 
-function whenText(m: Milestone): string {
-  return m.kind === "before" ? `còn ${m.days} ngày` : m.kind === "on" ? "đến hạn hôm nay" : `quá ${m.days} ngày`;
-}
-
 /** Sends one milestone of one rule for one day. Returns notifications created. */
 async function sendMilestone(db: Db, tree: Tree, rule: RuleKey, m: Milestone, day: string, rows: DueRow[], canSee: ReturnType<typeof visibility>, org: Awaited<ReturnType<typeof orgOf>>): Promise<number> {
   const byPerson = new Map<string, DueRow[]>();
@@ -244,36 +217,14 @@ async function sendMilestone(db: Db, tree: Tree, rule: RuleKey, m: Milestone, da
   const text = TEXT[rule];
   const source = stableId("deal.due", rule, `${m.kind}:${m.days}`, day);
   const link = `/quan-ly-deal/${idToPath(tree.deals.tableId)}`;
-  const single: { userId: string; key: string; ctx: DueRow }[] = [];
-  const grouped: { userId: string; key: string; ctx: DueRow[] }[] = [];
-  for (const [userId, list] of byPerson) {
-    if (list.length > GROUP_OVER) grouped.push({ userId, key: "all", ctx: list });
-    else for (const r of list) single.push({ userId, key: r.id, ctx: r });
-  }
-  let n = 0;
-  if (single.length)
-    n += await notify.send(db, {
-      type: NOTIFICATION_TYPES.dealDue,
-      recipients: single,
-      sourceEventId: source,
-      canView: (u, ctx) => canSee(u, (ctx as DueRow).deal.people),
-      render: (_u, _by, ctx) => {
-        const r = ctx as DueRow;
-        return { title: `${text.what} "${r.deal.name}" ${m.kind === "after" ? `${text.verb} ${whenText(m)}` : `${whenText(m)} ${text.verb}`}`, body: `${text.what} "${r.deal.name}" ${text.verb} ngày ${vnShow(r.due)} (${whenText(m)}).`, link, data: { row_id: r.id, rule } };
-      },
-    });
-  if (grouped.length)
-    n += await notify.send(db, {
-      type: NOTIFICATION_TYPES.dealDue,
-      recipients: grouped,
-      sourceEventId: source,
-      canView: async (u, ctx) => (await Promise.all((ctx as DueRow[]).map((r) => canSee(u, r.deal.people)))).some(Boolean),
-      render: (u, _by, ctx) => {
-        const list = ctx as DueRow[];
-        return { title: `${list.length} ${rule === "deal_expected_close" ? "deal" : "đợt thanh toán"} ${text.verb} ${whenText(m)}`, body: `Bạn có ${list.length} ${rule === "deal_expected_close" ? "deal" : "đợt thanh toán"} ${text.verb} ${whenText(m)}. Mở danh sách để xem.`, link, data: { rule, count: list.length, user: u } };
-      },
-    });
-  return n;
+  return sendDueByPerson(db, {
+    type: NOTIFICATION_TYPES.dealDue,
+    source,
+    byPerson,
+    canView: (u, r) => canSee(u, r.deal.people),
+    renderOne: (r) => ({ title: `${text.what} "${r.deal.name}" ${m.kind === "after" ? `${text.verb} ${whenText(m)}` : `${whenText(m)} ${text.verb}`}`, body: `${text.what} "${r.deal.name}" ${text.verb} ngày ${vnShow(r.due)} (${whenText(m)}).`, link, data: { row_id: r.id, rule } }),
+    renderGroup: (u, list) => ({ title: `${list.length} ${rule === "deal_expected_close" ? "deal" : "đợt thanh toán"} ${text.verb} ${whenText(m)}`, body: `Bạn có ${list.length} ${rule === "deal_expected_close" ? "deal" : "đợt thanh toán"} ${text.verb} ${whenText(m)}. Mở danh sách để xem.`, link, data: { rule, count: list.length, user: u } }),
+  });
 }
 
 async function runTreeDay(db: Db, tree: Tree, rules: DueRule[], day: string): Promise<number> {
@@ -304,17 +255,12 @@ async function treeManagers(db: Db): Promise<string[]> {
  * Safe to run twice: a notification of (rule, milestone, day, row) is made once per person (unique source id), and a run marker skips days already done.
  */
 export async function runDueRules(db: Db, now = new Date()): Promise<number> {
-  const today = businessDate(now);
   let n = 0;
   for (const managerId of await treeManagers(db)) {
     const tree = await loadTree(db, managerId);
     if (!tree) continue;
-    const last = await readSetting<string>(db, lastRunKey(managerId));
-    if (last && last >= today) continue;
-    const from = last ? (addDays(last, 1) > addDays(today, -1) ? addDays(last, 1) : addDays(today, -1)) : today;
     const rules = await rulesOf(db, managerId);
-    for (let d = from; d <= today; d = addDays(d, 1)) n += await runTreeDay(db, tree, rules, d);
-    await writeSetting(db, lastRunKey(managerId), today);
+    n += await runCaughtUp(db, lastRunKey(managerId), now, (day) => runTreeDay(db, tree, rules, day));
   }
   return n;
 }
@@ -415,14 +361,18 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
       }
     }
   }
-  const ready = [...counts].filter(([, c]) => digestText(c));
+  // Other modules (Workhub) add their own lines through `registerDigestSection`; a person with only those lines still gets the digest.
+  const extra = await collectDigest(db, day, people.map((p) => p.id));
+  const ready = [...counts].filter(([id, c]) => digestText(c) || extra.has(id));
   return notify.send(db, {
     type: NOTIFICATION_TYPES.morningDigest,
-    recipients: ready.map(([id, c]) => ({ userId: id, ctx: c })),
+    recipients: ready.map(([id, c]) => ({ userId: id, ctx: { c, more: extra.get(id) ?? null } })),
     sourceEventId: stableId("digest.morning", day),
     render: (_u, _by, ctx) => {
-      const c = ctx as DigestCounts;
-      return { title: "Bản tin buổi sáng: việc cần làm hôm nay", body: digestText(c)!, link: c.table ? `/quan-ly-deal/${idToPath(c.table)}?quick=priority` : "/nhac-hen", data: { ...c, day } };
+      const { c, more } = ctx as { c: DigestCounts; more: { lines: string[]; link: string | null; data: Record<string, unknown> } | null };
+      const dealText = digestText(c);
+      const link = dealText && c.table ? `/quan-ly-deal/${idToPath(c.table)}?quick=priority` : (more?.link ?? "/nhac-hen");
+      return { title: "Bản tin buổi sáng: việc cần làm hôm nay", body: [dealText, ...(more?.lines ?? [])].filter(Boolean).join("\n"), link, data: { ...c, ...(more?.data ?? {}), day } };
     },
   });
 }
