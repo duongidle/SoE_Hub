@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { PageChromeContext, type LeafChip } from "@/lib/page-chrome";
 import { api } from "@/lib/api";
+import { disablePush } from "@/lib/push";
 import { ThemeSync } from "@/lib/appearance-sync";
 import { Palette } from "lucide-react";
 import { can, useLiveUpdates, useMe } from "@/lib/session";
@@ -253,6 +254,8 @@ export function Shell() {
     flushSync(() => setClosing(true));
     try {
       await qc.cancelQueries();
+      // This device stops getting pushes for the person who signs out (module6 8). A failure here must not block the sign-out: the server drops a dead endpoint on its first failed push.
+      await disablePush().catch(() => undefined);
       await api("POST", "/auth/logout");
     } finally {
       // Hide the signed-in pages first, then drop their cached data, so no page refetches with a dead session.

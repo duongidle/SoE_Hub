@@ -22,7 +22,7 @@ import { feedbackOperations } from "./feedback";
 import { workspaceCommentOperations, workspaceDueOperations, workspaceEvents, workspaceFlowOperations, workspaceListOperations, workspaceOperations, registerWorkspaceTrash } from "./workspace";
 import { publishOperations } from "./publish/ops";
 import { guestEvents, guestOperations } from "./guest";
-import { announcementOperations, notificationEvents, notificationOperations, reminderOperations } from "./notification";
+import { announcementOperations, notificationEvents, notificationOperations, pushOperations, reminderOperations } from "./notification";
 import { orgOperations } from "./org/operations";
 import { homeOperations } from "./home";
 import { registerDatahubTrash } from "./datahub/trash";
@@ -46,6 +46,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...tokenOperations(),
     ...orgOperations,
     ...notificationOperations,
+    ...pushOperations,
     ...reminderOperations,
     ...announcementOperations,
     ...formOperations(deps.config, deps.storage),

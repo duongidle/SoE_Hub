@@ -344,6 +344,13 @@
       "when": 1797190175332,
       "tag": "0048_onboarding_workhub",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796852043356,
+      "tag": "0049_illegal_giant_girl",
+      "breakpoints": true
     }
   ]
 }

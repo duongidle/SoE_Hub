@@ -34,6 +34,11 @@ const EnvSchema = z.object({
   /** Redirect URI registered in Google Cloud. Default: PUBLIC_URL + /api/auth/callback/google. */
   GOOGLE_REDIRECT_URI: z.string().optional(),
 
+  /** Web Push (design module6 8). Both keys empty = push off. Generate with `pnpm --filter @soe/api notify:vapid`. Subject: a mailto: or https: URL of the owner. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
+
   TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).default(7),
 
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),

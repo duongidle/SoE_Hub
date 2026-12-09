@@ -9,6 +9,7 @@ import type { Registry } from "./core/registry";
 import { createLogger } from "./logger";
 import { setFoldLogger } from "./modules/metrics/folds";
 import { buildRegistry } from "./modules";
+import { configurePush } from "./modules/notification/push";
 import { createStorage, type StorageDriver } from "./storage";
 
 export interface Container {
@@ -27,6 +28,7 @@ export function createContainer(overrides: Partial<Config> = {}, role = "api"): 
   const config = { ...loadConfig(), ...overrides };
   const logger = createLogger(config, role);
   setFoldLogger(logger);
+  configurePush(config, logger);
   const db = createDb(config.DATABASE_URL, { max: config.DB_POOL_MAX, applicationName: `soe-${role}` });
   if (config.queryGuard) installQueryGuard(db.pool);
   const storage = createStorage(config);

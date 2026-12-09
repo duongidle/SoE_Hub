@@ -5,6 +5,7 @@ import { SSE_CHANNEL, type SseSignal } from "../http/sse";
 import { formulaSubscriber, refillSubscriber, mergeSubscriber, sqlViewSubscriber, templateSubscriber } from "../modules/datahub";
 import { metricCacheSubscriber } from "../modules/metrics";
 import { createNotificationSubscriber } from "../modules/notification";
+import { createPushSubscriber } from "../modules/notification/push";
 import { nextTaskSubscriber } from "../modules/workspace/next-task";
 
 /**
@@ -34,5 +35,5 @@ export function createSseFanout(events: EventRegistry): Subscriber {
 
 /** Subscribers of the worker. Later modules append theirs (formula recalculation, Automation, webhooks). */
 export function defaultSubscribers(events: EventRegistry, authSecret: string): Subscriber[] {
-  return [createNotificationSubscriber(authSecret), createSseFanout(events), sqlViewSubscriber, formulaSubscriber, refillSubscriber, mergeSubscriber, templateSubscriber, metricCacheSubscriber, nextTaskSubscriber];
+  return [createNotificationSubscriber(authSecret), createPushSubscriber(), createSseFanout(events), sqlViewSubscriber, formulaSubscriber, refillSubscriber, mergeSubscriber, templateSubscriber, metricCacheSubscriber, nextTaskSubscriber];
 }

@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlarmClock, Bell, BookOpen, Bot, BriefcaseBusiness, ClipboardList, Database, GraduationCap, Handshake, Megaphone, MessageSquare, Sunrise, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BellRing, BookOpen, Bot, BriefcaseBusiness, ClipboardList, Database, GraduationCap, Handshake, Megaphone, MessageSquare, Sunrise, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonClass, ErrorText, Input, Notice, PageTitle, Select } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { currentSubscription, disablePush, enablePush } from "@/lib/push";
 import { can, useMe } from "@/lib/session";
 import { CATEGORY_LABEL } from "./inbox";
 
-interface TypeRow { type: string; category: string; label: string; description: string; mandatory: boolean; enabled: boolean }
+interface TypeRow { type: string; category: string; label: string; description: string; mandatory: boolean; enabled: boolean; push: boolean }
 interface Settings { morning_digest: boolean; types: TypeRow[] }
 
 /** Nhóm theo mảng: tên, icon, thứ tự hiện (loại không có trong danh sách rơi xuống cuối với tên mã nhóm). */
@@ -32,11 +33,12 @@ function TypeSettings() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["notification-settings"], queryFn: () => api<Settings>("GET", "/notifications/settings") });
   const save = useMutation({
-    mutationFn: (body: { disabled_types?: string[]; morning_digest?: boolean }) => api("PUT", "/notifications/settings", body),
+    mutationFn: (body: { disabled_types?: string[]; push_disabled_types?: string[]; morning_digest?: boolean }) => api("PUT", "/notifications/settings", body),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["notification-settings"] }); notify.ok("Đã lưu"); },
   });
   const data = q.data;
   const disabledAfter = (type: string, on: boolean) => data!.types.filter((t) => !t.mandatory && (t.type === type ? !on : !t.enabled)).map((t) => t.type);
+  const pushOffAfter = (type: string, on: boolean) => data!.types.filter((t) => (t.type === type ? !on : !t.push)).map((t) => t.type);
   const cats = [...new Set(data?.types.map((t) => t.category) ?? [])].sort((x, y) => {
     const order = Object.keys(GROUPS);
     return (order.indexOf(x) + 1 || 99) - (order.indexOf(y) + 1 || 99);
@@ -73,14 +75,21 @@ function TypeSettings() {
                 </CardHeader>
                 <CardContent className="flex flex-col divide-y divide-border">
                   {optional.map((t) => (
-                    <Switch
-                      key={t.type}
-                      label={<span className="text-[13px] font-medium" title={t.type}>{t.label}</span>}
-                      hint={<span className="text-xs [overflow-wrap:anywhere]">{t.description}</span>}
-                      checked={t.enabled}
-                      onChange={(v) => save.mutate({ disabled_types: disabledAfter(t.type, v) })}
-                      testid={`type-${t.type}`}
-                    />
+                    <div key={t.type}>
+                      <Switch
+                        label={<span className="text-[13px] font-medium" title={t.type}>{t.label}</span>}
+                        hint={<span className="text-xs [overflow-wrap:anywhere]">{t.description}</span>}
+                        checked={t.enabled}
+                        onChange={(v) => save.mutate({ disabled_types: disabledAfter(t.type, v) })}
+                        testid={`type-${t.type}`}
+                      />
+                      {t.enabled && (
+                        <label className="flex items-center gap-2 pb-1.5 text-xs text-muted-foreground">
+                          <input type="checkbox" checked={t.push} onChange={(e) => save.mutate({ push_disabled_types: pushOffAfter(t.type, e.target.checked) })} data-testid={`push-${t.type}`} />
+                          Đẩy tới thiết bị
+                        </label>
+                      )}
+                    </div>
                   ))}
                   {always.length > 0 && (
                     <p className="py-2 text-xs text-muted-foreground [overflow-wrap:anywhere]" data-testid={`always-${c}`}>
@@ -94,6 +103,61 @@ function TypeSettings() {
         </>
       )}
     </>
+  );
+}
+
+interface PushConfig { enabled: boolean; public_key: string | null }
+interface PushDevice { id: string; device: string; created_at: string; last_success_at: string | null }
+
+/** Web Push: bật trên thiết bị này, danh sách thiết bị, gửi thử (Module 10 mục 7). */
+function PushDevices() {
+  const qc = useQueryClient();
+  const cfg = useQuery({ queryKey: ["push-config"], queryFn: () => api<PushConfig>("GET", "/notifications/push/config") });
+  const list = useQuery({ queryKey: ["push-devices"], queryFn: () => api<{ items: PushDevice[] }>("GET", "/notifications/push/subscriptions") });
+  const here = useQuery({ queryKey: ["push-here"], queryFn: async () => (await currentSubscription())?.endpoint ?? null });
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ["push-devices"] }); void qc.invalidateQueries({ queryKey: ["push-here"] }); };
+  const on = useMutation({ mutationFn: () => enablePush(cfg.data!.public_key!), onSuccess: () => { refresh(); notify.ok("Đã bật thông báo đẩy trên thiết bị này"); } });
+  const off = useMutation({ mutationFn: () => disablePush(), onSuccess: () => { refresh(); notify.ok("Đã tắt thông báo đẩy trên thiết bị này"); } });
+  const drop = useMutation({ mutationFn: (id: string) => api("POST", "/notifications/push/unsubscribe", { id }), onSuccess: refresh });
+  const test = useMutation({ mutationFn: () => api<{ sent: number }>("POST", "/notifications/push/test", {}), onSuccess: (r) => notify.ok(r.sent > 0 ? "Đã gửi thử" : "Chưa có thiết bị nào nhận được") });
+  if (!cfg.data) return null;
+  const devices = list.data?.items ?? [];
+  const enabledHere = here.data !== null && here.data !== undefined;
+  return (
+    <Card data-testid="push-card">
+      <CardHeader className="flex-row items-center gap-2">
+        <BellRing className="size-4 text-muted-foreground" aria-hidden />
+        <CardTitle>Thông báo đẩy</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {!cfg.data.enabled ? (
+          <Notice>Máy chủ chưa bật thông báo đẩy. Admin đặt khoá VAPID để dùng.</Notice>
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground">Nhận thông báo ngay cả khi đã đóng SoE Hub. Trên iPhone, thêm SoE Hub vào màn hình chính trước.</p>
+            <ErrorText error={on.error ?? off.error ?? drop.error ?? test.error} />
+            <div className="flex flex-wrap gap-2">
+              {enabledHere ? (
+                <Button variant="secondary" loading={off.isPending} onClick={() => off.mutate()} data-testid="push-off">Tắt trên thiết bị này</Button>
+              ) : (
+                <Button loading={on.isPending} onClick={() => on.mutate()} data-testid="push-on">Bật thông báo trên thiết bị này</Button>
+              )}
+              {devices.length > 0 && <Button variant="ghost" loading={test.isPending} onClick={() => test.mutate()} data-testid="push-test">Gửi thử</Button>}
+            </div>
+            {devices.length > 0 && (
+              <ul className="flex flex-col divide-y divide-border" data-testid="push-devices">
+                {devices.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-2 py-1.5">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{d.device || "Thiết bị"}</span>
+                    <Button variant="ghost" onClick={() => drop.mutate(d.id)}>Gỡ</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -152,6 +216,7 @@ export function NotificationSettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle actions={<Link to="/thong-bao" className={buttonClass({ variant: "secondary" })}><Bell size={14} aria-hidden />Thông báo</Link>}>Cài đặt thông báo</PageTitle>
+      <PushDevices />
       <TypeSettings />
       {me && <DueRules />}
     </div>

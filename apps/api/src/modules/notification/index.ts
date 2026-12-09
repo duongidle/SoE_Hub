@@ -16,12 +16,13 @@ import "./announcements";
 export { NOTIFICATION_TYPES, notifyExpiringConnections, notifyJobEnd } from "./catalog";
 export { notify, defineNotification, sendNotification, adminIds, stableId } from "./notify";
 export { reminderOperations, runDueReminders } from "./reminders";
+export { pushOperations } from "./push";
 export { announcementOperations } from "./announcements";
 
 /** Settings of a person; no row = defaults (nothing off, digest on). The morning digest (6A2) reads `morningDigest`. */
-export async function readSettings(db: Db, userId: string): Promise<{ disabledTypes: string[]; morningDigest: boolean }> {
+export async function readSettings(db: Db, userId: string): Promise<{ disabledTypes: string[]; pushDisabledTypes: string[]; morningDigest: boolean }> {
   const [r] = await db.select().from(notificationSettings).where(and(ownedBy(notificationSettings.userId, userId))).limit(1);
-  return { disabledTypes: r?.disabledTypes ?? [], morningDigest: r?.morningDigest ?? true };
+  return { disabledTypes: r?.disabledTypes ?? [], pushDisabledTypes: r?.pushDisabledTypes ?? [], morningDigest: r?.morningDigest ?? true };
 }
 
 /** Days a read notification is kept, and an unread one (design module6 2.2; constants for now, Admin setting later). */
@@ -199,13 +200,14 @@ export const notificationOperations = [
     input: z.object({}),
     output: z.object({
       morning_digest: z.boolean(),
-      types: z.array(z.object({ type: z.string(), category: z.string(), label: z.string(), description: z.string(), mandatory: z.boolean(), enabled: z.boolean() })),
+      types: z.array(z.object({ type: z.string(), category: z.string(), label: z.string(), description: z.string(), mandatory: z.boolean(), enabled: z.boolean(), push: z.boolean() })),
     }),
     http: { method: "GET", path: "/notifications/settings" },
     handler: async (ctx) => {
       const s = await readSettings(ctx.db, ctx.actor.userId);
       const off = new Set(s.disabledTypes);
-      return { morning_digest: s.morningDigest, types: notificationDefs().filter((d) => d.on || d.listed).map((d) => ({ type: d.type, category: d.category, label: d.label, description: d.description, mandatory: !!d.mandatory, enabled: !!d.mandatory || !off.has(d.type) })) };
+      const pushOff = new Set(s.pushDisabledTypes);
+      return { morning_digest: s.morningDigest, types: notificationDefs().filter((d) => d.on || d.listed).map((d) => ({ type: d.type, category: d.category, label: d.label, description: d.description, mandatory: !!d.mandatory, enabled: !!d.mandatory || !off.has(d.type), push: !pushOff.has(d.type) })) };
     },
   }),
 
@@ -215,8 +217,8 @@ export const notificationOperations = [
     permission: "notification:manage",
     aiAllowed: true,
     audit: "none",
-    input: z.object({ disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại tắt."), morning_digest: z.boolean().optional() }),
-    output: z.object({ morning_digest: z.boolean(), disabled_types: z.array(z.string()) }),
+    input: z.object({ disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại tắt."), push_disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại không đẩy tới thiết bị (Web Push); chuông vẫn nhận."), morning_digest: z.boolean().optional() }),
+    output: z.object({ morning_digest: z.boolean(), disabled_types: z.array(z.string()), push_disabled_types: z.array(z.string()) }),
     http: { method: "PUT", path: "/notifications/settings" },
     handler: async (ctx, i) => {
       const known = new Map(notificationDefs().map((d) => [d.type, d]));
@@ -225,14 +227,19 @@ export const notificationOperations = [
         if (!d || !(d.on || d.listed)) throw new AppError("validation_error", `Không có loại thông báo "${t}".`, { reason: "unknown_type", type: t });
         if (d.mandatory) throw new AppError("validation_error", `Loại "${t}" là bắt buộc, không tắt được.`, { reason: "mandatory_type", type: t });
       }
+      for (const t of i.push_disabled_types ?? []) {
+        const d = known.get(t);
+        if (!d || !(d.on || d.listed)) throw new AppError("validation_error", `Không có loại thông báo "${t}".`, { reason: "unknown_type", type: t });
+      }
       const cur = await readSettings(ctx.db, ctx.actor.userId);
       const disabled = i.disabled_types ? [...new Set(i.disabled_types)] : cur.disabledTypes;
+      const pushDisabled = i.push_disabled_types ? [...new Set(i.push_disabled_types)] : cur.pushDisabledTypes;
       const digest = i.morning_digest ?? cur.morningDigest;
       await ctx.db
         .insert(notificationSettings)
-        .values({ userId: ctx.actor.userId, disabledTypes: disabled, morningDigest: digest })
-        .onConflictDoUpdate({ target: notificationSettings.userId, set: { disabledTypes: disabled, morningDigest: digest, updatedAt: sql`now()` } });
-      return { morning_digest: digest, disabled_types: disabled };
+        .values({ userId: ctx.actor.userId, disabledTypes: disabled, pushDisabledTypes: pushDisabled, morningDigest: digest })
+        .onConflictDoUpdate({ target: notificationSettings.userId, set: { disabledTypes: disabled, pushDisabledTypes: pushDisabled, morningDigest: digest, updatedAt: sql`now()` } });
+      return { morning_digest: digest, disabled_types: disabled, push_disabled_types: pushDisabled };
     },
   }),
 ];

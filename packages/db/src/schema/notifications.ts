@@ -53,8 +53,32 @@ export const notificationSettings = pgTable("notification_settings", {
     .notNull()
     .default(sql`'{}'::text[]`),
   morningDigest: boolean("morning_digest").notNull().default(true),
+  /** Types that are not pushed to the person's devices (Web Push, Module 10 mục 7); the bell still gets them. */
+  pushDisabledTypes: text("push_disabled_types")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
+
+/** One browser or phone that turned Web Push on (design module6 8). A dead endpoint (404/410) is removed on the first failed send. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** Short readable name of the device, from the user agent ("Chrome trên macOS"). */
+    device: text("device").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);
 
 /** A person's own reminder (design module6 4). `due_at` is the next time it fires. */
 export const reminders = pgTable(
