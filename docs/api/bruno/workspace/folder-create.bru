@@ -1,0 +1,32 @@
+meta {
+  name: workspace.folder.create
+  type: http
+  seq: 35
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/folders
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name",
+    "scope": "shared",
+    "parent_id": "{{parent_id}}",
+    "icon": "icon",
+    "color": "color"
+  }
+}
+
+docs {
+  Tạo thư mục gom list. Thư mục chung của cây: Manager, Leader. Thư mục riêng: chỉ chủ thấy.
+  Quyền: `workspace:list:write`.
+}

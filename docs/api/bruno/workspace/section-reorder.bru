@@ -1,0 +1,30 @@
+meta {
+  name: workspace.section.reorder
+  type: http
+  seq: 43
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/sections/order
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Sắp xếp các nhóm công việc của list theo thứ tự `ids` (phải đủ mọi nhóm của list).
+  Quyền: `workspace:list:write`.
+}

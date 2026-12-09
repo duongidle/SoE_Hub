@@ -1,0 +1,26 @@
+meta {
+  name: workspace.quick.parse
+  type: http
+  seq: 62
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/quick-parse
+  body: none
+  auth: none
+}
+
+params:query {
+  text: text
+  ~keep_date_text: true
+  ~now: 2027-01-01T00:00:00+07:00
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Nhận diện một dòng nhập nhanh: ngày giờ, khoảng giờ, ước lượng, lặp, ưu tiên, #tag, @người, ~list, $deal; trả các trường và phần tên còn lại.
+  Quyền: `workspace:task:read`.
+}

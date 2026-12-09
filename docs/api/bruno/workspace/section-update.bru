@@ -1,0 +1,33 @@
+meta {
+  name: workspace.section.update
+  type: http
+  seq: 41
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/sections/{{id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1,
+    "name": "name",
+    "description": "description",
+    "due_date": "2027-01-15",
+    "approval": "required",
+    "default_approver_id": "{{default_approver_id}}"
+  }
+}
+
+docs {
+  Sửa nhóm công việc: tên, mô tả, thời hạn.
+  Quyền: `workspace:list:write`.
+}

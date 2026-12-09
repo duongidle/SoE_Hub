@@ -1,0 +1,21 @@
+meta {
+  name: notification.push.test
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/api/v1/notifications/push/test
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Gửi thử một thông báo đẩy tới mọi thiết bị của mình.
+  Quyền: `notification:manage`.
+}

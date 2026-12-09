@@ -1,0 +1,33 @@
+meta {
+  name: workspace.comment.create
+  type: http
+  seq: 46
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/comments
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "object_type": "task",
+    "object_id": "{{object_id}}",
+    "table_id": "{{table_id}}",
+    "body": "body",
+    "mentions": [],
+    "parent_id": "{{parent_id}}"
+  }
+}
+
+docs {
+  Viết bình luận trên việc, list hoặc dòng Datahub; trả lời một bình luận gốc (tối đa hai cấp); nhắc tên bằng mentions.
+  Quyền: `workspace:task:write`.
+}

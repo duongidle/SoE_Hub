@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.content.set
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/content/{{region}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "text": "text",
+    "json": null,
+    "version": 0
+  }
+}
+
+docs {
+  Lưu vùng Mô tả (người giao) hoặc Kết quả (người nhận, người theo dõi, người giao). Nhật ký chỉ ghi tên vùng và số phiên bản.
+  Quyền: `workspace:task:write`.
+}

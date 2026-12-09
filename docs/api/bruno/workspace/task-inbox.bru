@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.inbox
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/inbox
+  body: none
+  auth: none
+}
+
+params:query {
+  ~filter: 
+  ~sort: sort
+  ~fields: fields
+  ~limit: 50
+  ~cursor: cursor
+  ~include_total: false
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Inbox của tôi: việc mở tôi nhận (hoặc tôi tạo chưa có người nhận) mà còn thiếu nơi chứa, ưu tiên, thời hạn hoặc người nhận. Mới nhất trước.
+  Quyền: `workspace:task:read`.
+}

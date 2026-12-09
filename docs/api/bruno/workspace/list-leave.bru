@@ -1,0 +1,21 @@
+meta {
+  name: workspace.list.leave
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/leave
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Tự rời đội ngũ của một list (trừ khi là Quản lý list cuối cùng). Việc mở mình nhận trong list về Inbox của mình.
+  Quyền: `workspace:list:write`.
+}

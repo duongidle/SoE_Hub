@@ -1,0 +1,40 @@
+meta {
+  name: workspace.task.list
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks
+  body: none
+  auth: none
+}
+
+params:query {
+  ~filter: 
+  ~sort: sort
+  ~fields: fields
+  ~limit: 50
+  ~cursor: cursor
+  ~include_total: false
+  ~assignee_id: {{assignee_id}}
+  ~assigner_id: {{assigner_id}}
+  ~list_id: {{list_id}}
+  ~parent_id: {{parent_id}}
+  ~kind: task
+  ~status: open
+  ~in_inbox: false
+  ~approver_id: {{approver_id}}
+  ~tag_id: {{tag_id}}
+  ~due_from: due_from
+  ~due_to: due_to
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Danh sách việc người gọi thấy được (mặc định việc đang mở, hạn sớm nhất trước). Lọc theo người nhận, người giao, list, việc cha, loại, trạng thái, khoảng hạn, Inbox.
+  Quyền: `workspace:task:read`.
+}

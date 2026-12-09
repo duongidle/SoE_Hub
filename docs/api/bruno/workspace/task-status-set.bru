@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.status.set
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/status
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "status": "todo",
+    "version": 1
+  }
+}
+
+docs {
+  Chuyển việc đang mở giữa Cần làm và Đang làm (người nhận hoặc người giao).
+  Quyền: `workspace:task:write`.
+}

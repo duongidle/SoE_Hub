@@ -1,0 +1,20 @@
+meta {
+  name: notification.push.list
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v1/notifications/push/subscriptions
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các thiết bị của mình đã bật Web Push.
+  Quyền: `notification:manage`.
+}

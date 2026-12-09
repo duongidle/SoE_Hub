@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.attachment.remove
+  type: http
+  seq: 70
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/attachments/{{file_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Gỡ tệp khỏi việc (người đính kèm hoặc người giao). File vẫn của người tải lên.
+  Quyền: `workspace:task:write`.
+}

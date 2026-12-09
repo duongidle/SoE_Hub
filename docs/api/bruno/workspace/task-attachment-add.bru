@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.attachment.add
+  type: http
+  seq: 69
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/attachments
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "file_id": "{{file_id}}",
+    "region": "description"
+  }
+}
+
+docs {
+  Đính kèm một file đã tải lên (file.upload.init + complete) vào vùng Mô tả hoặc Kết quả của việc. Tối đa 10 tệp mỗi vùng.
+  Quyền: `workspace:task:write`.
+}

@@ -1,0 +1,32 @@
+meta {
+  name: workspace.staff.tasks
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/staff/{{person_id}}/tasks
+  body: none
+  auth: none
+}
+
+params:query {
+  ~filter: 
+  ~sort: sort
+  ~fields: fields
+  ~limit: 50
+  ~cursor: cursor
+  ~include_total: false
+  ~kind: open
+  ~days: 30
+  ~list_id: {{list_id}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Một trang việc của một nhân viên của tôi theo loại: `open`, `late` (quá hạn), `review` (chờ duyệt), `closed` (đã đóng trong `days` ngày). Cùng điều kiện với số ở `workspace.staff.overview`.
+  Quyền: `workspace:task:read`.
+}

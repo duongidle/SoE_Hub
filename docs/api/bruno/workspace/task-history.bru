@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.history
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/history
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Lịch sử thay đổi trường của một việc, từ cũ đến mới (không chứa nội dung Mô tả, Kết quả).
+  Quyền: `workspace:task:read`.
+}

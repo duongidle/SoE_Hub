@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.recurrence.get
+  type: http
+  seq: 61
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/recurrence
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Quy tắc lặp của việc và lịch sử các lần (những lần người gọi thấy được).
+  Quyền: `workspace:task:read`.
+}

@@ -1,0 +1,28 @@
+meta {
+  name: workspace.task.watcher.add
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/watchers
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "user_id": "{{user_id}}"
+  }
+}
+
+docs {
+  Thêm người theo dõi (mình hoặc người khác trong cây). Có người theo dõi thì việc riêng tư thành việc công.
+  Quyền: `workspace:task:write`.
+}

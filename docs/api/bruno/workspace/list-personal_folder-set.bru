@@ -1,0 +1,28 @@
+meta {
+  name: workspace.list.personal_folder.set
+  type: http
+  seq: 31
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/personal-folder
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "folder_id": "{{folder_id}}"
+  }
+}
+
+docs {
+  Đặt một list tôi xem được vào thư mục riêng của tôi (hoặc bỏ ra khỏi thư mục riêng).
+  Quyền: `workspace:list:write`.
+}

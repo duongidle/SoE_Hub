@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.attachment.url
+  type: http
+  seq: 71
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/attachments/{{file_id}}/download-url
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Link tải có hạn một tệp đính kèm (ai thấy việc thì tải được).
+  Quyền: `workspace:task:read`.
+}

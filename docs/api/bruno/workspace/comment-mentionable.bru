@@ -1,0 +1,27 @@
+meta {
+  name: workspace.comment.mentionable
+  type: http
+  seq: 45
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/comments/mentionable
+  body: none
+  auth: none
+}
+
+params:query {
+  object_type: task
+  object_id: {{object_id}}
+  ~table_id: {{table_id}}
+  ~q: 
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Gợi ý người để nhắc tên (@) trên một việc, list hoặc dòng Datahub: chỉ người trong cây xem được đối tượng đó.
+  Quyền: `workspace:task:read`.
+}

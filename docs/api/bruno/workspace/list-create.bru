@@ -1,0 +1,40 @@
+meta {
+  name: workspace.list.create
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/lists
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name",
+    "kind": "team",
+    "icon": "icon",
+    "color": "color",
+    "goal": "goal",
+    "note": null,
+    "start_date": "start_date",
+    "due_date": "2027-01-15",
+    "priority": "high",
+    "default_view": "list",
+    "folder_id": "{{folder_id}}",
+    "approval": "required",
+    "default_approver_id": "{{default_approver_id}}"
+  }
+}
+
+docs {
+  Tạo list (của team hoặc cá nhân). Người tạo thành Quản lý list.
+  Quyền: `workspace:list:write`.
+}

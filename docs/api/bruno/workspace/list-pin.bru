@@ -1,0 +1,28 @@
+meta {
+  name: workspace.list.pin
+  type: http
+  seq: 30
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/pin
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "pinned": false
+  }
+}
+
+docs {
+  Ghim hoặc bỏ ghim một list lên đầu thanh bên của riêng tôi.
+  Quyền: `workspace:list:write`.
+}

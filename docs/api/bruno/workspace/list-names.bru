@@ -1,0 +1,24 @@
+meta {
+  name: workspace.list.names
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/list-names
+  body: none
+  auth: none
+}
+
+params:query {
+  ids: ids
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tên của các list (mã cách nhau dấu phẩy) mà tôi thấy được, kể cả list tôi không mở được nhưng có việc của nhân viên tôi trong đó. List cá nhân chỉ hiện tên với chủ.
+  Quyền: `workspace:list:read`.
+}

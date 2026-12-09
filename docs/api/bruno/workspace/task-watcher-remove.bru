@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.watcher.remove
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/watchers/{{user_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Bỏ người theo dõi (mình tự bỏ, hoặc người giao bỏ người khác).
+  Quyền: `workspace:task:write`.
+}

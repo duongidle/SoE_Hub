@@ -1,0 +1,32 @@
+meta {
+  name: workspace.section.create
+  type: http
+  seq: 40
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/sections
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name",
+    "description": "description",
+    "due_date": "2027-01-15",
+    "approval": "required",
+    "default_approver_id": "{{default_approver_id}}"
+  }
+}
+
+docs {
+  Thêm nhóm công việc vào list (Quản lý list, Manager; thêm vai trò nếu ma trận bật).
+  Quyền: `workspace:list:write`.
+}

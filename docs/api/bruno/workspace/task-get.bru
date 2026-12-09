@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.get
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Chi tiết một việc: trường, người theo dõi, việc con, Mô tả, Kết quả, và những gì người gọi được làm.
+  Quyền: `workspace:task:read`.
+}

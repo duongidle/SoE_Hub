@@ -1,0 +1,20 @@
+meta {
+  name: workspace.list.get
+  type: http
+  seq: 33
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Chi tiết một list: trường, đội ngũ, ma trận phân quyền, nhóm công việc, ghim, thư mục riêng, và những gì tôi làm được.
+  Quyền: `workspace:list:read`.
+}

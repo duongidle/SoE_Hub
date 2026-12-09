@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.approval.set
+  type: http
+  seq: 52
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/approval
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "approval": "required",
+    "version": 1
+  }
+}
+
+docs {
+  Đặt cài đặt duyệt của một việc: Cần duyệt, Không cần duyệt, hoặc bỏ đặt (null = theo nhóm, rồi list).
+  Quyền: `workspace:task:write`.
+}

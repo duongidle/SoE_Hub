@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.recurrence.set
+  type: http
+  seq: 59
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/recurrence
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "recurrence": {},
+    "scope": "following"
+  }
+}
+
+docs {
+  Đặt, đổi hoặc bỏ quy tắc lặp của việc. `scope`: `following` (mọi lần sau) hoặc `this` (chỉ lần sinh kế tiếp).
+  Quyền: `workspace:task:write`.
+}

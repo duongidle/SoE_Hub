@@ -11,6 +11,7 @@ import { AppError, businessDate, isAppError } from "@soe/shared";
 import { users } from "@soe/db";
 import { entriesOf, userAttrs } from "../modules/datahub/user-values";
 import type { McpCtx, ToolDef } from "./mcp";
+import { workspaceTools } from "./mcp-workspace-tools";
 
 type Obj = Record<string, unknown>;
 interface Col {
@@ -750,5 +751,5 @@ const skillSubmit: ToolDef = {
 };
 
 export function selectiveTools(): ToolDef[] {
-  return [dealsList, dealGet, dealMetrics, rowsQuery, rowsWrite, metricsQuery, reminderCreate, notificationsList, formGet, formSave, formResponses, knowledgeSearch, knowledgeGet, knowledgeSubmit, skillSearch, skillGet, skillSubmit, reviewQueueTool, reviewGetTool, reviewDecideTool];
+  return [dealsList, dealGet, dealMetrics, rowsQuery, rowsWrite, metricsQuery, reminderCreate, notificationsList, formGet, formSave, formResponses, knowledgeSearch, knowledgeGet, knowledgeSubmit, skillSearch, skillGet, skillSubmit, reviewQueueTool, reviewGetTool, reviewDecideTool, ...workspaceTools()];
 }

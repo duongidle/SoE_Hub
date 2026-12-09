@@ -1,0 +1,30 @@
+meta {
+  name: workspace.list.permission.set
+  type: http
+  seq: 26
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/permissions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "role": "manager",
+    "permission": "see_others",
+    "allowed": false
+  }
+}
+
+docs {
+  Bật hoặc tắt một ô của ma trận phân quyền list (vai trò x quyền). Công tắc chính: `see_others` (Thấy việc của người khác trong list).
+  Quyền: `workspace:list:write`.
+}

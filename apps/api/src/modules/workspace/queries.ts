@@ -6,7 +6,7 @@ import { approvalDetail } from "./approval";
 import { attachmentsOf } from "./attachments";
 import { openDueRequest } from "./due-requests";
 import { tagsOf } from "./tags";
-import { isOpen, loadTask, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
+import { canReopen, isOpen, loadTask, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
 import { taskVisibleSql, viewerOf, type Viewer } from "./visibility";
 
 export const taskFields: FieldMap = {
@@ -152,7 +152,7 @@ export async function getTask(ctx: Ctx, id: string) {
       edit_assignee_fields: open && (r.isAssignee || own),
       complete: open && r.isAssignee,
       cancel: open && r.full,
-      reopen: !open && (t.status === "wont_do" ? r.isAssignee : r.full),
+      reopen: !open && canReopen(t, r),
       watch: open,
     },
   };

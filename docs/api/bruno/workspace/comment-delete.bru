@@ -1,0 +1,21 @@
+meta {
+  name: workspace.comment.delete
+  type: http
+  seq: 48
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/comments/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá bình luận của chính mình: hiện "Đã xoá" kèm người xoá và lúc xoá; nội dung cũ vào lịch sử.
+  Quyền: `workspace:task:write`.
+}

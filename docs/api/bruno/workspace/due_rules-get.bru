@@ -1,0 +1,20 @@
+meta {
+  name: workspace.due_rules.get
+  type: http
+  seq: 50
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/due-rules
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Quy tắc nhắc hạn việc của cây: bật/tắt và các mốc (trước, đúng ngày, quá hạn) kèm người nhận.
+  Quyền: `workspace:task:read`.
+}

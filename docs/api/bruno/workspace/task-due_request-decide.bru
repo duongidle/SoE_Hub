@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.due_request.decide
+  type: http
+  seq: 56
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/due-requests/open
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "decision": "accept",
+    "note": "note",
+    "version": 1
+  }
+}
+
+docs {
+  Người giao đồng ý (đổi thời hạn) hoặc không đồng ý (kèm bình luận) yêu cầu dời hạn đang mở.
+  Quyền: `workspace:task:write`.
+}

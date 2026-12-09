@@ -1,0 +1,21 @@
+meta {
+  name: workspace.list.member.remove
+  type: http
+  seq: 25
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/members/{{user_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Bỏ người khỏi đội ngũ list. Việc mở họ nhận trong list về Inbox của họ.
+  Quyền: `workspace:list:write`.
+}

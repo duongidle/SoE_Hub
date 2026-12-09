@@ -1,0 +1,29 @@
+meta {
+  name: notification.push.unsubscribe
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/api/v1/notifications/push/unsubscribe
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "id": "{{id}}",
+    "endpoint": "endpoint"
+  }
+}
+
+docs {
+  Tắt Web Push trên một thiết bị: theo `id` hoặc `endpoint` (đăng xuất thì web gọi lệnh này cho thiết bị đang dùng).
+  Quyền: `notification:manage`.
+}

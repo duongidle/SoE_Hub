@@ -556,6 +556,13 @@ export async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: numb
   return upd;
 }
 
+/**
+ * Who reopens a closed task: the giver (the receiver for Không làm). One exception (Opus 10/12, câu 22 của 10E): the person an onboarding task is for
+ * un-ticks it themselves, as in Module 9; only tasks made by the onboarding plan (`source_module = onboarding`) and only by their receiver.
+ */
+export const canReopen = (t: Pick<TaskRow, "status" | "sourceModule">, r: Pick<Rights, "full" | "isAssignee">): boolean =>
+  t.status === "wont_do" ? r.isAssignee : r.full || (t.sourceModule === "onboarding" && r.isAssignee);
+
 export type StatusAction = "set" | "complete" | "cancel" | "wont_do" | "reopen" | "skip";
 
 export async function changeStatus(
@@ -632,8 +639,7 @@ export async function changeStatus(
     }
     case "reopen": {
       if (open) throw invalid("task_open", "Việc chưa đóng.");
-      const who = t.status === "wont_do" ? r.isAssignee : r.full;
-      if (!who) throw deny(t.status === "wont_do" ? "Chỉ người nhận mở lại việc Không làm." : "Chỉ người giao mở lại được việc.");
+      if (!canReopen(t, r)) throw deny(t.status === "wont_do" ? "Chỉ người nhận mở lại việc Không làm." : "Chỉ người giao mở lại được việc.");
       return applyStatus(ctx, v, t, i.version, { status: "doing", completedAt: null, cancelReason: null, currentApproverId: null });
     }
   }

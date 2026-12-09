@@ -1,0 +1,29 @@
+meta {
+  name: workspace.comment.update
+  type: http
+  seq: 47
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/comments/{{id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "body": "body",
+    "mentions": []
+  }
+}
+
+docs {
+  Sửa bình luận của chính mình: hiện "đã sửa lúc …", bản cũ vào lịch sử. Người được nhắc thêm mới nhận thông báo.
+  Quyền: `workspace:task:write`.
+}

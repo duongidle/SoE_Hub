@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.complete
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/complete
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1,
+    "children": "complete"
+  }
+}
+
+docs {
+  Tick xong một việc (người nhận). Còn việc con mở thì trả lỗi conflict `open_children`: gọi lại với `children` là `complete` hoặc `keep`.
+  Quyền: `workspace:task:write`.
+}

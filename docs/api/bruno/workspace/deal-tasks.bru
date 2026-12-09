@@ -1,0 +1,41 @@
+meta {
+  name: workspace.deal.tasks
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/deal-tasks
+  body: none
+  auth: none
+}
+
+params:query {
+  ~filter: 
+  ~sort: sort
+  ~fields: fields
+  ~limit: 50
+  ~cursor: cursor
+  ~include_total: false
+  table_id: {{table_id}}
+  ~row_ids: {{row_id}}
+  ~row_filter: 
+  ~row_time_filter: [object Object]
+  ~row_search: row_search
+  ~status: all
+  ~assignee_id: {{assignee_id}}
+  ~assigner_id: {{assigner_id}}
+  ~list_id: {{list_id}}
+  ~kind: task
+  ~due_from: due_from
+  ~due_to: due_to
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Việc theo deal: việc gắn một hay nhiều deal (tối đa 500) của bảng Deals, chọn theo mã dòng (row_ids) hoặc theo bộ lọc của một view (row_filter, row_time_filter, row_search). Chỉ tính deal người gọi xem được.
+  Quyền: `workspace:task:read`.
+}

@@ -1,0 +1,20 @@
+meta {
+  name: workspace.comment.versions
+  type: http
+  seq: 49
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/comments/{{id}}/versions
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các bản cũ của một bình luận (trước mỗi lần sửa hoặc xoá), mới nhất trước.
+  Quyền: `workspace:task:read`.
+}

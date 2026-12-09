@@ -31,9 +31,9 @@ export interface McpCtx {
   groups: string[];
   registry: Registry;
   db: Db;
-  call: (operation: string, input: Record<string, unknown>) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  call: (operation: string, input: Record<string, unknown>, opts?: { idempotencyKey?: string }) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Full result of an operation (list shape kept). */
-  callRaw: (operation: string, input: Record<string, unknown>) => Promise<unknown>;
+  callRaw: (operation: string, input: Record<string, unknown>, opts?: { idempotencyKey?: string }) => Promise<unknown>;
 }
 
 export interface ToolDef {
@@ -191,7 +191,7 @@ export function registerMcp(app: FastifyInstance, deps: McpDeps): void {
 
   function ctxFor(req: FastifyRequest, actor: Actor, conn: ConnectionInfo, groups: string[]): McpCtx {
     const client = { via: "mcp" as const, ip: req.ip, userAgent: typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null };
-    const callRaw = async (operation: string, input: Record<string, unknown>) => (await deps.executor.execute(operation, input, { actor, requestId: req.id, client })).result;
+    const callRaw = async (operation: string, input: Record<string, unknown>, opts?: { idempotencyKey?: string }) => (await deps.executor.execute(operation, input, { actor, requestId: req.id, client, idempotencyKey: opts?.idempotencyKey ?? null })).result;
     return { actor, conn, groups, registry: deps.registry, db: deps.db, call: callRaw as McpCtx["call"], callRaw };
   }
 

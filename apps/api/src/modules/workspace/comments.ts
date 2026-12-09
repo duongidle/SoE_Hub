@@ -8,6 +8,7 @@ import { emitComment } from "./events";
 import { loadList } from "./lists";
 import { assertRowSeen, seenRowIds } from "./row-access";
 import { loadTask, type Ctx } from "./tasks";
+import { fold } from "./quick-add";
 import { recomputePrivacy, viewerOf } from "./visibility";
 
 /**
@@ -23,6 +24,7 @@ const MAX_BODY = 10_000;
 const MAX_MENTIONS = 20;
 const MAX_LIST = 1000;
 const EXCERPT = 160;
+const MENTIONABLE_MAX = 20;
 
 interface Target {
   type: ObjectType;
@@ -179,6 +181,35 @@ export const workspaceCommentOperations = [
       const r = await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.object_type = ${t.type} AND c.object_id = ${t.id}::uuid ORDER BY c.created_at, c.id LIMIT ${MAX_LIST}`);
       const items = (r.rows as unknown as DbComment[]).map(out);
       return { items, total: items.filter((x) => !x.deleted).length };
+    },
+  }),
+
+  defineQuery({
+    name: "workspace.comment.mentionable",
+    summary: "Gợi ý người để nhắc tên (@) trên một việc, list hoặc dòng Datahub: chỉ người trong cây xem được đối tượng đó.",
+    description: "Lọc theo `q` (không phân biệt dấu, khớp một phần tên), tối đa 20 người, xếp theo tên. Mỗi người được kiểm bằng đúng luật xem của đối tượng như lúc gửi bình luận nên không gợi ý người sẽ bị từ chối. Đối tượng không xem được: not_found.",
+    permission: READ,
+    aiAllowed: true,
+    input: z.object({ ...Obj, q: z.string().trim().max(60).default("") }),
+    output: z.object({ items: z.array(z.object({ id: Id, full_name: z.string() })) }),
+    http: { method: "GET", path: "/workspace/comments/mentionable" },
+    handler: async (ctx, i) => {
+      const t = targetOf(i);
+      await mustSee(ctx, t);
+      const principal = await ctx.access.requirePrincipal();
+      if (!principal.managerId) return { items: [] };
+      const key = fold(i.q);
+      const r = await ctx.db.execute(sql`SELECT u.id, u.full_name FROM users u JOIN org_memberships m ON m.user_id = u.id /*scope:system*/
+        WHERE m.manager_id = ${principal.managerId}::uuid AND m.valid_to IS NULL AND u.kind = 'person' AND u.status = 'active' AND u.roles && ARRAY['manager','leader','user']::text[] ORDER BY u.full_name, u.id`);
+      const hits = (r.rows as { id: string; full_name: string }[]).filter((u) => key === "" || fold(u.full_name).includes(key));
+      const out: { id: string; full_name: string }[] = [];
+      // The first people by name that really see the object; the test is the one `create` uses, so a suggestion is never refused later.
+      for (let at = 0; at < hits.length && out.length < MENTIONABLE_MAX; at += 20) {
+        const batch = hits.slice(at, at + 20);
+        const seen = await Promise.all(batch.map((u) => seeObject(asUser(ctx, u.id), t)));
+        batch.forEach((u, k) => seen[k] && out.length < MENTIONABLE_MAX && out.push(u));
+      }
+      return { items: out };
     },
   }),
 

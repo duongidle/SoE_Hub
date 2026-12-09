@@ -1,0 +1,28 @@
+meta {
+  name: workspace.list.member.set
+  type: http
+  seq: 24
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/members/{{user_id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "role": "manager"
+  }
+}
+
+docs {
+  Thêm người vào đội ngũ list hoặc đổi vai trò (Quản lý list, Thành viên, Theo dõi). Luôn còn ít nhất một Quản lý list.
+  Quyền: `workspace:list:write`.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: workspace.folder.delete
+  type: http
+  seq: 37
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/folders/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá thư mục: các list bên trong ra ngoài gốc (không xoá list), thư mục con lên một cấp.
+  Quyền: `workspace:list:write`.
+}

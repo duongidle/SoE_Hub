@@ -1,0 +1,25 @@
+meta {
+  name: workspace.list.list
+  type: http
+  seq: 32
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/lists
+  body: none
+  auth: none
+}
+
+params:query {
+  ~kind: team
+  ~status: not_archived
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các list tôi mở được: list team tôi có tên (Manager: mọi list team trong cây) và list cá nhân của tôi. Ghim lên đầu.
+  Quyền: `workspace:list:read`.
+}

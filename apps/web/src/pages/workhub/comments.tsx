@@ -8,11 +8,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { Tip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
-import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { del, patch, post, useAct, useComments, usePeopleByIds } from "./api";
+import { del, mentionable, patch, post, useAct, useComments, usePeopleByIds } from "./api";
 import { activeMentions, mentionQuery, splitMentions, threadsOf, type Mentioned } from "./comment-model";
 import type { CommentItem, CommentTarget } from "./types";
 
@@ -45,7 +44,7 @@ function CommentBox({ target, parentId, editId, initial = "", initialPicks = [],
     const t = setTimeout(() => setTerm(mq?.query ?? ""), 150);
     return () => clearTimeout(t);
   }, [mq?.query]);
-  const found = useQuery({ queryKey: ["ws-people", term], enabled: !!mq && term.length > 0, queryFn: () => lookupPeople({ q: term }) });
+  const found = useQuery({ queryKey: ["ws-mentionable", target.type, target.id, term], enabled: !!mq && term.length > 0, queryFn: () => mentionable(target, term) });
   const options: PersonInfo[] = mq && term === mq.query ? (found.data ?? []).slice(0, 6) : [];
   const hi = mark.term === term ? mark.i : 0;
   const setHi = (f: (h: number) => number) => setMark({ i: f(hi), term });

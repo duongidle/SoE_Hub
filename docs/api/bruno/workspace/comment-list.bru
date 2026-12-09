@@ -1,0 +1,26 @@
+meta {
+  name: workspace.comment.list
+  type: http
+  seq: 44
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/comments
+  body: none
+  auth: none
+}
+
+params:query {
+  object_type: task
+  object_id: {{object_id}}
+  ~table_id: {{table_id}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Bình luận của một việc, list hoặc dòng Datahub, cũ trước mới sau; bình luận đã xoá vẫn có mặt (trống nội dung, kèm người xoá).
+  Quyền: `workspace:task:read`.
+}

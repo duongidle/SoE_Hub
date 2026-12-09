@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.tag.remove
+  type: http
+  seq: 68
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/tags/{{tag_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Gỡ tag khỏi việc.
+  Quyền: `workspace:task:write`.
+}

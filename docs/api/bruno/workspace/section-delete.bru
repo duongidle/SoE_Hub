@@ -1,0 +1,21 @@
+meta {
+  name: workspace.section.delete
+  type: http
+  seq: 42
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/sections/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá nhóm công việc: các việc trong đó về "Không có nhóm", không bị xoá.
+  Quyền: `workspace:list:write`.
+}

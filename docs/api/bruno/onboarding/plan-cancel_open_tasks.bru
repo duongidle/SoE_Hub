@@ -1,0 +1,21 @@
+meta {
+  name: onboarding.plan.cancel_open_tasks
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/onboarding/plans/{{plan_id}}/cancel-open-tasks
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Lộ trình đã kết thúc: huỷ hết các việc Workhub còn mở của lộ trình (chọn "huỷ hết"; không gọi thì các việc được giữ).
+  Quyền: `onboarding:path:create`.
+}

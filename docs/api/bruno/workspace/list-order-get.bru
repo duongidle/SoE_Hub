@@ -1,0 +1,20 @@
+meta {
+  name: workspace.list.order.get
+  type: http
+  seq: 28
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/order
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Thứ tự xếp riêng của tôi trong một list: mỗi nhóm công việc đã kéo xếp có một danh sách mã việc. Không ai khác đọc được.
+  Quyền: `workspace:list:read`.
+}

@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.cancel
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/cancel
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "reason": "reason",
+    "version": 1,
+    "recurrence": "continue"
+  }
+}
+
+docs {
+  Huỷ một việc, lý do bắt buộc (người giao hoặc người quản lý). Việc đang lặp: phải chọn `recurrence` là `continue` (sinh việc kế tiếp) hoặc `stop` (dừng chuỗi), nếu không trả conflict `recurrence_choice`.
+  Quyền: `workspace:task:write`.
+}

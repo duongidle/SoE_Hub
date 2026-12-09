@@ -1,0 +1,24 @@
+meta {
+  name: workspace.tag.list
+  type: http
+  seq: 66
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tags
+  body: none
+  auth: none
+}
+
+params:query {
+  ~q: q
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tag chung của cây và tag riêng của tôi (tìm không phân biệt dấu), kèm số việc đang dùng.
+  Quyền: `workspace:task:read`.
+}

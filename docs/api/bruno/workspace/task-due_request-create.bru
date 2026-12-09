@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.due_request.create
+  type: http
+  seq: 55
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/due-requests
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "due_date": "2027-01-15",
+    "due_time": "17:00",
+    "reason": "reason"
+  }
+}
+
+docs {
+  Người nhận xin dời hạn: hạn mới (sau hạn hiện tại) và lý do. Mỗi việc một yêu cầu mở.
+  Quyền: `workspace:task:write`.
+}

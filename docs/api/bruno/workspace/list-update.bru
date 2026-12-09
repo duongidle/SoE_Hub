@@ -1,0 +1,42 @@
+meta {
+  name: workspace.list.update
+  type: http
+  seq: 20
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1,
+    "name": "name",
+    "status": "active",
+    "open_tasks": "cancel",
+    "icon": "icon",
+    "color": "color",
+    "goal": "goal",
+    "note": null,
+    "start_date": "start_date",
+    "due_date": "2027-01-15",
+    "priority": "high",
+    "default_view": "list",
+    "folder_id": "{{folder_id}}",
+    "approval": "required",
+    "default_approver_id": "{{default_approver_id}}"
+  }
+}
+
+docs {
+  Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung.
+  Quyền: `workspace:list:write`.
+}

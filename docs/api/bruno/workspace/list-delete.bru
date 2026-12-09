@@ -1,0 +1,25 @@
+meta {
+  name: workspace.list.delete
+  type: http
+  seq: 22
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  ~version: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá mềm list chưa có việc nào (người tạo hoặc Manager của cây). Khôi phục được trong 7 ngày.
+  Quyền: `workspace:list:write`.
+}

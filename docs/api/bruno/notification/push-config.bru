@@ -1,0 +1,20 @@
+meta {
+  name: notification.push.config
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/notifications/push/config
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Web Push có bật trên máy chủ không, và khoá công khai để thiết bị đăng ký.
+  Quyền: `notification:manage`.
+}

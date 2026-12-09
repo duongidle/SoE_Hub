@@ -1,0 +1,32 @@
+meta {
+  name: workspace.folder.reorder
+  type: http
+  seq: 38
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/folders/order
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "scope": "shared",
+    "parent_id": "{{parent_id}}",
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Sắp xếp các thư mục cùng cấp (cùng thư mục cha) theo thứ tự `ids`.
+  Quyền: `workspace:list:write`.
+}

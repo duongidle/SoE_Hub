@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.due_request.list
+  type: http
+  seq: 58
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/due-requests
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các yêu cầu dời hạn của một việc, mới nhất trước.
+  Quyền: `workspace:task:read`.
+}

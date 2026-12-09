@@ -1,0 +1,24 @@
+meta {
+  name: workspace.staff.overview
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/staff
+  body: none
+  auth: none
+}
+
+params:query {
+  ~days: 30
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Nhân viên của tôi (Leader: đội mình; Manager: cả cây): mỗi người số việc đang mở, quá hạn, chờ duyệt và đã đóng trong `days` ngày (mặc định 30). Chỉ đếm việc công người gọi thấy được.
+  Quyền: `workspace:task:read`.
+}

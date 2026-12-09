@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.due_request.withdraw
+  type: http
+  seq: 57
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/due-requests/open
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Người xin rút lại yêu cầu dời hạn đang mở.
+  Quyền: `workspace:task:write`.
+}

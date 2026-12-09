@@ -1,0 +1,30 @@
+meta {
+  name: notification.push.subscribe
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/notifications/push/subscriptions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "endpoint": "endpoint",
+    "keys": {},
+    "device": "device"
+  }
+}
+
+docs {
+  Bật Web Push trên thiết bị này (đăng ký endpoint của trình duyệt). Đăng ký lại cùng endpoint thì cập nhật.
+  Quyền: `notification:manage`.
+}

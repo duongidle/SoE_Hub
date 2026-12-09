@@ -1,0 +1,28 @@
+meta {
+  name: workspace.task.wont_do
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/wont-do
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1
+  }
+}
+
+docs {
+  Chuyển một việc tự giao sang Không làm (không cần lý do).
+  Quyền: `workspace:task:write`.
+}

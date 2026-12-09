@@ -174,3 +174,19 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 24. **Việc đã đụng bị mất liên kết** khi item bị xoá khỏi khuôn (cascade xoá lần xuất hiện): việc còn trong Workhub nhưng không tính vào tiến độ. Chấp nhận?
 
 - **Opus 10/12 (câu 21–24 của 10E):** (21) "Nộp form mới Xong" → đợt 2 (Module 9 cũ cũng tick tay, không hồi quy). (22) Việc onboarding: **nhân sự tự bỏ tick được** như Module 9 (ngoại lệ của luật "chỉ người giao mở lại", chỉ cho việc `source_module = onboarding` của chính mình). Làm ở 10F. (23) Xoá cột `done_at`, `done_by` ở 10G sau khi e2e onboarding pass (DB chưa có dữ liệu thật trên server). (24) Chấp nhận: việc bị gỡ khỏi khuôn mà đã đụng thì giữ ở Workhub, không tính tiến độ.
+
+## 10F (10/12/2026, Web Push, MCP, gợi ý @, bỏ tick onboarding, Bruno)
+
+- **Web Push:** một subscriber `notification.push` trên `notification.notification.created` (không module nào tự gọi đẩy); loại `auth.code` không đẩy; người khoá không nhận. Tắt đẩy theo loại ở `notification_settings.push_disabled_types` (thông báo bắt buộc vẫn tắt đẩy được vì chuông vẫn nhận; chỉ loại có `on`/`listed` hiện ô). Thiết bị: tối đa 10 mỗi người; đăng ký lại cùng endpoint chuyển cho người đang dùng. 404/410 thì xoá đăng ký; lỗi khác chỉ ghi log (đẩy lỗi không làm hỏng sự kiện). Web: `disablePush().catch(() => undefined)` khi đăng xuất (lỗi gỡ đẩy không chặn đăng xuất; server tự xoá endpoint chết ở lần đẩy kế). Thư viện `web-push@3.6.7`.
+- **Biểu tượng PWA:** vẽ tay bằng SVG (ba thanh trắng trên nền primary), PNG 192/512/180 sinh bằng `magick`; chưa có biểu tượng "maskable".
+- **Tool MCP:** `ws_find` dùng `workspace.quick.parse` (`@[..]`, `~[..]`, `$[..]`) cho người, list, deal, `workspace.tag.list` cho tag, `workspace.list.get` cho nhóm; nhiều kết quả thì `ambiguous` + lời nhắc hỏi lại. `tasks_save`: từng việc một lệnh riêng (không giao dịch chung), việc lỗi không chặn việc khác; `text` mơ hồ thì lỗi kèm ứng viên; `request_id` thành `Idempotency-Key` `ws-<request_id>-<chỉ số>-<bước>` (nên `McpCtx.call` có thêm tham số thứ ba). `task_action` không có "chuyển tiếp duyệt" (Module 10 mục 3.5 để đợt 2). Kết nối mức Xem gọi `tasks_save` thì executor từ chối, tool trả lỗi từng việc (`connection_level`).
+- **`workspace.comment.mentionable`:** người trong cây (như `quick.parse`) lọc theo tên, tối đa 20, mỗi người kiểm bằng `seeObject` như `create` (lô 20 song song).
+- **Bỏ tick onboarding:** `canReopen` (`tasks.ts`) thêm đúng một ngoại lệ: người nhận việc `source_module = onboarding` mở lại việc của mình; `can.reopen` của `getTask` dùng cùng hàm.
+- **Bruno:** `pnpm docs:bruno` sinh 77 request (workspace, push, `onboarding.plan.cancel_open_tasks`); sửa tay ví dụ ngày giờ trong `docs/api/bruno/workspace`.
+
+### Câu hỏi cho Opus (10F)
+
+25. **Giờ yên lặng của Web Push** (Module 10 mục 7 nhắc "giờ yên lặng" cùng Web Push) chưa làm: đẩy chạy cả đêm, chủ nhật. Nghiêng về: làm ở đợt 2 cùng cài đặt giờ (cần quyết dùng chung với chuông hay chỉ đẩy).
+26. **Đổi mật khẩu hoặc bị khoá thì gỡ mọi thiết bị** (Module 6 mục 8): mới chỉ không đẩy cho tài khoản khoá. Nghiêng về: gỡ ở hook đổi mật khẩu/khoá (chạm Module 1), làm ở 10G hay đợt 2?
+27. **Tool `tasks_save` không có giao dịch chung:** 50 việc là 50 lệnh; một việc lỗi giữa chừng để lại các việc trước đã tạo. Báo từng việc, `request_id` giúp thử lại không trùng. Chấp nhận, hay cần "tất cả hoặc không"?
+28. **Biểu tượng PWA là bản vẽ tạm.** Dương có logo thật thì thay `apps/web/public/icon.svg` và sinh lại PNG.

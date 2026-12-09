@@ -1,0 +1,21 @@
+meta {
+  name: workspace.list.restore
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/restore
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Khôi phục list đã xoá mềm (trong thời gian thùng rác).
+  Quyền: `workspace:list:write`.
+}

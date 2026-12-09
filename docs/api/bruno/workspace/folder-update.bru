@@ -1,0 +1,32 @@
+meta {
+  name: workspace.folder.update
+  type: http
+  seq: 36
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/folders/{{id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1,
+    "name": "name",
+    "parent_id": "{{parent_id}}",
+    "icon": "icon",
+    "color": "color"
+  }
+}
+
+docs {
+  Đổi tên, icon, màu hoặc thư mục cha của thư mục. Thư mục không cấp quyền xem list.
+  Quyền: `workspace:list:write`.
+}

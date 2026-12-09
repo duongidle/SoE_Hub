@@ -1,0 +1,36 @@
+meta {
+  name: workspace.row.tasks
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/rows/{{table_id}}/{{row_id}}/tasks
+  body: none
+  auth: none
+}
+
+params:query {
+  ~filter: 
+  ~sort: sort
+  ~fields: fields
+  ~limit: 50
+  ~cursor: cursor
+  ~include_total: false
+  ~status: all
+  ~assignee_id: {{assignee_id}}
+  ~assigner_id: {{assigner_id}}
+  ~list_id: {{list_id}}
+  ~kind: task
+  ~due_from: due_from
+  ~due_to: due_to
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Việc gắn một dòng Datahub (mục Việc ở ngăn chi tiết dòng): ai xem được dòng thấy mọi việc công gắn dòng đó, kể cả việc mình không có vai trò. Việc riêng tư vẫn chỉ chủ thấy.
+  Quyền: `workspace:task:read`.
+}

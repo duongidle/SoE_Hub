@@ -122,6 +122,20 @@ describe("onboarding as a view of Workhub", () => {
     expect((await staff("onboarding.item.tick", { occurrence_id: far.id })).task_id).not.toBeNull();
   });
 
+  it("the person an onboarding task is for reopens it themselves (Opus câu 22); an ordinary task still reopens only by its giver", async () => {
+    const id = await run();
+    const s1 = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.item === "Session 1");
+    await staff("workspace.task.complete", { id: s1.task_id });
+    const reopened = (await staff("workspace.task.reopen", { id: s1.task_id })) as any;
+    expect(reopened.status).toBe("doing");
+    expect(((await staff("workspace.task.get", { id: s1.task_id })) as any).can.reopen).toBe(false);
+    const ordinary = (await leader("workspace.task.create", { name: "Việc thường giao cho nhân sự", assignee_id: org.userA1.id, due_date: "2099-01-01", priority: "medium", approval: "none" })) as any;
+    await staff("workspace.task.complete", { id: ordinary.id });
+    expect(((await staff("workspace.task.get", { id: ordinary.id })) as any).can.reopen).toBe(false);
+    expect((await fails(staff("workspace.task.reopen", { id: ordinary.id }))).code).toBe("forbidden");
+    expect(((await leader("workspace.task.reopen", { id: ordinary.id })) as any).status).toBe("doing");
+  });
+
   it("human_only: no AI channel changes the status of an onboarding task", async () => {
     const id = await run();
     const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id }));

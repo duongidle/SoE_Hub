@@ -1,0 +1,20 @@
+meta {
+  name: workspace.folder.list
+  type: http
+  seq: 39
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/folders
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Thư mục chung của cây và thư mục riêng của tôi, kèm mã các list tôi xem được trong từng thư mục. Thư mục chung không còn list nào tôi xem được thì ẩn (trừ Manager, Leader).
+  Quyền: `workspace:list:read`.
+}

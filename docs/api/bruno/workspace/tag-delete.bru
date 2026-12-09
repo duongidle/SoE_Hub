@@ -1,0 +1,25 @@
+meta {
+  name: workspace.tag.delete
+  type: http
+  seq: 65
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tags/{{id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  ~confirm: false
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá tag, gỡ khỏi mọi việc. Tag đang dùng: lỗi conflict `tag_in_use` kèm số việc; gọi lại với `confirm: true`.
+  Quyền: `workspace:task:write`.
+}

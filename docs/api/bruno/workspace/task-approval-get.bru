@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.approval.get
+  type: http
+  seq: 54
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/approval
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, chuỗi duyệt.
+  Quyền: `workspace:task:read`.
+}

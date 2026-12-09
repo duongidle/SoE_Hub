@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.approval.decide
+  type: http
+  seq: 53
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/approval
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "decision": "approve",
+    "note": "note",
+    "version": 1
+  }
+}
+
+docs {
+  Người duyệt hiện tại Duyệt (việc sang Xong) hoặc Trả lại (về Đang làm, lý do bắt buộc).
+  Quyền: `workspace:task:write`.
+}
