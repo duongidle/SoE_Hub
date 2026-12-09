@@ -944,7 +944,7 @@ Làm trọn trong v1, code liền ba đợt, không dời sang update sau (Dươ
 
 **Đợt 3: tài liệu và Google.** Phiên bản file và trích văn bản ở Module 0; Tài liệu của list (tự gom, tìm trong nội dung, quyền riêng, chặn tải); Form tạo việc; nối Google (Calendar chỉ đọc, Drive picker, "Gắn vào deal" cho họp Google) — cần domain thật và Google Cloud project.
 
-**Cuối stage:** kiểm thử cả bộ (mục 13), load test (mục 12.2), lượt thử Claude Code với biên bản họp mẫu.
+**Kiểm thử** (Dương chốt 09/12, `CLAUDE.md` "Test tối giản từ Stage 10"): bước con chỉ typecheck, lint, unit test phần vừa viết; **cuối mỗi đợt** e2e đúng phần của đợt và phần bị ảnh hưởng; **đóng v1** mới chạy vitest và e2e cả bộ một lần, load test (mục 12.2), lượt thử Claude Code với biên bản họp mẫu.
 
 Mỗi đợt chia bước con hai agent Sonnet như mọi stage; kế hoạch bước con ghi vào `progress.md` khi bắt đầu đợt.
 

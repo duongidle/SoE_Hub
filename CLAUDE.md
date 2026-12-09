@@ -95,6 +95,13 @@ Module sau chỉ dựa vào module trước nên code lần lượt; thiết k�
 6. Mục của module trong `design/ban-do-code.md` đủ và đúng. Mỗi bước con cập nhật phần của mình trong cùng commit với code, lúc code còn trong ngữ cảnh, không dồn tới cuối stage.
 7. `progress.md` cập nhật; cột "Code" ghi "Đã xong" (Opus ghi sau khi rà đạt); đã commit.
 
+**Test tối giản từ Stage 10** (Dương chốt 09/12/2026, thắng bảng "Kiểm thử theo cấp" bên dưới khi khác nhau; lý do: các stage trước mất rất nhiều thời gian cho e2e thừa):
+
+- Mỗi bước con chỉ chạy `typecheck`, `lint`, unit test của phần vừa viết, và test của đúng module dùng hàm dùng chung bị đổi (grep nơi gọi để chọn). **Không** vitest cả bộ, **không** e2e ở bước con.
+- E2e chỉ chạy **khi xong một đợt**, chỉ spec của phần mới và phần bị ảnh hưởng. Không e2e toàn hệ thống, không e2e đầu-cuối.
+- Test đã pass thì không chạy lại, trừ khi bị ảnh hưởng bởi sửa sau hoặc được khoanh vùng test lại.
+- Vitest cả bộ và e2e cả bộ chỉ chạy một lần khi đóng phiên bản (v1).
+
 **Kiểm thử theo cấp** (Dương chốt 19/11/2026, sửa 20/11 và 22/11/2026; kiểm thử nặng chỉ chạy một lần mỗi stage). Lý do giảm ngày 22/11: Stage 4 mỗi bước con mất tới 200 phút, phần lớn là chờ test và chạy cả bộ để thử từng giả thuyết. Giữ những lớp kiểm rẻ mà bắt lỗi nặng (quyền, tiền com, hồi quy engine), bỏ lớp trùng.
 
 | Lúc nào | Ai | Chạy gì |
