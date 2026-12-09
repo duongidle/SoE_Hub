@@ -355,7 +355,7 @@ export async function setMember(ctx: Ctx, i: { list_id: string; user_id: string;
   await ctx.db.execute(sql`INSERT INTO ws_list_members (list_id, user_id, role) VALUES (${i.list_id}::uuid, ${i.user_id}::uuid, ${i.role}) /*scope:system*/
     ON CONFLICT (list_id, user_id) DO UPDATE SET role = EXCLUDED.role`);
   ctx.audit({ type: "ws_list", id: i.list_id, details: { action: "member_set", user_id: i.user_id, role: i.role } });
-  await emitList(ctx, a.list, "members_changed");
+  await emitList(ctx, a.list, "members_changed", { userId: i.user_id, op: cur ? "role_changed" : "added", role: i.role });
   return { members: await membersOf(ctx.db, i.list_id) };
 }
 
@@ -398,7 +398,7 @@ async function dropMember(ctx: Ctx, a: Loaded, userId: string): Promise<{ member
     }
   }
   ctx.audit({ type: "ws_list", id: i.list_id, details: { action: "member_remove", user_id: i.user_id, moved_to_inbox: ids.length } });
-  await emitList(ctx, a.list, "members_changed");
+  await emitList(ctx, a.list, "members_changed", { userId: i.user_id, op: "removed", role: cur.role });
   return { members: await membersOf(ctx.db, i.list_id), moved_to_inbox: ids.length };
 }
 

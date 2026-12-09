@@ -71,7 +71,7 @@ export const workspaceEvents: EventDef[] = [
     name: "ws.task.created",
     version: 1,
     description: "Một việc mới được tạo (kể cả việc con, Họp, việc do module khác tạo qua `createTask`).",
-    schema: TaskEventBase.extend({ plan_start: z.string().nullable(), source_module: z.string().nullable(), source_ref: z.string().nullable() }),
+    schema: TaskEventBase.extend({ plan_start: z.string().nullable(), source_module: z.string().nullable(), source_ref: z.string().nullable(), recurrence_id: Id.nullable() }),
     audience: taskAudience,
   },
   {
@@ -102,7 +102,11 @@ export const workspaceEvents: EventDef[] = [
     name: "ws.list.changed",
     version: 1,
     description: "Một list đổi (tạo, sửa, trạng thái, loại, xoá mềm, khôi phục, đội ngũ, công tắc quyền, nhóm công việc).",
-    schema: z.object({ list_id: Id, tree_id: Id.nullable(), owner_id: Id, kind: z.string(), change: z.enum(ListChange), actor_id: Id.nullable() }),
+    schema: z.object({
+      list_id: Id, tree_id: Id.nullable(), owner_id: Id, kind: z.string(), name: z.string(), change: z.enum(ListChange), actor_id: Id.nullable(),
+      /** For `members_changed` by one person: who, what happened to them, and their role after it. */
+      member_id: Id.nullable(), member_op: z.enum(["added", "role_changed", "removed"]).nullable(), member_role: z.string().nullable(),
+    }),
     audience: async (p: { list_id: string; owner_id: string; kind: string; tree_id: string | null }, db: Db) => {
       const users = new Set<string>([p.owner_id]);
       if (p.kind === "team") {
@@ -153,7 +157,7 @@ export async function taskEventBase(ctx: EmitCtx, t: TaskRow, watchers?: string[
 }
 
 export async function emitTaskCreated(ctx: EmitCtx, t: TaskRow, watchers: string[]): Promise<void> {
-  await write(ctx, "ws.task.created", "ws_task", t.id, { ...(await taskEventBase(ctx, t, watchers)), plan_start: iso(t.planStart), source_module: t.sourceModule, source_ref: t.sourceRef });
+  await write(ctx, "ws.task.created", "ws_task", t.id, { ...(await taskEventBase(ctx, t, watchers)), plan_start: iso(t.planStart), source_module: t.sourceModule, source_ref: t.sourceRef, recurrence_id: t.recurrenceId });
 }
 
 export async function emitTaskUpdated(ctx: EmitCtx, t: TaskRow, changes: { field: string; old: unknown; new: unknown }[]): Promise<void> {
@@ -177,8 +181,16 @@ export async function emitDueRequest(
   });
 }
 
-export async function emitList(ctx: EmitCtx, l: { id: string; treeId: string | null; ownerId: string; kind: string }, change: (typeof ListChange)[number]): Promise<void> {
-  await write(ctx, "ws.list.changed", "ws_list", l.id, { list_id: l.id, tree_id: l.treeId, owner_id: l.ownerId, kind: l.kind, change, actor_id: ctx.actor.userId });
+export async function emitList(
+  ctx: EmitCtx,
+  l: { id: string; treeId: string | null; ownerId: string; kind: string; name?: string },
+  change: (typeof ListChange)[number],
+  member?: { userId: string; op: "added" | "role_changed" | "removed"; role: string | null },
+): Promise<void> {
+  await write(ctx, "ws.list.changed", "ws_list", l.id, {
+    list_id: l.id, tree_id: l.treeId, owner_id: l.ownerId, kind: l.kind, name: l.name ?? "", change, actor_id: ctx.actor.userId,
+    member_id: member?.userId ?? null, member_op: member?.op ?? null, member_role: member?.role ?? null,
+  });
 }
 
 export async function emitFolder(ctx: EmitCtx, f: { scope: "shared" | "personal"; treeId: string | null; ownerId: string | null; id: string | null }, change: string): Promise<void> {

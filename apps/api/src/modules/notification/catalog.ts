@@ -48,6 +48,19 @@ export const NOTIFICATION_TYPES = {
   onboardingDue: "onboarding.due",
   onboardingOverdue: "onboarding.overdue",
   onboardingWeekMissed: "onboarding.week_missed",
+  workspaceAssigned: "workspace.task.assigned",
+  workspaceReview: "workspace.task.review",
+  workspaceApproved: "workspace.task.approved",
+  workspaceReturned: "workspace.task.returned",
+  workspaceCancelled: "workspace.task.cancelled",
+  workspaceFollowed: "workspace.task.followed",
+  workspaceDueChanged: "workspace.task.due_changed",
+  workspaceDueRequested: "workspace.due_request.requested",
+  workspaceDueDecided: "workspace.due_request.decided",
+  workspaceListMember: "workspace.list.member_added",
+  workspaceDue: "workspace.task.due",
+  workspaceMeetingSoon: "workspace.meeting.soon",
+  workspacePlanSoon: "workspace.task.plan_soon",
 } as const;
 
 const vnTime = (iso: string): string =>

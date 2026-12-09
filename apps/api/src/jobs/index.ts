@@ -7,6 +7,7 @@ import { purgeSessions } from "../auth/sessions";
 import { datahubJobs } from "../modules/datahub";
 import { addIndexMonths, runDueRules, runMorningDigest, snapshotAllTrees } from "../modules/deal";
 import { sweepRecurrences } from "../modules/workspace/recurrence";
+import { runTimedReminders, runWorkspaceDueRules } from "../modules/workspace/due";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
 
@@ -205,6 +206,25 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await sweepRecurrences(db, systemActor);
       if (n > 0) logger.info({ job: "workspace-recurrence-sweep", made: n }, "recurring tasks made");
+    },
+  },
+  {
+    name: "workspace-due-rules",
+    cron: "30 8 * * *",
+    tz: BUSINESS_TIMEZONE,
+    description: "08:30 mỗi ngày nhắc hạn việc Workhub theo quy tắc của từng cây (trước hạn, đúng hạn, quá hạn; cùng engine với nhắc hạn Deal), chạy bù ngày hôm qua nếu lỡ; mỗi mốc gửi một lần.",
+    async run({ db, logger }) {
+      const n = await runWorkspaceDueRules(db);
+      logger.info({ job: "workspace-due-rules", sent: n }, "workspace due reminders sent");
+    },
+  },
+  {
+    name: "workspace-timed-reminders",
+    cron: "*/5 * * * *",
+    description: "Mỗi 5 phút: việc có giờ hạn nhắc trong vòng 1 giờ trước hạn; Họp nhắc 15 phút trước giờ bắt đầu; việc có Lịch làm nhắc 10 phút trước; mỗi (việc, giờ) một lần.",
+    async run({ db, logger }) {
+      const n = await runTimedReminders(db);
+      if (n > 0) logger.info({ job: "workspace-timed-reminders", sent: n }, "workspace timed reminders sent");
     },
   },
   ...datahubJobs,

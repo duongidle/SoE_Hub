@@ -212,6 +212,9 @@ export const wsTasks = pgTable(
       index("ws_tasks_inbox_creator_idx").on(t.createdBy, t.createdAt).where(sql`${open} AND ${t.assigneeId} IS NULL`),
       index("ws_tasks_list_idx").on(t.listId, t.status).where(sql`${t.deletedAt} IS NULL AND ${t.listId} IS NOT NULL`),
       index("ws_tasks_row_idx").on(t.rowTableId, t.rowId).where(sql`${t.deletedAt} IS NULL AND ${t.rowId} IS NOT NULL`),
+      // Reminders by the clock (10B2): only the tasks that have a deadline time / a planned start, so both indexes stay small.
+      index("ws_tasks_due_at_open_idx").on(t.dueAt).where(sql`${t.deletedAt} IS NULL AND ${t.status} IN ('todo', 'doing') AND ${t.dueAt} IS NOT NULL`),
+      index("ws_tasks_plan_start_open_idx").on(t.planStart).where(sql`${t.deletedAt} IS NULL AND ${t.status} IN ('todo', 'doing') AND ${t.planStart} IS NOT NULL`),
       index("ws_tasks_parent_idx").on(t.parentId).where(sql`${t.deletedAt} IS NULL AND ${t.parentId} IS NOT NULL`),
       uniqueIndex("ws_tasks_recurrence_uq").on(t.recurrenceId, t.recurrenceSeq).where(sql`${t.recurrenceId} IS NOT NULL`),
     ];

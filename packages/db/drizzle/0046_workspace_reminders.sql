@@ -1,0 +1,2 @@
+CREATE INDEX "ws_tasks_due_at_open_idx" ON "ws_tasks" USING btree ("due_at") WHERE "ws_tasks"."deleted_at" IS NULL AND "ws_tasks"."status" IN ('todo', 'doing') AND "ws_tasks"."due_at" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "ws_tasks_plan_start_open_idx" ON "ws_tasks" USING btree ("plan_start") WHERE "ws_tasks"."deleted_at" IS NULL AND "ws_tasks"."status" IN ('todo', 'doing') AND "ws_tasks"."plan_start" IS NOT NULL;
