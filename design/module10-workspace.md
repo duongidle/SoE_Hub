@@ -581,7 +581,9 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
      | Việc có chữ "setup" trong tên hoặc tag `#setup` | 7 giờ ("gần một ngày làm việc") |
      | Việc khác | 5 phút |
 
-     Khớp theo từ khoá trong tên (không dấu, không phân biệt hoa thường) hoặc tag; khớp nhiều dòng thì lấy dòng trên cùng. Việc tính theo mặc định gắn nhãn "chưa ước giờ" để không bị tính như đã ước.
+     Khớp theo từ khoá trong tên (không dấu, không phân biệt hoa thường) hoặc tag; khớp nhiều dòng thì lấy dòng trên cùng.
+
+     **Theo list** (Dương 09/12): mỗi list có ô "Giờ mặc định cho việc trong list" ở cài đặt list, do Quản lý list (list cá nhân: chủ list) đặt, vì Admin không xem Workhub nên không chọn list được. Thứ tự: dòng từ khoá/tag của bảng chung → giờ mặc định của list → dòng "Việc khác". Việc tính theo mặc định gắn nhãn "chưa ước giờ" để không bị tính như đã ước.
   - Chỉ tính **phần còn lại**: ước lượng trừ giờ đã Focus; vượt ước mà chưa xong thì còn tính 15 phút.
 
 - **Dải 14 ngày** từ hôm nay. Mỗi việc có thời hạn được xếp lùi từ thời hạn về trước (việc lớn rải nhiều ngày, mỗi ngày tối đa khoảng 4 giờ); việc đã có **Lịch làm** được tính đúng vào khối đó.
