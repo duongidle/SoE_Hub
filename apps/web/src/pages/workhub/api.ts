@@ -1,11 +1,11 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { notify } from "@/components/ui/toast";
 import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { FolderBrief, HistoryItem, ListBrief, QuickParse, Task, TaskDetail } from "./types";
+import type { FolderBrief, HistoryItem, ListBrief, ListDetail, QuickParse, Task, TaskDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -25,6 +25,31 @@ export function useTaskPages(key: string, path: string, params: Params, enabled 
   const rows = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
   return { ...q, rows };
 }
+
+/** Most tasks of one list a view loads (pages of 500). Beyond it the list says so. */
+export const LIST_TASK_CAP = 3000;
+
+/**
+ * Every task of one list (any status, sub-tasks included), fetched page after page. Danh sách, Kanban, Lịch and the overview of the list page read
+ * this one query, so they always show the same tasks; the server already limits it to the tasks the person may see.
+ */
+export function useListTasks(listId: string) {
+  const q = useInfiniteQuery({
+    queryKey: [WS, "list-tasks", listId],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => apiList<Task>(`/workspace/tasks${qs({ list_id: listId, status: "all", sort: "due_date:asc,id:asc", limit: 500, cursor: pageParam })}`),
+    getNextPageParam: (p) => p.next_cursor ?? undefined,
+  });
+  const count = q.data?.pages.reduce((n, p) => n + p.data.length, 0) ?? 0;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && count < LIST_TASK_CAP) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, count]);
+  const rows = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
+  return { ...q, rows, truncated: !!hasNextPage && count >= LIST_TASK_CAP };
+}
+
+export const useList = (id: string | null) => useQuery({ queryKey: [WS, "list", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<ListDetail>("GET", `/workspace/lists/${id}`) });
 
 export const useTask = (id: string | null) => useQuery({ queryKey: [WS, "task", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<TaskDetail>("GET", `/workspace/tasks/${id}`) });
 export const useTaskHistory = (id: string, enabled: boolean) => useQuery({ queryKey: [WS, "history", id], enabled, queryFn: () => api<{ items: HistoryItem[] }>("GET", `/workspace/tasks/${id}/history`) });

@@ -95,6 +95,8 @@ export function groupByDue<T extends Due>(rows: T[], now: Date = new Date()): Gr
 }
 
 export const STATUS_LABEL: Record<string, string> = { todo: "Cần làm", doing: "Đang làm", review: "Chờ duyệt", done: "Xong", wont_do: "Không làm", cancelled: "Huỷ" };
+export const LIST_STATUS_LABEL: Record<"active" | "paused" | "done" | "archived", string> = { active: "Đang chạy", paused: "Tạm dừng", done: "Xong", archived: "Lưu trữ" };
+export const ROLE_LABEL: Record<"manager" | "member" | "follower", string> = { manager: "Quản lý list", member: "Thành viên", follower: "Theo dõi" };
 export const PRIORITY_LABEL: Record<string, string> = { high: "Cao", medium: "Trung bình", low: "Thấp" };
 export const isOpenStatus = (s: string): boolean => s === "todo" || s === "doing" || s === "review";
 

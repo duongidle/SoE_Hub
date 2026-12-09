@@ -66,9 +66,40 @@ export interface TaskDetail extends Task {
 
 export interface HistoryItem { id: string; at: string; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old: unknown; new: unknown }
 
+export type ListRole = "manager" | "member" | "follower";
+export type ListStatus = "active" | "paused" | "done" | "archived";
+export interface SectionOut { id: string; name: string; description: string | null; due_date: string | null; position: number; approval: "required" | "none" | null; default_approver_id: string | null; version: number }
+export interface ListMember { user_id: string; full_name: string | null; role: ListRole }
+export interface ListDetail {
+  id: string;
+  name: string;
+  kind: "team" | "personal";
+  status: ListStatus;
+  owner_id: string;
+  folder_id: string | null;
+  icon: string | null;
+  color: string | null;
+  goal: string | null;
+  note: unknown;
+  start_date: string | null;
+  due_date: string | null;
+  priority: "high" | "medium" | "low" | null;
+  default_view: string | null;
+  approval: "required" | "none";
+  default_approver_id: string | null;
+  version: number;
+  my_role: ListRole | null;
+  members: ListMember[];
+  matrix: Record<string, Record<ListRole, boolean>>;
+  sections: SectionOut[];
+  pinned: boolean;
+  personal_folder_id: string | null;
+  can: { manage: boolean; delete: boolean; change_kind: boolean; edit_sections: boolean; edit_notes: boolean };
+}
+
 export interface ListBrief { id: string; name: string; kind: string; status: string; icon?: string | null; color?: string | null; pinned?: boolean; my_role?: string | null }
 
-export interface FolderBrief { id: string; name: string; scope: "shared" | "personal"; parent_id: string | null; icon: string | null; color: string | null; position: number; list_ids: string[]; can_change: boolean }
+export interface FolderBrief { id: string; name: string; scope: "shared" | "personal"; parent_id: string | null; icon: string | null; color: string | null; position: number; version: number; list_ids: string[]; can_change: boolean }
 
 export interface QuickToken { kind: "date" | "time" | "range" | "estimate" | "recurrence" | "priority" | "tag" | "assignee" | "list" | "deal"; start: number; end: number; text: string }
 export interface RecurrenceRule { freq: "day" | "week" | "month" | "year" | "weekday"; interval: number; weekdays?: number[]; month_mode?: "day" | "nth_weekday" | "last_day"; month_day?: number; nth?: number; weekday?: number }

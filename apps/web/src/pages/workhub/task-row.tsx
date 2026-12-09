@@ -50,10 +50,14 @@ export interface RowProps {
   onOpen: (id: string) => void;
   onTick: (t: Task) => void;
   trailing?: React.ReactNode;
+  /** Drag handle shown before the tick (the views that sort rows by dragging). */
+  grip?: React.ReactNode;
+  /** The box of the row, for a view that moves it (sortable list). */
+  box?: { ref?: (el: HTMLElement | null) => void; style?: React.CSSProperties; className?: string };
 }
 
 /** One task in a list: tick, name, then the chips that matter (list, sub-tasks, priority, deadline, receiver). */
-export function TaskRow({ task, today, me, listName, showAssignee, missing, onOpen, onTick, trailing }: RowProps) {
+export function TaskRow({ task, today, me, listName, showAssignee, missing, onOpen, onTick, trailing, grip, box }: RowProps) {
   const open = isOpenStatus(task.status);
   const lost: string[] = [];
   if (missing) {
@@ -63,7 +67,8 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
     if (!task.assignee_id) lost.push("người nhận");
   }
   return (
-    <li data-testid="task-row" data-task-id={task.id} className="group flex items-center gap-1 border-b border-border-soft last:border-b-0 hover:bg-primary-soft/40">
+    <li ref={box?.ref} style={box?.style} data-testid="task-row" data-task-id={task.id} className={cn("group flex items-center gap-1 border-b border-border-soft bg-card last:border-b-0 hover:bg-primary-soft/40", box?.className)}>
+      {grip}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
       <button type="button" onClick={() => onOpen(task.id)} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 pr-2 text-left sm:min-h-10" aria-label={`Mở việc ${task.name}`}>
         <span className={cn("min-w-0 text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>

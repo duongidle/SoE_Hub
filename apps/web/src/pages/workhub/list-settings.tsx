@@ -1,0 +1,177 @@
+import { useState } from "react";
+import { Button, ConfirmDialog, Field, Input, Modal, Select, Tabs, Textarea } from "@/components/ui/form";
+import { Switch } from "@/components/ui/switch";
+import { notify } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api";
+import { del, patch, post, put, useAct, useFolders, usePeopleByIds } from "./api";
+import { PersonSelect, PersonValue } from "./fields";
+import { SectionsEditor } from "./list-sections";
+import { LIST_STATUS_LABEL, ROLE_LABEL } from "./model";
+import type { ListDetail, ListRole, ListStatus } from "./types";
+
+type TabId = "info" | "team" | "rules" | "sections" | "more";
+/** Colours a list can take (the person's own pick, content like a form colour). */
+export const LIST_COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7"];
+const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "board", label: "Kanban" }, { value: "calendar", label: "Lịch" }];
+
+function Info({ list, onGone }: { list: ListDetail; onGone: () => void }) {
+  const act = useAct();
+  const folders = useFolders();
+  const [f, setF] = useState({ name: list.name, icon: list.icon ?? "", color: list.color ?? "", goal: list.goal ?? "", start: list.start_date ?? "", due: list.due_date ?? "", status: list.status as ListStatus, priority: list.priority ?? "", view: list.default_view ?? "", folder: list.folder_id ?? "" });
+  const [closing, setClosing] = useState<{ open: number } | null>(null);
+  const [kindAsk, setKindAsk] = useState<{ count: number } | null>(null);
+  const [delAsk, setDelAsk] = useState(false);
+  const can = list.can.manage;
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const shared = (folders.data ?? []).filter((x) => x.scope === "shared");
+  const personal = (folders.data ?? []).filter((x) => x.scope === "personal");
+
+  const save = async (openTasks?: "cancel" | "keep") => {
+    const body: Record<string, unknown> = { version: list.version, name: f.name.trim(), icon: f.icon.trim() || null, color: f.color || null, goal: f.goal.trim() || null, start_date: f.start || null, due_date: f.due || null, priority: f.priority || null, default_view: f.view || null, status: f.status };
+    if (list.kind === "team") body.folder_id = f.folder || null;
+    if (openTasks) body.open_tasks = openTasks;
+    const r = await act(() => patch(`/workspace/lists/${list.id}`, body), (e) => {
+      if (e instanceof ApiError && e.code === "conflict" && e.details?.reason === "open_tasks") { setClosing({ open: Number(e.details.open_tasks ?? 0) }); return true; }
+      return false;
+    });
+    if (r) { setClosing(null); notify.ok("Đã lưu."); }
+  };
+  const changeKind = async (confirm?: boolean) => {
+    const to = list.kind === "team" ? "personal" : "team";
+    const r = await act(() => put(`/workspace/lists/${list.id}/kind`, { kind: to, confirm, version: list.version }), (e) => {
+      if (e instanceof ApiError && e.code === "conflict" && e.details?.reason === "personal_to_team_confirm") { setKindAsk({ count: Number(e.details.becoming_public ?? 0) }); return true; }
+      return false;
+    });
+    if (r) { setKindAsk(null); notify.ok(to === "team" ? "List đã thành list của team." : "List đã thành list cá nhân."); }
+  };
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="settings-info">
+      <fieldset disabled={!can} className="flex flex-col gap-3">
+        <Field label="Tên list" required><Input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={120} aria-label="Tên list" /></Field>
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
+          <Field label="Icon"><Input value={f.icon} onChange={(e) => set("icon", e.target.value)} maxLength={8} placeholder="Emoji" aria-label="Icon (emoji)" /></Field>
+          <Field label="Màu">
+            <div className="flex min-h-9 flex-wrap items-center gap-2" role="radiogroup" aria-label="Màu list">
+              <button type="button" role="radio" aria-checked={!f.color} aria-label="Không màu" onClick={() => set("color", "")} className={`grid size-7 place-items-center rounded-full border text-xs text-muted-foreground ${!f.color ? "border-primary ring-2 ring-primary/30" : "border-border"}`}>–</button>
+              {LIST_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={f.color === c} aria-label={`Màu ${c}`} onClick={() => set("color", c)} style={{ background: c }} className={`size-7 rounded-full ${f.color === c ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""}`} />)}
+            </div>
+          </Field>
+        </div>
+        <Field label="Mục tiêu" hint="Xong list này thì có gì"><Textarea value={f.goal} onChange={(e) => set("goal", e.target.value)} rows={3} maxLength={5000} aria-label="Mục tiêu" /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Ngày bắt đầu"><Input type="date" value={f.start} onChange={(e) => set("start", e.target.value)} aria-label="Ngày bắt đầu" /></Field>
+          <Field label="Thời hạn"><Input type="date" value={f.due} min={f.start || undefined} onChange={(e) => set("due", e.target.value)} aria-label="Thời hạn" /></Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Trạng thái"><Select value={f.status} onChange={(e) => set("status", e.target.value as ListStatus)} aria-label="Trạng thái list">{(Object.keys(LIST_STATUS_LABEL) as ListStatus[]).map((s) => <option key={s} value={s}>{LIST_STATUS_LABEL[s]}</option>)}</Select></Field>
+          <Field label="Mức độ ưu tiên"><Select value={f.priority} onChange={(e) => set("priority", e.target.value)} aria-label="Mức độ ưu tiên của list"><option value="">Chưa đặt</option><option value="high">Cao</option><option value="medium">Trung bình</option><option value="low">Thấp</option></Select></Field>
+          <Field label="Dạng xem mặc định"><Select value={VIEW_OPTIONS.some((o) => o.value === f.view) ? f.view : ""} onChange={(e) => set("view", e.target.value)} aria-label="Dạng xem mặc định">{VIEW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
+        </div>
+        {list.kind === "team" && (
+          <Field label="Thư mục chung">
+            <Select value={f.folder} onChange={(e) => set("folder", e.target.value)} aria-label="Thư mục chung của list"><option value="">Không nằm trong thư mục</option>{shared.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+          </Field>
+        )}
+        {can && <div className="flex justify-end"><Button disabled={!f.name.trim()} onClick={() => void save()}>Lưu thay đổi</Button></div>}
+      </fieldset>
+
+      <div className="flex flex-col gap-2 border-t border-border-soft pt-3">
+        <Switch label="Ghim lên đầu thanh bên" hint="Chỉ bạn thấy." checked={list.pinned} onChange={(v) => void act(() => put(`/workspace/lists/${list.id}/pin`, { pinned: v }))} />
+        <Field label="Thư mục của tôi" hint="Chỉ bạn thấy; dùng để sắp thanh bên theo ý mình.">
+          <Select value={list.personal_folder_id ?? ""} onChange={(e) => void act(() => put(`/workspace/lists/${list.id}/personal-folder`, { folder_id: e.target.value || null }))} aria-label="Thư mục của tôi">
+            <option value="">Không</option>{personal.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </Field>
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-t border-border-soft pt-3">
+        {list.can.change_kind && <Button variant="secondary" onClick={() => void changeKind()}>{list.kind === "team" ? "Đổi thành list cá nhân" : "Đổi thành list của team"}</Button>}
+        {list.kind === "team" && list.my_role && <Button variant="secondary" onClick={() => void act(() => post(`/workspace/lists/${list.id}/leave`)).then((r) => { if (r) onGone(); })}>Rời list</Button>}
+        {list.can.delete && <Button variant="danger" onClick={() => setDelAsk(true)}>Xoá list</Button>}
+      </div>
+
+      {closing && (
+        <Modal title={`List còn ${closing.open} việc mở`} open onClose={() => setClosing(null)}>
+          <p className="text-sm">Đóng list thì huỷ hết các việc đang mở, hay giữ chúng mở?</p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="ghost" onClick={() => setClosing(null)}>Quay lại</Button><Button variant="secondary" onClick={() => void save("keep")}>Giữ việc mở</Button><Button variant="danger" onClick={() => void save("cancel")}>Huỷ hết</Button></div>
+        </Modal>
+      )}
+      {kindAsk && <ConfirmDialog title="Đổi thành list của team" message={`${kindAsk.count} việc sẽ thành việc công, Leader và Manager sẽ thấy.`} confirmLabel="Đổi" onClose={() => setKindAsk(null)} onConfirm={() => void changeKind(true)} />}
+      {delAsk && <ConfirmDialog title="Xoá list" message="Chỉ xoá được list chưa có việc nào. List xoá khôi phục được trong 7 ngày." confirmLabel="Xoá list" onClose={() => setDelAsk(false)} onConfirm={() => void act(() => del(`/workspace/lists/${list.id}`)).then((r) => { setDelAsk(false); if (r) onGone(); })} />}
+    </div>
+  );
+}
+
+function Team({ list, me }: { list: ListDetail; me: string }) {
+  const act = useAct();
+  const can = list.can.manage;
+  const [role, setRole] = useState<ListRole>("member");
+  const setMember = (userId: string, r: ListRole) => act(() => put(`/workspace/lists/${list.id}/members/${userId}`, { role: r }));
+  if (list.kind === "personal") return <p className="text-sm text-muted-foreground">List cá nhân chỉ có một người: bạn.</p>;
+  return (
+    <div className="flex flex-col gap-3" data-testid="settings-team">
+      <ul className="flex flex-col">
+        {list.members.map((m) => (
+          <li key={m.user_id} className="flex min-h-11 items-center gap-2 border-b border-border-soft last:border-b-0" data-testid="member-row">
+            <span className="min-w-0 flex-1 truncate text-sm"><PersonValue id={m.user_id} name={m.full_name} plain />{m.user_id === me ? " (bạn)" : ""}</span>
+            <Select value={m.role} disabled={!can} onChange={(e) => void setMember(m.user_id, e.target.value as ListRole)} aria-label={`Vai trò của ${m.full_name ?? "thành viên"}`} className="!w-auto">{(Object.keys(ROLE_LABEL) as ListRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>
+            {can && <Button variant="ghost" onClick={() => void act(() => del(`/workspace/lists/${list.id}/members/${m.user_id}`))}>Bỏ</Button>}
+          </li>
+        ))}
+      </ul>
+      {can && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={role} onChange={(e) => setRole(e.target.value as ListRole)} aria-label="Vai trò người mới" className="!w-auto">{(Object.keys(ROLE_LABEL) as ListRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>
+          <PersonSelect label="Thêm người vào list" excludeIds={list.members.map((m) => m.user_id)} onPick={(p) => { if (p) void setMember(p.id, role); }} trigger={<Button variant="secondary">Thêm người</Button>} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Rules({ list }: { list: ListDetail }) {
+  const act = useAct();
+  const can = list.can.manage;
+  const people = usePeopleByIds([list.default_approver_id]);
+  const roles: ListRole[] = ["member", "follower"];
+  return (
+    <div className="flex flex-col gap-4" data-testid="settings-rules">
+      <fieldset disabled={!can} className="flex flex-col gap-3">
+        <Field label="Cài đặt duyệt" hint="Việc giao cho người khác có cần người giao duyệt khi báo xong không. Nhóm công việc đặt riêng được.">
+          <Select value={list.approval} onChange={(e) => void act(() => patch(`/workspace/lists/${list.id}`, { approval: e.target.value, version: list.version }))} aria-label="Cài đặt duyệt"><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option></Select>
+        </Field>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="font-medium">Người duyệt mặc định</span>
+          <PersonSelect label="Người duyệt mặc định" allowClear onPick={(p) => void act(() => patch(`/workspace/lists/${list.id}`, { default_approver_id: p?.id ?? null, version: list.version }))} trigger={<Button variant="secondary"><PersonValue id={list.default_approver_id} name={list.default_approver_id ? people.get(list.default_approver_id)?.full_name : null} empty="Chưa chọn" plain /></Button>} />
+        </div>
+      </fieldset>
+      <div className="flex flex-col gap-1 border-t border-border-soft pt-3">
+        <h4 className="text-sm font-semibold">Ai thấy việc của người khác</h4>
+        <p className="text-xs text-muted-foreground">Tắt thì người thuộc vai trò đó chỉ thấy việc mình giao, nhận, theo dõi hoặc duyệt. Quản lý list luôn thấy hết. Tiến độ vẫn đếm mọi việc.</p>
+        <Switch label="Quản lý list" checked disabled onChange={() => undefined} />
+        {roles.map((r) => (
+          <Switch key={r} label={ROLE_LABEL[r]} disabled={!can} checked={list.matrix.see_others?.[r] ?? true} testid={`see-others-${r}`} onChange={(v) => void act(() => put(`/workspace/lists/${list.id}/permissions`, { role: r, permission: "see_others", allowed: v }))} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The settings of a list (design 2.3, 2.4, 3.9, 4.1): information, team, approval and who sees whose tasks, groups of work, and the risky actions. */
+export function ListSettings({ list, me, onClose, onGone }: { list: ListDetail; me: string; onClose: () => void; onGone: () => void }) {
+  const [tab, setTab] = useState<TabId>("info");
+  const items: { value: TabId; label: string }[] = [{ value: "info", label: "Thông tin" }, ...(list.kind === "team" ? [{ value: "team" as TabId, label: "Đội ngũ" }, { value: "rules" as TabId, label: "Duyệt và quyền" }] : []), { value: "sections", label: "Nhóm công việc" }];
+  return (
+    <Modal title="Cài đặt list" open onClose={onClose} wide>
+      <div data-testid="list-settings">
+        {!list.can.manage && <p className="mb-3 rounded-card border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">Chỉ Quản lý list sửa được các mục này. Bạn vẫn ghim, đổi thư mục của tôi và rời list được.</p>}
+        <Tabs value={tab} onChange={setTab} items={items} />
+        {tab === "info" && <Info list={list} onGone={onGone} />}
+        {tab === "team" && <Team list={list} me={me} />}
+        {tab === "rules" && <Rules list={list} />}
+        {tab === "sections" && <SectionsEditor list={list} />}
+      </div>
+    </Modal>
+  );
+}

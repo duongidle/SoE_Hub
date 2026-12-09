@@ -330,8 +330,9 @@ function CancelDialog({ recurring, onClose, onConfirm }: { recurring: boolean; o
   );
 }
 
-function DueRequestDialog({ current, onClose, onSend }: { current: string; onClose: () => void; onSend: (b: { due_date: string; due_time?: string; reason: string }) => Promise<void> }) {
-  const [date, setDate] = useState("");
+/** "Xin dời hạn" (design 3.6): a new date later than the current deadline and a reason. `initial` fills the date (a drag beyond the deadline). */
+export function DueRequestDialog({ current, initial, onClose, onSend }: { current: string; initial?: string; onClose: () => void; onSend: (b: { due_date: string; due_time?: string; reason: string }) => Promise<void> }) {
+  const [date, setDate] = useState(initial ?? "");
   const [time, setTime] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
