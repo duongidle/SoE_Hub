@@ -7,33 +7,26 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/person";
 import { FilterCard } from "@/components/ui/filter-bar";
-import { apiList, qs } from "@/lib/api";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useListNames, useTaskPages, WS } from "./api";
-import { addDays, vnToday } from "./model";
+import { vnToday } from "./model";
 import { TaskRow } from "./task-row";
 import type { Task } from "./types";
 import { useTick } from "./use-tick";
 
-interface Member { id: string; full_name: string; roles: string[]; leader_id: string | null; manager_id: string | null; status: string }
+interface StaffPerson { id: string; full_name: string; roles: string[]; open: number; late: number; review: number; closed: number }
+interface StaffOverview { days: number; people: StaffPerson[] }
 type Kind = "open" | "late" | "review" | "closed";
 
-/** The people under me: a Leader sees the people of their team, a Manager everyone of the tree (design 4.2). */
-function useStaff(me: string, isManager: boolean) {
-  return useQuery({
-    queryKey: [WS, "staff", me, isManager],
-    queryFn: async () => {
-      const r = await apiList<Member>(`/org/members${qs({ limit: 200, filter: { field: "status", op: "eq", value: "active" } })}`);
-      return r.data.filter((m) => m.id !== me && !m.roles.includes("guest") && !m.roles.includes("admin") && (isManager || m.leader_id === me));
-    },
-    staleTime: 60_000,
-  });
+/** The people under me and their numbers, all counted by the server (design 4.2): one command, no counting here. */
+function useStaff() {
+  return useQuery({ queryKey: [WS, "staff"], queryFn: () => api<StaffOverview>("GET", "/workspace/staff"), staleTime: 30_000 });
 }
 
-function Person({ m, kind, me, open, onToggle, onOpen }: { m: Member; kind: Kind; me: string; open: boolean; onToggle: () => void; onOpen: (id: string) => void }) {
+function Person({ m, kind, me, open, onToggle, onOpen }: { m: StaffPerson; kind: Kind; me: string; open: boolean; onToggle: () => void; onOpen: (id: string) => void }) {
   const today = vnToday();
-  const params = kind === "closed" ? { assignee_id: m.id, status: "closed" } : kind === "review" ? { assignee_id: m.id, status: "review" } : kind === "late" ? { assignee_id: m.id, status: "open", due_to: addDays(today, -1) } : { assignee_id: m.id, status: "open" };
-  const q = useTaskPages(`staff-${m.id}-${kind}`, "/workspace/tasks", params, open);
+  const q = useTaskPages(`staff-${m.id}-${kind}`, `/workspace/staff/${m.id}/tasks`, { kind }, open);
   const names = useListNames(q.rows.map((r) => r.list_id));
   const { tick, dialog } = useTick();
   return (
@@ -42,7 +35,11 @@ function Person({ m, kind, me, open, onToggle, onOpen }: { m: Member; kind: Kind
         <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", !open && "-rotate-90")} />
         <Avatar name={m.full_name} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{m.full_name}</span>
-        {open && !q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{q.rows.length}{q.hasNextPage ? "+" : ""} việc</span>}
+        <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground" data-testid="staff-counts">
+          <span title="Đang mở">{m.open} mở</span>
+          {m.late > 0 && <span className="font-medium text-bad" title="Quá hạn">{m.late} quá hạn</span>}
+          {m.review > 0 && <span title="Chờ duyệt">{m.review} chờ duyệt</span>}
+        </span>
       </button>
       {open && (
         q.isLoading ? <div className="px-3 pb-3"><Skeleton className="h-10 w-full" /></div>
@@ -67,21 +64,21 @@ function Person({ m, kind, me, open, onToggle, onOpen }: { m: Member; kind: Kind
 }
 
 /** "Nhân viên của tôi", tab Việc: the public tasks of each person under me, one block per person. */
-export function StaffScreen({ me, isManager, onOpen }: { me: string; isManager: boolean; onOpen: (id: string) => void }) {
-  const staff = useStaff(me, isManager);
+export function StaffScreen({ me, onOpen }: { me: string; onOpen: (id: string) => void }) {
+  const staff = useStaff();
   const [kind, setKind] = useState<Kind>("open");
   const [shut, setShut] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setShut((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff">
       <FilterCard>
-        <Segmented label="Lọc việc" role="radio" size="sm" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở" }, { value: "late", label: "Quá hạn" }, { value: "review", label: "Chờ duyệt" }, { value: "closed", label: "Đã đóng" }]} />
+        <Segmented label="Lọc việc" role="radio" size="sm" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở" }, { value: "late", label: "Quá hạn" }, { value: "review", label: "Chờ duyệt" }, { value: "closed", label: `Đóng ${staff.data?.days ?? 30} ngày` }]} />
       </FilterCard>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
-          : (staff.data ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
-          : staff.data!.map((m, i) => <Person key={m.id + kind} m={m} kind={kind} me={me} open={i < 3 ? !shut.has(m.id) : shut.has(m.id)} onToggle={() => toggle(m.id)} onOpen={onOpen} />)}
+          : (staff.data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
+          : staff.data!.people.map((m, i) => <Person key={m.id + kind} m={m} kind={kind} me={me} open={i < 3 ? !shut.has(m.id) : shut.has(m.id)} onToggle={() => toggle(m.id)} onOpen={onOpen} />)}
       </div>
     </div>
   );

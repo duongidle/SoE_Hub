@@ -281,7 +281,7 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
               <ul className="rounded-[10px] border border-border-soft">
                 {t.children.map((c) => (
                   <li key={c.id} className="flex items-center gap-1 border-b border-border-soft last:border-b-0" data-testid="child-row">
-                    <TickButton task={{ status: c.status, priority: null, name: c.name, kind: "task" }} mine={c.assignee_id === me} onTick={() => void tick({ id: c.id, name: c.name, status: c.status, version: 0 })} />
+                    <TickButton task={{ status: c.status, priority: null, name: c.name, kind: "task" }} mine={c.assignee_id === me} onTick={() => void tick({ id: c.id, name: c.name, status: c.status, version: c.version })} />
                     <button type="button" className={`min-h-11 min-w-0 flex-1 truncate py-1 text-left text-sm sm:min-h-9 ${isOpenStatus(c.status) ? "" : "text-muted-foreground line-through"}`} onClick={() => onOpenTask(c.id)}>{c.name}</button>
                     {c.assignee_name && <span className="hidden shrink-0 pr-2 text-xs text-muted-foreground sm:block">{c.assignee_name}</span>}
                     {c.due_date && <span className="shrink-0 pr-2 text-xs tabular-nums text-muted-foreground">{dueText(c.due_date, null, today)}</span>}

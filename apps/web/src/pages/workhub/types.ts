@@ -55,7 +55,7 @@ export interface MeetingInfo { guest?: string; place?: string; link?: string }
 export interface TaskDetail extends Task {
   meeting: MeetingInfo | null;
   watchers: { user_id: string; full_name: string | null }[];
-  children: { id: string; name: string; status: string; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[];
+  children: { id: string; name: string; status: string; version: number; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[];
   contents: TaskContent[];
   tags: TagRef[];
   attachments: AttachmentRef[];
@@ -67,6 +67,8 @@ export interface TaskDetail extends Task {
 export interface HistoryItem { id: string; at: string; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old: unknown; new: unknown }
 
 export interface ListBrief { id: string; name: string; kind: string; status: string; icon?: string | null; color?: string | null; pinned?: boolean; my_role?: string | null }
+
+export interface FolderBrief { id: string; name: string; scope: "shared" | "personal"; parent_id: string | null; icon: string | null; color: string | null; position: number; list_ids: string[]; can_change: boolean }
 
 export interface QuickToken { kind: "date" | "time" | "range" | "estimate" | "recurrence" | "priority" | "tag" | "assignee" | "list" | "deal"; start: number; end: number; text: string }
 export interface RecurrenceRule { freq: "day" | "week" | "month" | "year" | "weekday"; interval: number; weekdays?: number[]; month_mode?: "day" | "nth_weekday" | "last_day"; month_day?: number; nth?: number; weekday?: number }

@@ -5,7 +5,7 @@ import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { HistoryItem, ListBrief, QuickParse, Task, TaskDetail } from "./types";
+import type { FolderBrief, HistoryItem, ListBrief, QuickParse, Task, TaskDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -33,6 +33,8 @@ export const useTaskHistory = (id: string, enabled: boolean) => useQuery({ query
 export const useInboxCount = () => useQuery({ queryKey: [WS, "inbox-count"], queryFn: async () => (await apiList<Task>(`/workspace/inbox${qs({ limit: 1, include_total: true })}`)).total ?? 0, staleTime: 15_000 });
 
 export const useMyLists = () => useQuery({ queryKey: [WS, "lists"], queryFn: async () => (await apiList<ListBrief>("/workspace/lists")).data, staleTime: 30_000 });
+
+export const useFolders = () => useQuery({ queryKey: [WS, "folders"], queryFn: async () => (await api<{ items: FolderBrief[] }>("GET", "/workspace/folders")).items, staleTime: 30_000 });
 
 /** Names of the lists named by some tasks (a person may see a task of a list they cannot open). */
 export function useListNames(ids: (string | null | undefined)[]) {

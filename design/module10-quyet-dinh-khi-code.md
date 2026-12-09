@@ -74,6 +74,14 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 - **Thông báo:** nhóm `workhub` thêm vào `GROUPS` (cài đặt thông báo) và `CATEGORY_LABEL`; `session.tsx` làm mới `["ws"]` khi nhận `ws.task.*`, `ws.list.changed`, `ws.folder.changed`.
 - **Kiểm:** typecheck, lint, `apps/web/test/workhub-model.test.ts` (11 test); spec e2e `apps/web/e2e/workhub-core.spec.ts` đã viết, chưa chạy (10G). Tự chụp ảnh desktop và 375px trên DB dev.
 
+## 10C2A (09/12/2026, nhân viên của tôi ở server, thanh bên)
+
+- **Lệnh:** `workspace.staff.overview` (số theo người) và `workspace.staff.tasks` (một trang việc của một người theo loại); tách đôi vì số cần cả đội một lần còn trang cần con trỏ theo từng người. Cùng `kindCond` nên số và trang luôn khớp. Chỉ Leader và Manager (người khác nhận `forbidden`). Nhân viên = `viewerOf` (Leader: đội; Manager: cây), bỏ Guest, Admin, tài khoản không hoạt động; không có chính mình.
+- **Số:** việc **mình nhận** (`assignee_id`; như 10C1, thiết kế 4.2 nói "người giao hoặc người nhận", xem câu hỏi), qua `taskVisibleSql` nên việc riêng tư không đếm. Quá hạn = `due_date` trước hôm nay giờ VN (tính ở SQL). Đã đóng trong kỳ = Xong/Không làm/Huỷ có `coalesce(completed_at, updated_at)` trong `days` ngày (mặc định 30; nhãn web "Đóng 30 ngày").
+- **7 ngày tới:** mục riêng `?v=week` = việc mình nhận có hạn từ hôm nay tới hôm nay + 7 (quá hạn nằm ở Hôm nay/Việc của tôi).
+- **Thư mục thanh bên:** nhóm Đã ghim, Thư mục chung, Thư mục của tôi (cây, gập/mở nhớ ở localStorage `workhub-folders-shut`), List (ngoài thư mục). Một list nằm cả thư mục chung và thư mục riêng thì hiện ở cả hai. Icon chỉ hiện emoji; tên icon lucide chưa dựng (hiện icon thư mục mặc định, màu theo `color`). Chưa có kéo list vào thư mục, tạo/sửa thư mục bằng giao diện (đợt sau; lệnh server đã có).
+- **Chưa làm, chờ Opus:** Xử lý Inbox, chọn nhiều, "Việc của người đã rời" (thiết kế mục 16 không ghi rõ đợt; xem câu hỏi dưới).
+
 ## Câu hỏi cho Opus
 
 1. (Đã quyết, phương án B, xem trên.)
@@ -83,3 +91,4 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 6. (10B2) Đã quyết, xem mục 10B2.
 5. (10A2) Tự rời list (người thường tự bỏ mình khỏi đội ngũ) chưa có lệnh vì mục 4 chưa nói; thêm khi Opus chốt.
 - **Opus 09/12 (trả lời câu hỏi 4, 5 của 10A2):** (4) Nhánh "thấy việc cha → thấy việc con công" chỉ tính khi thấy việc cha qua vai trò, list, Leader, Manager; thấy cha nhờ là người nhận một việc con thì **không** kéo theo các việc con khác (giữ như 10A2 làm, lộ hẹp hơn). (5) Mỗi người được tự rời list (lệnh riêng), trừ khi là Quản lý list cuối cùng; việc mở họ nhận về Inbox như khi bị bỏ. Làm ở 10B1.
+7. (10C2A) Mục 5 phạm vi chưa rõ đợt nên chưa làm: (a) **Xử lý Inbox** (mục 2.1) và **chọn nhiều + hàng loạt** (mục 9.4): mục 16 đợt 1 không nhắc, đợt 2 chỉ nhắc "menu chuột phải"; 10C1 đã ghi "đợt 2". Nghiêng về: đợt 2. (b) **"Việc của người đã rời"** (mục 4.2): là một gạch đầu dòng của trang Nhân viên của tôi (đợt 1 ghi "tab Việc") nhưng cần chốt "người rời cây" là ai (đã bị khoá? `org_memberships` bị xoá?) và việc đang mở của họ có thể giao lại ngay không. Nghiêng về: làm ở 10C2B hoặc 10D nếu Opus chốt định nghĩa. (c) Số của một nhân viên: thiết kế 4.2 ghi "người giao hoặc người nhận"; đang đếm theo người nhận. Nếu đếm cả người giao thì một việc hiện ở hai người; nghiêng về giữ theo người nhận.
