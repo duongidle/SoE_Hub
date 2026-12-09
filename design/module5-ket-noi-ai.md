@@ -1,6 +1,7 @@
 # Module 5 — Kết nối AI
 
 > Trạng thái: **Đã chốt** · 19/11/2026 (bản nháp vòng 1 sáng 19/11, vòng 2 khớp với Module 2, 4 sửa ngày 19/11 và Module 7 đã chốt; Dương chốt vòng 2, quyết định ở mục 11).
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Thêm 6 tool chọn lọc của Workhub (`ws_find`, `tasks_list`, `task_get`, `tasks_save`, `task_action`, `task_comment`); việc có cờ "chỉ người thật tick" bị từ chối đổi trạng thái qua AI (Module 10 mục 5.2, 10).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, actor, audit, mục 17 khung kết nối AI), [Module 1](module1-tai-khoan-phan-quyen.md) (token cá nhân, tài khoản hệ thống, ba lớp quyền), [Module 2](module2-datahub.md) (dòng, công thức, mục 6.7 đợi tính xong, mục 10 chia sẻ và khoá phân chia), [Module 3](module3-metric-dashboard.md) (`metrics.query`), [Module 4](module4-quan-ly-deal.md) (Quản lý Deal, vai trò cột, thanh toán, chốt kỳ), [Module 7](module7-dynamic-form.md) (Form qua API/MCP).
 > Để module sau: thông báo khi có kết nối chờ duyệt (Module 6; Stage 5 dùng hộp thông báo của Module 1); tool của Form, Knowledge, AI Hub, Workspace do module đó thêm (mục 4.7).
 

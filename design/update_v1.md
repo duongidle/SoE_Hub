@@ -31,7 +31,6 @@
 
 | Việc | Thiết kế gốc | Lý do dời / khi nào cần |
 |---|---|---|
-| Web Push (VAPID, manifest, service worker, `push_subscriptions`, thiết bị, gửi thử) và giờ yên lặng | mục 1, 5.2, 8 | Chưa có người dùng thật trước VPS; iPhone cần domain thật. Làm khi lên VPS |
 | Nhắc hạn tự dựng: quy tắc theo lớp (Cơ bản/Theo vai trò/Team/Tuỳ chỉnh), điều kiện lọc, người nhận riêng từng mốc, mẫu chèn cột, xem trước, cột Ngày giờ (job 5 phút), tạm dừng khi cột bị xoá, gom quá 50 dòng | mục 6.1–6.3, 6.5 | Hiện chỉ 2 quy tắc có sẵn + bản tin buổi sáng; làm khi Manager/Leader cần quy tắc riêng (hoặc gộp vào Automation) |
 | Thông báo chung: đính kèm, hẹn giờ gửi, sửa sau khi gửi (nhãn "Đã sửa"), giới hạn 10/ngày, giữ 1 năm riêng | mục 7 | Khi dùng thật thấy cần |
 | Gom thông báo 10 phút, giới hạn 20 thông báo/giờ, tắt thông báo theo đối tượng | mục 5.1, 5.3 | Khi lượng thông báo nhiều |
@@ -74,7 +73,6 @@
 |---|---|---|
 | Nhập đề bài test từ Excel/Google Sheet (mẫu cột: Câu hỏi, Loại câu, Lựa chọn A–F, Đáp án, Điểm) | Module 9 mục 2 | Hiện dựng bằng AI (`form_save`) hoặc JSON |
 | Trình sửa checkpoint: chọn cột từ danh sách cột của bảng (hiện gõ tay tên cột), ô sửa bộ lọc thêm của điều kiện | Module 9 mục 3, 7 | Stage 12 / khi leader dùng thật |
-| Bình luận theo dòng cho Datahub (luồng trao đổi, nhắc tên) | Module 9 mục 5 | Hiện chữa bài bằng cột "Nhận xét", "Đánh giá" |
 | **Nhân bản kiểu Lark cho datahub, bảng, form** (Dương chốt 22/11): chủ nhân bản kèm dữ liệu; người được chia sẻ nhân bản cấu trúc về datahub của mình (kèm dữ liệu chỉ những dòng đang thấy, nếu cho phép); nhân bản lộ trình của người khác kéo theo form | Module 9 mục 2 | Update v1 |
 | **Chặn xoá datahub "Onboarding" hệ thống tự sinh** (Dương 23/11): hiện là datahub thường (9C2 bỏ `system_key` vì cờ đó chặn làm đích form), chủ xoá được và lộ trình mẫu mất form. Cần cờ bảo vệ riêng: không xoá, không đổi tên, vẫn làm đích form được | Module 9 9C2 | Update v1 |
 | **Chặn xoá datahub/bảng đang là bảng đích của form** (Dương 23/11): hiện xoá được, form mất chỗ ghi. Chặn kèm thông báo tên form đang dùng (hoặc bắt xoá/đổi đích form trước) | Module 7 mục 1.1, Module 2 | Update v1 |
@@ -82,3 +80,21 @@
 | **Nút "Chia sẻ" lộ trình ở trang nhân sự** (Dương 23/11): thêm/gỡ người theo dõi lúc nào cũng được, chọn nhiều người (server có sẵn `followers` ≤ 20 qua `plan.save`); lúc gắn lộ trình cũng chọn nhiều người thay vì một | Module 9 mục 1, 8 | Hiện chỉ chọn một người lúc gắn, gắn xong không sửa được trên web |
 | Ảnh đại diện người dùng (tải ảnh); thẻ chi tiết người khi rê chuột trong ô grid canvas | `chuan-giao-dien.md` "Hiển thị người dùng" | Dời khi rà 12B (28/11): chưa có tải ảnh, dùng chữ cái đầu; trong grid xem thẻ ở panel dòng |
 | **Mẫu datahub chuẩn SoE** (mockup split studio, khối "Khởi tạo nhanh từ mẫu chuẩn SoE": Chiến dịch Marketing, Kho Tài sản & Thiết bị, CSKH & Ticket SLA, Tạo datahub trống) | `design/giao_dien_mau/soe_hub_danh_sach_datahub_split_studio.html` | Chưa có thiết kế mẫu datahub; 12H-33 không làm khối này |
+
+## Module 10 — Workhub (Dương chốt 09/12/2026, Module 10 mục 15)
+
+Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng (Module 6), bình luận theo dòng cho Datahub (Module 9 mục 5).
+
+| Việc | Thiết kế gốc | Lý do dời / khi nào cần |
+|---|---|---|
+| Habit, Countdown | Module 10 mục 15 | Chưa có nhu cầu của team; không chạm mô hình dữ liệu |
+| Đồng soạn thời gian thực trong editor (Yjs) | Module 10 mục 3.2 | Hiện chống ghi đè bằng `version`; làm khi nhiều người cùng sửa một việc |
+| Nối lịch Google ghi hai chiều (tạo họp từ Workhub) | Module 10 mục 8.2 | Cần quyền Google rộng hơn |
+| Tự động tạo việc / áp mẫu theo sự kiện (deal Won…) | Module 10 mục 2.7 | Thuộc Automation (đang hoãn) |
+| Việc đổ về từ Gmail, thông báo và nhắc việc của Base | Module 10 mục 15 | Nối từng nguồn ngoài, dùng lại `workspace.task.create` |
+| Chuỗi duyệt cấu hình sẵn theo list | Module 10 mục 3.9 | Khi việc cần duyệt cố định nhiều người |
+| Phụ thuộc Gantt bắt đầu-bắt đầu, kết thúc-kết thúc; đường găng | Module 10 mục 9.2 | Khi dùng Gantt cho dự án lớn |
+| Chạy offline | Module 10 mục 7 | PWA chỉ để cài và nhận Web Push |
+| OCR file ảnh; xem trước DOCX/XLSX giữ định dạng cho người bị chặn tải | Module 10 mục 2.5 | Cần công cụ nặng trên VPS |
+| Nguồn Ctrl+K của datahub, form, dashboard | Module 10 mục 9.7 | Câu hỏi ⌘K trong `progress.md` |
+

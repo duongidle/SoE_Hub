@@ -1,6 +1,7 @@
 # Module 3 — Metric & Dashboard
 
 > Trạng thái: **Đã chốt** · 18/11/2026
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Thêm nguồn hệ thống "Việc" của Workhub, chỉ đếm việc công (Module 10 mục 5.5).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, cú pháp lọc, outbox, SSE), [Module 1](module1-tai-khoan-phan-quyen.md) (phạm vi dữ liệu, cấp dữ liệu Guest), [Module 2](module2-datahub.md) (bảng, cột, công thức, chia sẻ).
 > **Sửa 19/11/2026** (theo khoá phân chia của Module 2 mục 10): bảng gộp (mục 4.1), cache và "xem các dòng" (mục 6, 9). Phần đã code ở 3A-1 xử lý ở bước con 4.1 (Module 4 mục 19a).
 > Để module sau: các chỉ số và dashboard mặc định của Deals, công thức winrate theo cycle, forecast (Module 4); tool MCP (Module 5).

@@ -1,6 +1,7 @@
 # Module 7 — Dynamic Form
 
 > Trạng thái: **Đã chốt** · 19/11/2026 (sau nhiều vòng phản biện trong ngày, xem mục 13)
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Tuỳ chọn "Mỗi phiếu gửi tạo một việc" theo form; việc onboard có form thì nộp xong mới Xong (Module 10 mục 5.2, 5.3).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, actor, file, endpoint công khai), [Module 1](module1-tai-khoan-phan-quyen.md) (chủ sở hữu, đối tượng chia sẻ), [Module 2](module2-datahub.md) (bảng, kiểu cột, kiểm tra giá trị, lịch sử dòng), [Module 3](module3-metric-dashboard.md) (biểu đồ tóm tắt phản hồi), [Module 4](module4-quan-ly-deal.md) (Form không ghi vào Quản lý Deal), [Module 5](module5-ket-noi-ai.md) (menu Form, tool `form_get`, `form_save`, `form_responses`), [Module 6](module6-thong-bao.md) (loại thông báo của Form).
 > Để module sau: gắn bài test vào lộ trình, ai chấm bài của nhân sự onboard, số lần thi lại theo lộ trình (Module 9).
 

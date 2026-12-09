@@ -1,6 +1,7 @@
 # Module 6 — Thông báo, nhắc hẹn, nhắc hạn
 
 > Trạng thái: **Đã chốt** · 21/11/2026 (vòng 1: 19/11, vòng 2 và chốt: 21/11)
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Web Push và giờ yên lặng làm ở Stage 10 cho mọi thông báo (gỡ khỏi `update_v1.md`); nhắc hạn đọc thêm bảng việc; bản tin thêm mục Workhub; nhắc hẹn gắn việc, "Tạo thành việc" (Module 10 mục 5.4, 7).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (outbox, pg-boss, SSE, file), [Module 1](module1-tai-khoan-phan-quyen.md) (mục 9 thông báo tối thiểu, phạm vi dữ liệu), [Module 2](module2-datahub.md) (cột ngày, bộ lọc, view), [Module 4](module4-quan-ly-deal.md) (Deals, Đợt thanh toán, vai trò cột, template theo lớp, hàng chờ BANT), [Module 5](module5-ket-noi-ai.md) (menu Thông báo cho AI, thao tác lớn).
 > Để module sau: loại thông báo của Form, Knowledge, AI Hub, Onboarding, Workspace do module đó đăng ký (mục 3.3). Chiến dịch nhắc trên bảng bất kỳ, gửi qua email, chat ngoài: để Automation.
 

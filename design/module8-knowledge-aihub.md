@@ -1,6 +1,7 @@
 # Module 8 — Knowledge và AI Hub
 
 > Trạng thái: **Đã chốt** · 22/11/2026 (Opus đề xuất, Dương chốt trong chat cùng ngày).
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Editor kiểu Notion của Workhub làm thành gói dùng chung; Knowledge chuyển sang dùng ở đợt 2 (Module 10 mục 3.2).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, file, Tiptap), [Module 1](module1-tai-khoan-phan-quyen.md) (vai trò, quyền bổ sung "Duyệt Knowledge" / "Duyệt AI Hub", Guest mẫu Sale), [Module 5](module5-ket-noi-ai.md) (menu Knowledge, AI Hub; tool chọn lọc), [Module 6](module6-thong-bao.md) (`notify.send`, loại thông báo).
 > Để sau: loại bài **Bài học deal** và **Hỏi đáp** (Dương thiết kế Bài học deal cá nhân trong Quản lý Deal trước); API Knowledge cho Nguồn dữ liệu của Form (`update_v1.md`).
 > Không làm (Dương 22/11): bình luận, chấm sao, thống kê đọc chi tiết, hẹn giờ xuất bản, so khác biệt dạng đẹp.

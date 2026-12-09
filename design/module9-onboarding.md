@@ -1,6 +1,7 @@
 # Module 9 — Onboarding
 
 > Trạng thái: **Đã chốt** · 22/11/2026 (Opus đề xuất, Dương phản biện và chốt trong chat cùng ngày). Bổ sung 23/11/2026: chia sẻ lộ trình, xem bài nộp theo quyền lộ trình (mục 7, 8; làm ở `update_v1.md`).
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): **Onboarding thành lớp hiển thị:** lộ trình là khuôn; mỗi việc onboard là một việc Workhub trong list "Onboarding – <tên>", cờ "chỉ người thật tick"; Hôm nay, Theo dõi, checkpoint đếm theo tick đọc từ Workhub; bỏ phần tự lưu hoàn thành và job nhắc riêng (Module 10 mục 5.2). Ghi chú này thắng mục 4 và mục 9 khi khác nhau.
 > Phụ thuộc: [Module 1](module1-tai-khoan-phan-quyen.md) (cây tổ chức, leader trực tiếp, chuyển giao), [Module 2](module2-datahub.md) (bảng, chia sẻ, khoá phân chia, cho phép sửa theo cột, view), [Module 3](module3-metric-dashboard.md) (engine chỉ số), [Module 5](module5-ket-noi-ai.md) (menu Onboarding, nhóm cấm), [Module 6](module6-thong-bao.md) (`notify.send`, job nhắc), [Module 7](module7-dynamic-form.md) (form nội bộ, bài kiểm tra, điền sẵn qua link).
 > Để module sau: Workspace (M10) nghe sự kiện của Onboarding nếu cần (mục 9).
 

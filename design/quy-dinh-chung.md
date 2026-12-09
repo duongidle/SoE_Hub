@@ -77,4 +77,4 @@ Tách từ `CLAUDE.md` ngày 20/11/2026 để `CLAUDE.md` nhẹ hơn. **Khi nào
 
 ## Phạm vi
 
-- Workspace (giao việc) làm gọn: giao việc, hạn, nhắc, phản hồi, gắn vào deal. Không thay thế công cụ cá nhân.
+- Workhub (Module 10, đổi 09/12/2026, Dương chốt): nơi làm việc hằng ngày toàn năng kiểu TickTick, mạnh nhất ở việc theo deal; thay quy định cũ "Workspace làm gọn, không thay thế công cụ cá nhân". Việc riêng tư và list cá nhân chỉ chủ thấy (Leader, Manager, Admin không thấy); Admin không xem Workhub.

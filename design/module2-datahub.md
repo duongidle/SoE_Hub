@@ -1,6 +1,7 @@
 # Module 2 — Datahub
 
 > Trạng thái: **Đã chốt** · 18/11/2026
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Bình luận cho mọi dòng (Module 10 mục 6); mục Việc ở ngăn chi tiết dòng (mục 5.1); kiểu cột hệ thống **Việc tiếp theo**, **Hạn việc tiếp theo** (mục 5.1); custom field của Workhub dùng chung bộ kiểu cột (mục 3.3).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, lịch sử dòng, bộ lọc, keyset, outbox, thùng rác), [Module 1](module1-tai-khoan-phan-quyen.md) (chủ sở hữu, chia sẻ, phạm vi dữ liệu).
 > **Sửa 19/11/2026 (Dương chốt, theo Module 4):** chia sẻ thống nhất cho mọi bảng: thành viên Xem/Sửa, **khoá phân chia** bật/tắt, cho phép sửa theo từng cột, ô Người dùng chỉ nhận thành viên (mục 4, 10). Code ở bước con đầu của Stage 4.
 > Để module sau: Dashboard (Module 3); bảng Deals và ba nguồn cột (Module 4); MCP (Module 5); Form ghi vào bảng (Module 7).

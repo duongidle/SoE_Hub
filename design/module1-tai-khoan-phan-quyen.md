@@ -1,6 +1,7 @@
 # Module 1 — Tài khoản & phân quyền
 
 > Trạng thái: **Đã chốt** · 18/11/2026
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Ở Workhub, Leader thấy mọi việc công của nhân viên nhưng không thấy việc riêng tư, không mở list mình không có tên; Manager cũng không thấy việc riêng tư, list cá nhân; Admin không xem Workhub (Module 10 mục 4). Chuyển giao việc theo Module 10 mục 11. Nối Google tuỳ chọn (Calendar, Drive) theo Module 10 mục 3.10, 8.2.
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, actor, audit, outbox, SSE).
 > Đổi bởi [Module 4](module4-quan-ly-deal.md) mục 18 (chốt 19/11/2026): template Deals do **Admin và Manager** sửa (không chỉ Admin); "ba loại cột" thành bốn lớp cột; bảng Deals và Probation KPI trong datahub "Quản lý Deal" xem theo phạm vi deal. Khi hai file lệch nhau, Module 4 thắng.
 > Đổi bởi [Module 5](module5-ket-noi-ai.md) (chốt 19/11/2026): token cá nhân là một loại kết nối, scope là **menu và mức** (thay chuỗi quyền); thêm **key API của cây** (Manager tạo, Admin duyệt; chạy tiếp khi Manager rời đi); Guest mẫu Data tạo được token, mẫu Sale thì không; nhóm cấm AI (mục 7 "token không mang `auth:*`, `onboarding:*`" nằm trong nhóm cấm cứng).
