@@ -93,6 +93,7 @@ Dương chốt 21/11/2026. File này giúp agent code module mới gọi đúng 
 - `outbox`: hàng đợi sự kiện. `audit_log`: nhật ký chỉ ghi thêm. `row_history`: lịch sử dòng. `idempotency_keys`, `files`, `system_settings`, `period_locks`, `snapshots`, `snapshot_rows`.
 
 ### Luật cấm
+- Migration mới phải có `when` trong `packages/db/drizzle/meta/_journal.json` lớn hơn `when` của mọi migration trước (drizzle bỏ qua migration có `when` nhỏ hơn bản đã áp mới nhất trên DB).
 - Không chạy việc nặng trong subscriber outbox (làm trễ mọi sự kiện sau). Dùng vòng hoặc job riêng.
 - Không viết chuỗi mã lỗi hay chuỗi quyền ngoài `ERROR_CODES` và `PERMISSIONS`.
 - `emit` sự kiện chưa khai trong `emits` hoặc chưa có trong danh mục thì executor ném lỗi. Query không được emit.
