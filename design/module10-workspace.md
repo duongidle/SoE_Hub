@@ -372,8 +372,8 @@ Một việc chỉ có ba vai trò người: **người giao**, **người nhậ
 
 ### 3.12 Loại việc Họp (Dương chốt 09/12)
 
-- Việc có **Loại = Họp** có **giờ bắt đầu, giờ kết thúc** (bắt buộc; chính là Lịch làm), **người tham gia nội bộ** (người theo dõi), **khách / địa điểm / link họp** (văn bản), thường **gắn deal**.
-- Thời hạn của Họp = giờ kết thúc; không xét ưu tiên ở Inbox; không cần duyệt. Tick là "Đã họp"; vùng Kết quả là **biên bản họp** (AI ghi biên bản vào đây, mục 10).
+- Việc có **Loại = Họp** có **giờ bắt đầu** (bắt buộc) và **giờ kết thúc** (tuỳ chọn; trống thì tính theo giờ mặc định của Họp ở mục 8.1: 2 giờ, catchup 30 phút); hai giờ này chính là Lịch làm, **người tham gia nội bộ** (người theo dõi), **khách / địa điểm / link họp** (văn bản), thường **gắn deal**.
+- Thời hạn của Họp = giờ kết thúc (hoặc giờ bắt đầu cộng giờ mặc định); không xét ưu tiên ở Inbox; không cần duyệt. Tick là "Đã họp"; vùng Kết quả là **biên bản họp** (AI ghi biên bản vào đây, mục 10).
 - Lịch hiện Họp như khối giờ; Workload trừ giờ Họp vào sức chứa như họp Google (mục 8). Họp Google trên lịch có nút **"Gắn vào deal"**: tạo một việc Họp chép giờ và tên, gắn deal đã chọn (đợt 3, mục 8.2).
 - Đếm được qua engine chỉ số (mục 5.5): số buổi họp khách mỗi ngày, giờ họp theo deal (báo cáo Key 1).
 - Nhắc trước giờ bắt đầu 15 phút cho người nhận và người tham gia (tắt được ở cài đặt cá nhân).
@@ -566,13 +566,22 @@ Loại thông báo (`defineNotification`, Module 6 mục 3.1):
 Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã chạy thực tế, bỏ phần riêng của cá nhân; mọi con số là cấu hình theo cây (`ws_settings`), Manager đổi cho cây, Leader chỉnh cho từng người.
 
 - Các con số dưới đây là **giá trị mặc định**, Manager đổi trong Cài đặt của cây khi thấy không khớp thực tế; không cần số thật trước khi code (Dương 09/12).
-- **Sức chứa mỗi ngày:** tối đa **7 giờ**, trừ giờ họp (mục 8.2). **Xếp được tối đa 100%** sức chứa còn lại.
-- **Khung làm** mặc định 08:30–12:00 và 13:30–17:30. **Nghỉ trưa cố định 12:00–13:30**: khối bị khoá trên lịch, không đặt việc, không tính vào sức chứa. Hôm nay chỉ tính phần giờ chưa qua. Ngày làm việc mặc định thứ Hai–thứ Sáu; Manager đặt ngày làm việc cho cây.
+- **Sức chứa mỗi ngày:** tối đa **8 giờ** (Dương 09/12), trừ giờ họp (mục 3.12, 8.2). **Xếp được tối đa 100%** sức chứa còn lại.
+- **Ca làm** (Dương 09/12): ba ca **08:00–17:30**, **08:30–18:00**, **09:00–18:30**, mỗi ca đúng 8 giờ làm. **Nghỉ trưa 12:00–13:30 cho mọi ca**: khối bị khoá trên lịch, không đặt việc, không tính vào sức chứa. Mỗi người một ca, mặc định 08:30–18:00; Leader đặt cho nhân viên của mình, Manager đặt cho mọi người trong cây (Opus 09/12); danh sách ca là cấu hình của cây, Manager thêm, sửa được. Hôm nay chỉ tính phần giờ chưa qua. Ngày làm việc mặc định thứ Hai–thứ Sáu; Manager đặt ngày làm việc cho cây.
 - **Việc được tính:** việc mở có người nhận và thời hạn, kể cả việc còn ở Inbox vì thiếu ưu tiên hay list. Việc không có thời hạn không xếp (đếm riêng "chưa xử lý").
 - **Giờ của một việc** (tầng trên thắng):
   1. Số người dùng nhập: ô **Giờ ước lượng**, hoặc giờ ở cuối tên ("báo giá 1h30", "~45p").
   2. **Trung vị giờ Focus** của các việc cùng hoặc gần tên (tên giống ≥ 60%) mà người đó đã làm.
-  3. **Mặc định 5 phút** nếu không đủ dữ liệu; việc loại này gắn nhãn "chưa ước giờ" để không bị tính như đã ước.
+  3. **Giờ mặc định theo loại** (Dương 09/12), Manager sửa bảng này trong Cài đặt của cây:
+
+     | Việc chưa ước giờ | Tính tạm |
+     |---|---|
+     | Họp chưa có giờ kết thúc | 2 giờ |
+     | Họp có chữ "catchup" / "catch up" trong tên hoặc tag `#catchup` | 30 phút |
+     | Việc có chữ "setup" trong tên hoặc tag `#setup` | 7 giờ ("gần một ngày làm việc") |
+     | Việc khác | 5 phút |
+
+     Khớp theo từ khoá trong tên (không dấu, không phân biệt hoa thường) hoặc tag; khớp nhiều dòng thì lấy dòng trên cùng. Việc tính theo mặc định gắn nhãn "chưa ước giờ" để không bị tính như đã ước.
   - Chỉ tính **phần còn lại**: ước lượng trừ giờ đã Focus; vượt ước mà chưa xong thì còn tính 15 phút.
 
 - **Dải 14 ngày** từ hôm nay. Mỗi việc có thời hạn được xếp lùi từ thời hạn về trước (việc lớn rải nhiều ngày, mỗi ngày tối đa khoảng 4 giờ); việc đã có **Lịch làm** được tính đúng vào khối đó.
@@ -592,7 +601,7 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 - Họp hiện trên Lịch là khối **[M]** (chỉ đọc, không kéo, không sửa). Giờ họp **trừ vào sức chứa** của ngày. Họp cả ngày tách theo khung làm; họp trùng chỉ tính một lần; sự kiện đánh dấu "rảnh" của Google tính là rảnh.
 - Chưa nối lịch thì không trừ họp, trang Workload nhắc "chưa nối lịch nên giờ họp chưa được tính".
 - Token mã hoá khi lưu (Module 0), người dùng ngắt kết nối thì xoá token và bộ đệm. Admin, Leader, Manager **không** thấy lịch của người khác; trang Nhân viên của tôi chỉ thấy tổng giờ họp đã trừ.
-- Cần thẩm định ứng dụng Google nếu dùng loại External (mục 17, 18).
+- **Ứng dụng Google loại Internal** (Dương chốt 09/12): chỉ tài khoản Google Workspace của công ty nối được, không cần Google thẩm định. Google Cloud project tạo bằng tài khoản quản trị Google Workspace của công ty; dùng thật cần domain công khai, trên máy dev chạy ở chế độ thử với localhost. Ghi vào `ha-tang.md` mục 4 khi code đợt 3.
 - Họp Google trên Lịch có nút **"Gắn vào deal"**: tạo một việc Họp chép giờ và tên, gắn deal đã chọn (mục 3.12). Không ghi ngược lên Google.
 
 ## 9. Giao diện
@@ -878,7 +887,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, quyền xe
 | Ba mức ưu tiên                                                                                                      | Ba mức đủ để xếp, ít hơn thì không xếp được                                                                                                                    |
 | Thiếu thời hạn thì việc ở Inbox; ô giờ luôn hiện nhưng không bắt buộc                                               | Việc không ngày là việc bị quên; giờ có sẵn để điền nhanh khi cần, để trống là cả ngày                                                                         |
 | Một người nhận chính (để trống được khi còn ở Inbox)                                                                | Rõ ai làm; người khác vào người theo dõi; việc từ module khác chưa biết giao ai vẫn tạo được                                                                   |
-| Sức chứa 7 giờ, nghỉ trưa 12:00–13:30, quá tải 0,25 giờ, ước giờ mặc định 5 phút                                    | Giá trị khởi đầu lấy từ cách lập kế hoạch ngày đã chạy thực tế; đều là cấu hình theo cây                                                                       |
+| Sức chứa 8 giờ, ba ca làm, nghỉ trưa 12:00–13:30, quá tải 0,25 giờ, giờ mặc định theo loại (Họp 2 giờ, catchup 30 phút, setup 7 giờ, việc khác 5 phút); Dương cho số 09/12                                    | Giá trị khởi đầu lấy từ cách lập kế hoạch ngày đã chạy thực tế; đều là cấu hình theo cây                                                                       |
 | Số ngày nguội 14, ngưỡng nhắc hạn                                                                                   | Giá trị khởi đầu; đều là cấu hình theo cây, Manager đổi được                                                                                                   |
 | Ba vai trò đội ngũ list (Quản lý list, Thành viên, Theo dõi)                                                        | Đủ để chia quyền trên list; người góp ý chuyên môn vào đội ngũ với vai trò Thành viên hoặc Theo dõi                                                            |
 | Dạng xem Bảng                                                                                                       | Custom field cần nơi hiện thành cột (TickTick không có)                                                                                                        |
@@ -932,7 +941,7 @@ Mỗi đợt chia bước con hai agent Sonnet như mọi stage; kế hoạch b�
 | `quy-dinh-chung.md` Phạm vi: "Workspace làm gọn… Không thay thế công cụ cá nhân" | Workhub là nơi làm việc hằng ngày toàn năng, mạnh nhất ở việc theo deal | `quy-dinh-chung.md` |
 | Module 1 mục 4.1: Leader xem được dữ liệu của người trong team | Ở Workhub: Leader thấy mọi việc công của nhân viên, không thấy việc riêng tư, không mở list không có tên; Manager cũng không thấy việc riêng tư; Admin không xem Workhub | Module 1 (ghi chú đầu file) |
 | Module 1 mục 8: việc được giao chuyển sang người đích | Chi tiết mục 11; việc riêng tư, list cá nhân không chuyển | Module 1 |
-| Module 1 mục 6.7, `ha-tang.md` mục 4: Google chỉ để đăng nhập | Thêm nối Google tuỳ chọn (Calendar `calendar.readonly`, Drive `drive.file`); loại ứng dụng chờ Dương (mục 18) | `ha-tang.md` (khi code đợt 3) |
+| Module 1 mục 6.7, `ha-tang.md` mục 4: Google chỉ để đăng nhập, loại External | Thêm nối Google tuỳ chọn (Calendar `calendar.readonly`, Drive `drive.file`); ứng dụng Google chuyển sang loại **Internal** (mục 8.2) | `ha-tang.md` (khi code đợt 3) |
 | Module 0 mục file: upload, hạn mức, thùng rác | Thêm phiên bản file và trích văn bản (thành phần chung) | Module 0 (khi code đợt 3) |
 | Module 2: bộ kiểu cột cho Datahub và Form | Custom field của Workhub dùng chung bộ kiểu cột (tách thành phần dùng chung nếu cần); thêm kiểu cột hệ thống Việc tiếp theo, Hạn việc tiếp theo; bình luận cho mọi dòng | Module 2 (ghi chú đầu file) |
 | Module 3: nguồn chỉ số là bảng Datahub | Thêm nguồn hệ thống "Việc" (chỉ việc công) | Module 3 (ghi chú đầu file) |
@@ -945,7 +954,7 @@ Mỗi đợt chia bước con hai agent Sonnet như mọi stage; kế hoạch b�
 | `update_v1.md`: Web Push, bình luận theo dòng Datahub dời | Gỡ khỏi `update_v1.md`, làm ở Stage 10; thêm mục Module 10 cho phần dời (mục 15) | `update_v1.md` |
 | `CLAUDE.md` bảng Stage: M10 cần 4, 6; thiết kế "Chưa" | Cần 0, 1, 2, 3, 4, 5, 6, 7, 9; "Đã chốt" | `CLAUDE.md` |
 
-## 18. Câu hỏi còn mở (hỏi Dương khi tới đợt của nó)
+## 18. Câu hỏi còn mở
 
-- **Google (đợt 3):** email công ty của team có chạy trên Google Workspace không (đăng nhập Gmail, Google Calendar bằng email công ty)? Có thì dùng loại **Internal**: chỉ tài khoản công ty nối được, không phải chờ Google thẩm định, nhưng Google Cloud project phải tạo bằng tài khoản quản trị Google Workspace của công ty. Không thì dùng **External**: lúc chưa thẩm định chỉ 100 người thử, và Google bắt nối lại mỗi 7 ngày. Dù loại nào, dùng thật cần domain công khai; trên máy dev chỉ chạy được ở chế độ thử với localhost.
+- Chưa còn câu nào (09/12). Google đã chốt Internal (mục 8.2), Workload dùng số Dương cho (mục 8.1), không có VPS nên load test theo mục 12.2.
 
