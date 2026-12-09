@@ -940,7 +940,7 @@ Làm trọn trong v1, code liền ba đợt, không dời sang update sau (Dươ
 | 10G | Kiểm thử đợt 1 | 15–20M |
 | | Tổng đợt 1 | khoảng 220–275M |
 
-**Đợt 2: chất TickTick.** Editor kiểu Notion (dùng chung với Knowledge), phiên bản nội dung, comment theo đoạn; custom field ba vùng; chuỗi duyệt bốn hành động, người duyệt mặc định; dạng xem Bảng, Gantt, Ma trận; kéo thả ở các dạng còn lại, menu chuột phải, chọn nhiều và thao tác hàng loạt, màn Xử lý Inbox, mục "Việc của người đã rời" ở Nhân viên của tôi; các ô còn lại của ma trận phân quyền list; Focus, Sticky, cửa sổ nổi; Ctrl+K, Summary, phím tắt; bộ lọc nâng cao, view đã lưu, tag nhiều tầng; mẫu list, áp mẫu vào deal; Workload (chưa trừ họp Google), tab Workload; trang Các list, cờ cần chú ý; nguồn chỉ số (mục 5.5).
+**Đợt 2: chất TickTick.** Editor kiểu Notion (dùng chung với Knowledge), phiên bản nội dung, comment theo đoạn; custom field ba vùng; chuỗi duyệt bốn hành động, người duyệt mặc định; dạng xem Bảng, Gantt, Ma trận; kéo thả ở các dạng còn lại, menu chuột phải, chọn nhiều và thao tác hàng loạt, màn Xử lý Inbox, mục "Việc của người đã rời" ở Nhân viên của tôi; việc onboarding gắn form tự Xong khi nộp form; các ô còn lại của ma trận phân quyền list; Focus, Sticky, cửa sổ nổi; Ctrl+K, Summary, phím tắt; bộ lọc nâng cao, view đã lưu, tag nhiều tầng; mẫu list, áp mẫu vào deal; Workload (chưa trừ họp Google), tab Workload; trang Các list, cờ cần chú ý; nguồn chỉ số (mục 5.5).
 
 **Đợt 3: tài liệu và Google.** Phiên bản file và trích văn bản ở Module 0; Tài liệu của list (tự gom, tìm trong nội dung, quyền riêng, chặn tải); Form tạo việc; nối Google (Calendar chỉ đọc, Drive picker, "Gắn vào deal" cho họp Google) — cần domain thật và Google Cloud project.
 

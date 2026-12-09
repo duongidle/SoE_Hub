@@ -172,3 +172,5 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 22. **Bỏ tick:** giữ quyền của chính nhân sự (như Module 9), hay theo Workhub (chỉ người giao mở lại)? Đang giữ như cũ.
 23. **Xoá cột/bảng cũ** (`done_at`, `done_by`): chờ Opus kiểm số rồi quyết; `onb_occurrences` không xoá vì là lịch.
 24. **Việc đã đụng bị mất liên kết** khi item bị xoá khỏi khuôn (cascade xoá lần xuất hiện): việc còn trong Workhub nhưng không tính vào tiến độ. Chấp nhận?
+
+- **Opus 10/12 (câu 21–24 của 10E):** (21) "Nộp form mới Xong" → đợt 2 (Module 9 cũ cũng tick tay, không hồi quy). (22) Việc onboarding: **nhân sự tự bỏ tick được** như Module 9 (ngoại lệ của luật "chỉ người giao mở lại", chỉ cho việc `source_module = onboarding` của chính mình). Làm ở 10F. (23) Xoá cột `done_at`, `done_by` ở 10G sau khi e2e onboarding pass (DB chưa có dữ liệu thật trên server). (24) Chấp nhận: việc bị gỡ khỏi khuôn mà đã đụng thì giữ ở Workhub, không tính tiến độ.
