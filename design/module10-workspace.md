@@ -565,6 +565,7 @@ Loại thông báo (`defineNotification`, Module 6 mục 3.1):
 
 Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã chạy thực tế, bỏ phần riêng của cá nhân; mọi con số là cấu hình theo cây (`ws_settings`), Manager đổi cho cây, Leader chỉnh cho từng người.
 
+- Các con số dưới đây là **giá trị mặc định**, Manager đổi trong Cài đặt của cây khi thấy không khớp thực tế; không cần số thật trước khi code (Dương 09/12).
 - **Sức chứa mỗi ngày:** tối đa **7 giờ**, trừ giờ họp (mục 8.2). **Xếp được tối đa 100%** sức chứa còn lại.
 - **Khung làm** mặc định 08:30–12:00 và 13:30–17:30. **Nghỉ trưa cố định 12:00–13:30**: khối bị khoá trên lịch, không đặt việc, không tính vào sức chứa. Hôm nay chỉ tính phần giờ chưa qua. Ngày làm việc mặc định thứ Hai–thứ Sáu; Manager đặt ngày làm việc cho cây.
 - **Việc được tính:** việc mở có người nhận và thời hạn, kể cả việc còn ở Inbox vì thiếu ưu tiên hay list. Việc không có thời hạn không xếp (đếm riêng "chưa xử lý").
@@ -810,7 +811,12 @@ Partial index chính: việc mở theo người nhận và thời hạn; việc 
 
 Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, quyền xem tính sẵn (`ws_task_access`), nhánh "xem được dòng" chỉ kiểm khi mở từ dòng, ưu tiên thành cột.
 
-**Mốc load test trước khi phát hành** (như Module 0 mục 1): 500.000 việc, 20.000 deal, 100 người; mọi màn chính dưới 300 ms phía server, tìm kiếm dưới 500 ms. Đo trên VPS 2 vCPU / 4 GB khi có; chưa có thì đo trên máy dev và ghi rõ là máy dev.
+**Mốc load test trước khi phát hành** (như Module 0 mục 1; Dương 09/12: không có VPS, nên đo trên máy dev nhưng ép điều kiện giống VPS nhỏ và để dư):
+
+- Dữ liệu: 500.000 việc, 20.000 deal, 100 người, phân bố như số đo trên.
+- Postgres riêng cho load test, cấu hình như VPS 4 GB: `shared_buffers = 1GB`, `effective_cache_size = 2GB`, `work_mem = 4MB`, `max_parallel_workers_per_gather = 0` (mỗi truy vấn một nhân, như 2 vCPU đang bận).
+- **Ngưỡng trên máy dev bằng một phần ba ngưỡng VPS** để bù máy mạnh hơn: mọi màn chính dưới **100 ms** phía server, tìm kiếm dưới **150 ms**, mỗi lệnh ghi dưới **20 ms**. Chưa đạt thì chưa đóng Stage 10.
+- Script load test nằm trong repo (`apps/api/src/scripts/`), chạy lại được bằng một lệnh; kết quả và mã commit ghi vào `progress.md`.
 
 ## 13. Kiểm thử
 
@@ -941,7 +947,5 @@ Mỗi đợt chia bước con hai agent Sonnet như mọi stage; kế hoạch b�
 
 ## 18. Câu hỏi còn mở (hỏi Dương khi tới đợt của nó)
 
-- **Google (đợt 3):** ứng dụng loại External (phải qua thẩm định của Google cho `calendar.readonly`, có thể vài tuần) hay Internal (chỉ người cùng tên miền công ty, không cần thẩm định, cần Google Cloud project thuộc tổ chức của công ty)? Đổi link Drive dán vào thành tên file cần quyền rộng hơn `drive.file`: làm hay chỉ đổi tên với file chọn qua hộp chọn?
-- **Ngưỡng Workload (đợt 2):** sức chứa 7 giờ, khung làm, nghỉ trưa 12:00–13:30, ước giờ mặc định 5 phút là giá trị khởi đầu; cần số thật của team.
-- **VPS cho load test:** có VPS thật trước khi đóng Stage 10 không; chưa có thì đo ở máy dev.
+- **Google (đợt 3):** email công ty của team có chạy trên Google Workspace không (đăng nhập Gmail, Google Calendar bằng email công ty)? Có thì dùng loại **Internal**: chỉ tài khoản công ty nối được, không phải chờ Google thẩm định, nhưng Google Cloud project phải tạo bằng tài khoản quản trị Google Workspace của công ty. Không thì dùng **External**: lúc chưa thẩm định chỉ 100 người thử, và Google bắt nối lại mỗi 7 ngày. Dù loại nào, dùng thật cần domain công khai; trên máy dev chỉ chạy được ở chế độ thử với localhost.
 
