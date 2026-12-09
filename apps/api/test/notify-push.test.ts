@@ -5,6 +5,7 @@ import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 import { notify, NOTIFICATION_TYPES } from "../src/modules/notification";
+import { revokeUserSessions } from "../src/auth/sessions";
 import { configurePush, pushEnabled } from "../src/modules/notification/push";
 
 vi.mock("web-push", async (orig) => {
@@ -92,6 +93,14 @@ describe("Web Push", () => {
     expect(await a1("notification.push.test", {})).toEqual({ sent: 1 });
     const op = t.c.registry.get("notification.push.subscribe");
     expect(op?.aiAllowed).toBe(false);
+  });
+
+  it("revoking a user's sessions (password change, lock, admin revoke) removes that user's devices only", async () => {
+    await a1("notification.push.subscribe", sub(1));
+    await a2("notification.push.subscribe", sub(3));
+    await revokeUserSessions(t.c.db.db, org.userA1.id, { by: org.userA1.id, reason: "Đổi mật khẩu" });
+    expect(((await a1("notification.push.list", {})) as { items: unknown[] }).items).toHaveLength(0);
+    expect(((await a2("notification.push.list", {})) as { items: unknown[] }).items).toHaveLength(1);
   });
 
   it("without keys push is off and nothing fails", async () => {

@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { AppError, COOKIES, ActorSchema, HEADERS, type Actor } from "@soe/shared";
-import { apiTokens, sessions, users, type Db, type Executor } from "@soe/db";
+import { apiTokens, pushSubscriptions, sessions, users, type Db, type Executor } from "@soe/db";
+import { ownedBy } from "./access";
 import fastifyCookie from "@fastify/cookie";
 import type { Config } from "../config";
 import type { ActorResolver, RequestInfo } from "../core/types";
@@ -39,12 +40,17 @@ export async function createSession(
   return { id: row!.id, token, csrf: csrfFor(cfg.AUTH_SECRET, row!.id), expiresAt };
 }
 
-/** Revokes sessions of a user, optionally keeping one (the current device). Returns how many were revoked. */
+/**
+ * Revokes sessions of a user, optionally keeping one (the current device). Returns how many were revoked.
+ * Also drops every Web Push device of the user (design module6 8, Opus 10/12): a password change, lock, reset, admin revoke or transfer
+ * must stop pushes to devices that were signed in before. The person registers the current device again after the next login.
+ */
 export async function revokeUserSessions(ex: Executor, userId: string, o: { except?: string | null; by: string | null; reason: string }): Promise<number> {
   const res = await ex
     .update(sessions)
     .set({ revokedAt: sql`now()`, revokedBy: o.by, revokeReason: o.reason })
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt), o.except ? ne(sessions.id, o.except) : undefined));
+  await ex.delete(pushSubscriptions).where(ownedBy(pushSubscriptions.userId, userId));
   return res.rowCount ?? 0;
 }
 
