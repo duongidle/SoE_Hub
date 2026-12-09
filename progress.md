@@ -17,7 +17,7 @@ Cập nhật: 09/12/2026
 
 Thiết kế: `design/module10-workspace.md` (mục 16 bảng bước con và ước token; mục 12.2 số đo). Mỗi bước con hai agent Sonnet (A server, B web) trừ khi ghi khác. Không làm bảng quyền tính sẵn ở đợt 1 (một hàm quyền xem dùng chung, UNION; cấm viết một điều kiện OR).
 
-- [ ] 10A Lõi việc (server): A1 bảng `ws_*` + migration, việc, việc con, Họp, trạng thái, tick, riêng tư, hàm quyền xem, Inbox; A2 list (team/cá nhân), thư mục, nhóm, đội ngũ, công tắc "Thấy việc của người khác", lịch sử trường, `workspace.task.create`, chuyển giao
+- [ ] 10A Lõi việc (server): **A1 xong (mã `6f4a61d`)**: bảng `ws_*` + migration `0043`, việc, việc con, Họp, trạng thái, tick, riêng tư, hàm quyền xem, Inbox, lịch sử trường, `workspace.task.create`. **A2 còn:** lệnh list (team/cá nhân), thư mục, nhóm, đội ngũ, công tắc "Thấy việc của người khác", chuyển giao (bàn giao ở mục "Bàn giao 10A1 → 10A2")
 - [ ] 10B Luồng giao việc (server): duyệt một lượt + Trả lại + cài đặt ba cấp, xin dời hạn, việc lặp, nhận diện nhập nhanh, tag, đính kèm; thông báo, nhắc hạn (tổng quát engine Module 6), bản tin
 - [ ] 10C1 Web lõi: Inbox, Hôm nay, Việc của tôi, Tôi giao, ngăn chi tiết, nhập nhanh, đính kèm, Nhân viên của tôi, 375px
 - [ ] 10C2 Trang list; Danh sách, Kanban, Lịch kèm kéo thả
@@ -26,11 +26,21 @@ Thiết kế: `design/module10-workspace.md` (mục 16 bảng bước con và ư
 - [ ] 10F Web Push, 6 tool MCP, OpenAPI, Bruno
 - [ ] 10G Kiểm thử đợt 1
 
+### Bàn giao 10A1 → 10A2 (09/12/2026)
+
+- **Test đã chạy (mã `6f4a61d`):** `pnpm typecheck` sạch, `pnpm lint` sạch; `pnpm exec vitest run apps/api/test/workspace` 24 pass / 0 fail; phần dùng chung đã sửa (`permissions.ts`, `ai-policy.ts`, `modules/index.ts`): `ai-connections`, `permissions`, `http`, `ai-policy`, `ban-do-code` 100% pass. `openapi.test.ts`: 1 đỏ có chủ ý (Bruno thiếu 14 endpoint `workspace`, gom ở cuối stage); file `docs/api/openapi.json` đã sinh lại. Không chạy cả bộ vitest, không chạy e2e (quy định 09/12).
+- **Bảng** (`packages/db/src/schema/workspace.ts`, migration `0043_workspace.sql`, đã có index một phần và trigram tên): `ws_tasks`, `ws_task_contents`, `ws_task_watchers`, `ws_task_history`, `ws_lists` (`kind` team/personal, `tree_id` = Manager của cây, `owner_id`, `status`, `approval`, `folder_id`), `ws_list_members` (`role` manager|member|follower), `ws_list_permissions` (`permission` = `see_others`... , không có dòng = bật), `ws_sections`, `ws_folders`. Cột còn thiếu của list (icon, màu, mục tiêu, ghi chú, người duyệt mặc định, ưu tiên, dạng xem...) thêm bằng migration mới.
+- **Lệnh/truy vấn đã có** (`apps/api/src/modules/workspace/index.ts`): `workspace.task.create|update|get|list|inbox|history|status.set|complete|cancel|wont_do|reopen|watcher.add|watcher.remove|content.set`. Quyền `workspace:task:read|write`. Chi tiết quyết định: `design/module10-quyet-dinh-khi-code.md`; chỗ gọi vào: `design/ban-do-code.md` mục Module 10.
+- **Hàm quyền xem:** `taskVisibleSql(viewer, { ids? })` + `viewerOf(ctx)` + `recomputePrivacy(db, { ids | listId })` ở `workspace/visibility.ts`. 10A2 phải: (1) gọi `recomputePrivacy(db, { listId })` khi đổi loại list cá nhân ↔ team và khi đổi thành viên/công tắc không cần (công tắc không ảnh hưởng `is_private`); (2) mọi lệnh list ghi bảng `ws_lists`, `ws_list_members`, `ws_list_permissions`, `ws_folders`, `ws_sections` có dấu `/*scope...*/` (đã đăng ký bảng có chủ, chốt chặn bắt thiếu); (3) việc rời list khi list xoá mềm / người nhận rời đội ngũ về Inbox (`list_id = NULL` rồi `recomputePrivacy`); (4) `checkListForTask` (`tasks.ts`) đang đọc `ws_lists` + `ws_list_members`: list `done`/`archived` không nhận việc, list cá nhân chỉ giao cho chính chủ.
+- **`workspace.task.create` dùng nội bộ:** `createTask(ctx, input)` ở `tasks.ts` (chạy trong giao dịch của ctx gọi; người giao khác người gọi chỉ khi actor là tài khoản hệ thống). Chưa nhận dòng gắn (10D) và chưa có nguồn nhắc hẹn/Onboarding (10B, 10E).
+- **Chưa làm ở 10A1 (đã ghi):** sự kiện outbox/SSE của việc, `ws_content_versions`, chuyển giao (Module 1 mục 8) cho việc, duyệt (`review`), cờ `human_only` cho Onboarding (có cột và chặn AI, chưa có nơi đặt từ Onboarding). Hiệu năng chưa đo ở 500.000 việc (10G).
+- **Câu hỏi cho Opus:** xem cuối `design/module10-quyet-dinh-khi-code.md` (việc con tự giao dưới việc công thành riêng tư theo đúng chữ mục 4.0).
+
 ## Bước tiếp: v1 (update đầu tiên)
 
 v1 = `design/update_v1.md` + Workhub (Module 10). Dương chốt 05/12/2026.
 
-1. Module 10 (Workhub): thiết kế và phạm vi đợt 1 đã chốt 09/12 (mục "Đang làm" ở trên). Việc tiếp: giao 10A1 cho Sonnet. Trước bước chạm engine chỉ số (mục 5.5) Opus tra `mt_sources` và đưa phương án; trước bước Onboarding (mục 5.2) tra code `apps/api/src/modules/onboarding/`. Số đo hiệu năng 09/12 ở mục 12.2 (DB thử đã xoá).
+1. Module 10 (Workhub): thiết kế và phạm vi đợt 1 đã chốt 09/12 (mục "Đang làm" ở trên). Việc tiếp: giao 10A2 cho Sonnet (10A1 xong). Trước bước chạm engine chỉ số (mục 5.5) Opus tra `mt_sources` và đưa phương án; trước bước Onboarding (mục 5.2) tra code `apps/api/src/modules/onboarding/`. Số đo hiệu năng 09/12 ở mục 12.2 (DB thử đã xoá).
 2. `design/update_v1.md`: rà phạm vi theo `design/kinh-nghiem-quyet-dinh.md`, Dương chốt thứ tự rồi làm.
 3. Kết thúc v1 bằng một lượt kiểm thử cả bộ như v0.1.
 
