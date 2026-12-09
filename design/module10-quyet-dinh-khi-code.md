@@ -63,6 +63,17 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 - **Chưa làm ở đây (theo mục 16):** thông báo bình luận (10D), tài liệu list (đợt 3), nhóm trễ và list nguội mỗi tuần, ngày sắp quá tải (đợt 2), số deal Leading chưa có việc tiếp theo trong bản tin (10D khi có cột Việc tiếp theo). Web Push: 10F.
 - **Bản tin:** đăng ký `registerDigestSection`; dòng: việc đến hạn hôm nay, quá hạn (việc người đó nhận, `todo`/`doing`), chờ duyệt, yêu cầu dời hạn chờ quyết (việc mình là người giao), họp hôm nay (nhận hoặc theo dõi), việc còn trong Inbox (đếm bằng chính `inboxCond`). Dòng Inbox chỉ kèm khi có dòng khác (Opus 09/12).
 
+## 10C1 (09/12/2026, web lõi)
+
+- **Địa chỉ và mặc định:** `/workhub?v=…` (mặc định `today`), `?list=` (tạm danh sách phẳng việc của list, 10C2 thay bằng trang list), `?viec=` (ngăn chi tiết). Menu Workhub giờ ẩn theo quyền `workspace:task:read` (trước là mọi người trừ Guest, nên Admin thấy trang không dùng được).
+- **Hôm nay** = việc mở tôi nhận có hạn tới hết hôm nay (nhóm Quá hạn, Hôm nay); **Việc của tôi** = nhóm Quá hạn / Hôm nay / 7 ngày tới / Sau đó / Chưa có hạn, kèm nhóm **Chờ tôi duyệt** (`approver_id`); **Tôi giao** = nhóm theo người nhận, Chờ duyệt lên đầu. "7 ngày tới" (mục 9.1 để riêng) gộp thành nhóm của Việc của tôi, không có mục riêng ở thanh bên.
+- **Nhập nhanh:** xem trước bằng `quick.parse` sau 250 ms; chip bỏ được (cụm đã nhận diện ở lại trong tên: web tự cắt tên theo `tokens`, chỉ bỏ những loại còn nhận); `@` mơ hồ chọn trong danh sách ứng viên; `~` chọn list (trống = Inbox); tag chưa có thì tạo **tag riêng** khi bấm Thêm (chip ghi "tag riêng mới"); nút **Họp** bật loại Họp (cần `15h-17h` hoặc giờ + ngày); `$deal` chỉ hiện chip, chưa gắn (10D). Người nhận mặc định là mình (trừ màn Tôi giao: để trống); màn Hôm nay mặc định hạn hôm nay khi không gõ ngày.
+- **Inbox:** phân loại nhanh bằng ô lọc ở mỗi dòng (ưu tiên, list, hạn). **Chưa làm:** màn "Xử lý Inbox", phím `Alt+1..3`, chọn nhiều dòng, chuột phải (mục 2.1, 9.4; để đợt 2 cùng menu chuột phải).
+- **Ngăn chi tiết:** Mô tả/Kết quả dùng editor của Knowledge (`EDITOR_EXTENSIONS`, nút in đậm, nghiêng, hai loại danh sách), tự lưu sau 1 giây hoặc khi rời ô; xung đột `version` hỏi "Lấy bản mới / Giữ bản của tôi". Ô nào sửa được lấy từ `can` của `task.get` (chỉ để ẩn nút; server mới chặn). Việc con tick trong ngăn gửi không `version` (danh sách việc con không trả version). Duyệt chỉ **Duyệt / Trả lại** (đợt 1), người duyệt hiển thị tên từ `lookupPeople`.
+- **Nhân viên của tôi:** người dưới tôi lấy từ `org.member.list` (Leader: `leader_id` là tôi; Manager: mọi người đang hoạt động trong cây, trừ tôi, Guest, Admin), mỗi người một khối, việc đọc bằng `task.list assignee_id` khi mở khối (ba khối đầu mở sẵn). "Quá hạn" ở đây = `due_to` hôm qua (việc có giờ hạn hôm nay đã qua chưa tính). Chưa có mục "Việc của người đã rời" (mục 4.2), lọc theo list/deal.
+- **Thông báo:** nhóm `workhub` thêm vào `GROUPS` (cài đặt thông báo) và `CATEGORY_LABEL`; `session.tsx` làm mới `["ws"]` khi nhận `ws.task.*`, `ws.list.changed`, `ws.folder.changed`.
+- **Kiểm:** typecheck, lint, `apps/web/test/workhub-model.test.ts` (11 test); spec e2e `apps/web/e2e/workhub-core.spec.ts` đã viết, chưa chạy (10G). Tự chụp ảnh desktop và 375px trên DB dev.
+
 ## Câu hỏi cho Opus
 
 1. (Đã quyết, phương án B, xem trên.)

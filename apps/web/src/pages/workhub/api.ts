@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useCallback, useMemo } from "react";
 import { notify } from "@/components/ui/toast";
 import { errorMessage } from "@/components/ui/form";
-import { api, apiList, qs } from "@/lib/api";
+import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
 import type { HistoryItem, ListBrief, QuickParse, Task, TaskDetail } from "./types";
@@ -26,7 +26,7 @@ export function useTaskPages(key: string, path: string, params: Params, enabled 
   return { ...q, rows };
 }
 
-export const useTask = (id: string | null) => useQuery({ queryKey: [WS, "task", id], enabled: !!id, queryFn: () => api<TaskDetail>("GET", `/workspace/tasks/${id}`) });
+export const useTask = (id: string | null) => useQuery({ queryKey: [WS, "task", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<TaskDetail>("GET", `/workspace/tasks/${id}`) });
 export const useTaskHistory = (id: string, enabled: boolean) => useQuery({ queryKey: [WS, "history", id], enabled, queryFn: () => api<{ items: HistoryItem[] }>("GET", `/workspace/tasks/${id}/history`) });
 
 /** Number of tasks left in the Inbox (the badge in the side bar). */

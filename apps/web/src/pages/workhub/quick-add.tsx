@@ -149,7 +149,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
     <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
       <div className="flex items-center gap-2">
         <Input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
-        <Button type="button" variant={meeting ? "primary" : "secondary"} aria-pressed={meeting} onClick={() => setMeeting((m) => !m)} className="shrink-0">Họp</Button>
+        <Button type="button" variant={meeting ? "primary" : "secondary"} aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className="shrink-0">Họp</Button>
         <Button type="submit" loading={busy} disabled={!text.trim()} className="shrink-0" aria-label="Thêm"><Plus size={16} aria-hidden /><span className="hidden sm:inline">Thêm</span></Button>
       </div>
       {chips}

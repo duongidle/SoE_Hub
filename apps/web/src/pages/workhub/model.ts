@@ -168,7 +168,7 @@ export function parseDateInput(text: string, today: string): string | null {
 
 /** The change a history line shows, as words. */
 export const FIELD_LABEL: Record<string, string> = {
-  name: "Tên việc", status: "Trạng thái", assignee_id: "Người nhận", assigner_id: "Người giao", priority: "Ưu tiên", due_date: "Hạn", due_at: "Giờ hạn", plan_start: "Lịch làm từ", plan_end: "Lịch làm đến",
+  create: "Tạo việc", name: "Tên việc", status: "Trạng thái", assignee_id: "Người nhận", assigner_id: "Người giao", priority: "Ưu tiên", due_date: "Hạn", due_at: "Giờ hạn", plan_start: "Lịch làm từ", plan_end: "Lịch làm đến",
   estimate_min: "Giờ ước lượng", list_id: "List", section_id: "Nhóm", parent_id: "Việc cha", approval: "Cần duyệt", meeting: "Thông tin họp", watcher_added: "Thêm người theo dõi", watcher_removed: "Bỏ người theo dõi",
   tag_added: "Thêm tag", tag_removed: "Bỏ tag", attachment_added: "Thêm đính kèm", attachment_removed: "Bỏ đính kèm", recurrence: "Lặp", due_request: "Xin dời hạn", "content:description": "Mô tả", "content:result": "Kết quả",
 };

@@ -45,6 +45,7 @@ export function RichField({ taskId, region, label, content, editable }: { taskId
   const [conflict, setConflict] = useState<number | null>(null);
   useReportSave(`ws-content-${region}`, state);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  const canEdit = useRef(editable);
 
   const save = async (force?: number) => {
     const ed = editorRef.current;
@@ -68,7 +69,7 @@ export function RichField({ taskId, region, label, content, editable }: { taskId
       }
     }
   };
-  const later = () => { dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(() => void save(), 1000); };
+  const later = () => { if (!canEdit.current) return; dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(() => void save(), 1000); };
 
   const editor = useEditor(
     {
@@ -82,7 +83,7 @@ export function RichField({ taskId, region, label, content, editable }: { taskId
     [taskId, region],
   );
   useEffect(() => { editorRef.current = editor; }, [editor]);
-  useEffect(() => { editor?.setEditable(editable); }, [editor, editable]);
+  useEffect(() => { canEdit.current = editable; editor?.setEditable(editable, false); }, [editor, editable]);
   // Leaving the panel with a change not yet sent: send it.
   useEffect(() => () => { clearTimeout(timer.current); void save(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -334,6 +335,7 @@ function valueText(field: string, v: unknown, people: Map<string, { full_name: s
   if (typeof v === "object") {
     const o = v as Record<string, unknown>;
     if (typeof o.version === "number") return `phiên bản ${o.version}`;
+    if (o.region === "description" || o.region === "result") return o.region === "result" ? "Kết quả" : "Mô tả";
     if (typeof o.name === "string") return o.name;
     if (typeof o.user_id === "string") return people.get(o.user_id)?.full_name ?? "một người";
     if (typeof o.state === "string") return ({ requested: "đã xin", accepted: "được đồng ý", rejected: "bị từ chối", withdrawn: "đã rút" } as Record<string, string>)[o.state] ?? o.state;

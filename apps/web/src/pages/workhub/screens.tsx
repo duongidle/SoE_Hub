@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, ErrorText, Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
-import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
 import { cn } from "@/lib/utils";
@@ -104,15 +103,21 @@ export function TaskScreen({ spec, me, onOpen }: { spec: ScreenSpec; me: string;
       <FilterCard>
         <FilterSearch value={f.q} onChange={f.setQ} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
         <FilterDivider />
-        <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
-          <option value="">Mọi ưu tiên</option>
-          <option value="high">Ưu tiên cao</option>
-          <option value="medium">Ưu tiên trung bình</option>
-          <option value="low">Ưu tiên thấp</option>
-        </Select>
-        {!spec.inbox && (
-          <Segmented label="Trạng thái" role="radio" size="sm" value={f.status} onChange={f.setStatus} items={[{ value: "open", label: "Đang mở" }, { value: "closed", label: "Đã đóng" }, { value: "all", label: "Tất cả" }]} />
-        )}
+        <div className="flex min-w-0 gap-2">
+          <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
+            <option value="">Mọi ưu tiên</option>
+            <option value="high">Ưu tiên cao</option>
+            <option value="medium">Ưu tiên trung bình</option>
+            <option value="low">Ưu tiên thấp</option>
+          </Select>
+          {!spec.inbox && (
+            <Select value={f.status} onChange={(e) => f.setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
+              <option value="open">Đang mở</option>
+              <option value="closed">Đã đóng</option>
+              <option value="all">Tất cả</option>
+            </Select>
+          )}
+        </div>
       </FilterCard>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
         {q.isLoading ? (

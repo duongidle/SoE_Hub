@@ -149,7 +149,7 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
         <div className="flex flex-col gap-4" data-testid="task-panel">
           <div className="flex items-start gap-1">
             <TickButton task={t} mine={t.assignee_id === me} onTick={() => void tick(t)} />
-            <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" disabled={!ownEdit} maxLength={200} className="!border-transparent !bg-transparent text-base font-semibold" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+            <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!border-transparent !bg-transparent text-base font-semibold" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -195,12 +195,12 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
           <div className="divide-y divide-border-soft rounded-[10px] border border-border-soft px-3" data-testid="fields">
             <Row label="Người nhận">
               {ownEdit ? (
-                <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />
+                <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue plain id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />
               ) : <PersonValue id={t.assignee_id} name={t.assignee_name} />}
             </Row>
             <Row label="Người giao">
               {ownEdit ? (
-                <PersonSelect label="Chọn người giao" meId={me} trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue id={t.assigner_id} name={t.assigner_name} /></Button>} onPick={(p) => p && void upd({ assigner_id: p.id })} />
+                <PersonSelect label="Chọn người giao" meId={me} trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue plain id={t.assigner_id} name={t.assigner_name} /></Button>} onPick={(p) => p && void upd({ assigner_id: p.id })} />
               ) : <PersonValue id={t.assigner_id} name={t.assigner_name} />}
             </Row>
             <Row label="Hạn" testid="field-due">

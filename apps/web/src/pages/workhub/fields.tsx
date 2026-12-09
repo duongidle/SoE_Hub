@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Input } from "@/components/ui/form";
-import { PersonChip, PersonOption } from "@/components/ui/person";
+import { Avatar, PersonChip, PersonOption } from "@/components/ui/person";
 import { Popover } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,9 +45,10 @@ export function PersonSelect({ trigger, onPick, label, excludeIds, allowClear, m
   );
 }
 
-/** A trigger button showing a person (or "Chưa có") in a field row. */
-export function PersonValue({ id, name, empty = "Chưa có" }: { id: string | null; name: string | null | undefined; empty?: string }) {
-  return id && name ? <PersonChip person={{ id, full_name: name }} /> : <span className="text-muted-foreground">{empty}</span>;
+/** A person (or "Chưa có") in a field row. `plain` draws no button, for use inside the trigger button of a PersonSelect. */
+export function PersonValue({ id, name, empty = "Chưa có", plain }: { id: string | null; name: string | null | undefined; empty?: string; plain?: boolean }) {
+  if (!id || !name) return <span className="text-muted-foreground">{empty}</span>;
+  return plain ? <span className="inline-flex items-center gap-1.5"><Avatar name={name} /><span>{name}</span></span> : <PersonChip person={{ id, full_name: name }} />;
 }
 
 /** Quick days for a deadline: today, tomorrow, next Monday. */
