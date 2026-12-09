@@ -543,7 +543,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Tuỳ chọn cột "báo khi cột này được sửa" (9B): xem Module 2 và Module 6 (loại `datahub.cell.changed` ở `catalog.ts`). Không viết SQL tổng hợp riêng cho checkpoint: chỉ qua `runDefinition`. Không cấp quyền bảng cho nhân sự bằng đường khác `applyGrants`. Không để AI tick việc, xác nhận checkpoint, chốt đánh giá cuối.
 - Lộ trình đang chạy chỉ một cho mỗi nhân sự (chỉ mục duy nhất một phần), kiểm ở `plan.assign`.
 
-## Module 10: Workhub (10A1: bảng `ws_*`, việc, hàm quyền xem, Inbox; 10A2: list, đội ngũ, ma trận, thư mục, nhóm, sự kiện, chuyển giao)
+## Module 10: Workhub (10A1: bảng `ws_*`, việc, hàm quyền xem, Inbox; 10A2: list, đội ngũ, ma trận, thư mục, nhóm, sự kiện, chuyển giao; 10B1: duyệt, dời hạn, lặp, nhập nhanh, tag, đính kèm)
 
 **Chỗ gọi vào**
 - Module: `apps/api/src/modules/workspace/index.ts` `workspaceOperations` (đăng ký ở `apps/api/src/modules/index.ts`). Lệnh `workspace.task.create|update|status.set|complete|cancel|wont_do|reopen|watcher.add|watcher.remove|content.set`, truy vấn `workspace.task.get|list|inbox|history`. Menu AI `workspace` (`^workspace\.` ở `apps/api/src/core/ai-policy.ts`); quyền `workspace:task:read|write` (Manager, Leader, User; Admin và Guest không có).
@@ -558,6 +558,9 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - **Chuyển giao (10A2):** `apps/api/src/modules/workspace/transfer.ts` `workspaceTransferHandler` (khoá `workspace`), tự đăng ký khi nạp module.
 - Việc đổi hàm quyền xem: các nhánh ở `ownBranches` (vai trò, list, Leader, Manager) và hai nhánh việc con ở `taskVisibleSql`; sửa thì sửa luật JS của `apps/api/test/workspace-visibility.test.ts` cùng lúc.
 
+- **Luồng giao việc (10B1):** lệnh khai ở `apps/api/src/modules/workspace/flow-ops.ts` `workspaceFlowOperations` (đăng ký ở `apps/api/src/modules/index.ts`, cần `cfg` và `storage`). Duyệt: `apps/api/src/modules/workspace/approval.ts` `approvalOf` (task > cha > nhóm > list; tự giao và Họp luôn không duyệt) và `approverOf` (người duyệt mặc định của nhóm > list > người giao) là MỘT nơi tính; tick xong ở `changeStatus` (`tasks.ts`) gọi chúng để sang `review` hay `done`; `decideApproval` Duyệt / Trả lại. Dời hạn: `apps/api/src/modules/workspace/due-requests.ts` `createDueRequest`, `decideDueRequest`. Lặp: luật thuần `apps/api/src/modules/workspace/recurrence-rule.ts` `nextOccurrence`; sinh việc kế tiếp `apps/api/src/modules/workspace/recurrence.ts` `generateNext` (gọi trong `changeStatus` khi Xong, Không làm, Duyệt, Bỏ qua; số thứ tự lần `recurrence_seq` duy nhất nên chạy hai lần không trùng); job đêm `sweepRecurrences` (`apps/api/src/jobs/index.ts`). Nhập nhanh: hàm thuần `apps/api/src/modules/workspace/quick-add.ts` `parseQuickAdd` + `quickParse` (tra người, tag, list; lệnh `workspace.quick.parse`). Tag: `apps/api/src/modules/workspace/tags.ts`. Đính kèm: `apps/api/src/modules/workspace/attachments.ts` (file là của người tải lên, tải qua việc bằng `taskVisibleSql`). Tự rời list: `apps/api/src/modules/workspace/lists.ts` `leaveList`.
+- **Sự kiện thêm (10B1):** `ws.task.status_changed` mang `current_approver_id` và `reason` (lý do Trả lại); `ws.task.due_request` (`state`: requested, accepted, rejected, withdrawn) qua `emitDueRequest` (`events.ts`); thêm tag chung / đính kèm / lặp phát `ws.task.updated` (`tag_added`, `tag_removed`, `attachment_added`, `attachment_removed`, `recurrence`). Tag riêng không bao giờ vào lịch sử hay sự kiện.
+
 **Mẫu làm theo**
 - Thêm lệnh về việc: theo `updateTask` (tải việc bằng `loadTask` → `rightsOf` → kiểm trường → `versionedUpdate` có `where` là `taskVisibleSql({ids})` → `recomputePrivacy` nếu đổi người/list → `logHistory`).
 - Test: `apps/api/test/workspace-tasks.test.ts`, `apps/api/test/workspace-visibility.test.ts` (có test so hàm quyền với luật viết lại bằng JS trên dữ liệu ngẫu nhiên). Lệnh list/thư mục/nhóm/sự kiện/chuyển giao: `apps/api/test/workspace-lists.test.ts`. Fixture `apps/api/test/workspace-helpers.ts` `makeList` chèn list thẳng vào bảng (dùng cho test hàm quyền xem).
@@ -569,6 +572,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Không viết quyền xem thành một điều kiện OR (chậm 4-5 lần ở 500.000 việc).
 - Không đặt `is_private` bằng tay; không ghi nội dung Mô tả/Kết quả vào lịch sử hay audit.
 - Nhánh "xem được dòng gắn" KHÔNG nằm trong `taskVisibleSql` (10D làm ở đường mở từ dòng).
+- Không tính "cần duyệt" hay "ai duyệt" ở chỗ khác ngoài `approvalOf` / `approverOf`; không sinh việc lặp ngoài `generateNext`; tag riêng không được ghi vào `ws_task_history` hay outbox; tải file đính kèm phải qua `loadTask` (không trả link theo `file_id` trần).
 - Không viết lệnh list mà không đi qua `loadList` (người không mở được list nhận `not_found`, không lộ list tồn tại); không báo tên list cá nhân qua lỗi trùng tên; mọi nơi đổi việc phải phát sự kiện (`events.ts`) trong cùng giao dịch.
 
 ## Module 11: Cài đặt còn lại, Feedback (11A: server)
