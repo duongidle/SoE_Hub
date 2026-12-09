@@ -1,0 +1,607 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { AppError } from "@soe/shared";
+import { newId, versionedUpdate, wsSections, wsTaskContents, wsTaskHistory, wsTasks, wsTaskWatchers, type Executor } from "@soe/db";
+import type { Actor } from "@soe/shared";
+import { scopeIncludes, systemScope } from "../../auth/access";
+import { isConnectionActor } from "../../core/ai-gate";
+import type { HandlerCtx } from "../../core/types";
+import { recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
+
+export type Ctx = HandlerCtx<Actor>;
+export type TaskRow = typeof wsTasks.$inferSelect;
+
+export const OPEN_STATUSES = ["todo", "doing", "review"] as const;
+export const STATUSES = ["todo", "doing", "review", "done", "wont_do", "cancelled"] as const;
+export const PRIORITIES = ["high", "medium", "low"] as const;
+export const KINDS = ["task", "meeting"] as const;
+export const MAX_CHILDREN = 50;
+export const MAX_WATCHERS = 20;
+/** A meeting without an end time lasts this long (design 3.12, 8.1: 2 hours; the per-type table of design 8.1 comes with Workload). */
+export const MEETING_DEFAULT_MIN = 120;
+export const isOpen = (s: string): boolean => (OPEN_STATUSES as readonly string[]).includes(s);
+
+const Uuid = z.uuid();
+export const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày dạng YYYY-MM-DD.");
+export const TimeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ dạng HH:MM.");
+export const IsoTime = z.iso.datetime({ offset: true });
+export const Priority = z.enum(PRIORITIES);
+const MeetingInfo = z.object({ guest: z.string().max(200).optional(), place: z.string().max(300).optional(), link: z.string().max(500).optional() });
+
+export const TaskOut = z.object({
+  id: Uuid,
+  name: z.string(),
+  kind: z.string(),
+  status: z.string(),
+  list_id: Uuid.nullable(),
+  section_id: Uuid.nullable(),
+  parent_id: Uuid.nullable(),
+  row_table_id: Uuid.nullable(),
+  row_id: Uuid.nullable(),
+  is_private: z.boolean(),
+  human_only: z.boolean(),
+  assigner_id: Uuid,
+  assignee_id: Uuid.nullable(),
+  priority: z.string().nullable(),
+  due_date: z.string().nullable(),
+  due_at: z.string().nullable(),
+  plan_start: z.string().nullable(),
+  plan_end: z.string().nullable(),
+  estimate_min: z.number().nullable(),
+  due_change_count: z.number(),
+  completed_at: z.string().nullable(),
+  cancel_reason: z.string().nullable(),
+  meeting: z.unknown().nullable(),
+  source_module: z.string().nullable(),
+  source_ref: z.string().nullable(),
+  version: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+export function taskOut(r: TaskRow): z.infer<typeof TaskOut> {
+  return {
+    id: r.id, name: r.name, kind: r.kind, status: r.status, list_id: r.listId, section_id: r.sectionId, parent_id: r.parentId,
+    row_table_id: r.rowTableId, row_id: r.rowId, is_private: r.isPrivate, human_only: r.humanOnly, assigner_id: r.assignerId, assignee_id: r.assigneeId,
+    priority: r.priority, due_date: r.dueDate, due_at: iso(r.dueAt), plan_start: iso(r.planStart), plan_end: iso(r.planEnd), estimate_min: r.estimateMin,
+    due_change_count: r.dueChangeCount, completed_at: iso(r.completedAt), cancel_reason: r.cancelReason, meeting: r.meeting ?? null,
+    source_module: r.sourceModule, source_ref: r.sourceRef, version: r.version, created_at: r.createdAt.toISOString(), updated_at: r.updatedAt.toISOString(),
+  };
+}
+
+// ---- dates (Vietnam time, +07:00, no daylight saving) -------------------------------------------------------------------------------------------
+
+const VN_OFFSET_MS = 7 * 3600_000;
+export const vnDate = (d: Date): string => new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+export const dueAtOf = (date: string, time: string | null | undefined): Date | null => (time ? new Date(`${date}T${time}:00+07:00`) : null);
+const invalid = (reason: string, message: string, details: Record<string, unknown> = {}): AppError => new AppError("validation_error", message, { reason, ...details });
+
+// ---- history ------------------------------------------------------------------------------------------------------------------------------------
+
+export interface Change {
+  field: string;
+  old: unknown;
+  new: unknown;
+}
+
+/** Appends one history row per changed field (design 3.8). Content of Description / Result never goes through here: only the region and its version. */
+export async function logHistory(ctx: Pick<Ctx, "db" | "actor">, taskId: string, changes: Change[]): Promise<void> {
+  if (changes.length === 0) return;
+  await ctx.db.insert(wsTaskHistory).values(
+    changes.map((c) => ({ id: newId(), taskId, actorId: ctx.actor.userId, via: ctx.actor.via, connectionName: ctx.actor.connectionName ?? null, field: c.field, oldValue: c.old ?? null, newValue: c.new ?? null })),
+  );
+}
+
+const norm = (v: unknown): unknown => (v instanceof Date ? v.toISOString() : v === undefined ? null : v);
+export function diff(before: TaskRow, after: TaskRow, fields: [string, keyof TaskRow][]): Change[] {
+  const out: Change[] = [];
+  for (const [name, key] of fields) {
+    const a = norm(before[key]);
+    const b = norm(after[key]);
+    if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ field: name, old: a, new: b });
+  }
+  return out;
+}
+export const TRACKED: [string, keyof TaskRow][] = [
+  ["name", "name"], ["status", "status"], ["list_id", "listId"], ["section_id", "sectionId"], ["assigner_id", "assignerId"], ["assignee_id", "assigneeId"],
+  ["priority", "priority"], ["due_date", "dueDate"], ["due_at", "dueAt"], ["plan_start", "planStart"], ["plan_end", "planEnd"], ["estimate_min", "estimateMin"],
+  ["cancel_reason", "cancelReason"], ["completed_at", "completedAt"], ["meeting", "meeting"], ["is_private", "isPrivate"],
+];
+
+// ---- loading and rights -------------------------------------------------------------------------------------------------------------------------
+
+export function requireMember(v: Viewer): void {
+  if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
+}
+
+/** A task the caller sees, or `not_found` (no hint that it exists). Goes through the shared visibility function, narrowed to this id. */
+export async function loadTask(ctx: Ctx, v: Viewer, id: string): Promise<TaskRow> {
+  requireMember(v);
+  const [row] = await ctx.db
+    .select()
+    .from(wsTasks)
+    .where(and(eq(wsTasks.id, id), isNull(wsTasks.deletedAt), sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [id] })})`))
+    .limit(1);
+  if (!row) throw new AppError("not_found", "Không tìm thấy việc này.");
+  return row;
+}
+
+export interface Rights {
+  /** Private task of this person. */
+  owner: boolean;
+  isAssigner: boolean;
+  isAssignee: boolean;
+  isWatcher: boolean;
+  listRole: ListRole | null;
+  /** Edits every field (design 4: giver, list manager, Manager of the tree, Leader on a task with no list or in a list they manage). */
+  full: boolean;
+  /** Self-assigned (giver = receiver): every field, like the giver. */
+  self: boolean;
+}
+
+export async function rightsOf(ctx: Ctx, v: Viewer, t: TaskRow): Promise<Rights> {
+  const me = v.userId;
+  const isAssigner = t.assignerId === me;
+  const isAssignee = t.assigneeId === me;
+  let listRole: ListRole | null = null;
+  if (t.listId) {
+    const r = await ctx.db.execute(sql`SELECT role FROM ws_list_members WHERE /*scope:system*/ list_id = ${t.listId}::uuid AND user_id = ${me}::uuid`);
+    listRole = ((r.rows[0] as { role: ListRole } | undefined)?.role ?? null) as ListRole | null;
+  }
+  const w = await ctx.db.execute(sql`SELECT 1 FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${t.id}::uuid AND user_id = ${me}::uuid`);
+  const inSet = (ids: string[]) => ids.includes(t.assignerId) || (!!t.assigneeId && ids.includes(t.assigneeId));
+  const owner = t.isPrivate && isAssigner;
+  const lm = listRole === "manager";
+  const full =
+    owner ||
+    (!t.isPrivate && (isAssigner || lm || (v.isManager && inSet(v.tree)) || (v.isLeader && inSet(v.team) && (!t.listId || lm))));
+  return { owner, isAssigner, isAssignee, isWatcher: w.rows.length > 0, listRole, full, self: isAssigner && isAssignee };
+}
+
+/** Every channel of the AI (MCP, personal connection) is refused on a task that only a real person may tick (design 5.2). */
+export function assertHumanAllowed(actor: Actor, t: TaskRow): void {
+  if (t.humanOnly && isConnectionActor(actor)) throw new AppError("ai_not_allowed", "Việc này chỉ người thật được đổi trạng thái.", { reason: "human_only" });
+}
+
+/** Giver and receiver are people of the actor's tree who may use Workhub (not a Guest, not locked). */
+export async function assertPeople(ctx: Ctx, ids: string[]): Promise<void> {
+  const uniq = [...new Set(ids)];
+  if (uniq.length === 0) return;
+  const scope = await ctx.access.scope("org");
+  const r = await ctx.db.execute(sql`SELECT id FROM users WHERE id = ANY(${`{${uniq.join(",")}}`}::uuid[]) AND kind = 'person' AND status = 'active' AND roles && ARRAY['manager','leader','user']::text[]`);
+  const ok = new Set((r.rows as { id: string }[]).map((x) => x.id));
+  for (const id of uniq) {
+    if (!ok.has(id) || !scopeIncludes(scope, id)) throw invalid("person_not_allowed", "Người này không có trong cây của bạn hoặc không dùng được Workhub.", { user_id: id });
+  }
+}
+
+interface ListRow {
+  id: string;
+  kind: string;
+  owner_id: string;
+  tree_id: string | null;
+  status: string;
+}
+
+/**
+ * The list a task goes into: the person must be allowed to add tasks there (Manager of the tree, list manager, member; the owner of a personal
+ * list). A list the person cannot see is `not_found`. A personal list takes only the owner's own tasks (design 2.3).
+ */
+export async function checkListForTask(ctx: Ctx, v: Viewer, listId: string, o: { assignerId: string; assigneeId: string | null }): Promise<ListRow> {
+  const p = await ctx.access.requirePrincipal();
+  const r = await ctx.db.execute(sql`SELECT l.id, l.kind, l.owner_id, l.tree_id, l.status, m.role AS my_role FROM ws_lists l
+    LEFT JOIN ws_list_members m ON m.list_id = l.id AND m.user_id = ${v.userId}::uuid
+    WHERE /*scope:system*/ l.id = ${listId}::uuid AND l.deleted_at IS NULL`);
+  const l = r.rows[0] as (ListRow & { my_role: string | null }) | undefined;
+  const treeManager = v.isManager && !!l && l.tree_id === p.managerId;
+  const allowed = !!l && (l.kind === "personal" ? l.owner_id === v.userId : l.tree_id === p.managerId && (treeManager || l.my_role === "manager" || l.my_role === "member"));
+  if (!l || !allowed) throw new AppError("not_found", "Không tìm thấy list này.");
+  if (l.status === "done" || l.status === "archived") throw invalid("list_closed", "List đã xong hoặc lưu trữ, không nhận việc mới.");
+  if (l.kind === "personal" && (o.assigneeId !== v.userId || o.assignerId !== v.userId)) throw invalid("personal_list_self_only", "List cá nhân chỉ chứa việc bạn tự giao cho mình.");
+  return l;
+}
+
+export async function checkSection(db: Executor, listId: string, sectionId: string): Promise<void> {
+  const [s] = await db.select({ id: wsSections.id }).from(wsSections).where(and(systemScope(), eq(wsSections.id, sectionId), eq(wsSections.listId, listId), isNull(wsSections.deletedAt))).limit(1);
+  if (!s) throw invalid("section_invalid", "Nhóm không thuộc list này.");
+}
+
+// ---- create -------------------------------------------------------------------------------------------------------------------------------------
+
+export const CreateInput = z.object({
+  name: z.string().trim().min(1, "Tên việc không được để trống.").max(200),
+  kind: z.enum(KINDS).default("task"),
+  assignee_id: Uuid.nullish(),
+  /** Only the system account may name another giver (modules that create tasks on behalf of someone, design 5.6). */
+  assigner_id: Uuid.optional(),
+  list_id: Uuid.nullish(),
+  section_id: Uuid.nullish(),
+  parent_id: Uuid.nullish(),
+  priority: Priority.nullish(),
+  due_date: DateStr.nullish(),
+  due_time: TimeStr.nullish(),
+  plan_start: IsoTime.nullish(),
+  plan_end: IsoTime.nullish(),
+  estimate_min: z.number().int().min(5).max(60 * 999).refine((n) => n % 5 === 0, "Giờ ước lượng theo bước 5 phút.").nullish(),
+  watcher_ids: z.array(Uuid).max(MAX_WATCHERS).default([]),
+  meeting: MeetingInfo.nullish(),
+  human_only: z.boolean().default(false),
+  source_module: z.string().max(60).nullish(),
+  source_ref: z.string().max(500).nullish(),
+});
+export type CreateInputT = z.infer<typeof CreateInput>;
+
+/** Time fields shared by create and update: a meeting's deadline comes from its time; a task's from the giver. */
+function meetingDue(start: Date, end: Date | null): { dueAt: Date; dueDate: string } {
+  const at = end ?? new Date(start.getTime() + MEETING_DEFAULT_MIN * 60_000);
+  return { dueAt: at, dueDate: vnDate(at) };
+}
+
+/**
+ * Creates a task. Also the function other modules call to put a task into Workhub (design 5.6): they call it with their own handler context, so
+ * it runs in their transaction, and the command `workspace.task.create` carries the Idempotency-Key. Missing information is fine: the task
+ * then sits in the Inbox (design 2.1).
+ */
+export async function createTask(ctx: Ctx, i: CreateInputT): Promise<TaskRow> {
+  const v = await viewerOf(ctx);
+  requireMember(v);
+  const p = await ctx.access.requirePrincipal();
+  const me = v.userId;
+  const assignerId = i.assigner_id ?? me;
+  if (assignerId !== me && p.kind !== "system") throw invalid("assigner_forbidden", "Chỉ hệ thống mới giao thay người khác.");
+  const assigneeId = i.assignee_id ?? null;
+
+  let parent: TaskRow | null = null;
+  let listId = i.list_id ?? null;
+  let sectionId = i.section_id ?? null;
+  let rowTableId: string | null = null;
+  let rowId: string | null = null;
+  if (i.parent_id) {
+    parent = await loadTask(ctx, v, i.parent_id);
+    if (parent.parentId) throw invalid("subtask_depth", "Việc con không có việc con.");
+    const pr = await rightsOf(ctx, v, parent);
+    if (!pr.full && !pr.isAssignee) throw new AppError("forbidden", "Bạn không thêm được việc con cho việc này.");
+    if (!isOpen(parent.status)) throw invalid("parent_closed", "Việc cha đã đóng.");
+    const [c] = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM ws_tasks WHERE /*scope:system*/ parent_id = ${parent.id}::uuid AND deleted_at IS NULL`)).rows as { n: number }[];
+    if ((c?.n ?? 0) >= MAX_CHILDREN) throw invalid("too_many_children", `Một việc có tối đa ${MAX_CHILDREN} việc con.`);
+    if (parent.isPrivate && (assigneeId !== me || assignerId !== me)) throw invalid("private_parent_self_only", "Việc con của việc riêng tư chỉ giao cho chính chủ.");
+    // The place, the list and the row follow the parent (design 3.11).
+    listId = parent.listId;
+    sectionId = parent.sectionId;
+    rowTableId = parent.rowTableId;
+    rowId = parent.rowId;
+    if (i.due_date && parent.dueDate && i.due_date > parent.dueDate) throw invalid("due_after_parent", "Hạn việc con không được sau hạn việc cha.", { parent_due_date: parent.dueDate });
+  }
+  if (assigneeId) await assertPeople(ctx, [assigneeId, ...(assignerId !== me ? [assignerId] : [])]);
+  else if (assignerId !== me) await assertPeople(ctx, [assignerId]);
+  const watchers = [...new Set(i.watcher_ids)].filter((w) => w !== assigneeId);
+  if (watchers.length > MAX_WATCHERS) throw invalid("too_many_watchers", `Tối đa ${MAX_WATCHERS} người theo dõi.`);
+  await assertPeople(ctx, watchers);
+  if (!parent && listId) {
+    await checkListForTask(ctx, v, listId, { assignerId, assigneeId });
+    if (sectionId) await checkSection(ctx.db, listId, sectionId);
+  } else if (!listId) sectionId = null;
+
+  // Times.
+  let planStart = i.plan_start ? new Date(i.plan_start) : null;
+  const planEnd = i.plan_end ? new Date(i.plan_end) : null;
+  let dueDate = i.due_date ?? null;
+  let dueAt: Date | null = i.due_date ? dueAtOf(i.due_date, i.due_time) : null;
+  if (i.due_time && !i.due_date) throw invalid("due_time_without_date", "Có giờ hạn thì phải có ngày hạn.");
+  if (planStart && planEnd && planEnd < planStart) throw invalid("plan_range", "Lịch làm kết thúc trước khi bắt đầu.");
+  if (i.kind === "meeting") {
+    if (!planStart) throw invalid("meeting_start_required", "Họp phải có giờ bắt đầu.");
+    if (i.due_date || i.due_time) throw invalid("meeting_due_derived", "Hạn của Họp tính từ giờ kết thúc, không đặt riêng.");
+    if (planEnd && planEnd <= planStart) throw invalid("plan_range", "Giờ kết thúc phải sau giờ bắt đầu.");
+    ({ dueAt, dueDate } = meetingDue(planStart, planEnd));
+    if (parent?.dueDate && dueDate! > parent.dueDate) throw invalid("due_after_parent", "Hạn việc con không được sau hạn việc cha.", { parent_due_date: parent.dueDate });
+  } else if (i.meeting) throw invalid("meeting_only", "Chỉ việc Họp có thông tin họp.");
+  planStart = planStart ?? null;
+
+  const id = newId();
+  const [row] = await ctx.db
+    .insert(wsTasks)
+    .values({
+      id, createdBy: me, updatedBy: me, name: i.name, kind: i.kind, listId, sectionId, parentId: parent?.id ?? null, rowTableId, rowId,
+      humanOnly: i.human_only, sourceModule: i.source_module ?? null, sourceRef: i.source_ref ?? null, assignerId, assigneeId, priority: i.priority ?? null,
+      dueDate, dueAt, planStart, planEnd, estimateMin: i.estimate_min ?? null, meeting: i.meeting ?? null,
+    })
+    .returning();
+  if (watchers.length) await ctx.db.insert(wsTaskWatchers).values(watchers.map((userId) => ({ taskId: id, userId })));
+  const changed = await recomputePrivacy(ctx.db, { ids: [id] });
+  await logHistory(ctx, id, [{ field: "create", old: null, new: { name: i.name, kind: i.kind, source_module: i.source_module ?? null } }]);
+  ctx.audit({ type: "ws_task", id, details: { action: "create", kind: i.kind } });
+  return { ...row!, isPrivate: changed.find((c) => c.id === id)?.isPrivate ?? row!.isPrivate };
+}
+
+// ---- update -------------------------------------------------------------------------------------------------------------------------------------
+
+export const UpdateInput = z.object({
+  id: Uuid,
+  version: z.coerce.number().int().min(1),
+  name: z.string().trim().min(1).max(200).optional(),
+  assignee_id: Uuid.nullable().optional(),
+  assigner_id: Uuid.optional(),
+  list_id: Uuid.nullable().optional(),
+  section_id: Uuid.nullable().optional(),
+  priority: Priority.nullable().optional(),
+  due_date: DateStr.nullable().optional(),
+  due_time: TimeStr.nullable().optional(),
+  plan_start: IsoTime.nullable().optional(),
+  plan_end: IsoTime.nullable().optional(),
+  estimate_min: z.number().int().min(5).max(60 * 999).refine((n) => n % 5 === 0, "Giờ ước lượng theo bước 5 phút.").nullable().optional(),
+  meeting: MeetingInfo.nullable().optional(),
+});
+export type UpdateInputT = z.infer<typeof UpdateInput>;
+
+/** Fields the receiver changes alone (design 4): status is separate, these are priority, planning time, estimate. */
+const ASSIGNEE_FIELDS = new Set(["priority", "plan_start", "plan_end", "estimate_min"]);
+/** Fields the receiver may fill only while the giver left them empty (Inbox sorting). */
+const ASSIGNEE_IF_EMPTY = new Set(["list_id", "section_id", "due_date", "due_time"]);
+
+export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, i.id);
+  const r = await rightsOf(ctx, v, t);
+  const { id: _id, version, ...patch } = i;
+  void _id;
+  const keys = Object.keys(patch).filter((k) => (patch as Record<string, unknown>)[k] !== undefined);
+  if (keys.length === 0) return t;
+  // Who may change which field.
+  const allowed = (k: string): boolean => {
+    if (r.full || r.self) return true;
+    if (r.isAssignee && ASSIGNEE_FIELDS.has(k)) return true;
+    if (r.isAssignee && ASSIGNEE_IF_EMPTY.has(k)) {
+      if (k === "list_id") return t.listId === null;
+      if (k === "section_id") return t.sectionId === null;
+      return t.dueDate === null;
+    }
+    return false;
+  };
+  for (const k of keys) if (!allowed(k)) throw new AppError("forbidden", "Bạn không sửa được trường này của việc.", { reason: "field_forbidden", field: k });
+  if (!isOpen(t.status) && keys.some((k) => k !== "name")) throw invalid("task_closed", "Việc đã đóng: mở lại trước khi sửa.");
+
+  const set: Record<string, unknown> = {};
+  if (i.name !== undefined) set.name = i.name;
+  if (i.priority !== undefined) set.priority = i.priority;
+  if (i.estimate_min !== undefined) set.estimateMin = i.estimate_min;
+  if (i.meeting !== undefined) {
+    if (t.kind !== "meeting") throw invalid("meeting_only", "Chỉ việc Họp có thông tin họp.");
+    set.meeting = i.meeting;
+  }
+
+  // People.
+  const parent = t.parentId ? await loadParent(ctx, t.parentId) : null;
+  const newAssignee = i.assignee_id !== undefined ? i.assignee_id : t.assigneeId;
+  const newAssigner = i.assigner_id !== undefined ? i.assigner_id : t.assignerId;
+  if (i.assignee_id !== undefined) {
+    if (i.assignee_id) await assertPeople(ctx, [i.assignee_id]);
+    set.assigneeId = i.assignee_id;
+  }
+  if (i.assigner_id !== undefined) {
+    await assertPeople(ctx, [i.assigner_id]);
+    set.assignerId = i.assigner_id;
+  }
+  if (parent?.isPrivate && (newAssignee !== parent.assigneeId || newAssigner !== parent.assignerId)) throw invalid("private_parent_self_only", "Việc con của việc riêng tư chỉ giao cho chính chủ.");
+
+  // List: a sub-task takes the list of its parent, so it cannot move alone.
+  let listChanged = false;
+  if (i.list_id !== undefined || i.section_id !== undefined) {
+    if (t.parentId) throw invalid("subtask_follows_parent", "Việc con đi theo nơi chứa của việc cha: đổi ở việc cha.");
+    const newList = i.list_id !== undefined ? i.list_id : t.listId;
+    if (newList) {
+      if (i.list_id !== undefined && i.list_id !== t.listId) await checkListForTask(ctx, v, newList, { assignerId: newAssigner, assigneeId: newAssignee });
+      const sec = i.section_id !== undefined ? i.section_id : i.list_id !== undefined && i.list_id !== t.listId ? null : t.sectionId;
+      if (sec) await checkSection(ctx.db, newList, sec);
+      set.sectionId = sec;
+    } else {
+      if (i.section_id) throw invalid("section_invalid", "Nhóm thuộc về một list.");
+      set.sectionId = null;
+    }
+    if (i.list_id !== undefined) {
+      set.listId = i.list_id;
+      listChanged = i.list_id !== t.listId;
+    }
+  } else if ((i.assignee_id !== undefined || i.assigner_id !== undefined) && t.listId) {
+    // Moving a task of a personal list to someone else would break the "own tasks only" rule of that list.
+    const [l] = (await ctx.db.execute(sql`SELECT kind FROM ws_lists WHERE /*scope:system*/ id = ${t.listId}::uuid`)).rows as { kind: string }[];
+    if (l?.kind === "personal" && (newAssignee !== t.assignerId || newAssigner !== t.assignerId)) throw invalid("personal_list_self_only", "List cá nhân chỉ chứa việc bạn tự giao cho mình.");
+  }
+
+  // Times.
+  const planStart = i.plan_start !== undefined ? (i.plan_start ? new Date(i.plan_start) : null) : t.planStart;
+  const planEnd = i.plan_end !== undefined ? (i.plan_end ? new Date(i.plan_end) : null) : t.planEnd;
+  if (i.plan_start !== undefined) set.planStart = planStart;
+  if (i.plan_end !== undefined) set.planEnd = planEnd;
+  if (planStart && planEnd && planEnd < planStart) throw invalid("plan_range", "Lịch làm kết thúc trước khi bắt đầu.");
+  let dueDate = t.dueDate;
+  let dueAt = t.dueAt;
+  if (t.kind === "meeting") {
+    if (i.due_date !== undefined || i.due_time !== undefined) throw invalid("meeting_due_derived", "Hạn của Họp tính từ giờ kết thúc, không đặt riêng.");
+    if (i.plan_start === null) throw invalid("meeting_start_required", "Họp phải có giờ bắt đầu.");
+    if (planStart && planEnd && planEnd <= planStart) throw invalid("plan_range", "Giờ kết thúc phải sau giờ bắt đầu.");
+    if (i.plan_start !== undefined || i.plan_end !== undefined) ({ dueAt, dueDate } = meetingDue(planStart!, planEnd));
+  } else if (i.due_date !== undefined || i.due_time !== undefined) {
+    if (i.due_date === null) {
+      dueDate = null;
+      dueAt = null;
+    } else {
+      const date = i.due_date ?? t.dueDate;
+      if (!date) throw invalid("due_time_without_date", "Có giờ hạn thì phải có ngày hạn.");
+      dueDate = date;
+      const time = i.due_time !== undefined ? i.due_time : i.due_date !== undefined ? null : t.dueAt ? hhmm(t.dueAt) : null;
+      dueAt = dueAtOf(date, time);
+    }
+  }
+  if (dueDate !== t.dueDate || dueAt?.getTime() !== t.dueAt?.getTime()) {
+    set.dueDate = dueDate;
+    set.dueAt = dueAt;
+    if (t.dueDate && dueDate && dueDate > t.dueDate) set.dueChangeCount = t.dueChangeCount + 1;
+  }
+  if (dueDate && parent?.dueDate && dueDate > parent.dueDate) throw invalid("due_after_parent", "Hạn việc con không được sau hạn việc cha.", { parent_due_date: parent.dueDate });
+  if (dueDate && !t.parentId) {
+    const [c] = (await ctx.db.execute(sql`SELECT max(due_date)::text AS d FROM ws_tasks WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL`)).rows as { d: string | null }[];
+    if (c?.d && c.d > dueDate) throw invalid("due_before_child", "Có việc con hạn sau hạn mới của việc cha.", { child_due_date: c.d });
+  }
+
+  if (Object.keys(set).length === 0) return t;
+  // The optimistic update; the where narrows it to the tasks the caller sees (point lookup).
+  const upd = (await versionedUpdate(ctx.db, wsTasks, {
+    id: t.id, expectedVersion: version, set, actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+    where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
+  })) as unknown as TaskRow;
+
+  // The list of a parent carries over to its sub-tasks; privacy follows every change of people or list.
+  let touched = [t.id];
+  if (listChanged) {
+    const kids = await ctx.db.execute(sql`UPDATE ws_tasks SET list_id = ${i.list_id ?? null}, section_id = ${(set.sectionId as string | null | undefined) ?? null}, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1
+      WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL RETURNING id`);
+    touched = [t.id, ...(kids.rows as { id: string }[]).map((x) => x.id)];
+  }
+  if (listChanged || i.assignee_id !== undefined || i.assigner_id !== undefined) await recomputePrivacy(ctx.db, { ids: touched });
+  const [fresh] = await ctx.db.select().from(wsTasks).where(and(eq(wsTasks.id, t.id), sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`)).limit(1);
+  const after = fresh ?? upd;
+  await logHistory(ctx, t.id, diff(t, after, TRACKED));
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: "update", fields: keys } });
+  return after;
+}
+
+const hhmm = (d: Date): string => new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(11, 16);
+
+async function loadParent(ctx: Ctx, id: string): Promise<TaskRow | null> {
+  const [p] = await ctx.db.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, id), isNull(wsTasks.deletedAt))).limit(1);
+  return p ?? null;
+}
+
+// ---- status -------------------------------------------------------------------------------------------------------------------------------------
+
+const hist = (ctx: Ctx) => ({ userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId });
+
+async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: number | undefined, set: Record<string, unknown>): Promise<TaskRow> {
+  const upd = (await versionedUpdate(ctx.db, wsTasks, {
+    id: t.id, expectedVersion: version ?? t.version, set, actor: hist(ctx), where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
+  })) as unknown as TaskRow;
+  await logHistory(ctx, t.id, diff(t, upd, TRACKED));
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: "status", from: t.status, to: upd.status } });
+  return upd;
+}
+
+export type StatusAction = "set" | "complete" | "cancel" | "wont_do" | "reopen";
+
+export async function changeStatus(
+  ctx: Ctx,
+  i: { id: string; version?: number; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep" },
+): Promise<TaskRow> {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, i.id);
+  assertHumanAllowed(ctx.actor, t);
+  const r = await rightsOf(ctx, v, t);
+  const open = isOpen(t.status);
+  const deny = (m: string) => new AppError("forbidden", m);
+  switch (i.action) {
+    case "set": {
+      if (!r.isAssignee && !r.full) throw deny("Chỉ người nhận hoặc người giao đổi được trạng thái.");
+      if (!open) throw invalid("task_closed", "Việc đã đóng: mở lại trước.");
+      return applyStatus(ctx, v, t, i.version, { status: i.status });
+    }
+    case "complete": {
+      // Tick is "done": in 10A1 no task needs approval, so it goes straight to `done` (10B adds `review`).
+      if (!r.isAssignee) throw deny("Chỉ người nhận tick xong được.");
+      if (!open) throw invalid("task_closed", "Việc đã đóng.");
+      const kids = (await ctx.db.execute(sql`SELECT id FROM ws_tasks WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL AND status IN ('todo', 'doing', 'review')`)).rows as { id: string }[];
+      if (kids.length > 0 && !i.children) throw new AppError("conflict", `Còn ${kids.length} việc con đang mở.`, { reason: "open_children", open_children: kids.length });
+      if (kids.length > 0 && i.children === "complete") {
+        await ctx.db.execute(sql`UPDATE ws_tasks SET status = 'done', completed_at = now(), updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1 WHERE /*scope:system*/ id = ANY(${`{${kids.map((k) => k.id).join(",")}}`}::uuid[])`);
+        for (const k of kids) await logHistory(ctx, k.id, [{ field: "status", old: "open", new: "done" }]);
+      }
+      return applyStatus(ctx, v, t, i.version, { status: "done", completedAt: new Date() });
+    }
+    case "cancel": {
+      if (!r.full) throw deny("Chỉ người giao (hoặc người quản lý) huỷ được việc.");
+      if (!open) throw invalid("task_closed", "Việc đã đóng.");
+      return applyStatus(ctx, v, t, i.version, { status: "cancelled", cancelReason: i.reason });
+    }
+    case "wont_do": {
+      if (!r.self) throw deny("Chỉ việc tự giao mới chuyển sang Không làm.");
+      if (!open) throw invalid("task_closed", "Việc đã đóng.");
+      return applyStatus(ctx, v, t, i.version, { status: "wont_do" });
+    }
+    case "reopen": {
+      if (open) throw invalid("task_open", "Việc chưa đóng.");
+      const who = t.status === "wont_do" ? r.isAssignee : r.full;
+      if (!who) throw deny(t.status === "wont_do" ? "Chỉ người nhận mở lại việc Không làm." : "Chỉ người giao mở lại được việc.");
+      return applyStatus(ctx, v, t, i.version, { status: "doing", completedAt: null, cancelReason: null });
+    }
+  }
+}
+
+// ---- followers ----------------------------------------------------------------------------------------------------------------------------------
+
+export async function addWatcher(ctx: Ctx, i: { id: string; user_id: string }): Promise<{ watchers: string[]; is_private: boolean }> {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, i.id);
+  const r = await rightsOf(ctx, v, t);
+  const self = i.user_id === v.userId;
+  // Anyone who sees the task follows it themselves; adding another person: the receiver or someone who edits the task.
+  if (!self && !r.full && !r.isAssignee) throw new AppError("forbidden", "Bạn không thêm người theo dõi được.");
+  if (!isOpen(t.status)) throw invalid("task_closed", "Việc đã đóng.");
+  if (!self) await assertPeople(ctx, [i.user_id]);
+  const cur = await watcherIds(ctx.db, t.id);
+  if (cur.includes(i.user_id)) return { watchers: cur, is_private: t.isPrivate };
+  if (cur.length >= MAX_WATCHERS) throw invalid("too_many_watchers", `Tối đa ${MAX_WATCHERS} người theo dõi.`);
+  await ctx.db.insert(wsTaskWatchers).values({ taskId: t.id, userId: i.user_id });
+  const next = [...cur, i.user_id];
+  const changed = await recomputePrivacy(ctx.db, { ids: [t.id] });
+  await logHistory(ctx, t.id, [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))]);
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: "watcher_add" } });
+  return { watchers: next, is_private: changed[0]?.isPrivate ?? t.isPrivate };
+}
+
+export async function removeWatcher(ctx: Ctx, i: { id: string; user_id: string }): Promise<{ watchers: string[]; is_private: boolean }> {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, i.id);
+  const r = await rightsOf(ctx, v, t);
+  if (i.user_id !== v.userId && !r.full) throw new AppError("forbidden", "Bạn không bỏ người theo dõi được.");
+  const cur = await watcherIds(ctx.db, t.id);
+  if (!cur.includes(i.user_id)) return { watchers: cur, is_private: t.isPrivate };
+  await ctx.db.execute(sql`DELETE FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${t.id}::uuid AND user_id = ${i.user_id}::uuid`);
+  const next = cur.filter((x) => x !== i.user_id);
+  const changed = await recomputePrivacy(ctx.db, { ids: [t.id] });
+  await logHistory(ctx, t.id, [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))]);
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: "watcher_remove" } });
+  return { watchers: next, is_private: changed[0]?.isPrivate ?? t.isPrivate };
+}
+
+export async function watcherIds(db: Executor, taskId: string): Promise<string[]> {
+  const r = await db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${taskId}::uuid ORDER BY created_at, user_id`);
+  return (r.rows as { user_id: string }[]).map((x) => x.user_id);
+}
+
+// ---- Description and Result ---------------------------------------------------------------------------------------------------------------------
+
+export const REGIONS = ["description", "result"] as const;
+
+/**
+ * Saves the Description or the Result. Who: Description = the giver's side (edits every field); Result = the receiver, the followers and the giver's side
+ * (design 3 and 4). The audit log gets the region and the version, never the text (design 3.8).
+ */
+export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGIONS)[number]; text: string; json?: unknown; version?: number }): Promise<{ region: string; version: number }> {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, i.id);
+  const r = await rightsOf(ctx, v, t);
+  const ok = i.region === "description" ? r.full || r.self : r.full || r.isAssignee || r.isWatcher || r.self;
+  if (!ok) throw new AppError("forbidden", "Bạn không sửa được phần này của việc.", { reason: "field_forbidden", field: i.region });
+  const [cur] = (await ctx.db.execute(sql`SELECT version FROM ws_task_contents WHERE /*scope:system*/ task_id = ${t.id}::uuid AND region = ${i.region}`)).rows as { version: number }[];
+  if (cur && i.version !== undefined && i.version !== cur.version) throw new AppError("conflict", undefined, { current_version: cur.version, sent_version: i.version });
+  const next = (cur?.version ?? 0) + 1;
+  if (cur) {
+    await ctx.db.execute(sql`UPDATE ws_task_contents SET content = ${JSON.stringify(i.json ?? null)}::jsonb, text = ${i.text}, version = ${next}, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid
+      WHERE /*scope:system*/ task_id = ${t.id}::uuid AND region = ${i.region}`);
+  } else {
+    await ctx.db.insert(wsTaskContents).values({ taskId: t.id, region: i.region, content: i.json ?? null, text: i.text, version: next, updatedBy: ctx.actor.userId });
+  }
+  await logHistory(ctx, t.id, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: "content", region: i.region, version: next } });
+  return { region: i.region, version: next };
+}

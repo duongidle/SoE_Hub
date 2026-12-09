@@ -1,0 +1,148 @@
+import { sql, type SQL } from "drizzle-orm";
+import { listPage, type FieldMap } from "@soe/db";
+import { AppError, type FilterNode } from "@soe/shared";
+import type { ListOutput } from "../../core/types";
+import { isOpen, loadTask, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
+import { taskVisibleSql, viewerOf, type Viewer } from "./visibility";
+
+export const taskFields: FieldMap = {
+  id: { type: "uuid", expr: sql`t.id` },
+  name: { type: "text", expr: sql`t.name` },
+  kind: { type: "enum", expr: sql`t.kind`, values: ["task", "meeting"] },
+  list_id: { type: "uuid", expr: sql`t.list_id` },
+  section_id: { type: "uuid", expr: sql`t.section_id` },
+  parent_id: { type: "uuid", expr: sql`t.parent_id` },
+  row_table_id: { type: "uuid", expr: sql`t.row_table_id` },
+  row_id: { type: "uuid", expr: sql`t.row_id` },
+  is_private: { type: "boolean", expr: sql`t.is_private` },
+  human_only: { type: "boolean", expr: sql`t.human_only` },
+  assigner_id: { type: "uuid", expr: sql`t.assigner_id` },
+  assignee_id: { type: "uuid", expr: sql`t.assignee_id` },
+  assigner_name: { type: "text", expr: sql`ua.full_name`, sortable: false },
+  assignee_name: { type: "text", expr: sql`ub.full_name`, sortable: false },
+  priority: { type: "enum", expr: sql`t.priority`, values: ["high", "medium", "low"], sortExpr: sql`CASE t.priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END` },
+  due_date: { type: "date", expr: sql`t.due_date` },
+  due_at: { type: "datetime", expr: sql`t.due_at` },
+  plan_start: { type: "datetime", expr: sql`t.plan_start` },
+  plan_end: { type: "datetime", expr: sql`t.plan_end` },
+  status: { type: "enum", expr: sql`t.status`, values: ["todo", "doing", "review", "done", "wont_do", "cancelled"] },
+  estimate_min: { type: "number", expr: sql`t.estimate_min` },
+  due_change_count: { type: "number", expr: sql`t.due_change_count` },
+  completed_at: { type: "datetime", expr: sql`t.completed_at` },
+  cancel_reason: { type: "text", expr: sql`t.cancel_reason`, sortable: false },
+  source_module: { type: "text", expr: sql`t.source_module`, sortable: false },
+  child_total: { type: "number", expr: sql`(SELECT count(*)::int FROM ws_tasks c WHERE /*scope:system*/ c.parent_id = t.id AND c.deleted_at IS NULL)`, sortable: false },
+  child_done: { type: "number", expr: sql`(SELECT count(*)::int FROM ws_tasks c WHERE /*scope:system*/ c.parent_id = t.id AND c.deleted_at IS NULL AND c.status = 'done')`, sortable: false },
+  version: { type: "number", expr: sql`t.version` },
+  created_at: { type: "datetime", expr: sql`t.created_at` },
+  updated_at: { type: "datetime", expr: sql`t.updated_at` },
+};
+const from = sql`ws_tasks t LEFT JOIN users ua ON ua.id = t.assigner_id LEFT JOIN users ub ON ub.id = t.assignee_id`;
+const OPEN_SQL = sql`t.status IN ('todo', 'doing', 'review')`;
+
+/**
+ * The Inbox of one person (design 2.1): open tasks they receive, or created by them with no receiver, that miss a place (list or attached row; a sub-task
+ * follows its parent), a priority (a meeting needs none), a deadline or a receiver. The loose condition repeats the text of the partial index so that
+ * Postgres uses it; the exact condition follows.
+ */
+export function inboxCond(userId: string): SQL {
+  const exact = sql`((t.parent_id IS NULL AND t.list_id IS NULL AND t.row_id IS NULL) OR (t.kind <> 'meeting' AND t.priority IS NULL) OR t.due_date IS NULL OR t.assignee_id IS NULL)`;
+  return sql`t.deleted_at IS NULL AND ${OPEN_SQL} AND (
+    (t.assignee_id = ${userId}::uuid AND (t.list_id IS NULL OR t.priority IS NULL OR t.due_date IS NULL) AND ${exact})
+    OR (t.assignee_id IS NULL AND t.created_by = ${userId}::uuid))`;
+}
+
+interface ListParams {
+  filter?: FilterNode | null;
+  sort?: string | null;
+  fields?: string | null;
+  limit?: number;
+  cursor?: string | null;
+  include_total?: boolean;
+}
+
+export interface TaskListFilters {
+  assignee_id?: string;
+  assigner_id?: string;
+  list_id?: string;
+  parent_id?: string;
+  kind?: string;
+  status?: string;
+  in_inbox?: boolean;
+  due_from?: string;
+  due_to?: string;
+}
+
+/** Every read of tasks goes through here: the visibility function is part of the base condition. */
+export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer): Promise<ListOutput> {
+  if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
+  const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${taskVisibleSql(v)})`];
+  if (i.assignee_id) conds.push(sql`t.assignee_id = ${i.assignee_id}::uuid`);
+  if (i.assigner_id) conds.push(sql`t.assigner_id = ${i.assigner_id}::uuid`);
+  if (i.list_id) conds.push(sql`t.list_id = ${i.list_id}::uuid`);
+  if (i.parent_id) conds.push(sql`t.parent_id = ${i.parent_id}::uuid`);
+  if (i.kind) conds.push(sql`t.kind = ${i.kind}`);
+  const st = i.status ?? "open";
+  if (st === "open") conds.push(OPEN_SQL);
+  else if (st === "closed") conds.push(sql`t.status IN ('done', 'wont_do', 'cancelled')`);
+  else if (st !== "all") conds.push(sql`t.status = ${st}`);
+  if (i.in_inbox) conds.push(inboxCond(v.userId));
+  if (i.due_from) conds.push(sql`t.due_date >= ${i.due_from}::date`);
+  if (i.due_to) conds.push(sql`t.due_date <= ${i.due_to}::date`);
+  return listPage(ctx.db, {
+    from,
+    fields: taskFields,
+    baseWhere: sql.join(conds.map((c) => sql`(${c})`), sql` AND `),
+    filter: i.filter,
+    sort: i.sort,
+    defaultSort: [{ field: i.in_inbox ? "created_at" : "due_date", dir: i.in_inbox ? "desc" : "asc" }, { field: "id", dir: "asc" }],
+    select: i.fields,
+    limit: i.limit,
+    cursor: i.cursor,
+    includeTotal: i.include_total,
+  });
+}
+
+/** One task for its detail pane: the task, followers, sub-tasks (name, receiver, status), Description and Result, and what the caller may do. */
+export async function getTask(ctx: Ctx, id: string) {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, id);
+  const r = await rightsOf(ctx, v, t);
+  const open = isOpen(t.status);
+  const kids = await ctx.db.execute(sql`SELECT c.id, c.name, c.status, c.assignee_id, u.full_name AS assignee_name, c.due_date::text AS due_date FROM ws_tasks c LEFT JOIN users u ON u.id = c.assignee_id
+    WHERE /*scope:system*/ c.parent_id = ${t.id}::uuid AND c.deleted_at IS NULL ORDER BY c.created_at, c.id`);
+  const contents = await ctx.db.execute(sql`SELECT region, content, text, version FROM ws_task_contents WHERE /*scope:system*/ task_id = ${t.id}::uuid`);
+  const names = await ctx.db.execute(sql`SELECT id, full_name FROM users WHERE id = ANY(${`{${[t.assignerId, t.assigneeId, ...(await watcherIds(ctx.db, t.id))].filter(Boolean).join(",")}}`}::uuid[])`);
+  const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
+  const watchers = await watcherIds(ctx.db, t.id);
+  const own = (r.full || r.self) && open;
+  return {
+    ...taskOut(t),
+    assigner_name: nameOf.get(t.assignerId) ?? null,
+    assignee_name: t.assigneeId ? (nameOf.get(t.assigneeId) ?? null) : null,
+    watchers: watchers.map((w) => ({ user_id: w, full_name: nameOf.get(w) ?? null })),
+    children: (kids.rows as { id: string; name: string; status: string; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[]).map((c) => ({ id: c.id, name: c.name, status: c.status, assignee_id: c.assignee_id, assignee_name: c.assignee_name, due_date: c.due_date })),
+    contents: (contents.rows as { region: string; content: unknown; text: string; version: number }[]).map((c) => ({ region: c.region, content: c.content, text: c.text, version: c.version })),
+    can: {
+      edit_all: own,
+      edit_assignee_fields: open && (r.isAssignee || own),
+      complete: open && r.isAssignee,
+      cancel: open && r.full,
+      reopen: !open && (t.status === "wont_do" ? r.isAssignee : r.full),
+      watch: open,
+    },
+  };
+}
+
+export async function taskHistory(ctx: Ctx, id: string) {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, id);
+  const r = await ctx.db.execute(sql`SELECT h.id, h.created_at, h.actor_id, u.full_name AS actor_name, h.via, h.connection_name, h.field, h.old_value, h.new_value
+    FROM ws_task_history h LEFT JOIN users u ON u.id = h.actor_id WHERE /*scope:system*/ h.task_id = ${t.id}::uuid ORDER BY h.created_at, h.id`);
+  return {
+    items: (r.rows as { id: string; created_at: Date; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old_value: unknown; new_value: unknown }[]).map((h) => ({
+      id: h.id, at: new Date(h.created_at).toISOString(), actor_id: h.actor_id, actor_name: h.actor_name, via: h.via, connection_name: h.connection_name, field: h.field, old: h.old_value, new: h.new_value,
+    })),
+  };
+}
+

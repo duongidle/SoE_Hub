@@ -56,6 +56,9 @@ export const PERMISSIONS = {
   "feedback:feedback:read": "Xem góp ý của mình",
   "feedback:feedback:write": "Gửi góp ý, nhắn lại, rút lại góp ý của mình",
   "feedback:inbox:manage": "Xử lý feedback (xem tất cả, trả lời, đổi trạng thái)",
+  // Module 10
+  "workspace:task:read": "Xem việc trong Workhub",
+  "workspace:task:write": "Tạo, giao, sửa việc trong Workhub",
   // Business permissions used by later modules (declared now so roles are complete)
   "deal:deal:read": "Xem Quản lý Deal",
   "deal:deal:write": "Sửa deal",
@@ -96,7 +99,7 @@ const SIGNED_IN: Permission[] = ["system:whoami", "system:setting:read", "file:r
 /** Every signed-in person except guests. */
 const MEMBER: Permission[] = [...SIGNED_IN, "docs:read", "org:member:read", "knowledge:article:read", "aihub:skill:read", "datahub:datahub:use", "onboarding:path:read"];
 /** Work every member role can do with their own data (module1 section 3.2). */
-const OWN_WORK: Permission[] = ["deal:deal:read", "datahub:datahub:create", "form:form:create", "knowledge:article:post", "aihub:skill:post"];
+const OWN_WORK: Permission[] = ["deal:deal:read", "datahub:datahub:create", "form:form:create", "knowledge:article:post", "aihub:skill:post", "workspace:task:read", "workspace:task:write"];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // Admin runs the system and has NO business permissions, except reading Deals of every tree (read only).

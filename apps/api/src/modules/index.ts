@@ -19,6 +19,7 @@ import { onboardingEvents, onboardingOperations } from "./onboarding";
 import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
 import { feedbackOperations } from "./feedback";
+import { workspaceOperations } from "./workspace";
 import { publishOperations } from "./publish/ops";
 import { guestEvents, guestOperations } from "./guest";
 import { announcementOperations, notificationEvents, notificationOperations, reminderOperations } from "./notification";
@@ -53,6 +54,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...knowledgeOperations,
     ...aihubOperations,
     ...feedbackOperations(deps.config, deps.storage),
+    ...workspaceOperations,
     ...guestOperations,
     ...transferOperations,
     ...datahubOperations,

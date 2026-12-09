@@ -542,6 +542,28 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Tuỳ chọn cột "báo khi cột này được sửa" (9B): xem Module 2 và Module 6 (loại `datahub.cell.changed` ở `catalog.ts`). Không viết SQL tổng hợp riêng cho checkpoint: chỉ qua `runDefinition`. Không cấp quyền bảng cho nhân sự bằng đường khác `applyGrants`. Không để AI tick việc, xác nhận checkpoint, chốt đánh giá cuối.
 - Lộ trình đang chạy chỉ một cho mỗi nhân sự (chỉ mục duy nhất một phần), kiểm ở `plan.assign`.
 
+## Module 10: Workhub (10A1: bảng `ws_*`, việc, hàm quyền xem, Inbox)
+
+**Chỗ gọi vào**
+- Module: `apps/api/src/modules/workspace/index.ts` `workspaceOperations` (đăng ký ở `apps/api/src/modules/index.ts`). Lệnh `workspace.task.create|update|status.set|complete|cancel|wont_do|reopen|watcher.add|watcher.remove|content.set`, truy vấn `workspace.task.get|list|inbox|history`. Menu AI `workspace` (`^workspace\.` ở `apps/api/src/core/ai-policy.ts`); quyền `workspace:task:read|write` (Manager, Leader, User; Admin và Guest không có).
+- Muốn module khác tạo việc (design 5.6) → `apps/api/src/modules/workspace/tasks.ts` `createTask` (gọi bằng ctx của chính lệnh đó, chạy trong giao dịch của họ; người giao khác người gọi chỉ khi actor là tài khoản hệ thống). Lệnh `workspace.task.create` là lớp mỏng có Idempotency-Key.
+- **Mọi truy vấn đọc việc** đi qua `apps/api/src/modules/workspace/visibility.ts` `taskVisibleSql` (các nhánh nối bằng UNION, cấm gộp một điều kiện OR). `viewerOf` dựng người xem từ `computeScope` của Module 1 (Leader: đội, Manager: cây; vai Admin không mở rộng thêm). Truyền `{ ids }` để mỗi nhánh thành tra cứu điểm (lệnh một việc dùng cách này, `loadTask` ở `tasks.ts`). Danh sách dùng `apps/api/src/modules/workspace/queries.ts` `listTasks` (`listPage`, `taskFields`).
+- Việc riêng tư: cột `is_private` do hệ thống tính; sau MỌI thay đổi người giao, người nhận, người theo dõi, list, dòng gắn phải gọi `recomputePrivacy` (cùng `visibility.ts`) trong cùng giao dịch. Điều kiện viết một chỗ: `PRIVATE_COND`.
+- Quyền sửa từng việc: `tasks.ts` `rightsOf` (`full`: người giao, Quản lý list, Manager cây, Leader khi việc chưa có list hoặc mình quản lý list; `self`: tự giao; người nhận chỉ vài trường). Đổi trạng thái: `changeStatus` (cờ `human_only` chặn mọi kênh AI qua `assertHumanAllowed`). Inbox: `inboxCond` ở `queries.ts`.
+- Lịch sử trường: `logHistory` (`ws_task_history`, chỉ ghi thêm); nội dung Mô tả/Kết quả chỉ ghi tên vùng và số phiên bản (cả ở audit: `registerPrivateAuditTarget("ws_task")`).
+
+**Mẫu làm theo**
+- Thêm lệnh về việc: theo `updateTask` (tải việc bằng `loadTask` → `rightsOf` → kiểm trường → `versionedUpdate` có `where` là `taskVisibleSql({ids})` → `recomputePrivacy` nếu đổi người/list → `logHistory`).
+- Test: `apps/api/test/workspace-tasks.test.ts`, `apps/api/test/workspace-visibility.test.ts` (có test so hàm quyền với luật viết lại bằng JS trên dữ liệu ngẫu nhiên). List dựng bằng fixture `apps/api/test/workspace-helpers.ts` `makeList` (lệnh list là việc của 10A2).
+
+**Bảng chính** (`packages/db/src/schema/workspace.ts`, migration `0043_workspace.sql`): `ws_tasks` (`wsTasks`), `ws_task_contents`, `ws_task_watchers`, `ws_task_history`, `ws_lists`, `ws_list_members`, `ws_list_permissions`, `ws_sections`, `ws_folders`. Mọi bảng đăng ký `registerOwnedTable`.
+
+**Luật cấm**
+- Không đọc `ws_tasks` mà không qua `taskVisibleSql` (trừ truy vấn nội bộ đã kiểm quyền, mang dấu `/*scope:system*/`).
+- Không viết quyền xem thành một điều kiện OR (chậm 4-5 lần ở 500.000 việc).
+- Không đặt `is_private` bằng tay; không ghi nội dung Mô tả/Kết quả vào lịch sử hay audit.
+- Nhánh "xem được dòng gắn" KHÔNG nằm trong `taskVisibleSql` (10D làm ở đường mở từ dòng).
+
 ## Module 11: Cài đặt còn lại, Feedback (11A: server)
 
 **Chỗ gọi vào**

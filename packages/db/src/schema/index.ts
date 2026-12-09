@@ -17,3 +17,4 @@ export * from "./forms";
 export * from "./posts";
 export * from "./prefs";
 export * from "./feedback";
+export * from "./workspace";
