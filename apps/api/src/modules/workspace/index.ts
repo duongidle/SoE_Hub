@@ -1,16 +1,44 @@
 import { z } from "zod";
 import { listParamsShape } from "@soe/shared";
+import { sql } from "drizzle-orm";
+import { registerTrashTable } from "@soe/db";
 import { registerOwnedTable } from "../../auth/query-guard";
 import { registerPrivateAuditTarget } from "../../core/audit-privacy";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { ListOutput } from "../../core/types";
+import { CreateFolderInput, createFolder, deleteFolder, FolderOut, listFolders, pinList, reorderFolders, setPersonalFolder, UpdateFolderInput, updateFolder } from "./folders";
+import { CreateSectionInput, createSection, deleteSection, reorderSections, SectionOut, UpdateSectionInput, updateSection } from "./folders";
+import { CreateListInput, createList, deleteList, getList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setMember, setPermission, UpdateListInput, updateList } from "./lists";
 import { getTask, listTasks, taskHistory } from "./queries";
+import "./transfer";
 import { addWatcher, changeStatus, CreateInput, createTask, DateStr, KINDS, Priority, REGIONS, removeWatcher, setContent, STATUSES, TaskOut, taskOut, UpdateInput, updateTask } from "./tasks";
-import { viewerOf } from "./visibility";
+import { LIST_ROLES, viewerOf } from "./visibility";
 
-for (const t of ["ws_lists", "ws_list_members", "ws_list_permissions", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history"]) registerOwnedTable(t);
-// Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values.
+for (const t of ["ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history"]) registerOwnedTable(t);
+// Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
+registerPrivateAuditTarget("ws_list");
+registerPrivateAuditTarget("ws_folder");
+
+/** Trash of lists (design 2.3: 7 days) and sections. The rows that hang on them are removed with them (the foreign keys do not cascade). */
+export function registerWorkspaceTrash(): void {
+  registerTrashTable({
+    name: "ws_sections",
+    beforePurge: async (ex, cutoff) => {
+      await ex.execute(sql`UPDATE ws_tasks SET section_id = NULL WHERE /*scope:system*/ section_id IN (SELECT id FROM ws_sections WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff})`);
+    },
+  });
+  registerTrashTable({
+    name: "ws_lists",
+    beforePurge: async (ex, cutoff) => {
+      const doomed = sql`(SELECT id FROM ws_lists WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff})`;
+      await ex.execute(sql`UPDATE ws_tasks SET list_id = NULL, section_id = NULL WHERE /*scope:system*/ list_id IN ${doomed}`);
+      for (const t of ["ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_sections"]) {
+        await ex.execute(sql`DELETE FROM ${sql.raw(t)} WHERE /*scope:system*/ list_id IN ${doomed}`);
+      }
+    },
+  });
+}
 
 export { createTask, CreateInput } from "./tasks";
 export { taskVisibleSql, recomputePrivacy, viewerOf } from "./visibility";
@@ -194,4 +222,237 @@ export const workspaceOperations = [
   }),
 ];
 
+
+const LREAD = "workspace:list:read" as const;
+const LWRITE = "workspace:list:write" as const;
+const Role = z.enum(LIST_ROLES);
+const ListVersion = z.coerce.number().int().min(1);
+
+/** Module 10 (Stage 10A2): lists, team and matrix, folders, sections, pins. Design `module10-workspace.md` 2.2-2.4, 4.1. */
+export const workspaceListOperations = [
+  defineCommand({
+    name: "workspace.list.create",
+    summary: "Tạo list (của team hoặc cá nhân). Người tạo thành Quản lý list.",
+    description: "Tên 1-120 ký tự, không trùng trong cây (không phân biệt hoa thường và dấu). List cá nhân chỉ một người và không ai khác thấy, kể cả tên.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: CreateListInput,
+    output: ListOut,
+    http: { method: "POST", path: "/workspace/lists", status: 201 },
+    handler: async (ctx, i) => listOut(await createList(ctx, i)),
+  }),
+  defineCommand({
+    name: "workspace.list.update",
+    summary: "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung.",
+    description: "Cần `version`. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: UpdateListInput,
+    output: ListOut,
+    http: { method: "PATCH", path: "/workspace/lists/:id" },
+    handler: async (ctx, i) => listOut(await updateList(ctx, i)),
+  }),
+  defineCommand({
+    name: "workspace.list.kind.set",
+    summary: "Đổi loại list (người tạo). Cá nhân sang team hỏi xác nhận; team sang cá nhân chỉ khi đủ điều kiện.",
+    description: "Cá nhân sang team: lỗi conflict `personal_to_team_confirm` (kèm số việc sẽ thành việc công); gọi lại với `confirm: true`. Team sang cá nhân: chỉ khi đội ngũ chỉ còn người tạo, mọi việc là việc người tạo tự giao và không gắn dòng Quản lý Deal.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, kind: z.enum(["team", "personal"]), confirm: z.boolean().optional(), version: ListVersion.optional() }),
+    output: ListOut,
+    http: { method: "PUT", path: "/workspace/lists/:id/kind" },
+    handler: async (ctx, i) => listOut(await setListKind(ctx, i)),
+  }),
+  defineCommand({
+    name: "workspace.list.delete",
+    summary: "Xoá mềm list chưa có việc nào (người tạo hoặc Manager của cây). Khôi phục được trong 7 ngày.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, version: ListVersion.optional() }),
+    output: z.object({ id: Id }),
+    http: { method: "DELETE", path: "/workspace/lists/:id" },
+    handler: async (ctx, i) => deleteList(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.list.restore",
+    summary: "Khôi phục list đã xoá mềm (trong thời gian thùng rác).",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id }),
+    output: ListOut,
+    http: { method: "POST", path: "/workspace/lists/:id/restore" },
+    handler: async (ctx, i) => listOut(await restoreList(ctx, i)),
+  }),
+  defineCommand({
+    name: "workspace.list.member.set",
+    summary: "Thêm người vào đội ngũ list hoặc đổi vai trò (Quản lý list, Thành viên, Theo dõi). Luôn còn ít nhất một Quản lý list.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, user_id: Id, role: Role }),
+    output: z.object({ members: z.array(MemberOut) }),
+    http: { method: "PUT", path: "/workspace/lists/:id/members/:user_id" },
+    handler: async (ctx, i) => setMember(ctx, { list_id: i.id, user_id: i.user_id, role: i.role }),
+  }),
+  defineCommand({
+    name: "workspace.list.member.remove",
+    summary: "Bỏ người khỏi đội ngũ list. Việc mở họ nhận trong list về Inbox của họ.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, user_id: Id }),
+    output: z.object({ members: z.array(MemberOut), moved_to_inbox: z.number().int() }),
+    http: { method: "DELETE", path: "/workspace/lists/:id/members/:user_id" },
+    handler: async (ctx, i) => removeMember(ctx, { list_id: i.id, user_id: i.user_id }),
+  }),
+  defineCommand({
+    name: "workspace.list.permission.set",
+    summary: "Bật hoặc tắt một ô của ma trận phân quyền list (vai trò x quyền). Công tắc chính: `see_others` (Thấy việc của người khác trong list).",
+    description: "Cột Quản lý list luôn bật, không tắt được. Tắt `see_others` cho một vai trò: người đó chỉ thấy việc mình là người giao, người nhận, người theo dõi hoặc người duyệt hiện tại.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, role: Role, permission: z.enum(LIST_PERMS), allowed: z.boolean() }),
+    output: z.object({ matrix: z.record(z.string(), z.record(z.string(), z.boolean())) }),
+    http: { method: "PUT", path: "/workspace/lists/:id/permissions" },
+    handler: async (ctx, i) => setPermission(ctx, { list_id: i.id, role: i.role, permission: i.permission, allowed: i.allowed }),
+  }),
+  defineCommand({
+    name: "workspace.list.pin",
+    summary: "Ghim hoặc bỏ ghim một list lên đầu thanh bên của riêng tôi.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, pinned: z.boolean() }),
+    output: z.object({ list_id: Id, pinned: z.boolean() }),
+    http: { method: "PUT", path: "/workspace/lists/:id/pin" },
+    handler: async (ctx, i) => pinList(ctx, { list_id: i.id, pinned: i.pinned }),
+  }),
+  defineCommand({
+    name: "workspace.list.personal_folder.set",
+    summary: "Đặt một list tôi xem được vào thư mục riêng của tôi (hoặc bỏ ra khỏi thư mục riêng).",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, folder_id: Id.nullable() }),
+    output: z.object({ list_id: Id, folder_id: Id.nullable() }),
+    http: { method: "PUT", path: "/workspace/lists/:id/personal-folder" },
+    handler: async (ctx, i) => setPersonalFolder(ctx, { list_id: i.id, folder_id: i.folder_id }),
+  }),
+  defineQuery({
+    name: "workspace.list.list",
+    summary: "Các list tôi mở được: list team tôi có tên (Manager: mọi list team trong cây) và list cá nhân của tôi. Ghim lên đầu.",
+    permission: LREAD,
+    aiAllowed: true,
+    list: true,
+    input: z.object({ kind: z.enum(["team", "personal"]).optional(), status: z.enum([...LIST_STATUSES, "all", "not_archived"]).default("not_archived") }),
+    output: z.record(z.string(), z.unknown()),
+    http: { method: "GET", path: "/workspace/lists" },
+    handler: async (ctx, i): Promise<ListOutput> => listLists(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.list.get",
+    summary: "Chi tiết một list: trường, đội ngũ, ma trận phân quyền, nhóm công việc, ghim, thư mục riêng, và những gì tôi làm được.",
+    permission: LREAD,
+    aiAllowed: true,
+    input: z.object({ id: Id }),
+    http: { method: "GET", path: "/workspace/lists/:id" },
+    handler: async (ctx, i) => getList(ctx, i.id),
+  }),
+  defineQuery({
+    name: "workspace.list.names",
+    summary: "Tên của các list (mã cách nhau dấu phẩy) mà tôi thấy được, kể cả list tôi không mở được nhưng có việc của nhân viên tôi trong đó. List cá nhân chỉ hiện tên với chủ.",
+    permission: LREAD,
+    aiAllowed: true,
+    input: z.object({ ids: z.string().transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)).pipe(z.array(Id).max(100)) }),
+    http: { method: "GET", path: "/workspace/list-names" },
+    handler: async (ctx, i) => listNames(ctx, i.ids),
+  }),
+  defineCommand({
+    name: "workspace.folder.create",
+    summary: "Tạo thư mục gom list. Thư mục chung của cây: Manager, Leader. Thư mục riêng: chỉ chủ thấy.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: CreateFolderInput,
+    output: FolderOut,
+    http: { method: "POST", path: "/workspace/folders", status: 201 },
+    handler: async (ctx, i) => createFolder(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.folder.update",
+    summary: "Đổi tên, icon, màu hoặc thư mục cha của thư mục. Thư mục không cấp quyền xem list.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: UpdateFolderInput,
+    output: FolderOut,
+    http: { method: "PATCH", path: "/workspace/folders/:id" },
+    handler: async (ctx, i) => updateFolder(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.folder.delete",
+    summary: "Xoá thư mục: các list bên trong ra ngoài gốc (không xoá list), thư mục con lên một cấp.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id }),
+    output: z.object({ id: Id, lists_released: z.number().int() }),
+    http: { method: "DELETE", path: "/workspace/folders/:id" },
+    handler: async (ctx, i) => deleteFolder(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.folder.reorder",
+    summary: "Sắp xếp các thư mục cùng cấp (cùng thư mục cha) theo thứ tự `ids`.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ scope: z.enum(["shared", "personal"]), parent_id: Id.nullish(), ids: z.array(Id).max(500) }),
+    output: z.object({ ids: z.array(Id) }),
+    http: { method: "PUT", path: "/workspace/folders/order" },
+    handler: async (ctx, i) => reorderFolders(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.folder.list",
+    summary: "Thư mục chung của cây và thư mục riêng của tôi, kèm mã các list tôi xem được trong từng thư mục. Thư mục chung không còn list nào tôi xem được thì ẩn (trừ Manager, Leader).",
+    permission: LREAD,
+    aiAllowed: true,
+    input: z.object({}),
+    http: { method: "GET", path: "/workspace/folders" },
+    handler: async (ctx) => listFolders(ctx),
+  }),
+  defineCommand({
+    name: "workspace.section.create",
+    summary: "Thêm nhóm công việc vào list (Quản lý list, Manager; thêm vai trò nếu ma trận bật).",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, name: CreateSectionInput.shape.name, description: CreateSectionInput.shape.description, due_date: CreateSectionInput.shape.due_date }),
+    output: SectionOut,
+    http: { method: "POST", path: "/workspace/lists/:id/sections", status: 201 },
+    handler: async (ctx, i) => createSection(ctx, { list_id: i.id, name: i.name, description: i.description, due_date: i.due_date }),
+  }),
+  defineCommand({
+    name: "workspace.section.update",
+    summary: "Sửa nhóm công việc: tên, mô tả, thời hạn.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: UpdateSectionInput,
+    output: SectionOut,
+    http: { method: "PATCH", path: "/workspace/sections/:id" },
+    handler: async (ctx, i) => updateSection(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.section.delete",
+    summary: "Xoá nhóm công việc: các việc trong đó về \"Không có nhóm\", không bị xoá.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id }),
+    output: z.object({ id: Id, tasks_released: z.number().int() }),
+    http: { method: "DELETE", path: "/workspace/sections/:id" },
+    handler: async (ctx, i) => deleteSection(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.section.reorder",
+    summary: "Sắp xếp các nhóm công việc của list theo thứ tự `ids` (phải đủ mọi nhóm của list).",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id, ids: z.array(Id).max(200) }),
+    output: z.object({ ids: z.array(Id) }),
+    http: { method: "PUT", path: "/workspace/lists/:id/sections/order" },
+    handler: async (ctx, i) => reorderSections(ctx, { list_id: i.id, ids: i.ids }),
+  }),
+];
+
 export { Priority };
+export { workspaceEvents } from "./events";

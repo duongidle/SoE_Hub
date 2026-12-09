@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import { newId, versionedUpdate, wsSections, wsTaskContents, wsTaskHistory, wsTasks, wsTaskWatchers, type Executor } from "@soe/db";
@@ -6,6 +6,7 @@ import type { Actor } from "@soe/shared";
 import { scopeIncludes, systemScope } from "../../auth/access";
 import { isConnectionActor } from "../../core/ai-gate";
 import type { HandlerCtx } from "../../core/types";
+import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
 import { recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
 
 export type Ctx = HandlerCtx<Actor>;
@@ -312,7 +313,9 @@ export async function createTask(ctx: Ctx, i: CreateInputT): Promise<TaskRow> {
   const changed = await recomputePrivacy(ctx.db, { ids: [id] });
   await logHistory(ctx, id, [{ field: "create", old: null, new: { name: i.name, kind: i.kind, source_module: i.source_module ?? null } }]);
   ctx.audit({ type: "ws_task", id, details: { action: "create", kind: i.kind } });
-  return { ...row!, isPrivate: changed.find((c) => c.id === id)?.isPrivate ?? row!.isPrivate };
+  const made = { ...row!, isPrivate: changed.find((c) => c.id === id)?.isPrivate ?? row!.isPrivate };
+  await emitTaskCreated(ctx, made, watchers);
+  return made;
 }
 
 // ---- update -------------------------------------------------------------------------------------------------------------------------------------
@@ -454,16 +457,30 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
 
   // The list of a parent carries over to its sub-tasks; privacy follows every change of people or list.
   let touched = [t.id];
+  let kidIds: string[] = [];
   if (listChanged) {
     const kids = await ctx.db.execute(sql`UPDATE ws_tasks SET list_id = ${i.list_id ?? null}, section_id = ${(set.sectionId as string | null | undefined) ?? null}, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1
       WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL RETURNING id`);
-    touched = [t.id, ...(kids.rows as { id: string }[]).map((x) => x.id)];
+    kidIds = (kids.rows as { id: string }[]).map((x) => x.id);
+    touched = [t.id, ...kidIds];
   }
-  if (listChanged || i.assignee_id !== undefined || i.assigner_id !== undefined) await recomputePrivacy(ctx.db, { ids: touched });
+  const flipped = listChanged || i.assignee_id !== undefined || i.assigner_id !== undefined ? await recomputePrivacy(ctx.db, { ids: touched }) : [];
   const [fresh] = await ctx.db.select().from(wsTasks).where(and(eq(wsTasks.id, t.id), sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`)).limit(1);
   const after = fresh ?? upd;
-  await logHistory(ctx, t.id, diff(t, after, TRACKED));
+  const changes = diff(t, after, TRACKED);
+  await logHistory(ctx, t.id, changes);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "update", fields: keys } });
+  await emitTaskUpdated(ctx, after, changes);
+  // The sub-tasks followed their parent to the new list (and may have changed privacy with it): each one is a changed task for the consumers.
+  if (kidIds.length > 0) {
+    const kids = await ctx.db.select().from(wsTasks).where(and(systemScope(), inArray(wsTasks.id, kidIds)));
+    for (const k of kids) {
+      const kc: Change[] = [{ field: "list_id", old: t.listId, new: k.listId }, { field: "section_id", old: t.sectionId, new: k.sectionId }];
+      const f = flipped.find((x) => x.id === k.id);
+      if (f) kc.push({ field: "is_private", old: !f.isPrivate, new: f.isPrivate });
+      await emitTaskUpdated(ctx, k, kc);
+    }
+  }
   return after;
 }
 
@@ -484,6 +501,7 @@ async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: number | un
   })) as unknown as TaskRow;
   await logHistory(ctx, t.id, diff(t, upd, TRACKED));
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "status", from: t.status, to: upd.status } });
+  await emitTaskStatus(ctx, upd, t.status);
   return upd;
 }
 
@@ -512,8 +530,15 @@ export async function changeStatus(
       const kids = (await ctx.db.execute(sql`SELECT id FROM ws_tasks WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL AND status IN ('todo', 'doing', 'review')`)).rows as { id: string }[];
       if (kids.length > 0 && !i.children) throw new AppError("conflict", `Còn ${kids.length} việc con đang mở.`, { reason: "open_children", open_children: kids.length });
       if (kids.length > 0 && i.children === "complete") {
-        await ctx.db.execute(sql`UPDATE ws_tasks SET status = 'done', completed_at = now(), updated_at = now(), updated_by = ${ctx.actor.userId}::uuid, version = version + 1 WHERE /*scope:system*/ id = ANY(${`{${kids.map((k) => k.id).join(",")}}`}::uuid[])`);
-        for (const k of kids) await logHistory(ctx, k.id, [{ field: "status", old: "open", new: "done" }]);
+        const closed = await ctx.db
+          .update(wsTasks)
+          .set({ status: "done", completedAt: new Date(), updatedAt: new Date(), updatedBy: ctx.actor.userId, version: sql`${wsTasks.version} + 1` })
+          .where(and(systemScope(), inArray(wsTasks.id, kids.map((k) => k.id))))
+          .returning();
+        for (const k of closed) {
+          await logHistory(ctx, k.id, [{ field: "status", old: "open", new: "done" }]);
+          await emitTaskStatus(ctx, k, "open");
+        }
       }
       return applyStatus(ctx, v, t, i.version, { status: "done", completedAt: new Date() });
     }
@@ -553,8 +578,10 @@ export async function addWatcher(ctx: Ctx, i: { id: string; user_id: string }): 
   await ctx.db.insert(wsTaskWatchers).values({ taskId: t.id, userId: i.user_id });
   const next = [...cur, i.user_id];
   const changed = await recomputePrivacy(ctx.db, { ids: [t.id] });
-  await logHistory(ctx, t.id, [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))]);
+  const wchanges = [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))];
+  await logHistory(ctx, t.id, wchanges);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "watcher_add" } });
+  await emitTaskUpdated(ctx, { ...t, isPrivate: changed[0]?.isPrivate ?? t.isPrivate }, wchanges);
   return { watchers: next, is_private: changed[0]?.isPrivate ?? t.isPrivate };
 }
 
@@ -568,8 +595,10 @@ export async function removeWatcher(ctx: Ctx, i: { id: string; user_id: string }
   await ctx.db.execute(sql`DELETE FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${t.id}::uuid AND user_id = ${i.user_id}::uuid`);
   const next = cur.filter((x) => x !== i.user_id);
   const changed = await recomputePrivacy(ctx.db, { ids: [t.id] });
-  await logHistory(ctx, t.id, [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))]);
+  const wchanges = [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))];
+  await logHistory(ctx, t.id, wchanges);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "watcher_remove" } });
+  await emitTaskUpdated(ctx, { ...t, isPrivate: changed[0]?.isPrivate ?? t.isPrivate }, wchanges);
   return { watchers: next, is_private: changed[0]?.isPrivate ?? t.isPrivate };
 }
 
@@ -603,5 +632,6 @@ export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGI
   }
   await logHistory(ctx, t.id, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "content", region: i.region, version: next } });
+  await emitTaskUpdated(ctx, t, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
   return { region: i.region, version: next };
 }

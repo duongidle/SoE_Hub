@@ -542,7 +542,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Tuỳ chọn cột "báo khi cột này được sửa" (9B): xem Module 2 và Module 6 (loại `datahub.cell.changed` ở `catalog.ts`). Không viết SQL tổng hợp riêng cho checkpoint: chỉ qua `runDefinition`. Không cấp quyền bảng cho nhân sự bằng đường khác `applyGrants`. Không để AI tick việc, xác nhận checkpoint, chốt đánh giá cuối.
 - Lộ trình đang chạy chỉ một cho mỗi nhân sự (chỉ mục duy nhất một phần), kiểm ở `plan.assign`.
 
-## Module 10: Workhub (10A1: bảng `ws_*`, việc, hàm quyền xem, Inbox)
+## Module 10: Workhub (10A1: bảng `ws_*`, việc, hàm quyền xem, Inbox; 10A2: list, đội ngũ, ma trận, thư mục, nhóm, sự kiện, chuyển giao)
 
 **Chỗ gọi vào**
 - Module: `apps/api/src/modules/workspace/index.ts` `workspaceOperations` (đăng ký ở `apps/api/src/modules/index.ts`). Lệnh `workspace.task.create|update|status.set|complete|cancel|wont_do|reopen|watcher.add|watcher.remove|content.set`, truy vấn `workspace.task.get|list|inbox|history`. Menu AI `workspace` (`^workspace\.` ở `apps/api/src/core/ai-policy.ts`); quyền `workspace:task:read|write` (Manager, Leader, User; Admin và Guest không có).
@@ -552,17 +552,23 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Quyền sửa từng việc: `tasks.ts` `rightsOf` (`full`: người giao, Quản lý list, Manager cây, Leader khi việc chưa có list hoặc mình quản lý list; `self`: tự giao; người nhận chỉ vài trường). Đổi trạng thái: `changeStatus` (cờ `human_only` chặn mọi kênh AI qua `assertHumanAllowed`). Inbox: `inboxCond` ở `queries.ts`.
 - Lịch sử trường: `logHistory` (`ws_task_history`, chỉ ghi thêm); nội dung Mô tả/Kết quả chỉ ghi tên vùng và số phiên bản (cả ở audit: `registerPrivateAuditTarget("ws_task")`).
 
+- **List, thư mục, nhóm (10A2):** `workspace/lists.ts` (tạo, sửa, đổi loại, xoá mềm/khôi phục, đội ngũ, ma trận, đọc; `loadList(ctx, id, "open"|"manage")` là cổng quyền mở/sửa list, `openableListSql` là luật "mở được list" viết một chỗ, `nameKey` chuẩn hoá tên, `permissionMatrix` + `MATRIX_DEFAULTS`), `workspace/folders.ts` (thư mục chung/riêng, nhóm công việc, ghim, thư mục riêng của list). Lệnh `workspace.list.*`, `workspace.folder.*`, `workspace.section.*` khai ở `workspace/index.ts` `workspaceListOperations`; quyền `workspace:list:read|write`.
+- **Sự kiện (10A2):** `workspace/events.ts`: `ws.task.created|updated|status_changed`, `ws.list.changed`, `ws.folder.changed`; gọi `emitTaskCreated|emitTaskUpdated|emitTaskStatus|emitList|emitFolder` trong cùng giao dịch với lệnh (ghi thẳng outbox, không qua `ctx.emit`). Việc thêm lệnh làm đổi việc thì **bắt buộc** gọi hàm phát sự kiện tương ứng; người nghe (10B thông báo, 10D cột Việc tiếp theo) đọc payload `TaskEventBase`, bỏ qua `is_private`.
+- **Chuyển giao (10A2):** `workspace/transfer.ts` `workspaceTransferHandler` (khoá `workspace`), tự đăng ký khi nạp module.
+- Việc đổi hàm quyền xem: các nhánh ở `ownBranches` (vai trò, list, Leader, Manager) và hai nhánh việc con ở `taskVisibleSql`; sửa thì sửa luật JS của `apps/api/test/workspace-visibility.test.ts` cùng lúc.
+
 **Mẫu làm theo**
 - Thêm lệnh về việc: theo `updateTask` (tải việc bằng `loadTask` → `rightsOf` → kiểm trường → `versionedUpdate` có `where` là `taskVisibleSql({ids})` → `recomputePrivacy` nếu đổi người/list → `logHistory`).
-- Test: `apps/api/test/workspace-tasks.test.ts`, `apps/api/test/workspace-visibility.test.ts` (có test so hàm quyền với luật viết lại bằng JS trên dữ liệu ngẫu nhiên). List dựng bằng fixture `apps/api/test/workspace-helpers.ts` `makeList` (lệnh list là việc của 10A2).
+- Test: `apps/api/test/workspace-tasks.test.ts`, `apps/api/test/workspace-visibility.test.ts` (có test so hàm quyền với luật viết lại bằng JS trên dữ liệu ngẫu nhiên). Lệnh list/thư mục/nhóm/sự kiện/chuyển giao: `apps/api/test/workspace-lists.test.ts`. Fixture `apps/api/test/workspace-helpers.ts` `makeList` chèn list thẳng vào bảng (dùng cho test hàm quyền xem).
 
-**Bảng chính** (`packages/db/src/schema/workspace.ts`, migration `0043_workspace.sql`): `ws_tasks` (`wsTasks`), `ws_task_contents`, `ws_task_watchers`, `ws_task_history`, `ws_lists`, `ws_list_members`, `ws_list_permissions`, `ws_sections`, `ws_folders`. Mọi bảng đăng ký `registerOwnedTable`.
+**Bảng chính** (`packages/db/src/schema/workspace.ts`, migration `0043_workspace.sql`, `0044_workspace_lists.sql`): `ws_tasks` (`wsTasks`), `ws_task_contents`, `ws_task_watchers`, `ws_task_history`, `ws_lists`, `ws_list_members`, `ws_list_permissions`, `ws_list_pins`, `ws_list_folder_links`, `ws_sections`, `ws_folders`. Mọi bảng đăng ký `registerOwnedTable`; `ws_lists` và `ws_sections` có thùng rác (`registerWorkspaceTrash`).
 
 **Luật cấm**
 - Không đọc `ws_tasks` mà không qua `taskVisibleSql` (trừ truy vấn nội bộ đã kiểm quyền, mang dấu `/*scope:system*/`).
 - Không viết quyền xem thành một điều kiện OR (chậm 4-5 lần ở 500.000 việc).
 - Không đặt `is_private` bằng tay; không ghi nội dung Mô tả/Kết quả vào lịch sử hay audit.
 - Nhánh "xem được dòng gắn" KHÔNG nằm trong `taskVisibleSql` (10D làm ở đường mở từ dòng).
+- Không viết lệnh list mà không đi qua `loadList` (người không mở được list nhận `not_found`, không lộ list tồn tại); không báo tên list cá nhân qua lỗi trùng tên; mọi nơi đổi việc phải phát sự kiện (`events.ts`) trong cùng giao dịch.
 
 ## Module 11: Cài đặt còn lại, Feedback (11A: server)
 

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid, date, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, date, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { newId, standardColumns } from "./columns";
 import { users } from "./users";
 
@@ -14,8 +14,22 @@ export const wsLists = pgTable(
   {
     ...standardColumns(),
     name: text("name").notNull(),
+    /** The name folded for comparison: lower case, no accents, single spaces (see `nameKey` in the workspace module). Unique inside a tree for team lists. */
+    nameKey: text("name_key").notNull().default(""),
     /** `team` | `personal`. */
     kind: text("kind").notNull().default("team"),
+    icon: text("icon"),
+    color: text("color"),
+    /** Goal ("Xong list này thì có gì"): plain text. */
+    goal: text("goal"),
+    /** The list's notes page (editor JSON, design 2.3). */
+    note: jsonb("note"),
+    startDate: date("start_date", { mode: "string" }),
+    dueDate: date("due_date", { mode: "string" }),
+    /** `high` | `medium` | `low` | null. */
+    priority: text("priority"),
+    /** One of the six views of design 9.2: `list` | `board` | `calendar` | `table` | `gantt` | `matrix`. */
+    defaultView: text("default_view"),
     /** The Manager whose tree the list belongs to (names are unique inside a tree). */
     treeId: uuid("tree_id").references((): AnyPgColumn => users.id),
     /** Creator; for a personal list the only person who sees it. */
@@ -28,7 +42,13 @@ export const wsLists = pgTable(
     /** `required` | `none` (design 3.5, used from 10B). */
     approval: text("approval").notNull().default("required"),
   },
-  (t) => [index("ws_lists_tree_idx").on(t.treeId, t.status).where(sql`${t.deletedAt} IS NULL`), index("ws_lists_owner_idx").on(t.ownerId).where(sql`${t.deletedAt} IS NULL`)],
+  (t) => [
+    index("ws_lists_tree_idx").on(t.treeId, t.status).where(sql`${t.deletedAt} IS NULL`),
+    index("ws_lists_owner_idx").on(t.ownerId).where(sql`${t.deletedAt} IS NULL`),
+    // A team list name is unique inside the tree; a personal list name only among the owner's own personal lists (a personal name must never be probed by others).
+    uniqueIndex("ws_lists_team_name_uq").on(t.treeId, t.nameKey).where(sql`${t.deletedAt} IS NULL AND ${t.kind} = 'team'`),
+    uniqueIndex("ws_lists_personal_name_uq").on(t.ownerId, t.nameKey).where(sql`${t.deletedAt} IS NULL AND ${t.kind} = 'personal'`),
+  ],
 );
 
 export const wsListMembers = pgTable(
@@ -88,9 +108,44 @@ export const wsSections = pgTable(
       .notNull()
       .references(() => wsLists.id),
     name: text("name").notNull(),
+    description: text("description"),
+    /** Optional deadline of the section (design 2.4). */
+    dueDate: date("due_date", { mode: "string" }),
     position: integer("position").notNull().default(0),
   },
   (t) => [index("ws_sections_list_idx").on(t.listId, t.position).where(sql`${t.deletedAt} IS NULL`)],
+);
+
+/** A person's own pin of a list: it goes to the top of their sidebar (design 2.3). Nobody else sees it. */
+export const wsListPins = pgTable(
+  "ws_list_pins",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => wsLists.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.listId] })],
+);
+
+/** Where a person put a list in one of their own (personal) folders. A list sits in at most one personal folder per person (design 2.2). */
+export const wsListFolderLinks = pgTable(
+  "ws_list_folder_links",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => wsLists.id),
+    folderId: uuid("folder_id")
+      .notNull()
+      .references(() => wsFolders.id),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.listId] }), index("ws_list_folder_links_folder_idx").on(t.folderId)],
 );
 
 export const wsTasks = pgTable(

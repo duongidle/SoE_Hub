@@ -309,6 +309,13 @@
       "when": 1796824633283,
       "tag": "0043_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796825634083,
+      "tag": "0044_workspace_lists",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,164 @@
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { enqueueOutbox, type Executor } from "@soe/db";
+import { toActorRef, type Actor } from "@soe/shared";
+import type { Db } from "@soe/db";
+import type { EventDef } from "../../core/events";
+import type { Audience } from "../../core/events";
+import type { TaskRow } from "./tasks";
+
+/**
+ * Events of Workhub (design module10 5, 10). One event per command and per task it changes, written to the outbox in the SAME transaction as the
+ * command. The payload carries the whole picture of the task AFTER the change (people, place, deadline, status, privacy), so that the consumers
+ * (10B notifications and deadline reminders, 10C live refresh, 10D the "next task" column of a Datahub row by `row_table_id` + `row_id`) never
+ * read the task again. A consumer must skip `is_private` tasks: nobody but the owner may be told about them.
+ *
+ * They are written with `enqueueOutbox` and not with `ctx.emit` because `createTask` runs inside the commands of OTHER modules (design 5.6), whose
+ * `emits` list cannot name Workhub events.
+ */
+const Id = z.uuid();
+const Change = z.object({ field: z.string(), old: z.unknown(), new: z.unknown() });
+
+export const TaskEventBase = z.object({
+  task_id: Id,
+  name: z.string(),
+  kind: z.string(),
+  status: z.string(),
+  parent_id: Id.nullable(),
+  list_id: Id.nullable(),
+  section_id: Id.nullable(),
+  row_table_id: Id.nullable(),
+  row_id: Id.nullable(),
+  assigner_id: Id,
+  assignee_id: Id.nullable(),
+  current_approver_id: Id.nullable(),
+  watcher_ids: z.array(Id),
+  priority: z.string().nullable(),
+  due_date: z.string().nullable(),
+  due_at: z.string().nullable(),
+  is_private: z.boolean(),
+  version: z.number().int(),
+  /** Who did it (null for the system). */
+  actor_id: Id.nullable(),
+});
+export type TaskEventBaseT = z.infer<typeof TaskEventBase>;
+
+const ListChange = ["created", "updated", "status_changed", "kind_changed", "deleted", "restored", "members_changed", "permissions_changed", "sections_changed"] as const;
+
+/** People who may see a task, for the SSE signal (design module1 10: only those who may see the object). A private task: its owner. */
+async function taskAudience(p: TaskEventBaseT, db: Db): Promise<Audience | null> {
+  if (p.is_private) return { users: [p.assigner_id] };
+  const users = new Set<string>([p.assigner_id, ...p.watcher_ids]);
+  if (p.assignee_id) users.add(p.assignee_id);
+  if (p.current_approver_id) users.add(p.current_approver_id);
+  const people = [p.assigner_id, p.assignee_id].filter((x): x is string => !!x);
+  // Leader and Manager of the giver and the receiver see their tasks (design 4, rule 5).
+  const chain = await db.execute(sql`SELECT leader_id, manager_id FROM org_memberships WHERE /*scope:system*/ user_id = ANY(${`{${people.join(",")}}`}::uuid[]) AND valid_to IS NULL`);
+  for (const r of chain.rows as { leader_id: string | null; manager_id: string | null }[]) {
+    if (r.leader_id) users.add(r.leader_id);
+    if (r.manager_id) users.add(r.manager_id);
+  }
+  if (p.list_id) {
+    const ms = await db.execute(sql`SELECT m.user_id FROM ws_list_members m WHERE /*scope:system*/ m.list_id = ${p.list_id}::uuid
+      AND (m.role = 'manager' OR NOT EXISTS (SELECT 1 FROM ws_list_permissions x WHERE x.list_id = m.list_id AND x.role = m.role AND x.permission = 'see_others' AND NOT x.allowed))`);
+    for (const r of ms.rows as { user_id: string }[]) users.add(r.user_id);
+  }
+  return { users: [...users] };
+}
+
+export const workspaceEvents: EventDef[] = [
+  {
+    name: "ws.task.created",
+    version: 1,
+    description: "Một việc mới được tạo (kể cả việc con, Họp, việc do module khác tạo qua `createTask`).",
+    schema: TaskEventBase.extend({ plan_start: z.string().nullable(), source_module: z.string().nullable(), source_ref: z.string().nullable() }),
+    audience: taskAudience,
+  },
+  {
+    name: "ws.task.updated",
+    version: 1,
+    description: "Một việc đổi trường (tên, người, list, nhóm, hạn, ưu tiên, giờ, người theo dõi, nội dung, riêng tư). `changes` là danh sách trường đổi kèm giá trị cũ và mới; nội dung Mô tả/Kết quả chỉ ghi tên vùng.",
+    schema: TaskEventBase.extend({ changed: z.array(z.string()), changes: z.array(Change) }),
+    audience: taskAudience,
+  },
+  {
+    name: "ws.task.status_changed",
+    version: 1,
+    description: "Trạng thái của một việc đổi (Cần làm, Đang làm, Xong, Huỷ, Không làm, mở lại). Việc con đóng cùng việc cha có sự kiện riêng.",
+    schema: TaskEventBase.extend({ from: z.string(), to: z.string(), reason: z.string().nullable() }),
+    audience: taskAudience,
+  },
+  {
+    name: "ws.list.changed",
+    version: 1,
+    description: "Một list đổi (tạo, sửa, trạng thái, loại, xoá mềm, khôi phục, đội ngũ, công tắc quyền, nhóm công việc).",
+    schema: z.object({ list_id: Id, tree_id: Id.nullable(), owner_id: Id, kind: z.string(), change: z.enum(ListChange), actor_id: Id.nullable() }),
+    audience: async (p: { list_id: string; owner_id: string; kind: string; tree_id: string | null }, db: Db) => {
+      const users = new Set<string>([p.owner_id]);
+      if (p.kind === "team") {
+        const ms = await db.execute(sql`SELECT user_id FROM ws_list_members WHERE /*scope:system*/ list_id = ${p.list_id}::uuid`);
+        for (const r of ms.rows as { user_id: string }[]) users.add(r.user_id);
+        if (p.tree_id) users.add(p.tree_id);
+      }
+      return { users: [...users] };
+    },
+  },
+  {
+    name: "ws.folder.changed",
+    version: 1,
+    description: "Một thư mục đổi (tạo, sửa, xoá, sắp xếp, đổi list bên trong). Thư mục riêng chỉ báo chủ.",
+    schema: z.object({ scope: z.enum(["shared", "personal"]), tree_id: Id.nullable(), owner_id: Id.nullable(), folder_id: Id.nullable(), change: z.string(), actor_id: Id.nullable() }),
+    audience: async (p: { scope: string; owner_id: string | null; tree_id: string | null }, db: Db) => {
+      if (p.scope === "personal") return p.owner_id ? { users: [p.owner_id] } : null;
+      if (!p.tree_id) return null;
+      const r = await db.execute(sql`SELECT user_id FROM org_memberships WHERE /*scope:system*/ manager_id = ${p.tree_id}::uuid AND valid_to IS NULL`);
+      return { users: [p.tree_id, ...(r.rows as { user_id: string }[]).map((x) => x.user_id)] };
+    },
+  },
+];
+
+const defOf = (name: string): EventDef => workspaceEvents.find((e) => e.name === name)!;
+
+interface EmitCtx {
+  db: Executor;
+  actor: Actor;
+  requestId: string | null;
+}
+
+async function write(ctx: EmitCtx, name: string, aggregateType: string, aggregateId: string, payload: Record<string, unknown>): Promise<void> {
+  const def = defOf(name);
+  await enqueueOutbox(ctx.db, { event: name, eventVersion: def.version, aggregateType, aggregateId, payload: def.schema.parse(payload) as Record<string, unknown>, actor: toActorRef(ctx.actor), requestId: ctx.requestId });
+}
+
+const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+
+/** The state of a task after a change, as the shared part of every task event. `watchers` is read again when not given (one cheap lookup). */
+export async function taskEventBase(ctx: EmitCtx, t: TaskRow, watchers?: string[]): Promise<TaskEventBaseT> {
+  const w = watchers ?? ((await ctx.db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${t.id}::uuid ORDER BY created_at, user_id`)).rows as { user_id: string }[]).map((x) => x.user_id);
+  return {
+    task_id: t.id, name: t.name, kind: t.kind, status: t.status, parent_id: t.parentId, list_id: t.listId, section_id: t.sectionId, row_table_id: t.rowTableId, row_id: t.rowId,
+    assigner_id: t.assignerId, assignee_id: t.assigneeId, current_approver_id: t.currentApproverId, watcher_ids: w, priority: t.priority, due_date: t.dueDate, due_at: iso(t.dueAt),
+    is_private: t.isPrivate, version: t.version, actor_id: ctx.actor.userId,
+  };
+}
+
+export async function emitTaskCreated(ctx: EmitCtx, t: TaskRow, watchers: string[]): Promise<void> {
+  await write(ctx, "ws.task.created", "ws_task", t.id, { ...(await taskEventBase(ctx, t, watchers)), plan_start: iso(t.planStart), source_module: t.sourceModule, source_ref: t.sourceRef });
+}
+
+export async function emitTaskUpdated(ctx: EmitCtx, t: TaskRow, changes: { field: string; old: unknown; new: unknown }[]): Promise<void> {
+  if (changes.length === 0) return;
+  await write(ctx, "ws.task.updated", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), changed: changes.map((c) => c.field), changes: changes.map((c) => ({ field: c.field, old: c.old ?? null, new: c.new ?? null })) });
+}
+
+export async function emitTaskStatus(ctx: EmitCtx, t: TaskRow, from: string): Promise<void> {
+  await write(ctx, "ws.task.status_changed", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), from, to: t.status, reason: t.cancelReason });
+}
+
+export async function emitList(ctx: EmitCtx, l: { id: string; treeId: string | null; ownerId: string; kind: string }, change: (typeof ListChange)[number]): Promise<void> {
+  await write(ctx, "ws.list.changed", "ws_list", l.id, { list_id: l.id, tree_id: l.treeId, owner_id: l.ownerId, kind: l.kind, change, actor_id: ctx.actor.userId });
+}
+
+export async function emitFolder(ctx: EmitCtx, f: { scope: "shared" | "personal"; treeId: string | null; ownerId: string | null; id: string | null }, change: string): Promise<void> {
+  await write(ctx, "ws.folder.changed", "ws_folder", f.id ?? f.treeId ?? ctx.actor.userId, { scope: f.scope, tree_id: f.treeId, owner_id: f.ownerId, folder_id: f.id, change, actor_id: ctx.actor.userId });
+}

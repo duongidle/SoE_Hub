@@ -19,7 +19,7 @@ import { onboardingEvents, onboardingOperations } from "./onboarding";
 import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
 import { feedbackOperations } from "./feedback";
-import { workspaceOperations } from "./workspace";
+import { workspaceEvents, workspaceListOperations, workspaceOperations, registerWorkspaceTrash } from "./workspace";
 import { publishOperations } from "./publish/ops";
 import { guestEvents, guestOperations } from "./guest";
 import { announcementOperations, notificationEvents, notificationOperations, reminderOperations } from "./notification";
@@ -38,7 +38,7 @@ export interface ModuleDeps {
 
 /** Every module registers its commands/queries and events here. */
 export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: EventRegistry } {
-  const events = new EventRegistry().register(...systemEvents, ...authEvents, ...notificationEvents, ...guestEvents, ...transferEvents, ...datahubEvents, ...metricsEvents, ...onboardingEvents);
+  const events = new EventRegistry().register(...systemEvents, ...authEvents, ...notificationEvents, ...guestEvents, ...transferEvents, ...datahubEvents, ...metricsEvents, ...onboardingEvents, ...workspaceEvents);
   const registry = new Registry().register(
     ...systemOperations,
     ...fileOperations(deps.config, deps.storage),
@@ -55,6 +55,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...aihubOperations,
     ...feedbackOperations(deps.config, deps.storage),
     ...workspaceOperations,
+    ...workspaceListOperations,
     ...guestOperations,
     ...transferOperations,
     ...datahubOperations,
@@ -78,6 +79,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
 /** Tables that have a trash. Used by the purge job. Deals (Stage 4) will register with `neverHardDelete: true`. */
 export function registerTrashTables(deps: ModuleDeps): void {
   registerDatahubTrash();
+  registerWorkspaceTrash();
   registerTrashTable({ name: "forms" });
   registerTrashTable({
     name: "files",

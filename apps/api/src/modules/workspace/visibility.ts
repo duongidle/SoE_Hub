@@ -50,7 +50,22 @@ export function taskVisibleSql(v: Viewer, opts: { ids?: string[] } = {}): SQL {
   if (!v.member) return sql`/*scope*/ SELECT NULL::uuid AS id WHERE false`;
   const u = v.userId;
   const only = opts.ids ? sql` AND t.id = ANY(${uuidArray(opts.ids)})` : sql``;
-  const live = sql`t.deleted_at IS NULL${only}`;
+  const branches: SQL[] = [
+    ...ownBranches(v, sql`t.deleted_at IS NULL${only}`),
+    // 4. The receiver of a sub-task sees the parent.
+    sql`SELECT p.id FROM ws_tasks c JOIN ws_tasks p ON p.id = c.parent_id
+      WHERE c.assignee_id = ${u}::uuid AND c.deleted_at IS NULL AND p.deleted_at IS NULL AND NOT p.is_private${opts.ids ? sql` AND p.id = ANY(${uuidArray(opts.ids)})` : sql``}`,
+    // 6. Whoever sees the parent through rules 1-3 and 5 sees ALL its public sub-tasks, in full (Opus 09/12). One level, and NOT through rule 4: the receiver of
+    // one sub-task sees the parent, but not its other sub-tasks. With `ids` the parents are looked up from the asked tasks, so it stays a point lookup.
+    sql`SELECT c.id FROM ws_tasks c WHERE c.deleted_at IS NULL AND NOT c.is_private${opts.ids ? sql` AND c.id = ANY(${uuidArray(opts.ids)})` : sql``}
+      AND c.parent_id IN (${sql.join(ownBranches(v, opts.ids ? sql`t.deleted_at IS NULL AND t.id IN (SELECT parent_id FROM ws_tasks WHERE id = ANY(${uuidArray(opts.ids)}) AND parent_id IS NOT NULL)` : sql`t.deleted_at IS NULL`), sql` UNION `)})`,
+  ];
+  return sql`/*scope*/ ${sql.join(branches, sql` UNION `)}`;
+}
+
+/** Rules 1, 2, 3 and 5 of design 4 (everything but the rules about sub-tasks), each one a `SELECT id` over `ws_tasks t` narrowed by `live`. */
+function ownBranches(v: Viewer, live: SQL): SQL[] {
+  const u = v.userId;
   const branches: SQL[] = [
     // 1. A private task: only its owner (the giver, who is also the receiver).
     sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND t.is_private AND t.assigner_id = ${u}::uuid`,
@@ -64,9 +79,6 @@ export function taskVisibleSql(v: Viewer, opts: { ids?: string[] } = {}): SQL {
     sql`SELECT t.id FROM ws_list_members m JOIN ws_tasks t ON t.list_id = m.list_id
       WHERE m.user_id = ${u}::uuid AND m.role IN ('member', 'follower') AND ${live} AND NOT t.is_private
         AND NOT EXISTS (SELECT 1 FROM ws_list_permissions p WHERE p.list_id = m.list_id AND p.role = m.role AND p.permission = 'see_others' AND NOT p.allowed)`,
-    // 4. The receiver of a sub-task sees the parent.
-    sql`SELECT p.id FROM ws_tasks c JOIN ws_tasks p ON p.id = c.parent_id
-      WHERE c.assignee_id = ${u}::uuid AND c.deleted_at IS NULL AND p.deleted_at IS NULL AND NOT p.is_private${opts.ids ? sql` AND p.id = ANY(${uuidArray(opts.ids)})` : sql``}`,
   ];
   // 5. Leader (team) and Manager (tree): public tasks whose giver or receiver is one of their people.
   const people = [...new Set([...v.team, ...v.tree])];
@@ -74,7 +86,7 @@ export function taskVisibleSql(v: Viewer, opts: { ids?: string[] } = {}): SQL {
     branches.push(sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.assigner_id = ANY(${uuidArray(people)})`);
     branches.push(sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.assignee_id = ANY(${uuidArray(people)})`);
   }
-  return sql`/*scope*/ ${sql.join(branches, sql` UNION `)}`;
+  return branches;
 }
 
 /** The condition of design 4.0 for a task without a parent, as SQL over the alias `t` of `ws_tasks`: the task is private. Same text for the recompute and for the tests. */

@@ -108,6 +108,38 @@ describe("visibility by role (design 4)", () => {
   });
 });
 
+describe("the sub-task branch (Opus 09/12)", () => {
+  it("who sees the parent through a role sees all its public sub-tasks; the receiver of one sub-task does not see its siblings", async () => {
+    const A1 = org.userA1.id;
+    const A2 = org.userA2.id;
+    const db = t.c.db.db;
+    const list = await makeList(t, { ownerId: A2, treeId: org.mgrA.id, members: [{ userId: A2, role: "manager" }, { userId: A1, role: "member" }] });
+    const mk = async (o: { assigner: string; assignee: string; parent?: string; list?: string }) => {
+      const id = newId();
+      await db.insert(wsTasks).values({ id, name: "Việc", assignerId: o.assigner, assigneeId: o.assignee, listId: o.list ?? null, parentId: o.parent ?? null, createdBy: o.assigner, updatedBy: o.assigner });
+      return id;
+    };
+    const parent = await mk({ assigner: A2, assignee: A2, list });
+    const kidOfA2 = await mk({ assigner: A2, assignee: A2, parent, list });
+    const kidOfB = await mk({ assigner: org.mgrA.id, assignee: org.mgrA.id, parent, list });
+    // the list member (switch on) sees the parent by the list rule, so every sub-task as well
+    const m = await seen("userA1");
+    expect([parent, kidOfA2, kidOfB].every((x) => m.has(x))).toBe(true);
+    // a stranger who receives ONE sub-task sees the parent but not the sibling
+    const stranger = await mk({ assigner: A2, assignee: org.userA1.id, parent: await mk({ assigner: A2, assignee: A2 }) });
+    const sib = await mk({ assigner: A2, assignee: A2, parent: (await call("userA1")("workspace.task.get", { id: stranger })).parent_id });
+    const s = await seen("userA1");
+    expect(s.has(stranger)).toBe(true);
+    expect(s.has(sib)).toBe(false);
+    // and through the single-task path (narrowed to ids) the same answers
+    expect((await call("userA1")("workspace.task.get", { id: kidOfB }).then(() => true, () => false))).toBe(true);
+    expect((await call("userA1")("workspace.task.get", { id: sib }).then(() => true, () => false))).toBe(false);
+    // someone else's tree sees none of them
+    const o = await seen("userB1");
+    expect([parent, kidOfA2, kidOfB, sib].some((x) => o.has(x))).toBe(false);
+  });
+});
+
 describe("the function against the same rules in JavaScript", () => {
   it("matches on random data: every viewer, hundreds of tasks", async () => {
     const db = t.c.db.db;
@@ -173,7 +205,8 @@ describe("the function against the same rules in JavaScript", () => {
 
     // the rules of design 4 written again, plainly
     const roleOf = (u: string): Who => people.find((w) => org[w].id === u)!;
-    const visible = (viewer: string, tk: T): boolean => {
+    // rules 1, 2, 3 and 5 (everything but the sub-task rules)
+    const visibleOwn = (viewer: string, tk: T): boolean => {
       if (deleted.has(tk.id)) return false;
       if (tk.priv) return tk.assigner === viewer;
       if (tk.assigner === viewer || tk.assignee === viewer || tk.approver === viewer || tk.watchers.includes(viewer)) return true;
@@ -185,9 +218,16 @@ describe("the function against the same rules in JavaScript", () => {
       const w = roleOf(viewer);
       if (w === "leaderA" || w === "leaderB") if ([tk.assigner, tk.assignee].some((p) => p && teamOf[viewer]!.includes(p))) return true;
       if (w === "mgrA" || w === "mgrB") if ([tk.assigner, tk.assignee].some((p) => p && treeMembers[viewer]!.includes(p))) return true;
+      return false;
+    };
+    const visible = (viewer: string, tk: T): boolean => {
+      if (deleted.has(tk.id)) return false;
+      if (visibleOwn(viewer, tk)) return true;
       // the receiver of a (live) sub-task sees the parent
       for (const c of tasks) if (c.parent === tk.id && !deleted.has(c.id) && c.assignee === viewer) return true;
-      return false;
+      // whoever sees the parent through the own rules sees all its public sub-tasks, in full (Opus 09/12); not through the sub-task receiver rule
+      const par = tk.parent ? byId.get(tk.parent) : undefined;
+      return !!par && !tk.priv && !par.priv && visibleOwn(viewer, par);
     };
     let checked = 0;
     for (const w of people) {
