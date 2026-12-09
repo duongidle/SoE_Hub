@@ -563,16 +563,16 @@ Loại thông báo (`defineNotification`, Module 6 mục 3.1):
 
 ### 8.1 Workload
 
-Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã chạy thực tế, bỏ phần riêng của cá nhân; mọi con số là cấu hình theo cây (`ws_settings`), Manager đổi cho cây, Leader chỉnh cho từng người.
+Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã chạy thực tế, bỏ phần riêng của cá nhân; mọi con số là cấu hình **chung toàn hệ thống** (`system_settings`, nhóm Workload), **Admin** sửa trong Cài đặt hệ thống (Dương 09/12, thay Manager); Leader, Manager chỉ gán ca cho từng người.
 
-- Các con số dưới đây là **giá trị mặc định**, Manager đổi trong Cài đặt của cây khi thấy không khớp thực tế; không cần số thật trước khi code (Dương 09/12).
+- Các con số dưới đây là **giá trị mặc định**, Admin đổi trong Cài đặt hệ thống khi thấy không khớp thực tế, có hiệu lực ngay (Workload tính lúc đọc); không cần số thật trước khi code (Dương 09/12).
 - **Sức chứa mỗi ngày:** tối đa **8 giờ** (Dương 09/12), trừ giờ họp (mục 3.12, 8.2). **Xếp được tối đa 100%** sức chứa còn lại.
-- **Ca làm** (Dương 09/12): ba ca **08:00–17:30**, **08:30–18:00**, **09:00–18:30**, mỗi ca đúng 8 giờ làm. **Nghỉ trưa 12:00–13:30 cho mọi ca**: khối bị khoá trên lịch, không đặt việc, không tính vào sức chứa. Mỗi người một ca, mặc định 08:30–18:00; Leader đặt cho nhân viên của mình, Manager đặt cho mọi người trong cây (Opus 09/12); danh sách ca là cấu hình của cây, Manager thêm, sửa được. Hôm nay chỉ tính phần giờ chưa qua. Ngày làm việc mặc định thứ Hai–thứ Sáu; Manager đặt ngày làm việc cho cây.
+- **Ca làm** (Dương 09/12): ba ca **08:00–17:30**, **08:30–18:00**, **09:00–18:30**, mỗi ca đúng 8 giờ làm. **Nghỉ trưa 12:00–13:30 cho mọi ca**: khối bị khoá trên lịch, không đặt việc, không tính vào sức chứa. Mỗi người một ca, mặc định 08:30–18:00; Leader đặt cho nhân viên của mình, Manager đặt cho mọi người trong cây (Opus 09/12); danh sách ca là cấu hình hệ thống, Admin thêm, sửa, bỏ được. Hôm nay chỉ tính phần giờ chưa qua. Ngày làm việc mặc định thứ Hai–thứ Sáu; Admin đổi được.
 - **Việc được tính:** việc mở có người nhận và thời hạn, kể cả việc còn ở Inbox vì thiếu ưu tiên hay list. Việc không có thời hạn không xếp (đếm riêng "chưa xử lý").
 - **Giờ của một việc** (tầng trên thắng):
   1. Số người dùng nhập: ô **Giờ ước lượng**, hoặc giờ ở cuối tên ("báo giá 1h30", "~45p").
   2. **Trung vị giờ Focus** của các việc cùng hoặc gần tên (tên giống ≥ 60%) mà người đó đã làm.
-  3. **Giờ mặc định theo loại** (Dương 09/12), Manager sửa bảng này trong Cài đặt của cây:
+  3. **Giờ mặc định theo loại** (Dương 09/12), Admin sửa bảng này trong Cài đặt hệ thống (thêm, sửa, xoá dòng, đổi thứ tự):
 
      | Việc chưa ước giờ | Tính tạm |
      |---|---|
@@ -590,7 +590,7 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 - **Hiển thị:** Việc của tôi và Lịch có dải 14 ô (thứ, ngày, thanh lấp đầy giờ xếp/sức chứa, số "+X giờ" khi quá tải); bấm một ngày mở chi tiết: họp, việc theo ưu tiên, giờ trống.
 - **Tab Workload của trang Nhân viên của tôi** (Leader, Manager; mục 4.2): mỗi người một dòng với giờ đã xếp so với sức chứa trong 14 ngày, số ngày quá tải, số việc "chưa ước giờ". Chỉ là tín hiệu, không chặn giao việc.
 - **Quá hạn** gom một chỗ ở Việc của tôi và trang Nhân viên của tôi. Quá hạn trên 30 ngày xếp cuối nhóm, nhãn "Quá hạn lâu" để người giao quyết huỷ hay dời.
-- **Ngày nghỉ của cây** (Opus 09/12): Manager đặt danh sách ngày nghỉ lễ cho cây (`ws_settings`); Workload không xếp việc vào ngày nghỉ, việc lặp "mỗi ngày làm việc" bỏ qua ngày nghỉ. Onboarding giữ cơ chế `week_break` riêng của lộ trình.
+- **Ngày nghỉ lễ** (Opus 09/12): Admin đặt danh sách ngày nghỉ lễ chung trong Cài đặt hệ thống; Workload không xếp việc vào ngày nghỉ, việc lặp "mỗi ngày làm việc" bỏ qua ngày nghỉ. Onboarding giữ cơ chế `week_break` riêng của lộ trình.
 - **Việc riêng tư** vẫn tính giờ vào Workload của chủ. Leader, Manager chỉ thấy một dòng "Việc riêng: X giờ" mỗi ngày, không thấy tên (mục 4.0).
 - **Họp** (mục 3.12) trừ vào sức chứa như họp Google; họp trùng giờ với họp Google chỉ tính một lần.
 
@@ -796,7 +796,7 @@ Mỗi bảng có chủ đăng ký `registerOwnedTable`; mọi truy vấn có đi
 | `ws_tags`, `ws_task_tags`, `ws_views`, `ws_filters`, `ws_inbox_prefs` | Như bản Khuê |
 | `ws_focus_sessions`, `ws_sticky_notes` | Riêng từng người |
 | `ws_google_links`, `ws_calendar_events` | Nối Google (đổi tên từ `ws_calendar_links` vì gồm cả Drive): token mã hoá; bộ đệm họp không lưu mô tả, người tham dự |
-| `ws_settings` | Theo cây: sức chứa, khung làm, ngày làm việc, **ngày nghỉ**, ngưỡng nhắc hạn, số ngày nguội, bộ trường mặc định |
+| `ws_settings` | Theo cây (Manager): ngưỡng nhắc hạn, số ngày nguội, bộ trường mặc định. Cấu hình Workload (sức chứa, ca, nghỉ trưa, ngày làm việc, ngày nghỉ lễ, ngưỡng quá tải, bảng giờ mặc định) nằm ở `system_settings`, Admin sửa; ca của từng người lưu theo người |
 | `comments` | Phần chung (mục 6): đối tượng (`task`/`list`/`row`), tác giả, nội dung, đính kèm, cha, `anchor`, `resolved` |
 | `push_subscriptions` | Phần chung Web Push (Module 6 mục 8) |
 | Module 0: phiên bản file, `file_texts` | Phần chung (mục 2.5) |
@@ -887,7 +887,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, quyền xe
 | Ba mức ưu tiên                                                                                                      | Ba mức đủ để xếp, ít hơn thì không xếp được                                                                                                                    |
 | Thiếu thời hạn thì việc ở Inbox; ô giờ luôn hiện nhưng không bắt buộc                                               | Việc không ngày là việc bị quên; giờ có sẵn để điền nhanh khi cần, để trống là cả ngày                                                                         |
 | Một người nhận chính (để trống được khi còn ở Inbox)                                                                | Rõ ai làm; người khác vào người theo dõi; việc từ module khác chưa biết giao ai vẫn tạo được                                                                   |
-| Sức chứa 8 giờ, ba ca làm, nghỉ trưa 12:00–13:30, quá tải 0,25 giờ, giờ mặc định theo loại (Họp 2 giờ, catchup 30 phút, setup 7 giờ, việc khác 5 phút); Dương cho số 09/12                                    | Giá trị khởi đầu lấy từ cách lập kế hoạch ngày đã chạy thực tế; đều là cấu hình theo cây                                                                       |
+| Sức chứa 8 giờ, ba ca làm, nghỉ trưa 12:00–13:30, quá tải 0,25 giờ, giờ mặc định theo loại (Họp 2 giờ, catchup 30 phút, setup 7 giờ, việc khác 5 phút); Dương cho số 09/12                                    | Số thật của team; cấu hình hệ thống, Admin sửa (Dương 09/12)                                                                       |
 | Số ngày nguội 14, ngưỡng nhắc hạn                                                                                   | Giá trị khởi đầu; đều là cấu hình theo cây, Manager đổi được                                                                                                   |
 | Ba vai trò đội ngũ list (Quản lý list, Thành viên, Theo dõi)                                                        | Đủ để chia quyền trên list; người góp ý chuyên môn vào đội ngũ với vai trò Thành viên hoặc Theo dõi                                                            |
 | Dạng xem Bảng                                                                                                       | Custom field cần nơi hiện thành cột (TickTick không có)                                                                                                        |
@@ -897,7 +897,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, quyền xe
 | Cột Việc tiếp theo, Hạn việc tiếp theo; view "Chưa có việc tiếp theo" | Deal nguội thường là deal không ai có việc phải làm; thay cột gõ tay dễ quên cập nhật |
 | Mẫu list, áp mẫu vào deal | Quy trình lặp lại (bàn giao sau Won) không phải gõ lại |
 | Cờ chỉ người thật tick | Giữ luật cấm AI của Onboarding khi việc onboard nằm ở Workhub |
-| Ngày nghỉ của cây | Workload và việc lặp "ngày làm việc" không rơi vào ngày lễ |
+| Ngày nghỉ lễ chung (Admin đặt) | Workload và việc lặp "ngày làm việc" không rơi vào ngày lễ |
 | Bảng quyền tính sẵn, nội dung tách bảng | Số đo 09/12 (mục 12.2) |
 
 ## 15. Không làm, để sau
