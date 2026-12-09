@@ -19,17 +19,17 @@ Thiết kế: `design/module10-workspace.md` (mục 16 bảng bước con và ư
 - [x] 10A Lõi việc (server): **A1 xong (`6f4a61d`, `dc38d76`), A2 xong (mã code `2b42104`, bản đồ sửa ở commit sau)**: list team/cá nhân, đội ngũ, công tắc "Thấy việc của người khác", thư mục, nhóm, ghim, sự kiện outbox, chuyển giao, nhánh quyền việc con. Opus rà A2 rồi mới đánh dấu "Đã xong" ở CLAUDE.md
 - [x] 10B Luồng giao việc (server): **10B1 xong** (duyệt, dời hạn, lặp, nhập nhanh, tag, đính kèm, tự rời list; migration 0045). **10B2 xong (mã code `ed7934a`)**: 13 loại thông báo `workspace.*`, nhắc hạn việc trên engine chung `notification/due-engine.ts` (Deal dùng lại, hành vi giữ), nhắc theo giờ, bản tin có phần Workhub, lệnh `workspace.due_rules.get|set`; migration 0046. Opus rà 10B2
 - [x] 10C1 Web lõi (mã code `7f65fd3`): khung Workhub, nhập nhanh, Inbox, Hôm nay, Việc của tôi, Tôi giao, ngăn chi tiết (duyệt, dời hạn, lặp, tag, đính kèm, việc con, lịch sử), Nhân viên của tôi, thông báo `workhub`, 375px. Test: typecheck, lint sạch; `vitest run apps/web/test/workhub-model.test.ts` 11 pass; spec `workhub-core.spec.ts` viết sẵn chưa chạy. Opus rà 10C1
-- [ ] 10C2 Trang list; Danh sách, Kanban, Lịch kèm kéo thả
+- [ ] 10C2 Trang list; Danh sách, Kanban, Lịch kèm kéo thả. **10C2A xong (mã code `5da64d4`)**: `workspace.staff.overview|tasks` (một nơi tính Nhân viên của tôi), `version` ở `children` của `task.get`, "7 ngày tới", thư mục trong thanh bên. Test: typecheck, lint sạch; `vitest run apps/api/test/workspace apps/web/test/workhub-model.test.ts` 144 pass (8 file, kèm `workspace-staff.test.ts` 3 test). Chưa làm, chờ Opus: Xử lý Inbox, chọn nhiều, "Việc của người đã rời" (câu 7 ở file quyết định). **10C2B còn: trang list, Danh sách/Kanban/Lịch kèm kéo thả**
 - [ ] 10D Dòng gắn, mục Việc ở ngăn chi tiết dòng, Việc theo deal, cột Việc tiếp theo (+ template, bù cột, view), bình luận chung
 - [ ] 10E Onboarding thành lớp hiển thị (Module 9), cờ chỉ người thật tick, seed
 - [ ] 10F Web Push, 6 tool MCP, OpenAPI, Bruno
 - [ ] 10G Kiểm thử đợt 1
 
-### Bàn giao 10C1 → 10C2 (09/12/2026)
+### Bàn giao 10C2A → 10C2B (09/12/2026)
 
-- **Dùng lại** (`apps/web/src/pages/workhub/`, chi tiết ở `design/ban-do-code.md` Module 10 "Web lõi"): `TaskRow`/`TickButton` (dòng việc), `useTick` (tick, hỏi việc con mở), `TaskScreen` + `ScreenSpec` (danh sách có thêm nhanh, lọc, nhóm, keyset), `QuickAdd`/`QuickAddModal`, `TaskPanel` (ngăn chi tiết, mở bằng `?viec=`), `PersonSelect`/`DuePicker`/`PriorityPicker`, luật ngày ở `model.ts`.
-- **Chỗ gắn trang list:** `index.tsx` `WorkhubPage`: `?list=<mã ngắn>` hiện tạm `TaskScreen` phẳng (`listSpec`); thanh bên liệt kê `useMyLists` (ghim lên đầu). 10C2 thay `listSpec` bằng trang list (tab Tổng quan, Việc: Danh sách/Kanban/Lịch); Kanban kéo thẻ dùng `task.status.set`/`complete`, Lịch kéo dùng `task.update` (`plan_start`/`plan_end`) và `due_request.create` khi kéo quá hạn (mục 3.6, 9.4).
-- **Chưa làm ở 10C1:** thư mục trong thanh bên (`folder.list`), màn Xử lý Inbox, chọn nhiều/chuột phải, mục "Việc của người đã rời", Chuyển tiếp duyệt (đợt 2). Câu hỏi cho Opus: `module10-quyet-dinh-khi-code.md` mục 10C1.
+- **Dùng lại** (`apps/web/src/pages/workhub/`, chi tiết ở `design/ban-do-code.md` Module 10): `TaskRow`/`TickButton`, `useTick` (tick, hỏi việc con mở), `TaskScreen` + `ScreenSpec`, `QuickAdd`/`QuickAddModal`, `TaskPanel` (`?viec=`), `PersonSelect`/`DuePicker`/`PriorityPicker`, luật ngày `model.ts`; thanh bên `side-lists.tsx` (đã có thư mục), `?v=week` đã có.
+- **Chỗ gắn trang list:** `index.tsx` `WorkhubPage`: `?list=<mã ngắn>` hiện tạm `TaskScreen` phẳng (`listSpec`). 10C2B thay bằng trang list: tab Tổng quan (`workspace.list.get`), tab Việc với Danh sách/Kanban/Lịch. Kanban kéo thẻ dùng `task.status.set`/`complete`; Lịch kéo dùng `task.update` (`plan_start`/`plan_end`) và `due_request.create` khi kéo quá hạn (mục 3.6, 9.4); dnd-kit đã cài. Việc con tick giờ gửi `version` thật.
+- **Chưa làm:** màn Xử lý Inbox, chọn nhiều/chuột phải, "Việc của người đã rời" (chờ Opus), Chuyển tiếp duyệt (đợt 2), tạo/sửa/kéo thư mục bằng giao diện (lệnh server có sẵn). Câu hỏi: `module10-quyet-dinh-khi-code.md` mục 10C1, 10C2A (câu 7).
 
 ## Bước tiếp: v1 (update đầu tiên)
 
