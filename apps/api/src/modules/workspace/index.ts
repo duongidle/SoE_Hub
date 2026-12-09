@@ -10,6 +10,7 @@ import { CreateFolderInput, createFolder, deleteFolder, FolderOut, listFolders, 
 import { CreateSectionInput, createSection, deleteSection, reorderSections, SectionOut, UpdateSectionInput, updateSection } from "./folders";
 import { CreateListInput, createList, deleteList, getList, leaveList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setMember, setPermission, UpdateListInput, updateList } from "./lists";
 import { getTask, listTasks, taskHistory } from "./queries";
+import { staffOverview, StaffOverviewInput, StaffOverviewOut, staffTasks, StaffTasksInput } from "./staff";
 import "./transfer";
 import "./notify";
 import { addWatcher, changeStatus, CreateInput, createTask, DateStr, KINDS, Priority, REGIONS, removeWatcher, setContent, STATUSES, TaskOut, taskOut, UpdateInput, updateTask } from "./tasks";
@@ -219,6 +220,29 @@ export const workspaceOperations = [
     output: z.record(z.string(), z.unknown()),
     http: { method: "GET", path: "/workspace/inbox" },
     handler: async (ctx, i): Promise<ListOutput> => listTasks(ctx, { ...i, in_inbox: true, status: "open" }, await viewerOf(ctx)),
+  }),
+
+  defineQuery({
+    name: "workspace.staff.overview",
+    summary: "Nhân viên của tôi (Leader: đội mình; Manager: cả cây): mỗi người số việc đang mở, quá hạn, chờ duyệt và đã đóng trong `days` ngày (mặc định 30). Chỉ đếm việc công người gọi thấy được.",
+    permission: READ,
+    aiAllowed: true,
+    input: StaffOverviewInput,
+    output: StaffOverviewOut,
+    http: { method: "GET", path: "/workspace/staff" },
+    handler: async (ctx, i) => staffOverview(ctx, i),
+  }),
+
+  defineQuery({
+    name: "workspace.staff.tasks",
+    summary: "Một trang việc của một nhân viên của tôi theo loại: `open`, `late` (quá hạn), `review` (chờ duyệt), `closed` (đã đóng trong `days` ngày). Cùng điều kiện với số ở `workspace.staff.overview`.",
+    permission: READ,
+    aiAllowed: true,
+    list: true,
+    input: StaffTasksInput,
+    output: z.record(z.string(), z.unknown()),
+    http: { method: "GET", path: "/workspace/staff/:person_id/tasks" },
+    handler: async (ctx, i): Promise<ListOutput> => staffTasks(ctx, i),
   }),
 
   defineQuery({

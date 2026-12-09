@@ -85,7 +85,8 @@ export interface TaskListFilters {
 }
 
 /** Every read of tasks goes through here: the visibility function is part of the base condition. */
-export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer): Promise<ListOutput> {
+/** `extra`: conditions of the caller inside the module (the staff page), added to the base condition. */
+export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = []): Promise<ListOutput> {
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
   const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${taskVisibleSql(v)})`];
   if (i.assignee_id) conds.push(sql`t.assignee_id = ${i.assignee_id}::uuid`);
@@ -97,6 +98,7 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
   if (st === "open") conds.push(OPEN_SQL);
   else if (st === "closed") conds.push(sql`t.status IN ('done', 'wont_do', 'cancelled')`);
   else if (st !== "all") conds.push(sql`t.status = ${st}`);
+  conds.push(...extra);
   if (i.in_inbox) conds.push(inboxCond(v.userId));
   if (i.approver_id) conds.push(sql`t.current_approver_id = ${i.approver_id}::uuid`);
   if (i.tag_id) conds.push(sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = t.id AND x.tag_id = ${i.tag_id}::uuid AND (g.scope = 'shared' OR g.owner_id = ${v.userId}::uuid))`);
@@ -122,7 +124,7 @@ export async function getTask(ctx: Ctx, id: string) {
   const t = await loadTask(ctx, v, id);
   const r = await rightsOf(ctx, v, t);
   const open = isOpen(t.status);
-  const kids = await ctx.db.execute(sql`SELECT c.id, c.name, c.status, c.assignee_id, u.full_name AS assignee_name, c.due_date::text AS due_date FROM ws_tasks c LEFT JOIN users u ON u.id = c.assignee_id
+  const kids = await ctx.db.execute(sql`SELECT c.id, c.name, c.status, c.version, c.assignee_id, u.full_name AS assignee_name, c.due_date::text AS due_date FROM ws_tasks c LEFT JOIN users u ON u.id = c.assignee_id
     WHERE /*scope:system*/ c.parent_id = ${t.id}::uuid AND c.deleted_at IS NULL ORDER BY c.created_at, c.id`);
   const contents = await ctx.db.execute(sql`SELECT region, content, text, version FROM ws_task_contents WHERE /*scope:system*/ task_id = ${t.id}::uuid`);
   const names = await ctx.db.execute(sql`SELECT id, full_name FROM users WHERE id = ANY(${`{${[t.assignerId, t.assigneeId, ...(await watcherIds(ctx.db, t.id))].filter(Boolean).join(",")}}`}::uuid[])`);
@@ -135,7 +137,7 @@ export async function getTask(ctx: Ctx, id: string) {
     assigner_name: nameOf.get(t.assignerId) ?? null,
     assignee_name: t.assigneeId ? (nameOf.get(t.assigneeId) ?? null) : null,
     watchers: watchers.map((w) => ({ user_id: w, full_name: nameOf.get(w) ?? null })),
-    children: (kids.rows as { id: string; name: string; status: string; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[]).map((c) => ({ id: c.id, name: c.name, status: c.status, assignee_id: c.assignee_id, assignee_name: c.assignee_name, due_date: c.due_date })),
+    children: (kids.rows as { id: string; name: string; status: string; version: number; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[]).map((c) => ({ id: c.id, name: c.name, status: c.status, version: c.version, assignee_id: c.assignee_id, assignee_name: c.assignee_name, due_date: c.due_date })),
     contents: (contents.rows as { region: string; content: unknown; text: string; version: number }[]).map((c) => ({ region: c.region, content: c.content, text: c.text, version: c.version })),
     tags,
     attachments,
