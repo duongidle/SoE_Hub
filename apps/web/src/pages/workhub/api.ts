@@ -1,0 +1,79 @@
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+import { notify } from "@/components/ui/toast";
+import { errorMessage } from "@/components/ui/form";
+import { api, apiList, qs } from "@/lib/api";
+import { lookupPeople } from "@/lib/datahub/api";
+import type { PersonInfo } from "@/lib/people";
+import type { HistoryItem, ListBrief, QuickParse, Task, TaskDetail } from "./types";
+
+/** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
+export const WS = "ws";
+export const PAGE = 50;
+
+type Params = Record<string, string | number | boolean | null | undefined>;
+
+/** A list of tasks read page by page (keyset cursor): `rows` is every page so far, `more` loads the next one. */
+export function useTaskPages(key: string, path: string, params: Params, enabled = true) {
+  const q = useInfiniteQuery({
+    queryKey: [WS, "tasks", key, path, params],
+    enabled,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => apiList<Task>(`${path}${qs({ ...params, limit: PAGE, cursor: pageParam })}`),
+    getNextPageParam: (p) => p.next_cursor ?? undefined,
+  });
+  const rows = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
+  return { ...q, rows };
+}
+
+export const useTask = (id: string | null) => useQuery({ queryKey: [WS, "task", id], enabled: !!id, queryFn: () => api<TaskDetail>("GET", `/workspace/tasks/${id}`) });
+export const useTaskHistory = (id: string, enabled: boolean) => useQuery({ queryKey: [WS, "history", id], enabled, queryFn: () => api<{ items: HistoryItem[] }>("GET", `/workspace/tasks/${id}/history`) });
+
+/** Number of tasks left in the Inbox (the badge in the side bar). */
+export const useInboxCount = () => useQuery({ queryKey: [WS, "inbox-count"], queryFn: async () => (await apiList<Task>(`/workspace/inbox${qs({ limit: 1, include_total: true })}`)).total ?? 0, staleTime: 15_000 });
+
+export const useMyLists = () => useQuery({ queryKey: [WS, "lists"], queryFn: async () => (await apiList<ListBrief>("/workspace/lists")).data, staleTime: 30_000 });
+
+/** Names of the lists named by some tasks (a person may see a task of a list they cannot open). */
+export function useListNames(ids: (string | null | undefined)[]) {
+  const list = [...new Set(ids.filter((x): x is string => !!x))].sort();
+  const q = useQuery({ queryKey: [WS, "list-names", list.join(",")], enabled: list.length > 0, staleTime: 30_000, queryFn: () => api<{ items: ListBrief[] }>("GET", `/workspace/list-names${qs({ ids: list.join(",") })}`) });
+  return useMemo(() => new Map((q.data?.items ?? []).map((l) => [l.id, l] as const)), [q.data]);
+}
+
+export function usePeopleByIds(ids: (string | null | undefined)[]): Map<string, PersonInfo> {
+  const list = [...new Set(ids.filter((x): x is string => !!x))].sort();
+  const q = useQuery({ queryKey: ["people-ids", list.join(",")], enabled: list.length > 0, staleTime: 60_000, queryFn: () => lookupPeople({ ids: list }) });
+  return useMemo(() => new Map((q.data ?? []).map((p) => [p.id, p] as const)), [q.data]);
+}
+
+export const quickParse = (text: string, keepDateText?: boolean) => api<QuickParse>("GET", `/workspace/quick-parse${qs({ text, keep_date_text: keepDateText ? "true" : undefined })}`);
+
+/**
+ * Runs a change: on success every Workhub query is refreshed, on failure the server's message is shown. Returns the result, or
+ * undefined when it failed (`onError` sees the error first and may say it handled it by returning true).
+ */
+export function useAct() {
+  const qc = useQueryClient();
+  return useCallback(
+    async <T,>(fn: () => Promise<T>, onError?: (e: unknown) => boolean | void): Promise<T | undefined> => {
+      try {
+        const r = await fn();
+        await qc.invalidateQueries({ queryKey: [WS] });
+        return r;
+      } catch (e) {
+        if (!onError?.(e)) notify.error(errorMessage(e));
+        void qc.invalidateQueries({ queryKey: [WS] });
+        return undefined;
+      }
+    },
+    [qc],
+  );
+}
+
+export const post = <T,>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
+export const put = <T,>(path: string, body?: unknown) => api<T>("PUT", path, body ?? {});
+export const patch = <T,>(path: string, body?: unknown) => api<T>("PATCH", path, body ?? {});
+export const del = <T,>(path: string) => api<T>("DELETE", path);
+
+export const taskPath = (id: string, tail = "") => `/workspace/tasks/${id}${tail}`;

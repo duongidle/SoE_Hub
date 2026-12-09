@@ -29,7 +29,7 @@ type NavItem = { to: string; label: string; icon: LucideIcon; permission: string
 const NAV: NavItem[] = [
   { to: "/", label: "Tổng quan", icon: LayoutDashboard, permission: null },
   { to: "/quan-ly-deal", label: "Quản lý Deal", lines: ["Quản lý", "Deal"], icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
-  { to: "/workhub", label: "Workhub", icon: BriefcaseBusiness, permission: null, noGuest: true },
+  { to: "/workhub", label: "Workhub", icon: BriefcaseBusiness, permission: "workspace:task:read", noGuest: true },
   { to: "/onboarding", label: "Onboarding", icon: UserCheck, permission: "onboarding:path:read", onboarding: true },
   { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
   { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
@@ -264,7 +264,7 @@ export function Shell() {
   };
 
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
-  const wide = shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal");
+  const wide = shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal");
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
   const settingsPage = isSettingsPath(shown);
   const formEdit = /^\/form\/[^/]+$/.test(shown) && shown !== "/form/cham-bai" && shown !== "/form/bai-lam";

@@ -1,0 +1,139 @@
+import { ChevronDown } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Button, ErrorText, Select } from "@/components/ui/form";
+import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
+import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { cn } from "@/lib/utils";
+import { useListNames, useTaskPages } from "./api";
+import { groupByDue, vnToday, type Group } from "./model";
+import { QuickAdd, type QuickDefaults } from "./quick-add";
+import { TaskRow } from "./task-row";
+import { TriageButton } from "./triage";
+import type { Task } from "./types";
+import { useTick } from "./use-tick";
+
+export type Grouping = "due" | "assignee" | "flat";
+
+export interface ScreenSpec {
+  /** Query identity and test id. */
+  id: string;
+  title: string;
+  path: string;
+  params: Record<string, string | number | boolean | undefined>;
+  grouping: Grouping;
+  /** The Inbox hides the status filter and says what is missing on each row. */
+  inbox?: boolean;
+  /** Hide the add line (the screens of other people's work). */
+  noAdd?: boolean;
+  defaults?: QuickDefaults;
+  showAssignee?: boolean;
+  /** A group shown first: tasks waiting for my approval. */
+  pendingApproval?: boolean;
+  emptyTitle: string;
+}
+
+type Status = "open" | "closed" | "all";
+
+function filterNode(q: string, priority: string): unknown {
+  const parts: unknown[] = [];
+  if (q.trim()) parts.push({ field: "name", op: "contains", value: q.trim() });
+  if (priority) parts.push({ field: "priority", op: "eq", value: priority });
+  return parts.length === 0 ? undefined : parts.length === 1 ? parts[0] : { and: parts };
+}
+
+function groupRows(rows: Task[], g: Grouping, now: Date): Group<Task>[] {
+  if (g === "due") return groupByDue(rows, now);
+  if (g === "flat") return rows.length ? [{ key: "all", label: "", rows }] : [];
+  const review = rows.filter((r) => r.status === "review");
+  const by = new Map<string, Task[]>();
+  for (const r of rows.filter((x) => x.status !== "review")) {
+    const k = r.assignee_name ?? "Chưa có người nhận";
+    (by.get(k) ?? by.set(k, []).get(k)!).push(r);
+  }
+  const out: Group<Task>[] = [];
+  if (review.length) out.push({ key: "review", label: "Chờ duyệt", rows: review, tone: "warn" });
+  for (const [k, v] of by) out.push({ key: k, label: k, rows: v });
+  return out;
+}
+
+/** The status, priority and name filters over a screen. */
+function useFilters(inbox?: boolean) {
+  const [status, setStatus] = useState<Status>("open");
+  const [priority, setPriority] = useState("");
+  const [q, setQ] = useState("");
+  return { status: inbox ? "open" : status, setStatus, priority, setPriority, q, setQ };
+}
+
+function GroupBlock({ g, children }: { g: Group<Task>; children: React.ReactNode }) {
+  const [shut, setShut] = useState(false);
+  return (
+    <section aria-label={g.label || undefined} data-testid={`group-${g.key}`}>
+      {g.label && (
+        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-9">
+          <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", shut && "-rotate-90")} />
+          <span className={cn("text-xs font-semibold uppercase tracking-wide", g.tone === "bad" ? "text-bad" : g.tone === "warn" ? "text-warn" : "text-muted-foreground")}>{g.label}</span>
+          <span className="text-xs tabular-nums text-faint">{g.rows.length}</span>
+        </button>
+      )}
+      {!shut && <ul>{children}</ul>}
+    </section>
+  );
+}
+
+/** A screen of tasks: add line, filters, groups, tick, "Tải thêm". The four screens of design 9.1 differ only in their `ScreenSpec`. */
+export function TaskScreen({ spec, me, onOpen }: { spec: ScreenSpec; me: string; onOpen: (id: string) => void }) {
+  const f = useFilters(spec.inbox);
+  const filter = useMemo(() => filterNode(f.q, f.priority), [f.q, f.priority]);
+  const q = useTaskPages(spec.id, spec.path, { ...spec.params, status: spec.inbox ? undefined : f.status, filter: filter as never });
+  const waiting = useTaskPages(`${spec.id}-approve`, "/workspace/tasks", { approver_id: me, status: "open" }, !!spec.pendingApproval);
+  const { tick, dialog } = useTick();
+  const now = new Date();
+  const today = vnToday(now);
+  const rows = q.rows;
+  const waitingRows = waiting.rows.filter((r) => r.status === "review");
+  const names = useListNames([...rows, ...waitingRows].map((r) => r.list_id));
+  const groups = useMemo(() => groupRows(rows, spec.grouping, now), [rows, spec.grouping]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = !!(f.q || f.priority || (!spec.inbox && f.status !== "open"));
+  const clear = () => { f.setQ(""); f.setPriority(""); f.setStatus("open"); };
+  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={onOpen} onTick={(x) => void tick(x)} trailing={spec.inbox ? <TriageButton task={t} /> : undefined} />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid={`screen-${spec.id}`}>
+      {!spec.noAdd && <QuickAdd defaults={spec.defaults} />}
+      <FilterCard>
+        <FilterSearch value={f.q} onChange={f.setQ} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
+        <FilterDivider />
+        <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
+          <option value="">Mọi ưu tiên</option>
+          <option value="high">Ưu tiên cao</option>
+          <option value="medium">Ưu tiên trung bình</option>
+          <option value="low">Ưu tiên thấp</option>
+        </Select>
+        {!spec.inbox && (
+          <Segmented label="Trạng thái" role="radio" size="sm" value={f.status} onChange={f.setStatus} items={[{ value: "open", label: "Đang mở" }, { value: "closed", label: "Đã đóng" }, { value: "all", label: "Tất cả" }]} />
+        )}
+      </FilterCard>
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
+        {q.isLoading ? (
+          <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+        ) : q.isError ? (
+          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        ) : (
+          <>
+            {waitingRows.length > 0 && (
+              <GroupBlock g={{ key: "approve", label: "Chờ tôi duyệt", rows: waitingRows, tone: "warn" }}>{waitingRows.map(renderRow)}</GroupBlock>
+            )}
+            {groups.map((g) => <GroupBlock key={g.key} g={g}>{g.rows.map(renderRow)}</GroupBlock>)}
+            {rows.length === 0 && waitingRows.length === 0 && (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title={spec.emptyTitle} />)}
+            {q.hasNextPage && (
+              <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>
+            )}
+          </>
+        )}
+      </div>
+      <ErrorText error={q.isError ? null : q.error} />
+      {dialog}
+    </div>
+  );
+}

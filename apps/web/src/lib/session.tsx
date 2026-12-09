@@ -55,6 +55,8 @@ export interface LiveSignal {
 /** Screens that need the raw signals (an open table) listen here instead of opening a second stream. */
 export const liveBus = new EventTarget();
 
+const WORKHUB_SIGNALS = ["ws.task.created", "ws.task.updated", "ws.task.status_changed", "ws.task.due_request", "ws.list.changed", "ws.folder.changed"];
+
 const DATAHUB_SIGNALS = ["datahub.row.created", "datahub.row.updated", "datahub.row.deleted", "datahub.row.restored", "datahub.formula.recalculated", "datahub.structure.changed", "datahub.share.changed", "datahub.merge.synced", "metrics.data.changed"];
 
 /** Listens to the SSE stream and refreshes the matching queries (signals only, never data). */
@@ -73,6 +75,7 @@ export function useLiveUpdates(enabled: boolean) {
     on("auth.token.decided", [["admin-tokens"], ["tokens"]]);
     on("guest.grant.changed", [["grants"]]);
     on("system.setting.changed", [["settings"]]);
+    for (const name of WORKHUB_SIGNALS) on(name, [["ws"]]);
     on("datahub.structure.changed", [["datahubs"], ["datahub"], ["dh-table"], ["dh-limits"]]);
     on("datahub.share.changed", [["datahubs"], ["datahub"], ["dh-table"]]);
     on("datahub.merge.synced", [["dh-merge"], ["datahubs"], ["datahub"], ["dh-table"]]);

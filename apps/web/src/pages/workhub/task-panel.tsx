@@ -1,0 +1,354 @@
+import { CalendarClock, Eye, EyeOff, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button, Input, Modal, Select } from "@/components/ui/form";
+import { Drawer } from "@/components/ui/drawer";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
+import { Popover } from "@/components/ui/popover";
+import { PersonChip } from "@/components/ui/person";
+import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/states";
+import { notify } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api";
+import { idToPath } from "@soe/shared";
+import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, usePeopleByIds, useTask, useTaskHistory } from "./api";
+import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
+import { dueText, estimateText, isOpenStatus, isOverdue, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
+import { ApprovalKind, Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor } from "./panel-parts";
+import { TickButton } from "./task-row";
+import type { TaskDetail } from "./types";
+import { useTick } from "./use-tick";
+
+const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+
+function Row({ label, children, testid }: { label: string; children: React.ReactNode; testid?: string }) {
+  return (
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-1.5 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]" data-testid={testid}>
+      <div className="flex min-h-8 items-center text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{children}</div>
+    </div>
+  );
+}
+
+const asLocal = (iso: string | null): string => (iso ? `${vnDateOf(iso)}T${vnTime(iso)}` : "");
+const fromLocal = (v: string): string | null => (v ? `${v}:00+07:00` : null);
+
+/** Planned time (Lịch làm): a start and an end, both optional. */
+function PlanPicker({ t, disabled, onApply }: { t: TaskDetail; disabled: boolean; onApply: (start: string | null, end: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const text = t.plan_start ? `${vnStamp(t.plan_start)}${t.plan_end ? ` – ${vnTime(t.plan_end)}` : ""}` : "Chưa đặt";
+  return (
+    <Popover2 label="Lịch làm" open={open} onOpenChange={(o) => { if (o) { setA(asLocal(t.plan_start)); setB(asLocal(t.plan_end)); } setOpen(o); }} disabled={disabled} text={text}>
+      <label className="flex flex-col gap-1 text-xs font-medium">Bắt đầu<Input type="datetime-local" value={a} onChange={(e) => setA(e.target.value)} aria-label="Bắt đầu" /></label>
+      <label className="flex flex-col gap-1 text-xs font-medium">Kết thúc<Input type="datetime-local" value={b} onChange={(e) => setB(e.target.value)} aria-label="Kết thúc" /></label>
+      <div className="flex justify-between gap-2"><Button variant="ghost" onClick={() => { setOpen(false); onApply(null, null); }}>Bỏ lịch</Button><Button disabled={!a && !!b} onClick={() => { setOpen(false); onApply(fromLocal(a), fromLocal(b)); }}>Đặt</Button></div>
+    </Popover2>
+  );
+}
+
+function Popover2({ label, open, onOpenChange, disabled, text, children }: { label: string; open: boolean; onOpenChange: (o: boolean) => void; disabled: boolean; text: string; children: React.ReactNode }) {
+  if (disabled) return <span>{text}</span>;
+  return (
+    <Popover label={label} open={open} onOpenChange={onOpenChange} width="w-[19rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !px-2 text-sm">{text}</Button>}>
+      <div className="flex flex-col gap-3">{children}</div>
+    </Popover>
+  );
+}
+
+function approvalSourceText(src: string, listName?: string): string {
+  switch (src) {
+    case "self": return "việc tự giao";
+    case "meeting": return "việc Họp";
+    case "task": return "đặt riêng cho việc";
+    case "parent": return "theo việc cha";
+    case "section": return "theo nhóm";
+    case "list": return listName ? `theo list ${listName}` : "theo list";
+    default: return "mặc định";
+  }
+}
+
+/** The detail of one task (design 3.1–3.7, 3.10–3.12), a drawer on the right; the full screen on a phone. */
+export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: string; onClose: () => void; onOpenTask: (id: string) => void }) {
+  const q = useTask(id);
+  const t = q.data;
+  const act = useAct();
+  const lists = useMyLists();
+  const listNames = useListNames([t?.list_id]);
+  const history = useTaskHistory(id, !!t);
+  const [tab, setTab] = useState<"detail" | "history">("detail");
+  const { tick, dialog } = useTick();
+  const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | null>(null);
+  const [newChild, setNewChild] = useState("");
+  const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by]);
+
+  if (q.isError) {
+    return (
+      <Drawer title="Việc" open onClose={onClose}>
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} title={q.error instanceof ApiError && q.error.status === 404 ? "Việc không còn hoặc bạn không có quyền xem" : "Không tải được việc"} />
+      </Drawer>
+    );
+  }
+  if (!t) return <Drawer title="Việc" open onClose={onClose}><div className="flex flex-col gap-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-40 w-full" /></div></Drawer>;
+
+  const open = isOpenStatus(t.status);
+  const can = t.can;
+  const today = vnToday();
+  const ownEdit = can.edit_all;
+  const asgEdit = can.edit_assignee_fields;
+  const watching = t.watchers.some((w) => w.user_id === me);
+  const upd = (body: Record<string, unknown>) => act(() => patch(taskPath(t.id), { ...body, version: t.version }));
+  const dueEditable = ownEdit || (asgEdit && !t.due_date);
+  const listEditable = !t.parent_id && (ownEdit || (asgEdit && !t.list_id));
+  const selfGiven = t.assigner_id === me && t.assignee_id === me;
+  const info = t.approval_info;
+  const listName = t.list_id ? listNames.get(t.list_id)?.name : undefined;
+  const approverName = t.current_approver_id ? people.get(t.current_approver_id)?.full_name : undefined;
+  const meetingEdit = (k: "guest" | "place" | "link", v: string) => { if ((t.meeting?.[k] ?? "") !== v) void upd({ meeting: { ...(t.meeting ?? {}), [k]: v || undefined } }); };
+  const copyLink = () => { void navigator.clipboard?.writeText(`${window.location.origin}/workhub?viec=${idToPath(t.id)}`).then(() => notify.ok("Đã chép link.")); };
+
+  const menu = (
+    <Menu trigger={<Button variant="ghost" className="!px-2" aria-label="Thao tác khác"><MoreHorizontal size={18} aria-hidden /></Button>}>
+      <MenuItem onSelect={copyLink}><Link2 size={14} aria-hidden />Chép link</MenuItem>
+      {t.recurrence_id && open && <MenuItem onSelect={() => void act(() => post(taskPath(t.id, "/recurrence/skip"), { version: t.version }))}>Bỏ qua lần này</MenuItem>}
+      {can.reopen && <MenuItem onSelect={() => void act(() => post(taskPath(t.id, "/reopen"), { version: t.version }))}>Mở lại việc</MenuItem>}
+      {open && selfGiven && <MenuItem onSelect={() => void act(() => post(taskPath(t.id, "/wont-do"), { version: t.version }))}>Không làm</MenuItem>}
+      {can.cancel && (<><MenuSeparator /><MenuItem danger onSelect={() => setDlg("cancel")}>Huỷ việc</MenuItem></>)}
+    </Menu>
+  );
+
+  const cancel = async (reason: string, recurrence?: "continue" | "stop") => {
+    const r = await act(() => post(taskPath(t.id, "/cancel"), { reason, version: t.version, recurrence }));
+    if (r) setDlg(null);
+  };
+  const decide = async (decision: "approve" | "return", note?: string) => {
+    const r = await act(() => post(taskPath(t.id, "/approval"), { decision, note: note || undefined, version: t.version }));
+    if (r) setDlg(null);
+  };
+
+  return (
+    <Drawer
+      title={t.name}
+      open
+      onClose={onClose}
+      wide
+      headerExtra={menu}
+      subHeader={
+        <div role="tablist" aria-label="Chi tiết việc" className="flex gap-1 border-b border-border-soft px-5">
+          {(["detail", "history"] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-3 text-sm sm:py-2 ${tab === k ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground"}`}>{k === "detail" ? "Chi tiết" : "Lịch sử"}</button>
+          ))}
+        </div>
+      }
+    >
+      {tab === "history" ? (
+        history.isLoading ? <Skeleton className="h-24 w-full" /> : <HistoryList items={history.data?.items ?? []} />
+      ) : (
+        <div className="flex flex-col gap-4" data-testid="task-panel">
+          <div className="flex items-start gap-1">
+            <TickButton task={t} mine={t.assignee_id === me} onTick={() => void tick(t)} />
+            <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" disabled={!ownEdit} maxLength={200} className="!border-transparent !bg-transparent text-base font-semibold" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {open && t.status !== "review" && (can.edit_assignee_fields || ownEdit) ? (
+              <Segmented label="Trạng thái" role="radio" size="sm" value={t.status as "todo" | "doing"} onChange={(v) => void act(() => put(taskPath(t.id, "/status"), { status: v, version: t.version }))} items={[{ value: "todo", label: STATUS_LABEL.todo! }, { value: "doing", label: STATUS_LABEL.doing! }]} />
+            ) : (
+              <Badge tone={t.status === "done" ? "ok" : t.status === "review" ? "warn" : t.status === "cancelled" || t.status === "wont_do" ? "muted" : "info"} data-testid="status-badge">{STATUS_LABEL[t.status] ?? t.status}</Badge>
+            )}
+            {t.kind === "meeting" && <Badge tone="info">Họp</Badge>}
+            {t.is_private && <Badge><Lock size={11} className="mr-1" aria-hidden />Riêng tư</Badge>}
+            {t.cancel_reason && <span className="text-xs text-muted-foreground">Lý do huỷ: {t.cancel_reason}</span>}
+            {t.parent_id && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onOpenTask(t.parent_id!)}>Việc con của một việc khác: mở việc cha</Button>}
+          </div>
+
+          {t.status === "review" && (
+            <section className="rounded-[10px] border border-warn-border bg-warn-bg p-3 text-sm" aria-label="Duyệt" data-testid="approval-block">
+              <p>Đang chờ duyệt{approverName ? <>: <strong>{approverName}</strong></> : ""}.</p>
+              {info.can_decide && <div className="mt-2 flex gap-2"><Button onClick={() => void decide("approve")}>Duyệt</Button><Button variant="secondary" onClick={() => setDlg("return")}>Trả lại</Button></div>}
+            </section>
+          )}
+          {info.steps.length > 0 && (
+            <ul className="flex flex-col gap-1 text-xs text-muted-foreground" aria-label="Chuỗi duyệt" data-testid="approval-steps">
+              {info.steps.map((s, i) => <li key={i}>Lượt {s.round}: {s.actor_name ?? "Một người"} · {ApprovalKind[s.kind] ?? s.kind}{s.note ? ` — ${s.note}` : ""} · {vnStamp(s.at)}</li>)}
+            </ul>
+          )}
+
+          {t.due_request && (
+            <section className="rounded-[10px] border border-info-border bg-info-bg p-3 text-sm" aria-label="Xin dời hạn" data-testid="due-request">
+              <p>{people.get(t.due_request.requested_by)?.full_name ?? "Người nhận"} xin dời hạn từ <strong>{t.due_request.old_due_date}</strong> sang <strong>{t.due_request.new_due_date}</strong>: {t.due_request.reason}</p>
+              <div className="mt-2 flex gap-2">
+                {t.due_request.requested_by === me ? (
+                  <Button variant="secondary" onClick={() => void act(() => del(taskPath(t.id, "/due-requests/open")))}>Rút lại</Button>
+                ) : can.cancel ? (
+                  <>
+                    <Button onClick={() => void act(() => put(taskPath(t.id, "/due-requests/open"), { decision: "accept", version: t.version }))}>Đồng ý</Button>
+                    <Button variant="secondary" onClick={() => setDlg("reject")}>Không đồng ý</Button>
+                  </>
+                ) : null}
+              </div>
+            </section>
+          )}
+
+          <div className="divide-y divide-border-soft rounded-[10px] border border-border-soft px-3" data-testid="fields">
+            <Row label="Người nhận">
+              {ownEdit ? (
+                <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />
+              ) : <PersonValue id={t.assignee_id} name={t.assignee_name} />}
+            </Row>
+            <Row label="Người giao">
+              {ownEdit ? (
+                <PersonSelect label="Chọn người giao" meId={me} trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue id={t.assigner_id} name={t.assigner_name} /></Button>} onPick={(p) => p && void upd({ assigner_id: p.id })} />
+              ) : <PersonValue id={t.assigner_id} name={t.assigner_name} />}
+            </Row>
+            <Row label="Hạn" testid="field-due">
+              {dueEditable && t.kind !== "meeting" ? (
+                <DuePicker label="Hạn" date={t.due_date} time={t.due_at ? vnTime(t.due_at) : null} onApply={(d, tm) => void upd({ due_date: d, due_time: d ? tm : null })} trigger={<Button variant="ghost" className={`!min-h-8 !px-2 text-sm ${open && isOverdue(t) ? "text-bad" : ""}`}><CalendarClock size={14} className="mr-1" aria-hidden />{t.due_date ? dueText(t.due_date, t.due_at, today) : "Đặt hạn"}</Button>} />
+              ) : <span className={open && isOverdue(t) ? "text-bad" : undefined}>{t.due_date ? dueText(t.due_date, t.due_at, today) : "Chưa có"}</span>}
+              {t.due_change_count > 0 && <span className="text-xs text-muted-foreground">Đã dời {t.due_change_count} lần</span>}
+              {can.request_due && <Button variant="secondary" className="!min-h-8 text-xs" onClick={() => setDlg("due")}>Xin dời hạn</Button>}
+            </Row>
+            <Row label="Lịch làm"><PlanPicker t={t} disabled={!(ownEdit || asgEdit)} onApply={(a, b) => void upd({ plan_start: a, plan_end: b })} /></Row>
+            <Row label="Ưu tiên"><PriorityPicker value={t.priority} disabled={!(ownEdit || asgEdit)} onChange={(v) => void upd({ priority: v })} /></Row>
+            <Row label="List">
+              {listEditable ? (
+                <Select value={t.list_id ?? ""} onChange={(e) => void upd({ list_id: e.target.value || null, section_id: null })} aria-label="List">
+                  <option value="">Chưa chọn (vào Inbox)</option>
+                  {t.list_id && !(lists.data ?? []).some((l) => l.id === t.list_id) && <option value={t.list_id}>{listName ?? "List hiện tại"}</option>}
+                  {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </Select>
+              ) : <span>{listName ?? (t.list_id ? "Một list" : t.parent_id ? "Theo việc cha" : "Chưa chọn")}</span>}
+            </Row>
+            {t.kind !== "meeting" && (
+              <Row label="Giờ ước lượng">
+                {ownEdit || asgEdit ? (
+                  <Select value={t.estimate_min ? String(t.estimate_min) : ""} onChange={(e) => void upd({ estimate_min: e.target.value ? Number(e.target.value) : null })} aria-label="Giờ ước lượng">
+                    <option value="">Chưa ước</option>
+                    {t.estimate_min && !ESTIMATES.includes(t.estimate_min) && <option value={t.estimate_min}>{estimateText(t.estimate_min)}</option>}
+                    {ESTIMATES.map((m) => <option key={m} value={m}>{estimateText(m)}</option>)}
+                  </Select>
+                ) : <span>{t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"}</span>}
+              </Row>
+            )}
+            {t.kind !== "meeting" && <Row label="Lặp"><RecurrenceEditor task={t} editable={ownEdit && open} /></Row>}
+            <Row label="Cần duyệt" testid="field-approval">
+              {can.set_approval && t.kind !== "meeting" ? (
+                <Select value={info.own ?? ""} onChange={(e) => void act(() => put(taskPath(t.id, "/approval"), { approval: e.target.value || null, version: t.version }))} aria-label="Cần duyệt">
+                  <option value="">Theo cấp trên</option><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option>
+                </Select>
+              ) : null}
+              <span className="text-xs text-muted-foreground">{info.effective === "required" ? "Cần duyệt" : "Không cần duyệt"}, {approvalSourceText(info.source, listName)}</span>
+            </Row>
+            <Row label="Tag"><TagEditor taskId={t.id} tags={t.tags} editable={open} /></Row>
+            <Row label="Người theo dõi" testid="field-watchers">
+              {t.watchers.map((w) => (
+                <span key={w.user_id} className="inline-flex items-center gap-0.5">
+                  <PersonChip person={{ id: w.user_id, full_name: w.full_name ?? "Một người" }} />
+                  {open && (ownEdit || w.user_id === me) && <button type="button" aria-label={`Bỏ theo dõi ${w.full_name ?? ""}`} className="grid size-6 place-items-center rounded-full hover:bg-muted" onClick={() => void act(() => del(taskPath(t.id, `/watchers/${w.user_id}`)))}><X size={12} aria-hidden /></button>}
+                </span>
+              ))}
+              {open && can.watch && (
+                <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => void act(() => (watching ? del(taskPath(t.id, `/watchers/${me}`)) : post(taskPath(t.id, "/watchers"), { user_id: me })))}>{watching ? <><EyeOff size={13} className="mr-1" aria-hidden />Bỏ theo dõi</> : <><Eye size={13} className="mr-1" aria-hidden />Theo dõi</>}</Button>
+              )}
+              {open && ownEdit && <PersonSelect label="Thêm người theo dõi" excludeIds={t.watchers.map((w) => w.user_id)} trigger={<Button variant="ghost" className="!min-h-8 text-xs"><Plus size={13} className="mr-1" aria-hidden />Thêm</Button>} onPick={(p) => p && void act(() => post(taskPath(t.id, "/watchers"), { user_id: p.id }))} />}
+              {t.watchers.length === 0 && !open && <span className="text-muted-foreground">Chưa có</span>}
+            </Row>
+            {t.kind === "meeting" && (
+              <>
+                <Row label="Khách"><Input defaultValue={t.meeting?.guest ?? ""} key={`g${t.version}`} disabled={!ownEdit} aria-label="Khách" maxLength={200} onBlur={(e) => meetingEdit("guest", e.target.value.trim())} /></Row>
+                <Row label="Địa điểm"><Input defaultValue={t.meeting?.place ?? ""} key={`p${t.version}`} disabled={!ownEdit} aria-label="Địa điểm" maxLength={300} onBlur={(e) => meetingEdit("place", e.target.value.trim())} /></Row>
+                <Row label="Link họp"><Input defaultValue={t.meeting?.link ?? ""} key={`l${t.version}`} disabled={!ownEdit} aria-label="Link họp" maxLength={500} onBlur={(e) => meetingEdit("link", e.target.value.trim())} /></Row>
+              </>
+            )}
+          </div>
+
+          <section aria-label="Mô tả" className="flex flex-col gap-1.5">
+            <h3 className="text-sm font-semibold">Mô tả</h3>
+            <RichField taskId={t.id} region="description" label="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} />
+            <Attachments taskId={t.id} region="description" items={t.attachments} editable={ownEdit} />
+          </section>
+          <section aria-label="Kết quả" className="flex flex-col gap-1.5">
+            <h3 className="text-sm font-semibold">{t.kind === "meeting" ? "Biên bản" : "Kết quả"}</h3>
+            <RichField taskId={t.id} region="result" label="Kết quả" content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
+            <Attachments taskId={t.id} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
+          </section>
+
+          {!t.parent_id && (
+            <section aria-label="Việc con" className="flex flex-col gap-1.5" data-testid="children">
+              <h3 className="text-sm font-semibold">Việc con {t.children.length > 0 && <span className="font-normal text-muted-foreground">{t.children.filter((c) => c.status === "done").length}/{t.children.length}</span>}</h3>
+              <ul className="rounded-[10px] border border-border-soft">
+                {t.children.map((c) => (
+                  <li key={c.id} className="flex items-center gap-1 border-b border-border-soft last:border-b-0" data-testid="child-row">
+                    <TickButton task={{ status: c.status, priority: null, name: c.name, kind: "task" }} mine={c.assignee_id === me} onTick={() => void tick({ id: c.id, name: c.name, status: c.status, version: 0 })} />
+                    <button type="button" className={`min-h-11 min-w-0 flex-1 truncate py-1 text-left text-sm sm:min-h-9 ${isOpenStatus(c.status) ? "" : "text-muted-foreground line-through"}`} onClick={() => onOpenTask(c.id)}>{c.name}</button>
+                    {c.assignee_name && <span className="hidden shrink-0 pr-2 text-xs text-muted-foreground sm:block">{c.assignee_name}</span>}
+                    {c.due_date && <span className="shrink-0 pr-2 text-xs tabular-nums text-muted-foreground">{dueText(c.due_date, null, today)}</span>}
+                  </li>
+                ))}
+              </ul>
+              {open && t.kind === "task" && (
+                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const name = newChild.trim(); if (!name) return; void act(() => post(`/workspace/tasks`, { name, parent_id: t.id, assignee_id: t.assignee_id ?? undefined })).then((r) => r && setNewChild("")); }}>
+                  <Input value={newChild} onChange={(e) => setNewChild(e.target.value)} placeholder="Thêm việc con" aria-label="Thêm việc con" maxLength={200} />
+                  <Button type="submit" variant="secondary" disabled={!newChild.trim()}>Thêm</Button>
+                </form>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+      {dialog}
+      {dlg === "cancel" && <CancelDialog recurring={!!t.recurrence_id} onClose={() => setDlg(null)} onConfirm={cancel} />}
+      {dlg === "return" && <ReasonDialog title="Trả lại việc" label="Lý do trả lại" required confirmLabel="Trả lại" onClose={() => setDlg(null)} onConfirm={(n) => decide("return", n)} />}
+      {dlg === "reject" && <ReasonDialog title="Không đồng ý dời hạn" label="Bình luận" required confirmLabel="Không đồng ý" onClose={() => setDlg(null)} onConfirm={async (n) => { const r = await act(() => put(taskPath(t.id, "/due-requests/open"), { decision: "reject", note: n, version: t.version })); if (r) setDlg(null); }} />}
+      {dlg === "due" && <DueRequestDialog current={t.due_date!} onClose={() => setDlg(null)} onSend={async (b) => { const r = await act(() => post(taskPath(t.id, "/due-requests"), b)); if (r) setDlg(null); }} />}
+    </Drawer>
+  );
+}
+
+function CancelDialog({ recurring, onClose, onConfirm }: { recurring: boolean; onClose: () => void; onConfirm: (reason: string, recurrence?: "continue" | "stop") => Promise<void> }) {
+  const [reason, setReason] = useState("");
+  const [rec, setRec] = useState<"continue" | "stop">("continue");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title="Huỷ việc" open onClose={onClose}>
+      <label className="flex flex-col gap-1 text-sm"><span className="text-xs font-medium">Lý do huỷ *</span>
+        <textarea className="w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] sm:text-sm" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus aria-label="Lý do huỷ" />
+      </label>
+      {recurring && (
+        <div role="radiogroup" aria-label="Việc lặp" className="mt-3 flex flex-col gap-1 text-sm">
+          <label className="flex min-h-9 items-center gap-2"><input type="radio" name="rec" checked={rec === "continue"} onChange={() => setRec("continue")} />Vẫn sinh việc lần sau</label>
+          <label className="flex min-h-9 items-center gap-2"><input type="radio" name="rec" checked={rec === "stop"} onChange={() => setRec("stop")} />Dừng cả chuỗi lặp</label>
+        </div>
+      )}
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>Giữ lại</Button>
+        <Button variant="danger" loading={busy} disabled={!reason.trim()} onClick={async () => { setBusy(true); try { await onConfirm(reason.trim(), recurring ? rec : undefined); } finally { setBusy(false); } }}>Huỷ việc</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function DueRequestDialog({ current, onClose, onSend }: { current: string; onClose: () => void; onSend: (b: { due_date: string; due_time?: string; reason: string }) => Promise<void> }) {
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title="Xin dời hạn" open onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">Hạn hiện tại: {current}</p>
+        <label className="flex flex-col gap-1 text-xs font-medium">Ngày mới<Input type="date" min={current} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Ngày mới" /></label>
+        <label className="flex flex-col gap-1 text-xs font-medium">Giờ (không bắt buộc)<Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Giờ mới" /></label>
+        <label className="flex flex-col gap-1 text-xs font-medium">Lý do *
+          <textarea className="w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] sm:text-sm" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} aria-label="Lý do xin dời hạn" />
+        </label>
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>Đóng</Button>
+        <Button loading={busy} disabled={!date || !reason.trim()} onClick={async () => { setBusy(true); try { await onSend({ due_date: date, due_time: time || undefined, reason: reason.trim() }); } finally { setBusy(false); } }}>Gửi yêu cầu</Button>
+      </div>
+    </Modal>
+  );
+}

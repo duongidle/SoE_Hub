@@ -1,0 +1,95 @@
+/** Shapes the Workhub screens read from the API (commands `workspace.*`, see design/module10-quyet-dinh-khi-code.md). */
+
+export interface Task {
+  id: string;
+  name: string;
+  kind: "task" | "meeting";
+  status: string;
+  list_id: string | null;
+  section_id: string | null;
+  parent_id: string | null;
+  row_table_id: string | null;
+  row_id: string | null;
+  is_private: boolean;
+  human_only: boolean;
+  assigner_id: string;
+  assignee_id: string | null;
+  assigner_name?: string | null;
+  assignee_name?: string | null;
+  priority: "high" | "medium" | "low" | null;
+  due_date: string | null;
+  due_at: string | null;
+  plan_start: string | null;
+  plan_end: string | null;
+  estimate_min: number | null;
+  due_change_count: number;
+  completed_at: string | null;
+  cancel_reason: string | null;
+  approval: "required" | "none" | null;
+  current_approver_id: string | null;
+  recurrence_id: string | null;
+  child_total?: number;
+  child_done?: number;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TagRef { id: string; scope: "shared" | "personal"; name: string; color: string | null }
+export interface AttachmentRef { file_id: string; region: "description" | "result"; filename: string; content_type: string; size_bytes: number; added_by: string | null; created_at: string }
+export interface DueRequest { id: string; task_id: string; requested_by: string; old_due_date: string | null; new_due_date: string; new_due_at: string | null; reason: string; status: string; created_at: string }
+export interface ApprovalStep { round: number; kind: string; actor_id: string | null; actor_name: string | null; approver_id: string | null; note: string | null; at: string }
+export interface ApprovalInfo {
+  own: "required" | "none" | null;
+  effective: "required" | "none";
+  source: string;
+  first_approver_id: string;
+  first_approver_source: string;
+  current_approver_id: string | null;
+  can_decide: boolean;
+  steps: ApprovalStep[];
+}
+export interface TaskContent { region: "description" | "result"; content: unknown; text: string; version: number }
+export interface MeetingInfo { guest?: string; place?: string; link?: string }
+
+export interface TaskDetail extends Task {
+  meeting: MeetingInfo | null;
+  watchers: { user_id: string; full_name: string | null }[];
+  children: { id: string; name: string; status: string; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[];
+  contents: TaskContent[];
+  tags: TagRef[];
+  attachments: AttachmentRef[];
+  due_request: DueRequest | null;
+  approval_info: ApprovalInfo;
+  can: { decide: boolean; request_due: boolean; set_approval: boolean; edit_all: boolean; edit_assignee_fields: boolean; complete: boolean; cancel: boolean; reopen: boolean; watch: boolean };
+}
+
+export interface HistoryItem { id: string; at: string; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old: unknown; new: unknown }
+
+export interface ListBrief { id: string; name: string; kind: string; status: string; icon?: string | null; color?: string | null; pinned?: boolean; my_role?: string | null }
+
+export interface QuickToken { kind: "date" | "time" | "range" | "estimate" | "recurrence" | "priority" | "tag" | "assignee" | "list" | "deal"; start: number; end: number; text: string }
+export interface RecurrenceRule { freq: "day" | "week" | "month" | "year" | "weekday"; interval: number; weekdays?: number[]; month_mode?: "day" | "nth_weekday" | "last_day"; month_day?: number; nth?: number; weekday?: number }
+export interface QuickParse {
+  text: string;
+  name: string;
+  due_date: string | null;
+  due_time: string | null;
+  plan_start: string | null;
+  plan_end: string | null;
+  estimate_min: number | null;
+  priority: "high" | "medium" | "low" | null;
+  recurrence: { rule: RecurrenceRule; anchor: "due" } | null;
+  tags: string[];
+  assignee_query: string | null;
+  list_query: string | null;
+  deal_query: string | null;
+  tokens: QuickToken[];
+  assignee: { id: string; full_name: string } | null;
+  assignee_candidates: { id: string; full_name: string }[];
+  resolved_tags: { name: string; tag_id: string | null; scope: "personal" | "shared" | null }[];
+  list_candidates: { id: string; name: string; kind: string }[];
+  today: string;
+}
+
+export interface RecurrenceOut { id: string; rule: RecurrenceRule; anchor: "due" | "completion"; end_kind: "never" | "until" | "count"; until_date: string | null; max_count: number | null; made_count: number; status: string }
