@@ -8,6 +8,7 @@ import { setShareOptions } from "../datahub/split-ops";
 import { addTemplateColumn, createTemplateCore, masterAccess } from "../datahub/template-ops";
 import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/template-sync";
 import { readSetting, type SettingDef } from "../system/settings-catalog";
+import { writeSetting } from "../notification/due-engine";
 import { ensureDealDashboardForTree } from "./default-dashboard";
 import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, type DefaultTable, type DefaultTableSchema } from "./default-templates";
 import type { z } from "zod";
@@ -206,23 +207,26 @@ async function ensureNextTaskView(db: Executor, managerId: string, tableId: stri
   return true;
 }
 
-/** Every tree whose Deals template lacks one of the two columns or the view gets them. One cheap query when nothing is missing, so it runs every beat of the loop. */
+/** Marker "this Deals table got its columns and view": the catch-up runs ONCE per Deals table, so a column or view the Manager or Admin removed later does not come back (Opus 10/12). */
+const filledKey = (tableId: string): string => `deal.next_task_filled:${tableId}`;
+
+/**
+ * Every Deals template that was not caught up yet gets the two columns (when missing) and the view, then the marker is set. Cheap when every tree is marked
+ * (one query and one settings read per tree), so it runs every beat of the loop. Returns the number of trees touched.
+ */
 export async function ensureNextTaskForAllTrees(db: Db, only?: string): Promise<number> {
-  const res = await db.execute(sql`SELECT t.manager_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
-    AND (SELECT count(*) FROM dh_columns c WHERE c.table_id = t.master_table_id AND c.deleted_at IS NULL AND c.role IN ('viec_tiep_theo', 'han_viec_tiep_theo')) < 2`);
+  const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.next_task_filled:' || t.master_table_id::text)`);
   let n = 0;
-  for (const r of res.rows as { manager_id: string }[]) {
+  for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
     await columnTx(db, async (tx) => {
       const ctx = systemCtx(tx, workerEmit(tx), r.manager_id);
       const made = await ensureNextTaskForTree(ctx, r.manager_id);
       if (made.columns > 0) await workerEmit(tx)("org.member.changed", { aggregateType: "user", aggregateId: r.manager_id, payload: { user_id: r.manager_id, change: "default_templates" } });
+      await writeSetting(tx as Db, filledKey(r.master_table_id), { at: new Date().toISOString() });
     }, { bulk: true });
     n++;
   }
-  // The view of a tree whose columns already exist (a new tree from the built-in set): made too, without touching the columns.
-  const views = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
-    AND NOT EXISTS (SELECT 1 FROM dh_views v WHERE v.table_id = t.master_table_id AND v.owner_id IS NULL AND v.deleted_at IS NULL AND v.name = ${NEXT_TASK_VIEW})`);
-  for (const r of views.rows as { manager_id: string; master_table_id: string }[]) if (await ensureNextTaskView(db, r.manager_id, r.master_table_id)) n++;
   return n;
 }
 

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { registerTrashTable } from "@soe/db";
-import { purgeRowComments } from "../workspace/comments";
+import { purgeDatahubComments, purgeRowComments, purgeTableComments } from "../workspace/comments";
 
 /**
  * Trash of the Datahub tables (design module2 section 12, Module 0 section 12). The nightly job `system-trash-purge`
@@ -30,6 +30,6 @@ export function registerDatahubTrash(): void {
   registerTrashTable({ name: "mt_charts" });
   registerTrashTable({ name: "mt_dashboards" });
   // A template table that was archived (its person left the template's scope) keeps its rows until they come back (module4 3.5).
-  registerTrashTable({ name: "dh_tables", keepWhere: "protected OR archived" });
-  registerTrashTable({ name: "dh_datahubs", keepWhere: "system_key IS NOT NULL" });
+  registerTrashTable({ name: "dh_tables", keepWhere: "protected OR archived", beforePurge: (ex, cutoff) => purgeTableComments(ex, cutoff) });
+  registerTrashTable({ name: "dh_datahubs", keepWhere: "system_key IS NOT NULL", beforePurge: (ex, cutoff) => purgeDatahubComments(ex, cutoff) });
 }

@@ -5,6 +5,7 @@ import { toActorRef, type Actor } from "@soe/shared";
 import type { Db } from "@soe/db";
 import type { EventDef } from "../../core/events";
 import type { Audience } from "../../core/events";
+import { rowAudience } from "../datahub/access";
 import type { TaskRow } from "./tasks";
 
 /**
@@ -86,6 +87,27 @@ async function taskAudience(p: TaskEventBaseT, db: Db): Promise<Audience | null>
   return { users: [...users] };
 }
 
+/** Who sees the object a comment is on (design module1 10: only those who may see the object): the audience of the task, the list, or the row. A private task: its owner. */
+async function commentAudience(p: z.infer<typeof CommentEvent>, db: Db): Promise<Audience | null> {
+  if (p.object_type === "row") return p.table_id ? { users: await rowAudience(db, p.table_id, [p.object_id]) } : null;
+  if (p.object_type === "list") {
+    const [l] = (await db.execute(sql`SELECT owner_id, kind, tree_id FROM ws_lists WHERE /*scope:system*/ id = ${p.object_id}::uuid`)).rows as { owner_id: string; kind: string; tree_id: string | null }[];
+    if (!l) return null;
+    const users = new Set<string>([l.owner_id]);
+    if (l.kind === "team") {
+      for (const r of (await db.execute(sql`SELECT user_id FROM ws_list_members WHERE /*scope:system*/ list_id = ${p.object_id}::uuid`)).rows as { user_id: string }[]) users.add(r.user_id);
+      if (l.tree_id) users.add(l.tree_id);
+    }
+    return { users: [...users] };
+  }
+  const [t] = (await db.execute(sql`SELECT assigner_id, assignee_id, current_approver_id, list_id, is_private FROM ws_tasks WHERE /*scope:system*/ id = ${p.object_id}::uuid`)).rows as {
+    assigner_id: string; assignee_id: string | null; current_approver_id: string | null; list_id: string | null; is_private: boolean;
+  }[];
+  if (!t) return null;
+  const watchers = (await db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${p.object_id}::uuid`)).rows as { user_id: string }[];
+  return taskAudience({ ...t, watcher_ids: watchers.map((w) => w.user_id) } as TaskEventBaseT, db);
+}
+
 export const workspaceEvents: EventDef[] = [
   {
     name: "ws.task.created",
@@ -140,9 +162,9 @@ export const workspaceEvents: EventDef[] = [
   {
     name: "ws.comment.changed",
     version: 1,
-    description: "Một bình luận được viết, sửa hoặc xoá (việc, list hoặc dòng Datahub). Mang người cần báo; nội dung chỉ là đoạn trích. Chưa có tín hiệu SSE.",
+    description: "Một bình luận được viết, sửa hoặc xoá (việc, list hoặc dòng Datahub). Mang người cần báo; nội dung chỉ là đoạn trích. Tín hiệu SSE tới những người xem được đối tượng, để ngăn đang mở tải lại luồng bình luận.",
     schema: CommentEvent,
-    audience: () => null,
+    audience: commentAudience,
   },
   {
     name: "ws.next_task.refill",

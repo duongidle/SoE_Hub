@@ -134,6 +134,15 @@ describe("the backfill and the view of a tree that exists", () => {
     expect((v.rows[0] as { n: number }).n).toBe(1);
   });
 
+  it("runs once per Deals table: a column the Admin removed after the catch-up is not added again", async () => {
+    const gone = (await db().execute(sql`UPDATE dh_columns SET deleted_at = now() WHERE /*scope:system*/ table_id = ${dealsTable}::uuid AND role = 'han_viec_tiep_theo' AND deleted_at IS NULL RETURNING id`)).rows.map((x) => (x as { id: string }).id);
+    expect(await ensureNextTaskForAllTrees(db(), org.mgrA.id)).toBe(0);
+    await drainOutbox(t);
+    expect((await cols()).filter((x) => x.role === "han_viec_tiep_theo")).toHaveLength(0);
+    // put it back for the tests after this one
+    await db().execute(sql`UPDATE dh_columns SET deleted_at = NULL WHERE /*scope:system*/ id = ANY(${`{${gone.join(",")}}`}::uuid[])`);
+  });
+
   it("the view shows open deals with no next task", async () => {
     const views = await mgrA("datahub.view.list", { table_id: dealsTable });
     const view = views.views.find((x: { name: string }) => x.name === NEXT_TASK_VIEW);
@@ -144,6 +153,20 @@ describe("the backfill and the view of a tree that exists", () => {
     const got = (res.items as { id: string }[]).map((x) => x.id);
     expect(got).toContain(empty);
     expect(got).not.toContain(deal);
+  });
+});
+
+describe("a write of the column while a person edits another cell", () => {
+  it("does not conflict: the person sends base and the server merges by cell", async () => {
+    const x = (await mgrA("datahub.row.create", { table_id: dealsTable, data: { "Tên công ty": "Công ty Zeta", "Loại deal": "POD bán mới", "Start date": "2026-01-10", "Người tham gia": [{ id: org.userA1.id, attrs: { vai_tro: "Leading" } }] } })).id;
+    await drainOutbox(t);
+    // the person reads the row (its version and note), then Workhub writes the column, then the person edits the note with their old base
+    const was = await db().execute(sql`SELECT version FROM dh_rows WHERE /*scope:system*/ id = ${x}::uuid`);
+    await mk({ name: "Việc giữa chừng", row_id: x, due_date: "2027-03-01" });
+    expect((await read(x)).version).toBeGreaterThan((was.rows[0] as { version: number }).version);
+    const res = await mgrA("datahub.row.update", { table_id: dealsTable, row_id: x, data: { "Ghi chú": "đã gọi" }, base: { "Ghi chú": null } });
+    expect(res).toBeTruthy();
+    expect(await read(x)).toMatchObject({ next: "Việc giữa chừng", due: "2027-03-01" });
   });
 });
 

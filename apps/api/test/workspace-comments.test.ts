@@ -5,7 +5,8 @@ import { workerEmit } from "../src/modules/datahub/template-sync";
 import { ensureTreeTemplates } from "../src/modules/deal";
 import { purgeRowComments } from "../src/modules/workspace/comments";
 import { seedOrg, type Org } from "./fixtures";
-import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
+import { purgeTrash } from "@soe/db";
+import { as, drainOutbox, fails, makeTable, unlimit } from "./dh-helpers";
 import { makeApp, type TestApp } from "./helpers";
 import { makeList } from "./workspace-helpers";
 
@@ -179,6 +180,51 @@ describe("purging a row", () => {
     expect((n.rows[0] as { n: number }).n).toBe(0);
     const tk = await call("userA1")("workspace.task.get", { id: task.id });
     expect(tk.row_id).toBeNull();
+    // the Deals row made the self-assigned task public; with the row gone it is private again
+    expect(tk.is_private).toBe(true);
     expect((await call("userA1")("workspace.comment.list", on("row", alpha, dealsTable))).total).toBe(keep.total);
+  });
+});
+
+describe("purging a table or a datahub of Datahub", () => {
+  it.each(["table", "datahub"] as const)("a purged %s takes the comments of its rows and lets go of the tasks attached to them", async (what) => {
+    const a = call("userA1");
+    const made = await makeTable(a, { columns: [{ name: "Tên", type: "text" }] });
+    const row = (await a("datahub.row.create", { table_id: made.tableId, data: { Tên: "Dòng thử" } })).id;
+    const task = await a("workspace.task.create", { name: note("Việc dòng riêng"), assignee_id: org.userA1.id, row_table_id: made.tableId, row_id: row });
+    await a("workspace.comment.create", { ...on("row", row, made.tableId), body: "sẽ mất theo " + what });
+    const db = t.c.db.db;
+    (await import("../src/modules/datahub/trash")).registerDatahubTrash();
+    if (what === "table") {
+      await a("datahub.table.delete", { table_id: made.tableId });
+      await db.execute(sql`UPDATE dh_tables SET deleted_at = now() - interval '30 days' WHERE /*scope:system*/ id = ${made.tableId}::uuid`);
+    } else {
+      await a("datahub.datahub.delete", { datahub_id: made.dhId });
+      await db.execute(sql`UPDATE dh_datahubs SET deleted_at = now() - interval '30 days' WHERE /*scope:system*/ id = ${made.dhId}::uuid`);
+    }
+    await purgeTrash(db, 7);
+    const n = await db.execute(sql`SELECT count(*)::int AS n FROM comments WHERE /*scope:system*/ object_id = ${row}::uuid`);
+    expect((n.rows[0] as { n: number }).n).toBe(0);
+    const tk = await a("workspace.task.get", { id: task.id });
+    expect(tk).toMatchObject({ row_id: null, row_table_id: null });
+  });
+});
+
+describe("live signal of a comment", () => {
+  it("reaches the people who see the object and nobody else", async () => {
+    const { workspaceEvents } = await import("../src/modules/workspace/events");
+    const def = workspaceEvents.find((e) => e.name === "ws.comment.changed")!;
+    const db = t.c.db.db;
+    const base = { comment_id: crypto.randomUUID(), state: "created", author_id: org.userA1.id, parent_id: null, reply_to_id: null, mention_ids: [], audience_ids: [], excerpt: "x", link: "/", is_private: false, object_label: "x" };
+    const task = await call("userA1")("workspace.task.create", { name: note("Việc tín hiệu"), assignee_id: org.userA2.id });
+    const tu = (await def.audience!({ ...base, object_type: "task", object_id: task.id, table_id: null }, db))!.users!;
+    expect(tu).toEqual(expect.arrayContaining([org.userA1.id, org.userA2.id, org.mgrA.id]));
+    expect(tu).not.toContain(org.userB1.id);
+    const mine = await call("userA1")("workspace.task.create", { name: note("Việc riêng tín hiệu"), assignee_id: org.userA1.id });
+    const pu = (await def.audience!({ ...base, is_private: true, object_type: "task", object_id: mine.id, table_id: null }, db))!.users!;
+    expect(pu).toEqual([org.userA1.id]);
+    const ru = (await def.audience!({ ...base, object_type: "row", object_id: alpha, table_id: dealsTable }, db))!.users!;
+    expect(ru).toContain(org.userA1.id);
+    expect(ru).not.toContain(org.userA2.id);
   });
 });

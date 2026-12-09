@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, idToPath } from "@soe/shared";
 import { newId, commentVersions, comments, wsTasks, type Executor } from "@soe/db";
@@ -8,7 +8,7 @@ import { emitComment } from "./events";
 import { loadList } from "./lists";
 import { assertRowSeen, seenRowIds } from "./row-access";
 import { loadTask, type Ctx } from "./tasks";
-import { viewerOf } from "./visibility";
+import { recomputePrivacy, viewerOf } from "./visibility";
 
 /**
  * Comments (design module10 6): one engine for a task, a list and a row of a Datahub table. Who sees the object sees its comments and may write
@@ -282,13 +282,25 @@ export const workspaceCommentOperations = [
 ];
 
 /**
- * Rows of a Datahub table that are about to be purged for good (the nightly trash job): their comments go with them (no foreign key from `comments` to `dh_rows`), and a
- * task attached to such a row is detached (the task is the person's work, only the link goes). A Deals row is never purged (design 6).
+ * Workhub's part of a hard delete in Datahub (the nightly trash job). `comments` and `ws_tasks.row_id` have no foreign key to `dh_rows`, so the rows that are about to go
+ * (given as a SQL set of row ids) take their comments with them and the tasks attached to them let go: the link is cleared and the privacy of the task is computed again
+ * (a self-assigned task kept public by a Deals row is private again). A Deals row is never purged (design 6), a Deals TABLE neither, but a table of a purged datahub is.
  */
-export async function purgeRowComments(ex: Executor, cutoff: Date): Promise<void> {
-  const doomed = sql`SELECT id FROM dh_rows WHERE /*scope:system*/ deleted_at IS NOT NULL AND deleted_at < ${cutoff}`;
+async function releaseRows(ex: Executor, doomed: SQL): Promise<void> {
   await ex.execute(sql`DELETE FROM comment_versions WHERE /*scope:system*/ comment_id IN (SELECT id FROM comments WHERE object_type = 'row' AND object_id IN (${doomed}))`);
   await ex.execute(sql`DELETE FROM comments WHERE /*scope:system*/ object_type = 'row' AND parent_id IS NOT NULL AND object_id IN (${doomed})`);
   await ex.execute(sql`DELETE FROM comments WHERE /*scope:system*/ object_type = 'row' AND object_id IN (${doomed})`);
-  await ex.execute(sql`UPDATE ws_tasks SET row_table_id = NULL, row_id = NULL WHERE /*scope:system*/ row_id IN (${doomed})`);
+  const freed = await ex.execute(sql`UPDATE ws_tasks SET row_table_id = NULL, row_id = NULL WHERE /*scope:system*/ row_id IN (${doomed}) RETURNING id`);
+  await recomputePrivacy(ex, { ids: (freed.rows as { id: string }[]).map((x) => x.id) });
 }
+
+/** Rows in the trash past the cutoff (called before `dh_rows` is purged). */
+export const purgeRowComments = (ex: Executor, cutoff: Date): Promise<void> =>
+  releaseRows(ex, sql`SELECT id FROM dh_rows WHERE /*scope:system*/ deleted_at IS NOT NULL AND deleted_at < ${cutoff}`);
+
+/** Tables in the trash past the cutoff, and the tables of datahubs in the trash past it (called before `dh_tables` and `dh_datahubs` are purged; their rows go by cascade). */
+export const purgeTableComments = (ex: Executor, cutoff: Date): Promise<void> =>
+  releaseRows(ex, sql`SELECT r.id FROM dh_rows r JOIN dh_tables t ON t.id = r.table_id WHERE /*scope:system*/ NOT t.protected AND NOT t.archived AND t.deleted_at IS NOT NULL AND t.deleted_at < ${cutoff}`);
+
+export const purgeDatahubComments = (ex: Executor, cutoff: Date): Promise<void> =>
+  releaseRows(ex, sql`SELECT r.id FROM dh_rows r JOIN dh_tables t ON t.id = r.table_id JOIN dh_datahubs d ON d.id = t.datahub_id WHERE /*scope:system*/ d.system_key IS NULL AND d.deleted_at IS NOT NULL AND d.deleted_at < ${cutoff}`);
