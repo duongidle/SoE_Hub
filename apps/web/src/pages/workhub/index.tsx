@@ -1,5 +1,5 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { CalendarCheck, CalendarRange, Inbox, ListTodo, Plus, Send, Users } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, Inbox, ListTodo, Plus, Send, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { PageTitle } from "@/components/ui/form";
@@ -8,6 +8,7 @@ import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { useInboxCount } from "./api";
+import { DealTasksScreen } from "./deal-screen";
 import { ListPage } from "./list-page";
 import { MobileLists, SideLists } from "./side-lists";
 import { addDays, vnToday } from "./model";
@@ -16,15 +17,15 @@ import { TaskScreen, type ScreenSpec } from "./screens";
 import { StaffScreen } from "./staff";
 import { TaskPanel } from "./task-panel";
 
-type View = "inbox" | "today" | "week" | "mine" | "assigned" | "staff";
-const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "staff"];
+type View = "inbox" | "today" | "week" | "mine" | "assigned" | "deal" | "staff";
+const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "deal", "staff"];
 const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "" };
 
-const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", staff: "Nhân viên của tôi" };
-const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, staff: Users };
+const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", deal: "Việc theo deal", staff: "Nhân viên của tôi" };
+const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, deal: Briefcase, staff: Users };
 
 /** The screens fed by one task query; `me` is the signed-in person. */
-function specFor(view: Exclude<View, "staff">, me: string, today: string): ScreenSpec {
+function specFor(view: Exclude<View, "staff" | "deal">, me: string, today: string): ScreenSpec {
   switch (view) {
     case "inbox":
       return { id: "inbox", title: TITLE.inbox, path: "/workspace/inbox", params: {}, grouping: "flat", inbox: true, defaults: { assigneeId: me }, emptyTitle: "Inbox trống" };
@@ -76,12 +77,12 @@ export function WorkhubPage() {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  const spec = useMemo(() => (me && view !== "staff" && view !== "list" ? specFor(view, uid, today) : null), [me, view, uid, today]);
+  const spec = useMemo(() => (me && view !== "staff" && view !== "deal" && view !== "list" ? specFor(view, uid, today) : null), [me, view, uid, today]);
   const quickDefaults: QuickDefaults = listId ? { assigneeId: uid, listId } : (spec?.defaults ?? { assigneeId: uid });
   const go = (v: View) => setU({ v, list: "", viec: "", tab: "", xem: "" });
   const roleOk = !!me && (me.permissions.includes("workspace:task:read"));
   if (me && !roleOk) return <NoAccessState hint="Workhub dành cho Manager, Leader và nhân viên. Tài khoản của bạn không dùng mục này." />;
-  const active = spec?.title ?? TITLE.staff;
+  const active = view === "list" ? "" : TITLE[view];
   const items = (VIEWS.filter((v) => v !== "staff" || canStaff)).map((v) => ({ v, Icon: ICON[v] }));
 
   return (
@@ -95,6 +96,7 @@ export function WorkhubPage() {
         <MobileLists listId={listId} onPick={(id) => setU(id ? { list: idToPath(id), viec: "", tab: "", xem: "" } : { list: "", v: "today" })} />
         {view !== "list" && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
         {me && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        {me && view === "deal" && <DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ list: "", v: "today", tab: "", xem: "" })} />}
       </div>

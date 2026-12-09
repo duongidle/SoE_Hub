@@ -26,7 +26,8 @@ function CommentBox({ target, parentId, editId, initial = "", initialPicks = [],
   const [text, setText] = useState(initial);
   const [picks, setPicks] = useState<Mentioned[]>(initialPicks);
   const [caret, setCaret] = useState(initial.length);
-  const [hi, setHi] = useState(0);
+  // The highlighted person belongs to one search word; a new word starts again at the top.
+  const [mark, setMark] = useState({ i: 0, term: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -38,7 +39,8 @@ function CommentBox({ target, parentId, editId, initial = "", initialPicks = [],
   }, [mq?.query]);
   const found = useQuery({ queryKey: ["ws-people", term], enabled: !!mq && term.length > 0, queryFn: () => lookupPeople({ q: term }) });
   const options: PersonInfo[] = mq && term === mq.query ? (found.data ?? []).slice(0, 6) : [];
-  useEffect(() => setHi(0), [term]);
+  const hi = mark.term === term ? mark.i : 0;
+  const setHi = (f: (h: number) => number) => setMark({ i: f(hi), term });
 
   const pick = (p: PersonInfo) => {
     if (!mq) return;
@@ -165,11 +167,6 @@ function CommentBoxEdit({ c, target, people, onClose }: { c: CommentItem; target
   return <CommentBox target={target} editId={c.id} initial={c.body} initialPicks={picks} submitLabel="Lưu" placeholder="Sửa bình luận" autoFocus onDone={onClose} onCancel={onClose} />;
 }
 
-/** The count of live comments of an object (for a tab or a heading). Shares its query with `Comments`. */
-export function useCommentCount(target: CommentTarget): number | undefined {
-  return useComments(target).data?.total;
-}
-
 /**
  * The comments of a task, a list or a row (design 6): old to new, a reply under its root (two levels), "@" mentions, edit and delete of your own.
  * Who sees them is decided by the server from who sees the object; the screen refreshes on the signal `ws.comment.changed`.
@@ -179,7 +176,7 @@ export function Comments({ target }: { target: CommentTarget }) {
   const me = meQ?.user.id ?? "";
   const canWrite = !!meQ?.permissions.includes("workspace:task:write");
   const q = useComments(target);
-  const items = q.data?.items ?? [];
+  const items = useMemo(() => q.data?.items ?? [], [q.data]);
   const people = usePeopleByIds(useMemo(() => items.flatMap((c) => c.mentions), [items]));
   const threads = useMemo(() => threadsOf(items), [items]);
   const [replyTo, setReplyTo] = useState<string | null>(null);

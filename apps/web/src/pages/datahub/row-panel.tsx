@@ -22,6 +22,11 @@ import { RelationPicker } from "./relation-picker";
 import { PeopleAttrsEditor } from "./people-attrs";
 import { DealPaymentsPanel } from "../deal/payments";
 import { RemindMeButton } from "../notify/reminders";
+import { useMe } from "@/lib/session";
+import { useComments, useRowTasks } from "../workhub/api";
+import { Comments } from "../workhub/comments";
+import { isOpenStatus } from "../workhub/model";
+import { RowTasks } from "../workhub/row-tasks";
 
 const OP_LABEL: Record<string, string> = { create: "Tạo dòng", update: "Sửa", delete: "Xoá vào thùng rác", restore: "Khôi phục", upsert: "Cập nhật" };
 const VIA_LABEL: Record<string, string> = { web: "", api: "qua API", mcp: "qua AI", form: "qua form", import: "qua import", automation: "tự động", system: "hệ thống" };
@@ -41,7 +46,13 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   useSyncExternalStore(store.subscribe, store.getVersion);
   const labels = useLabels(session);
   const row = store.get(rowId);
-  const [tab, setTab] = useState<"data" | "history">("data");
+  const [tab, setTab] = useState<"data" | "tasks" | "comments" | "history">("data");
+  // Việc and Bình luận are Workhub's: they show for people who have it (not Guest, not Admin). The counts are read once the row is open.
+  const me = useMe().data;
+  const hasWork = !!me?.permissions.includes("workspace:task:read");
+  const tasks = useRowTasks(session.table.id, rowId, hasWork);
+  const commentsQ = useComments({ type: "row", id: rowId, tableId: session.table.id }, hasWork);
+  const openTasks = tasks.rows.filter((t) => isOpenStatus(t.status)).length;
   const [loadError, setLoadError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -72,10 +83,12 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   const tabs = (
     <>
       {session.table.kind === "merged" && session.table.access === "owner" && <OriginLink tableId={session.table.id} rowId={rowId} />}
-      <div role="tablist" aria-label="Chi tiết dòng" className="flex gap-1 border-b border-border-soft px-5">
-        {(["data", "history"] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px border-b-2 px-3 py-3 text-sm sm:py-2", tab === t ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground")}>
-            {t === "data" ? "Dữ liệu" : "Lịch sử thay đổi"}
+      <div role="tablist" aria-label="Chi tiết dòng" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border-soft px-5">
+        {(hasWork ? (["data", "tasks", "comments", "history"] as const) : (["data", "history"] as const)).map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm sm:py-2", tab === t ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground")}>
+            {t === "data" ? "Dữ liệu" : t === "history" ? "Lịch sử thay đổi" : t === "tasks" ? "Việc" : "Bình luận"}
+            {t === "tasks" && openTasks > 0 && <span className="ml-1.5 text-xs tabular-nums text-muted-foreground" data-testid="row-tasks-count">{openTasks}</span>}
+            {t === "comments" && !!commentsQ.data?.total && <span className="ml-1.5 text-xs tabular-nums text-muted-foreground" data-testid="row-comments-count">{commentsQ.data.total}</span>}
           </button>
         ))}
       </div>
@@ -111,6 +124,10 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
           {auto.length > 0 && <FieldGroup title="Tự động tính">{auto.map(field)}</FieldGroup>}
           {cols.length === 0 && <p className="text-muted-foreground">Bảng chưa có cột nào.</p>}
         </div>
+      ) : tab === "tasks" && hasWork ? (
+        <RowTasks tableId={session.table.id} rowId={rowId} me={me!.user.id} />
+      ) : tab === "comments" && hasWork ? (
+        <Comments target={{ type: "row", id: rowId, tableId: session.table.id }} />
       ) : (
         <History session={session} rowId={rowId} ctx={ctx} />
       )}

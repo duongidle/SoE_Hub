@@ -34,6 +34,25 @@ export function useRowInfo(tableId: string | null | undefined, rowId: string | n
   });
 }
 
+/** The name of each deal of a list of deal ids (one read of the table and of the rows), for headings. */
+export function useRowLabels(tableId: string | null | undefined, rowIds: string[]) {
+  const ids = [...new Set(rowIds)].sort().slice(0, 500);
+  const q = useQuery({
+    queryKey: [WS, "row-labels", tableId, ids.join(",")],
+    enabled: !!tableId && ids.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [table, rows] = await Promise.all([getTable(tableId!), fetchRowsByIds(tableId!, ids)]);
+      const col = table.columns.find((c) => c.role === "ten_cong_ty") ?? table.columns[0];
+      return new Map(rows.map((r) => {
+        const text = col ? displayText(col, r, { people: new Map(), linked: new Map() }).trim() : "";
+        return [r.id, text && text !== "—" ? text : `Dòng #${r.row_no ?? ""}`] as const;
+      }));
+    },
+  });
+  return q.data ?? new Map<string, string>();
+}
+
 /** A link that opens the row in its own table (the Deals screen for a deal). */
 export function RowLink({ tableId, rowId, className, onClick }: { tableId: string; rowId: string; className?: string; onClick?: () => void }) {
   const q = useRowInfo(tableId, rowId);

@@ -5,6 +5,7 @@ import { PersonChip } from "@/components/ui/person";
 import { cn } from "@/lib/utils";
 import { EDITOR_EXTENSIONS } from "@/pages/library/common";
 import { patch, useAct, usePeopleByIds } from "./api";
+import { Comments } from "./comments";
 import { progressOf, sectionLateDays, splitBySection } from "./list-views/progress";
 import { isOpenStatus, isOverdue, ROLE_LABEL, vnToday } from "./model";
 import type { ListDetail, Task } from "./types";
@@ -70,6 +71,7 @@ export function ListOverview({ list, tasks }: { list: ListDetail; tasks: Task[] 
         )}
       </Block>
       <div className="lg:col-span-2"><Block title="Ghi chú" testid="ov-note"><ListNote key={list.id} list={list} /></Block></div>
+      <div className="lg:col-span-2"><Block title="Bình luận" testid="ov-comments"><Comments target={{ type: "list", id: list.id }} /></Block></div>
     </div>
   );
 }

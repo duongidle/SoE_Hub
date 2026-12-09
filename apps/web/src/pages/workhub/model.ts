@@ -94,6 +94,21 @@ export function groupByDue<T extends Due>(rows: T[], now: Date = new Date()): Gr
   return BUCKET_ORDER.filter((b) => by.has(b)).map((b) => ({ key: b, label: BUCKET_LABEL[b], rows: by.get(b)!, tone: b === "overdue" ? ("bad" as const) : undefined }));
 }
 
+/**
+ * Groups tasks by the deal (row) they are stuck to, deals in the alphabetical order of their names (a deal whose name is not known yet shows as "Deal"),
+ * tasks in the order given. A task with no row is left out.
+ */
+export function groupByDeal<T extends { row_id: string | null }>(rows: T[], names: ReadonlyMap<string, string>): Group<T>[] {
+  const by = new Map<string, T[]>();
+  for (const r of rows) {
+    if (!r.row_id) continue;
+    (by.get(r.row_id) ?? by.set(r.row_id, []).get(r.row_id)!).push(r);
+  }
+  return [...by.entries()]
+    .map(([id, list]) => ({ key: id, label: names.get(id) ?? "Deal", rows: list }))
+    .sort((a, b) => a.label.localeCompare(b.label, "vi") || a.key.localeCompare(b.key));
+}
+
 export const STATUS_LABEL: Record<string, string> = { todo: "Cần làm", doing: "Đang làm", review: "Chờ duyệt", done: "Xong", wont_do: "Không làm", cancelled: "Huỷ" };
 export const LIST_STATUS_LABEL: Record<"active" | "paused" | "done" | "archived", string> = { active: "Đang chạy", paused: "Tạm dừng", done: "Xong", archived: "Lưu trữ" };
 export const ROLE_LABEL: Record<"manager" | "member" | "follower", string> = { manager: "Quản lý list", member: "Thành viên", follower: "Theo dõi" };

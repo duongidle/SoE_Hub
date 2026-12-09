@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dueBucket, dueText, estimateText, groupByDue, isOverdue, nameWithout, parseDateInput, recurrenceText, vnToday } from "../src/pages/workhub/model";
+import { addDays, dueBucket, dueText, estimateText, groupByDeal, groupByDue, isOverdue, nameWithout, parseDateInput, recurrenceText, vnToday } from "../src/pages/workhub/model";
 
 // 2026-12-09 10:00 in Vietnam = 03:00 UTC.
 const NOW = new Date("2026-12-09T03:00:00Z");
@@ -81,5 +81,14 @@ describe("texts", () => {
     expect(recurrenceText({ freq: "month", interval: 1, month_mode: "day", month_day: 5 })).toBe("Ngày 5 mỗi tháng");
     expect(recurrenceText({ freq: "month", interval: 1, month_mode: "nth_weekday", nth: 1, weekday: 1 })).toBe("T2 đầu tiên mỗi tháng");
     expect(recurrenceText({ freq: "weekday", interval: 1 })).toBe("Mỗi ngày làm việc");
+  });
+});
+
+describe("grouping by deal", () => {
+  const names = new Map([["a", "Công ty Bình"], ["b", "An Phát"]]);
+  it("groups by row, deals in name order, tasks in the given order, tasks without a row left out", () => {
+    const rows = [{ id: 1, row_id: "a" }, { id: 2, row_id: "b" }, { id: 3, row_id: "a" }, { id: 4, row_id: null }, { id: 5, row_id: "c" }];
+    const g = groupByDeal(rows, names);
+    expect(g.map((x) => [x.key, x.label, x.rows.map((r) => r.id)])).toEqual([["b", "An Phát", [2]], ["a", "Công ty Bình", [1, 3]], ["c", "Deal", [5]]]);
   });
 });
