@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { formatDateTime, formatRelative } from "@soe/shared";
 import { CornerDownRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Textarea } from "@/components/ui/form";
 import { PersonChip, PersonOption } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,6 +31,14 @@ function CommentBox({ target, parentId, editId, initial = "", initialPicks = [],
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  // After a person is picked the caret goes behind the inserted name; set once the new text is in the box (typing right away must not jump).
+  const caretAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caretAt.current === null) return;
+    area.current?.focus();
+    area.current?.setSelectionRange(caretAt.current, caretAt.current);
+    caretAt.current = null;
+  }, [text]);
   const mq = mentionQuery(text, caret);
   const [term, setTerm] = useState("");
   useEffect(() => {
@@ -51,7 +59,7 @@ function CommentBox({ target, parentId, editId, initial = "", initialPicks = [],
     setPicks((cur) => [...cur.filter((x) => x.id !== p.id), { id: p.id, name: p.full_name }]);
     setCaret(at);
     setError(null);
-    requestAnimationFrame(() => { area.current?.focus(); area.current?.setSelectionRange(at, at); });
+    caretAt.current = at;
   };
 
   const submit = async () => {

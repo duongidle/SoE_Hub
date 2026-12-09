@@ -27,7 +27,7 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
   const row = (t: (typeof q.rows)[number]) => <TaskRow key={t.id} task={t} today={today} me={me} onOpen={setOpenId} onTick={(x) => void tick(x)} />;
   return (
     <div className="flex flex-col gap-3" data-testid="row-tasks">
-      <QuickAdd defaults={{ assigneeId: me, row: { table_id: tableId, row_id: rowId } }} placeholder="Giao việc cho dòng này: Gửi báo giá mai 15h !cao @linh" />
+      <QuickAdd defaults={{ assigneeId: me, row: { table_id: tableId, row_id: rowId } }} placeholder="Giao việc: Gửi báo giá mai 15h @linh" />
       {q.isLoading ? (
         <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
       ) : q.isError ? (

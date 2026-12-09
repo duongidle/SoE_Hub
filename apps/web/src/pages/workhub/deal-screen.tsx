@@ -71,12 +71,14 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
       <FilterCard>
-        <Segmented label="Cách chọn deal" size="sm" role="radio" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
+        <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         <FilterDivider />
         {mode === "view" ? (
-          <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
-            {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>
+          <div className="min-w-[10rem] flex-1">
+            <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
+              {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </Select>
+          </div>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {picked.map((d) => <DealChip key={d.row_id} name={dealText(d)} onDrop={() => setPicked((p) => p.filter((x) => x.row_id !== d.row_id))} />)}
@@ -87,21 +89,21 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
         )}
       </FilterCard>
       <FilterCard>
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Select value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <div className="sm:w-44"><Select value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
             <option value="open">Đang mở</option>
             <option value="closed">Đã đóng</option>
             <option value="all">Tất cả</option>
-          </Select>
-          <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
+          </Select></div>
+          <div className="sm:w-44"><Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
             <option value="">Việc và họp</option>
             <option value="task">Việc</option>
             <option value="meeting">Họp</option>
-          </Select>
-          <Select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="Lọc theo list">
+          </Select></div>
+          <div className="sm:w-44"><Select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="Lọc theo list">
             <option value="">Mọi list</option>
             {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </Select>
+          </Select></div>
           <PersonSelect label="Lọc theo người nhận" meId={me} allowClear onPick={(p) => setAssignee(p ? { id: p.id, full_name: p.id === me ? "Tôi" : p.full_name } : null)} trigger={<Button variant="secondary" data-testid="deal-assignee">{assignee ? `Người nhận: ${assignee.full_name}` : "Mọi người nhận"}</Button>} />
         </div>
       </FilterCard>
