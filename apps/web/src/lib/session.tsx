@@ -55,7 +55,7 @@ export interface LiveSignal {
 /** Screens that need the raw signals (an open table) listen here instead of opening a second stream. */
 export const liveBus = new EventTarget();
 
-const WORKHUB_SIGNALS = ["ws.task.created", "ws.task.updated", "ws.task.status_changed", "ws.task.due_request", "ws.list.changed", "ws.folder.changed"];
+const WORKHUB_SIGNALS = ["ws.task.created", "ws.task.updated", "ws.task.status_changed", "ws.task.due_request", "ws.list.changed", "ws.folder.changed", "ws.comment.changed"];
 
 const DATAHUB_SIGNALS = ["datahub.row.created", "datahub.row.updated", "datahub.row.deleted", "datahub.row.restored", "datahub.formula.recalculated", "datahub.structure.changed", "datahub.share.changed", "datahub.merge.synced", "metrics.data.changed"];
 

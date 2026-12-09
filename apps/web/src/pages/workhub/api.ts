@@ -5,7 +5,7 @@ import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { FolderBrief, HistoryItem, ListBrief, ListDetail, QuickParse, Task, TaskDetail } from "./types";
+import type { CommentItem, CommentTarget, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -25,6 +25,21 @@ export function useTaskPages(key: string, path: string, params: Params, enabled 
   const rows = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
   return { ...q, rows };
 }
+
+/** The tasks stuck to one Datahub row (every status, open first by the server's order). Anyone who sees the row sees its public tasks. */
+export const useRowTasks = (tableId: string, rowId: string, enabled = true) => useTaskPages(`row-${rowId}`, `/workspace/rows/${tableId}/${rowId}/tasks`, { status: "all" }, enabled);
+
+/** The comments of a task, a list or a row (oldest first, deleted ones included) and how many are alive. A signal `ws.comment.changed` refreshes it with every other Workhub query. */
+export const useComments = (t: CommentTarget, enabled = true) =>
+  useQuery({
+    queryKey: [WS, "comments", t.type, t.id],
+    enabled,
+    retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
+    queryFn: () => api<{ items: CommentItem[]; total: number }>("GET", `/workspace/comments${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId })}`),
+  });
+
+/** My own order of the tasks inside the groups of one list (kept on the server, the same on every device). */
+export const useListOrder = (listId: string) => useQuery({ queryKey: [WS, "list-order", listId], queryFn: () => api<ListOrder>("GET", `/workspace/lists/${listId}/order`), staleTime: 30_000 });
 
 /** Most tasks of one list a view loads (pages of 500). Beyond it the list says so. */
 export const LIST_TASK_CAP = 3000;

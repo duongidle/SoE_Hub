@@ -122,7 +122,33 @@ export interface QuickParse {
   assignee_candidates: { id: string; full_name: string }[];
   resolved_tags: { name: string; tag_id: string | null; scope: "personal" | "shared" | null }[];
   list_candidates: { id: string; name: string; kind: string }[];
+  deal_candidates: DealCandidate[];
   today: string;
 }
+
+/** A deal the text after `$` may mean (workspace.quick.parse): the Deals table of the person's tree, at most 8. */
+export interface DealCandidate { table_id: string; row_id: string; name: string; code: string | null }
+
+export type CommentObject = "task" | "list" | "row";
+export interface CommentTarget { type: CommentObject; id: string; /** The Datahub table, required for a row. */ tableId?: string }
+export interface CommentItem {
+  id: string;
+  object_type: CommentObject;
+  object_id: string;
+  parent_id: string | null;
+  author_id: string | null;
+  author_name: string | null;
+  /** Empty when the comment was deleted. */
+  body: string;
+  mentions: string[];
+  created_at: string;
+  edited_at: string | null;
+  deleted: boolean;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  deleted_by_name: string | null;
+}
+
+export interface ListOrder { list_id: string; orders: { section_id: string | null; task_ids: string[]; updated_at: string }[] }
 
 export interface RecurrenceOut { id: string; rule: RecurrenceRule; anchor: "due" | "completion"; end_kind: "never" | "until" | "count"; until_date: string | null; max_count: number | null; made_count: number; status: string }

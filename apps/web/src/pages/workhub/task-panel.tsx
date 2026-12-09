@@ -16,6 +16,8 @@ import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, useP
 import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
 import { dueText, estimateText, isOpenStatus, isOverdue, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
 import { ApprovalKind, Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor } from "./panel-parts";
+import { Comments } from "./comments";
+import { RowField } from "./row-bits";
 import { TickButton } from "./task-row";
 import type { TaskDetail } from "./types";
 import { useTick } from "./use-tick";
@@ -102,6 +104,8 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
   const upd = (body: Record<string, unknown>) => act(() => patch(taskPath(t.id), { ...body, version: t.version }));
   const dueEditable = ownEdit || (asgEdit && !t.due_date);
   const listEditable = !t.parent_id && (ownEdit || (asgEdit && !t.list_id));
+  // The row a task is stuck to follows the same rule as its list: the receiver may fill it in only while it is empty (a sub-task follows its parent).
+  const rowEditable = !t.parent_id && (ownEdit || (asgEdit && !t.row_id));
   const selfGiven = t.assigner_id === me && t.assignee_id === me;
   const info = t.approval_info;
   const listName = t.list_id ? listNames.get(t.list_id)?.name : undefined;
@@ -221,6 +225,11 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
                 </Select>
               ) : <span>{listName ?? (t.list_id ? "Một list" : t.parent_id ? "Theo việc cha" : "Chưa chọn")}</span>}
             </Row>
+            {(t.row_id || rowEditable) && (
+              <Row label="Dòng gắn" testid="field-row">
+                <RowField tableId={t.row_table_id} rowId={t.row_id} editable={rowEditable} onChange={(r) => void upd({ row_table_id: r ? r.table_id : null, row_id: r ? r.row_id : null })} />
+              </Row>
+            )}
             {t.kind !== "meeting" && (
               <Row label="Giờ ước lượng">
                 {ownEdit || asgEdit ? (
@@ -296,6 +305,10 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
               )}
             </section>
           )}
+          <section aria-label="Bình luận" className="flex flex-col gap-1.5" data-testid="task-comments">
+            <h3 className="text-sm font-semibold">Bình luận</h3>
+            <Comments target={{ type: "task", id: t.id }} />
+          </section>
         </div>
       )}
       {dialog}

@@ -12,12 +12,15 @@ export interface CellCtx {
 export const NO_ACCESS = "không còn quyền";
 
 export const COMPUTED_TYPES = new Set(["formula", "lookup", "rollup"]);
-export const SYSTEM_TYPES = new Set(["row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified"]);
+export const SYSTEM_TYPES = new Set(["row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified", "next_task", "next_task_due"]);
 
 /** The plain type a column behaves as: a computed column behaves as its result type. */
 export function typeOf(col: Pick<Column, "type" | "config">): string {
   // "Ngày sửa của cột" holds a moment and behaves as a date-time (nobody types into it).
   if (col.type === "field_modified") return "datetime";
+  // Workhub fills "Việc tiếp theo" (the name of a task) and "Hạn việc tiếp theo" (its date); to the grid they are a text and a date nobody types.
+  if (col.type === "next_task") return "text";
+  if (col.type === "next_task_due") return "date";
   return COMPUTED_TYPES.has(col.type) ? (col.config.result_type ?? "text") : col.type;
 }
 

@@ -280,10 +280,12 @@ export function buildBody(d: ColumnDraft, defaultValue: unknown): CreateBody {
   };
 }
 
+const SYSTEM_TYPE_LIST = ["row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified", "next_task", "next_task_due"];
+
 /** Types that take a default value, a requirement and a unique mark. */
 export function hasProperty(type: string, what: "default" | "required" | "unique" | "allow_edit", info?: TypeInfo): boolean {
-  if (what === "allow_edit") return !COMPUTED.has(type) && type !== "auto_number" && !["row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified"].includes(type);
-  if (COMPUTED.has(type) || type === "auto_number" || ["row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified"].includes(type)) return false;
+  if (what === "allow_edit") return !COMPUTED.has(type) && type !== "auto_number" && !SYSTEM_TYPE_LIST.includes(type);
+  if (COMPUTED.has(type) || type === "auto_number" || SYSTEM_TYPE_LIST.includes(type)) return false;
   if (what === "unique") return info?.can_be_unique ?? false;
   if (what === "default") return !["relation", "attachment", "multi_select", "rating", "user"].includes(type);
   return true;

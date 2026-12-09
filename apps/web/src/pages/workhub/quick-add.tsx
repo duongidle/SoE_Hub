@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Clock, Flag, Hash, Repeat, Timer, User, X, Plus, List as ListIcon } from "lucide-react";
+import { Briefcase, CalendarClock, Clock, Flag, Hash, Repeat, Timer, User, X, Plus, List as ListIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Modal, Select } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { post, quickParse, useAct, useMyLists, WS } from "./api";
 import { dueText, estimateText, nameWithout, PRIORITY_LABEL, recurrenceText, tagName, vnTime } from "./model";
-import type { QuickParse, Task } from "./types";
+import { DealChip, dealText } from "./row-bits";
+import type { DealCandidate, QuickParse, Task } from "./types";
 
 export interface QuickDefaults {
   /** Who receives the task when no @ is typed. */
@@ -14,6 +15,8 @@ export interface QuickDefaults {
   /** A deadline for a task typed without a date (the Hôm nay screen). */
   dueDate?: string | null;
   listId?: string | null;
+  /** The Datahub row the task is stuck to (added from the detail pane of a row). A deal chosen with "$" takes its place. */
+  row?: { table_id: string; row_id: string } | null;
 }
 
 function Chip({ icon: Icon, children, onDrop, tone, label }: { icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; children: React.ReactNode; onDrop?: () => void; tone?: "warn"; label: string }) {
@@ -40,6 +43,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
   const [dropped, setDropped] = useState<Set<string>>(new Set());
   const [assigneePick, setAssigneePick] = useState<{ id: string; full_name: string } | null>(null);
   const [listPick, setListPick] = useState<string | null>(null);
+  const [dealPick, setDealPick] = useState<DealCandidate | null>(null);
   const [meeting, setMeeting] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -51,7 +55,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
   // The preview belongs to the text it was made from; while a newer text is waiting the old chips stay (no flicker) but Enter re-parses.
   const p: QuickParse | undefined = text.trim() ? parse.data : undefined;
   const drop = (...kinds: string[]) => setDropped((s) => new Set([...s, ...kinds]));
-  const reset = () => { setText(""); setDebounced(""); setDropped(new Set()); setAssigneePick(null); setListPick(null); setMeeting(false); };
+  const reset = () => { setText(""); setDebounced(""); setDropped(new Set()); setAssigneePick(null); setListPick(null); setDealPick(null); setMeeting(false); };
 
   const submit = async () => {
     const raw = text.trim();
@@ -63,11 +67,15 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
       const name = dropped.size ? nameWithout(cur.text, cur.tokens, dropped) : cur.name;
       if (!name) { notify.error("Việc cần có tên."); return; }
       const noDue = dropped.has("date");
+      const dealAsked = cur.deal_query !== null && !dropped.has("deal");
+      if (dealAsked && !dealPick) { notify.error("Chọn deal sau $, hoặc bỏ nhận diện $."); return; }
       const body: Record<string, unknown> = { name };
       const assignee = dropped.has("assignee") ? null : (assigneePick ?? cur.assignee);
       body.assignee_id = assignee ? assignee.id : cur.assignee_query !== null && !dropped.has("assignee") ? null : (defaults.assigneeId ?? null);
       const list = listPick ?? (cur.list_query !== null && !dropped.has("list") ? null : (defaults.listId ?? null));
       if (list) body.list_id = list;
+      const row = dealAsked && dealPick ? { table_id: dealPick.table_id, row_id: dealPick.row_id } : (defaults.row ?? null);
+      if (row) { body.row_table_id = row.table_id; body.row_id = row.row_id; }
       if (cur.priority && !dropped.has("priority")) body.priority = cur.priority;
       if (cur.estimate_min && !dropped.has("estimate")) body.estimate_min = cur.estimate_min;
       let planStart = cur.plan_start && !dropped.has("range") ? cur.plan_start : null;
@@ -141,7 +149,18 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
           <button type="button" aria-label="Bỏ nhận diện: list" onClick={() => { drop("list"); setListPick(null); }} className="grid size-6 place-items-center rounded-full hover:bg-muted"><X size={12} aria-hidden /></button>
         </span>
       )}
-      {p.deal_query !== null && !dropped.has("deal") && <Chip icon={Hash} tone="warn" label="deal" onDrop={() => drop("deal")}>Deal {p.deal_query || ""}: gắn ở chi tiết dòng</Chip>}
+      {p.deal_query !== null && !dropped.has("deal") && (
+        dealPick ? <DealChip name={dealText(dealPick)} onDrop={() => setDealPick(null)} />
+        : p.deal_candidates.length > 0 ? (
+          <span className="inline-flex items-center gap-1"><Briefcase size={12} aria-hidden className="text-primary" />
+            <Select aria-label="Chọn deal" data-testid="quick-deal-select" value="" onChange={(e) => { const c = p.deal_candidates.find((x) => x.row_id === e.target.value); if (c) setDealPick(c); }}>
+              <option value="">Chọn deal ${p.deal_query}</option>
+              {p.deal_candidates.map((d) => <option key={d.row_id} value={d.row_id}>{dealText(d)}</option>)}
+            </Select>
+            <button type="button" aria-label="Bỏ nhận diện: deal" onClick={() => drop("deal")} className="grid size-6 place-items-center rounded-full hover:bg-muted"><X size={12} aria-hidden /></button>
+          </span>
+        ) : <Chip icon={Briefcase} tone="warn" label="deal" onDrop={() => drop("deal")}>{p.deal_query ? `Không thấy deal "${p.deal_query}"` : "Gõ tên deal sau $"}</Chip>
+      )}
     </div>
   );
 

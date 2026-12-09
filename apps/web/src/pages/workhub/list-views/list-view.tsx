@@ -9,7 +9,7 @@ import { dueText, vnToday } from "../model";
 import { TaskRow } from "../task-row";
 import type { ListDetail, Task } from "../types";
 import { applyOrder, moveInto } from "./drag-rules";
-import { useLocalOrder } from "./local-order";
+import { useServerOrder } from "./server-order";
 import type { TaskMoves } from "./moves";
 import { progressOf, sectionLateDays, splitBySection } from "./progress";
 
@@ -51,10 +51,10 @@ function Group({ gid, label, sub, tone, children, empty }: { gid: string; label:
 
 /**
  * Danh sách (design 9.2): tasks of the list by group of work (Nhóm công việc). Drag a row by its grip to another group to change its group
- * (the same write as the detail pane), or within a group to put it where you want it (your own order, kept on this device).
+ * (the same write as the detail pane), or within a group to put it where you want it (your own order, kept on the server).
  */
 export function ListView({ list, rows, me, moves, onOpen }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void }) {
-  const order = useLocalOrder(me, list.id);
+  const order = useServerOrder(list.id);
   const today = vnToday();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
