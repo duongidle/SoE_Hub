@@ -113,7 +113,7 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
         {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
         {shared.length > 0 && <>{head("Thư mục chung")}{shared.map((f) => renderFolder(f, 0))}</>}
         {personal.length > 0 && <>{head("Thư mục của tôi")}{personal.map((f) => renderFolder(f, 0))}</>}
-        {loose.length > 0 && <>{head("List")}{loose.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
+        {loose.length > 0 && <>{(pinned.length > 0 || (folders.data?.length ?? 0) > 0) && head("Chưa vào thư mục")}{loose.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
       </div>
       {newList && <NewListDialog onClose={() => setNewList(false)} onCreated={onPick} />}
       {folderDlg && <FolderDialog {...folderDlg} canShared={canShared} onClose={() => setFolderDlg(null)} />}

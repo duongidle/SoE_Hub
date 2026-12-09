@@ -148,7 +148,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
                   <div className="flex w-12 shrink-0 items-center justify-center text-[11px] text-faint">Cả ngày</div>
                   {days.map((d) => <DayStrip key={d} day={d} tasks={tasks} onOpen={onOpen} />)}
                 </div>
-                <div ref={scroller} className="contain-scroll-y min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: "60dvh" }} data-testid="cal-scroll">
+                <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto" style={{ maxHeight: "60dvh" }} data-testid="cal-scroll">
                   <div className="flex" style={{ height: 24 * HOUR_PX }}>
                     <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-1 -translate-y-1/2 text-[11px] tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
                     {days.map((d) => <DayColumn key={d} day={d} tasks={tasks} today={today} nowMin={nowMin} onOpen={onOpen} />)}

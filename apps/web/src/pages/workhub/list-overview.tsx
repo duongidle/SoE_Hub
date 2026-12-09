@@ -42,7 +42,7 @@ export function ListOverview({ list, tasks }: { list: ListDetail; tasks: Task[] 
   return (
     <div className="contain-scroll-y grid min-h-0 flex-1 content-start gap-3 overflow-y-auto lg:grid-cols-2" data-testid="list-overview">
       <Block title="Tiến độ" testid="ov-progress">
-        <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${p.pct}%` }} /></div>
+        <div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full bg-primary" style={{ width: `${p.pct}%` }} /></div>
         <p className="text-sm tabular-nums">{p.done}/{p.total} việc xong ({p.pct}%)</p>
         <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground"><span>{open.length} việc đang mở</span><span className={cn(late > 0 && "font-medium text-bad")}>{late} quá hạn</span>{list.start_date && <span>Bắt đầu {list.start_date}</span>}{list.due_date && <span>Hạn {list.due_date}</span>}</p>
       </Block>
@@ -62,7 +62,7 @@ export function ListOverview({ list, tasks }: { list: ListDetail; tasks: Task[] 
               return (
                 <li key={g.key} className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2 text-sm"><span className="min-w-0 truncate font-medium">{g.section!.name}</span><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{gp.done}/{gp.total}{g.section!.due_date ? ` · hạn ${g.section!.due_date.slice(8)}/${g.section!.due_date.slice(5, 7)}` : ""}{l ? <span className="ml-1 font-medium text-bad">Trễ {l} ngày</span> : null}</span></div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${gp.pct}%` }} /></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full bg-primary" style={{ width: `${gp.pct}%` }} /></div>
                 </li>
               );
             })}

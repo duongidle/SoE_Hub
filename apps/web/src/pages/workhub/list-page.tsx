@@ -79,7 +79,7 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
         {list.priority && <span className="text-xs text-muted-foreground">Ưu tiên {PRIORITY_LABEL[list.priority]!.toLowerCase()}</span>}
         {list.due_date && <span className={cn("text-xs tabular-nums", open && list.due_date < today && p.done < p.total ? "font-medium text-bad" : "text-muted-foreground")}>Hạn {dueText(list.due_date, null, today)}</span>}
         <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground" data-testid="list-progress" title="Việc xong trên tổng số việc (không tính huỷ, không làm)">
-          <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${p.pct}%` }} /></span>
+          <span className="h-1.5 w-20 overflow-hidden rounded-full bg-border"><span className="block h-full bg-primary" style={{ width: `${p.pct}%` }} /></span>
           {p.done}/{p.total} · {p.pct}%
         </span>
         <span className="ml-auto flex items-center gap-1">
