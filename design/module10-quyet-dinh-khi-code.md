@@ -109,3 +109,5 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 
 8. (10C2B) **Thứ tự kéo tay trong nhóm của Danh sách** (mục 9.4 "thứ tự xếp riêng của người xem"): thiết kế chưa có bảng nào lưu. Đang lưu `localStorage` theo người và list (máy này, giới hạn 1000 mã/nhóm). Phương án: (a) giữ như vậy (không đổi máy là mất); (b) thêm bảng `ws_task_order` (người, list, nhóm, danh sách mã) + lệnh `workspace.list.order.set|get` + migration, thứ tự theo người xem ở mọi máy. Nghiêng về (b) nếu Dương coi thứ tự là dữ liệu, nhưng đổi dữ liệu lưu nên chờ Opus quyết.
 9. (10C2B) Dạng xem Lịch bỏ lọc tên/ưu tiên và hiện việc mở + việc có ngày (kể cả đã xong, gạch ngang). Có cần lọc trạng thái ở Lịch không?
+
+- **Opus 10/12 (trả lời câu 8, 9 của 10C2B):** (8) Thứ tự kéo tay là "thứ tự riêng" của người xem (mục 4 bảng quyền) → lưu server: bảng `ws_task_order` (người, list, nhóm, việc, vị trí) + lệnh `workspace.list.order.get|set`, bỏ localStorage. Làm ở 10D (nửa A). (9) Lịch giữ như 10C2B: hiện cả việc đã xong (gạch ngang), không thêm bộ lọc ở đợt 1; bộ lọc nâng cao ở đợt 2.
