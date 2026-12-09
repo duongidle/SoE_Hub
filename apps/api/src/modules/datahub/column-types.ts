@@ -503,6 +503,33 @@ defs.push({
   toPlain: plain,
 });
 
+/**
+ * "Việc tiếp theo" and "Hạn việc tiếp theo" (design module10 5.1): the earliest open public task attached to the row, and its deadline. Kept in `data` like
+ * any text or date cell; only Workhub writes them (`workspace/next-task.ts`), nobody types into them. Filter, sort, view and dashboard use them as
+ * plain text and date columns.
+ */
+defs.push(
+  {
+    type: "next_task", label: "Việc tiếp theo", group: "system", available: true, writable: false,
+    fieldType: "text", expr: j, sortable: true, indexKind: "text", uniqueable: false,
+    configSchema: emptyConfig, defaultConfig: () => ({}),
+    parse() {
+      throw new CellError("Cột này do Workhub điền từ việc gắn dòng, không sửa được.");
+    },
+    toPlain: plain,
+    searchText: (v) => (typeof v === "string" ? v : null),
+  },
+  {
+    type: "next_task_due", label: "Hạn việc tiếp theo", group: "system", available: true, writable: false,
+    fieldType: "date", expr: (k) => sql`soe_date(${j(k)})`, sortable: true, indexKind: "date", uniqueable: false,
+    configSchema: emptyConfig, defaultConfig: () => ({}),
+    parse() {
+      throw new CellError("Cột này do Workhub điền từ việc gắn dòng, không sửa được.");
+    },
+    toPlain: plain,
+  },
+);
+
 function systemType(type: "row_id" | "created_time" | "created_by" | "modified_time" | "modified_by", label: string, fieldType: FieldType, expr: string): ColumnTypeDef {
   return {
     type, label, group: "system", available: true, writable: false, virtual: true,

@@ -56,6 +56,8 @@ export const ROLE_SETS: Record<string, { label: string; roles: RoleDef[] }> = {
       { key: "bant_cham", label: "Chấm BANT lần cuối", types: ["field_modified", "date", "datetime"], required: false, usedBy: ["Hàng chờ chấm lại"] },
       { key: "muc_uu_tien", label: "Mức ưu tiên", types: ["text", "single_select"], required: false, usedBy: ["View Ưu tiên hôm nay"] },
       { key: "can_cham_lai", label: "Cần chấm lại", types: ["text"], required: false, usedBy: ["Hàng chờ chấm lại"] },
+      { key: "viec_tiep_theo", label: "Việc tiếp theo", types: ["next_task"], required: false, usedBy: ["View Chưa có việc tiếp theo", "Bản tin 08:00 (deal chưa có việc tiếp theo)"] },
+      { key: "han_viec_tiep_theo", label: "Hạn việc tiếp theo", types: ["next_task_due"], required: false, usedBy: ["Workhub (việc theo deal)"] },
       { key: "thu_tu_uu_tien", label: "Thứ tự ưu tiên", types: ["number"], required: false, usedBy: ["Nút lọc Ưu tiên hôm nay"] },
       { key: "ngay_dong_tay", label: "Ngày đóng (sửa tay)", types: ["date", "datetime"], required: false, usedBy: ["Khoá kỳ"] },
       { key: "dot_thanh_toan", label: "Đợt thanh toán (liên kết)", types: ["relation"], required: false, usedBy: ["Lệnh thanh toán (ghi hai chiều với bảng Đợt)"] },

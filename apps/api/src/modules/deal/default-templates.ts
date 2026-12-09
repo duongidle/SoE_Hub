@@ -177,6 +177,8 @@ const DEALS: DefaultTable = {
       role: "ngay_chot",
     },
     { name: "Ghi chú", type: "long_text", allow_edit: true },
+    { name: "Việc tiếp theo", type: "next_task", role: "viec_tiep_theo", description: "Việc mở gắn deal có hạn sớm nhất (Workhub điền, không sửa tay). Trống: deal chưa có việc nào đang mở." },
+    { name: "Hạn việc tiếp theo", type: "next_task_due", role: "han_viec_tiep_theo", description: "Hạn của việc tiếp theo (Workhub điền, không sửa tay)." },
     { name: "Sale", type: "text", allow_edit: true, description: "Email hoặc tên sale (sale không phải người dùng SoE Hub)." },
     { name: "Doanh thu dự kiến", type: "currency", allow_edit: true },
     { name: "Đã thu", type: "rollup", config: { relation: DOT_LINK, target_column: "Số tiền về (chưa VAT)", fn: "sum" }, role: "da_thu", hidden: true, description: "Tổng số tiền về (chưa VAT) của các đợt của deal." },

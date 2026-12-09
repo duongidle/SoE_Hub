@@ -132,7 +132,8 @@ function toCell(col: Col, v: unknown, lk: Lookups): Cell {
       return typeof v === "number" ? { kind: "number", v, fmt: "0.##%" } : { kind: "text", v: String(v) };
     case "checkbox":
       return typeof v === "boolean" ? { kind: "bool", v } : { kind: "text", v: String(v) };
-    case "date": {
+    case "date":
+    case "next_task_due": {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
       return m ? { kind: "date", v: new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))), fmt: "dd/mm/yyyy" } : { kind: "text", v: String(v) };
     }

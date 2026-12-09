@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { AppError } from "@soe/shared";
-import type { Db, Executor } from "@soe/db";
+import { newId, type Db, type Executor } from "@soe/db";
 import type { Logger } from "pino";
 import { assertRoleOfSet } from "../datahub/column-roles";
 import { columnTx } from "../datahub/change-queue";
@@ -9,7 +9,7 @@ import { addTemplateColumn, createTemplateCore, masterAccess } from "../datahub/
 import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/template-sync";
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { ensureDealDashboardForTree } from "./default-dashboard";
-import { BUILTIN_DEFAULT_SET, DefaultSetSchema, type DefaultTable, type DefaultTableSchema } from "./default-templates";
+import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, type DefaultTable, type DefaultTableSchema } from "./default-templates";
 import type { z } from "zod";
 
 type Table = z.output<typeof DefaultTableSchema>;
@@ -154,6 +154,78 @@ export async function ensureMissingTables(db: Db, only?: string): Promise<number
   return n;
 }
 
+// ------------------------------------------------------------------------------------------------
+// "Việc tiếp theo" for trees that exist (design module10 5.1, 17): the two system columns and the view "Chưa có việc tiếp theo"
+// ------------------------------------------------------------------------------------------------
+
+const NEXT_ROLES = ["viec_tiep_theo", "han_viec_tiep_theo"];
+export const NEXT_TASK_VIEW = "Chưa có việc tiếp theo";
+
+/** The two columns as the built-in set declares them (the set the Admin edited may lack them; a tree that exists must have them). */
+const nextColumns = (): Column[] => (BUILTIN_DEFAULT_SET.find((t) => t.role_set === "deals")?.columns ?? []).filter((c) => c.role && NEXT_ROLES.includes(c.role)).map((c) => DefaultColumnSchema.parse(c));
+
+/**
+ * Adds the two columns to the Deals template of a tree that lacks them (a column with the role is never doubled), and the view "Chưa có việc tiếp theo".
+ * A column of the Manager that already has the name of one of ours keeps it: ours is added as "<name> (Workhub)". The worker fills the new columns from the
+ * tasks already attached to the deals (`requestNextTaskRefill` on column creation). Idempotent. Returns what it added.
+ */
+export async function ensureNextTaskForTree(ctx: Ctx, managerId: string): Promise<{ columns: number; view: boolean }> {
+  const r = await ctx.db.execute(sql`SELECT id, master_table_id FROM dh_templates WHERE /*scope:system*/ manager_id = ${managerId}::uuid AND scope = 'tree' AND role_set = 'deals' AND deleted_at IS NULL LIMIT 1`);
+  const tpl0 = r.rows[0] as { id: string; master_table_id: string | null } | undefined;
+  if (!tpl0?.master_table_id) return { columns: 0, view: false };
+  const have = await ctx.db.execute(sql`SELECT role, lower(btrim(name)) AS n FROM dh_columns /*scope:system*/ WHERE table_id = ${tpl0.master_table_id}::uuid AND deleted_at IS NULL`);
+  const rows = have.rows as { role: string | null; n: string }[];
+  const roles = new Set(rows.map((x) => x.role));
+  const names = new Set(rows.map((x) => x.n));
+  const todo = nextColumns().filter((c) => !roles.has(c.role ?? ""));
+  let columns = 0;
+  if (todo.length > 0) {
+    const tpl = (await loadTemplate(ctx.db, tpl0.id))!;
+    const acc = await masterAccess(ctx, tpl);
+    for (const c of todo) {
+      await addColumnOf(ctx, managerId, tpl, acc, "deals", { ...c, name: names.has(c.name.trim().toLowerCase()) ? `${c.name} (Workhub)` : c.name });
+      columns++;
+    }
+  }
+  return { columns, view: await ensureNextTaskView(ctx.db, managerId, tpl0.master_table_id) };
+}
+
+/** The shared view "Chưa có việc tiếp theo" on the Deals table: Status open and no next task. Made once; a view the Manager renamed or deleted is made again only by name. */
+async function ensureNextTaskView(db: Executor, managerId: string, tableId: string): Promise<boolean> {
+  const cols = await db.execute(sql`SELECT role, key, config FROM dh_columns /*scope:system*/ WHERE table_id = ${tableId}::uuid AND deleted_at IS NULL AND role IN ('trang_thai', 'viec_tiep_theo')`);
+  const status = (cols.rows as { role: string; key: string; config: { options?: { id: string; meaning?: string }[] } }[]).find((c) => c.role === "trang_thai");
+  const next = (cols.rows as { role: string; key: string }[]).find((c) => c.role === "viec_tiep_theo");
+  if (!status || !next) return false;
+  const open = (status.config.options ?? []).filter((o) => o.meaning === "open").map((o) => o.id);
+  if (open.length === 0) return false;
+  const have = await db.execute(sql`SELECT 1 FROM dh_views /*scope:system*/ WHERE table_id = ${tableId}::uuid AND owner_id IS NULL AND deleted_at IS NULL AND name = ${NEXT_TASK_VIEW}`);
+  if (have.rows.length > 0) return false;
+  const config = { filter: { and: [{ field: status.key, op: "in", value: open }, { field: next.key, op: "is_empty" }] } };
+  await db.execute(sql`INSERT INTO dh_views /*scope:system*/ (id, table_id, owner_id, name, kind, position, config, created_by, updated_by)
+    VALUES (${newId()}::uuid, ${tableId}::uuid, NULL, ${NEXT_TASK_VIEW}, 'grid', (SELECT coalesce(max(position), -1) + 1 FROM dh_views WHERE table_id = ${tableId}::uuid AND deleted_at IS NULL), ${JSON.stringify(config)}::jsonb, ${managerId}::uuid, ${managerId}::uuid)`);
+  return true;
+}
+
+/** Every tree whose Deals template lacks one of the two columns or the view gets them. One cheap query when nothing is missing, so it runs every beat of the loop. */
+export async function ensureNextTaskForAllTrees(db: Db, only?: string): Promise<number> {
+  const res = await db.execute(sql`SELECT t.manager_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
+    AND (SELECT count(*) FROM dh_columns c WHERE c.table_id = t.master_table_id AND c.deleted_at IS NULL AND c.role IN ('viec_tiep_theo', 'han_viec_tiep_theo')) < 2`);
+  let n = 0;
+  for (const r of res.rows as { manager_id: string }[]) {
+    await columnTx(db, async (tx) => {
+      const ctx = systemCtx(tx, workerEmit(tx), r.manager_id);
+      const made = await ensureNextTaskForTree(ctx, r.manager_id);
+      if (made.columns > 0) await workerEmit(tx)("org.member.changed", { aggregateType: "user", aggregateId: r.manager_id, payload: { user_id: r.manager_id, change: "default_templates" } });
+    }, { bulk: true });
+    n++;
+  }
+  // The view of a tree whose columns already exist (a new tree from the built-in set): made too, without touching the columns.
+  const views = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
+    AND NOT EXISTS (SELECT 1 FROM dh_views v WHERE v.table_id = t.master_table_id AND v.owner_id IS NULL AND v.deleted_at IS NULL AND v.name = ${NEXT_TASK_VIEW})`);
+  for (const r of views.rows as { manager_id: string; master_table_id: string }[]) if (await ensureNextTaskView(db, r.manager_id, r.master_table_id)) n++;
+  return n;
+}
+
 /**
  * A new Manager in the org chart gets the default set (module4 3.1); an existing tree keeps what it has.
  * Building the set is heavy (several tables in one transaction), so it is NOT an outbox subscriber: the dispatcher handles events one after another, and
@@ -163,6 +235,7 @@ export async function ensureMissingTables(db: Db, only?: string): Promise<number
 export function startDealDefaultsLoop(db: Db, log: Logger, intervalMs: number, run: (db: Db) => Promise<unknown> = async (d) => {
     await ensureAllTrees(d);
     await ensureMissingTables(d);
+    await ensureNextTaskForAllTrees(d);
   }): { stop(): Promise<void> } {
   let stopped = false;
   let current: Promise<void> | null = null;

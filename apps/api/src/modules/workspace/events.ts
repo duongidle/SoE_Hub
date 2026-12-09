@@ -118,6 +118,13 @@ export const workspaceEvents: EventDef[] = [
     },
   },
   {
+    name: "ws.next_task.refill",
+    version: 1,
+    description: "Một bảng Datahub vừa có cột Việc tiếp theo hoặc Hạn việc tiếp theo: worker điền giá trị từ các việc đã gắn dòng. Chỉ để worker nghe, không có tín hiệu SSE.",
+    schema: z.object({ table_id: Id }),
+    audience: () => null,
+  },
+  {
     name: "ws.folder.changed",
     version: 1,
     description: "Một thư mục đổi (tạo, sửa, xoá, sắp xếp, đổi list bên trong). Thư mục riêng chỉ báo chủ.",

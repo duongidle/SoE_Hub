@@ -23,6 +23,7 @@ import { columnFromDb, rowFromDb, TableSchema } from "./table-schema";
 import { CellError, type DhColumn, type SelectOption, type Stored } from "./types";
 import { hasAttrs } from "./user-values";
 import { systemCtx, type Emit } from "./template-sync";
+import { requestNextTaskRefill } from "../workspace/next-task";
 import type { Autofill } from "./types";
 
 type Raw = Record<string, unknown>;
@@ -188,6 +189,8 @@ export async function createColumn(ctx: Ctx, acc: TableAccess, i: ColumnInput, e
   }
   // The tracking column of a table that already has rows: filled from the row history.
   if (i.type === "field_modified") await backfillTracker(ctx.db, acc, key, config.watch as string[]);
+  // "Việc tiếp theo": a table that already has tasks attached to its rows is filled by the worker (Workhub owns the value).
+  if (i.type === "next_task" || i.type === "next_task_due") await requestNextTaskRefill(ctx.db, acc.tableId, ctx.requestId ?? null);
   if (i.unique) await ensureUnique(ctx, acc, { key, name: i.name });
   // Reverse lookup of links ("which rows link to row X") uses this index; there is no link table (design module2 section 6.7).
   if (i.type === "relation") await ctx.db.execute(sql`SELECT soe_dh_ensure_index(${acc.tableId}::uuid, ${key}, 'rel')`);

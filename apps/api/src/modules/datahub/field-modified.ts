@@ -15,7 +15,7 @@ import { assertColumnKey, type DhColumn, type Stored } from "./types";
  */
 
 /** Types whose value people or the API write: only those can be watched (a computed or system value changes without anyone editing). */
-const NOT_WATCHABLE = new Set(["auto_number", "row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified"]);
+const NOT_WATCHABLE = new Set(["auto_number", "row_id", "created_time", "created_by", "modified_time", "modified_by", "field_modified", "next_task", "next_task_due"]);
 
 /** The watched column keys of a `watch` list given by name or key. Refuses columns that are gone, computed or system-made, or the column itself. */
 export function resolveWatch(schema: TableSchema, refs: string[], selfKey?: string): string[] {

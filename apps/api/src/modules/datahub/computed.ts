@@ -385,6 +385,7 @@ function targetResultType(c: IxColumn): ResultType {
     case "percent":
       return "percent";
     case "date":
+    case "next_task_due":
       return "date";
     case "datetime":
     case "field_modified":

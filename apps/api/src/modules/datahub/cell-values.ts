@@ -23,6 +23,9 @@ export const resultTypeOf = (col: ColLike): ResultType => (col.config.result_typ
 export function effectiveType(col: ColLike): string {
   // "Ngày sửa của cột": a moment kept in `data`, read and filtered like a date-time.
   if (col.type === "field_modified") return "datetime";
+  // "Việc tiếp theo" / "Hạn việc tiếp theo": written by Workhub, read and filtered like a text and a date.
+  if (col.type === "next_task") return "text";
+  if (col.type === "next_task_due") return "date";
   return isComputedType(col.type) ? resultTypeOf(col) : col.type;
 }
 
