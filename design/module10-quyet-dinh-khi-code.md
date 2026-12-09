@@ -151,3 +151,5 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 18. **Gợi ý @ theo quyền xem:** thiết kế mục 6 muốn chỉ gợi ý người xem được đối tượng. Cần lệnh server (ví dụ `workspace.comment.mentionable`: đối tượng + từ khoá → người xem được). Hiện gợi ý cả cây, server chặn khi gửi. Nghiêng về thêm lệnh ở 10F.
 19. **Việc theo deal theo view và kỳ chung:** kỳ chung (localStorage) áp vào view như bảng Deals; người đổi kỳ ở trang Deals sẽ thấy đổi cả ở Workhub (khi mở lại màn). Chấp nhận, hay màn có chọn kỳ riêng?
 20. **Lọc theo "list" và "loại"** của Việc theo deal đã có; chưa có lọc theo tag/ưu tiên (đợt 2 cùng bộ lọc đã lưu).
+
+- **Opus 10/12 (câu 18–20 của 10DB):** (18) Gợi ý `@` chỉ người xem được: thêm lệnh `workspace.comment.mentionable` ở 10F. (19) Việc theo deal dùng chung kỳ với thanh kỳ Deals ở đợt 1 (nhất quán với Deals); kỳ riêng để đợt 2 nếu Dương thấy vướng. (20) Lọc tag/ưu tiên ở Việc theo deal → đợt 2.
