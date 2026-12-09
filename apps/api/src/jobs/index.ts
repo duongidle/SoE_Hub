@@ -6,6 +6,7 @@ import type { Config } from "../config";
 import { purgeSessions } from "../auth/sessions";
 import { datahubJobs } from "../modules/datahub";
 import { addIndexMonths, runDueRules, runMorningDigest, snapshotAllTrees } from "../modules/deal";
+import { sweepRecurrences } from "../modules/workspace/recurrence";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
 
@@ -194,6 +195,16 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await runWeekEnd(db);
       logger.info({ job: "onboarding-week-end", sent: n }, "onboarding week-end notices sent");
+    },
+  },
+  {
+    name: "workspace-recurrence-sweep",
+    cron: "10 4 * * *",
+    tz: BUSINESS_TIMEZONE,
+    description: "04:10 mỗi đêm: chuỗi việc lặp có việc cuối đã Xong hoặc Không làm mà chưa có việc kế tiếp thì sinh bù (lưới an toàn; sinh trùng không xảy ra nhờ số thứ tự lần).",
+    async run({ db, logger }) {
+      const n = await sweepRecurrences(db, systemActor);
+      if (n > 0) logger.info({ job: "workspace-recurrence-sweep", made: n }, "recurring tasks made");
     },
   },
   ...datahubJobs,

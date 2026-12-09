@@ -6,7 +6,11 @@ import type { Actor } from "@soe/shared";
 import { scopeIncludes, systemScope } from "../../auth/access";
 import { isConnectionActor } from "../../core/ai-gate";
 import type { HandlerCtx } from "../../core/types";
+import { addStep, approvalOf, approverOf, currentRound } from "./approval";
 import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
+import { activeChain, attachRecurrence, assertCanRecur, endRecurrence, generateNext } from "./recurrence";
+import { RecurrenceInput } from "./recurrence-rule";
+import { attachTags } from "./tags";
 import { recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
 
 export type Ctx = HandlerCtx<Actor>;
@@ -55,6 +59,10 @@ export const TaskOut = z.object({
   meeting: z.unknown().nullable(),
   source_module: z.string().nullable(),
   source_ref: z.string().nullable(),
+  approval: z.string().nullable(),
+  current_approver_id: Uuid.nullable(),
+  recurrence_id: Uuid.nullable(),
+  recurrence_seq: z.number().nullable(),
   version: z.number().int(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -67,7 +75,7 @@ export function taskOut(r: TaskRow): z.infer<typeof TaskOut> {
     row_table_id: r.rowTableId, row_id: r.rowId, is_private: r.isPrivate, human_only: r.humanOnly, assigner_id: r.assignerId, assignee_id: r.assigneeId,
     priority: r.priority, due_date: r.dueDate, due_at: iso(r.dueAt), plan_start: iso(r.planStart), plan_end: iso(r.planEnd), estimate_min: r.estimateMin,
     due_change_count: r.dueChangeCount, completed_at: iso(r.completedAt), cancel_reason: r.cancelReason, meeting: r.meeting ?? null,
-    source_module: r.sourceModule, source_ref: r.sourceRef, version: r.version, created_at: r.createdAt.toISOString(), updated_at: r.updatedAt.toISOString(),
+    source_module: r.sourceModule, source_ref: r.sourceRef, approval: r.approval, current_approver_id: r.currentApproverId, recurrence_id: r.recurrenceId, recurrence_seq: r.recurrenceSeq, version: r.version, created_at: r.createdAt.toISOString(), updated_at: r.updatedAt.toISOString(),
   };
 }
 
@@ -107,7 +115,7 @@ export function diff(before: TaskRow, after: TaskRow, fields: [string, keyof Tas
 export const TRACKED: [string, keyof TaskRow][] = [
   ["name", "name"], ["status", "status"], ["list_id", "listId"], ["section_id", "sectionId"], ["assigner_id", "assignerId"], ["assignee_id", "assigneeId"],
   ["priority", "priority"], ["due_date", "dueDate"], ["due_at", "dueAt"], ["plan_start", "planStart"], ["plan_end", "planEnd"], ["estimate_min", "estimateMin"],
-  ["cancel_reason", "cancelReason"], ["completed_at", "completedAt"], ["meeting", "meeting"], ["is_private", "isPrivate"],
+  ["cancel_reason", "cancelReason"], ["completed_at", "completedAt"], ["meeting", "meeting"], ["is_private", "isPrivate"], ["approval", "approval"], ["current_approver_id", "currentApproverId"],
 ];
 
 // ---- loading and rights -------------------------------------------------------------------------------------------------------------------------
@@ -228,6 +236,12 @@ export const CreateInput = z.object({
   watcher_ids: z.array(Uuid).max(MAX_WATCHERS).default([]),
   meeting: MeetingInfo.nullish(),
   human_only: z.boolean().default(false),
+  /** `required` | `none` | empty (follow the section, then the list; design 3.5). */
+  approval: z.enum(["required", "none"]).nullish(),
+  /** A recurrence rule (design 3.7); the task needs a deadline. */
+  recurrence: RecurrenceInput.nullish(),
+  /** Tags to put on the task (shared tags of the tree, or the caller's own). */
+  tag_ids: z.array(Uuid).max(30).default([]),
   source_module: z.string().max(60).nullish(),
   source_ref: z.string().max(500).nullish(),
 });
@@ -305,12 +319,19 @@ export async function createTask(ctx: Ctx, i: CreateInputT): Promise<TaskRow> {
     .insert(wsTasks)
     .values({
       id, createdBy: me, updatedBy: me, name: i.name, kind: i.kind, listId, sectionId, parentId: parent?.id ?? null, rowTableId, rowId,
-      humanOnly: i.human_only, sourceModule: i.source_module ?? null, sourceRef: i.source_ref ?? null, assignerId, assigneeId, priority: i.priority ?? null,
+      humanOnly: i.human_only, approval: i.approval ?? null, sourceModule: i.source_module ?? null, sourceRef: i.source_ref ?? null, assignerId, assigneeId, priority: i.priority ?? null,
       dueDate, dueAt, planStart, planEnd, estimateMin: i.estimate_min ?? null, meeting: i.meeting ?? null,
     })
     .returning();
   if (watchers.length) await ctx.db.insert(wsTaskWatchers).values(watchers.map((userId) => ({ taskId: id, userId })));
   const changed = await recomputePrivacy(ctx.db, { ids: [id] });
+  if (i.recurrence) {
+    assertCanRecur(row!);
+    await attachRecurrence({ db: ctx.db, actor: ctx.actor, requestId: ctx.requestId, audit: ctx.audit }, row!, i.recurrence);
+    const [rr] = await ctx.db.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, id))).limit(1);
+    Object.assign(row!, rr);
+  }
+  if (i.tag_ids.length > 0) await attachTags(ctx, v, row!, i.tag_ids);
   await logHistory(ctx, id, [{ field: "create", old: null, new: { name: i.name, kind: i.kind, source_module: i.source_module ?? null } }]);
   ctx.audit({ type: "ws_task", id, details: { action: "create", kind: i.kind } });
   const made = { ...row!, isPrivate: changed.find((c) => c.id === id)?.isPrivate ?? row!.isPrivate };
@@ -495,21 +516,21 @@ async function loadParent(ctx: Ctx, id: string): Promise<TaskRow | null> {
 
 const hist = (ctx: Ctx) => ({ userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId });
 
-async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: number | undefined, set: Record<string, unknown>): Promise<TaskRow> {
+export async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: number | undefined, set: Record<string, unknown>, o: { reason?: string } = {}): Promise<TaskRow> {
   const upd = (await versionedUpdate(ctx.db, wsTasks, {
     id: t.id, expectedVersion: version ?? t.version, set, actor: hist(ctx), where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
   })) as unknown as TaskRow;
   await logHistory(ctx, t.id, diff(t, upd, TRACKED));
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "status", from: t.status, to: upd.status } });
-  await emitTaskStatus(ctx, upd, t.status);
+  await emitTaskStatus(ctx, upd, t.status, o.reason);
   return upd;
 }
 
-export type StatusAction = "set" | "complete" | "cancel" | "wont_do" | "reopen";
+export type StatusAction = "set" | "complete" | "cancel" | "wont_do" | "reopen" | "skip";
 
 export async function changeStatus(
   ctx: Ctx,
-  i: { id: string; version?: number; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep" },
+  i: { id: string; version?: number; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep"; recurrence?: "continue" | "stop" },
 ): Promise<TaskRow> {
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, i.id);
@@ -521,12 +542,14 @@ export async function changeStatus(
     case "set": {
       if (!r.isAssignee && !r.full) throw deny("Chỉ người nhận hoặc người giao đổi được trạng thái.");
       if (!open) throw invalid("task_closed", "Việc đã đóng: mở lại trước.");
+      if (t.status === "review") throw invalid("in_review", "Việc đang Chờ duyệt: người duyệt Duyệt hoặc Trả lại.");
       return applyStatus(ctx, v, t, i.version, { status: i.status });
     }
     case "complete": {
       // Tick is "done": in 10A1 no task needs approval, so it goes straight to `done` (10B adds `review`).
       if (!r.isAssignee) throw deny("Chỉ người nhận tick xong được.");
       if (!open) throw invalid("task_closed", "Việc đã đóng.");
+      if (t.status === "review") throw invalid("already_review", "Việc đã báo xong, đang Chờ duyệt.");
       const kids = (await ctx.db.execute(sql`SELECT id FROM ws_tasks WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL AND status IN ('todo', 'doing', 'review')`)).rows as { id: string }[];
       if (kids.length > 0 && !i.children) throw new AppError("conflict", `Còn ${kids.length} việc con đang mở.`, { reason: "open_children", open_children: kids.length });
       if (kids.length > 0 && i.children === "complete") {
@@ -540,23 +563,48 @@ export async function changeStatus(
           await emitTaskStatus(ctx, k, "open");
         }
       }
-      return applyStatus(ctx, v, t, i.version, { status: "done", completedAt: new Date() });
+      const ap = await approvalOf(ctx.db, t);
+      if (ap.value === "required") {
+        const first = await approverOf(ctx.db, t);
+        const upd = await applyStatus(ctx, v, t, i.version, { status: "review", currentApproverId: first.id });
+        await addStep(ctx, t.id, (await currentRound(ctx.db, t.id)) + 1, "submit", first.id, null);
+        return upd;
+      }
+      const now = new Date();
+      const upd = await applyStatus(ctx, v, t, i.version, { status: "done", completedAt: now });
+      if (upd.recurrenceId) await generateNext(ctx, upd, now);
+      return upd;
     }
     case "cancel": {
       if (!r.full) throw deny("Chỉ người giao (hoặc người quản lý) huỷ được việc.");
       if (!open) throw invalid("task_closed", "Việc đã đóng.");
-      return applyStatus(ctx, v, t, i.version, { status: "cancelled", cancelReason: i.reason });
+      const chain = t.recurrenceId ? await activeChain(ctx.db, t.recurrenceId) : false;
+      if (chain && !i.recurrence) throw new AppError("conflict", "Việc này lặp: tiếp tục chuỗi hay dừng?", { reason: "recurrence_choice" });
+      const upd = await applyStatus(ctx, v, t, i.version, { status: "cancelled", cancelReason: i.reason, currentApproverId: null });
+      if (chain && i.recurrence === "continue") await generateNext(ctx, upd, new Date());
+      if (chain && i.recurrence === "stop") await endRecurrence(ctx, t.recurrenceId!, "cancelled");
+      return upd;
+    }
+    case "skip": {
+      if (!t.recurrenceId) throw invalid("not_recurring", "Việc này không lặp.");
+      if (!r.full && !r.isAssignee && !r.self) throw deny("Chỉ người nhận hoặc người giao bỏ qua được một lần lặp.");
+      if (!open) throw invalid("task_closed", "Việc đã đóng.");
+      const upd = await applyStatus(ctx, v, t, i.version, { status: "cancelled", cancelReason: "Bỏ qua một lần", currentApproverId: null });
+      await generateNext(ctx, upd, new Date());
+      return upd;
     }
     case "wont_do": {
       if (!r.self) throw deny("Chỉ việc tự giao mới chuyển sang Không làm.");
       if (!open) throw invalid("task_closed", "Việc đã đóng.");
-      return applyStatus(ctx, v, t, i.version, { status: "wont_do" });
+      const upd = await applyStatus(ctx, v, t, i.version, { status: "wont_do", completedAt: new Date() });
+      if (upd.recurrenceId) await generateNext(ctx, upd, new Date());
+      return upd;
     }
     case "reopen": {
       if (open) throw invalid("task_open", "Việc chưa đóng.");
       const who = t.status === "wont_do" ? r.isAssignee : r.full;
       if (!who) throw deny(t.status === "wont_do" ? "Chỉ người nhận mở lại việc Không làm." : "Chỉ người giao mở lại được việc.");
-      return applyStatus(ctx, v, t, i.version, { status: "doing", completedAt: null, cancelReason: null });
+      return applyStatus(ctx, v, t, i.version, { status: "doing", completedAt: null, cancelReason: null, currentApproverId: null });
     }
   }
 }

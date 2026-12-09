@@ -191,7 +191,7 @@ describe("closed lists, Leader, switch, personal lists", () => {
     const sec = await call("userA2")("workspace.section.create", { id: l.id, name: "Giai đoạn 1" });
     const task = await call("userA2")("workspace.task.create", { name: "Việc có con", assignee_id: org.userA1.id, list_id: l.id, section_id: sec.id, priority: "high", due_date: "2026-12-30" });
     const kid = await call("userA2")("workspace.task.create", { name: "Con", assignee_id: org.userA2.id, parent_id: task.id });
-    const done = await call("userA2")("workspace.task.create", { name: "Đã xong", assignee_id: org.userA1.id, list_id: l.id });
+    const done = await call("userA2")("workspace.task.create", { name: "Đã xong", assignee_id: org.userA1.id, list_id: l.id, approval: "none" });
     await call("userA1")("workspace.task.complete", { id: done.id });
     const r = await call("userA2")("workspace.list.member.remove", { id: l.id, user_id: org.userA1.id });
     expect(r.moved_to_inbox).toBe(1);
@@ -370,7 +370,7 @@ describe("transfer (design module10 11)", () => {
     const owned = await call("userA1")("workspace.list.create", { name: uniq("Do A1 tạo") });
     const openIn = await call("userA2")("workspace.task.create", { name: "Mở giao A1", assignee_id: A1, list_id: running.id });
     const given = await call("userA1")("workspace.task.create", { name: "A1 giao", assignee_id: A2, list_id: running.id });
-    const closed = await call("userA2")("workspace.task.create", { name: "Đã xong", assignee_id: A1 });
+    const closed = await call("userA2")("workspace.task.create", { name: "Đã xong", assignee_id: A1, approval: "none" });
     await call("userA1")("workspace.task.complete", { id: closed.id });
     const priv = await call("userA1")("workspace.task.create", { name: "Riêng của A1", assignee_id: A1, list_id: personal.id });
     const noOwner = await call("userA1")("workspace.task.create", { name: "Chưa có người nhận" });

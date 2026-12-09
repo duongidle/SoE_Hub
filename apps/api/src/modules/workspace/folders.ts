@@ -5,6 +5,7 @@ import type { Actor } from "@soe/shared";
 import { newId, versionedUpdate, wsFolders, wsSections, wsTasks, type Executor } from "@soe/db";
 import { systemScope, type Principal } from "../../auth/access";
 import type { HandlerCtx } from "../../core/types";
+import { checkApprover } from "./approval";
 import { emitFolder, emitList, emitTaskUpdated } from "./events";
 import { loadList, openableListSql, permissionMatrix, roleAllows, who } from "./lists";
 import { logHistory, type Change } from "./tasks";
@@ -210,9 +211,9 @@ export async function pinList(ctx: Ctx, i: { list_id: string; pinned: boolean })
 // ---- sections (design 2.4) --------------------------------------------------------------------------------------------------------------------
 
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày dạng YYYY-MM-DD.");
-export const SectionOut = z.object({ id: Id, list_id: Id, name: z.string(), description: z.string().nullable(), due_date: z.string().nullable(), position: z.number().int(), version: z.number().int() });
+export const SectionOut = z.object({ id: Id, list_id: Id, name: z.string(), description: z.string().nullable(), due_date: z.string().nullable(), position: z.number().int(), approval: z.string().nullable(), default_approver_id: Id.nullable(), version: z.number().int() });
 type SectionRow = typeof wsSections.$inferSelect;
-const sectionOut = (s: SectionRow): z.infer<typeof SectionOut> => ({ id: s.id, list_id: s.listId, name: s.name, description: s.description, due_date: s.dueDate, position: s.position, version: s.version });
+const sectionOut = (s: SectionRow): z.infer<typeof SectionOut> => ({ id: s.id, list_id: s.listId, name: s.name, description: s.description, due_date: s.dueDate, position: s.position, approval: s.approval, default_approver_id: s.defaultApproverId, version: s.version });
 
 /** Who edits the sections of a list: Quản lý list, Manager of the tree, and a role the matrix turns on (design 2.4, 4.1). */
 async function canEditSections(ctx: Ctx, listId: string) {
@@ -221,12 +222,13 @@ async function canEditSections(ctx: Ctx, listId: string) {
   return a;
 }
 
-export const CreateSectionInput = z.object({ list_id: Id, name: z.string().trim().min(1, "Tên nhóm không được để trống.").max(120), description: z.string().max(500).nullish(), due_date: DateStr.nullish() });
+export const CreateSectionInput = z.object({ list_id: Id, name: z.string().trim().min(1, "Tên nhóm không được để trống.").max(120), description: z.string().max(500).nullish(), due_date: DateStr.nullish(), approval: z.enum(["required", "none"]).nullish(), default_approver_id: Id.nullish() });
 
 export async function createSection(ctx: Ctx, i: z.output<typeof CreateSectionInput>): Promise<z.infer<typeof SectionOut>> {
   const a = await canEditSections(ctx, i.list_id);
+  await checkApprover(ctx, i.default_approver_id);
   const [pos] = (await ctx.db.execute(sql`SELECT coalesce(max(position), -1) + 1 AS n FROM ws_sections WHERE /*scope:system*/ list_id = ${i.list_id}::uuid AND deleted_at IS NULL`)).rows as { n: number }[];
-  const [row] = await ctx.db.insert(wsSections).values({ id: newId(), createdBy: a.v.userId, updatedBy: a.v.userId, listId: i.list_id, name: i.name, description: i.description ?? null, dueDate: i.due_date ?? null, position: pos?.n ?? 0 }).returning();
+  const [row] = await ctx.db.insert(wsSections).values({ id: newId(), createdBy: a.v.userId, updatedBy: a.v.userId, listId: i.list_id, name: i.name, description: i.description ?? null, dueDate: i.due_date ?? null, position: pos?.n ?? 0, approval: i.approval ?? null, defaultApproverId: i.default_approver_id ?? null }).returning();
   ctx.audit({ type: "ws_list", id: i.list_id, details: { action: "section_create" } });
   await emitList(ctx, a.list, "sections_changed");
   return sectionOut(row!);
@@ -244,6 +246,9 @@ export const UpdateSectionInput = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(500).nullable().optional(),
   due_date: DateStr.nullable().optional(),
+  /** `null` = follow the list. */
+  approval: z.enum(["required", "none"]).nullable().optional(),
+  default_approver_id: Id.nullable().optional(),
 });
 
 export async function updateSection(ctx: Ctx, i: z.output<typeof UpdateSectionInput>): Promise<z.infer<typeof SectionOut>> {
@@ -252,6 +257,11 @@ export async function updateSection(ctx: Ctx, i: z.output<typeof UpdateSectionIn
   if (i.name !== undefined) set.name = i.name;
   if (i.description !== undefined) set.description = i.description;
   if (i.due_date !== undefined) set.dueDate = i.due_date;
+  if (i.approval !== undefined) set.approval = i.approval;
+  if (i.default_approver_id !== undefined) {
+    await checkApprover(ctx, i.default_approver_id);
+    set.defaultApproverId = i.default_approver_id;
+  }
   const row = (await versionedUpdate(ctx.db, wsSections, { id: s.id, expectedVersion: i.version, set, actor: actorRef(ctx), where: systemScope() })) as unknown as SectionRow;
   ctx.audit({ type: "ws_list", id: s.listId, details: { action: "section_update", fields: Object.keys(set) } });
   await emitList(ctx, a.list, "sections_changed");

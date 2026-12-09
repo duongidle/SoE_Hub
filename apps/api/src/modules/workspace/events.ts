@@ -89,6 +89,16 @@ export const workspaceEvents: EventDef[] = [
     audience: taskAudience,
   },
   {
+    name: "ws.task.due_request",
+    version: 1,
+    description: "Yêu cầu dời hạn của người nhận: requested (mới xin), accepted, rejected (kèm `decision_note`), withdrawn. Việc riêng tư không có yêu cầu dời hạn.",
+    schema: z.object({
+      request_id: Id, task_id: Id, name: z.string(), state: z.enum(["requested", "accepted", "rejected", "withdrawn"]), requested_by: Id, assigner_id: Id, assignee_id: Id.nullable(),
+      old_due_date: z.string().nullable(), new_due_date: z.string(), reason: z.string(), decision_note: z.string().nullable(), due_change_count: z.number().int(), is_private: z.boolean(), actor_id: Id.nullable(),
+    }),
+    audience: async (p: { assigner_id: string; assignee_id: string | null; is_private: boolean }) => ({ users: [p.assigner_id, ...(p.assignee_id ? [p.assignee_id] : [])] }),
+  },
+  {
     name: "ws.list.changed",
     version: 1,
     description: "Một list đổi (tạo, sửa, trạng thái, loại, xoá mềm, khôi phục, đội ngũ, công tắc quyền, nhóm công việc).",
@@ -151,8 +161,20 @@ export async function emitTaskUpdated(ctx: EmitCtx, t: TaskRow, changes: { field
   await write(ctx, "ws.task.updated", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), changed: changes.map((c) => c.field), changes: changes.map((c) => ({ field: c.field, old: c.old ?? null, new: c.new ?? null })) });
 }
 
-export async function emitTaskStatus(ctx: EmitCtx, t: TaskRow, from: string): Promise<void> {
-  await write(ctx, "ws.task.status_changed", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), from, to: t.status, reason: t.cancelReason });
+export async function emitTaskStatus(ctx: EmitCtx, t: TaskRow, from: string, reason?: string): Promise<void> {
+  await write(ctx, "ws.task.status_changed", "ws_task", t.id, { ...(await taskEventBase(ctx, t)), from, to: t.status, reason: reason ?? t.cancelReason });
+}
+
+export async function emitDueRequest(
+  ctx: EmitCtx,
+  t: TaskRow,
+  r: { id: string; requestedBy: string; oldDueDate: string | null; newDueDate: string; reason: string; decisionNote: string | null },
+  state: "requested" | "accepted" | "rejected" | "withdrawn",
+): Promise<void> {
+  await write(ctx, "ws.task.due_request", "ws_task", t.id, {
+    request_id: r.id, task_id: t.id, name: t.name, state, requested_by: r.requestedBy, assigner_id: t.assignerId, assignee_id: t.assigneeId, old_due_date: r.oldDueDate, new_due_date: r.newDueDate,
+    reason: r.reason, decision_note: r.decisionNote, due_change_count: t.dueChangeCount, is_private: t.isPrivate, actor_id: ctx.actor.userId,
+  });
 }
 
 export async function emitList(ctx: EmitCtx, l: { id: string; treeId: string | null; ownerId: string; kind: string }, change: (typeof ListChange)[number]): Promise<void> {

@@ -2,6 +2,10 @@ import { sql, type SQL } from "drizzle-orm";
 import { listPage, type FieldMap } from "@soe/db";
 import { AppError, type FilterNode } from "@soe/shared";
 import type { ListOutput } from "../../core/types";
+import { approvalDetail } from "./approval";
+import { attachmentsOf } from "./attachments";
+import { openDueRequest } from "./due-requests";
+import { tagsOf } from "./tags";
 import { isOpen, loadTask, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
 import { taskVisibleSql, viewerOf, type Viewer } from "./visibility";
 
@@ -31,6 +35,9 @@ export const taskFields: FieldMap = {
   completed_at: { type: "datetime", expr: sql`t.completed_at` },
   cancel_reason: { type: "text", expr: sql`t.cancel_reason`, sortable: false },
   source_module: { type: "text", expr: sql`t.source_module`, sortable: false },
+  current_approver_id: { type: "uuid", expr: sql`t.current_approver_id` },
+  approval: { type: "enum", expr: sql`t.approval`, values: ["required", "none"], sortable: false },
+  recurrence_id: { type: "uuid", expr: sql`t.recurrence_id` },
   child_total: { type: "number", expr: sql`(SELECT count(*)::int FROM ws_tasks c WHERE /*scope:system*/ c.parent_id = t.id AND c.deleted_at IS NULL)`, sortable: false },
   child_done: { type: "number", expr: sql`(SELECT count(*)::int FROM ws_tasks c WHERE /*scope:system*/ c.parent_id = t.id AND c.deleted_at IS NULL AND c.status = 'done')`, sortable: false },
   version: { type: "number", expr: sql`t.version` },
@@ -69,6 +76,10 @@ export interface TaskListFilters {
   kind?: string;
   status?: string;
   in_inbox?: boolean;
+  /** Tasks waiting for this person's approval ("Chờ tôi duyệt"). */
+  approver_id?: string;
+  /** A shared tag of the tree, or the caller's own personal tag. Someone else's personal tag matches nothing. */
+  tag_id?: string;
   due_from?: string;
   due_to?: string;
 }
@@ -87,6 +98,8 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
   else if (st === "closed") conds.push(sql`t.status IN ('done', 'wont_do', 'cancelled')`);
   else if (st !== "all") conds.push(sql`t.status = ${st}`);
   if (i.in_inbox) conds.push(inboxCond(v.userId));
+  if (i.approver_id) conds.push(sql`t.current_approver_id = ${i.approver_id}::uuid`);
+  if (i.tag_id) conds.push(sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = t.id AND x.tag_id = ${i.tag_id}::uuid AND (g.scope = 'shared' OR g.owner_id = ${v.userId}::uuid))`);
   if (i.due_from) conds.push(sql`t.due_date >= ${i.due_from}::date`);
   if (i.due_to) conds.push(sql`t.due_date <= ${i.due_to}::date`);
   return listPage(ctx.db, {
@@ -116,6 +129,7 @@ export async function getTask(ctx: Ctx, id: string) {
   const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
   const watchers = await watcherIds(ctx.db, t.id);
   const own = (r.full || r.self) && open;
+  const [tags, attachments, due_request, approval] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id)]);
   return {
     ...taskOut(t),
     assigner_name: nameOf.get(t.assignerId) ?? null,
@@ -123,7 +137,14 @@ export async function getTask(ctx: Ctx, id: string) {
     watchers: watchers.map((w) => ({ user_id: w, full_name: nameOf.get(w) ?? null })),
     children: (kids.rows as { id: string; name: string; status: string; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[]).map((c) => ({ id: c.id, name: c.name, status: c.status, assignee_id: c.assignee_id, assignee_name: c.assignee_name, due_date: c.due_date })),
     contents: (contents.rows as { region: string; content: unknown; text: string; version: number }[]).map((c) => ({ region: c.region, content: c.content, text: c.text, version: c.version })),
+    tags,
+    attachments,
+    due_request,
+    approval_info: approval,
     can: {
+      decide: approval.can_decide,
+      request_due: open && r.isAssignee && !r.self && t.kind !== "meeting" && !!t.dueDate && !due_request,
+      set_approval: open && r.full,
       edit_all: own,
       edit_assignee_fields: open && (r.isAssignee || own),
       complete: open && r.isAssignee,

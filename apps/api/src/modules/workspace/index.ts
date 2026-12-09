@@ -8,17 +8,19 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { ListOutput } from "../../core/types";
 import { CreateFolderInput, createFolder, deleteFolder, FolderOut, listFolders, pinList, reorderFolders, setPersonalFolder, UpdateFolderInput, updateFolder } from "./folders";
 import { CreateSectionInput, createSection, deleteSection, reorderSections, SectionOut, UpdateSectionInput, updateSection } from "./folders";
-import { CreateListInput, createList, deleteList, getList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setMember, setPermission, UpdateListInput, updateList } from "./lists";
+import { CreateListInput, createList, deleteList, getList, leaveList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setMember, setPermission, UpdateListInput, updateList } from "./lists";
 import { getTask, listTasks, taskHistory } from "./queries";
 import "./transfer";
 import { addWatcher, changeStatus, CreateInput, createTask, DateStr, KINDS, Priority, REGIONS, removeWatcher, setContent, STATUSES, TaskOut, taskOut, UpdateInput, updateTask } from "./tasks";
 import { LIST_ROLES, viewerOf } from "./visibility";
+export { workspaceFlowOperations } from "./flow-ops";
 
-for (const t of ["ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");
 registerPrivateAuditTarget("ws_folder");
+registerPrivateAuditTarget("ws_tag");
 
 /** Trash of lists (design 2.3: 7 days) and sections. The rows that hang on them are removed with them (the foreign keys do not cascade). */
 export function registerWorkspaceTrash(): void {
@@ -57,6 +59,8 @@ const ListInput = z.object({
   kind: z.enum(KINDS).optional(),
   status: z.enum([...STATUSES, "open", "closed", "all"]).default("open"),
   in_inbox: z.coerce.boolean().optional(),
+  approver_id: Id.optional(),
+  tag_id: Id.optional(),
   due_from: DateStr.optional(),
   due_to: DateStr.optional(),
 });
@@ -112,10 +116,10 @@ export const workspaceOperations = [
 
   defineCommand({
     name: "workspace.task.cancel",
-    summary: "Huỷ một việc, lý do bắt buộc (người giao hoặc người quản lý).",
+    summary: "Huỷ một việc, lý do bắt buộc (người giao hoặc người quản lý). Việc đang lặp: phải chọn `recurrence` là `continue` (sinh việc kế tiếp) hoặc `stop` (dừng chuỗi), nếu không trả conflict `recurrence_choice`.",
     permission: WRITE,
     aiAllowed: true,
-    input: z.object({ id: Id, reason: z.string().trim().min(1, "Cần ghi lý do huỷ.").max(500), version: Version.optional() }),
+    input: z.object({ id: Id, reason: z.string().trim().min(1, "Cần ghi lý do huỷ.").max(500), version: Version.optional(), recurrence: z.enum(["continue", "stop"]).optional() }),
     output: TaskOut,
     http: { method: "POST", path: "/workspace/tasks/:id/cancel" },
     handler: async (ctx, i) => taskOut(await changeStatus(ctx, { ...i, action: "cancel" })),
@@ -315,6 +319,16 @@ export const workspaceListOperations = [
     handler: async (ctx, i) => setPermission(ctx, { list_id: i.id, role: i.role, permission: i.permission, allowed: i.allowed }),
   }),
   defineCommand({
+    name: "workspace.list.leave",
+    summary: "Tự rời đội ngũ của một list (trừ khi là Quản lý list cuối cùng). Việc mở mình nhận trong list về Inbox của mình.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: z.object({ id: Id }),
+    output: z.object({ members: z.array(MemberOut), moved_to_inbox: z.number().int() }),
+    http: { method: "POST", path: "/workspace/lists/:id/leave" },
+    handler: async (ctx, i) => leaveList(ctx, { list_id: i.id }),
+  }),
+  defineCommand({
     name: "workspace.list.pin",
     summary: "Ghim hoặc bỏ ghim một list lên đầu thanh bên của riêng tôi.",
     permission: LWRITE,
@@ -417,10 +431,10 @@ export const workspaceListOperations = [
     summary: "Thêm nhóm công việc vào list (Quản lý list, Manager; thêm vai trò nếu ma trận bật).",
     permission: LWRITE,
     aiAllowed: true,
-    input: z.object({ id: Id, name: CreateSectionInput.shape.name, description: CreateSectionInput.shape.description, due_date: CreateSectionInput.shape.due_date }),
+    input: z.object({ id: Id, name: CreateSectionInput.shape.name, description: CreateSectionInput.shape.description, due_date: CreateSectionInput.shape.due_date, approval: CreateSectionInput.shape.approval, default_approver_id: CreateSectionInput.shape.default_approver_id }),
     output: SectionOut,
     http: { method: "POST", path: "/workspace/lists/:id/sections", status: 201 },
-    handler: async (ctx, i) => createSection(ctx, { list_id: i.id, name: i.name, description: i.description, due_date: i.due_date }),
+    handler: async (ctx, i) => createSection(ctx, { list_id: i.id, name: i.name, description: i.description, due_date: i.due_date, approval: i.approval, default_approver_id: i.default_approver_id }),
   }),
   defineCommand({
     name: "workspace.section.update",

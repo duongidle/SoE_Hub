@@ -5,6 +5,7 @@ import type { Actor } from "@soe/shared";
 import { newId, restoreRow, softDelete, versionedUpdate, wsLists, wsListMembers, wsTasks, type Executor } from "@soe/db";
 import { systemScope, type Principal } from "../../auth/access";
 import type { HandlerCtx } from "../../core/types";
+import { checkApprover } from "./approval";
 import { emitList, emitTaskStatus, emitTaskUpdated } from "./events";
 import { assertPeople, logHistory, requireMember, type Change, type TaskRow } from "./tasks";
 import { LIST_ROLES, recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
@@ -43,6 +44,7 @@ export const ListOut = z.object({
   priority: z.string().nullable(),
   default_view: z.string().nullable(),
   approval: z.string(),
+  default_approver_id: Id.nullable(),
   version: z.number().int(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -50,7 +52,7 @@ export const ListOut = z.object({
 export function listOut(l: ListRow): z.infer<typeof ListOut> {
   return {
     id: l.id, name: l.name, kind: l.kind, status: l.status, owner_id: l.ownerId, tree_id: l.treeId, folder_id: l.folderId, icon: l.icon, color: l.color, goal: l.goal, note: l.note ?? null,
-    start_date: l.startDate, due_date: l.dueDate, priority: l.priority, default_view: l.defaultView, approval: l.approval, version: l.version, created_at: l.createdAt.toISOString(), updated_at: l.updatedAt.toISOString(),
+    start_date: l.startDate, due_date: l.dueDate, priority: l.priority, default_view: l.defaultView, approval: l.approval, default_approver_id: l.defaultApproverId, version: l.version, created_at: l.createdAt.toISOString(), updated_at: l.updatedAt.toISOString(),
   };
 }
 
@@ -146,6 +148,10 @@ const Fields = {
   priority: z.enum(LIST_PRIORITIES).nullable().optional(),
   default_view: z.enum(LIST_VIEWS).nullable().optional(),
   folder_id: Id.nullable().optional(),
+  /** Does a task of this list need approval (design 3.5)? The last level of the chain task > section > list. */
+  approval: z.enum(["required", "none"]).optional(),
+  /** Who approves first when the section names nobody (design 3.9). */
+  default_approver_id: Id.nullable().optional(),
 };
 
 export const CreateListInput = z.object({ name: z.string().trim().min(1, "Tên list không được để trống.").max(120), kind: z.enum(["team", "personal"]).default("team"), ...Fields });
@@ -168,6 +174,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
   if (!p.managerId) throw invalid("no_tree", "Bạn chưa thuộc cây tổ chức nào.");
   checkDates(i.start_date, i.due_date);
   const key = await assertNameFree(ctx.db, { kind: i.kind, treeId: p.managerId, ownerId: v.userId, name: i.name });
+  await checkApprover(ctx, i.default_approver_id);
   if (i.folder_id) {
     if (i.kind === "personal") throw invalid("personal_list_no_shared_folder", "List cá nhân không nằm trong thư mục chung.");
     await assertSharedFolder(ctx.db, p.managerId, i.folder_id);
@@ -178,6 +185,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
     .values({
       id, createdBy: v.userId, updatedBy: v.userId, name: i.name, nameKey: key, kind: i.kind, treeId: p.managerId, ownerId: v.userId, folderId: i.folder_id ?? null, icon: i.icon ?? null, color: i.color ?? null,
       goal: i.goal ?? null, note: i.note ?? null, startDate: i.start_date ?? null, dueDate: i.due_date ?? null, priority: i.priority ?? null, defaultView: i.default_view ?? null,
+      approval: i.approval ?? "required", defaultApproverId: i.default_approver_id ?? null,
     })
     .returning();
   await ctx.db.insert(wsListMembers).values({ listId: id, userId: v.userId, role: "manager" });
@@ -222,6 +230,11 @@ export async function updateList(ctx: Ctx, i: z.output<typeof UpdateListInput>):
   if (i.note !== undefined) set.note = i.note;
   if (i.priority !== undefined) set.priority = i.priority;
   if (i.default_view !== undefined) set.defaultView = i.default_view;
+  if (i.approval !== undefined) set.approval = i.approval;
+  if (i.default_approver_id !== undefined) {
+    await checkApprover(ctx, i.default_approver_id);
+    set.defaultApproverId = i.default_approver_id;
+  }
   if (i.start_date !== undefined) set.startDate = i.start_date;
   if (i.due_date !== undefined) set.dueDate = i.due_date;
   checkDates(i.start_date !== undefined ? i.start_date : l.startDate, i.due_date !== undefined ? i.due_date : l.dueDate);
@@ -346,8 +359,21 @@ export async function setMember(ctx: Ctx, i: { list_id: string; user_id: string;
   return { members: await membersOf(ctx.db, i.list_id) };
 }
 
+type Loaded = Awaited<ReturnType<typeof loadList>>;
+
 export async function removeMember(ctx: Ctx, i: { list_id: string; user_id: string }): Promise<{ members: z.infer<typeof MemberOut>[]; moved_to_inbox: number }> {
-  const a = await loadList(ctx, i.list_id, "manage");
+  return dropMember(ctx, await loadList(ctx, i.list_id, "manage"), i.user_id);
+}
+
+/** A person leaves a list by themselves (Opus 09/12): any role, unless they are the last Quản lý list. Their open tasks go to their Inbox as when they are removed. */
+export async function leaveList(ctx: Ctx, i: { list_id: string }): Promise<{ members: z.infer<typeof MemberOut>[]; moved_to_inbox: number }> {
+  const a = await loadList(ctx, i.list_id, "open");
+  if (a.role === null) throw invalid("not_member", "Bạn không nằm trong đội ngũ của list này.");
+  return dropMember(ctx, a, a.v.userId);
+}
+
+async function dropMember(ctx: Ctx, a: Loaded, userId: string): Promise<{ members: z.infer<typeof MemberOut>[]; moved_to_inbox: number }> {
+  const i = { list_id: a.list.id, user_id: userId };
   if (a.list.kind === "personal") throw invalid("personal_list_one_person", "List cá nhân chỉ có một người.");
   const cur = (await ctx.db.execute(sql`SELECT role FROM ws_list_members WHERE /*scope:system*/ list_id = ${i.list_id}::uuid AND user_id = ${i.user_id}::uuid`)).rows[0] as { role: ListRole } | undefined;
   if (!cur) return { members: await membersOf(ctx.db, i.list_id), moved_to_inbox: 0 };
@@ -402,7 +428,7 @@ export async function getList(ctx: Ctx, id: string) {
   const [members, matrix, sections, pin, link] = await Promise.all([
     membersOf(ctx.db, l.id),
     permissionMatrix(ctx.db, l.id),
-    ctx.db.execute(sql`SELECT id, name, description, due_date::text AS due_date, position, version FROM ws_sections WHERE /*scope:system*/ list_id = ${l.id}::uuid AND deleted_at IS NULL ORDER BY position, id`),
+    ctx.db.execute(sql`SELECT id, name, description, due_date::text AS due_date, position, approval, default_approver_id, version FROM ws_sections WHERE /*scope:system*/ list_id = ${l.id}::uuid AND deleted_at IS NULL ORDER BY position, id`),
     ctx.db.execute(sql`SELECT 1 FROM ws_list_pins WHERE /*scope:system*/ list_id = ${l.id}::uuid AND user_id = ${a.v.userId}::uuid`),
     ctx.db.execute(sql`SELECT folder_id FROM ws_list_folder_links WHERE /*scope:system*/ list_id = ${l.id}::uuid AND user_id = ${a.v.userId}::uuid`),
   ]);

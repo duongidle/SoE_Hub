@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, type Actor } from "@soe/shared";
-import { newId, wsRecurrences, wsTasks, type Executor } from "@soe/db";
+import { newId, wsRecurrences, wsTasks, type Db, type Executor } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import type { AuditTarget } from "../../core/types";
 import { emitTaskCreated, emitTaskUpdated } from "./events";
-import { daysBetween, nextOccurrence, pinRule, RecurrenceRule, type RecurrenceRuleT } from "./recurrence-rule";
+import { daysBetween, nextOccurrence, pinRule, RecurrenceInput, RecurrenceRule, type RecurrenceInputT, type RecurrenceRuleT } from "./recurrence-rule";
 import { diff, loadTask, logHistory, rightsOf, TRACKED, vnDate, type Ctx, type TaskRow } from "./tasks";
 import { taskVisibleSql, viewerOf } from "./visibility";
 
@@ -25,20 +25,7 @@ export interface FlowCtx {
 
 const invalid = (reason: string, message: string, details: Record<string, unknown> = {}): AppError => new AppError("validation_error", message, { reason, ...details });
 
-export const RecurrenceInput = z
-  .object({
-    rule: RecurrenceRule,
-    /** `due`: a fixed schedule from the deadline (a late task keeps the schedule). `completion`: count from the day it was done. */
-    anchor: z.enum(["due", "completion"]).default("due"),
-    end_kind: z.enum(["never", "until", "count"]).default("never"),
-    until_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày dạng YYYY-MM-DD.").nullish(),
-    max_count: z.number().int().min(1).max(1000).nullish(),
-  })
-  .superRefine((r, ctx) => {
-    if (r.end_kind === "until" && !r.until_date) ctx.addIssue({ code: "custom", message: "Cần ngày kết thúc.", path: ["until_date"] });
-    if (r.end_kind === "count" && !r.max_count) ctx.addIssue({ code: "custom", message: "Cần số lần.", path: ["max_count"] });
-  });
-export type RecurrenceInputT = z.infer<typeof RecurrenceInput>;
+export { RecurrenceInput, type RecurrenceInputT };
 
 export const RecurrenceOut = z.object({
   id: z.uuid(),
@@ -61,7 +48,7 @@ async function loadRecurrence(db: Executor, id: string): Promise<RecRow | null> 
   return r ?? null;
 }
 
-async function endRecurrence(ctx: FlowCtx, id: string, reason: string): Promise<void> {
+export async function endRecurrence(ctx: FlowCtx, id: string, reason: string): Promise<void> {
   await ctx.db.update(wsRecurrences).set({ status: "ended", endedReason: reason, updatedAt: new Date(), version: sql`${wsRecurrences.version} + 1` }).where(and(systemScope(), eq(wsRecurrences.id, id)));
 }
 
@@ -72,6 +59,11 @@ const toValues = (i: RecurrenceInputT, dueDate: string | null) => ({
   untilDate: i.end_kind === "until" ? (i.until_date ?? null) : null,
   maxCount: i.end_kind === "count" ? (i.max_count ?? null) : null,
 });
+
+/** Is the chain of this rule still going (a cancel then asks "continue or stop")? */
+export async function activeChain(db: Executor, id: string): Promise<boolean> {
+  return (await loadRecurrence(db, id))?.status === "active";
+}
 
 /**
  * Makes the next task of the chain of `t` (just closed as `done` or `wont_do`, or skipped). Returns it, or null when nothing is made: no rule, the rule
@@ -134,17 +126,22 @@ export async function generateNext(ctx: FlowCtx, t: TaskRow, doneAt: Date): Prom
   return row;
 }
 
-/** Every task of the chain the sweep found closed with no successor. Used by the daily job: a safety net for chains missed by the command. */
-export async function sweepRecurrences(db: Executor, mkCtx: () => FlowCtx, limit = 500): Promise<number> {
+/**
+ * The safety net of the daily job: chains whose last task is `done` / `wont_do` but has no successor (the command was missed). Each one runs in its own
+ * transaction; the N-th rule makes running it twice, or beside a live tick, harmless. Returns how many tasks were made.
+ */
+export async function sweepRecurrences(db: Db, actor: Actor, limit = 500): Promise<number> {
   const r = await db.execute(sql`SELECT t.id FROM ws_tasks t JOIN ws_recurrences r ON r.id = t.recurrence_id /*scope:system*/
     WHERE r.status = 'active' AND r.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status IN ('done', 'wont_do')
       AND t.recurrence_seq = (SELECT max(x.recurrence_seq) FROM ws_tasks x WHERE x.recurrence_id = t.recurrence_id)
     LIMIT ${limit}`);
   let made = 0;
   for (const { id } of r.rows as { id: string }[]) {
-    const ctx = mkCtx();
-    const [t] = await ctx.db.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, id))).limit(1);
-    if (t && (await generateNext(ctx, t, t.completedAt ?? new Date()))) made++;
+    made += await db.transaction(async (tx) => {
+      const [t] = await tx.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, id))).limit(1);
+      if (!t) return 0;
+      return (await generateNext({ db: tx, actor, requestId: null, audit: () => undefined }, t, t.completedAt ?? new Date())) ? 1 : 0;
+    });
   }
   return made;
 }

@@ -134,3 +134,19 @@ export function pinRule(rule: RecurrenceRuleT, baseDate: string | null): Recurre
   if (rule.freq === "month" && (rule.month_mode ?? "day") === "day" && rule.month_day === undefined && baseDate) return { ...rule, month_mode: "day", month_day: ymd(baseDate).d };
   return rule;
 }
+
+export const RecurrenceInput = z
+  .object({
+    rule: RecurrenceRule,
+    /** `due`: a fixed schedule from the deadline (a late task keeps the schedule). `completion`: count from the day it was done. */
+    anchor: z.enum(["due", "completion"]).default("due"),
+    end_kind: z.enum(["never", "until", "count"]).default("never"),
+    until_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày dạng YYYY-MM-DD.").nullish(),
+    max_count: z.number().int().min(1).max(1000).nullish(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.end_kind === "until" && !r.until_date) ctx.addIssue({ code: "custom", message: "Cần ngày kết thúc.", path: ["until_date"] });
+    if (r.end_kind === "count" && !r.max_count) ctx.addIssue({ code: "custom", message: "Cần số lần.", path: ["max_count"] });
+  });
+export type RecurrenceInputT = z.infer<typeof RecurrenceInput>;
+

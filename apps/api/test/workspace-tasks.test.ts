@@ -228,8 +228,8 @@ describe("update: who changes what", () => {
 });
 
 describe("status", () => {
-  it("tick is done (no approval in 10A1); only the receiver ticks; closed tasks reopen by the giver", async () => {
-    const x = await mk(userA1, { assignee_id: org.userA2.id });
+  it("tick is done when the task needs no approval; only the receiver ticks; closed tasks reopen by the giver", async () => {
+    const x = await mk(userA1, { assignee_id: org.userA2.id, approval: "none" });
     expect((await fails(userA1("workspace.task.complete", { id: x.id }))).code).toBe("forbidden");
     expect((await userA2("workspace.task.status.set", { id: x.id, status: "doing" })).status).toBe("doing");
     const done = await userA2("workspace.task.complete", { id: x.id });
@@ -270,7 +270,7 @@ describe("status", () => {
 
 describe("sub-tasks (design 3.11)", () => {
   it("one level, at most 50, deadline not after the parent's, parent tick asks about open children", async () => {
-    const parent = await mk(userA1, { assignee_id: org.userA2.id, due_date: day(10) });
+    const parent = await mk(userA1, { assignee_id: org.userA2.id, due_date: day(10), approval: "none" });
     const c1 = await mk(userA2, { assignee_id: org.userA2.id, parent_id: parent.id, due_date: day(9) });
     expect((await fails(mk(userA2, { parent_id: c1.id }))).details.reason).toBe("subtask_depth");
     expect((await fails(mk(userA2, { parent_id: parent.id, due_date: day(11) }))).details.reason).toBe("due_after_parent");
@@ -282,7 +282,7 @@ describe("sub-tasks (design 3.11)", () => {
     expect(ask).toMatchObject({ code: "conflict", details: { reason: "open_children", open_children: 1 } });
     expect((await userA2("workspace.task.complete", { id: parent.id, children: "complete" })).status).toBe("done");
     expect((await userA2("workspace.task.get", { id: c1.id })).status).toBe("done");
-    const keep = await mk(userA1, { assignee_id: org.userA2.id });
+    const keep = await mk(userA1, { assignee_id: org.userA2.id, approval: "none" });
     const k = await mk(userA2, { assignee_id: org.userA2.id, parent_id: keep.id });
     expect((await userA2("workspace.task.complete", { id: keep.id, children: "keep" })).status).toBe("done");
     expect((await userA2("workspace.task.get", { id: k.id })).status).toBe("todo");
