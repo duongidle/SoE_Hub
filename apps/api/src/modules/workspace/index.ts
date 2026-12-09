@@ -76,7 +76,11 @@ export const workspaceOperations = [
       "Người giao là người gọi. `assignee_id` để trống: việc ở Inbox của người tạo. Việc Họp: `kind: meeting`, bắt buộc `plan_start`, `plan_end` tuỳ chọn; hạn của Họp tính từ giờ kết thúc. Việc con: `parent_id` (một cấp, tối đa 50), nơi chứa theo việc cha. Dùng Idempotency-Key để gọi lại không tạo trùng.",
     permission: WRITE,
     aiAllowed: true,
-    input: CreateInput,
+    // `source_module` / `source_ref` are for modules calling `createTask` themselves (design 5.6); they switch off the "assigned" notification, so no API or AI channel may set them.
+    input: CreateInput.extend({
+      source_module: z.never({ error: "Trường source_module chỉ module nội bộ đặt được." }).optional(),
+      source_ref: z.never({ error: "Trường source_ref chỉ module nội bộ đặt được." }).optional(),
+    }),
     output: TaskOut,
     http: { method: "POST", path: "/workspace/tasks", status: 201 },
     handler: async (ctx, i) => taskOut(await createTask(ctx, i)),

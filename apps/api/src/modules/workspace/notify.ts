@@ -13,7 +13,7 @@ import type { TaskEventBase } from "./events";
  * Not here on purpose: comments (10D), documents of a list (round 3), late sections and cooling lists (round 2, "cờ cần chú ý"), overload (round 2, Workload).
  */
 type Base = z.infer<typeof TaskEventBase>;
-type Created = Base & { source_module: string | null; recurrence_id: string | null };
+type Created = Base & { source_module: string | null; recurrence_seq: number | null };
 type Updated = Base & { changed: string[]; changes: { field: string; old: unknown; new: unknown }[] };
 type Status = Base & { from: string; to: string; reason: string | null };
 type DueReq = { task_id: string; name: string; state: "requested" | "accepted" | "rejected" | "withdrawn"; requested_by: string; assigner_id: string; assignee_id: string | null; old_due_date: string | null; new_due_date: string; reason: string; decision_note: string | null; is_private: boolean };
@@ -25,8 +25,8 @@ const ROLE_NAME: Record<string, string> = { manager: "Quản lý list", member: 
 const dueText = (d: string | null): string => (d ? ` Hạn ${vnShow(d)}.` : "");
 const quoted = (n: string): string => `"${n}"`;
 
-/** A task created by a module or a recurrence is not announced one by one (design 7: onboarding, recurrence, template). */
-const isAutomatic = (p: Created): boolean => p.source_module !== null || p.recurrence_id !== null;
+/** A task created by a module, or the 2nd and later task of a recurrence, is not announced one by one (design 7: onboarding, recurrence, template). The first of a chain is the person's own call. */
+const isAutomatic = (p: Created): boolean => p.source_module !== null || (p.recurrence_seq ?? 1) > 1;
 const changed = (p: Updated, ...fields: string[]): { field: string; old: unknown; new: unknown } | undefined => p.changes.find((c) => fields.includes(c.field));
 const without = (ids: string[], ...skip: (string | null)[]): string[] => ids.filter((x) => !skip.includes(x));
 const one = (id: string | null | undefined): string[] => (id ? [id] : []);

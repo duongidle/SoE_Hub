@@ -71,7 +71,7 @@ export const workspaceEvents: EventDef[] = [
     name: "ws.task.created",
     version: 1,
     description: "Một việc mới được tạo (kể cả việc con, Họp, việc do module khác tạo qua `createTask`).",
-    schema: TaskEventBase.extend({ plan_start: z.string().nullable(), source_module: z.string().nullable(), source_ref: z.string().nullable(), recurrence_id: Id.nullable() }),
+    schema: TaskEventBase.extend({ plan_start: z.string().nullable(), source_module: z.string().nullable(), source_ref: z.string().nullable(), recurrence_id: Id.nullable(), recurrence_seq: z.number().int().nullable() }),
     audience: taskAudience,
   },
   {
@@ -157,7 +157,7 @@ export async function taskEventBase(ctx: EmitCtx, t: TaskRow, watchers?: string[
 }
 
 export async function emitTaskCreated(ctx: EmitCtx, t: TaskRow, watchers: string[]): Promise<void> {
-  await write(ctx, "ws.task.created", "ws_task", t.id, { ...(await taskEventBase(ctx, t, watchers)), plan_start: iso(t.planStart), source_module: t.sourceModule, source_ref: t.sourceRef, recurrence_id: t.recurrenceId });
+  await write(ctx, "ws.task.created", "ws_task", t.id, { ...(await taskEventBase(ctx, t, watchers)), plan_start: iso(t.planStart), source_module: t.sourceModule, source_ref: t.sourceRef, recurrence_id: t.recurrenceId, recurrence_seq: t.recurrenceSeq });
 }
 
 export async function emitTaskUpdated(ctx: EmitCtx, t: TaskRow, changes: { field: string; old: unknown; new: unknown }[]): Promise<void> {

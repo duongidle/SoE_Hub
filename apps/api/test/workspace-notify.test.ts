@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { runMorningDigest } from "../src/modules/deal";
 import { NOTIFICATION_TYPES } from "../src/modules/notification";
-import { addDays } from "../src/modules/notification/due-engine";
+import { addDays, collectDigest } from "../src/modules/notification/due-engine";
 import { runTimedReminders, runWorkspaceDueRules, workspaceDigestCounts } from "../src/modules/workspace/due";
 import { seedOrg, type Org } from "./fixtures";
-import { as, drainOutbox, fails } from "./dh-helpers";
-import { makeApp, type TestApp } from "./helpers";
+import { actorOf, as, drainOutbox, fails } from "./dh-helpers";
+import { devHeaders, makeApp, type TestApp } from "./helpers";
 
 /**
  * Stage 10B2: Workhub notifications (design module10 7), deadline reminders on the shared due engine, reminders by the clock, the Workhub part of the digest.
@@ -51,7 +51,8 @@ describe("notifications of events", () => {
   it("assigned: the receiver is told once; not the giver, not a self task, not a task made by a module or a recurrence; a new receiver is told", async () => {
     const x = await mk("userA1", { assignee_id: org.userA2.id, due_date: "2026-12-30" });
     const self = await mk("userA1", { assignee_id: org.userA1.id });
-    const auto = await mk("userA1", { assignee_id: org.userA2.id, source_module: "onboarding" });
+    const auto = await mk("userA1", { assignee_id: org.userA2.id, due_date: "2026-12-31", approval: "none", name: uniq("Lặp thử"), recurrence: { rule: { freq: "day", interval: 1 } } });
+    await call("userA2")("workspace.task.complete", { id: auto.id });
     await drainOutbox(t);
     const got = await mine("userA2", T.workspaceAssigned, nameOf(x));
     expect(got).toHaveLength(1);
@@ -60,7 +61,8 @@ describe("notifications of events", () => {
     expect(got[0]!.link).toContain("/workhub?viec=");
     expect(await mine("userA1", T.workspaceAssigned, nameOf(x))).toHaveLength(0);
     expect(await mine("userA1", T.workspaceAssigned, nameOf(self))).toHaveLength(0);
-    expect(await mine("userA2", T.workspaceAssigned, nameOf(auto))).toHaveLength(0);
+    // The next task of a recurrence is made by the system: the receiver is told of the first one only.
+    expect(await mine("userA2", T.workspaceAssigned, nameOf(auto))).toHaveLength(1);
     await upd("userA1", x.id, { assignee_id: org.leaderA.id });
     await drainOutbox(t);
     expect((await mine("leaderA", T.workspaceAssigned, nameOf(x))).map((n) => n.title)).toEqual(["Bạn là người nhận một việc"]);
@@ -160,6 +162,22 @@ describe("notifications of events", () => {
     await drainOutbox(t);
     expect(await mine("userA2", T.workspaceAssigned, nameOf(x))).toHaveLength(1);
     await call("userA2")("notification.settings.set", { disabled_types: [] });
+  });
+});
+
+describe("internal-only fields", () => {
+  it("source_module and source_ref are refused on every channel: executor, HTTP, AI connection", async () => {
+    const body = { name: uniq("Nguồn giả"), assignee_id: org.userA2.id };
+    for (const extra of [{ source_module: "onboarding" }, { source_ref: "x" }]) {
+      expect((await fails(call("userA1")("workspace.task.create", { ...body, ...extra }))).code).toBe("validation_error");
+      const r = await t.app.inject({ method: "POST", url: "/api/v1/workspace/tasks", headers: { ...devHeaders(org.userA1.id), "content-type": "application/json" }, payload: { ...body, ...extra } });
+      expect(r.statusCode).toBe(400);
+      const ai = await fails(t.c.executor.execute("workspace.task.create", { ...body, ...extra }, { actor: actorOf(org.userA1.id, "mcp"), requestId: "r-src-0001" }));
+      expect(["validation_error", "ai_not_allowed", "forbidden"]).toContain(ai.code);
+    }
+    const ok = await t.app.inject({ method: "POST", url: "/api/v1/workspace/tasks", headers: { ...devHeaders(org.userA1.id), "content-type": "application/json" }, payload: body });
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json().source_module ?? null).toBeNull();
   });
 });
 
@@ -310,6 +328,16 @@ describe("morning digest, Workhub part", () => {
     expect(ub[0]!.link).toBe("/workhub");
     // Nothing of tree B reaches tree A.
     expect((await mine("userA2", T.morningDigest)).every((n) => !n.body.includes("B"))).toBe(true);
+  });
+
+  it("the Inbox count alone is not a digest: it only rides along with another line", async () => {
+    const day = "2027-01-05";
+    await call("mgrB")("workspace.task.create", { name: uniq("Chỉ ở Inbox") });
+    expect((await collectDigest(db(), day, [org.mgrB.id])).has(org.mgrB.id)).toBe(false);
+    await call("mgrB")("workspace.task.create", { name: uniq("Có hạn"), assignee_id: org.mgrB.id, due_date: day, priority: "low", approval: "none" });
+    const part = (await collectDigest(db(), day, [org.mgrB.id])).get(org.mgrB.id)!;
+    expect(part.lines[0]).toBe("1 việc đến hạn hôm nay.");
+    expect(part.lines.at(-1)).toMatch(/việc còn trong Inbox/);
   });
 
   it("a person with the digest switched off gets none; switched on, the Workhub lines alone are enough to get one", async () => {

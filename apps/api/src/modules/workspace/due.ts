@@ -227,7 +227,8 @@ const digestLines = (c: WsDigestCounts): string[] => {
   if (c.to_approve) lines.push(`${c.to_approve} việc chờ bạn duyệt.`);
   if (c.due_requests) lines.push(`${c.due_requests} yêu cầu dời hạn chờ bạn quyết định.`);
   if (c.meetings) lines.push(`${c.meetings} buổi họp hôm nay.`);
-  if (c.inbox) lines.push(`${c.inbox} việc còn trong Inbox.`);
+  // The Inbox count alone is not worth a notification: it only rides along when there is something else to say (Opus 09/12).
+  if (c.inbox && lines.length) lines.push(`${c.inbox} việc còn trong Inbox.`);
   return lines;
 };
 
