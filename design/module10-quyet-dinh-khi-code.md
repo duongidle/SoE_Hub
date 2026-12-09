@@ -190,3 +190,5 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 26. **Đổi mật khẩu hoặc bị khoá thì gỡ mọi thiết bị** (Module 6 mục 8): mới chỉ không đẩy cho tài khoản khoá. Nghiêng về: gỡ ở hook đổi mật khẩu/khoá (chạm Module 1), làm ở 10G hay đợt 2?
 27. **Tool `tasks_save` không có giao dịch chung:** 50 việc là 50 lệnh; một việc lỗi giữa chừng để lại các việc trước đã tạo. Báo từng việc, `request_id` giúp thử lại không trùng. Chấp nhận, hay cần "tất cả hoặc không"?
 28. **Biểu tượng PWA là bản vẽ tạm.** Dương có logo thật thì thay `apps/web/public/icon.svg` và sinh lại PNG.
+
+- **Opus 10/12 (câu 25–28 của 10F):** (25) Giờ yên lặng Web Push → đợt 2. (26) Đổi mật khẩu, khoá tài khoản, đăng xuất mọi nơi → gỡ mọi thiết bị đẩy của người đó: làm ở 10G (nhỏ, cùng chỗ huỷ phiên ở Module 1). (27) `tasks_save` chấp nhận từng việc riêng (báo ok/lỗi từng việc, `request_id` chống trùng), không cần "tất cả hoặc không". (28) Icon PWA tạm; thay khi Dương có logo.
