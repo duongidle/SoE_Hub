@@ -7,8 +7,9 @@ import { NoAccessState } from "@/components/ui/states";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
-import { useInboxCount, useListNames } from "./api";
-import { SideLists } from "./side-lists";
+import { useInboxCount } from "./api";
+import { ListPage } from "./list-page";
+import { MobileLists, SideLists } from "./side-lists";
 import { addDays, vnToday } from "./model";
 import { QuickAddModal, type QuickDefaults } from "./quick-add";
 import { TaskScreen, type ScreenSpec } from "./screens";
@@ -17,7 +18,7 @@ import { TaskPanel } from "./task-panel";
 
 type View = "inbox" | "today" | "week" | "mine" | "assigned" | "staff";
 const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "staff"];
-const URL_DEFAULTS = { v: "today", viec: "", list: "" };
+const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "" };
 
 const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", staff: "Nhân viên của tôi" };
 const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, staff: Users };
@@ -55,7 +56,6 @@ export function WorkhubPage() {
   const [adding, setAdding] = useState(false);
   const inbox = useInboxCount();
   const listId = u.list ? idFromPath(u.list) : null;
-  const listName = useListNames([listId]);
   const view: View | "list" = listId ? "list" : (VIEWS as string[]).includes(u.v) ? (u.v as View) : "today";
   const taskId = u.viec ? idFromPath(u.viec) : null;
   const uid = me?.user.id ?? "";
@@ -77,12 +77,11 @@ export function WorkhubPage() {
   }, []);
 
   const spec = useMemo(() => (me && view !== "staff" && view !== "list" ? specFor(view, uid, today) : null), [me, view, uid, today]);
-  const listSpec = useMemo<ScreenSpec | null>(() => (listId ? { id: `list-${listId}`, title: listName.get(listId)?.name ?? "List", path: "/workspace/tasks", params: { list_id: listId }, grouping: "due", defaults: { assigneeId: uid, listId }, showAssignee: true, emptyTitle: "List này chưa có việc" } : null), [listId, listName, uid]);
-  const quickDefaults: QuickDefaults = (listSpec ?? spec)?.defaults ?? { assigneeId: uid };
-  const go = (v: View) => setU({ v, list: "", viec: "" });
+  const quickDefaults: QuickDefaults = listId ? { assigneeId: uid, listId } : (spec?.defaults ?? { assigneeId: uid });
+  const go = (v: View) => setU({ v, list: "", viec: "", tab: "", xem: "" });
   const roleOk = !!me && (me.permissions.includes("workspace:task:read"));
   if (me && !roleOk) return <NoAccessState hint="Workhub dành cho Manager, Leader và nhân viên. Tài khoản của bạn không dùng mục này." />;
-  const active = (listSpec ?? spec)?.title ?? TITLE.staff;
+  const active = spec?.title ?? TITLE.staff;
   const items = (VIEWS.filter((v) => v !== "staff" || canStaff)).map((v) => ({ v, Icon: ICON[v] }));
 
   return (
@@ -90,13 +89,14 @@ export function WorkhubPage() {
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
         {items.map(({ v, Icon }) => <SideItem key={v} testid={`nav-${v}`} active={view === v} icon={Icon} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
-        <SideLists listId={listId} onPick={(id) => setU({ list: idToPath(id), viec: "" })} />
+        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ list: idToPath(id), viec: "", tab: "", xem: "" })} />
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>
+        <MobileLists listId={listId} onPick={(id) => setU(id ? { list: idToPath(id), viec: "", tab: "", xem: "" } : { list: "", v: "today" })} />
+        {view !== "list" && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
         {me && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && listSpec && <TaskScreen key={listSpec.id} spec={listSpec} me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ list: "", v: "today", tab: "", xem: "" })} />}
       </div>
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       <QuickAddModal open={adding} onClose={() => setAdding(false)} defaults={quickDefaults} />

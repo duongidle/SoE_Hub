@@ -1,7 +1,11 @@
-import { ChevronDown, Folder, FolderOpen, Pin } from "lucide-react";
+import { ChevronDown, Folder, FolderOpen, MoreHorizontal, Pin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Select } from "@/components/ui/form";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
+import { ConfirmDialog } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
-import { useFolders, useMyLists } from "./api";
+import { del, put, useAct, useFolders, useMyLists } from "./api";
+import { FolderDialog, MoveToFolderDialog, NewListDialog } from "./list-dialogs";
 import type { FolderBrief, ListBrief } from "./types";
 
 const SHUT_KEY = "workhub-folders-shut";
@@ -10,13 +14,21 @@ const readShut = (): Set<string> => {
 };
 const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictographic}/u.test(s);
 
-function ListButton({ l, active, depth, onPick }: { l: ListBrief; active: boolean; depth: number; onPick: (id: string) => void }) {
+function ListButton({ l, active, depth, onPick, onMove }: { l: ListBrief; active: boolean; depth: number; onPick: (id: string) => void; onMove: (l: ListBrief) => void }) {
+  const act = useAct();
   return (
-    <button type="button" onClick={() => onPick(l.id)} aria-current={active ? "page" : undefined} data-testid="nav-list" title={l.name} style={{ paddingLeft: 12 + depth * 14 }}
-      className={cn("flex min-h-9 items-center gap-1.5 truncate rounded-lg pr-3 text-left text-sm", active ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-      {l.pinned && <Pin size={12} aria-hidden className="shrink-0" />}
-      <span className="truncate">{l.name}</span>
-    </button>
+    <div className="group flex items-center" data-testid="nav-list-row">
+      <button type="button" onClick={() => onPick(l.id)} aria-current={active ? "page" : undefined} data-testid="nav-list" title={l.name} style={{ paddingLeft: 12 + depth * 14 }}
+        className={cn("flex min-h-9 min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg pr-2 text-left text-sm", active ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+        {l.pinned && <Pin size={12} aria-hidden className="shrink-0" />}
+        {hasEmoji(l.icon ?? null) ? <span aria-hidden className="shrink-0">{l.icon}</span> : l.color ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: l.color }} /> : null}
+        <span className="truncate">{l.name}</span>
+      </button>
+      <Menu trigger={<button type="button" aria-label={`Thao tác với list ${l.name}`} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"><MoreHorizontal size={14} aria-hidden /></button>}>
+        <MenuItem onSelect={() => void act(() => put(`/workspace/lists/${l.id}/pin`, { pinned: !l.pinned }))}>{l.pinned ? "Bỏ ghim" : "Ghim lên đầu"}</MenuItem>
+        <MenuItem onSelect={() => onMove(l)}>Đưa vào thư mục…</MenuItem>
+      </Menu>
+    </div>
   );
 }
 
@@ -24,7 +36,12 @@ function ListButton({ l, active, depth, onPick }: { l: ListBrief; active: boolea
  * The side bar of lists (design 9.1, 2.2): pinned lists on top, then the shared and personal folders as a tree (fold and unfold, remembered on this
  * device), then the lists that are in no folder. The server decides which lists and folders the person sees; a folder is never a permission.
  */
-export function SideLists({ listId, onPick }: { listId: string | null; onPick: (id: string) => void }) {
+export function SideLists({ listId, onPick, canShared }: { listId: string | null; onPick: (id: string) => void; canShared: boolean }) {
+  const act = useAct();
+  const [newList, setNewList] = useState(false);
+  const [folderDlg, setFolderDlg] = useState<{ folder?: FolderBrief; parent?: string | null; scope?: "shared" | "personal" } | null>(null);
+  const [moving, setMoving] = useState<ListBrief | null>(null);
+  const [doomed, setDoomed] = useState<FolderBrief | null>(null);
   const lists = useMyLists();
   const folders = useFolders();
   const [shut, setShut] = useState<Set<string>>(readShut);
@@ -51,16 +68,26 @@ export function SideLists({ listId, onPick }: { listId: string | null; onPick: (
     const Icon = open ? FolderOpen : Folder;
     return (
       <div key={f.id} data-testid="nav-folder">
-        <button type="button" onClick={() => toggle(f.id)} aria-expanded={open} title={f.name} style={{ paddingLeft: 12 + depth * 14 }} className="flex min-h-9 w-full items-center gap-1.5 truncate rounded-lg pr-3 text-left text-sm text-foreground hover:bg-muted">
+        <div className="group flex items-center">
+        <button type="button" onClick={() => toggle(f.id)} aria-expanded={open} title={f.name} style={{ paddingLeft: 12 + depth * 14 }} className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg pr-2 text-left text-sm text-foreground hover:bg-muted">
           <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
           {hasEmoji(f.icon) ? <span aria-hidden className="shrink-0 text-sm leading-none">{f.icon}</span> : <Icon size={14} aria-hidden className="shrink-0" style={f.color ? { color: f.color } : undefined} />}
           <span className="truncate font-medium">{f.name}</span>
           <span className="sr-only">{f.scope === "personal" ? "thư mục riêng" : "thư mục chung"}</span>
         </button>
+        {f.can_change && (
+          <Menu trigger={<button type="button" aria-label={`Thao tác với thư mục ${f.name}`} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"><MoreHorizontal size={14} aria-hidden /></button>}>
+            <MenuItem onSelect={() => setFolderDlg({ folder: f })}>Sửa tên, icon, màu</MenuItem>
+            <MenuItem onSelect={() => setFolderDlg({ parent: f.id, scope: f.scope })}>Thêm thư mục con</MenuItem>
+            <MenuSeparator />
+            <MenuItem danger onSelect={() => setDoomed(f)}>Xoá thư mục</MenuItem>
+          </Menu>
+        )}
+        </div>
         {open && (
           <div className="flex flex-col gap-0.5">
             {(kids.get(f.id) ?? []).map((c) => renderFolder(c, depth + 1))}
-            {mine.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={depth + 1} onPick={onPick} />)}
+            {mine.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={depth + 1} onPick={onPick} onMove={setMoving} />)}
           </div>
         )}
       </div>
@@ -71,16 +98,43 @@ export function SideLists({ listId, onPick }: { listId: string | null; onPick: (
   const roots = (folders.data ?? []).filter((f) => f.parent_id === null || !folderIds.has(f.parent_id));
   const shared = roots.filter((f) => f.scope === "shared");
   const personal = roots.filter((f) => f.scope === "personal");
-  if (!pinned.length && !folders.data?.length && !loose.length) return null;
   const head = (t: string) => <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t}</div>;
+  const newMenu = (
+    <Menu align="start" trigger={<button type="button" aria-label="Tạo list hoặc thư mục" data-testid="side-new" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Plus size={14} aria-hidden /></button>}>
+      <MenuItem onSelect={() => setNewList(true)}>List mới</MenuItem>
+      <MenuItem onSelect={() => setFolderDlg({})}>Thư mục mới</MenuItem>
+    </Menu>
+  );
   return (
     <div className="mt-3 hidden min-h-0 lg:flex lg:flex-col" data-testid="side-lists">
+      <div className="flex items-center justify-between pl-3 pr-1 pt-1"><span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">List</span>{newMenu}</div>
+      {!pinned.length && !folders.data?.length && !loose.length && <p className="px-3 py-1 text-xs text-faint">Chưa có list nào.</p>}
       <div className="contain-scroll-y flex max-h-[50dvh] flex-col gap-0.5 overflow-y-auto">
-        {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} />)}</>}
+        {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
         {shared.length > 0 && <>{head("Thư mục chung")}{shared.map((f) => renderFolder(f, 0))}</>}
         {personal.length > 0 && <>{head("Thư mục của tôi")}{personal.map((f) => renderFolder(f, 0))}</>}
-        {loose.length > 0 && <>{head("List")}{loose.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} />)}</>}
+        {loose.length > 0 && <>{head("List")}{loose.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
       </div>
+      {newList && <NewListDialog onClose={() => setNewList(false)} onCreated={onPick} />}
+      {folderDlg && <FolderDialog {...folderDlg} canShared={canShared} onClose={() => setFolderDlg(null)} />}
+      {moving && <MoveToFolderDialog list={moving} onClose={() => setMoving(null)} />}
+      {doomed && <ConfirmDialog title={`Xoá thư mục «${doomed.name}»`} message="Các list bên trong ra ngoài thư mục, không bị xoá." confirmLabel="Xoá thư mục" onClose={() => setDoomed(null)} onConfirm={() => void act(() => del(`/workspace/folders/${doomed.id}`)).then(() => setDoomed(null))} />}
+    </div>
+  );
+}
+
+/** A phone has no side bar: the lists are one choice box above the screen (design 9.8). */
+export function MobileLists({ listId, onPick }: { listId: string | null; onPick: (id: string | null) => void }) {
+  const lists = useMyLists();
+  const [newList, setNewList] = useState(false);
+  return (
+    <div className="flex gap-2 lg:hidden" data-testid="mobile-lists">
+      <Select value={listId ?? ""} onChange={(e) => onPick(e.target.value || null)} aria-label="Chọn list">
+        <option value="">Chọn list…</option>
+        {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </Select>
+      <button type="button" aria-label="List mới" onClick={() => setNewList(true)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card"><Plus size={16} aria-hidden /></button>
+      {newList && <NewListDialog onClose={() => setNewList(false)} onCreated={onPick} />}
     </div>
   );
 }
