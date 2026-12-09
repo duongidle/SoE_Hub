@@ -63,6 +63,7 @@ v1 = `design/update_v1.md` + Workhub (Module 10). Dương chốt 05/12/2026.
 - Rải rác 1/30 lượt: `stage2c1:261` đọc ô % ngay sau gõ khi chạy chung (12H-47B).
 
 ## Lỗi điện thoại để sau (Dương 04/12: không kiểm điện thoại lúc này)
+- Ngăn chi tiết dòng ở 375px: chip `#1` xuống dòng, chip tên deal rỗng (10DB thấy, chưa rõ có từ trước).
 
 - e2e phone `stage2c1` "menu Datahub, danh sách…" hết giờ ("Target page… closed"); có từ trước 12H-19 (tái hiện ở cc5e61d), không do 12H-19…25. Chưa tìm nguyên nhân.
 - `stage2c1:109` phone: nút "Tạo datahub" nằm trong menu "Thao tác của trang" ở 375px (từ 12H-38).
