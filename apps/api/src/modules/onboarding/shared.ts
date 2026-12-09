@@ -155,8 +155,8 @@ export async function syncOccurrences(db: Executor, plan: PlanRow): Promise<void
   const items = ((await db.execute(sql`/*scope:system*/ SELECT id, week_no, weekday, repeat, until_week_no, due_time FROM onb_items WHERE plan_id = ${plan.id}::uuid`)).rows as Record<string, unknown>[]).map((r) => ({ id: r.id as string, weekNo: r.week_no as number, weekday: r.weekday as number, repeat: r.repeat as ItemRow["repeat"], untilWeekNo: (r.until_week_no as number | null) ?? null, dueTime: (r.due_time as string | null) ?? null }));
   const want = new Map<string, { item: string; date: string; due: Date | null }>();
   for (const it of items) for (const o of expand(plan.startDate, it)) want.set(`${it.id}|${o.date}`, { item: it.id, date: o.date, due: o.due });
-  // Done = the task is done (module10 5.2); `done_at` of the old table still counts for a tick made before the move.
-  const have = (await db.execute(sql`/*scope:system*/ SELECT o.id, o.item_id, o.on_date, (o.done_at IS NOT NULL OR (wt.status = 'done' AND wt.deleted_at IS NULL)) AS done_at
+  // Done = the task is done (module10 5.2).
+  const have = (await db.execute(sql`/*scope:system*/ SELECT o.id, o.item_id, o.on_date, (wt.status = 'done' AND wt.deleted_at IS NULL) AS done_at
     FROM onb_occurrences o LEFT JOIN ws_tasks wt ON wt.id = o.task_id WHERE o.plan_id = ${plan.id}::uuid`)).rows as { id: string; item_id: string; on_date: unknown; done_at: unknown }[];
   const seen = new Set<string>();
   for (const h of have) {

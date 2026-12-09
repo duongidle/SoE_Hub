@@ -8,7 +8,7 @@ import type { HandlerCtx } from "../../core/types";
 import { createSection } from "../workspace/folders";
 import { CreateListInput, cancelOpenTasks, createList, updateList } from "../workspace/lists";
 import { onTaskStatus } from "../workspace/events";
-import { CreateInput, createTask, logHistory, setContent } from "../workspace/tasks";
+import { CreateInput, createTask, setContent } from "../workspace/tasks";
 import { addDays, ds, loadPerson, planFrom, type PlanRow } from "./shared";
 
 /**
@@ -72,8 +72,6 @@ interface Todo {
   id: string;
   on_date: unknown;
   due_at: string | null;
-  done_at: string | null;
-  done_by: string | null;
   name: string;
   description: string | null;
   link: string | null;
@@ -98,7 +96,7 @@ const description = (t: Todo): { text: string; json: unknown } | null => {
   return text ? { text, json: { type: "doc", content: text.split("\n").map((l) => ({ type: "paragraph", content: [{ type: "text", text: l }] })) } } : null;
 };
 
-/** Makes the tasks of the given occurrences (all of one plan). A legacy occurrence already ticked in the old table comes out as a done task. */
+/** Makes the tasks of the given occurrences (all of one plan). */
 async function makeTasks(db: Executor, plan: PlanRow, todo: Todo[], requestId?: string): Promise<number> {
   if (!todo.length || !plan.staffId) return 0;
   const { listId, giverId } = await ensureList(db, plan, requestId);
@@ -114,30 +112,25 @@ async function makeTasks(db: Executor, plan: PlanRow, todo: Todo[], requestId?: 
     }));
     const d = description(t);
     if (d) await setContent(gctx, { id: task.id, region: "description", text: d.text, json: d.json });
-    if (t.done_at) {
-      const done = new Date(t.done_at);
-      await db.execute(sql`/*scope:system*/ UPDATE ws_tasks SET status = 'done', completed_at = ${done.toISOString()}::timestamptz, updated_at = now(), version = version + 1 WHERE id = ${task.id}::uuid`);
-      await logHistory(gctx, task.id, [{ field: "status", old: "todo", new: "done" }]);
-    }
     await db.execute(sql`/*scope:system*/ UPDATE onb_occurrences SET task_id = ${task.id}::uuid WHERE id = ${t.id}::uuid`);
     made++;
   }
   return made;
 }
 
-const SELECT_TODO = sql`o.id, o.on_date, o.due_at, o.done_at, o.done_by, i.name, i.description, i.link, i.due_time, i.week_no, w.name AS week_name, i.position
+const SELECT_TODO = sql`o.id, o.on_date, o.due_at, i.name, i.description, i.link, i.due_time, i.week_no, w.name AS week_name, i.position
   FROM onb_occurrences o JOIN onb_items i ON i.id = o.item_id LEFT JOIN onb_weeks w ON w.plan_id = o.plan_id AND w.week_no = i.week_no`;
 
 /**
- * Brings the tasks of one plan up to date inside the caller's transaction: every occurrence dated within 7 days (or past, not made yet) of a running plan,
- * and every occurrence the old table marked done (any plan). Safe to run twice (`task_id` is the marker; the rows are locked, so two runs never both make one).
+ * Brings the tasks of one plan up to date inside the caller's transaction: every occurrence dated within 7 days (or past, not made yet) of a running plan.
+ * Safe to run twice (`task_id` is the marker; the rows are locked, so two runs never both make one).
  */
 export async function materializePlan(db: Executor, plan: PlanRow, now = new Date(), requestId?: string): Promise<number> {
   if (!plan.staffId) return 0;
   const horizon = addDays(new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10), HORIZON_DAYS);
   const active = plan.status === "active";
   const rows = (await db.execute(sql`/*scope:system*/ SELECT ${SELECT_TODO} WHERE o.plan_id = ${plan.id}::uuid AND o.task_id IS NULL
-    AND (o.done_at IS NOT NULL OR (${active ? sql`true` : sql`false`} AND o.on_date <= ${horizon}::date)) ORDER BY o.on_date, i.position FOR UPDATE OF o SKIP LOCKED`)).rows as unknown as Todo[];
+    AND (${active ? sql`true` : sql`false`} AND o.on_date <= ${horizon}::date) ORDER BY o.on_date, i.position FOR UPDATE OF o SKIP LOCKED`)).rows as unknown as Todo[];
   return makeTasks(db, plan, rows, requestId);
 }
 
@@ -152,11 +145,11 @@ export async function taskOfOccurrence(db: Executor, plan: PlanRow, occurrenceId
   return after?.task_id ?? null;
 }
 
-/** The job: every running plan (and any plan that still has an old tick to carry over) in its own transaction. Returns how many tasks were made. */
+/** The job: every running plan in its own transaction. Returns how many tasks were made. */
 export async function runOnboardingMaterialize(db: Db, now = new Date()): Promise<number> {
   const horizon = addDays(new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10), HORIZON_DAYS);
   const ids = (await db.execute(sql`/*scope:system*/ SELECT DISTINCT p.id FROM onb_plans p JOIN onb_occurrences o ON o.plan_id = p.id
-    WHERE p.staff_id IS NOT NULL AND o.task_id IS NULL AND (o.done_at IS NOT NULL OR (p.status = 'active' AND o.on_date <= ${horizon}::date))`)).rows as { id: string }[];
+    WHERE p.staff_id IS NOT NULL AND o.task_id IS NULL AND p.status = 'active' AND o.on_date <= ${horizon}::date`)).rows as { id: string }[];
   let n = 0;
   for (const { id } of ids) {
     n += await db.transaction(async (tx) => {
@@ -203,7 +196,7 @@ export async function cancelPlanTasks(ctx: Ctx, plan: PlanRow): Promise<number> 
 }
 
 /** SQL of the state of an occurrence `o` read from its task `wt` (join `LEFT JOIN ws_tasks wt ON wt.id = o.task_id`). */
-export const DONE_AT = sql`CASE WHEN o.task_id IS NULL THEN o.done_at WHEN wt.status = 'done' AND wt.deleted_at IS NULL THEN coalesce(wt.completed_at, wt.updated_at) END`;
+export const DONE_AT = sql`CASE WHEN wt.status = 'done' AND wt.deleted_at IS NULL THEN coalesce(wt.completed_at, wt.updated_at) END`;
 export const TASK_JOIN = sql`LEFT JOIN ws_tasks wt ON wt.id = o.task_id`;
 
 /** A tick in Workhub or on the Onboarding page is the same Báo xong: it folds into the Leader's daily summary (event `onboarding.item.ticked`). */

@@ -155,29 +155,6 @@ describe("onboarding as a view of Workhub", () => {
     await staff("workspace.task.complete", { id: s1.task_id }); // the person themselves can
   });
 
-  it("legacy ticks (done_at of the old table, no task) are carried over once, as done tasks", async () => {
-    const id = await run();
-    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id }));
-    const s1 = occ.find((o: any) => o.item === "Session 1");
-    const doneAt = "2026-12-01T03:00:00.000Z";
-    // the state before the move: tick in the old column, no task
-    await db().execute(sql`/*scope:system*/ UPDATE ws_tasks SET deleted_at = now() WHERE id = ${s1.task_id}::uuid`);
-    await db().execute(sql`/*scope:system*/ UPDATE onb_occurrences SET task_id = NULL, done_at = ${doneAt}::timestamptz WHERE id = ${s1.id}::uuid`);
-    const total = (await taskRows(id)).length;
-    const mid = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.id === s1.id);
-    expect(mid.done_at).toBe(doneAt); // read from the old column while no task exists
-    expect(await runOnboardingMaterialize(db())).toBe(1);
-    expect(await runOnboardingMaterialize(db())).toBe(0);
-    const rows = await taskRows(id);
-    expect(rows).toHaveLength(total + 1);
-    const made = rows.find((x) => x.source_ref === s1.id);
-    expect(made).toMatchObject({ status: "done" });
-    expect(new Date(made.completed_at).toISOString()).toBe(doneAt);
-    const after = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.id === s1.id);
-    expect(after.done_at).toBe(doneAt);
-    expect((await leader("onboarding.progress.get", { plan_id: id }) as any).items_by_kind.session.done).toBe(1);
-  });
-
   it("one place reminds: the template's reminder replaces the default Workhub reminders for these tasks", async () => {
     const id = await run();
     const [x] = (await db().execute(sql`/*scope:system*/ SELECT t.id, t.due_at FROM ws_tasks t JOIN onb_occurrences o ON o.task_id = t.id JOIN onb_items i ON i.id = o.item_id
