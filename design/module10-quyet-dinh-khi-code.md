@@ -218,3 +218,27 @@ Quyết định nhỏ Sonnet tự chọn khi code Stage 10 (không đổi thiế
 - **Opus 10/12 (câu 29–31 của 10G):** (29) Đồng ý: `task.get`, lịch sử, bình luận nhận `row_id` tuỳ chọn = đường mở từ dòng (thiết kế mục 4: nhánh "xem được dòng" chỉ ở đường này): kiểm xem được dòng một lần, việc phải gắn đúng dòng đó và **không riêng tư**; chỉ đọc (sửa vẫn theo quyền thường). (30) Hướng (a): **đẩy bộ lọc vào từng nhánh** của hàm quyền xem dùng chung (vẫn một hàm, vẫn cấm một điều kiện OR lớn), thêm index thường `assigner_id`, `assignee_id`, `current_approver_id`; tìm kiếm đẩy điều kiện trigram vào từng nhánh. Chưa làm bảng quyền tính sẵn; chỉ xét lại nếu sau khi sửa vẫn trượt. Không hạ ngưỡng. Dữ liệu load test phải theo phân bố mục 12.2 (mỗi người là thành viên khoảng 10–20 list team, không phải 85). (31) Chống trùng theo nội dung → đợt 2.
 
 - **Dương 10/12: xác nhận bốn luật chọn Việc tiếp theo** (câu 3 của 10DA): việc con không tính; việc riêng tư không tính; việc không hạn vẫn tính nhưng xếp sau việc có hạn; Họp tính tới khi đóng.
+
+### 10G2 (10/12/2026, Sonnet làm tiếp): quyền xem dạng lọc, đường mở từ dòng, load test lần 3
+
+**Đã làm** (mã `1cc1dac` + sửa `comments.ts` ở commit kế): `taskVisibleSql(v, filter | filter[], opts)` đẩy bộ lọc (người nhận, người giao, người duyệt, list, cha, trạng thái mở/đóng, hạn, tên, `where`) vào từng nhánh; mọi màn đi qua `listTasks` (Việc của tôi, Hôm nay, Tôi giao, Inbox = hai bộ lọc, list, Nhân viên của tôi, tìm kiếm, `tasks_list` MCP). Nhân viên của tôi: tổng quan đọc cột từ chính hàm quyền xem (không nối lại bảng). Tìm theo tên: từ hiếm (<= 5.000 việc, `nameIsRare`) đọc một lần bằng trigram (CTE) rồi mọi nhánh lọc tập đó; từ thường gặp thì điều kiện tên ẩn khỏi index, áp sau cùng trong nhánh. Migration 0051: index `assigner_id`, `assignee_id`, `current_approver_id`, việc đã đóng gần đây, và trigram trên đúng biểu thức `soe_unaccent(lower(name))` (index cũ trên `name` trơn không bao giờ được dùng). Đường mở từ dòng: `loadTaskAccess(ctx, v, id, rowId)`; `task.get`, `history`, bình luận nhận `row_id`; `can` toàn false khi mở qua dòng. Người được nhắc/được báo (`mentionable`, `checkMentions`) kiểm theo "việc gắn dòng" như cũ (sửa lỗi e2e `workhub-deal` "gõ @": nhánh dòng chỉ còn khi có `row_id`, làm người chỉ thấy dòng biến khỏi gợi ý). Test so ngẫu nhiên (luật JS, không sửa luật) thêm 15 bộ lọc x 7 người, trang Nhân viên (open/closed/review) và Inbox; timeout của test đó đặt 90 s (chạy riêng 10 s, mặc định 20 s hết khi chạy song song với cả thư mục; do thêm việc, không phải do chậm lên).
+
+**Load test lần 3** (dữ liệu dựng lại theo 12.2: 500k việc, 99.721 mở, 20k deal, 100 người, 1.000 list, mỗi người 10-20 list; 20 lượt p95 ms; mã `1cc1dac`; EXPLAIN trong `/tmp/soe-loadtest-pg/server.log`, `auto_explain`):
+
+| Phép đo | Ngưỡng | Lần 1 | Lần 2 (3 index) | Lần 3 |
+|---|---|---|---|---|
+| Việc của tôi / Hôm nay / Inbox | 100 | 333 / 318 / 322 | 99 / 95 / 96 | 10,9 / 11,5 / 10,4 |
+| Tôi giao (Leader) | 100 | 555 | 309 | 37 |
+| Danh sách list, mở một list | 100 | - / 507 | - / 114 | 2,5 / 17,8 |
+| Nhân viên: tổng quan Leader / Manager | 100 | 716 / 1.225 | 357 / 1.131 | **118,7 / 120,7 (trượt)** |
+| Nhân viên: việc một người | 100 | 548 | 268 | 14,8 |
+| Việc theo deal, dòng deal, mở việc | 100 | đạt | đạt | 7,6 / 4,7 / 10,6 |
+| Tìm "giá" (User) | 150 | 426 | 147 | 63,8 |
+| Tìm "giá" (Manager) | 150 | 1.459 | 1.252 | **1.743 (trượt)** |
+| Tìm từ hiếm (Leader) | 150 | 1.102 | 854 | 6,8 |
+| Tìm "báo cáo tuần" (Leader) | 150 | 1.226 | 945 | **472 (trượt)** |
+| 5 phép ghi | 20 | đạt | đạt | 19,7 (sửa), 11,8, 11,2, 5,6, 8,0 |
+
+**Còn trượt 4/21, câu hỏi 32 cho Opus.** Cả bốn là cùng một dạng: người xem rộng (Manager thấy cả cây; Leader thấy đội) hoặc từ tìm thường gặp, nên **tập kết quả đã lớn** (Manager "giá": 47.980 việc; Leader "báo cáo tuần": 11.826; tổng quan Manager: ~100k việc mở). Union quyền xem vẫn phải dựng cả tập đó (Sort + Unique 96k id = 1,4 s, trong đó hai nhánh `assigner_id/assignee_id = ANY(cả cây)` mất 622 + 706 ms; Leader: 9 nhánh cộng ~290 ms rồi nối ngoài), dù trang chỉ lấy 50 dòng.
+Thử ngoài hệ thống (psql, cùng dữ liệu): đảo hướng, đi từ index trigram (50k ứng viên, 80 ms) rồi kiểm quyền **từng dòng** bằng điều kiện đơn giản (`NOT is_private AND (assigner = ANY(người) OR assignee = ANY(người) ...)`) cho Manager "giá" chạy **103 ms**. Cái này là một điều kiện OR trên tập ứng viên đã thu nhỏ, trái chữ "cấm một điều kiện OR lớn" của câu 30 (cấm đó nhằm OR trên cả bảng 500k, đo chậm 4-5 lần).
+Phương án: (a) **dạng ứng viên-trước**, chỉ cho tìm theo tên từ thường gặp (và có thể cho tổng quan Nhân viên): lấy ứng viên bằng trigram rồi kiểm quyền từng dòng bằng đúng luật design 4 viết thành điều kiện (một hàm sinh cả hai dạng, test so ngẫu nhiên chạy cho cả hai); nghiêng về (a) vì đạt ~100 ms mà không thêm bảng. (b) bảng quyền xem tính sẵn (câu 30 đã hoãn); chi phí ghi cao, mọi đổi list/đội phải tính lại. (c) tổng quan Nhân viên: đếm sẵn theo người (bảng đếm cập nhật khi đổi trạng thái/người nhận) hoặc chấp nhận 120 ms ở dữ liệu "xấu hơn thực tế" (mỗi người 1.000 việc mở); không hạ ngưỡng nếu chưa có lệnh Opus. (d) tìm "báo cáo tuần": cụm nhiều từ nên dùng (a).

@@ -86,6 +86,8 @@ async function seeObject(c: Ctx, t: Target): Promise<Seen | null> {
 
 const gone = (t: Target): AppError => new AppError("not_found", t.type === "task" ? "Không tìm thấy việc này." : t.type === "list" ? "Không tìm thấy list này." : "Không tìm thấy dòng này.");
 
+const forOthers = (t: Target): Target => (t.type === "task" ? { ...t, viaRow: "attached" } : t);
+
 async function mustSee(ctx: Ctx, t: Target): Promise<Seen> {
   const s = await seeObject(ctx, t);
   if (!s) throw gone(t);
@@ -95,7 +97,9 @@ async function mustSee(ctx: Ctx, t: Target): Promise<Seen> {
 /** Every named person must see the object, or the call fails and says who (design 6: "báo lỗi ngay ở ô nhập"). */
 async function checkMentions(ctx: Ctx, t: Target, ids: string[]): Promise<void> {
   const blind: string[] = [];
-  await Promise.all(ids.map(async (id) => ((await seeObject(asUser(ctx, id), t)) ? undefined : void blind.push(id))));
+  // Another person sees a task attached to a row also through that row (as before), so their check uses the attached row.
+  const other = forOthers(t);
+  await Promise.all(ids.map(async (id) => ((await seeObject(asUser(ctx, id), other)) ? undefined : void blind.push(id))));
   if (blind.length > 0) throw new AppError("validation_error", "Có người được nhắc tên không xem được nội dung này.", { reason: "mention_cannot_see", user_ids: blind });
 }
 
@@ -210,7 +214,7 @@ export const workspaceCommentOperations = [
       // The first people by name that really see the object; the test is the one `create` uses, so a suggestion is never refused later.
       for (let at = 0; at < hits.length && out.length < MENTIONABLE_MAX; at += 20) {
         const batch = hits.slice(at, at + 20);
-        const seen = await Promise.all(batch.map((u) => seeObject(asUser(ctx, u.id), t)));
+        const seen = await Promise.all(batch.map((u) => seeObject(asUser(ctx, u.id), forOthers(t))));
         batch.forEach((u, k) => seen[k] && out.length < MENTIONABLE_MAX && out.push(u));
       }
       return { items: out };
