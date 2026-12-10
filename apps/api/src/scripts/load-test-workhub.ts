@@ -13,7 +13,7 @@ import { ensureAllTrees } from "../modules/deal/tree-templates";
  *   bash apps/api/src/scripts/load-test-pg.sh start          cấu hình như VPS 4 GB (shared_buffers 1GB, work_mem 4MB, không song song)
  *   pnpm --filter @soe/api load-test:workhub                 dựng dữ liệu (xoá và tạo lại DB soe_loadtest), đo, in bảng và so ngưỡng
  *   --skip-seed: chỉ đo trên dữ liệu đã dựng.  Biến: LOADTEST_ADMIN_URL (mặc định postgres://<user>@localhost:5544/postgres),
- *   LOADTEST_TASKS (500000), LOADTEST_DEALS (20000), LOADTEST_PEOPLE (100), LOADTEST_ITER (20 lượt mỗi phép đo).
+ *   LOADTEST_TASKS (500000), LOADTEST_DEALS (20000), LOADTEST_PEOPLE (100), LOADTEST_ITER (60 lượt mỗi phép đo; p95 tính trên 60 lượt, Opus 10/12 câu 33: với 20 lượt p95 là lượt chậm nhất nên một lượt lẻ làm trượt).
  * Phân bố dữ liệu (design 12.2, Opus 10/12 câu 30):
  *   - 100 người: 1 Manager, 10% Leader (mỗi Leader có một team), còn lại User; 20.000 deal qua lệnh datahub.row.batch của cây Deal.
  *   - 500.000 việc sinh bằng SQL: 80% đã đóng, 20% đang mở (≈ 1.000 việc mở mỗi người, "xấu hơn thực tế"); 30% tự giao; 85% nằm trong một list;
@@ -29,7 +29,7 @@ const num = (n: string, d: number): number => Number(process.env[n] ?? d);
 const N = num("LOADTEST_TASKS", 500_000);
 const DEALS = num("LOADTEST_DEALS", 20_000);
 const PEOPLE = num("LOADTEST_PEOPLE", 100);
-const ITER = num("LOADTEST_ITER", 20);
+const ITER = num("LOADTEST_ITER", 60);
 const LISTS = Math.max(50, Math.round(N / 500));
 const DB = "soe_loadtest";
 const ROLE = "soe_app";
