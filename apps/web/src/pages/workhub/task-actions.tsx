@@ -138,9 +138,11 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
   const nameOf = useCallback((id: string) => byId.get(id)?.name, [byId]);
 
   const toggle = useCallback((id: string, range?: boolean) => {
+    // The anchor is read now: the updater below runs later, after the anchor already moved to this task.
+    const span = range && anchor.current ? rangeIds(order.current, anchor.current, id) : null;
     setSelected((s) => {
       const n = new Set(s);
-      if (range && anchor.current) for (const x of rangeIds(order.current, anchor.current, id)) n.add(x);
+      if (span) for (const x of span) n.add(x);
       else if (n.has(id)) n.delete(id); else n.add(id);
       return n;
     });

@@ -85,7 +85,7 @@ export function ListViewsMenu({ listId, snapshot, activeId, onApply, onActive }:
 }
 
 /** The saved filters in the side bar, like the smart lists of TickTick: a click opens a screen with that filter. */
-export function SideViews({ activeId, onPick }: { activeId: string | null; onPick: (id: string) => void }) {
+export function SideViews({ activeId, onPick, onGone }: { activeId: string | null; onPick: (id: string) => void; onGone: () => void }) {
   const views = useSavedViews();
   const a = useViewActions();
   const [dlg, setDlg] = useState<{ kind: "rename" | "delete"; v: SavedView } | null>(null);
@@ -111,7 +111,7 @@ export function SideViews({ activeId, onPick }: { activeId: string | null; onPic
         </div>
       ))}
       {dlg?.kind === "rename" && <NameDialog title="Đổi tên bộ lọc" confirm="Đổi tên" initial={dlg.v.name} onClose={() => setDlg(null)} onSave={(name) => a.update(dlg.v.id, { name })} />}
-      {dlg?.kind === "delete" && <ConfirmDialog title={`Xoá bộ lọc «${dlg.v.name}»`} message="Chỉ xoá bộ lọc đã lưu, không xoá việc nào." confirmLabel="Xoá bộ lọc" onClose={() => setDlg(null)} onConfirm={() => void a.remove(dlg.v.id).then(() => setDlg(null))} />}
+      {dlg?.kind === "delete" && <ConfirmDialog title={`Xoá bộ lọc «${dlg.v.name}»`} message="Chỉ xoá bộ lọc đã lưu, không xoá việc nào." confirmLabel="Xoá bộ lọc" onClose={() => setDlg(null)} onConfirm={() => { if (activeId === dlg.v.id) onGone(); void a.remove(dlg.v.id).then(() => setDlg(null)); }} />}
     </div>
   );
 }

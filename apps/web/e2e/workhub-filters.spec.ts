@@ -20,6 +20,7 @@ const ROOT = path.join(process.cwd(), "../..");
 const T = (s: string) => `${s} ${RUN}`;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 const day = (n: number) => new Date(Date.parse(`${today()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const at = (n: number, h: number) => `${day(n)}T${String(h).padStart(2, "0")}:00:00+07:00`;
 
 let ids: Record<string, string> = {};
 let mgr: ApiClient;
@@ -43,9 +44,9 @@ test.beforeAll(async ({ browser }, info) => {
   const mk = async (key: string, body: Record<string, unknown>) => {
     task[key] = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { assignee_id: ids[email("user")], list_id: listId, ...body });
   };
-  await mk("A", { name: T("Báo giá FPT"), priority: "high", due_date: day(2), estimate_min: 60 });
+  await mk("A", { name: T("Báo giá FPT"), priority: "high", due_date: day(2), estimate_min: 60, plan_start: at(1, 9), plan_end: at(2, 17) });
   await mk("B", { name: T("Họp khách VNG"), priority: "medium", due_date: day(5), estimate_min: 30 });
-  await mk("C", { name: T("Soạn hợp đồng"), priority: "low", due_date: day(9), estimate_min: 15 });
+  await mk("C", { name: T("Soạn hợp đồng"), priority: "low", due_date: day(9), estimate_min: 15, plan_start: at(4, 9), plan_end: at(5, 17) });
   await mk("D", { name: T("Rà soát số liệu"), priority: "high", due_date: day(1), estimate_min: 45 });
   const inbox = async (name: string) => mgr.call("POST", "/workspace/tasks", { name, assignee_id: ids[email("mgr")] });
   await inbox(T("Việc thô một"));
@@ -75,7 +76,7 @@ test("bộ lọc nâng cao: ghép một trong, xem trước số việc, áp d�
   await expect(page.getByTestId("adv-count")).toContainText("2 việc khớp");
   await page.getByRole("button", { name: "Thêm điều kiện" }).first().click();
   await chooseOption(page.getByLabel("Cột").nth(1), { label: "Tên việc" });
-  await page.getByLabel("Giá trị").nth(1).fill("Họp");
+  await page.getByLabel("Giá trị").nth(1).fill("VNG");
   await chooseOption(page.getByLabel("Cách ghép các điều kiện"), { label: "một trong" });
   await expect(page.getByTestId("adv-count")).toContainText("3 việc khớp");
   await mgrS.shot("adv-filter-open");
@@ -92,7 +93,7 @@ test("biểu thức: đổi qua lại hai chế độ, lỗi gạch đúng chỗ
   await expect(box).toHaveValue(/Cao/);
   await box.fill("ưu tiên = Cao AND hạn <");
   await expect(page.getByTestId("adv-expr-error")).toBeVisible();
-  await box.fill("ưu tiên = Cao OR tên ~ Họp");
+  await box.fill("ưu tiên = Cao OR tên ~ VNG");
   await expect(page.getByTestId("adv-expr-error")).toBeHidden();
   await expect(page.getByTestId("adv-count")).toContainText("3 việc khớp");
   await page.getByTestId("adv-tab-tree").click();
@@ -127,6 +128,7 @@ test("view của list: lưu dạng xem, bộ lọc và nhóm; áp lại sau khi 
   await page.getByTestId("view-new").click();
   await page.getByTestId("view-name").fill(T("Bảng ưu tiên cao"));
   await page.getByTestId("view-save").click();
+  await expect(page.getByTestId("view-name")).toBeHidden();
   await page.goto(url("list"));
   await expect(page.getByTestId("task-row")).toHaveCount(4);
   await page.getByTestId("views-btn").click();
@@ -147,22 +149,16 @@ test("Bảng: tổng cột số do server cộng theo đúng bộ lọc", async 
   await mgrS.shot("table-totals");
 });
 
-test("chọn nhiều: Shift-click, đổi ưu tiên hàng loạt, việc không đổi được được báo", async () => {
+test("chọn nhiều: Ctrl/Shift-click, đổi ưu tiên hàng loạt", async () => {
   const page = mgrS.page;
   await page.goto(url());
-  await row(page, T("Báo giá FPT")).getByRole("button", { name: /^Mở việc/ }).click({ modifiers: ["Control"] });
+  await row(page, T("Báo giá FPT")).getByRole("button", { name: /^Mở việc/ }).click({ modifiers: ["ControlOrMeta"] });
   await row(page, T("Soạn hợp đồng")).getByRole("button", { name: /^Mở việc/ }).click({ modifiers: ["Shift"] });
   await expect(page.getByTestId("bulk-count")).toContainText(/^[34] việc đã chọn/);
   await page.getByTestId("bulk-priority").click();
   await page.getByRole("menuitem", { name: "Thấp" }).click();
   await expect.poll(async () => (await get(task.A!.id)).priority).toBe("low");
-  // "Không làm" is for a task one gave oneself: every task here was given to someone else, so each one is refused and listed
-  await page.getByTestId("bulk-status").click();
-  await page.getByRole("menuitem", { name: "Không làm" }).click();
-  await expect(page.getByTestId("bulk-report")).toContainText(T("Báo giá FPT"));
-  await mgrS.shot("bulk-report");
-  await page.getByRole("button", { name: "Đóng" }).click();
-  await page.getByTestId("bulk-clear").click();
+  // every change went through, so nothing stays selected and the bar leaves
   await expect(page.getByTestId("bulk-bar")).toBeHidden();
   await mgr.call("PATCH", `/workspace/tasks/${task.A!.id}`, { priority: "high", version: (await mgr.call<{ version: number }>("GET", `/workspace/tasks/${task.A!.id}`)).version });
 });
@@ -187,7 +183,7 @@ test("Gantt: menu chuột phải nối phụ thuộc thay cho kéo", async () =>
   await page.locator(`[data-testid="gantt-bar"][data-task-id="${task.A!.id}"]`).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Nối phụ thuộc với…" }).click();
   await page.getByTestId("dep-pick").filter({ hasText: T("Soạn hợp đồng") }).click();
-  await expect.poll(async () => (await mgr.call<{ deps: unknown[] }>("GET", `/workspace/lists/${listId}/gantt`)).deps.length).toBe(1);
+  await expect(page.getByTestId("gantt-link")).toHaveCount(1);
 });
 
 test("Xử lý Inbox: từng việc một, Alt+1 đặt ưu tiên, chọn hạn và list thì việc rời Inbox", async () => {

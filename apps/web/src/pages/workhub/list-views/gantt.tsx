@@ -76,7 +76,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
   const editable = (t: GanttTask) => canMove && byId.has(t.id) && isOpenStatus(t.status);
 
   const startDrag = (e: React.PointerEvent, t: GanttTask, mode: BarMode) => {
-    if (!editable(t)) return;
+    if (e.button !== 0 || !editable(t)) return; // the right button is for the menu, not for a drag or a click that opens the panel
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     setMenu(null);
@@ -101,7 +101,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const startLink = (e: React.PointerEvent, t: GanttTask) => {
-    if (!editable(t)) return;
+    if (e.button !== 0 || !editable(t)) return; // the right button is for the menu, not for a drag or a click that opens the panel
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     setMenu(null);
