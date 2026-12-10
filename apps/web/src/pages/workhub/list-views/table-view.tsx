@@ -16,7 +16,7 @@ import { isOpenStatus } from "../model";
 import type { FieldOut, ListDetail, Task } from "../types";
 import { decideDueEdit } from "./drag-rules";
 import type { TaskMoves } from "./moves";
-import { allColumns, FIELD_PREFIX, chosenColumns, choiceKey, columnTotals, readChoice, sortRows, taskRow, totalText, CLOSED_REASON, type TableChoice } from "./table-model";
+import { allColumns, columnLocks, FIELD_PREFIX, chosenColumns, choiceKey, columnTotals, readChoice, sortRows, taskRow, totalText, CLOSED_REASON, type TableChoice } from "./table-model";
 
 // ---- the bridge between tasks and the grid of Datahub ---------------------------------------------------------------------------------------------
 // TableGrid reads its rows from a `TableSession` (a RowsStore that fetches blocks of a Datahub table) and writes through it. A list of tasks is not a table,
@@ -173,10 +173,11 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, truncated, fi
 
   const sections = useMemo(() => new Map(list.sections.map((s) => [s.id, s.name] as const)), [list.sections]);
   const sortCol = choice.sort ? all.find((c) => c.key === choice.sort!.key) : undefined;
+  const locks = useMemo(() => columnLocks(fields), [fields]);
   const lines = useMemo(() => {
-    const made = rows.map((t) => taskRow(t, { sections, values: fv.values }));
+    const made = rows.map((t) => taskRow(t, { locks, sections, values: fv.values }));
     return sortCol ? sortRows(made, sortCol, choice.sort!.dir) : made;
-  }, [rows, sections, fv.values, sortCol, choice.sort]);
+  }, [rows, locks, sections, fv.values, sortCol, choice.sort]);
   useEffect(() => { session.store.set(lines); }, [session, lines]);
   const totals = useMemo(() => columnTotals(lines, cols), [lines, cols]);
 
@@ -192,9 +193,9 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, truncated, fi
     colors: [],
     onWidth: (key, width) => update({ ...choice, widths: { ...choice.widths, [key]: width } }),
     onMove: (key, to) => {
-      const from = choice.cols.indexOf(key);
+      const next = cols.map((c) => c.key);
+      const from = next.indexOf(key);
       if (from < 0 || from === to) return;
-      const next = [...choice.cols];
       next.splice(to, 0, next.splice(from, 1)[0]!);
       update({ ...choice, cols: next });
     },
@@ -206,7 +207,7 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, truncated, fi
     initialGroups: { collapsed: false, toggled: [] },
     noGroup: true,
     onHeaderAction: (key, action) => {
-      const at = choice.cols.indexOf(key);
+      const at = cols.findIndex((c) => c.key === key);
       if (action === "asc" || action === "desc") update({ ...choice, sort: { key, dir: action } });
       else if (action === "freeze") update({ ...choice, frozen: at + 1 });
       else if (action === "unfreeze") update({ ...choice, frozen: 0 });

@@ -33,14 +33,24 @@ export function systemCols(sections: Pick<SectionOut, "id" | "name" | "position"
 export const DEFAULT_COLUMNS = ["name", "status", "assignee", "priority", "due_date"];
 
 function sysColumn(s: SystemCol, position: number): Column {
-  return { id: `sys-${s.key}`, key: s.key, name: s.name, type: s.type, config: s.config ?? {}, position, required: s.key === "name", allow_edit: !s.locked, unique: false, default_value: null, description: s.locked ?? null, display: s.display ?? {}, version: 1, calc: null } as unknown as Column;
+  return { id: `sys-${s.key}`, key: s.key, name: s.name, type: s.type, config: s.config ?? {}, position, required: s.key === "name", allow_edit: true, unique: false, default_value: null, description: null, display: s.display ?? {}, version: 1, calc: null } as unknown as Column;
+}
+
+const PERSON_FIELD_LOCK = "Chọn người trong chi tiết việc.";
+
+/** Why a cell of a column cannot be typed into, by column key (the fixed columns of a task that other screens change, and the person fields). The grid shows it as the tooltip of the cell. */
+export function columnLocks(fields: Pick<FieldOut, "id" | "type">[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of systemCols([])) if (s.locked) out[s.key] = s.locked;
+  // A person field is picked from the members of a Datahub table, which a task has none of: it is read in the grid and changed in the detail pane.
+  for (const f of fields) if (f.type === "user") out[fieldKey(f.id)] = PERSON_FIELD_LOCK;
+  return out;
 }
 
 /** A custom field as a column of its own key (the Datahub code reads the key `v` of fieldColumn, so the key is replaced). */
 export function fieldAsColumn(f: FieldOut, position: number): Column {
   const c = fieldColumn(f);
-  // A person field is picked from the table's members in Datahub, which a task has no table for: it is read in the grid and changed in the detail pane.
-  return { ...c, key: fieldKey(f.id), position, allow_edit: f.type !== "user" };
+  return { ...c, key: fieldKey(f.id), position };
 }
 
 /** Every column that can be shown, in the order the chooser lists them: the system ones, then the custom fields of the list. */
@@ -74,6 +84,8 @@ export function readChoice(raw: string | null): TableChoice {
 }
 
 export interface RowContext {
+  /** Cells that are never typed into (see `columnLocks`). */
+  locks: Readonly<Record<string, string>>;
   sections: ReadonlyMap<string, string>;
   /** Custom field id -> (task id -> value), for the fields that are shown. */
   values: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
@@ -96,7 +108,7 @@ export function taskRow(t: Task, ctx: RowContext, now: Date = new Date()): Row {
   };
   for (const [fid, m] of ctx.values) data[fieldKey(fid)] = m.get(t.id) ?? null;
   // "*" locks every cell of the row (the grid shows the reason as the tooltip of a read-only cell).
-  return { id: t.id, version: t.version, data, ...(isOpenStatus(t.status) ? {} : { locked: { "*": CLOSED_REASON } }) } as Row;
+  return { id: t.id, version: t.version, data, locked: isOpenStatus(t.status) ? ctx.locks : { ...ctx.locks, "*": CLOSED_REASON } } as Row;
 }
 
 /** "12/12 09:00-11:00" for a planned task, empty when there is no Lịch làm. */

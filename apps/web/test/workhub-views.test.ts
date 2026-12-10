@@ -3,7 +3,7 @@ import { readOnlyReason } from "../src/lib/datahub/cells";
 import { decideBarDrop, decideDueEdit, decideMatrixDrop, fixSpan, shiftSpan, spanOf, vnInstant } from "../src/pages/workhub/list-views/drag-rules";
 import { boxOf, buildLines, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H } from "../src/pages/workhub/list-views/gantt-model";
 import { matrixCells } from "../src/pages/workhub/list-views/matrix-model";
-import { allColumns, chosenColumns, columnTotals, fieldKey, readChoice, sortRows, taskRow } from "../src/pages/workhub/list-views/table-model";
+import { allColumns, chosenColumns, columnLocks, columnTotals, fieldKey, readChoice, sortRows, taskRow } from "../src/pages/workhub/list-views/table-model";
 import type { FieldOut, GanttGroup, GanttTask, MatrixTask, Task } from "../src/pages/workhub/types";
 
 const ME = "me";
@@ -124,22 +124,23 @@ describe("Bảng", () => {
   it("the system columns come first, then the fields; keys of custom fields carry their id", () => {
     expect(cols.map((c) => c.key).slice(0, 3)).toEqual(["name", "status", "assignee"]);
     expect(cols.at(-2)!.key).toBe(fieldKey("m"));
-    expect(cols.find((c) => c.key === "status")!.allow_edit).toBe(false);
-    expect(cols.find((c) => c.key === "priority")!.allow_edit).toBe(true);
-    expect(cols.at(-1)!.allow_edit).toBe(false);
+    const locks = columnLocks([field("u", "user"), money]);
+    expect(Object.keys(locks).sort()).toEqual(["assignee", "assigner", "created", "due_changes", "f:u", "plan", "status"]);
   });
   it("the chosen columns keep their order, drop a field that is gone and never end empty", () => {
     expect(chosenColumns(cols, ["due_date", "name", "f:gone"]).map((c) => c.key)).toEqual(["due_date", "name"]);
     expect(chosenColumns(cols, ["f:gone"]).map((c) => c.key)).toEqual(["name"]);
   });
   it("a task becomes a row: select ids, dates as text, field values; a closed task is locked in every cell", () => {
-    const r = taskRow(task({ priority: "high", section_id: "s1", assignee_name: "An" }), { sections: new Map([["s1", "Chuẩn bị"]]), values: new Map([["m", new Map([["t", 5]])]]) });
+    const locks = columnLocks([field("u", "user")]);
+    const r = taskRow(task({ priority: "high", section_id: "s1", assignee_name: "An" }), { locks, sections: new Map([["s1", "Chuẩn bị"]]), values: new Map([["m", new Map([["t", 5]])]]) });
     expect(r.data).toMatchObject({ name: "Việc", status: "Cần làm", assignee: "An", priority: "high", due_date: "2026-12-20", section: "s1", [fieldKey("m")]: 5 });
-    expect(r.locked).toBeUndefined();
-    const closed = taskRow(task({ status: "done" }), { sections: new Map(), values: new Map() });
+    const closed = taskRow(task({ status: "done" }), { locks, sections: new Map(), values: new Map() });
     expect(readOnlyReason(cols[0]!, "edit_data", closed)).toMatch(/đã đóng/);
     expect(readOnlyReason(cols[0]!, "edit_data", r)).toBeNull();
-    expect(readOnlyReason(cols.find((c) => c.key === "status")!, "edit_data", r)).not.toBeNull();
+    expect(readOnlyReason(cols.find((c) => c.key === "status")!, "edit_data", r)).toMatch(/Xong/);
+    expect(readOnlyReason(cols.find((c) => c.key === "priority")!, "edit_data", r)).toBeNull();
+    expect(readOnlyReason(cols.at(-1)!, "edit_data", r)).toMatch(/chi tiết việc/);
   });
   it("sorts by the type of the column: numbers by value, selects by option order, empty last both ways", () => {
     const rows = [{ id: "1", data: { x: 10, p: "low" } }, { id: "2", data: { x: 9, p: "high" } }, { id: "3", data: { x: null, p: null } }, { id: "4", data: { x: 100, p: "medium" } }];
