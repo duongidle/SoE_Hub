@@ -1,16 +1,17 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
-import { newId, versionedUpdate, wsApprovalSteps, wsTasks, type Executor } from "@soe/db";
+import { newId, versionedUpdate, wsApprovalSteps, wsTasks, wsTaskWatchers, type Executor } from "@soe/db";
 import { emitTaskUpdated } from "./events";
 import { assertRequiredFilled, setTaskFields } from "./fields";
 import { generateNext } from "./recurrence";
-import { applyStatus, assertHumanAllowed, assertPeople, diff, loadTask, logHistory, rightsOf, TRACKED, type Ctx, type TaskRow } from "./tasks";
-import { taskVisibleSql, viewerOf } from "./visibility";
+import { applyStatus, assertHumanAllowed, assertPeople, diff, loadTask, logHistory, MAX_WATCHERS, rightsOf, TRACKED, watcherIds, type Ctx, type TaskRow } from "./tasks";
+import { recomputePrivacy, taskVisibleSql, viewerOf } from "./visibility";
 
 /**
- * Approval of a result (design module10 3.5, 3.9), wave 1: one round. The receiver reports done, the first approver approves (task is `done`) or returns it
- * (task goes back to `doing`, reason required). Forward and "approve and forward" come in wave 2. Rules are computed in ONE place, here.
+ * Approval of a result (design module10 3.5, 3.9), wave 2: a chain. The receiver reports done, the first approver holds it, and the holder does one of four things: approve (task is `done`, chain ends),
+ * forward (the holder changes, nobody is recorded as having approved), approve and forward (recorded as approved, the task stays `review`) or return (task goes
+ * back to `doing`, reason required, chain closes; the next report starts round + 1). Rules are computed in ONE place, here.
  */
 export type ApprovalValue = "required" | "none";
 export type ApprovalSource = "task" | "parent" | "section" | "list" | "self" | "meeting" | "default";
@@ -57,7 +58,11 @@ export async function currentRound(db: Executor, taskId: string): Promise<number
   return r?.n ?? 0;
 }
 
-export async function addStep(ctx: Pick<Ctx, "db" | "actor">, taskId: string, round: number, kind: "submit" | "approve" | "return", approverId: string | null, note: string | null): Promise<void> {
+export type StepKind = "submit" | "approve" | "return" | "forward" | "approve_forward";
+/** A chain has at most this many turns (the first approver is turn 1, each forward adds one), design 3.5. */
+export const MAX_CHAIN_TURNS = 10;
+
+export async function addStep(ctx: Pick<Ctx, "db" | "actor">, taskId: string, round: number, kind: StepKind, approverId: string | null, note: string | null): Promise<void> {
   await ctx.db.insert(wsApprovalSteps).values({ id: newId(), taskId, round, kind, actorId: ctx.actor.userId, approverId, note });
 }
 
@@ -86,9 +91,11 @@ export async function setApproval(ctx: Ctx, i: z.output<typeof SetApprovalInput>
 
 export const DecideInput = z.object({
   id: z.uuid(),
-  decision: z.enum(["approve", "return"]),
-  /** Required when returning (design 3.5: the reason). */
+  decision: z.enum(["approve", "return", "forward", "approve_forward"]),
+  /** Required when returning (design 3.5: the reason). For forward: the note to the next approver. */
   note: z.string().trim().max(2000).optional(),
+  /** forward, approve_forward: the person who holds the approval next. */
+  forward_to: z.uuid().optional(),
   /** The "phiếu duyệt": values of the Review fields, by field id or name. A required Review field blocks both Duyệt and Trả lại (design 3.3). */
   fields: z.record(z.string(), z.unknown()).optional(),
   version: z.coerce.number().int().min(1).optional(),
@@ -103,8 +110,14 @@ export async function decideApproval(ctx: Ctx, i: z.output<typeof DecideInput>):
   if (t.currentApproverId !== v.userId) throw new AppError("forbidden", "Bạn không phải người duyệt hiện tại của việc này.", { reason: "not_current_approver" });
   const round = await currentRound(ctx.db, t.id);
   if (i.decision === "return" && !i.note) throw new AppError("validation_error", "Trả lại cần ghi lý do.", { reason: "return_note_required" });
-  if (i.fields && Object.keys(i.fields).length > 0) await setTaskFields(ctx, v, t, await rightsOf(ctx, v, t), i.fields);
-  await assertRequiredFilled(ctx, t, "review", round);
+  const forwarding = i.decision === "forward" || i.decision === "approve_forward";
+  if (forwarding) await assertForwardTarget(ctx, t, v.userId, round, i.forward_to);
+  // A plain forward carries a note only: no review slip (design 3.5).
+  if (i.decision !== "forward") {
+    if (i.fields && Object.keys(i.fields).length > 0) await setTaskFields(ctx, v, t, await rightsOf(ctx, v, t), i.fields);
+    await assertRequiredFilled(ctx, t, "review", round);
+  }
+  if (forwarding) return forwardTo(ctx, v, t, i.version, round, i.decision as "forward" | "approve_forward", i.forward_to!, i.note ?? null);
   if (i.decision === "return") {
     const upd = await applyStatus(ctx, v, t, i.version, { status: "doing", currentApproverId: null }, { reason: i.note });
     await addStep(ctx, t.id, round, "return", v.userId, i.note ?? null);
@@ -113,6 +126,42 @@ export async function decideApproval(ctx: Ctx, i: z.output<typeof DecideInput>):
   const upd = await applyStatus(ctx, v, t, i.version, { status: "done", completedAt: new Date(), currentApproverId: null });
   await addStep(ctx, t.id, round, "approve", v.userId, i.note ?? null);
   if (upd.recurrenceId) await generateNext(ctx, upd, upd.completedAt ?? new Date());
+  return upd;
+}
+
+/** Who can get the approval next: an active person who is not the receiver and not the holder; the chain has room for one more turn. */
+async function assertForwardTarget(ctx: Ctx, t: TaskRow, me: string, round: number, to: string | undefined): Promise<void> {
+  if (!to) throw new AppError("validation_error", "Chọn người nhận quyền duyệt.", { reason: "forward_to_required" });
+  if (to === t.assigneeId) throw new AppError("validation_error", "Không chuyển tiếp cho người nhận việc.", { reason: "forward_to_assignee" });
+  if (to === me) throw new AppError("validation_error", "Không chuyển tiếp cho chính mình.", { reason: "forward_to_self" });
+  await assertPeople(ctx, [to]);
+  const [n] = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM ws_approval_steps WHERE /*scope:system*/ task_id = ${t.id}::uuid AND round = ${round} AND kind IN ('submit', 'forward', 'approve_forward')`)).rows as { n: number }[];
+  if ((n?.n ?? 0) >= MAX_CHAIN_TURNS) throw new AppError("validation_error", `Chuỗi duyệt tối đa ${MAX_CHAIN_TURNS} lượt.`, { reason: "chain_limit", limit: MAX_CHAIN_TURNS });
+}
+
+/** Forward and approve-and-forward: the task stays in `review`, the holder changes, the new holder follows the task and is told (notify.ts listens to `current_approver_id`). */
+async function forwardTo(ctx: Ctx, v: Awaited<ReturnType<typeof viewerOf>>, t: TaskRow, version: number | undefined, round: number, kind: "forward" | "approve_forward", to: string, note: string | null): Promise<TaskRow> {
+  const before = await watcherIds(ctx.db, t.id);
+  const watchers = before.includes(to) ? before : [...before, to];
+  if (!before.includes(to)) {
+    if (before.length >= MAX_WATCHERS) throw new AppError("validation_error", `Tối đa ${MAX_WATCHERS} người theo dõi.`, { reason: "too_many_watchers" });
+    await ctx.db.insert(wsTaskWatchers).values({ taskId: t.id, userId: to });
+  }
+  const flipped = await recomputePrivacy(ctx.db, { ids: [t.id] });
+  const upd = (await versionedUpdate(ctx.db, wsTasks, {
+    id: t.id, expectedVersion: version ?? t.version, set: { currentApproverId: to },
+    actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+    where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
+  })) as unknown as TaskRow;
+  const changes = [
+    ...diff(t, upd, TRACKED),
+    ...(before.length !== watchers.length ? [{ field: "watchers", old: before, new: watchers }] : []),
+    ...flipped.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate })),
+  ];
+  await logHistory(ctx, t.id, changes);
+  await addStep(ctx, t.id, round, kind, to, note);
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: kind, to } });
+  await emitTaskUpdated(ctx, { ...upd, isPrivate: flipped[0]?.isPrivate ?? upd.isPrivate }, changes);
   return upd;
 }
 
@@ -132,6 +181,7 @@ export async function approvalDetail(ctx: Ctx, id: string, rowId?: string) {
     first_approver_id: first.id,
     first_approver_source: first.source,
     current_approver_id: t.currentApproverId,
+    max_turns: MAX_CHAIN_TURNS,
     can_decide: t.status === "review" && t.currentApproverId === v.userId && t.assigneeId !== v.userId,
     steps: (steps.rows as { round: number; kind: string; actor_id: string | null; actor_name: string | null; approver_id: string | null; note: string | null; created_at: Date }[]).map((s) => ({
       round: s.round, kind: s.kind, actor_id: s.actor_id, actor_name: s.actor_name, approver_id: s.approver_id, note: s.note, at: new Date(s.created_at).toISOString(),

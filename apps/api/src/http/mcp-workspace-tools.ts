@@ -311,19 +311,20 @@ async function saveOne(ctx: McpCtx, raw: Obj, key: KeyFn): Promise<Obj> {
 /** The custom-field values of a call, when given as an object. */
 const fieldsOf = (a: Obj): Obj | undefined => (a.fields && typeof a.fields === "object" && !Array.isArray(a.fields) && Object.keys(a.fields as Obj).length > 0 ? (a.fields as Obj) : undefined);
 
-const ACTIONS = ["start", "todo", "complete", "approve", "return", "request_due", "withdraw_due", "accept_due", "reject_due", "cancel", "wont_do", "reopen"] as const;
+const ACTIONS = ["start", "todo", "complete", "approve", "forward", "approve_forward", "return", "request_due", "withdraw_due", "accept_due", "reject_due", "cancel", "wont_do", "reopen"] as const;
 
 const taskAction: ToolDef = {
   name: "task_action",
   description:
-    "Do one step on a task as the connection's owner. Actions: start (Đang làm), todo, complete (tick Xong; if open sub-tasks exist the answer says so: call again with children 'complete' or 'keep'), approve / return (the current approver; return needs note), request_due (the receiver asks a later deadline: due_date + note as reason), withdraw_due, accept_due / reject_due (the giver answers; reject needs note), cancel (needs note as reason), wont_do (self-assigned task), reopen. " +
+    "Do one step on a task as the connection's owner. Actions: start (Đang làm), todo, complete (tick Xong; if open sub-tasks exist the answer says so: call again with children 'complete' or 'keep'), approve / return (the current approver; return needs note), forward (hand the approval to forward_to without approving) / approve_forward (approve, then hand it on; the task stays in review until the last person approves; max 10 turns, never to the receiver), request_due (the receiver asks a later deadline: due_date + note as reason), withdraw_due, accept_due / reject_due (the giver answers; reject needs note), cancel (needs note as reason), wont_do (self-assigned task), reopen. " +
     "The deadline stays the giver's: never move it for the receiver, use request_due. A task flagged human-only (for example onboarding tasks) is refused for AI: tell the user to do it themselves.",
   inputSchema: OBJ(
     {
       id: STR("Task id."),
       action: { type: "string", enum: [...ACTIONS] },
       version: { type: "integer", description: "Current version (recommended)." },
-      note: STR("Reason or comment: required for return, reject_due, cancel, request_due."),
+      note: STR("Reason or comment: required for return, reject_due, cancel, request_due; optional note to the next approver for forward / approve_forward."),
+      forward_to: STR("forward / approve_forward: person id (from ws_find) who holds the approval next."),
       due_date: STR("request_due: the new date YYYY-MM-DD, after the current deadline."),
       due_time: STR("request_due: optional HH:MM."),
       children: { type: "string", enum: ["complete", "keep"], description: "complete: what to do with open sub-tasks." },
@@ -347,6 +348,9 @@ const taskAction: ToolDef = {
         return ctx.call("workspace.task.complete", { id, ...v, ...(a.children ? { children: a.children } : {}), ...(fieldsOf(a) ? { fields: fieldsOf(a) } : {}) });
       case "approve":
         return ctx.call("workspace.task.approval.decide", { id, decision: "approve", ...(note ? { note } : {}), ...(fieldsOf(a) ? { fields: fieldsOf(a) } : {}), ...v });
+      case "forward":
+      case "approve_forward":
+        return ctx.call("workspace.task.approval.decide", { id, decision: a.action, forward_to: a.forward_to, ...(note ? { note } : {}), ...(a.action === "approve_forward" && fieldsOf(a) ? { fields: fieldsOf(a) } : {}), ...v });
       case "return":
         return ctx.call("workspace.task.approval.decide", { id, decision: "return", ...(note ? { note } : {}), ...(fieldsOf(a) ? { fields: fieldsOf(a) } : {}), ...v });
       case "request_due":

@@ -30,8 +30,8 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
     }),
     defineCommand({
       name: "workspace.task.approval.decide",
-      summary: "Người duyệt hiện tại Duyệt (việc sang Xong) hoặc Trả lại (về Đang làm, lý do bắt buộc).",
-      description: "Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối.",
+      summary: "Người duyệt hiện tại: Duyệt (việc sang Xong), Chuyển tiếp, Duyệt và chuyển tiếp (việc vẫn Chờ duyệt, người nhận quyền duyệt tự thành người theo dõi) hoặc Trả lại (về Đang làm, lý do bắt buộc).",
+      description: "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối.",
       permission: WRITE,
       aiAllowed: true,
       input: DecideInput,

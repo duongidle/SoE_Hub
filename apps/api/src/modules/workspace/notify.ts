@@ -67,14 +67,20 @@ defineNotification({
   type: NOTIFICATION_TYPES.workspaceReview,
   category: CAT,
   label: "Việc chờ bạn duyệt",
-  description: "Người nhận báo xong một việc và bạn là người duyệt hiện tại.",
-  on: "ws.task.status_changed",
+  description: "Người nhận báo xong một việc và bạn là người duyệt hiện tại, hoặc người duyệt trước chuyển tiếp việc cho bạn.",
+  on: ["ws.task.status_changed", "ws.task.updated"],
   mandatory: true,
   priority: "important",
-  recipients: (ev) => one(onStatus(ev, null, "review")?.current_approver_id),
+  recipients: (ev) => {
+    if (ev.event === "ws.task.status_changed") return one(onStatus(ev, null, "review")?.current_approver_id);
+    const p = ev.payload as Updated;
+    const c = changed(p, "current_approver_id");
+    return p.is_private || p.status !== "review" || !c || c.new !== p.current_approver_id ? [] : one(p.current_approver_id);
+  },
   object: (ev) => ({ type: "ws_task", id: (ev.payload as Base).task_id }),
   render: (ev, _r, by) => {
     const p = ev.payload as Status;
+    if (ev.event === "ws.task.updated") return { title: "Việc chờ bạn duyệt", body: `${by} chuyển cho bạn quyền duyệt việc ${quoted(p.name)}.`, link: taskLink(p.task_id), data: { task_id: p.task_id } };
     return { title: "Việc chờ bạn duyệt", body: `${by} báo xong việc ${quoted(p.name)}, chờ bạn duyệt.`, link: taskLink(p.task_id), data: { task_id: p.task_id } };
   },
 });
