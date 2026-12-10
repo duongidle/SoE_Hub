@@ -352,3 +352,58 @@ describe("morning digest, Workhub part", () => {
     expect(now[0]!.body).toMatch(/việc còn trong Inbox|việc chờ bạn duyệt|yêu cầu dời hạn/);
   });
 });
+
+describe("@ in a Description, a Result or a list note (design 3.2, 7)", () => {
+  const person = (u: { id: string }, label = "Ai đó") => ({ type: "mention", attrs: { id: u.id, label } });
+  const dc = (...ms: Any[]) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Nhờ " }, ...ms] }] });
+  const setDesc = async (w: Who, id: string, region: "description" | "result", json: unknown) => {
+    const cur = (await db().execute(sql`SELECT version FROM ws_task_contents WHERE /*scope:system*/ task_id = ${id}::uuid AND region = ${region}`)).rows[0] as { version: number } | undefined;
+    await call(w)("workspace.task.content.set", { id, region, json, text: "Nhờ", ...(cur ? { version: cur.version } : {}) });
+    await drainOutbox(t);
+  };
+
+  it("only the people newly named, only who sees the task, never the one who saved; the second save with the same names tells nobody", async () => {
+    const x = await mk("userA1", { assignee_id: org.userA2.id });
+    await setDesc("userA1", x.id, "description", dc(person(org.userA2)));
+    const first = await mine("userA2", T.workspaceMention, nameOf(x));
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ title: "Bạn được nhắc tên", priority: "normal" });
+    expect(first[0]!.body).toContain("Mô tả");
+    // same name again, the giver himself, one who does not see the task, and one new who does (the leader of the giver)
+    await setDesc("userA1", x.id, "description", dc(person(org.userA2), person(org.userA1), person(org.userB1), person(org.leaderA)));
+    expect(await mine("userA2", T.workspaceMention, nameOf(x))).toHaveLength(1);
+    expect(await mine("userA1", T.workspaceMention, nameOf(x))).toHaveLength(0);
+    expect(await mine("userB1", T.workspaceMention, nameOf(x))).toHaveLength(0);
+    expect(await mine("leaderA", T.workspaceMention, nameOf(x))).toHaveLength(1);
+    // the Result: the receiver names the giver
+    await setDesc("userA2", x.id, "result", dc(person(org.userA1)));
+    const r = await mine("userA1", T.workspaceMention, nameOf(x));
+    expect(r).toHaveLength(1);
+    expect(r[0]!.body).toContain("Kết quả");
+    expect(r[0]!.link).toContain("/workhub?viec=");
+  });
+
+  it("a private task tells nobody; the type can be switched off", async () => {
+    const mine1 = await mk("userA1", { assignee_id: org.userA1.id });
+    await setDesc("userA1", mine1.id, "description", dc(person(org.userA2)));
+    expect(await mine("userA2", T.workspaceMention, nameOf(mine1))).toHaveLength(0);
+    const x = await mk("userA1", { assignee_id: org.userA2.id });
+    await call("userA2")("notification.settings.set", { disabled_types: [T.workspaceMention] });
+    await setDesc("userA1", x.id, "description", dc(person(org.userA2)));
+    expect(await mine("userA2", T.workspaceMention, nameOf(x))).toHaveLength(0);
+    await call("userA2")("notification.settings.set", { disabled_types: [] });
+  });
+
+  it("the note of a list: a member is told, a person outside the list is not", async () => {
+    const l = await call("userA1")("workspace.list.create", { name: uniq("List nhắc tên") });
+    await call("userA1")("workspace.list.member.set", { id: l.id, user_id: org.userA2.id, role: "member" });
+    const v = (await call("userA1")("workspace.list.get", { id: l.id })).version;
+    await call("userA1")("workspace.list.note.set", { id: l.id, version: v, note: dc(person(org.userA2), person(org.userB1)) });
+    await drainOutbox(t);
+    const got = await mine("userA2", T.workspaceMention, l.name);
+    expect(got).toHaveLength(1);
+    expect(got[0]!.body).toContain("ghi chú");
+    expect(got[0]!.link).toContain("/workhub?list=");
+    expect(await mine("userB1", T.workspaceMention, l.name)).toHaveLength(0);
+  });
+});

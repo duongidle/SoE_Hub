@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { purgeContentVersions } from "../src/modules/workspace/content-versions";
-import { collectAnchors } from "../src/modules/workspace/comment-anchors";
+import { addAnchorMark, collectAnchors } from "../src/modules/workspace/comment-anchors";
 import { as, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
@@ -265,5 +265,113 @@ describe("files on a comment", () => {
     expect((await rows(sql`SELECT deleted_at FROM files WHERE /*scope:system*/ id = ${f1}::uuid`))[0].deleted_at).not.toBeNull();
     expect((await fails(call("userA2")("workspace.comment.file.url", { id: c.id, file_id: f1 }))).code).toBe("not_found");
     expect((await call("userA2")("workspace.comment.list", { object_type: "task", object_id: x.id })).items[0].files).toEqual([]);
+  });
+});
+
+describe("comments on a piece of text: the server puts the anchor in (anyone who sees the object)", () => {
+  const para = (...parts: Any[]) => ({ type: "paragraph", content: parts });
+  const txt = (text: string) => ({ type: "text", text });
+  const d = (...blocks: Any[]) => ({ type: "doc", content: blocks });
+  const row = async (id: string, region: string): Promise<Any> => (await rows(sql`SELECT version, text, content FROM ws_task_contents WHERE /*scope:system*/ task_id = ${id}::uuid AND region = ${region}`))[0];
+  const nVersions = async (id: string): Promise<number> => (await rows(sql`SELECT count(*)::int AS n FROM ws_content_versions WHERE /*scope:system*/ object_id = ${id}::uuid`))[0].n;
+  const text = "Cần xong hạn nộp trước thứ sáu";
+  const at = (s: string) => ({ from: 1 + text.indexOf(s), to: 1 + text.indexOf(s) + s.length });
+
+  it("the receiver, who only reads the Description, comments on a piece: same words, version +1, no content version, the mark is there for everyone", async () => {
+    const x = await mk("userA1", { assignee_id: org.userA2.id });
+    await save("userA1", x.id, "description", doc(text), text);
+    expect((await fails(call("userA2")("workspace.task.content.set", { id: x.id, region: "description", json: doc("đổi"), text: "đổi" }))).code).toBe("forbidden");
+    const before = await row(x.id, "description");
+    const nv = await nVersions(x.id);
+    const c = await call("userA2")("workspace.comment.create", { object_type: "task", object_id: x.id, body: "Hạn nộp là mấy giờ?", anchor_range: { region: "description", ...at("hạn nộp"), quote: "hạn nộp", content_version: before.version } });
+    expect(c).toMatchObject({ anchor: { region: "description", quote: "hạn nộp" }, anchor_state: "ok", anchor_current: "hạn nộp" });
+    const after = await row(x.id, "description");
+    expect(after.version).toBe(before.version + 1);
+    expect(after.text).toBe(text);
+    expect(collectAnchors(after.content).get(c.anchor.mark_id)).toBe("hạn nộp");
+    const flat = (n: Any): string => (typeof n.text === "string" ? n.text : (n.content ?? []).map(flat).join(""));
+    expect(flat(after.content)).toBe(flat(before.content));
+    expect(await nVersions(x.id)).toBe(nv);
+    // the giver reads the same comment and the mark
+    const l = (await call("userA1")("workspace.comment.list", { object_type: "task", object_id: x.id })).items;
+    expect(l[0]).toMatchObject({ id: c.id, anchor_state: "ok" });
+  });
+
+  it("the giver comments on the Result written by the receiver", async () => {
+    const x = await mk("userA1", { assignee_id: org.userA2.id });
+    const res = "Đã đạt 90% chỉ tiêu";
+    await save("userA2", x.id, "result", doc(res), res);
+    const v = (await row(x.id, "result")).version;
+    const c = await call("userA1")("workspace.comment.create", { object_type: "task", object_id: x.id, body: "Số này lấy ở đâu?", anchor_range: { region: "result", from: 1 + res.indexOf("90%"), to: 1 + res.indexOf("90%") + 3, quote: "90%", content_version: v } });
+    expect(c.anchor_state).toBe("ok");
+    expect((await row(x.id, "result")).version).toBe(v + 1);
+  });
+
+  it("a stale version is a conflict, a wrong range or quote is refused, a reply or both anchors too; a refused comment leaves no mark", async () => {
+    const x = await mk("userA1", { assignee_id: org.userA2.id });
+    await save("userA1", x.id, "description", doc(text), text);
+    const v = (await row(x.id, "description")).version;
+    const base = { object_type: "task", object_id: x.id, body: "Hỏi" };
+    const ok = { region: "description", ...at("thứ sáu"), quote: "thứ sáu", content_version: v };
+    const stale = await fails(call("userA2")("workspace.comment.create", { ...base, anchor_range: { ...ok, content_version: v - 1 } }));
+    expect(stale.code).toBe("conflict");
+    expect(stale.details).toMatchObject({ current_version: v });
+    expect((await fails(call("userA2")("workspace.comment.create", { ...base, anchor_range: { ...ok, quote: "hạn nộp" } }))).details.reason).toBe("anchor_range_invalid");
+    expect((await fails(call("userA2")("workspace.comment.create", { ...base, anchor_range: { ...ok, to: 9999 } }))).details.reason).toBe("anchor_range_invalid");
+    expect((await fails(call("userA2")("workspace.comment.create", { ...base, anchor_range: { ...ok, region: "note" } }))).details.reason).toBe("anchor_region_invalid");
+    // a mention of someone who does not see the task refuses the comment, and no mark stays
+    expect((await fails(call("userA2")("workspace.comment.create", { ...base, mentions: [org.userB1.id], anchor_range: ok }))).details.reason).toBe("mention_cannot_see");
+    const first = await call("userA2")("workspace.comment.create", { ...base, anchor_range: ok });
+    expect((await row(x.id, "description")).version).toBe(v + 1);
+    expect((await fails(call("userA2")("workspace.comment.create", { ...base, parent_id: first.id, anchor_range: { ...ok, content_version: v + 1 } }))).details.reason).toBe("anchor_on_reply");
+    expect((await fails(call("userA2")("workspace.comment.create", { ...base, anchor: { region: "description", mark_id: first.anchor.mark_id, quote: "thứ sáu" }, anchor_range: { ...ok, content_version: v + 1 } }))).details.reason).toBe("anchor_both");
+    expect((await row(x.id, "description")).version).toBe(v + 1);
+    expect(collectAnchors((await row(x.id, "description")).content).size).toBe(1);
+  });
+
+  it("who does not see the task cannot comment on it or change its content", async () => {
+    const x = await mk("userA1", { assignee_id: org.userA2.id });
+    await save("userA1", x.id, "description", doc(text), text);
+    const v = (await row(x.id, "description")).version;
+    const e = await fails(call("userB1")("workspace.comment.create", { object_type: "task", object_id: x.id, body: "Xin chào", anchor_range: { region: "description", ...at("hạn nộp"), quote: "hạn nộp", content_version: v } }));
+    expect(e.code).toBe("not_found");
+    expect((await row(x.id, "description")).version).toBe(v);
+  });
+
+  it("the note of a list: a follower who cannot edit it still comments on a piece", async () => {
+    const l = await call("userA1")("workspace.list.create", { name: uniq("Demo HRM") });
+    await call("userA1")("workspace.list.member.set", { id: l.id, user_id: org.userA2.id, role: "follower" });
+    const note = "Quy trình duyệt hai bước";
+    await call("userA1")("workspace.list.note.set", { id: l.id, version: (await call("userA1")("workspace.list.get", { id: l.id })).version, note: doc(note) });
+    const g = await call("userA2")("workspace.list.get", { id: l.id });
+    expect((await fails(call("userA2")("workspace.list.note.set", { id: l.id, version: g.version, note: doc("x") }))).details.reason).toBe("edit_notes_off");
+    const from = 1 + note.indexOf("duyệt hai bước");
+    const range = { region: "note", from, to: from + "duyệt hai bước".length, quote: "duyệt hai bước", content_version: g.version };
+    expect((await fails(call("userA2")("workspace.comment.create", { object_type: "list", object_id: l.id, body: "Cũ", anchor_range: { ...range, content_version: g.version - 1 } }))).code).toBe("conflict");
+    const c = await call("userA2")("workspace.comment.create", { object_type: "list", object_id: l.id, body: "Hai bước là gì?", anchor_range: range });
+    expect(c.anchor_state).toBe("ok");
+    const after = await call("userA1")("workspace.list.get", { id: l.id });
+    expect(after.version).toBe(g.version + 1);
+    expect(collectAnchors(after.note).get(c.anchor.mark_id)).toBe("duyệt hai bước");
+    expect((await versions("userA1", l.id, "note", "list")).length).toBe(1);
+    expect((await fails(call("userB1")("workspace.comment.create", { object_type: "list", object_id: l.id, body: "x", anchor_range: { ...range, content_version: after.version } }))).code).toBe("not_found");
+  });
+
+  it("addAnchorMark counts positions like the editor: across blocks, around a mention, splitting marked text; the words never change", () => {
+    const m = { type: "mention", attrs: { id: "u1", label: "An" } };
+    const src = d(para(txt("Chào "), m, txt(" xem kế hoạch")), para({ type: "text", text: "Tháng mười", marks: [{ type: "bold" }] }));
+    const flat = (n: Any): string => (typeof n.text === "string" ? n.text : (n.content ?? []).map(flat).join(""));
+    // "Chào " = 1..6, mention = 6..7, " xem kế hoạch" = 7..20, paragraph end 20, next paragraph opens at 21, text from 22
+    const one = addAnchorMark(src, 8, 11, "xem", "mk000001") as Any;
+    expect(one.content[0].content.map((n: Any) => n.text ?? n.type)).toEqual(["Chào ", "mention", " ", "xem", " kế hoạch"]);
+    expect(one.content[0].content[3].marks).toEqual([{ type: "commentAnchor", attrs: { id: "mk000001" } }]);
+    expect(flat(one)).toBe(flat(src));
+    const across = addAnchorMark(src, 15, 27, "hoạch Tháng", "mk000002") as Any;
+    expect(collectAnchors(across).get("mk000002")).toBe("hoạch Tháng");
+    expect(across.content[1].content[0].marks).toEqual([{ type: "bold" }, { type: "commentAnchor", attrs: { id: "mk000002" } }]);
+    expect(addAnchorMark(src, 8, 11, "kế", "mk000003")).toBeNull();
+    expect(addAnchorMark(src, 6, 7, "An", "mk000004")).toBeNull();
+    expect(addAnchorMark(src, 15, 9999, "hoạch Tháng", "mk000005")).toBeNull();
+    expect(src.content[0].content).toHaveLength(3);
   });
 });

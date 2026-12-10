@@ -65,6 +65,7 @@ export const NOTIFICATION_TYPES = {
   workspaceCommentMention: "workspace.comment.mention",
   workspaceCommentReply: "workspace.comment.reply",
   workspaceComment: "workspace.comment.new",
+  workspaceMention: "workspace.mention",
 } as const;
 
 const vnTime = (iso: string): string =>

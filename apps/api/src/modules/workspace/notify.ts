@@ -3,7 +3,7 @@ import { NOTIFICATION_TYPES } from "../notification/catalog";
 import { defineNotification } from "../notification/notify";
 import { vnShow } from "../notification/due-engine";
 import type { z } from "zod";
-import type { CommentEvent, TaskEventBase } from "./events";
+import type { CommentEvent, ContentMentionEvent, TaskEventBase } from "./events";
 
 /**
  * Notifications of Workhub (design module10 7). They listen to the `ws.*` outbox events and go through the one door `notify.send` (module 6): the person who
@@ -288,6 +288,29 @@ defineNotification({
   render: (ev, _r, by) => {
     const p = ev.payload as CommentEv;
     return { title: p.object_type === "list" ? "Bình luận mới trên list" : "Bình luận mới trên việc", body: commentBody(by, p, "bình luận ở"), link: p.link, data: commentData(p) };
+  },
+});
+
+// "@" in a Description, a Result or the note of a list (design module10 3.2, 7): only the people newly named since the last save, and only who sees the object.
+type ContentMentionEv = z.infer<typeof ContentMentionEvent>;
+const REGION_NAME: Record<string, string> = { description: "Mô tả", result: "Kết quả", note: "ghi chú" };
+defineNotification({
+  type: NOTIFICATION_TYPES.workspaceMention,
+  category: CAT,
+  label: "Bạn được nhắc tên trong nội dung",
+  description: "Có người nhắc tên bạn (@) trong Mô tả, Kết quả của một việc hoặc ghi chú của một list bạn xem được.",
+  on: "ws.content.mention",
+  recipients: (ev) => {
+    const p = ev.payload as ContentMentionEv;
+    return p.is_private ? [] : p.mention_ids;
+  },
+  object: (ev) => {
+    const p = ev.payload as ContentMentionEv;
+    return { type: p.object_type === "task" ? "ws_task" : "ws_list", id: p.object_id };
+  },
+  render: (ev, _r, by) => {
+    const p = ev.payload as ContentMentionEv;
+    return { title: "Bạn được nhắc tên", body: `${by} nhắc bạn ở ${REGION_NAME[p.region]} của ${p.object_type === "list" ? "list" : "việc"} ${quoted(p.object_label)}.`, link: p.link, data: { object_type: p.object_type, object_id: p.object_id, region: p.region } };
   },
 });
 

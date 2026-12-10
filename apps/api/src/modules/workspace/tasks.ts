@@ -12,6 +12,7 @@ import { applyFieldDefaults, assertRequiredFilled, setTaskFields } from "./field
 import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
 import { activeChain, attachRecurrence, assertCanRecur, endRecurrence, generateNext } from "./recurrence";
 import { RecurrenceInput } from "./recurrence-rule";
+import { notifyContentMentions } from "./comments";
 import { recordVersion } from "./content-versions";
 import { attachTags } from "./tags";
 import { recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
@@ -727,7 +728,7 @@ export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGI
   const r = await rightsOf(ctx, v, t);
   const ok = i.region === "description" ? r.full || r.self : r.full || r.isAssignee || r.isWatcher || r.self;
   if (!ok) throw new AppError("forbidden", "Bạn không sửa được phần này của việc.", { reason: "field_forbidden", field: i.region });
-  const [cur] = (await ctx.db.execute(sql`SELECT version FROM ws_task_contents WHERE /*scope:system*/ task_id = ${t.id}::uuid AND region = ${i.region}`)).rows as { version: number }[];
+  const [cur] = (await ctx.db.execute(sql`SELECT version, content FROM ws_task_contents WHERE /*scope:system*/ task_id = ${t.id}::uuid AND region = ${i.region}`)).rows as { version: number; content: unknown }[];
   if (cur && i.version !== undefined && i.version !== cur.version) throw new AppError("conflict", undefined, { current_version: cur.version, sent_version: i.version });
   const next = (cur?.version ?? 0) + 1;
   if (cur) {
@@ -740,5 +741,19 @@ export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGI
   await logHistory(ctx, t.id, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: i.restoredFrom ? "content_restore" : "content", region: i.region, version: next } });
   await emitTaskUpdated(ctx, t, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
+  await notifyContentMentions(ctx, { type: "task", id: t.id, region: i.region, before: cur?.content ?? null, after: i.json ?? null });
   return { region: i.region, version: next };
+}
+
+/**
+ * Puts a comment anchor mark into the saved content of a region for a comment written by ANY viewer (design module10 6; the caller has checked they see the task). `apply`
+ * returns the document with the mark (the words are the same). The content's version goes up by one so that an editor still holding the old version is asked to reload, but no
+ * version of the history is recorded and the audit log is not written (the comment is). Another version than `version`: `conflict`.
+ */
+export async function addContentAnchor(ctx: Ctx, taskId: string, region: (typeof REGIONS)[number], version: number, apply: (doc: unknown) => unknown): Promise<void> {
+  const [cur] = (await ctx.db.execute(sql`SELECT version, content FROM ws_task_contents WHERE /*scope:system*/ task_id = ${taskId}::uuid AND region = ${region} FOR UPDATE`)).rows as { version: number; content: unknown }[];
+  if (!cur) throw new AppError("validation_error", "Vùng này chưa có nội dung để bình luận.", { reason: "anchor_range_invalid" });
+  if (cur.version !== version) throw new AppError("conflict", undefined, { current_version: cur.version, sent_version: version });
+  const next = apply(cur.content);
+  await ctx.db.execute(sql`UPDATE ws_task_contents SET content = ${JSON.stringify(next)}::jsonb, version = version + 1 WHERE /*scope:system*/ task_id = ${taskId}::uuid AND region = ${region}`);
 }

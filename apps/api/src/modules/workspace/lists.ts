@@ -6,6 +6,7 @@ import { newId, restoreRow, softDelete, versionedUpdate, wsLists, wsListMembers,
 import { systemScope, type Principal } from "../../auth/access";
 import type { HandlerCtx } from "../../core/types";
 import { checkApprover } from "./approval";
+import { notifyContentMentions } from "./comments";
 import { recordVersion } from "./content-versions";
 import { extractText } from "../publish/tiptap";
 import { emitList, emitTaskStatus, emitTaskUpdated } from "./events";
@@ -446,7 +447,20 @@ export async function setListNote(ctx: Ctx, i: z.output<typeof SetNoteInput>, re
   if (i.note !== undefined && (restoredFrom || JSON.stringify(i.note ?? null) !== JSON.stringify(a.list.note ?? null))) await recordNote(ctx, row, restoredFrom);
   ctx.audit({ type: "ws_list", id: row.id, details: { action: restoredFrom ? "note_restore" : "note", fields: Object.keys(set), version: row.version } });
   await emitList(ctx, row, "updated");
+  if (i.note !== undefined) await notifyContentMentions(ctx, { type: "list", id: row.id, region: "note", before: a.list.note ?? null, after: i.note ?? null });
   return row;
+}
+
+/**
+ * Puts a comment anchor mark into the note of a list for a comment written by ANY viewer (design module10 6; the caller has checked they open the list). `apply` returns the
+ * note with the mark (same words). The list's version goes up by one (as for any change of the list) but no content version is recorded. Another version: `conflict`.
+ */
+export async function addNoteAnchor(ctx: Ctx, listId: string, version: number, apply: (doc: unknown) => unknown): Promise<void> {
+  const [cur] = (await ctx.db.execute(sql`SELECT version, note FROM ws_lists WHERE /*scope:system*/ id = ${listId}::uuid FOR UPDATE`)).rows as { version: number; note: unknown }[];
+  if (!cur || cur.note === null || cur.note === undefined) throw invalid("anchor_range_invalid", "Ghi chú này chưa có nội dung để bình luận.");
+  if (cur.version !== version) throw new AppError("conflict", undefined, { current_version: cur.version, sent_version: version });
+  const row = (await versionedUpdate(ctx.db, wsLists, { id: listId, expectedVersion: version, set: { note: apply(cur.note) }, actor: actorRef(ctx), where: systemScope() })) as unknown as ListRow;
+  await emitList(ctx, row, "updated");
 }
 
 /** Does this person's role in the list carry the permission (for commands outside the module of lists, like sections)? */

@@ -40,6 +40,18 @@ export const CommentEvent = z.object({
   is_private: z.boolean(),
 });
 
+/** People newly named with "@" in a Description, a Result or the note of a list (design module10 3.2, 7). Carries ids and the object's name, never the text. */
+export const ContentMentionEvent = z.object({
+  object_type: z.enum(["task", "list"]),
+  object_id: Id,
+  region: z.enum(["description", "result", "note"]),
+  object_label: z.string(),
+  link: z.string(),
+  author_id: Id,
+  mention_ids: z.array(Id),
+  is_private: z.boolean(),
+});
+
 export const TaskEventBase = z.object({
   task_id: Id,
   name: z.string(),
@@ -167,6 +179,13 @@ export const workspaceEvents: EventDef[] = [
     audience: commentAudience,
   },
   {
+    name: "ws.content.mention",
+    version: 1,
+    description: "Có người mới được nhắc tên (@) trong Mô tả, Kết quả của một việc hoặc ghi chú của một list (so với bản lưu trước). Chỉ mang người cần báo, không mang nội dung. Chỉ để thông báo, không có tín hiệu SSE.",
+    schema: ContentMentionEvent,
+    audience: () => null,
+  },
+  {
     name: "ws.next_task.refill",
     version: 1,
     description: "Một bảng Datahub vừa có cột Việc tiếp theo hoặc Hạn việc tiếp theo: worker điền giá trị từ các việc đã gắn dòng. Chỉ để worker nghe, không có tín hiệu SSE.",
@@ -235,6 +254,10 @@ export async function emitTaskStatus(ctx: EmitCtx, t: TaskRow, from: string, rea
 
 export async function emitComment(ctx: EmitCtx, p: z.infer<typeof CommentEvent>): Promise<void> {
   await write(ctx, "ws.comment.changed", "ws_comment", p.comment_id, p);
+}
+
+export async function emitContentMention(ctx: EmitCtx, p: z.infer<typeof ContentMentionEvent>): Promise<void> {
+  await write(ctx, "ws.content.mention", "ws_" + p.object_type, p.object_id, p);
 }
 
 export async function emitDueRequest(

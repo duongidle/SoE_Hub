@@ -6,12 +6,13 @@ import { AccessContext, PrincipalLoader, systemScope } from "../../auth/access";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
 import { defineCommand, defineQuery } from "../../core/registry";
-import { anchorState, AnchorIn, collectAnchors, type AnchorT } from "./comment-anchors";
+import { addAnchorMark, anchorState, AnchorIn, AnchorRangeIn, collectAnchors, type AnchorRangeT, type AnchorT } from "./comment-anchors";
+import { freshMentions } from "./content-mentions";
 import { CommentFileOut, commentFiles, MAX_COMMENT_FILES, setCommentFiles, trashCommentFiles } from "./comment-files";
-import { emitComment } from "./events";
-import { loadList } from "./lists";
+import { emitComment, emitContentMention } from "./events";
+import { addNoteAnchor, loadList } from "./lists";
 import { assertRowSeen } from "./row-access";
-import { loadTask, type Ctx } from "./tasks";
+import { addContentAnchor, loadTask, type Ctx } from "./tasks";
 import { fold } from "./quick-add";
 import { recomputePrivacy, viewerOf } from "./visibility";
 
@@ -210,10 +211,49 @@ const oneOf = async (ctx: Ctx, id: string): Promise<CommentOutT> => (await decor
 
 const ANCHOR_REGIONS_OF: Record<ObjectType, readonly string[]> = { task: ["description", "result"], list: ["note"], row: [] };
 
+function checkAnchorShape(t: Target, region: string, parentId: string | undefined): void {
+  if (parentId) throw new AppError("validation_error", "Trả lời không gắn vào đoạn chữ: chỉ bình luận gốc có neo.", { reason: "anchor_on_reply" });
+  if (!ANCHOR_REGIONS_OF[t.type].includes(region)) throw new AppError("validation_error", "Không bình luận theo đoạn ở vùng này.", { reason: "anchor_region_invalid", object_type: t.type, region });
+}
+
+/**
+ * A comment on a piece of text from ANY viewer of the object (design module10 6): the viewer sends the range they selected and the `version` of the content they see; the
+ * SERVER puts the mark into the saved content, in the same transaction as the comment, without a new content version and without changing a word. A different version:
+ * `conflict` (the viewer reloads). Rights: who sees the object (the caller has passed `mustSee`). Returns the anchor to keep on the comment.
+ */
+async function placeAnchor(ctx: Ctx, t: Target, a: AnchorRangeT, parentId: string | undefined): Promise<AnchorT> {
+  checkAnchorShape(t, a.region, parentId);
+  const markId = newId();
+  const apply = (doc: unknown): unknown => {
+    const next = addAnchorMark(doc, a.from, a.to, a.quote, markId);
+    if (!next) throw new AppError("validation_error", "Đoạn đã chọn không còn khớp với nội dung. Tải lại rồi chọn lại.", { reason: "anchor_range_invalid" });
+    return next;
+  };
+  if (t.type === "task") await addContentAnchor(ctx, t.id, a.region as "description" | "result", a.content_version, apply);
+  else await addNoteAnchor(ctx, t.id, a.content_version, apply);
+  return { region: a.region, mark_id: markId, quote: a.quote };
+}
+
+/**
+ * People newly named with "@" in a saved Description, Result or list note (design module10 3.2, 7): compared with the text before the save, told only if they see the object
+ * (the test a mention in a comment uses), never the one who saved, nobody for a private task. Silent for the ones who do not see it (the editor warned at the pick).
+ */
+export async function notifyContentMentions(ctx: Ctx, o: { type: "task" | "list"; id: string; region: "description" | "result" | "note"; before: unknown; after: unknown }): Promise<void> {
+  const fresh = freshMentions(o.before, o.after, ctx.actor.userId);
+  if (fresh.length === 0) return;
+  const t: Target = { type: o.type, id: o.id, tableId: null };
+  const seen = await seeObject(ctx, t);
+  if (!seen || seen.isPrivate) return;
+  const other = forOthers(t);
+  const sees = await Promise.all(fresh.map(async (id) => ((await seeObject(asUser(ctx, id), other)) ? id : null)));
+  const ids = sees.filter((x): x is string => x !== null);
+  if (ids.length === 0) return;
+  await emitContentMention(ctx, { object_type: o.type, object_id: o.id, region: o.region, object_label: seen.label, link: seen.link, author_id: ctx.actor.userId, mention_ids: ids, is_private: false });
+}
+
 /** An anchor is valid on a root comment of a task or a list, in a region of that object, and only when the mark is already in the saved content (so the text is highlighted for everyone). */
 async function checkAnchor(ctx: Ctx, t: Target, a: AnchorT, parentId: string | undefined): Promise<void> {
-  if (parentId) throw new AppError("validation_error", "Trả lời không gắn vào đoạn chữ: chỉ bình luận gốc có neo.", { reason: "anchor_on_reply" });
-  if (!ANCHOR_REGIONS_OF[t.type].includes(a.region)) throw new AppError("validation_error", "Không bình luận theo đoạn ở vùng này.", { reason: "anchor_region_invalid", object_type: t.type, region: a.region });
+  checkAnchorShape(t, a.region, parentId);
   const now = await ctx.db.execute(
     t.type === "task"
       ? sql`SELECT content AS doc FROM ws_task_contents WHERE /*scope:system*/ task_id = ${t.id}::uuid AND region = ${a.region}`
@@ -283,12 +323,13 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
     permission: WRITE,
     aiAllowed: true,
     audit: "write",
-    input: z.object({ ...Obj, body: Body, mentions: Mentions, parent_id: Id.optional(), anchor: AnchorIn.optional().describe("Bình luận gắn vào một đoạn chữ của Mô tả, Kết quả hoặc Ghi chú list: id của mark `commentAnchor` đã lưu trong nội dung, kèm trích đoạn gốc."), file_ids: z.array(Id).max(MAX_COMMENT_FILES).default([]).describe("File đã tải lên (Module 0), của chính bạn, tối đa 5.") }),
+    input: z.object({ ...Obj, body: Body, mentions: Mentions, parent_id: Id.optional(), anchor: AnchorIn.optional().describe("Bình luận gắn vào một đoạn chữ của Mô tả, Kết quả hoặc Ghi chú list: id của mark `commentAnchor` đã lưu trong nội dung, kèm trích đoạn gốc. Dùng khi người viết đã tự lưu mark; người chỉ đọc vùng dùng `anchor_range`."), anchor_range: AnchorRangeIn.optional().describe("Bình luận theo đoạn cho MỌI người xem được đối tượng (kể cả người chỉ đọc vùng): vị trí đoạn đã chọn và phiên bản nội dung đang xem; máy chủ tự gắn mark vào nội dung trong cùng giao dịch, không tạo phiên bản nội dung, không đổi chữ. Lệch phiên bản: conflict. Không dùng cùng `anchor`."), file_ids: z.array(Id).max(MAX_COMMENT_FILES).default([]).describe("File đã tải lên (Module 0), của chính bạn, tối đa 5.") }),
     output: CommentOut,
     http: { method: "POST", path: "/workspace/comments" },
     handler: async (ctx, i) => {
       const t = targetOf(i);
       const seen = await mustSee(ctx, t);
+      if (i.anchor && i.anchor_range) throw new AppError("validation_error", "Chỉ gửi một trong anchor và anchor_range.", { reason: "anchor_both" });
       if (i.anchor) await checkAnchor(ctx, t, i.anchor, i.parent_id);
       const me = ctx.actor.userId;
       let replyTo: string | null = null;
@@ -300,10 +341,12 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
       }
       const mentions = [...new Set(i.mentions)];
       await checkMentions(ctx, t, mentions.filter((x) => x !== me));
+      // The mark goes into the content last of the checks and first of the writes, in the same transaction as the comment: a refused comment leaves no mark.
+      const anchor = i.anchor_range ? await placeAnchor(ctx, t, i.anchor_range, i.parent_id) : (i.anchor ?? null);
       const id = newId();
-      await ctx.db.insert(comments).values({ id, objectType: t.type, objectId: t.id, tableId: t.tableId, body: i.body, mentions, parentId: i.parent_id ?? null, createdBy: me, updatedBy: me, anchor: i.anchor ?? null });
+      await ctx.db.insert(comments).values({ id, objectType: t.type, objectId: t.id, tableId: t.tableId, body: i.body, mentions, parentId: i.parent_id ?? null, createdBy: me, updatedBy: me, anchor });
       if (i.file_ids.length > 0) await setCommentFiles(ctx, cfg, id, i.file_ids);
-      ctx.audit({ type: "ws_comment", id, details: { action: "create", object_type: t.type, object_id: t.id, ...(i.anchor ? { anchor_region: i.anchor.region } : {}), ...(i.file_ids.length ? { files: i.file_ids.length } : {}), ...(seen.isPrivate ? {} : { mentions: mentions.length }) } });
+      ctx.audit({ type: "ws_comment", id, details: { action: "create", object_type: t.type, object_id: t.id, ...(anchor ? { anchor_region: anchor.region } : {}), ...(i.file_ids.length ? { files: i.file_ids.length } : {}), ...(seen.isPrivate ? {} : { mentions: mentions.length }) } });
       const named = new Set(mentions);
       const reply = replyTo && !named.has(replyTo) ? replyTo : null;
       const audience = t.type === "row" ? [] : seen.audience.filter((x) => !named.has(x) && x !== reply);
