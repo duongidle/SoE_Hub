@@ -25,11 +25,13 @@ const sizeText = (b: number): string => (b >= 1_048_576 ? `${(b / 1_048_576).toF
 const NOUN: Record<CommentTarget["type"], string> = { task: "việc", list: "list", row: "dòng" };
 
 /** The box to write or edit one comment: "@" opens the people of the tree, Ctrl+Enter sends. The server refuses a mention of someone who cannot see the object; the box says who. */
-export function CommentBox({ target, parentId, editId, initial = "", initialPicks = [], initialFiles = [], submitLabel, placeholder, autoFocus, prepare, rollback, onDone, onCancel }: {
+export function CommentBox({ target, parentId, editId, initial = "", initialPicks = [], initialFiles = [], submitLabel, placeholder, autoFocus, prepare, rollback, onConflict, onDone, onCancel }: {
   target: CommentTarget; parentId?: string; editId?: string; initial?: string; initialPicks?: Mentioned[]; initialFiles?: CommentFile[]; submitLabel: string; placeholder: string; autoFocus?: boolean;
   /** A comment on a piece of text: `prepare` puts the mark in the saved content and gives the anchor (null: stop); `rollback` takes the mark off when the comment is refused. */
   prepare?: () => Promise<Record<string, unknown> | null>;
   rollback?: () => void | Promise<void>;
+  /** The content under a comment on a piece of text moved (another version): the caller reloads it. */
+  onConflict?: () => void;
   onDone: () => void; onCancel?: () => void;
 }) {
   const act = useAct();
@@ -111,6 +113,9 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
           const ids = (e.details.user_ids as string[] | undefined) ?? [];
           const names = ids.map((id) => picks.find((p) => p.id === id)?.name).filter(Boolean);
           setError(`${names.length ? names.join(", ") : "Có người được nhắc"} không xem được ${NOUN[target.type]} này. Bỏ nhắc tên hoặc chọn người khác.`);
+        } else if (e instanceof ApiError && e.code === "conflict") {
+          setError("Nội dung vừa được người khác sửa. Đã tải lại, hãy chọn lại đoạn rồi bình luận.");
+          onConflict?.();
         } else setError(e instanceof Error ? e.message : "Không gửi được bình luận.");
         failed = true;
         return true;

@@ -1,9 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Bold, CheckSquare, Italic, List, ListOrdered } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Editor } from "@tiptap/react";
-import { newAnchorId } from "@/components/rich-editor/anchors";
-import { removeAnchor } from "@/components/rich-editor/extensions";
 import { useLatest } from "@/components/rich-editor/latest";
 import { MarkdownButtons, NotionEditorView, useNotionEditor } from "@/components/rich-editor/shell";
 import { Button, Modal } from "@/components/ui/form";
@@ -74,13 +71,12 @@ export function RegionEditor(p: RegionEditorProps) {
       downloadFile: p.attach?.download,
       onAnchorClick: (id) => setFocus({ id, n: Date.now() }),
     },
-    onComment: p.editable
-      ? (ed) => {
-          const { from, to } = ed.state.selection;
-          const quote = from === to ? "" : ed.state.doc.textBetween(from, to, " ").trim().slice(0, 500);
-          if (quote) setCommenting({ from, to, quote });
-        }
-      : undefined,
+    // Anyone who sees the text comments on a piece of it, also a person who only reads this region: the server puts the mark in (design module10 6).
+    onComment: (ed) => {
+      const { from, to } = ed.state.selection;
+      const quote = from === to ? "" : ed.state.doc.textBetween(from, to, " ").trim().slice(0, 500);
+      if (quote) setCommenting({ from, to, quote });
+    },
   });
 
   const save = async (force?: number): Promise<boolean> => {
@@ -168,12 +164,12 @@ export function RegionEditor(p: RegionEditorProps) {
       <RegionThreads target={target} region={p.region} focus={focus} />
       {commenting && editor && (
         <AnchorCommentDialog
-          editor={editor}
           target={target}
           region={p.region}
           range={commenting}
-          save={async () => { dirty.current = true; return save(); }}
-          resave={() => { dirty.current = true; void save(); }}
+          flush={() => save()}
+          getVersion={() => version.current}
+          reload={load}
           onClose={() => setCommenting(null)}
         />
       )}
@@ -181,27 +177,28 @@ export function RegionEditor(p: RegionEditorProps) {
   );
 }
 
-/** The box that opens when text is selected and the comment button pressed: the mark goes into the saved content first, then the comment is sent. */
-function AnchorCommentDialog({ editor, target, region, range, save, resave, onClose }: { editor: Editor; target: CommentTarget; region: AnchorRegion; range: { from: number; to: number; quote: string }; save: () => Promise<boolean>; resave: () => void; onClose: () => void }) {
-  const pending = useLatest<string | null>(null);
+/**
+ * The box that opens when text is selected and the comment button pressed. The editor sends the range and the version of the content it shows; the SERVER puts the mark
+ * into the saved content together with the comment (so a person who only reads the region comments the same way). Unsent typing is saved first so the positions match.
+ */
+function AnchorCommentDialog({ target, region, range, flush, getVersion, reload, onClose }: { target: CommentTarget; region: AnchorRegion; range: { from: number; to: number; quote: string }; flush: () => Promise<boolean>; getVersion: () => number; reload: () => Promise<void>; onClose: () => void }) {
   const prepare = async () => {
-    const id = newAnchorId();
-    pending.set(id);
-    editor.chain().setTextSelection({ from: range.from, to: range.to }).setMark("commentAnchor", { id }).run();
-    if (!(await save())) {
-      removeAnchor(editor, id);
-      throw new Error("Không lưu được nội dung. Nếu có báo \"vừa được người khác sửa\", lấy bản mới rồi bình luận lại.");
-    }
-    return { anchor: { region, mark_id: id, quote: range.quote } };
-  };
-  const rollback = () => {
-    if (pending.current) removeAnchor(editor, pending.current);
-    resave();
+    if (!(await flush())) throw new Error("Không lưu được nội dung. Nếu có báo \"vừa được người khác sửa\", lấy bản mới rồi bình luận lại.");
+    return { anchor_range: { region, from: range.from, to: range.to, quote: range.quote, content_version: getVersion() } };
   };
   return (
     <Modal title="Bình luận về đoạn đã chọn" open onClose={onClose}>
       <blockquote className="mb-3 border-l-2 border-warn-border pl-3 text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="anchor-draft-quote">{range.quote}</blockquote>
-      <CommentBox target={target} submitLabel="Bình luận" placeholder="Viết bình luận về đoạn này, @ để nhắc người" autoFocus prepare={prepare} rollback={rollback} onDone={onClose} onCancel={onClose} />
+      <CommentBox
+        target={target}
+        submitLabel="Bình luận"
+        placeholder="Viết bình luận về đoạn này, @ để nhắc người"
+        autoFocus
+        prepare={prepare}
+        onConflict={() => void reload()}
+        onDone={() => { void reload(); onClose(); }}
+        onCancel={onClose}
+      />
     </Modal>
   );
 }

@@ -244,18 +244,22 @@ export function NotionEditorView({ editor, view, hints, className }: { editor: E
   };
   return (
     <div ref={wrap} className={cn("relative", className)}>
-      {editable && (
+      {(editable || view.canComment) && (
         <BubbleMenu
           editor={editor}
           tippyOptions={{ duration: 100, maxWidth: "calc(100vw - 16px)", placement: "top" }}
-          shouldShow={({ editor: e, state }) => e.isEditable && !state.selection.empty && !(state.selection as { node?: unknown }).node && !e.isActive("codeBlock")}
+          shouldShow={({ editor: e, state }) => (e.isEditable || view.canComment) && !state.selection.empty && !(state.selection as { node?: unknown }).node && !e.isActive("codeBlock")}
         >
-          <div role="toolbar" aria-label="Định dạng chữ đã chọn" className="flex max-w-[calc(100vw-16px)] flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-card p-1 shadow-lg" data-testid="bubble-menu" onMouseDown={(e) => e.preventDefault()}>
-            <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("bold")} aria-label="In đậm" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={15} aria-hidden /></button>
-            <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("italic")} aria-label="In nghiêng" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={15} aria-hidden /></button>
-            <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("strike")} aria-label="Gạch ngang" onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={15} aria-hidden /></button>
-            <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("code")} aria-label="Code" onClick={() => editor.chain().focus().toggleCode().run()}><Code size={15} aria-hidden /></button>
-            <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("link")} aria-label="Gắn link" onClick={() => view.setAsk("link")}><Link2 size={15} aria-hidden /></button>
+          <div role="toolbar" aria-label={editable ? "Định dạng chữ đã chọn" : "Chữ đã chọn"} className="flex max-w-[calc(100vw-16px)] flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-card p-1 shadow-lg" data-testid="bubble-menu" onMouseDown={(e) => e.preventDefault()}>
+            {editable && (
+              <>
+                <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("bold")} aria-label="In đậm" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={15} aria-hidden /></button>
+                <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("italic")} aria-label="In nghiêng" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={15} aria-hidden /></button>
+                <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("strike")} aria-label="Gạch ngang" onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={15} aria-hidden /></button>
+                <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("code")} aria-label="Code" onClick={() => editor.chain().focus().toggleCode().run()}><Code size={15} aria-hidden /></button>
+                <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("link")} aria-label="Gắn link" onClick={() => view.setAsk("link")}><Link2 size={15} aria-hidden /></button>
+              </>
+            )}
             {view.canComment && <button type="button" className={bubbleBtn} aria-label="Bình luận về đoạn này" data-testid="bubble-comment" onClick={() => view.ctxRef.current.onComment?.()}><MessageSquarePlus size={15} aria-hidden /></button>}
           </div>
         </BubbleMenu>

@@ -107,6 +107,19 @@ test("bình luận theo đoạn: chọn chữ, bình luận, đoạn được t�
   await expect(page.getByTestId("anchor-state")).toContainText("Đoạn gốc đã đổi");
 });
 
+test("bình luận theo đoạn của người chỉ đọc vùng: người nhận chọn chữ trong Mô tả của người giao", async () => {
+  const page = userS.page;
+  await page.goto(`/workhub?viec=${taskId}`);
+  const ed = page.getByTestId("editor-description");
+  await expect(ed).toBeVisible();
+  await ed.locator("h2").dblclick();
+  await page.getByTestId("bubble-comment").click();
+  await page.getByPlaceholder(/Viết bình luận về đoạn/).fill("Em hỏi về đoạn này");
+  await page.getByRole("button", { name: "Bình luận", exact: true }).click();
+  await expect(ed.locator(".comment-anchor").first()).toBeVisible();
+  await expect(page.getByTestId("region-threads-description")).toContainText("bình luận");
+});
+
 test("lịch sử phiên bản: người khác sửa Kết quả tạo bản mới; xem bản cũ chỉ đọc và khôi phục", async () => {
   const user = await new ApiClient(API).login(email("user"), PASSWORD());
   const first = await user.call<{ version: number }>("PUT", `/workspace/tasks/${taskId}/content/result`, { text: "bản của nhân viên", json: doc("bản của nhân viên"), version: 0 });

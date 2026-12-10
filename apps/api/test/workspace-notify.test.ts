@@ -355,7 +355,7 @@ describe("morning digest, Workhub part", () => {
 
 describe("@ in a Description, a Result or a list note (design 3.2, 7)", () => {
   const person = (u: { id: string }, label = "Ai đó") => ({ type: "mention", attrs: { id: u.id, label } });
-  const dc = (...ms: Any[]) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Nhờ " }, ...ms] }] });
+  const dc = (...ms: Task[]) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Nhờ " }, ...ms] }] });
   const setDesc = async (w: Who, id: string, region: "description" | "result", json: unknown) => {
     const cur = (await db().execute(sql`SELECT version FROM ws_task_contents WHERE /*scope:system*/ task_id = ${id}::uuid AND region = ${region}`)).rows[0] as { version: number } | undefined;
     await call(w)("workspace.task.content.set", { id, region, json, text: "Nhờ", ...(cur ? { version: cur.version } : {}) });
