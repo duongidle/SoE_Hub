@@ -20,7 +20,7 @@ Cập nhật: 10/12/2026
 
 Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản (CLAUDE.md). Ước token chưa đo.
 
-- [x] 10H Custom field ba vùng (3.3): 10H-A (server) `40b1f09`; 10H-B (web: tab Trường kèm bộ mặc định của cây cho Manager, ô nhập, Phiếu duyệt, hộp trường bắt buộc, nhóm/lọc/sắp xếp/Kanban theo trường). Test 10H-B: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test/workhub apps/api/test/workspace apps/api/test/openapi.test.ts apps/api/test/ban-do-code.test.ts packages/db/test/journal.test.ts`: 20 file, 253 pass, 0 fail, 0 skip (mã ở dòng commit "10H-B xong"); e2e `workhub-fields` desktop 5 pass (chạy để chụp ảnh, xem 10P).
+- [x] 10H Custom field ba vùng (3.3): 10H-A (server) `40b1f09`; 10H-B (web: tab Trường kèm bộ mặc định của cây cho Manager, ô nhập, Phiếu duyệt, hộp trường bắt buộc, nhóm/lọc/sắp xếp/Kanban theo trường). Test 10H-B: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test/workhub apps/api/test/workspace apps/api/test/openapi.test.ts apps/api/test/ban-do-code.test.ts packages/db/test/journal.test.ts`: 20 file, 253 pass, 0 fail, 0 skip (mã `e66407e`, tài liệu sau đó không đổi code); e2e `workhub-fields` desktop 5 pass (chạy để chụp ảnh, xem 10P).
 - [ ] 10I Editor kiểu Notion dùng chung Knowledge (3.2), phiên bản nội dung (Mô tả, Kết quả, ghi chú list), comment theo đoạn, file đính kèm bình luận, ô ma trận "Sửa nhóm", "Sửa ghi chú". 40–45M
 - [ ] 10J Chuỗi duyệt bốn hành động (3.5), mẫu list + áp mẫu vào deal + nhân bản list (2.7), chống trùng việc AI tạo theo nội dung. 30–35M
 - [ ] 10K Dạng xem Bảng (dùng lại grid Datahub), Ma trận Eisenhower, Gantt kèm phụ thuộc theo mục 9.2 (9.2, 9.4). 30–35M
