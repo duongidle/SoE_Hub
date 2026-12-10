@@ -259,6 +259,9 @@ describe("the function against the same rules in JavaScript", () => {
       { name: "due range", params: () => ({ status: "all", due_from: "2026-12-05", due_to: "2026-12-20" }), ok: (_w, x) => !!x.due && x.due >= "2026-12-05" && x.due <= "2026-12-20" },
       { name: "name contains", params: () => ({ status: "all", filter: { field: "name", op: "contains", value: "t12" } }), ok: (_w, x) => x.name.includes("t12") },
       { name: "name contains + open + assignee", params: (w) => ({ status: "open", assignee_id: org[w].id, filter: { and: [{ field: "name", op: "contains", value: "t1" }] } }), ok: (w, x) => x.name.includes("t1") && open.has(x.status) && x.assignee === org[w].id },
+      { name: "name contains in a list (candidates first)", params: () => ({ status: "all", list_id: lists[1]!.id, filter: { field: "name", op: "contains", value: "t" } }), ok: (_w, x) => x.list?.id === lists[1]!.id && x.name.includes("t") },
+      { name: "name contains, open, someone else's tasks", params: () => ({ status: "open", assignee_id: org.userA1.id, filter: { field: "name", op: "contains", value: "t2" } }), ok: (_w, x) => x.assignee === org.userA1.id && open.has(x.status) && x.name.includes("t2") },
+      { name: "name contains, every status, accent and case ignored", params: () => ({ status: "all", filter: { field: "name", op: "contains", value: "T3" } }), ok: (_w, x) => x.name.toLowerCase().includes("t3") },
       { name: "sub-tasks of a parent", params: () => ({ status: "all", parent_id: tasks.find((x) => x.parent)!.parent! }), ok: (_w, x) => x.parent === tasks.find((y) => y.parent)!.parent },
     ];
     void allIds;

@@ -63,11 +63,6 @@ export interface TaskFilter {
   dueTo?: string;
   /** Accent- and case-insensitive substring of the name, the same test as the list filter `contains` (and the same trigram index). */
   nameContains?: string;
-  /**
-   * How the name test runs. `rare` (see `nameIsRare`): few tasks match, so they are read once through the trigram index and every branch filters that set.
-   * Otherwise (default) the test is hidden from the trigram index and applied last in each branch, on the rows the branch already selected by role.
-   */
-  nameMode?: "rare" | "common";
   /** Any other narrowing condition, written over the alias it receives (`t`, `p` or `c`). */
   where?: (a: SQL) => SQL;
 }
@@ -76,21 +71,9 @@ const OPEN_STATUSES = sql`('todo', 'doing', 'review')`;
 const CLOSED_STATUSES = sql`('done', 'wont_do', 'cancelled')`;
 const likeEscape = (s: string): string => s.replace(/[\\%_]/g, (m) => "\\" + m);
 
-/**
- * The name test of the list filter `contains`. `hidden`: written as `(expr || '') LIKE`, which no index matches. Postgres guesses 1 matching row for a
- * pattern like '%giá%' (it cannot estimate a trigram match), so it scans the trigram index once per branch even when half of the tasks match
- * (measured 10/12: 8 branches x 90 ms); hidden, each branch reads only the rows its role index selects.
- */
-function nameTest(a: SQL, needle: string, hidden: boolean): SQL {
-  const col = hidden ? sql`(soe_unaccent(lower(${a}.name)) || '')` : sql`soe_unaccent(lower(${a}.name))`;
-  return sql`${col} LIKE soe_unaccent(lower(${"%" + likeEscape(needle) + "%"})) ESCAPE '\\'`;
-}
-
-/** Few tasks (at most `RARE_NAME_HITS`) contain this text: the caller then passes `nameMode: "rare"`. One probe that stops reading at the limit. */
-const RARE_NAME_HITS = 5000;
-export async function nameIsRare(db: Executor, needle: string): Promise<boolean> {
-  const r = await db.execute(sql`SELECT count(*)::int AS n FROM (SELECT 1 FROM ws_tasks t /*scope:system*/ WHERE t.deleted_at IS NULL AND ${nameTest(sql`t`, needle, false)} LIMIT ${RARE_NAME_HITS + 1}) x`);
-  return (r.rows[0] as { n: number }).n <= RARE_NAME_HITS;
+/** The name test of the list filter `contains`: written so the trigram index (`ws_tasks_name_search_idx`) matches it. */
+function nameTest(a: SQL, needle: string): SQL {
+  return sql`soe_unaccent(lower(${a}.name)) LIKE soe_unaccent(lower(${"%" + likeEscape(needle) + "%"})) ESCAPE '\\'`;
 }
 
 /** The conditions of a filter over the alias `a` of `ws_tasks` (it always excludes deleted tasks). */
@@ -111,7 +94,7 @@ export function filterConds(f: TaskFilter, a: string): SQL[] {
   else if (f.status && f.status !== "all") c.push(sql`${A}.status = ${f.status}`);
   if (f.dueFrom) c.push(sql`${A}.due_date >= ${f.dueFrom}::date`);
   if (f.dueTo) c.push(sql`${A}.due_date <= ${f.dueTo}::date`);
-  if (f.nameContains) c.push(nameTest(A, f.nameContains, f.nameMode !== "rare"));
+  if (f.nameContains) c.push(nameTest(A, f.nameContains));
   if (f.where) c.push(f.where(A));
   return c;
 }
@@ -124,53 +107,45 @@ const and = (c: SQL[]): SQL => sql.join(c, sql` AND `);
  * `columns`: more columns of `ws_tasks` to return next to `id` (a caller that aggregates reads them from here instead of joining the tasks again).
  * When the filter already implies a role on the task (receiver or giver is the viewer or a person of their team or tree, or the viewer is the approver),
  * the branches that cannot add anything are dropped: the answer is the viewer's own private tasks plus the public ones the filter selects.
- * A name search with few hits (`nameMode: "rare"`) first reads the matching tasks ONCE (one trigram scan, a materialized CTE) and every branch filters that
- * small set; a common word is tested last inside each branch, hidden from the trigram index (see `nameTest`).
+ * A name search (`nameContains`) uses the "candidates first" form: the trigram index selects the tasks whose name matches, then each of them is checked
+ * against the rules of design 4 written as one condition (`visiblePred`). The OR is over that small set, never over the whole table (Opus 10/12, question 32).
  */
 export function taskVisibleSql(v: Viewer, filter: TaskFilter | TaskFilter[] = {}, opts: { columns?: string[]; disjoint?: boolean } = {}): SQL {
   if (!v.member) return sql`/*scope*/ SELECT NULL::uuid AS id${sql.join((opts.columns ?? []).map((c) => sql`, NULL AS ${sql.raw(c)}`), sql``)} WHERE false`;
   const alts = Array.isArray(filter) ? filter : [filter];
-  const ctes: SQL[] = [];
-  const groups = alts.map((f, k) => {
-    const g = branchesOf(v, f, opts.columns ?? [], `hit${k}`);
-    if (g.cte) ctes.push(g.cte);
+  const groups = alts.map((f) => {
+    const g = branchesOf(v, f, opts.columns ?? []);
     return sql`(${sql.join(g.branches.map((b) => sql`(${b})`), g.disjoint ? sql` UNION ALL ` : sql` UNION `)})`;
   });
-  return sql`/*scope*/ ${ctes.length > 0 ? sql`WITH ${sql.join(ctes, sql`, `)} ` : sql``}${sql.join(groups, opts.disjoint ? sql` UNION ALL ` : sql` UNION `)}`;
+  return sql`/*scope*/ ${sql.join(groups, opts.disjoint ? sql` UNION ALL ` : sql` UNION `)}`;
 }
 
-function impliesRole(v: Viewer, f: TaskFilter): boolean {
+export function impliesRole(v: Viewer, f: TaskFilter): boolean {
   const allowed = new Set([v.userId, ...v.team, ...v.tree]);
   if (f.assigneeIds && f.assigneeIds.length > 0 && f.assigneeIds.every((x) => allowed.has(x))) return true;
   if (f.assignerId && allowed.has(f.assignerId)) return true;
   return f.approverId === v.userId;
 }
 
-/** The columns the branches read from the tasks the filter selected (what the `hit` CTE of a name search carries). */
-const HIT_COLUMNS = ["id", "is_private", "assigner_id", "assignee_id", "current_approver_id", "list_id", "parent_id"];
-
-function branchesOf(v: Viewer, f: TaskFilter, columns: string[], hitName: string): { cte?: SQL; branches: SQL[]; disjoint: boolean } {
+function branchesOf(v: Viewer, f: TaskFilter, columns: string[]): { branches: SQL[]; disjoint: boolean } {
   const u = v.userId;
-  const hit = !!f.nameContains && f.nameMode === "rare";
-  const rel = sql.raw(hit ? hitName : "ws_tasks");
+  const rel = sql.raw("ws_tasks");
   const cols = (a: string): SQL => sql.raw(["id", ...columns].map((c) => `${a}.${c}`).join(", "));
-  // The filter is already applied inside the `hit` CTE; on the table itself every branch applies it.
-  const live = (a: string): SQL => (hit ? sql`true` : and(filterConds(f, a)));
-  const cte = hit
-    ? sql`${sql.raw(hitName)} AS MATERIALIZED (SELECT ${sql.raw([...new Set([...HIT_COLUMNS, ...columns])].map((c) => `t.${c}`).join(", "))} FROM ws_tasks t WHERE ${and(filterConds(f, "t"))})`
-    : undefined;
+  const live = (a: string): SQL => and(filterConds(f, a));
+  if (!impliesRole(v, f) && f.nameContains) {
+    return { disjoint: true, branches: [sql`SELECT ${cols("t")} FROM ws_tasks t WHERE ${live("t")} AND ${visiblePred(v, "t")}`] };
+  }
   if (impliesRole(v, f)) {
     return {
-      cte,
       disjoint: true,
       branches: [
-        sql`SELECT ${cols("t")} FROM ${rel} t WHERE ${live("t")} AND t.is_private AND t.assigner_id = ${u}::uuid`,
+        // A private task has the same giver and receiver: with receivers that are not the viewer (the staff page) there is none to read.
+        ...(f.assigneeIds && !f.assigneeIds.includes(u) ? [] : [sql`SELECT ${cols("t")} FROM ${rel} t WHERE ${live("t")} AND t.is_private AND t.assigner_id = ${u}::uuid`]),
         sql`SELECT ${cols("t")} FROM ${rel} t WHERE ${live("t")} AND NOT t.is_private`,
       ],
     };
   }
   return {
-    cte,
     disjoint: false,
     branches: [
       ...ownBranches(v, live("t"), rel, cols("t")),
@@ -183,6 +158,37 @@ function branchesOf(v: Viewer, f: TaskFilter, columns: string[], hitName: string
         AND c.parent_id IN (${sql.join(ownBranches(v, sql`t.deleted_at IS NULL AND t.id IN (SELECT k.parent_id FROM ${rel} k WHERE k.parent_id IS NOT NULL AND NOT k.is_private AND ${live("k")})`, sql.raw("ws_tasks"), sql.raw("t.id")), sql` UNION `)})`,
     ],
   };
+}
+
+/**
+ * The rules of design 4 as ONE condition over the alias `a` of `ws_tasks` (the same rules as the UNION branches below). Only for a set of tasks already
+ * narrowed by an index (a name search): over the whole table this OR measured 4-5 times slower than the UNION.
+ */
+function ownPred(v: Viewer, a: string): SQL {
+  const A = sql.raw(a);
+  const u = v.userId;
+  const parts: SQL[] = [
+    sql`${A}.assigner_id = ${u}::uuid`,
+    sql`${A}.assignee_id = ${u}::uuid`,
+    sql`${A}.current_approver_id = ${u}::uuid`,
+    sql`EXISTS (SELECT 1 FROM ws_task_watchers w WHERE w.task_id = ${A}.id AND w.user_id = ${u}::uuid)`,
+    sql`EXISTS (SELECT 1 FROM ws_list_members m WHERE m.list_id = ${A}.list_id AND m.user_id = ${u}::uuid AND m.role = 'manager')`,
+    sql`EXISTS (SELECT 1 FROM ws_list_members m WHERE m.list_id = ${A}.list_id AND m.user_id = ${u}::uuid AND m.role IN ('member', 'follower')
+      AND NOT EXISTS (SELECT 1 FROM ws_list_permissions p WHERE p.list_id = m.list_id AND p.role = m.role AND p.permission = 'see_others' AND NOT p.allowed))`,
+  ];
+  const people = [...new Set([...v.team, ...v.tree])];
+  if (people.length > 0) parts.push(sql`${A}.assigner_id = ANY(${uuidArray(people)})`, sql`${A}.assignee_id = ANY(${uuidArray(people)})`);
+  return sql`((${A}.is_private AND ${A}.assigner_id = ${u}::uuid) OR (NOT ${A}.is_private AND (${sql.join(parts, sql` OR `)})))`;
+}
+
+/** Rules 1-6 of design 4 as one condition over the alias `a` (a task that is not deleted). `false` for a person with no Workhub rights. */
+export function visiblePred(v: Viewer, a: string): SQL {
+  if (!v.member) return sql`false`;
+  const A = sql.raw(a);
+  const u = v.userId;
+  return sql`(${ownPred(v, a)}
+    OR (NOT ${A}.is_private AND ${A}.id IN (SELECT c.parent_id FROM ws_tasks c WHERE c.assignee_id = ${u}::uuid AND c.deleted_at IS NULL AND c.parent_id IS NOT NULL))
+    OR (NOT ${A}.is_private AND ${A}.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM ws_tasks p WHERE p.id = ${A}.parent_id AND p.deleted_at IS NULL AND ${ownPred(v, "p")})))`;
 }
 
 /** Rules 1, 2, 3 and 5 of design 4 (everything but the rules about sub-tasks), each one a `SELECT` of `out` over `rel t` (the tasks table, or the tasks of a name search) narrowed by `live`. */

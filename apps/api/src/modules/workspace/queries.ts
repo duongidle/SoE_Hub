@@ -7,7 +7,7 @@ import { attachmentsOf } from "./attachments";
 import { openDueRequest } from "./due-requests";
 import { tagsOf } from "./tags";
 import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
-import { nameIsRare, taskVisibleSql, viewerOf, type TaskFilter, type Viewer } from "./visibility";
+import { impliesRole, taskVisibleSql, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
 
 export const taskFields: FieldMap = {
   id: { type: "uuid", expr: sql`t.id` },
@@ -22,8 +22,8 @@ export const taskFields: FieldMap = {
   human_only: { type: "boolean", expr: sql`t.human_only` },
   assigner_id: { type: "uuid", expr: sql`t.assigner_id` },
   assignee_id: { type: "uuid", expr: sql`t.assignee_id` },
-  assigner_name: { type: "text", expr: sql`ua.full_name`, sortable: false },
-  assignee_name: { type: "text", expr: sql`ub.full_name`, sortable: false },
+  assigner_name: { type: "text", expr: sql`(SELECT /*scope:system*/ u.full_name FROM users u WHERE u.id = t.assigner_id)`, sortable: false },
+  assignee_name: { type: "text", expr: sql`(SELECT /*scope:system*/ u.full_name FROM users u WHERE u.id = t.assignee_id)`, sortable: false },
   priority: { type: "enum", expr: sql`t.priority`, values: ["high", "medium", "low"], sortExpr: sql`CASE t.priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END` },
   due_date: { type: "date", expr: sql`t.due_date` },
   due_at: { type: "datetime", expr: sql`t.due_at` },
@@ -44,7 +44,8 @@ export const taskFields: FieldMap = {
   created_at: { type: "datetime", expr: sql`t.created_at` },
   updated_at: { type: "datetime", expr: sql`t.updated_at` },
 };
-const from = sql`ws_tasks t LEFT JOIN users ua ON ua.id = t.assigner_id LEFT JOIN users ub ON ub.id = t.assignee_id`;
+// The names are scalar sub-queries, not joins: they run for the rows of the page only, after the sort and the limit.
+const from = sql`ws_tasks t`;
 const OPEN_SQL = sql`t.status IN ('todo', 'doing', 'review')`;
 
 /**
@@ -117,14 +118,16 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
     status: i.status ?? "open",
     ...(i.due_from ? { dueFrom: i.due_from } : {}),
     ...(i.due_to ? { dueTo: i.due_to } : {}),
-    ...(needle ? { nameContains: needle, nameMode: ((await nameIsRare(ctx.db, needle)) ? "rare" : "common") as "rare" | "common" } : {}),
+    ...(needle ? { nameContains: needle } : {}),
     ...opts.filter,
   };
   const inbox: TaskFilter[] = [
     { ...push, ...(push.assigneeIds ? {} : { assigneeIds: [v.userId] }), where: (a) => (push.where ? sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL) AND ${push.where(a)}` : sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL)`) },
     { ...push, unassigned: true, createdBy: v.userId },
   ];
-  const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${opts.visible ?? taskVisibleSql(v, i.in_inbox ? inbox : push)})`];
+  // A name search checks the rules on the tasks the trigram index selects ("candidates first", see `visiblePred`); every other read pushes its filter into the UNION.
+  const seen = opts.visible ? sql`t.id IN (${opts.visible})` : needle && !i.in_inbox && !impliesRole(v, push) ? visiblePred(v, "t") : sql`t.id IN (${taskVisibleSql(v, i.in_inbox ? inbox : push)})`;
+  const conds: SQL[] = [sql`t.deleted_at IS NULL`, seen];
   if (i.assignee_id) conds.push(sql`t.assignee_id = ${i.assignee_id}::uuid`);
   if (i.assigner_id) conds.push(sql`t.assigner_id = ${i.assigner_id}::uuid`);
   if (i.list_id) conds.push(sql`t.list_id = ${i.list_id}::uuid`);

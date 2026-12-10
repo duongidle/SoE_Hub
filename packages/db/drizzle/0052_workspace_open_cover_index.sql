@@ -1,0 +1,2 @@
+-- Nhân viên của tôi: đếm việc mở của cả đội chỉ đọc index (index-only scan), không đọc bảng. Chỉ việc công, vì việc riêng tư không bao giờ thuộc nhân viên của người khác.
+CREATE INDEX "ws_tasks_open_assignee_cover_idx" ON "ws_tasks" USING btree ("assignee_id", "status", "due_date", "completed_at", "updated_at") WHERE "deleted_at" IS NULL AND NOT "is_private" AND "status" IN ('todo', 'doing', 'review');
