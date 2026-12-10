@@ -391,11 +391,18 @@ export const wsTags = pgTable(
     /** Folded name (no case, no accents), for finding and for the unique rule. */
     nameNorm: text("name_norm").notNull(),
     color: text("color"),
+    /** The parent tag (10L): `#khách/ngân-hàng/kỳ-1` is three tags, each the child of the one before. Same scope, tree and owner as its child. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => wsTags.id),
   },
-  (t) => [
-    uniqueIndex("ws_tags_shared_uq").on(t.treeId, t.nameNorm).where(sql`${t.scope} = 'shared'`),
-    uniqueIndex("ws_tags_personal_uq").on(t.ownerId, t.nameNorm).where(sql`${t.scope} = 'personal'`),
-  ],
+  (t) => {
+    const top = sql`coalesce(${t.parentId}, '00000000-0000-0000-0000-000000000000'::uuid)`;
+    return [
+      // A name is unique among the children of one parent (the same name may sit under two different parents).
+      uniqueIndex("ws_tags_shared_uq").on(t.treeId, top, t.nameNorm).where(sql`${t.scope} = 'shared' AND ${t.deletedAt} IS NULL`),
+      uniqueIndex("ws_tags_personal_uq").on(t.ownerId, top, t.nameNorm).where(sql`${t.scope} = 'personal' AND ${t.deletedAt} IS NULL`),
+      index("ws_tags_parent_idx").on(t.parentId).where(sql`${t.parentId} IS NOT NULL`),
+    ];
+  },
 );
 
 export const wsTaskTags = pgTable(
@@ -411,6 +418,33 @@ export const wsTaskTags = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.taskId, t.tagId] }), index("ws_task_tags_tag_idx").on(t.tagId, t.taskId)],
+);
+
+/**
+ * A saved view of one person (design module10 9.2, 9.5, 10L): name, where it applies (`list` = one list, `all` = the whole Workhub), the kind of view
+ * (null = a saved FILTER, which works in every view and shows in the sidebar like a smart list), the filter (the structure of `filters.ts`), group, sort
+ * and the columns of the Table. Private to the owner.
+ */
+export const wsSavedViews = pgTable(
+  "ws_saved_views",
+  {
+    ...standardColumns(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    /** `list` | `all`. */
+    scopeKind: text("scope_kind").notNull().default("all"),
+    listId: uuid("list_id").references(() => wsLists.id),
+    /** `list` | `board` | `calendar` | `table` | `gantt` | `matrix`, or null (a saved filter). */
+    viewType: text("view_type"),
+    filter: jsonb("filter"),
+    groupBy: text("group_by"),
+    sort: text("sort"),
+    columns: jsonb("columns"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("ws_saved_views_owner_idx").on(t.ownerId, t.position).where(sql`${t.deletedAt} IS NULL`), index("ws_saved_views_list_idx").on(t.listId).where(sql`${t.listId} IS NOT NULL`)],
 );
 
 /** A file attached to a task (design 3.10): the file stays the uploader's (Module 0); whoever sees the task may download it. */

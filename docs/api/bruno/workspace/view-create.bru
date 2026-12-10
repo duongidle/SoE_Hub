@@ -1,0 +1,32 @@
+meta {
+  name: workspace.view.create
+  type: http
+  seq: 108
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/views
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "Việc gấp của tôi",
+    "scope": "all",
+    "view_type": "table",
+    "filter_expr": "người nhận = tôi AND hạn < 7d",
+    "sort": "due_date:asc"
+  }
+}
+
+docs {
+  Lưu một view hoặc một bộ lọc: tên, phạm vi, dạng xem, bộ lọc, nhóm, sắp xếp, cột.
+  Quyền: `workspace:task:write`.
+}

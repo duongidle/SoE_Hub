@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listParamsShape } from "@soe/shared";
+import { FilterSchema, jsonParam, listParamsShape } from "@soe/shared";
 import { sql } from "drizzle-orm";
 import { registerTrashTable } from "@soe/db";
 import { registerOwnedTable } from "../../auth/query-guard";
@@ -23,15 +23,17 @@ export { workspaceVersionOperations, purgeContentVersions } from "./versions";
 export { workspaceFieldOperations } from "./field-ops";
 export { workspaceTemplateOperations } from "./template-ops";
 export { workspaceViewOperations } from "./view-ops";
+export { workspaceFilterOperations } from "./filter-ops";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
-for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions", "ws_templates", "ws_task_deps", "ws_matrix_overrides"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions", "ws_templates", "ws_task_deps", "ws_matrix_overrides", "ws_saved_views"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");
 registerPrivateAuditTarget("ws_folder");
 registerPrivateAuditTarget("ws_template");
 registerPrivateAuditTarget("ws_tag");
+registerPrivateAuditTarget("ws_saved_view");
 registerPrivateAuditTarget("ws_field");
 
 /** Trash of lists (design 2.3: 7 days) and sections. The rows that hang on them are removed with them (the foreign keys do not cascade). */
@@ -73,6 +75,9 @@ const ListInput = z.object({
   in_inbox: z.coerce.boolean().optional(),
   approver_id: Id.optional(),
   tag_id: Id.optional(),
+  adv: jsonParam(FilterSchema).describe("Bộ lọc nâng cao dạng cây (xem workspace.filter.parse): điều kiện {field, op, value}, {and:[...]}, {or:[...]}, một cấp nhóm."),
+  adv_expr: z.string().max(2000).optional().describe("Bộ lọc nâng cao viết bằng biểu thức (xem workspace.filter.parse)."),
+  saved_filter_id: Id.optional().describe("Mã view đã lưu của tôi: dùng bộ lọc của nó."),
   due_from: DateStr.optional(),
   due_to: DateStr.optional(),
 });

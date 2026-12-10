@@ -1,15 +1,17 @@
 import { sql, type SQL } from "drizzle-orm";
-import { listPage, type FieldMap } from "@soe/db";
+import { z } from "zod";
+import { compileFilter, exprOf, listPage, type FieldMap } from "@soe/db";
 import { AppError, type FilterNode } from "@soe/shared";
 import type { ListOutput } from "../../core/types";
 import { approvalDetail } from "./approval";
 import { attachmentsOf } from "./attachments";
 import { depsOfTask } from "./deps";
-import { canFillRegion, cfFieldMap, cfPushdown, cfRefs, fieldsOfTask, loadCfDefs } from "./fields";
+import { advFromInput, type AdvInput } from "./filters";
+import { canFillRegion, cfFieldMap, cfIdOf, cfPushdown, cfRefs, fieldsOfTask, loadCfDefs } from "./fields";
 import { openDueRequest } from "./due-requests";
-import { tagsOf } from "./tags";
+import { tagsOf, tagWithDescendants } from "./tags";
 import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
-import { impliesRole, taskVisibleSql, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
+import { impliesRole, inboxPred, taskVisibleSql, uuidArray, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
 
 export const taskFields: FieldMap = {
   id: { type: "uuid", expr: sql`t.id` },
@@ -56,10 +58,7 @@ const OPEN_SQL = sql`t.status IN ('todo', 'doing', 'review')`;
  * Postgres uses it; the exact condition follows.
  */
 export function inboxCond(userId: string): SQL {
-  const exact = sql`((t.parent_id IS NULL AND t.list_id IS NULL AND t.row_id IS NULL) OR (t.kind <> 'meeting' AND t.priority IS NULL) OR t.due_date IS NULL OR t.assignee_id IS NULL)`;
-  return sql`t.deleted_at IS NULL AND ${OPEN_SQL} AND (
-    (t.assignee_id = ${userId}::uuid AND (t.list_id IS NULL OR t.priority IS NULL OR t.due_date IS NULL) AND ${exact})
-    OR (t.assignee_id IS NULL AND t.created_by = ${userId}::uuid))`;
+  return inboxPred(userId, sql.raw("t"));
 }
 
 interface ListParams {
@@ -71,7 +70,7 @@ interface ListParams {
   include_total?: boolean;
 }
 
-export interface TaskListFilters {
+export interface TaskListFilters extends AdvInput {
   assignee_id?: string;
   assigner_id?: string;
   list_id?: string;
@@ -81,7 +80,7 @@ export interface TaskListFilters {
   in_inbox?: boolean;
   /** Tasks waiting for this person's approval ("Chờ tôi duyệt"). */
   approver_id?: string;
-  /** A shared tag of the tree, or the caller's own personal tag. Someone else's personal tag matches nothing. */
+  /** A shared tag of the tree, or the caller's own personal tag; its children count too. Someone else's personal tag matches nothing. */
   tag_id?: string;
   due_from?: string;
   due_to?: string;
@@ -101,21 +100,21 @@ function nameNeedle(f: FilterNode | null | undefined): string | undefined {
   return f.field === "name" && f.op === "contains" && typeof f.value === "string" && f.value.trim() !== "" ? f.value : undefined;
 }
 
-/** Every read of tasks goes through here: the visibility function is part of the base condition. */
-/** `extra`: conditions of the caller inside the module (the staff page), added to the base condition. */
-/** `opts.filter`: more narrowing pushed into the visibility branches (the staff page). The exact conditions stay in `extra`. */
-/** `opts.visible`: a `SELECT id` that replaces the shared visibility function, for the one path that opens tasks from a Datahub row (design 4, rule 7; `rows.ts`). */
-export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = [], opts: { visible?: SQL; filter?: TaskFilter } = {}): Promise<ListOutput> {
+/** What a read of tasks selects: the table, its fields, and the base condition (visibility function included). `listTasks` and `totalTasks` both read it. */
+async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[], opts: { visible?: SQL; filter?: TaskFilter }, moreCf: string[] = []): Promise<{ fields: FieldMap; baseWhere: SQL }> {
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
   // The same narrowing as the exact conditions below, pushed into every branch of the visibility function.
   const kind = i.kind;
   const needle = opts.visible ? undefined : nameNeedle(i.filter);
   // Custom fields named by the filter or the sort (`cf_<id>`): their conditions are pushed into every branch like the others, the exact ones stay in the list filter.
-  const cfDefs = await loadCfDefs(ctx, cfRefs(i.filter, i.sort));
+  const cfDefs = await loadCfDefs(ctx, [...new Set([...cfRefs(i.filter, i.sort), ...moreCf])]);
   const cfPush = cfPushdown(i.filter, cfDefs);
+  // The advanced filter (design 9.5): one condition over the alias, pushed into every branch AND applied to the result, so it is exact in both places.
+  const adv = await advFromInput(ctx, v, i);
   const wheres: ((a: SQL) => SQL)[] = [];
   if (kind) wheres.push((a: SQL) => sql`${a}.kind = ${kind}`);
   if (cfPush) wheres.push(cfPush);
+  if (adv) wheres.push((a: SQL) => adv.where(a));
   if (opts.filter?.where) wheres.push(opts.filter.where);
   const push: TaskFilter = {
     ...(i.assignee_id ? { assigneeIds: [i.assignee_id] } : {}),
@@ -148,14 +147,28 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
   else if (st !== "all") conds.push(sql`t.status = ${st}`);
   conds.push(...extra);
   if (i.in_inbox) conds.push(inboxCond(v.userId));
+  if (adv) conds.push(adv.where(sql.raw("t")));
   if (i.approver_id) conds.push(sql`t.current_approver_id = ${i.approver_id}::uuid`);
-  if (i.tag_id) conds.push(sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = t.id AND x.tag_id = ${i.tag_id}::uuid AND (g.scope = 'shared' OR g.owner_id = ${v.userId}::uuid))`);
+  // A parent tag finds the tasks of its children too (design 9.5).
+  if (i.tag_id) conds.push(sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = t.id AND x.tag_id = ANY(${uuidArray(await tagWithDescendants(ctx.db, [i.tag_id]))}) AND (g.scope = 'shared' OR g.owner_id = ${v.userId}::uuid))`);
   if (i.due_from) conds.push(sql`t.due_date >= ${i.due_from}::date`);
   if (i.due_to) conds.push(sql`t.due_date <= ${i.due_to}::date`);
-  return listPage(ctx.db, {
-    from,
+  return {
     fields: cfDefs.length > 0 ? { ...taskFields, ...cfFieldMap(cfDefs, sql`t`) } : taskFields,
     baseWhere: sql.join(conds.map((c) => sql`(${c})`), sql` AND `),
+  };
+}
+
+/** Every read of tasks goes through here: the visibility function is part of the base condition. */
+/** `extra`: conditions of the caller inside the module (the staff page), added to the base condition. */
+/** `opts.filter`: more narrowing pushed into the visibility branches (the staff page). The exact conditions stay in `extra`. */
+/** `opts.visible`: a `SELECT id` that replaces the shared visibility function, for the one path that opens tasks from a Datahub row (design 4, rule 7; `rows.ts`). */
+export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = [], opts: { visible?: SQL; filter?: TaskFilter } = {}): Promise<ListOutput> {
+  const q = await taskQuery(ctx, i, v, extra, opts);
+  return listPage(ctx.db, {
+    from,
+    fields: q.fields,
+    baseWhere: q.baseWhere,
     filter: i.filter,
     sort: i.sort,
     defaultSort: [{ field: i.in_inbox ? "created_at" : "due_date", dir: i.in_inbox ? "desc" : "asc" }, { field: "id", dir: "asc" }],
@@ -164,6 +177,32 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
     cursor: i.cursor,
     includeTotal: i.include_total,
   });
+}
+
+export const AGGS = ["sum", "avg", "min", "max", "count"] as const;
+export const TotalColumn = z.object({ field: z.string().min(1).max(100), agg: z.enum(AGGS).default("sum") });
+export const TotalsOut = z.object({
+  count: z.number().int(),
+  values: z.array(z.object({ field: z.string(), agg: z.string(), value: z.number().nullable() })),
+});
+
+/**
+ * The totals of a number column over the SAME tasks a list with these filters returns (design 9.2: the foot of the Table). One place computes them: the
+ * Table shows what this returns. Number columns: `estimate_min`, `due_change_count`, `child_total`, `child_done`, and a custom field of a number type (`cf_<id>`).
+ */
+export async function totalTasks(ctx: Ctx, i: TaskListFilters & ListParams & { columns: z.infer<typeof TotalColumn>[] }, v: Viewer): Promise<z.infer<typeof TotalsOut>> {
+  const cfIds = i.columns.map((c) => cfIdOf(c.field)).filter((x): x is string => !!x);
+  const q = await taskQuery(ctx, i, v, [], {}, cfIds);
+  for (const c of i.columns) {
+    const spec = q.fields[c.field];
+    if (!spec || spec.type !== "number") throw new AppError("invalid_filter", `Cột "${c.field}" không phải cột số để cộng.`, { field: c.field });
+  }
+  const filterSql = compileFilter(i.filter, q.fields);
+  const where = filterSql ? sql`${q.baseWhere} AND ${filterSql}` : q.baseWhere;
+  const parts = i.columns.map((c, n) => sql`${sql.raw(c.agg)}(${exprOf(q.fields[c.field]!)})::float8 AS ${sql.identifier(`v${n}`)}`);
+  const r = await ctx.db.execute(sql`SELECT count(*)::int AS n${parts.length > 0 ? sql`, ${sql.join(parts, sql`, `)}` : sql``} FROM ${from} WHERE ${where}`);
+  const row = r.rows[0] as Record<string, number | null>;
+  return { count: row.n as number, values: i.columns.map((c, n) => ({ field: c.field, agg: c.agg, value: row[`v${n}`] ?? null })) };
 }
 
 /** One task for its detail pane: the task, followers, sub-tasks (name, receiver, status), Description and Result, and what the caller may do. */

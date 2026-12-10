@@ -1,0 +1,20 @@
+meta {
+  name: workspace.view.list
+  type: http
+  seq: 107
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/views
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  View đã lưu của tôi (riêng từng người), theo thứ tự đã sắp.
+  Quyền: `workspace:task:read`.
+}

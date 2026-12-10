@@ -40,6 +40,14 @@ export async function viewerOf(ctx: Ctx): Promise<Viewer> {
   return { userId: p.userId, member, isManager, isLeader, tree: member && isManager ? await others("manager") : [], team: member && isLeader ? await others("leader") : [] };
 }
 
+/** The Inbox condition of design 2.1 over the alias `a` of `ws_tasks` (the text of the partial index is repeated so that Postgres uses it). */
+export function inboxPred(userId: string, A: SQL): SQL {
+  const exact = sql`((${A}.parent_id IS NULL AND ${A}.list_id IS NULL AND ${A}.row_id IS NULL) OR (${A}.kind <> 'meeting' AND ${A}.priority IS NULL) OR ${A}.due_date IS NULL OR ${A}.assignee_id IS NULL)`;
+  return sql`${A}.deleted_at IS NULL AND ${A}.status IN ('todo', 'doing', 'review') AND (
+    (${A}.assignee_id = ${userId}::uuid AND (${A}.list_id IS NULL OR ${A}.priority IS NULL OR ${A}.due_date IS NULL) AND ${exact})
+    OR (${A}.assignee_id IS NULL AND ${A}.created_by = ${userId}::uuid))`;
+}
+
 export const uuidArray = (ids: string[]): SQL => sql`${`{${ids.join(",")}}`}::uuid[]`;
 
 /**
@@ -186,7 +194,8 @@ export function visiblePred(v: Viewer, a: string): SQL {
   if (!v.member) return sql`false`;
   const A = sql.raw(a);
   const u = v.userId;
-  return sql`(${ownPred(v, a)}
+  // The marker tells the query guard that the visibility rules are applied (also when the caller selects only a few columns).
+  return sql`(/*scope*/ ${ownPred(v, a)}
     OR (NOT ${A}.is_private AND ${A}.id IN (SELECT c.parent_id FROM ws_tasks c WHERE c.assignee_id = ${u}::uuid AND c.deleted_at IS NULL AND c.parent_id IS NOT NULL))
     OR (NOT ${A}.is_private AND ${A}.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM ws_tasks p WHERE p.id = ${A}.parent_id AND p.deleted_at IS NULL AND ${ownPred(v, "p")})))`;
 }

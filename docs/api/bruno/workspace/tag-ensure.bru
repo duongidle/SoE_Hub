@@ -1,0 +1,29 @@
+meta {
+  name: workspace.tag.ensure
+  type: http
+  seq: 113
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tags/ensure
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "path": "khách/ngân-hàng/kỳ-1",
+    "scope": "personal"
+  }
+}
+
+docs {
+  Lấy tag theo đường dẫn, tạo đủ các tầng còn thiếu.
+  Quyền: `workspace:task:write`.
+}

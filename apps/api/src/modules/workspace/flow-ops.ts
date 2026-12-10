@@ -7,7 +7,7 @@ import { addAttachment, AddAttachmentInput, attachmentUrl, removeAttachment } fr
 import { CreateDueRequestInput, createDueRequest, DecideDueInput, decideDueRequest, DueRequestOut, listDueRequests, withdrawDueRequest } from "./due-requests";
 import { quickParse } from "./quick-add";
 import { chainOf, RecurrenceOut, SetRecurrenceInput, setRecurrence } from "./recurrence";
-import { CreateTagInput, createTag, deleteTag, listTags, TagOut, taskTagAdd, taskTagRemove, UpdateTagInput, updateTag } from "./tags";
+import { CreateTagInput, createTag, deleteTag, EnsureTagInput, ensureTagPath, listTags, TagOut, taskTagAdd, taskTagRemove, UpdateTagInput, updateTag } from "./tags";
 import { changeStatus, TaskOut, taskOut } from "./tasks";
 
 const Id = z.uuid();
@@ -160,8 +160,19 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
       handler: async (ctx, i) => createTag(ctx, i),
     }),
     defineCommand({
+      name: "workspace.tag.ensure",
+      summary: "Lấy tag theo đường dẫn `khách/ngân-hàng/kỳ-1`, tạo đủ các tầng còn thiếu (nhập nhanh `#a/b/c`).",
+      description: "Đường dẫn đã có đủ thì không đổi gì và không cần quyền tạo. Tạo tag chung cần là Manager, Leader hoặc Quản lý list; mặc định tạo tag riêng. Trả tag ở tầng cuối kèm `created` (số tag mới tạo).",
+      permission: WRITE,
+      aiAllowed: true,
+      input: EnsureTagInput,
+      output: TagOut.extend({ created: z.number().int() }),
+      http: { method: "POST", path: "/workspace/tags/ensure", status: 201 },
+      handler: async (ctx, i) => ensureTagPath(ctx, i),
+    }),
+    defineCommand({
       name: "workspace.tag.update",
-      summary: "Đổi tên hoặc màu tag (tag chung: Manager, Leader, Quản lý list; tag riêng: chủ).",
+      summary: "Đổi tên, màu hoặc tag cha (`parent_id`, null = lên tầng trên cùng) của tag. Chặn vòng (`tag_cycle`) và quá 6 tầng. Tag chung: Manager, Leader, Quản lý list; tag riêng: chủ.",
       permission: WRITE,
       aiAllowed: true,
       input: UpdateTagInput,
@@ -171,20 +182,20 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
     }),
     defineCommand({
       name: "workspace.tag.delete",
-      summary: "Xoá tag, gỡ khỏi mọi việc. Tag đang dùng: lỗi conflict `tag_in_use` kèm số việc; gọi lại với `confirm: true`.",
+      summary: "Xoá tag, gỡ khỏi mọi việc; tag con được đưa lên một tầng. Tag đang dùng: lỗi conflict `tag_in_use` kèm số việc và số tag con; gọi lại với `confirm: true`.",
       permission: WRITE,
       aiAllowed: true,
       input: z.object({ id: Id, confirm: z.boolean().optional() }),
-      output: z.object({ id: Id, removed_from: z.number().int() }),
+      output: z.object({ id: Id, removed_from: z.number().int(), children_moved: z.number().int() }),
       http: { method: "DELETE", path: "/workspace/tags/:id" },
       handler: async (ctx, i) => deleteTag(ctx, i),
     }),
     defineQuery({
       name: "workspace.tag.list",
-      summary: "Tag chung của cây và tag riêng của tôi (tìm không phân biệt dấu), kèm số việc đang dùng.",
+      summary: "Tag chung của cây và tag riêng của tôi kèm `path` (`a/b/c`), `parent_id` và số việc đang dùng; cha đứng trước con. `q` tìm không phân biệt dấu trong cả đường dẫn.",
       permission: READ,
       aiAllowed: true,
-      input: z.object({ q: z.string().max(60).optional() }),
+      input: z.object({ q: z.string().max(200).optional() }),
       http: { method: "GET", path: "/workspace/tags" },
       handler: async (ctx, i) => listTags(ctx, i),
     }),

@@ -1,0 +1,21 @@
+meta {
+  name: workspace.view.delete
+  type: http
+  seq: 110
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/views/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá một view đã lưu của tôi.
+  Quyền: `workspace:task:write`.
+}

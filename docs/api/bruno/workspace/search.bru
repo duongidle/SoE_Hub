@@ -1,0 +1,20 @@
+meta {
+  name: workspace.search
+  type: http
+  seq: 112
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/search?q=khach&limit=6
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tìm cho Ctrl+K: list, thư mục, việc, tag và view đã lưu khớp một đoạn chữ.
+  Quyền: `workspace:task:read`.
+}

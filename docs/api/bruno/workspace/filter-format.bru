@@ -1,0 +1,20 @@
+meta {
+  name: workspace.filter.format
+  type: http
+  seq: 104
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/filters/format?filter={"field":"priority","op":"eq","value":"high"}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Viết bộ lọc dạng cây thành biểu thức.
+  Quyền: `workspace:task:read`.
+}

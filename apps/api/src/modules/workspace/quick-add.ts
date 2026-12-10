@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { addDays, dateStr, firstOnOrAfter, isoWeekday, pinRule, RecurrenceRule, type RecurrenceRuleT } from "./recurrence-rule";
 import { listLists, nameKey } from "./lists";
+import { findTagByPath } from "./tags";
 import type { Ctx } from "./tasks";
 import { dealCandidates, type DealCandidate } from "./rows";
 import { viewerOf } from "./visibility";
@@ -299,9 +300,8 @@ export async function quickParse(ctx: Ctx, i: { text: string; keep_date_text?: b
     }
   }
   for (const name of p.tags) {
-    const key = nameKey(name);
-    const [hit] = (await ctx.db.execute(sql`SELECT id, scope FROM ws_tags /*scope:system*/ WHERE deleted_at IS NULL AND name_norm = ${key}
-      AND ((scope = 'personal' AND owner_id = ${v.userId}::uuid) OR (scope = 'shared' AND tree_id = ${principal.managerId ?? null}::uuid)) ORDER BY (scope = 'personal') DESC LIMIT 1`)).rows as { id: string; scope: "personal" | "shared" }[];
+    // `#a/b/c` is a path of tags (design 9.5); a single name finds the highest tag of that name.
+    const hit = await findTagByPath(ctx, v, principal.managerId ?? null, name);
     out.resolved_tags.push({ name, tag_id: hit?.id ?? null, scope: hit?.scope ?? null });
   }
   if (p.list_query !== null) {

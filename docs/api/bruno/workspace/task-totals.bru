@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.totals
+  type: http
+  seq: 106
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/totals?list_id={{id}}&columns=[{"field":"estimate_min","agg":"sum"}]
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tổng của cột số trên đúng tập việc mà danh sách cùng bộ lọc trả về.
+  Quyền: `workspace:task:read`.
+}

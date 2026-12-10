@@ -1,0 +1,20 @@
+meta {
+  name: workspace.filter.count
+  type: http
+  seq: 105
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/filters/count?adv_expr=ưu tiên = Cao&status=open
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Đếm số việc khớp một bộ lọc nâng cao (xem trước), chỉ tính việc người gọi thấy được.
+  Quyền: `workspace:task:read`.
+}

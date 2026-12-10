@@ -77,9 +77,9 @@ export const workspaceViewOperations = [
   }),
   defineCommand({
     name: "workspace.task.bulk_update",
-    summary: "Sửa cùng một thay đổi cho nhiều việc (tối đa 200): ưu tiên, hạn, Lịch làm, người nhận, nhóm, list, ước lượng, và giá trị trường tuỳ chỉnh.",
+    summary: "Sửa cùng một thay đổi cho nhiều việc (tối đa 200): ưu tiên, hạn, Lịch làm, người nhận, nhóm, list, ước lượng, giá trị trường tuỳ chỉnh, gắn/gỡ tag, đổi trạng thái (kể cả huỷ kèm lý do).",
     description:
-      "Từng việc đi qua đúng luật của `workspace.task.update` và `workspace.task.fields.set` (quyền riêng, kiểm riêng, lịch sử riêng). Việc lỗi không chặn việc khác: kết quả báo ok hoặc lỗi cho từng việc. Cần ít nhất một thay đổi trong `changes` hoặc `field_values`.",
+      "Từng việc đi qua đúng luật của `workspace.task.update` và `workspace.task.fields.set` (quyền riêng, kiểm riêng, lịch sử riêng). Việc lỗi không chặn việc khác: kết quả báo ok hoặc lỗi cho từng việc. Cần ít nhất một thay đổi (`changes`, `field_values`, `add_tag_ids`, `remove_tag_ids`, `status`). Trạng thái đổi sau cùng và theo luật của từng việc (ai được đổi, việc con còn mở, chuỗi duyệt): `done` của việc cần duyệt thành Chờ duyệt; `cancelled` cần `reason`.",
     permission: WRITE,
     aiAllowed: true,
     input: BulkInput,

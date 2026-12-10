@@ -1,0 +1,20 @@
+meta {
+  name: workspace.filter.parse
+  type: http
+  seq: 103
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/filters/parse?expr=ưu tiên = Cao AND (tag ~ khách/ngân-hàng OR hạn < 7d)
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Đọc biểu thức lọc thành bộ lọc dạng cây; sai cú pháp thì ok=false kèm vị trí (pos, len).
+  Quyền: `workspace:task:read`.
+}
