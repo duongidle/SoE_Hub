@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { CheckSquare } from "lucide-react";
+import { useCommands } from "@/components/command-palette";
 import { Ctx, useTaskActions, type TaskActionsApi } from "./actions-context";
 import { Button, Input, Modal, Select } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
@@ -194,6 +195,8 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
   }), [on, selected, toggle, replace, clear, byId, ctxHandler, api0]);
 
   const ids = [...selected];
+  // Delete (or the palette) cancels what is selected: it asks for the reason first, like the bar's "Huỷ…".
+  useCommands(selected.size > 0 ? [{ id: "workhub.cancel", label: "Huỷ các việc đang chọn", run: () => setDlg({ kind: "cancel", ids: [...selected] }) }] : []);
   const chosen = ids.map((i) => byId.get(i)).filter((t): t is Task => !!t);
   const due = dueBlock(chosen, me);
   const target = dlg ? dlg.ids : ids;

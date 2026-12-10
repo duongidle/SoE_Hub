@@ -7,6 +7,7 @@ import { NotificationsPage } from "@/pages/notify/inbox";
 import { RemindersPage } from "@/pages/notify/reminders";
 import { NotificationSettingsPage } from "@/pages/notify/settings";
 import { AppearancePage } from "@/pages/appearance";
+import { ShortcutsPage } from "@/pages/shortcuts";
 import { CodeFlowPage, LoginPage, SetPasswordPage } from "@/pages/auth";
 import { SharedDashboardPage, SharedDashboardsPage } from "@/pages/dashboard/shared";
 import { GuestGrantsPage } from "@/pages/guest";
@@ -132,6 +133,7 @@ export const router = createRouter({
     r("/nhac-hen", RemindersPage),
     r("/tai-khoan/thong-bao", NotificationSettingsPage),
     r("/tai-khoan/giao-dien", AppearancePage),
+    r("/tai-khoan/phim-tat", ShortcutsPage),
     r("/gop-y", MyFeedbackPage),
     r("/quan-tri/feedback", FeedbackInboxPage),
     r("/quan-tri/quyen-bo-sung", ExtraPermissionsPage),

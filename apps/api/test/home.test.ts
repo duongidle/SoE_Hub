@@ -241,3 +241,18 @@ describe("theme preference (12H-47)", () => {
     expect((await a1("home.prefs.get", { key: "theme" })).value).toEqual({ mode: "light", accent: "classic", backdrop: "classic", page: "classic" });
   });
 });
+
+describe("workhub shortcut keys (10L-C)", () => {
+  it("unset gives an empty map; set is per person; a key can belong to one command only", async () => {
+    expect((await a1("home.prefs.get", { key: "workhub.keys" })).value).toEqual({});
+    const mine = { "workhub.add": "a", "workhub.today": "none", "workhub.cancel": "x" };
+    expect((await a1("home.prefs.set", { key: "workhub.keys", value: mine })).value).toEqual(mine);
+    expect((await a1("home.prefs.get", { key: "workhub.keys" })).value).toEqual(mine);
+    expect((await a2("home.prefs.get", { key: "workhub.keys" })).value).toEqual({});
+    for (const bad of [{ "workhub.add": "a", "workhub.today": "a" }, { "workhub.add": "" }, [], "n", { x: 1 }]) {
+      expect((await fails(a1("home.prefs.set", { key: "workhub.keys", value: bad }))).code).toBe("validation_error");
+    }
+    expect((await a1("home.prefs.get", { key: "workhub.keys" })).value).toEqual(mine);
+    expect((await a1("home.prefs.set", { key: "workhub.keys", value: {} })).value).toEqual({});
+  });
+});

@@ -87,7 +87,7 @@ function GroupBlock({ g, children }: { g: Group<Task>; children: React.ReactNode
 }
 
 /** A screen of tasks: add line, filters, groups, tick, "Tải thêm". The four screens of design 9.1 differ only in their `ScreenSpec`. */
-export function TaskScreen({ spec, me, onOpen }: { spec: ScreenSpec; me: string; onOpen: (id: string) => void }) {
+export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec: ScreenSpec; me: string; onOpen: (id: string) => void; /** The address asked for Xử lý Inbox (the palette's command): it is open until `onAutoDone` (which clears the address). */ autoProcess?: boolean; onAutoDone?: () => void }) {
   const f = useFilters(spec.inbox);
   const filter = useMemo(() => quickFilter(f.q, f.priority), [f.q, f.priority]);
   const [advLocal, setAdvLocal] = useState<FilterNode | undefined>(undefined);
@@ -95,7 +95,8 @@ export function TaskScreen({ spec, me, onOpen }: { spec: ScreenSpec; me: string;
   const view = spec.saved ? (saved.data ?? []).find((v) => v.id === spec.saved) : undefined;
   const views = useViewActions();
   const [saveAs, setSaveAs] = useState<FilterNode | null>(null);
-  const [processing, setProcessing] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const processing = opened || (!!autoProcess && !!spec.inbox);
   const adv = spec.saved ? ((view?.filter as FilterNode | null | undefined) ?? undefined) : advLocal;
   const setAdv = (n: FilterNode | undefined) => (spec.saved ? void views.update(spec.saved, { filter: n ?? null }) : setAdvLocal(n));
   const moves = useTaskMoves(me);
@@ -140,7 +141,7 @@ export function TaskScreen({ spec, me, onOpen }: { spec: ScreenSpec; me: string;
         {!spec.noAdv && <AdvancedFilter value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs} />}
         {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
         <SelectToggle />
-        {spec.inbox && <Button variant="secondary" onClick={() => setProcessing(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
+        {spec.inbox && <Button variant="secondary" onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
       </div>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
         {q.isLoading ? (
@@ -164,7 +165,7 @@ export function TaskScreen({ spec, me, onOpen }: { spec: ScreenSpec; me: string;
       {dialog}
       {moves.dialog}
       {saveAs && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveAs(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveAs, group_by: null, sort: null, columns: null })} />}
-      {processing && <InboxProcess me={me} onClose={() => setProcessing(false)} onOpen={onOpen} />}
+      {processing && <InboxProcess me={me} onClose={() => { setOpened(false); onAutoDone?.(); }} onOpen={onOpen} />}
     </div>
     </TaskActions>
   );

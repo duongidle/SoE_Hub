@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
@@ -21,6 +21,8 @@ import { useSearchHotkey } from "@/lib/search-hotkey";
 import { HelpButton } from "./feedback/help";
 import { BellButton } from "./notify/inbox";
 import { SettingsLayout } from "./settings";
+import { ShellPalette, type PageEntry } from "./shell-palette";
+import { openPalette } from "@/components/command-palette";
 
 const PUBLIC_PATHS = ["/dang-nhap", "/dang-ky", "/quen-mat-khau"];
 
@@ -44,6 +46,7 @@ export const SETTINGS_LINKS: { to: string; label: string; hint: string; permissi
   { to: "/tai-khoan", icon: UserRound, label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
   { to: "/tai-khoan/thong-bao", icon: Bell, label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
   { to: "/tai-khoan/giao-dien", icon: Palette, label: "Giao diện", hint: "Chế độ sáng tối, màu nhấn, nền", permission: null },
+  { to: "/tai-khoan/phim-tat", icon: Keyboard, label: "Phím tắt", hint: "Xem và đổi phím tắt Workhub", permission: null },
   { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
   { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null },
   { to: "/to-chuc", icon: Network, label: "Org chart", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
@@ -248,6 +251,11 @@ export function Shell() {
   // "Quản lý Deal" is for people who have the datahub (Manager, Leader, User); Admin and Guest have none (Module 4 mục 1.1).
   const hasDeal = me.user.roles.some((r) => ["manager", "leader", "user"].includes(r));
   const items = NAV.filter((n) => (!n.permission || canAny(me, n.permission)) && (!n.dealOnly || hasDeal) && (!n.guestOnly || me.user.roles.includes("guest")) && (!n.noGuest || !me.user.roles.includes("guest")) && (!n.onboarding || can(me, "onboarding:path:create") || (onb.data ?? 0) > 0));
+  const pages: PageEntry[] = [
+    ...items.map((n) => ({ to: n.to, label: n.label, icon: n.icon, detail: "Trang" })),
+    { to: "/cai-dat", label: "Cài đặt", icon: Settings, detail: "Trang" },
+    ...SETTINGS_LINKS.filter((s) => !s.permission || canAny(me, s.permission)).map((s) => ({ to: s.to, label: s.label, icon: s.icon, detail: "Cài đặt" })),
+  ];
   const needed = requiredPermission(shown);
   const denied = needed !== null && !canAny(me, needed);
   const logout = async () => {
@@ -279,6 +287,7 @@ export function Shell() {
   return (
     <div className="h-dvh md:p-3">
       <ThemeSync />
+      <ShellPalette pages={pages} workhub={can(me, "workspace:task:read") && !me.user.roles.includes("guest")} />
       <a href="#noi-dung" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[80] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow-md">
         Bỏ qua, tới nội dung
       </a>
@@ -363,6 +372,9 @@ export function Shell() {
                   )}
                 />
                 {actionCount > 0 && <span aria-hidden className="mx-2 hidden h-5 w-px shrink-0 bg-border sm:block" />}
+                <Button variant="ghost" className="!px-2" aria-label="Tìm và chạy lệnh" title="Tìm và chạy lệnh (Ctrl+K)" onClick={openPalette} data-testid="palette-btn">
+                  <Search size={18} aria-hidden />
+                </Button>
                 <HelpButton />
                 <BellButton me={me} />
                 <Link to="/tai-khoan" className="inline-flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-primary-soft" aria-label="Tài khoản của tôi">

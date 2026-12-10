@@ -1,6 +1,7 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, Inbox, ListTodo, Plus, Send, SlidersHorizontal, Users } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Briefcase, CalendarCheck, CalendarRange, Inbox, ListChecks, ListTodo, Plus, Send, SlidersHorizontal, Users } from "lucide-react";
+import { useCommands, VIEW_SHORTCUTS } from "@/components/command-palette";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Modal, PageTitle, Select } from "@/components/ui/form";
 import { NoAccessState } from "@/components/ui/states";
@@ -22,7 +23,7 @@ import { TaskPanel } from "./task-panel";
 
 type View = "inbox" | "today" | "week" | "mine" | "assigned" | "deal" | "staff";
 const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "deal", "staff"];
-const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "", tag: "" };
+const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "", tag: "", them: "", xl: "" };
 /** Leaving a screen clears what the others keep in the address. */
 const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "" };
 
@@ -75,18 +76,15 @@ export function WorkhubPage() {
   const isManager = roles.includes("manager");
   const today = vnToday();
 
-  // Key N adds a task from anywhere on the page (not while typing).
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.closest("[role=dialog]"))) return;
-      e.preventDefault();
-      setAdding(true);
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
+  // "?them=1" (the palette's "Thêm việc" from another page) opens the add box; "?xl=1" opens Xử lý Inbox (TaskScreen); closing either clears the address.
+  const addOpen = adding || u.them === "1";
+  // The commands of the palette and their shortcut keys (N, T, 1 to 6 in a list); the keys and their remapping live in components/command-palette.
+  useCommands([
+    { id: "workhub.add", label: "Thêm việc", icon: Plus, run: () => setAdding(true) },
+    { id: "workhub.today", label: "Về Hôm nay", icon: CalendarCheck, run: () => setU({ v: "today", ...CLEAR }) },
+    { id: "workhub.inbox.process", label: "Xử lý Inbox", icon: ListChecks, run: () => setU({ ...CLEAR, v: "inbox", xl: "1" }) },
+    ...(listId ? VIEW_SHORTCUTS.map((v) => ({ id: v.id, label: `Đổi dạng xem: ${v.label}`, run: () => setU({ tab: "", xem: v.id.slice("workhub.view.".length) }) })) : []),
+  ]);
 
   const savedName = (savedViews.data ?? []).find((v) => v.id === svId)?.name;
   const tagPath = (tags.data ?? []).find((t) => t.id === tagId)?.path;
@@ -118,12 +116,12 @@ export function WorkhubPage() {
         {!listId && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
         {me && !spec && !listId && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && !spec && !listId && view === "deal" && <DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} />}
       </div>
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       {treeFields && <Modal title="Trường mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
-      <QuickAddModal open={adding} onClose={() => setAdding(false)} defaults={quickDefaults} />
+      <QuickAddModal open={addOpen} onClose={() => { setAdding(false); setU({ them: "" }); }} defaults={quickDefaults} />
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
     </div>
   );

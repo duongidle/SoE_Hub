@@ -1,0 +1,28 @@
+meta {
+  name: home.prefs.set (workhub.keys)
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/me/prefs/workhub.keys
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "value": { "workhub.add": "a", "workhub.today": "none" }
+  }
+}
+
+docs {
+  Phím tắt Workhub đã đổi: {mã lệnh: phím}, `none` = bỏ phím; lệnh không có trong bảng dùng phím mặc định. Một phím chỉ gán cho một lệnh (trùng thì lỗi `validation_error`). Chưa đặt thì `home.prefs.get` với `workhub.keys` trả `{}`.
+  Quyền: `system:whoami`. Không mở cho AI.
+}
