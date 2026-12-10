@@ -1,0 +1,28 @@
+meta {
+  name: workspace.field.hide
+  type: http
+  seq: 76
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/fields/{{id}}/hidden
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "hidden": false
+  }
+}
+
+docs {
+  Ẩn hoặc hiện lại một trường. "Xoá" trường chỉ là ẩn: giá trị cũ vẫn giữ, trường ẩn không còn chặn bước nào.
+  Quyền: `workspace:list:write`.
+}

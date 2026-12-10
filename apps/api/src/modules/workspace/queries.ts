@@ -4,6 +4,7 @@ import { AppError, type FilterNode } from "@soe/shared";
 import type { ListOutput } from "../../core/types";
 import { approvalDetail } from "./approval";
 import { attachmentsOf } from "./attachments";
+import { canFillRegion, cfFieldMap, cfPushdown, cfRefs, fieldsOfTask, loadCfDefs } from "./fields";
 import { openDueRequest } from "./due-requests";
 import { tagsOf } from "./tags";
 import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
@@ -108,18 +109,25 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
   // The same narrowing as the exact conditions below, pushed into every branch of the visibility function.
   const kind = i.kind;
   const needle = opts.visible ? undefined : nameNeedle(i.filter);
+  // Custom fields named by the filter or the sort (`cf_<id>`): their conditions are pushed into every branch like the others, the exact ones stay in the list filter.
+  const cfDefs = await loadCfDefs(ctx, cfRefs(i.filter, i.sort));
+  const cfPush = cfPushdown(i.filter, cfDefs);
+  const wheres: ((a: SQL) => SQL)[] = [];
+  if (kind) wheres.push((a: SQL) => sql`${a}.kind = ${kind}`);
+  if (cfPush) wheres.push(cfPush);
+  if (opts.filter?.where) wheres.push(opts.filter.where);
   const push: TaskFilter = {
     ...(i.assignee_id ? { assigneeIds: [i.assignee_id] } : {}),
     ...(i.assigner_id ? { assignerId: i.assigner_id } : {}),
     ...(i.approver_id ? { approverId: i.approver_id } : {}),
     ...(i.list_id ? { listIds: [i.list_id] } : {}),
     ...(i.parent_id ? { parentId: i.parent_id } : {}),
-    ...(kind ? { where: (a: SQL) => sql`${a}.kind = ${kind}` } : {}),
     status: i.status ?? "open",
     ...(i.due_from ? { dueFrom: i.due_from } : {}),
     ...(i.due_to ? { dueTo: i.due_to } : {}),
     ...(needle ? { nameContains: needle } : {}),
     ...opts.filter,
+    ...(wheres.length > 0 ? { where: (a: SQL) => sql.join(wheres.map((w) => w(a)), sql` AND `) } : {}),
   };
   const inbox: TaskFilter[] = [
     { ...push, ...(push.assigneeIds ? {} : { assigneeIds: [v.userId] }), where: (a) => (push.where ? sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL) AND ${push.where(a)}` : sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL)`) },
@@ -145,7 +153,7 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
   if (i.due_to) conds.push(sql`t.due_date <= ${i.due_to}::date`);
   return listPage(ctx.db, {
     from,
-    fields: taskFields,
+    fields: cfDefs.length > 0 ? { ...taskFields, ...cfFieldMap(cfDefs, sql`t`) } : taskFields,
     baseWhere: sql.join(conds.map((c) => sql`(${c})`), sql` AND `),
     filter: i.filter,
     sort: i.sort,
@@ -170,7 +178,7 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
   const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
   const watchers = await watcherIds(ctx.db, t.id);
   const own = (r.full || r.self) && open;
-  const [tags, attachments, due_request, approval] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId)]);
+  const [tags, attachments, due_request, approval, fields] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow })]);
   return {
     ...taskOut(t),
     assigner_name: nameOf.get(t.assignerId) ?? null,
@@ -182,8 +190,12 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
     attachments,
     due_request,
     approval_info: approval,
+    fields,
     // Opened only through its row: read-only, whatever the rights above say.
-    can: viaRow ? { decide: false, request_due: false, set_approval: false, edit_all: false, edit_assignee_fields: false, complete: false, cancel: false, reopen: false, watch: false } : {
+    can: viaRow ? { decide: false, request_due: false, set_approval: false, edit_all: false, edit_assignee_fields: false, complete: false, cancel: false, reopen: false, watch: false, fill_description_fields: false, fill_result_fields: false, fill_review_fields: false } : {
+      fill_description_fields: canFillRegion("description", v, t, r),
+      fill_result_fields: canFillRegion("result", v, t, r),
+      fill_review_fields: canFillRegion("review", v, t, r),
       decide: approval.can_decide,
       request_due: open && r.isAssignee && !r.self && t.kind !== "meeting" && !!t.dueDate && !due_request,
       set_approval: open && r.full,
@@ -200,11 +212,15 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
 export async function taskHistory(ctx: Ctx, id: string, rowId?: string) {
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, id, rowId);
-  const r = await ctx.db.execute(sql`SELECT h.id, h.created_at, h.actor_id, u.full_name AS actor_name, h.via, h.connection_name, h.field, h.old_value, h.new_value
-    FROM ws_task_history h LEFT JOIN users u ON u.id = h.actor_id WHERE /*scope:system*/ h.task_id = ${t.id}::uuid ORDER BY h.created_at, h.id`);
+  // `field:<id>` (review: `field:<id>:<round>`) is a custom field: the name is the field's current name (a hidden field keeps its name).
+  const r = await ctx.db.execute(sql`SELECT h.id, h.created_at, h.actor_id, u.full_name AS actor_name, h.via, h.connection_name, h.field, h.old_value, h.new_value, d.name AS field_name, d.type AS field_type
+    FROM ws_task_history h LEFT JOIN users u ON u.id = h.actor_id
+    LEFT JOIN ws_field_defs d ON h.field LIKE 'field:%' AND d.id::text = split_part(h.field, ':', 2)
+    WHERE /*scope:system*/ h.task_id = ${t.id}::uuid ORDER BY h.created_at, h.id`);
   return {
-    items: (r.rows as { id: string; created_at: Date; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old_value: unknown; new_value: unknown }[]).map((h) => ({
+    items: (r.rows as { id: string; created_at: Date; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old_value: unknown; new_value: unknown; field_name: string | null; field_type: string | null }[]).map((h) => ({
       id: h.id, at: new Date(h.created_at).toISOString(), actor_id: h.actor_id, actor_name: h.actor_name, via: h.via, connection_name: h.connection_name, field: h.field, old: h.old_value, new: h.new_value,
+      ...(h.field_name ? { field_name: h.field_name, field_type: h.field_type } : {}),
     })),
   };
 }

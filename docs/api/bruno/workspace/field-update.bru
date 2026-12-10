@@ -1,0 +1,33 @@
+meta {
+  name: workspace.field.update
+  type: http
+  seq: 74
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/fields/{{id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name",
+    "hint": "hint",
+    "required": false,
+    "default_value": null,
+    "config": {},
+    "version": 1
+  }
+}
+
+docs {
+  Sửa trường: tên, gợi ý, bắt buộc, giá trị mặc định, cấu hình (lựa chọn). Vùng và kiểu không đổi.
+  Quyền: `workspace:list:write`.
+}

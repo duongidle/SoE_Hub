@@ -70,8 +70,11 @@ export async function removeAttachment(ctx: Ctx, i: { id: string; file_id: strin
 export async function attachmentUrl(ctx: Ctx, cfg: Config, storage: StorageDriver, i: { id: string; file_id: string }) {
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, i.id);
-  const r = await ctx.db.execute(sql`SELECT f.storage_key, f.filename, f.content_type FROM ws_task_attachments a JOIN files f ON f.id = a.file_id /*scope:system*/
-    WHERE a.task_id = ${t.id}::uuid AND a.file_id = ${i.file_id}::uuid AND f.status = 'ready' AND f.deleted_at IS NULL`);
+  // A file of the task: linked to a region (design 3.10), or held by a file field of the task (design 3.3).
+  const r = await ctx.db.execute(sql`SELECT f.storage_key, f.filename, f.content_type FROM files f /*scope:system*/
+    WHERE f.id = ${i.file_id}::uuid AND f.status = 'ready' AND f.deleted_at IS NULL
+      AND (EXISTS (SELECT 1 FROM ws_task_attachments a WHERE a.task_id = ${t.id}::uuid AND a.file_id = f.id)
+        OR EXISTS (SELECT 1 FROM ws_field_values fv JOIN ws_field_defs d ON d.id = fv.field_id WHERE fv.task_id = ${t.id}::uuid AND d.type = 'attachment' AND jsonb_typeof(fv.value) = 'array' AND fv.value ? f.id::text))`);
   const f = r.rows[0] as { storage_key: string; filename: string; content_type: string } | undefined;
   if (!f) throw new AppError("not_found", "Không tìm thấy tệp đính kèm.");
   const d = await storage.createDownloadUrl({ key: f.storage_key, filename: f.filename, contentType: f.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });

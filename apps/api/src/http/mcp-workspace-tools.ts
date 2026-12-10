@@ -109,20 +109,26 @@ const tasksList: ToolDef = {
   },
 };
 
+/** A custom field for the AI: what it is, what it holds now (the label, not the stored form), what it may hold, and whether the owner may fill it now. */
+function fieldView(f: Obj): Obj {
+  const options = ((f.config as { options?: { name: string }[] } | undefined)?.options ?? []).map((o) => o.name);
+  return { id: f.id, name: f.name, region: f.region, type: f.type, required: f.required, ...(f.hint ? { hint: f.hint } : {}), ...(options.length ? { options } : {}), value: f.label ?? null, can_fill: f.can_edit };
+}
+
 // ---- task_get --------------------------------------------------------------------------------------------------------------------
 
 const taskGet: ToolDef = {
   name: "task_get",
-  description: "One task in full: every field, giver and receiver names, followers, sub-tasks, Description and Result (markdown text), tags, attachments, the open due-date request, the approval chain and the last 5 comments.",
+  description: "One task in full: every field, giver and receiver names, followers, sub-tasks, Description and Result (markdown text), the custom fields (name, region, type, required, value, allowed options, whether you may fill it now), tags, attachments, the open due-date request, the approval chain and the last 5 comments.",
   inputSchema: OBJ({ id: STR("Task id.") }, ["id"]),
   annotations: { readOnlyHint: true, title: "Get task" },
   need: { menus: ["workspace"], access: "read" },
   async run(ctx, a) {
-    const t = (await ctx.call("workspace.task.get", { id: a.id })) as Obj & { contents?: { region: string; text: string; version: number }[] };
+    const t = (await ctx.call("workspace.task.get", { id: a.id })) as Obj & { contents?: { region: string; text: string; version: number }[]; fields?: Obj[] };
     const c = (await ctx.call("workspace.comment.list", { object_type: "task", object_id: a.id })) as { items: Obj[]; total: number };
-    const { contents, ...rest } = t;
+    const { contents, fields, ...rest } = t;
     const text = (r: string) => contents?.find((x) => x.region === r)?.text ?? "";
-    return { ...rest, description: text("description"), result: text("result"), comments: { total: c.total, last: c.items.filter((x) => !x.deleted).slice(-5) } };
+    return { ...rest, custom_fields: (fields ?? []).map(fieldView), description: text("description"), result: text("result"), comments: { total: c.total, last: c.items.filter((x) => !x.deleted).slice(-5) } };
   },
 };
 
@@ -154,6 +160,7 @@ const TASK_PROPS = {
   meeting: { type: "object", description: "Meeting info: {guest?, place?, link?}." },
   description: STR("Markdown for the Description region (the giver writes it). For a meeting: the minutes."),
   result: STR("Markdown for the Result region (the receiver writes it)."),
+  fields: { type: "object", description: "Custom fields by NAME (see custom_fields of task_get): {\"Link bản demo\": \"https://...\", \"Số giờ thực tế\": 3}. A select takes the option name; a person takes a person id; null clears. The giver fills the Description fields, the receiver and followers the Result fields." },
   children: { type: "array", maxItems: MAX_CHILDREN, description: "Sub-tasks to create under this task: {name, assignee_id?, due_date?, due_time?, priority?}. Create only.", items: { type: "object" } },
 };
 
@@ -288,11 +295,21 @@ async function saveOne(ctx: McpCtx, raw: Obj, key: KeyFn): Promise<Obj> {
       }
     }
   }
+  if (raw.fields && typeof raw.fields === "object" && !Array.isArray(raw.fields) && Object.keys(raw.fields as Obj).length > 0) {
+    try {
+      await ctx.call("workspace.task.fields.set", { id, values: raw.fields }, key("fields"));
+    } catch (e) {
+      warnings.push({ field: "fields", error: errOf(e) });
+    }
+  }
   if (typeof raw.description === "string" || typeof raw.result === "string") version = ((await ctx.call("workspace.task.get", { id })) as Obj).version as number;
   return { id, version, name: task.name ?? merged.name ?? null, status: task.status ?? null, ...(task.assignee_id === null && !update ? { inbox: true } : {}), ...(children.length ? { children } : {}), ...(warnings.length ? { warnings } : {}) };
 }
 
 // ---- task_action -----------------------------------------------------------------------------------------------------------------
+
+/** The custom-field values of a call, when given as an object. */
+const fieldsOf = (a: Obj): Obj | undefined => (a.fields && typeof a.fields === "object" && !Array.isArray(a.fields) && Object.keys(a.fields as Obj).length > 0 ? (a.fields as Obj) : undefined);
 
 const ACTIONS = ["start", "todo", "complete", "approve", "return", "request_due", "withdraw_due", "accept_due", "reject_due", "cancel", "wont_do", "reopen"] as const;
 
@@ -311,6 +328,7 @@ const taskAction: ToolDef = {
       due_time: STR("request_due: optional HH:MM."),
       children: { type: "string", enum: ["complete", "keep"], description: "complete: what to do with open sub-tasks." },
       recurrence: { type: "string", enum: ["continue", "stop"], description: "cancel of a repeating task: continue the chain or stop it." },
+      fields: { type: "object", description: "complete: values of the Result custom fields by name; approve / return: the review form (Review fields by name). A required field left empty makes the step fail and lists the missing fields." },
     },
     ["id", "action"],
   ),
@@ -326,11 +344,11 @@ const taskAction: ToolDef = {
       case "todo":
         return ctx.call("workspace.task.status.set", { id, status: "todo", ...v });
       case "complete":
-        return ctx.call("workspace.task.complete", { id, ...v, ...(a.children ? { children: a.children } : {}) });
+        return ctx.call("workspace.task.complete", { id, ...v, ...(a.children ? { children: a.children } : {}), ...(fieldsOf(a) ? { fields: fieldsOf(a) } : {}) });
       case "approve":
-        return ctx.call("workspace.task.approval.decide", { id, decision: "approve", ...(note ? { note } : {}), ...v });
+        return ctx.call("workspace.task.approval.decide", { id, decision: "approve", ...(note ? { note } : {}), ...(fieldsOf(a) ? { fields: fieldsOf(a) } : {}), ...v });
       case "return":
-        return ctx.call("workspace.task.approval.decide", { id, decision: "return", ...(note ? { note } : {}), ...v });
+        return ctx.call("workspace.task.approval.decide", { id, decision: "return", ...(note ? { note } : {}), ...(fieldsOf(a) ? { fields: fieldsOf(a) } : {}), ...v });
       case "request_due":
         return ctx.call("workspace.task.due_request.create", { id, due_date: a.due_date, ...(a.due_time ? { due_time: a.due_time } : {}), reason: note });
       case "withdraw_due":

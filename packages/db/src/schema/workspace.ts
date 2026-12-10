@@ -465,3 +465,74 @@ export const commentVersions = pgTable(
   },
   (t) => [index("comment_versions_comment_idx").on(t.commentId, t.savedAt)],
 );
+
+/**
+ * Custom field definitions (design 3.3, Stage 10H): a list's own set, or the default set of a tree (`list_id` empty, the Manager's). The `type` is a column type of
+ * Module 2 (the same code checks the values). A field is never deleted, only hidden: the values stay. `region`: `description` | `result` | `review`.
+ */
+export const wsFieldDefs = pgTable(
+  "ws_field_defs",
+  {
+    ...standardColumns(),
+    /** The Manager whose tree owns the field (a list's field follows the list's tree). */
+    treeId: uuid("tree_id")
+      .notNull()
+      .references((): AnyPgColumn => users.id),
+    listId: uuid("list_id").references(() => wsLists.id),
+    region: text("region").notNull(),
+    type: text("type").notNull(),
+    name: text("name").notNull(),
+    /** The name folded for comparison (see `nameKey`): unique among the visible fields of one set, across the three regions. */
+    nameKey: text("name_key").notNull(),
+    hint: text("hint"),
+    required: boolean("required").notNull().default(false),
+    /** The value a new task starts with (parsed by the column type). Not for people and files. */
+    defaultValue: jsonb("default_value"),
+    /** The column type's config (select options, file limit...), normalised by Module 2. */
+    config: jsonb("config").notNull().default({}),
+    position: integer("position").notNull().default(0),
+    hidden: boolean("hidden").notNull().default(false),
+  },
+  (t) => [
+    index("ws_field_defs_list_idx").on(t.listId, t.region, t.position).where(sql`${t.listId} IS NOT NULL`),
+    index("ws_field_defs_tree_idx").on(t.treeId, t.region, t.position).where(sql`${t.listId} IS NULL`),
+    uniqueIndex("ws_field_defs_list_name_uq").on(t.listId, t.nameKey).where(sql`${t.listId} IS NOT NULL AND NOT ${t.hidden}`),
+    uniqueIndex("ws_field_defs_tree_name_uq").on(t.treeId, t.nameKey).where(sql`${t.listId} IS NULL AND NOT ${t.hidden}`),
+  ],
+);
+
+/**
+ * The value of one field on one task. `round` is 0 for the Description and Result regions; for the Review region (the "phiếu duyệt") it is the number of the
+ * approval chain the value belongs to (`ws_approval_steps.round`). `value` is the stored form of the column type; a cleared value has no row.
+ */
+export const wsFieldValues = pgTable(
+  "ws_field_values",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    fieldId: uuid("field_id")
+      .notNull()
+      .references(() => wsFieldDefs.id),
+    round: integer("round").notNull().default(0),
+    value: jsonb("value"),
+    version: integer("version").notNull().default(1),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.fieldId, t.round] }), index("ws_field_values_field_idx").on(t.fieldId, t.taskId)],
+);
+
+/** Settings of a tree, one row per key (design 12.1): `due_rules` (reminders of deadlines). Written by the Manager of the tree. */
+export const wsSettings = pgTable(
+  "ws_settings",
+  {
+    ...standardColumns(),
+    treeId: uuid("tree_id")
+      .notNull()
+      .references((): AnyPgColumn => users.id),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+  },
+  (t) => [uniqueIndex("ws_settings_tree_key_uq").on(t.treeId, t.key)],
+);

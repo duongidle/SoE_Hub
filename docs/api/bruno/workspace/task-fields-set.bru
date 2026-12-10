@@ -1,0 +1,28 @@
+meta {
+  name: workspace.task.fields.set
+  type: http
+  seq: 77
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/fields
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "values": {}
+  }
+}
+
+docs {
+  Điền giá trị các trường tuỳ chỉnh của một việc theo vùng: Mô tả (người giao), Kết quả (người nhận, người theo dõi), Duyệt (người duyệt hiện tại).
+  Quyền: `workspace:task:write`.
+}

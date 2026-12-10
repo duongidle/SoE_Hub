@@ -5,6 +5,7 @@ import { newId, wsRecurrences, wsTasks, type Db, type Executor } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import type { AuditTarget } from "../../core/types";
 import { emitTaskCreated, emitTaskUpdated } from "./events";
+import { copyDescriptionFields } from "./fields";
 import { daysBetween, nextOccurrence, pinRule, RecurrenceInput, RecurrenceRule, type RecurrenceInputT, type RecurrenceRuleT } from "./recurrence-rule";
 import { diff, loadTask, logHistory, rightsOf, TRACKED, vnDate, type Ctx, type TaskRow } from "./tasks";
 import { taskVisibleSql, viewerOf } from "./visibility";
@@ -116,6 +117,7 @@ export async function generateNext(ctx: FlowCtx, t: TaskRow, doneAt: Date): Prom
   // Each time keeps the Description, the tags, the followers and the Description attachments; Result and approval start empty (design 3.7).
   await ctx.db.execute(sql`INSERT INTO ws_task_contents (id, task_id, region, content, text, version, updated_by) /*scope:system*/
     SELECT gen_random_uuid(), ${id}::uuid, region, content, text, 1, ${ctx.actor.userId}::uuid FROM ws_task_contents WHERE task_id = ${t.id}::uuid AND region = 'description'`);
+  await copyDescriptionFields(ctx, t.id, id);
   await ctx.db.execute(sql`INSERT INTO ws_task_watchers (task_id, user_id) /*scope:system*/ SELECT ${id}::uuid, user_id FROM ws_task_watchers WHERE task_id = ${t.id}::uuid`);
   await ctx.db.execute(sql`INSERT INTO ws_task_tags (task_id, tag_id, added_by) /*scope:system*/ SELECT ${id}::uuid, tag_id, added_by FROM ws_task_tags WHERE task_id = ${t.id}::uuid`);
   await ctx.db.execute(sql`INSERT INTO ws_task_attachments (task_id, file_id, region, added_by) /*scope:system*/ SELECT ${id}::uuid, file_id, region, added_by FROM ws_task_attachments WHERE task_id = ${t.id}::uuid AND region = 'description'`);

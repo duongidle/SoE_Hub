@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AppError } from "@soe/shared";
 import { newId, versionedUpdate, wsApprovalSteps, wsTasks, type Executor } from "@soe/db";
 import { emitTaskUpdated } from "./events";
+import { assertRequiredFilled, setTaskFields } from "./fields";
 import { generateNext } from "./recurrence";
 import { applyStatus, assertHumanAllowed, assertPeople, diff, loadTask, logHistory, rightsOf, TRACKED, type Ctx, type TaskRow } from "./tasks";
 import { taskVisibleSql, viewerOf } from "./visibility";
@@ -88,6 +89,8 @@ export const DecideInput = z.object({
   decision: z.enum(["approve", "return"]),
   /** Required when returning (design 3.5: the reason). */
   note: z.string().trim().max(2000).optional(),
+  /** The "phiếu duyệt": values of the Review fields, by field id or name. A required Review field blocks both Duyệt and Trả lại (design 3.3). */
+  fields: z.record(z.string(), z.unknown()).optional(),
   version: z.coerce.number().int().min(1).optional(),
 });
 
@@ -99,10 +102,12 @@ export async function decideApproval(ctx: Ctx, i: z.output<typeof DecideInput>):
   if (t.assigneeId === v.userId) throw new AppError("forbidden", "Người nhận không tự duyệt việc của mình.", { reason: "assignee_cannot_approve" });
   if (t.currentApproverId !== v.userId) throw new AppError("forbidden", "Bạn không phải người duyệt hiện tại của việc này.", { reason: "not_current_approver" });
   const round = await currentRound(ctx.db, t.id);
+  if (i.decision === "return" && !i.note) throw new AppError("validation_error", "Trả lại cần ghi lý do.", { reason: "return_note_required" });
+  if (i.fields && Object.keys(i.fields).length > 0) await setTaskFields(ctx, v, t, await rightsOf(ctx, v, t), i.fields);
+  await assertRequiredFilled(ctx, t, "review", round);
   if (i.decision === "return") {
-    if (!i.note) throw new AppError("validation_error", "Trả lại cần ghi lý do.", { reason: "return_note_required" });
     const upd = await applyStatus(ctx, v, t, i.version, { status: "doing", currentApproverId: null }, { reason: i.note });
-    await addStep(ctx, t.id, round, "return", v.userId, i.note);
+    await addStep(ctx, t.id, round, "return", v.userId, i.note ?? null);
     return upd;
   }
   const upd = await applyStatus(ctx, v, t, i.version, { status: "done", completedAt: new Date(), currentApproverId: null });

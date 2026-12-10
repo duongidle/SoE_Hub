@@ -5,16 +5,17 @@ import type { Db } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { NOTIFICATION_TYPES } from "../notification/catalog";
 import { notify, stableId } from "../notification/notify";
-import { dueFor, milestoneSchema, readSetting, registerDigestSection, runCaughtUp, sendDueByPerson, vnShow, whenText, writeSetting, type DigestPart, type Milestone } from "../notification/due-engine";
+import { dueFor, milestoneSchema, registerDigestSection, runCaughtUp, sendDueByPerson, vnShow, whenText, type DigestPart, type Milestone } from "../notification/due-engine";
 import { inboxCond } from "./queries";
 import { taskLink } from "./notify";
+import { readTreeSetting, writeTreeSetting } from "./settings";
 
 /**
  * Deadline reminders, meeting / plan-start reminders and the Workhub part of the 08:00 digest (design module10 7).
  *
  * The deadline reminder is the SAME engine as the Deal one (`notification/due-engine.ts`: milestones, run marker with catch-up, one notification per row or one grouped
  * above 50, idempotent by a stable id); only the source differs: here the rows are open tasks of `ws_tasks` of the Manager's tree, and the people a milestone names are the
- * receiver, the giver, the followers. Rules per tree live in `system_settings` (`workspace.due_rules:<manager>`, like the Deal rules), the Manager edits them.
+ * receiver, the giver, the followers. Rules per tree live in `ws_settings` (key `due_rules`, one row per Manager), the Manager edits them; the run marker stays in `system_settings` like the Deal rules.
  * A task in Chờ duyệt is not reminded (the receiver reported it; the approver has the review notification) and neither is a meeting (it has its own reminder).
  */
 export const WS_WHO = ["assignee", "assigner", "watchers"] as const;
@@ -39,11 +40,10 @@ export const DEFAULT_WS_RULES: WsDueRules = {
 
 export const WsRulesSchema = z.strictObject({ enabled: z.boolean(), milestones: z.array(milestoneSchema(WS_WHO)).max(MAX_WS_MILESTONES) });
 
-const settingKey = (managerId: string) => `workspace.due_rules:${managerId}`;
 const lastRunKey = (managerId: string) => `workspace.due_rules.last_run:${managerId}`;
 
 export async function wsRulesOf(db: Db, managerId: string): Promise<WsDueRules> {
-  return (await readSetting<WsDueRules>(db, settingKey(managerId))) ?? DEFAULT_WS_RULES;
+  return (await readTreeSetting<WsDueRules>(db, managerId, "due_rules")) ?? DEFAULT_WS_RULES;
 }
 
 // ---- daily rules -------------------------------------------------------------------------------------------------------------------------------
@@ -275,7 +275,7 @@ export const dueRuleOperations = [
       const p = await ctx.access.requirePrincipal();
       if (!p.managerId || p.managerId !== p.userId || !p.roles.includes("manager")) throw new AppError("forbidden", "Chỉ Manager của cây sửa quy tắc nhắc hạn.");
       const rules: WsDueRules = { enabled: i.rules.enabled, milestones: i.rules.milestones.map((m) => (m.kind === "on" ? { ...m, days: 0 } : m)) };
-      await writeSetting(ctx.db, settingKey(p.managerId), rules);
+      await writeTreeSetting(ctx.db, p.managerId, "due_rules", rules, p.userId);
       return { rules, can_edit: true };
     },
   }),

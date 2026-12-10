@@ -1,0 +1,27 @@
+meta {
+  name: workspace.task.field_groups
+  type: http
+  seq: 78
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/field-groups
+  body: none
+  auth: none
+}
+
+params:query {
+  field_id: {{field_id}}
+  ~list_id: {{list_id}}
+  ~status: open
+  ~assignee_id: {{assignee_id}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Đếm việc theo giá trị của một trường (cột Kanban theo trường chọn): chỉ việc người gọi thấy được, lọc theo list, trạng thái, người nhận.
+  Quyền: `workspace:task:read`.
+}

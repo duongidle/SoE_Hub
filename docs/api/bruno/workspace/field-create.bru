@@ -1,0 +1,35 @@
+meta {
+  name: workspace.field.create
+  type: http
+  seq: 73
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/fields
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "list_id": "{{list_id}}",
+    "region": "description",
+    "type": "type",
+    "name": "name",
+    "hint": "hint",
+    "required": false,
+    "default_value": null,
+    "config": {}
+  }
+}
+
+docs {
+  Thêm một trường tuỳ chỉnh (Quản lý list cho list của mình; Manager cho bộ mặc định của cây).
+  Quyền: `workspace:list:write`.
+}

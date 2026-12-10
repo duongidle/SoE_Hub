@@ -1,0 +1,31 @@
+meta {
+  name: workspace.field.reorder
+  type: http
+  seq: 75
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/fields/order
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "list_id": "{{list_id}}",
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Sắp thứ tự các trường đang hiện của một bộ (gửi đủ mọi mã trường theo thứ tự mới).
+  Quyền: `workspace:list:write`.
+}

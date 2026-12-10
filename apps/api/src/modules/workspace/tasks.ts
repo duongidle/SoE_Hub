@@ -8,6 +8,7 @@ import { isConnectionActor } from "../../core/ai-gate";
 import type { HandlerCtx } from "../../core/types";
 import { assertRowSeen } from "./row-access";
 import { addStep, approvalOf, approverOf, currentRound } from "./approval";
+import { applyFieldDefaults, assertRequiredFilled, setTaskFields } from "./fields";
 import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
 import { activeChain, attachRecurrence, assertCanRecur, endRecurrence, generateNext } from "./recurrence";
 import { RecurrenceInput } from "./recurrence-rule";
@@ -353,6 +354,7 @@ export async function createTask(ctx: Ctx, i: CreateInputT): Promise<TaskRow> {
     .returning();
   if (watchers.length) await ctx.db.insert(wsTaskWatchers).values(watchers.map((userId) => ({ taskId: id, userId })));
   const changed = await recomputePrivacy(ctx.db, { ids: [id] });
+  await applyFieldDefaults(ctx, row!);
   if (i.recurrence) {
     assertCanRecur(row!);
     await attachRecurrence({ db: ctx.db, actor: ctx.actor, requestId: ctx.requestId, audit: ctx.audit }, row!, i.recurrence);
@@ -583,7 +585,7 @@ export type StatusAction = "set" | "complete" | "cancel" | "wont_do" | "reopen" 
 
 export async function changeStatus(
   ctx: Ctx,
-  i: { id: string; version?: number; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep"; recurrence?: "continue" | "stop" },
+  i: { id: string; version?: number; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep"; recurrence?: "continue" | "stop"; fields?: Record<string, unknown> },
 ): Promise<TaskRow> {
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, i.id);
@@ -605,6 +607,9 @@ export async function changeStatus(
       if (t.status === "review") throw invalid("already_review", "Việc đã báo xong, đang Chờ duyệt.");
       const kids = (await ctx.db.execute(sql`SELECT id FROM ws_tasks WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL AND status IN ('todo', 'doing', 'review')`)).rows as { id: string }[];
       if (kids.length > 0 && !i.children) throw new AppError("conflict", `Còn ${kids.length} việc con đang mở.`, { reason: "open_children", open_children: kids.length });
+      // "Báo xong": the Result fields given now are saved, then every required Result field must have a value (design 3.3).
+      if (i.fields && Object.keys(i.fields).length > 0) await setTaskFields(ctx, v, t, r, i.fields);
+      await assertRequiredFilled(ctx, t, "result");
       if (kids.length > 0 && i.children === "complete") {
         const closed = await ctx.db
           .update(wsTasks)

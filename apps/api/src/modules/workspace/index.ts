@@ -19,14 +19,16 @@ import { addWatcher, changeStatus, CreateInput, createTask, DateStr, KINDS, Prio
 import { LIST_ROLES, viewerOf } from "./visibility";
 export { workspaceFlowOperations } from "./flow-ops";
 export { workspaceCommentOperations } from "./comments";
+export { workspaceFieldOperations } from "./field-ops";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
-for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "comments", "comment_versions"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");
 registerPrivateAuditTarget("ws_folder");
 registerPrivateAuditTarget("ws_tag");
+registerPrivateAuditTarget("ws_field");
 
 /** Trash of lists (design 2.3: 7 days) and sections. The rows that hang on them are removed with them (the foreign keys do not cascade). */
 export function registerWorkspaceTrash(): void {
@@ -118,7 +120,7 @@ export const workspaceOperations = [
     summary: "Tick xong một việc (người nhận). Còn việc con mở thì trả lỗi conflict `open_children`: gọi lại với `children` là `complete` hoặc `keep`.",
     permission: WRITE,
     aiAllowed: true,
-    input: z.object({ id: Id, version: Version.optional(), children: z.enum(["complete", "keep"]).optional() }),
+    input: z.object({ id: Id, version: Version.optional(), children: z.enum(["complete", "keep"]).optional(), fields: z.record(z.string(), z.unknown()).optional().describe("Giá trị các trường vùng Kết quả điền ngay lúc báo xong (mã hoặc tên trường).") }),
     output: TaskOut,
     http: { method: "POST", path: "/workspace/tasks/:id/complete" },
     handler: async (ctx, i) => taskOut(await changeStatus(ctx, { ...i, action: "complete" })),

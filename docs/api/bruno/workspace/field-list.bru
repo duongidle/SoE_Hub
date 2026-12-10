@@ -1,0 +1,25 @@
+meta {
+  name: workspace.field.list
+  type: http
+  seq: 72
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/fields
+  body: none
+  auth: none
+}
+
+params:query {
+  ~list_id: {{list_id}}
+  ~include_hidden: false
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các trường tuỳ chỉnh của một list, hoặc bộ trường mặc định của cây (bỏ trống `list_id`). Chia ba vùng: Mô tả, Kết quả, Duyệt.
+  Quyền: `workspace:list:read`.
+}
