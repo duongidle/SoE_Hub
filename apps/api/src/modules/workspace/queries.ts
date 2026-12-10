@@ -4,6 +4,7 @@ import { AppError, type FilterNode } from "@soe/shared";
 import type { ListOutput } from "../../core/types";
 import { approvalDetail } from "./approval";
 import { attachmentsOf } from "./attachments";
+import { depsOfTask } from "./deps";
 import { canFillRegion, cfFieldMap, cfPushdown, cfRefs, fieldsOfTask, loadCfDefs } from "./fields";
 import { openDueRequest } from "./due-requests";
 import { tagsOf } from "./tags";
@@ -178,7 +179,7 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
   const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
   const watchers = await watcherIds(ctx.db, t.id);
   const own = (r.full || r.self) && open;
-  const [tags, attachments, due_request, approval, fields] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow })]);
+  const [tags, attachments, due_request, approval, fields, deps] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow }), viaRow ? Promise.resolve({ before: [], after: [] }) : depsOfTask(ctx, v, t)]);
   return {
     ...taskOut(t),
     assigner_name: nameOf.get(t.assignerId) ?? null,
@@ -191,6 +192,8 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
     due_request,
     approval_info: approval,
     fields,
+    /** Finish-to-start dependencies: `before` = tasks this one waits for, `after` = tasks waiting for it; only tasks the caller sees, each with its `warning` (or null). */
+    deps,
     // Opened only through its row: read-only, whatever the rights above say.
     can: viaRow ? { decide: false, request_due: false, set_approval: false, edit_all: false, edit_assignee_fields: false, complete: false, cancel: false, reopen: false, watch: false, fill_description_fields: false, fill_result_fields: false, fill_review_fields: false } : {
       fill_description_fields: canFillRegion("description", v, t, r),

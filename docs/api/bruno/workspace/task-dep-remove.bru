@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.dep.remove
+  type: http
+  seq: 97
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/task-deps/{{before_id}}/{{after_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Bỏ một phụ thuộc giữa hai việc (cần sửa được cả hai việc).
+  Quyền: `workspace:task:write`.
+}

@@ -1,0 +1,20 @@
+meta {
+  name: workspace.list.gantt
+  type: http
+  seq: 98
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/gantt?status=open
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Dữ liệu Gantt của một list: việc, nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm cảnh báo.
+  Quyền: `workspace:list:read`.
+}

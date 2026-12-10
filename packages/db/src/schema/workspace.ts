@@ -451,6 +451,47 @@ export const wsTaskOrder = pgTable(
 );
 
 /**
+ * Finish-to-start dependency between two tasks (design 9.2, Gantt): `after_id` should start when `before_id` has ended. Both tasks belong to the same list
+ * or to the same attached row (checked by the command). A warning (not a block) is computed on read when the later task starts before the earlier ends.
+ * No cycle (checked by the command). A task deleted softly keeps its rows; the readers skip them.
+ */
+export const wsTaskDeps = pgTable(
+  "ws_task_deps",
+  {
+    beforeId: uuid("before_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    afterId: uuid("after_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.beforeId, t.afterId] }), index("ws_task_deps_after_idx").on(t.afterId)],
+);
+
+/**
+ * A person's own cell of the Eisenhower matrix for one task (design 9.2, 9.4): when the viewer may not change the deadline, dragging along the
+ * "urgent" axis only sets this. `urgent` replaces the computed value (deadline within 2 days) for this viewer; nobody else reads it.
+ */
+export const wsMatrixOverrides = pgTable(
+  "ws_matrix_overrides",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => wsTasks.id),
+    urgent: boolean("urgent").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.taskId] }), index("ws_matrix_overrides_task_idx").on(t.taskId)],
+);
+
+/**
  * Comments, one engine for tasks, lists and Datahub rows (design 6). `object_id` has no foreign key (a row of a Datahub table lives in another table):
  * who may read or write a comment is decided from the object, at the time of the call. `created_by` is the author. A deleted comment keeps its row
  * (`deleted_at`, shown as "Đã xoá"); its text is dropped and the older texts stay in `comment_versions`.

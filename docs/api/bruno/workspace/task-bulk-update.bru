@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.bulk_update
+  type: http
+  seq: 102
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/bulk-update
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": ["{{task_id}}", "{{task_id_2}}"],
+    "changes": { "priority": "high" }
+  }
+}
+
+docs {
+  Sửa cùng một thay đổi cho nhiều việc (tối đa 200); mỗi việc đi qua đúng luật của workspace.task.update; kết quả báo ok hoặc lỗi từng việc.
+  Quyền: `workspace:task:write`.
+}

@@ -1,0 +1,90 @@
+import { z } from "zod";
+import { defineCommand, defineQuery } from "../../core/registry";
+import { BulkInput, BulkOut, bulkUpdate } from "./bulk";
+import { addDep, DepInput, DepOut, removeDep } from "./deps";
+import { clearMatrixCell, GanttOut, listGantt, listMatrix, MatrixOut, MatrixSetInput, setMatrixCell, ViewInput } from "./views";
+
+const Id = z.uuid();
+const LREAD = "workspace:list:read" as const;
+const WRITE = "workspace:task:write" as const;
+
+/** Module 10 (Stage 10K-A): data of the Gantt (with dependencies), the Eisenhower matrix, and the change of many tasks at once. Design `module10-workspace.md` 9.2, 9.4, 12.1. */
+export const workspaceViewOperations = [
+  defineCommand({
+    name: "workspace.task.dep.add",
+    summary: "Nối phụ thuộc kết thúc-trước-bắt-đầu: việc `after_id` bắt đầu sau khi việc `before_id` kết thúc.",
+    description:
+      "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Nối lại cặp đã nối không đổi gì. Kết quả kèm `warning` (mã `starts_before_predecessor_ends`) khi việc sau bắt đầu (Lịch làm, hoặc ngày tạo) trước khi việc trước kết thúc (Lịch làm cuối, hoặc thời hạn); cảnh báo không chặn.",
+    permission: WRITE,
+    aiAllowed: true,
+    input: DepInput,
+    output: DepOut,
+    http: { method: "POST", path: "/workspace/task-deps", status: 201 },
+    handler: async (ctx, i) => addDep(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.task.dep.remove",
+    summary: "Bỏ một phụ thuộc giữa hai việc (cần sửa được cả hai việc).",
+    permission: WRITE,
+    aiAllowed: true,
+    input: DepInput,
+    output: z.object({ before_id: Id, after_id: Id }),
+    http: { method: "DELETE", path: "/workspace/task-deps/:before_id/:after_id" },
+    handler: async (ctx, i) => removeDep(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.list.gantt",
+    summary: "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm cảnh báo.",
+    description: "Chỉ việc người gọi thấy được; phụ thuộc chỉ hiện khi cả hai đầu nằm trong kết quả. `status`: open (mặc định), closed hoặc all. Tối đa 2.000 việc (`truncated`).",
+    permission: LREAD,
+    aiAllowed: true,
+    input: ViewInput,
+    output: GanttOut,
+    http: { method: "GET", path: "/workspace/lists/:id/gantt" },
+    handler: async (ctx, i) => listGantt(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.list.matrix",
+    summary: "Ma trận Eisenhower của một list: ô của từng việc. Quan trọng = ưu tiên Cao; Gấp = hạn trong 2 ngày (kể cả quá hạn), trừ khi người gọi đã xếp riêng.",
+    description: "Ô `q1` quan trọng và gấp, `q2` quan trọng, `q3` gấp, `q4` còn lại. `overridden`: ô Gấp do chính người gọi xếp (`workspace.task.matrix.set`). `status`: open (mặc định), closed hoặc all.",
+    permission: LREAD,
+    aiAllowed: true,
+    input: ViewInput,
+    output: MatrixOut,
+    http: { method: "GET", path: "/workspace/lists/:id/matrix" },
+    handler: async (ctx, i) => listMatrix(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.task.matrix.set",
+    summary: "Xếp riêng một việc vào ô Gấp hoặc không Gấp của ma trận (chỉ mình tôi thấy, không đổi thời hạn).",
+    description: "Dành cho người không được đổi thời hạn (người nhận). Người giao kéo theo trục Gấp thì đổi thời hạn bằng `workspace.task.update`.",
+    permission: WRITE,
+    aiAllowed: false,
+    input: MatrixSetInput,
+    output: z.object({ id: Id, urgent: z.boolean() }),
+    http: { method: "PUT", path: "/workspace/tasks/:id/matrix" },
+    handler: async (ctx, i) => setMatrixCell(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.task.matrix.clear",
+    summary: "Bỏ ô xếp riêng của tôi: ô Gấp theo thời hạn trở lại.",
+    permission: WRITE,
+    aiAllowed: false,
+    input: z.object({ id: Id }),
+    output: z.object({ id: Id }),
+    http: { method: "DELETE", path: "/workspace/tasks/:id/matrix" },
+    handler: async (ctx, i) => clearMatrixCell(ctx, i),
+  }),
+  defineCommand({
+    name: "workspace.task.bulk_update",
+    summary: "Sửa cùng một thay đổi cho nhiều việc (tối đa 200): ưu tiên, hạn, Lịch làm, người nhận, nhóm, list, ước lượng, và giá trị trường tuỳ chỉnh.",
+    description:
+      "Từng việc đi qua đúng luật của `workspace.task.update` và `workspace.task.fields.set` (quyền riêng, kiểm riêng, lịch sử riêng). Việc lỗi không chặn việc khác: kết quả báo ok hoặc lỗi cho từng việc. Cần ít nhất một thay đổi trong `changes` hoặc `field_values`.",
+    permission: WRITE,
+    aiAllowed: true,
+    input: BulkInput,
+    output: BulkOut,
+    http: { method: "POST", path: "/workspace/tasks/bulk-update" },
+    handler: async (ctx, i) => bulkUpdate(ctx, i),
+  }),
+];

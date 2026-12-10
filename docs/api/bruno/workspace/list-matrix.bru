@@ -1,0 +1,20 @@
+meta {
+  name: workspace.list.matrix
+  type: http
+  seq: 99
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/matrix?status=open
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Ma trận Eisenhower của một list: ô q1..q4 của từng việc (Quan trọng = ưu tiên Cao; Gấp = hạn trong 2 ngày, trừ khi người gọi đã xếp riêng).
+  Quyền: `workspace:list:read`.
+}

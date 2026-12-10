@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.dep.add
+  type: http
+  seq: 96
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/task-deps
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "before_id": "{{task_id}}",
+    "after_id": "{{task_id_2}}"
+  }
+}
+
+docs {
+  Nối phụ thuộc kết thúc-trước-bắt-đầu: việc after_id bắt đầu sau khi việc before_id kết thúc. Cấm vòng; kết quả kèm warning khi việc sau bắt đầu trước khi việc trước kết thúc (không chặn).
+  Quyền: `workspace:task:write`.
+}

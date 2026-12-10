@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.matrix.clear
+  type: http
+  seq: 101
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/matrix
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Bỏ ô xếp riêng của tôi: ô Gấp theo thời hạn trở lại.
+  Quyền: `workspace:task:write`.
+}

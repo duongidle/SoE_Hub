@@ -1,0 +1,28 @@
+meta {
+  name: workspace.task.matrix.set
+  type: http
+  seq: 100
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/matrix
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "urgent": true
+  }
+}
+
+docs {
+  Xếp riêng một việc vào ô Gấp hoặc không Gấp của ma trận (chỉ mình tôi thấy, không đổi thời hạn).
+  Quyền: `workspace:task:write`.
+}
