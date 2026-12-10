@@ -133,6 +133,7 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
             <Segmented label="Dạng xem" role="tab" value={cur} onChange={onView} items={VIEW_IDS.map((v) => ({ value: v, label: VIEW_LABEL[v], testid: `view-${v}` }))} />
           </div>
           {cur !== "calendar" && (
+            <>
             <FilterCard>
               <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
               <FilterDivider />
@@ -142,34 +143,32 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
                 </Select>
                 <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>
               </div>
-              {usable.length > 0 && (
-                <>
-                  <FilterDivider />
-                  <div className="flex min-w-0 flex-wrap gap-2" data-testid="field-controls">
-                    {cur === "list" && (
-                      <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo">
-                        <option value="">Nhóm theo nhóm công việc</option>
-                        {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
-                      </Select>
-                    )}
-                    <Select value={filterField} onChange={(e) => { setFilterField(e.target.value); setFilterKey(""); }} aria-label="Lọc theo trường">
-                      <option value="">Lọc theo trường</option>
-                      {usable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                    </Select>
-                    {ffDef && (
-                      <Select value={filterKey} onChange={(e) => setFilterKey(e.target.value)} aria-label={`Giá trị của ${ffDef.name}`}>
-                        <option value="">Mọi giá trị</option>
-                        {choices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-                      </Select>
-                    )}
-                    <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường">
-                      <option value="">Sắp theo hạn</option>
-                      {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
-                    </Select>
-                  </div>
-                </>
-              )}
             </FilterCard>
+            {usable.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
+                {cur === "list" && (
+                  <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo" className="!w-auto min-w-44">
+                    <option value="">Nhóm theo nhóm công việc</option>
+                    {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
+                  </Select>
+                )}
+                <Select value={filterField} onChange={(e) => { setFilterField(e.target.value); setFilterKey(""); }} aria-label="Lọc theo trường" className="!w-auto min-w-44">
+                  <option value="">Lọc theo trường</option>
+                  {usable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </Select>
+                {ffDef && (
+                  <Select value={filterKey} onChange={(e) => setFilterKey(e.target.value)} aria-label={`Giá trị của ${ffDef.name}`} className="!w-auto min-w-44">
+                    <option value="">Mọi giá trị</option>
+                    {choices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                  </Select>
+                )}
+                <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
+                  <option value="">Sắp theo hạn</option>
+                  {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
+                </Select>
+              </div>
+            )}
+            </>
           )}
           {tasks.isLoading ? (
             <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>

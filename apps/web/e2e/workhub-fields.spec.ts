@@ -40,6 +40,8 @@ test.beforeAll(async ({ browser }, info) => {
   userS = await Session.open(browser, p, "user");
   await leadS.login(email("lead"), PASSWORD());
   await userS.login(email("user"), PASSWORD());
+  userS.allow(400, /\/workspace\/tasks\/[^/]+\/complete$/); // trường bắt buộc còn trống: máy chủ từ chối để giao diện hỏi trường
+  leadS.allow(400, /\/workspace\/tasks\/[^/]+\/approval$/); // Phiếu duyệt thiếu trường bắt buộc
 });
 test.afterEach(async ({ browserName: _b }, info) => {
   if (info.status !== info.expectedStatus) for (const s of [leadS, userS]) await s.shot(`FAILED-${s.name}`).catch(() => undefined);
@@ -57,7 +59,7 @@ test("cài đặt list → tab Trường: thêm trường bắt buộc ở vùng
   await page.getByRole("tab", { name: "Trường" }).click();
   await page.getByTestId("add-field-result").click();
   await page.getByLabel("Tên trường").fill("Link bản demo");
-  await chooseOption(page.getByLabel("Kiểu trường"), { label: "Link" });
+  await chooseOption(page.getByLabel("Kiểu trường"), { label: "URL" });
   await page.getByRole("checkbox", { name: "Bắt buộc có giá trị" }).check();
   await page.getByRole("button", { name: "Thêm trường" }).click();
   const region = page.getByTestId("field-region-result");
@@ -98,7 +100,7 @@ test("Báo xong thiếu trường bắt buộc: hỏi trường, điền xong m�
   await expect(dlg).toBeHidden();
   await page.getByRole("button", { name: `Mở việc ${T("Làm demo A")}` }).click();
   await expect(page.getByTestId("status-badge")).toContainText("Chờ duyệt");
-  await expect(page.getByTestId("fields-result")).toContainText("https://demo.example.com/a");
+  await expect(page.getByTestId("fields-result").getByLabel("Link bản demo")).toHaveValue("https://demo.example.com/a");
 
   const lp = leadS.page;
   await lp.goto(`/workhub?viec=${taskA}`);
@@ -146,6 +148,8 @@ test("375px: trường trong ngăn chi tiết xếp dọc, cài đặt Trường
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/workhub?viec=${taskB}`);
   await expect(page.getByTestId("fields-description")).toBeVisible();
+  await page.waitForTimeout(600); // ngăn trượt vào xong rồi mới chụp
+  await page.getByTestId("fields-description").scrollIntoViewIfNeeded();
   await leadS.shot("wf-panel-375");
   await page.goto(`/workhub?list=${listId}`);
   await page.getByTestId("list-settings-btn").click();
