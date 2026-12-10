@@ -1,0 +1,26 @@
+meta {
+  name: workspace.content.version.list
+  type: http
+  seq: 83
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/content-versions
+  body: none
+  auth: none
+}
+
+params:query {
+  object_type: task
+  object_id: {{object_id}}
+  region: description
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các phiên bản của Mô tả, Kết quả của một việc hoặc Ghi chú của một list: người lưu, giờ lưu; mới nhất trước.
+  Quyền: `workspace:task:read`.
+}

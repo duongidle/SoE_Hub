@@ -281,6 +281,35 @@ export const wsTaskHistory = pgTable(
   (t) => [index("ws_task_history_task_idx").on(t.taskId, t.createdAt, t.id)],
 );
 
+/**
+ * Versions of the content of a task region (`description`, `result`) or of a list note (`note`): design 3.8, Stage 10I. A save by the same person within 10
+ * minutes of the first save of the group folds into the same row (`saved_at` moves on); a restore always makes a new row. `object_id` has no foreign key (a task or a list).
+ * Older versions go after 365 days, the newest of each object and region stays.
+ */
+export const wsContentVersions = pgTable(
+  "ws_content_versions",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    /** `task` | `list`. */
+    objectType: text("object_type").notNull(),
+    objectId: uuid("object_id").notNull(),
+    /** `description` | `result` | `note`. */
+    region: text("region").notNull(),
+    content: jsonb("content"),
+    text: text("text").notNull().default(""),
+    /** The `version` of the live content this save produced. */
+    version: integer("version").notNull(),
+    savedBy: uuid("saved_by").references(() => users.id),
+    /** Start of the group of saves folded into this row. */
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** Last save folded into this row. */
+    savedAt: timestamp("saved_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** Set when the row was made by restoring an older version. */
+    restoredFrom: uuid("restored_from"),
+  },
+  (t) => [index("ws_content_versions_object_idx").on(t.objectType, t.objectId, t.region, t.savedAt, t.id)],
+);
+
 /** The approval chain of a task, one row per event (design 3.5). `round` counts the chains: a return closes the chain and the next report starts a new one. */
 export const wsApprovalSteps = pgTable(
   "ws_approval_steps",
@@ -449,6 +478,20 @@ export const comments = pgTable(
     index("comments_object_idx").on(t.objectType, t.objectId, t.createdAt, t.id),
     index("comments_parent_idx").on(t.parentId).where(sql`${t.parentId} IS NOT NULL`),
   ],
+);
+
+/** Files on a comment (design 6, at most 5 each): the file stays the uploader's (Module 0); whoever sees the object of the comment downloads it. */
+export const commentAttachments = pgTable(
+  "comment_attachments",
+  {
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => comments.id),
+    fileId: uuid("file_id").notNull(),
+    addedBy: uuid("added_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.commentId, t.fileId] }), uniqueIndex("comment_attachments_file_uq").on(t.fileId)],
 );
 
 /** The texts a comment had before it was edited or deleted (design 6: "bản cũ vào lịch sử"). Append only. */

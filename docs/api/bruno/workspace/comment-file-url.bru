@@ -1,0 +1,20 @@
+meta {
+  name: workspace.comment.file.url
+  type: http
+  seq: 82
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/comments/{{id}}/files/{{file_id}}/download-url
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Link tải có hạn một file đính kèm của bình luận. Ai xem được đối tượng của bình luận thì tải được.
+  Quyền: `workspace:task:read`.
+}

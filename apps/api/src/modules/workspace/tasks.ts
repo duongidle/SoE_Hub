@@ -12,6 +12,7 @@ import { applyFieldDefaults, assertRequiredFilled, setTaskFields } from "./field
 import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
 import { activeChain, attachRecurrence, assertCanRecur, endRecurrence, generateNext } from "./recurrence";
 import { RecurrenceInput } from "./recurrence-rule";
+import { recordVersion } from "./content-versions";
 import { attachTags } from "./tags";
 import { recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
 
@@ -720,7 +721,7 @@ export const REGIONS = ["description", "result"] as const;
  * Saves the Description or the Result. Who: Description = the giver's side (edits every field); Result = the receiver, the followers and the giver's side
  * (design 3 and 4). The audit log gets the region and the version, never the text (design 3.8).
  */
-export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGIONS)[number]; text: string; json?: unknown; version?: number }): Promise<{ region: string; version: number }> {
+export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGIONS)[number]; text: string; json?: unknown; version?: number; restoredFrom?: string }): Promise<{ region: string; version: number }> {
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, i.id);
   const r = await rightsOf(ctx, v, t);
@@ -735,8 +736,9 @@ export async function setContent(ctx: Ctx, i: { id: string; region: (typeof REGI
   } else {
     await ctx.db.insert(wsTaskContents).values({ taskId: t.id, region: i.region, content: i.json ?? null, text: i.text, version: next, updatedBy: ctx.actor.userId });
   }
+  await recordVersion(ctx.db, { objectType: "task", objectId: t.id, region: i.region, content: i.json ?? null, text: i.text, version: next, userId: ctx.actor.userId, restoredFrom: i.restoredFrom });
   await logHistory(ctx, t.id, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
-  ctx.audit({ type: "ws_task", id: t.id, details: { action: "content", region: i.region, version: next } });
+  ctx.audit({ type: "ws_task", id: t.id, details: { action: i.restoredFrom ? "content_restore" : "content", region: i.region, version: next } });
   await emitTaskUpdated(ctx, t, [{ field: `content:${i.region}`, old: { version: cur?.version ?? 0 }, new: { version: next } }]);
   return { region: i.region, version: next };
 }

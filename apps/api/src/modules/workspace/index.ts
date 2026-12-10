@@ -8,7 +8,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { ListOutput } from "../../core/types";
 import { CreateFolderInput, createFolder, deleteFolder, FolderOut, listFolders, pinList, reorderFolders, setPersonalFolder, UpdateFolderInput, updateFolder } from "./folders";
 import { CreateSectionInput, createSection, deleteSection, reorderSections, SectionOut, UpdateSectionInput, updateSection } from "./folders";
-import { CreateListInput, createList, deleteList, getList, leaveList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setMember, setPermission, UpdateListInput, updateList } from "./lists";
+import { CreateListInput, createList, deleteList, getList, leaveList, LIST_PERMS, LIST_STATUSES, listLists, listNames, listOut, ListOut, MemberOut, removeMember, restoreList, setListKind, setListNote, SetNoteInput, setMember, setPermission, UpdateListInput, updateList } from "./lists";
 import { getOrder, OrderOut, OrderSetInput, setOrder } from "./order";
 import { getTask, listTasks, taskHistory } from "./queries";
 import { dealTasks, DealTasksInput, rowTasks, RowTasksInput } from "./rows";
@@ -19,10 +19,11 @@ import { addWatcher, changeStatus, CreateInput, createTask, DateStr, KINDS, Prio
 import { LIST_ROLES, viewerOf } from "./visibility";
 export { workspaceFlowOperations } from "./flow-ops";
 export { workspaceCommentOperations } from "./comments";
+export { workspaceVersionOperations, purgeContentVersions } from "./versions";
 export { workspaceFieldOperations } from "./field-ops";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
-for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");
@@ -316,6 +317,17 @@ export const workspaceListOperations = [
     output: ListOut,
     http: { method: "PATCH", path: "/workspace/lists/:id" },
     handler: async (ctx, i) => listOut(await updateList(ctx, i)),
+  }),
+  defineCommand({
+    name: "workspace.list.note.set",
+    summary: "Lưu ghi chú (và mục tiêu) của list. Theo ma trận phân quyền: Quản lý list luôn được, Thành viên mặc định được, Người theo dõi khi được bật. Mỗi lần lưu tạo phiên bản nội dung.",
+    description: "Cần `version` của list (lệch: conflict). Ghi chú là JSON của editor (`note`); mục tiêu là chữ (`goal`). Nhật ký chỉ ghi số phiên bản, không ghi nội dung. Không có quyền: forbidden, reason `edit_notes_off`.",
+    permission: LWRITE,
+    aiAllowed: true,
+    input: SetNoteInput,
+    output: ListOut,
+    http: { method: "PUT", path: "/workspace/lists/:id/note" },
+    handler: async (ctx, i) => listOut(await setListNote(ctx, i)),
   }),
   defineCommand({
     name: "workspace.list.kind.set",

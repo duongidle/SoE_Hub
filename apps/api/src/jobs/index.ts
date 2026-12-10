@@ -7,6 +7,7 @@ import { purgeSessions } from "../auth/sessions";
 import { datahubJobs } from "../modules/datahub";
 import { addIndexMonths, runDueRules, runMorningDigest, snapshotAllTrees } from "../modules/deal";
 import { sweepRecurrences } from "../modules/workspace/recurrence";
+import { purgeContentVersions } from "../modules/workspace/content-versions";
 import { runTimedReminders, runWorkspaceDueRules } from "../modules/workspace/due";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
@@ -216,6 +217,16 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await sweepRecurrences(db, systemActor);
       if (n > 0) logger.info({ job: "workspace-recurrence-sweep", made: n }, "recurring tasks made");
+    },
+  },
+  {
+    name: "workspace-content-versions-purge",
+    cron: "40 3 * * *",
+    tz: BUSINESS_TIMEZONE,
+    description: "03:40 mỗi đêm: phiên bản nội dung (Mô tả, Kết quả, Ghi chú list) quá 365 ngày thì xoá, trừ bản mới nhất của mỗi vùng.",
+    async run({ db, logger }) {
+      const n = await purgeContentVersions(db);
+      if (n > 0) logger.info({ job: "workspace-content-versions-purge", purged: n }, "old content versions purged");
     },
   },
   {

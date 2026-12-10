@@ -1,0 +1,20 @@
+meta {
+  name: workspace.content.version.get
+  type: http
+  seq: 84
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/content-versions/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Một phiên bản nội dung đầy đủ (JSON của editor và văn bản thuần), để xem hoặc so sánh.
+  Quyền: `workspace:task:read`.
+}

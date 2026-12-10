@@ -6,6 +6,8 @@ import { newId, restoreRow, softDelete, versionedUpdate, wsLists, wsListMembers,
 import { systemScope, type Principal } from "../../auth/access";
 import type { HandlerCtx } from "../../core/types";
 import { checkApprover } from "./approval";
+import { recordVersion } from "./content-versions";
+import { extractText } from "../publish/tiptap";
 import { emitList, emitTaskStatus, emitTaskUpdated } from "./events";
 import { assertPeople, logHistory, requireMember, type Change, type TaskRow } from "./tasks";
 import { LIST_ROLES, recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
@@ -189,6 +191,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
     })
     .returning();
   await ctx.db.insert(wsListMembers).values({ listId: id, userId: v.userId, role: "manager" });
+  if (i.note) await recordNote(ctx, row!);
   ctx.audit({ type: "ws_list", id, details: { action: "create", kind: i.kind } });
   await emitList(ctx, row!, "created");
   return row!;
@@ -253,6 +256,7 @@ export async function updateList(ctx: Ctx, i: z.output<typeof UpdateListInput>):
     if ((c?.n ?? 0) > 0 && !open_tasks) throw new AppError("conflict", `Còn ${c!.n} việc mở: huỷ hết hay giữ?`, { reason: "open_tasks", open_tasks: c!.n });
   }
   const row = (await versionedUpdate(ctx.db, wsLists, { id: l.id, expectedVersion: version, set, actor: actorRef(ctx), where: systemScope() })) as unknown as ListRow;
+  if (i.note !== undefined && JSON.stringify(i.note ?? null) !== JSON.stringify(l.note ?? null)) await recordNote(ctx, row);
   if (closing && open_tasks === "cancel") cancelled = await cancelOpenTasks(ctx, l.id, "List đã đóng");
   ctx.audit({ type: "ws_list", id: l.id, details: { action: "update", fields: keys, ...(cancelled ? { cancelled } : {}) } });
   await emitList(ctx, row, i.status !== undefined && i.status !== l.status ? "status_changed" : "updated");
@@ -413,6 +417,36 @@ export async function setPermission(ctx: Ctx, i: { list_id: string; role: ListRo
   ctx.audit({ type: "ws_list", id: i.list_id, details: { action: "permission", role: i.role, permission: i.permission, allowed: i.allowed } });
   await emitList(ctx, a.list, "permissions_changed");
   return { matrix: await permissionMatrix(ctx.db, i.list_id) };
+}
+
+/** The note of a list is a content with versions (design 3.8): every change of it, from any command, is recorded here. */
+async function recordNote(ctx: Ctx, row: ListRow, restoredFrom?: string): Promise<void> {
+  await recordVersion(ctx.db, { objectType: "list", objectId: row.id, region: "note", content: row.note ?? null, text: extractText(row.note), version: row.version, userId: ctx.actor.userId, restoredFrom });
+}
+
+export const SetNoteInput = z.object({
+  id: Id,
+  version: z.coerce.number().int().min(1),
+  note: z.unknown().optional(),
+  goal: z.string().max(5000).nullable().optional(),
+});
+
+/**
+ * Saves the note (and the goal) of a list for whoever the matrix lets (design 4.1 "Sửa Mục tiêu, Ghi chú": Quản lý list always, Thành viên by default, Người theo dõi
+ * when the manager turns it on). Needs the `version` of the list (conflict when it moved). The audit log gets the version, never the text.
+ */
+export async function setListNote(ctx: Ctx, i: z.output<typeof SetNoteInput>, restoredFrom?: string): Promise<ListRow> {
+  const a = await loadList(ctx, i.id, "open");
+  if (i.note === undefined && i.goal === undefined) throw invalid("nothing_to_set", "Cần ghi chú hoặc mục tiêu.");
+  if (!a.canManage && !roleAllows(await permissionMatrix(ctx.db, i.id), a.role, "edit_notes")) throw new AppError("forbidden", "Bạn không sửa được ghi chú và mục tiêu của list này.", { reason: "edit_notes_off" });
+  const set: Record<string, unknown> = {};
+  if (i.note !== undefined) set.note = i.note;
+  if (i.goal !== undefined) set.goal = i.goal;
+  const row = (await versionedUpdate(ctx.db, wsLists, { id: a.list.id, expectedVersion: i.version, set, actor: actorRef(ctx), where: systemScope() })) as unknown as ListRow;
+  if (i.note !== undefined && (restoredFrom || JSON.stringify(i.note ?? null) !== JSON.stringify(a.list.note ?? null))) await recordNote(ctx, row, restoredFrom);
+  ctx.audit({ type: "ws_list", id: row.id, details: { action: restoredFrom ? "note_restore" : "note", fields: Object.keys(set), version: row.version } });
+  await emitList(ctx, row, "updated");
+  return row;
 }
 
 /** Does this person's role in the list carry the permission (for commands outside the module of lists, like sections)? */

@@ -1,0 +1,28 @@
+meta {
+  name: workspace.content.version.restore
+  type: http
+  seq: 85
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/content-versions/{{id}}/restore
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 0
+  }
+}
+
+docs {
+  Khôi phục một phiên bản cũ: nội dung cũ thành nội dung hiện hành và tạo một phiên bản mới (lịch sử không mất).
+  Quyền: `workspace:task:write`.
+}

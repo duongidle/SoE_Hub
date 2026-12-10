@@ -1,0 +1,30 @@
+meta {
+  name: workspace.list.note.set
+  type: http
+  seq: 80
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/note
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1,
+    "note": null,
+    "goal": "goal"
+  }
+}
+
+docs {
+  Lưu ghi chú (và mục tiêu) của list. Theo ma trận phân quyền: Quản lý list luôn được, Thành viên mặc định được, Người theo dõi khi được bật. Mỗi lần lưu tạo phiên bản nội dung.
+  Quyền: `workspace:list:write`.
+}
