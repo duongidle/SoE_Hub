@@ -58,7 +58,7 @@ export async function currentRound(db: Executor, taskId: string): Promise<number
   return r?.n ?? 0;
 }
 
-export type StepKind = "submit" | "approve" | "return" | "forward" | "approve_forward";
+export type StepKind = "submit" | "approve" | "return" | "forward" | "approve_forward" | "reassign";
 /** A chain has at most this many turns (the first approver is turn 1, each forward adds one), design 3.5. */
 export const MAX_CHAIN_TURNS = 10;
 
@@ -129,6 +129,26 @@ export async function decideApproval(ctx: Ctx, i: z.output<typeof DecideInput>):
   return upd;
 }
 
+export const ReassignInput = z.object({ id: z.uuid(), approver_id: z.uuid(), note: z.string().trim().max(2000).optional(), version: z.coerce.number().int().min(1).optional() });
+
+/**
+ * The giver (or who edits the task, design 3.5) changes the current approver of a task in `review` when that person is away. Not an approval: the receiver cannot do it,
+ * the new holder follows the task and is told, the step is recorded (kind `reassign`, not counted as a turn), the status stays `review`.
+ */
+export async function reassignApprover(ctx: Ctx, i: z.output<typeof ReassignInput>): Promise<TaskRow> {
+  const v = await viewerOf(ctx);
+  const t = await loadTask(ctx, v, i.id);
+  assertHumanAllowed(ctx.actor, t);
+  if (t.status !== "review") throw new AppError("validation_error", "Việc không ở trạng thái Chờ duyệt.", { reason: "not_in_review" });
+  const r = await rightsOf(ctx, v, t);
+  if (r.isAssignee && !r.full) throw new AppError("forbidden", "Người nhận không đổi được người duyệt.", { reason: "assignee_cannot_reassign" });
+  if (!r.full) throw new AppError("forbidden", "Chỉ người giao hoặc người quản lý đổi được người duyệt.", { reason: "field_forbidden", field: "current_approver_id" });
+  if (i.approver_id === t.assigneeId) throw new AppError("validation_error", "Người nhận việc không làm người duyệt.", { reason: "forward_to_assignee" });
+  if (i.approver_id === t.currentApproverId) throw new AppError("validation_error", "Người này đang là người duyệt hiện tại.", { reason: "same_approver" });
+  await assertPeople(ctx, [i.approver_id]);
+  return forwardTo(ctx, v, t, i.version, await currentRound(ctx.db, t.id), "reassign", i.approver_id, i.note ?? null);
+}
+
 /** Who can get the approval next: an active person who is not the receiver and not the holder; the chain has room for one more turn. */
 async function assertForwardTarget(ctx: Ctx, t: TaskRow, me: string, round: number, to: string | undefined): Promise<void> {
   if (!to) throw new AppError("validation_error", "Chọn người nhận quyền duyệt.", { reason: "forward_to_required" });
@@ -140,7 +160,7 @@ async function assertForwardTarget(ctx: Ctx, t: TaskRow, me: string, round: numb
 }
 
 /** Forward and approve-and-forward: the task stays in `review`, the holder changes, the new holder follows the task and is told (notify.ts listens to `current_approver_id`). */
-async function forwardTo(ctx: Ctx, v: Awaited<ReturnType<typeof viewerOf>>, t: TaskRow, version: number | undefined, round: number, kind: "forward" | "approve_forward", to: string, note: string | null): Promise<TaskRow> {
+async function forwardTo(ctx: Ctx, v: Awaited<ReturnType<typeof viewerOf>>, t: TaskRow, version: number | undefined, round: number, kind: "forward" | "approve_forward" | "reassign", to: string, note: string | null): Promise<TaskRow> {
   const before = await watcherIds(ctx.db, t.id);
   const watchers = before.includes(to) ? before : [...before, to];
   if (!before.includes(to)) {

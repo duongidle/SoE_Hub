@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.approval.reassign
+  type: http
+  seq: 95
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/approval/reassign
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "approver_id": "{{userId}}",
+    "note": "note",
+    "version": 1
+  }
+}
+
+docs {
+  Người giao (hoặc người có quyền sửa việc) đổi người duyệt hiện tại của việc Chờ duyệt khi người đó vắng. Không tính là đã duyệt.
+  Quyền: `workspace:task:write`.
+}

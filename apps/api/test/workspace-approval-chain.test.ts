@@ -101,6 +101,21 @@ describe("approval chain", () => {
     expect(ok).toMatchObject({ status: "review", current_approver_id: org.mgrA.id });
   });
 
+  it("the giver changes the current approver: not an approval, receiver cannot, new holder follows and is told, history kept", async () => {
+    const x = await reported();
+    await decide("userA1", x.id, { decision: "forward", forward_to: org.leaderA.id });
+    expect((await fails(call("userA2")("workspace.task.approval.reassign", { id: x.id, approver_id: org.mgrA.id }))).code).toBe("forbidden");
+    expect((await fails(call("userA1")("workspace.task.approval.reassign", { id: x.id, approver_id: org.userA2.id }))).details.reason).toBe("forward_to_assignee");
+    expect((await fails(call("userA1")("workspace.task.approval.reassign", { id: x.id, approver_id: org.leaderA.id }))).details.reason).toBe("same_approver");
+    const upd = await call("userA1")("workspace.task.approval.reassign", { id: x.id, approver_id: org.mgrA.id, note: "Anh Leader vắng" });
+    expect(upd).toMatchObject({ status: "review", current_approver_id: org.mgrA.id, completed_at: null });
+    expect((await steps(x.id)).map((s) => s.kind)).toEqual(["submit", "forward", "reassign"]);
+    expect(((await t.c.db.db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${x.id}::uuid`)).rows as { user_id: string }[]).map((w) => w.user_id).sort()).toEqual([org.leaderA.id, org.mgrA.id].sort());
+    expect((await fails(decide("leaderA", x.id, { decision: "approve" }))).details.reason).toBe("not_current_approver");
+    expect((await decide("mgrA", x.id, { decision: "approve" })).status).toBe("done");
+    expect((await fails(call("userA1")("workspace.task.approval.reassign", { id: x.id, approver_id: org.leaderA.id }))).details.reason).toBe("not_in_review");
+  });
+
   it("an AI connection cannot forward a human-only task", async () => {
     const x: Task = await call("userA1")("workspace.task.create", { name: "Chỉ người thật", assignee_id: org.userA2.id, human_only: true });
     await call("userA2")("workspace.task.complete", { id: x.id });

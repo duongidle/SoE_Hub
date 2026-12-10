@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
 import { defineCommand, defineQuery } from "../../core/registry";
-import { approvalDetail, DecideInput, decideApproval, SetApprovalInput, setApproval } from "./approval";
+import { approvalDetail, DecideInput, decideApproval, ReassignInput, reassignApprover, SetApprovalInput, setApproval } from "./approval";
 import { addAttachment, AddAttachmentInput, attachmentUrl, removeAttachment } from "./attachments";
 import { CreateDueRequestInput, createDueRequest, DecideDueInput, decideDueRequest, DueRequestOut, listDueRequests, withdrawDueRequest } from "./due-requests";
 import { quickParse } from "./quick-add";
@@ -38,6 +38,17 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
       output: TaskOut,
       http: { method: "POST", path: "/workspace/tasks/:id/approval" },
       handler: async (ctx, i) => taskOut(await decideApproval(ctx, i)),
+    }),
+    defineCommand({
+      name: "workspace.task.approval.reassign",
+      summary: "Người giao (hoặc người có quyền sửa việc) đổi người duyệt hiện tại của việc Chờ duyệt khi người đó vắng. Không tính là đã duyệt.",
+      description: "Người nhận không đổi được. Người mới tự thành người theo dõi và nhận thông báo; việc vẫn Chờ duyệt; ghi vào chuỗi duyệt và lịch sử. Không chuyển cho người nhận việc.",
+      permission: WRITE,
+      aiAllowed: true,
+      input: ReassignInput,
+      output: TaskOut,
+      http: { method: "POST", path: "/workspace/tasks/:id/approval/reassign" },
+      handler: async (ctx, i) => taskOut(await reassignApprover(ctx, i)),
     }),
     defineQuery({
       name: "workspace.task.approval.get",
