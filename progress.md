@@ -20,7 +20,7 @@ Cập nhật: 10/12/2026
 
 Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản (CLAUDE.md). Ước token chưa đo.
 
-- [ ] 10H Custom field ba vùng (3.3): định nghĩa, ô nhập dùng bộ kiểu cột Module 2, trường bắt buộc chặn Báo xong/Duyệt, bộ trường mặc định của cây (`ws_settings`), lọc/nhóm/sắp xếp. 30–35M
+- [~] 10H Custom field ba vùng (3.3). **10H-A (server) xong, mã `40b1f09`**; còn 10H-B (web: định nghĩa trường, ô nhập, trường bắt buộc chặn nút, bộ trường mặc định của cây, lọc/nhóm). 30–35M
 - [ ] 10I Editor kiểu Notion dùng chung Knowledge (3.2), phiên bản nội dung (Mô tả, Kết quả, ghi chú list), comment theo đoạn, file đính kèm bình luận, ô ma trận "Sửa nhóm", "Sửa ghi chú". 40–45M
 - [ ] 10J Chuỗi duyệt bốn hành động (3.5), mẫu list + áp mẫu vào deal + nhân bản list (2.7), chống trùng việc AI tạo theo nội dung. 30–35M
 - [ ] 10K Dạng xem Bảng (dùng lại grid Datahub), Ma trận Eisenhower, Gantt kèm phụ thuộc theo mục 9.2 (9.2, 9.4). 30–35M
@@ -29,6 +29,14 @@ Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản (CLAUDE.
 - [ ] 10N Workload đầy đủ kèm trung vị giờ Focus (8.1), tab Workload, ca, nghỉ trưa khoá, kéo mép Lịch, giờ yên lặng Web Push. 30–35M
 - [ ] 10O Trang Các list, cờ cần chú ý (2.6), nguồn chỉ số (5.5, Opus tra `mt_sources` trước), form tự Xong khi nộp (5.2), "Việc của người đã rời" (4.2), kỳ riêng ở Việc theo deal. 30–35M
 - [ ] 10P Kiểm thử đợt 2: e2e đúng phần mới và bị ảnh hưởng, load test lại màn có custom field/bộ lọc. 15–20M
+
+**Bàn giao 10H-A → 10H-B** (test 10H-A: `pnpm exec vitest run apps/api/test/workspace apps/api/test/openapi.test.ts packages/db/test/journal.test.ts` mã `40b1f09`: 15 file, 203 pass, 0 fail, 0 skip; typecheck, lint sạch; thêm onboarding-workhub + stage1-misc 17 pass). Quyết định: `design/module10-quyet-dinh-khi-code.md` mục 10H-A; bản đồ: `design/ban-do-code.md` mục Module 10 (bullet "Custom field ba vùng").
+- Lệnh (`field-ops.ts`): `workspace.field.list {list_id?, include_hidden}` (bỏ `list_id` = bộ mặc định của cây) → `{list_id, items: FieldOut[]}`; `field.create {list_id?, region: description|result|review, type, name, hint?, required, default_value?, config?}`; `field.update {id, name?, hint?, required?, default_value?, config?, version?}`; `field.reorder {list_id?, ids}` (đủ mọi trường đang hiện); `field.hide {id, hidden}` ("xoá" = ẩn); `workspace.task.fields.set {id, values: {<mã|tên>: giá trị}}` → `{changed, fields}`; `workspace.task.field_groups {field_id, list_id?, status, assignee_id?}` → `{groups: [{value, label, count}]}`. `complete` và `approval.decide` nhận thêm `fields`.
+- `FieldOut`: id, list_id, region, type, name, hint, required, default_value, config, position, hidden, version. `workspace.task.get` trả thêm `fields: FieldValueOut[]` (= FieldOut + `value` dạng lưu, `label` dạng đọc, `round`, `can_edit`) và `can.fill_description_fields|fill_result_fields|fill_review_fields`. `task.history` có `field_name`, `field_type` cho dòng `field:<id>` (vùng Duyệt `field:<id>:<lượt>`).
+- Lỗi có cấu trúc: `validation_error` + `details.reason`: `required_fields_missing` (kèm `region`, `fields: [{id, name}]`; Báo xong = `result`, Duyệt/Trả lại = `review`), `field_value_invalid` (kèm `field_id`, `field`), `field_not_found`, `field_type_not_allowed`, `field_name_taken`, `default_not_supported`, `default_invalid_for_config`, `reorder_invalid`, `too_many_fields`, `attachment_invalid`, `person_not_allowed`; `forbidden` + `reason: field_forbidden` (kèm `field`, `region`); `conflict` khi `version` lệch.
+- Lọc/sắp xếp theo trường trên `workspace.task.list`: tên cột `cf_<mã trường bỏ dấu gạch>` trong `filter` và `sort`; `fields=id,cf_...` trả giá trị. Giá trị lưu: chọn một = id lựa chọn, nhiều = mảng id, người = uuid, file = mảng id file, ngày = `YYYY-MM-DD`.
+- Phía web dùng lại: ô nhập/hiển thị/phân tích theo kiểu cột `apps/web/src/lib/datahub/cells.ts` (`displayText`, `editText`, `parseCellText`, `optionsOf`; nhận đối tượng cột `{type, config}`), ô trong ngăn dòng `apps/web/src/pages/datahub/row-panel.tsx`, bộ chọn `pickers.tsx`, người `components/ui/people-field.tsx`, file `pages/datahub/attachment-field.tsx`, trình sửa cột `pages/datahub/column-editor.tsx` (`ColumnAdapter`, dùng cho màn định nghĩa trường), form công khai `pages/form/renderer.tsx` (ô nhập từng kiểu).
+- Còn thiếu ở server (không chặn 10H-B): cột trường ở dạng xem Bảng (10K), phiếu duyệt cho "Duyệt và chuyển tiếp" (10J, gọi lại `setTaskFields`, `assertRequiredFilled`), đo load test lọc theo trường (10P).
 
 Đợt 3 (sau 10P): mục 16 dòng Đợt 3 (phiên bản file + trích văn bản Module 0, Tài liệu của list, Form tạo việc, Google: Calendar chỉ đọc, Drive picker, "Gắn vào deal" cho họp Google; Google chạy chế độ thử với localhost, domain thật Dương lo).
 
