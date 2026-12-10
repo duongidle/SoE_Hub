@@ -294,3 +294,5 @@ Phương án: (a) **dạng ứng viên-trước**, chỉ cho tìm theo tên từ
 - **File bình luận**: `file_ids` khi tạo, và khi sửa (bộ file mới đầy đủ; file bị bỏ vào thùng rác). Một file chỉ gắn một bình luận (`attachment_in_use`), phải của chính người viết, đã tải xong, trong `FILE_MAX_BYTES`. Xoá bình luận thì mọi file của nó vào thùng rác Module 0 (job dọn thùng rác xoá byte); bình luận dòng Datahub bị xoá hẳn thì xoá luôn hàng liên kết. Tải: `workspace.comment.file.url` sau khi kiểm quyền xem đối tượng.
 - **Dọn đêm** 03:40 `purgeContentVersions`: bản quá 365 ngày bị xoá, bản mới nhất của mỗi (đối tượng, vùng) luôn giữ. Việc không bị xoá cứng nên phiên bản đi theo việc.
 - **Ô "Sửa nhóm"** đã có từ 10A (`canEditSections` ở `folders.ts`); 10I-A chỉ thêm test hai ô.
+
+- **Opus 10/12 (10I-A):** cửa sổ gộp phiên bản theo **thiết kế mục 3.8 (5 phút)**, không phải 10 phút (prompt của Opus ghi nhầm). Sửa ở 10I-B kèm test.
