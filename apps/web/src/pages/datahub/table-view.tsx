@@ -88,6 +88,8 @@ export interface GridView {
   /** Saves which groups are closed in the view (a person who only views gets their own copy, as with every view change). */
   onGroupState: (s: { collapsed: boolean; toggled: string[] }) => void;
   initialGroups: { collapsed: boolean; toggled: string[] };
+  /** The header menu leaves out "Nhóm theo cột này" (a view that has no grouping, like the Bảng of Workhub). */
+  noGroup?: boolean;
   onHeaderAction: (key: string, action: "freeze" | "unfreeze" | "hide" | "asc" | "desc" | "group" | "edit" | "delete" | "template") => void;
 }
 

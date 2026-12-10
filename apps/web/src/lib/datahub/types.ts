@@ -98,6 +98,8 @@ export interface Row {
   can_edit?: boolean;
   /** Keys of the computed columns of this row that are waiting to be recalculated. */
   pending?: string[];
+  /** Cells that cannot be typed into, by column key, with the reason ("*" = the whole row). Only rows that are not Datahub rows (Workhub's Bảng) carry it. */
+  locked?: Record<string, string>;
   /** Indexes of the colour rules of the view this row satisfies (decided by the server). */
   marks?: number[];
 }

@@ -1,10 +1,17 @@
 import { useCallback, useState } from "react";
 import { notify } from "@/components/ui/toast";
-import { patch, post, put, taskPath, useAct } from "../api";
+import { del, patch, post, put, taskPath, useAct } from "../api";
 import { DueRequestDialog } from "../task-panel";
 import type { Task } from "../types";
 import { useTick } from "../use-tick";
-import { decideCalendarDrop, decideStatusDrop, type StatusColumn } from "./drag-rules";
+import { decideBarDrop, decideCalendarDrop, decideMatrixDrop, decideStatusDrop, type BarSpan, type MatrixCellId, type StatusColumn } from "./drag-rules";
+
+const DEP_REASON: Record<string, string> = {
+  dep_cycle: "Nối như vậy tạo vòng: việc trước đã phụ thuộc việc sau.",
+  dep_self: "Một việc không phụ thuộc chính nó.",
+  dep_place: "Chỉ nối hai việc cùng list.",
+  dep_limit: "Một việc có tối đa 50 phụ thuộc mỗi phía.",
+};
 
 /**
  * The writes a drag makes, one function per kind of drop. Each is the same command the detail pane calls (the server checks the right and the
@@ -43,6 +50,50 @@ export function useTaskMoves(me: string) {
     await upd(t, { due_date: d.due_date, ...(d.plan_start ? { plan_start: d.plan_start, plan_end: d.plan_end } : {}) });
   }, [me, upd]);
 
+  /** A bar of the Gantt dragged or stretched to `to`: Lịch làm, the deadline of the giver, or the "Xin dời hạn" box (same rules as the calendar). */
+  const dropBar = useCallback(async (t: Task, from: BarSpan, to: BarSpan) => {
+    const d = decideBarDrop(t, from, to, me);
+    if (d.kind === "none") return;
+    if (d.kind === "deny") { notify.error(d.reason); return; }
+    if (d.kind === "request_due") { setAsk({ task: t, date: d.date }); return; }
+    if (d.kind === "plan") { await upd(t, { plan_start: d.plan_start, plan_end: d.plan_end }); return; }
+    await upd(t, { due_date: d.due_date, plan_start: d.plan_start, plan_end: d.plan_end });
+  }, [me, upd]);
+
+  /** Opens the "Xin dời hạn" box with a date typed in a cell of the Bảng (the receiver asks, never a silent change). */
+  const askDue = useCallback((t: Task, date: string) => setAsk({ task: t, date }), []);
+
+  /** A card dropped on another cell of the matrix (design 9.4). `cur`: where the server put it. */
+  const dropMatrix = useCallback(async (t: Task, cur: { cell: MatrixCellId; overridden: boolean }, target: MatrixCellId, today: string, urgentDays: number) => {
+    const d = decideMatrixDrop(t, cur, target, me, today, urgentDays);
+    if (d.kind === "none") return;
+    if (d.kind === "deny") { notify.error(d.reason); return; }
+    if (d.clear) await act(() => del(taskPath(t.id, "/matrix")));
+    const body: Record<string, unknown> = {};
+    if (d.priority) body.priority = d.priority;
+    if (d.due_date) body.due_date = d.due_date;
+    if (Object.keys(body).length > 0) {
+      const r = await upd(t, body);
+      if (!r) return;
+    }
+    if (d.urgent !== undefined) await act(() => put(taskPath(t.id, "/matrix"), { urgent: d.urgent }));
+  }, [act, me, upd]);
+
+  /** The own cell of a card goes away: it is where its priority and deadline put it. */
+  const clearMatrix = useCallback((t: Pick<Task, "id">) => act(() => del(taskPath(t.id, "/matrix"))), [act]);
+
+  /** Task A must end before task B starts (a warning at the server, never a refusal for the dates). */
+  const addDep = useCallback(async (beforeId: string, afterId: string) => {
+    const r = await act(() => post<{ warning: { code: string } | null }>("/workspace/task-deps", { before_id: beforeId, after_id: afterId }), (e) => {
+      const reason = (e as { details?: { reason?: string } })?.details?.reason;
+      const text = DEP_REASON[reason ?? ""];
+      if (text) { notify.error(text); return true; }
+    });
+    if (r?.warning) notify.info("Việc sau bắt đầu trước khi việc trước kết thúc.");
+    return r;
+  }, [act]);
+  const removeDep = useCallback((beforeId: string, afterId: string) => act(() => del(`/workspace/task-deps/${beforeId}/${afterId}`)), [act]);
+
   const dialog = (
     <>
       {tickDialog}
@@ -56,7 +107,7 @@ export function useTaskMoves(me: string) {
       )}
     </>
   );
-  return { moveSection, setField, dropStatus, dropCalendar, tick, dialog };
+  return { moveSection, setField, dropStatus, dropCalendar, dropBar, askDue, dropMatrix, clearMatrix, addDep, removeDep, tick, dialog };
 }
 
 export type TaskMoves = ReturnType<typeof useTaskMoves>;

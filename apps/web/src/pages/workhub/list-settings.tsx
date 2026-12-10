@@ -17,7 +17,7 @@ import type { ListDetail, ListRole, ListStatus } from "./types";
 type TabId = "info" | "team" | "rules" | "sections" | "fields" | "more";
 /** Colours a list can take (the person's own pick, content like a form colour). */
 export const LIST_COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7"];
-const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "board", label: "Kanban" }, { value: "calendar", label: "Lịch" }];
+const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "table", label: "Bảng" }, { value: "board", label: "Kanban" }, { value: "calendar", label: "Lịch" }, { value: "gantt", label: "Gantt" }, { value: "matrix", label: "Ma trận" }];
 
 function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void; onClose: () => void }) {
   const act = useAct();

@@ -137,6 +137,16 @@ export interface QuickParse {
 /** A deal the text after `$` may mean (workspace.quick.parse): the Deals table of the person's tree, at most 8. */
 export interface DealCandidate { table_id: string; row_id: string; name: string; code: string | null }
 
+// ---- Gantt and matrix (workspace.list.gantt, workspace.list.matrix; design 9.2) -------------------------------------------------------------------
+export interface GanttTask { id: string; name: string; kind: "task" | "meeting"; status: string; priority: "high" | "medium" | "low" | null; section_id: string | null; parent_id: string | null; assignee_id: string | null; assignee_name?: string | null; due_date: string | null; due_at: string | null; plan_start: string | null; plan_end: string | null; bar_start: string; bar_end: string | null; planned: boolean; version: number }
+export interface GanttGroup { section_id: string | null; name: string; position: number; due_date: string | null; task_count: number; bar_start: string | null; bar_end: string | null }
+export interface DepWarning { code: "starts_before_predecessor_ends"; predecessor_end: string; successor_start: string }
+export interface GanttDep { before_id: string; after_id: string; warning: DepWarning | null }
+export interface GanttData { list_id: string; tasks: GanttTask[]; groups: GanttGroup[]; deps: GanttDep[]; truncated: boolean }
+export type MatrixCellKey = "q1" | "q2" | "q3" | "q4";
+export interface MatrixTask { id: string; name: string; status: string; priority: "high" | "medium" | "low" | null; due_date: string | null; assignee_id: string | null; assignee_name?: string | null; section_id: string | null; version: number; important: boolean; urgent: boolean; overridden: boolean; cell: MatrixCellKey }
+export interface MatrixData { today: string; urgent_days: number; tasks: MatrixTask[] }
+
 export type CommentObject = "task" | "list" | "row";
 export interface CommentTarget { type: CommentObject; id: string; /** The Datahub table, required for a row. */ tableId?: string; /** A task opened from the row it is attached to (the way in of someone who only sees the row). */ rowId?: string }
 export interface CommentItem {

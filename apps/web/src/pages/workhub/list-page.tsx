@@ -11,6 +11,9 @@ import { ApiError } from "@/lib/api";
 import { put, useAct, useFieldDefs, useFieldValues, useList, useListTasks, usePeopleByIds } from "./api";
 import { Board, type BoardBy } from "./list-views/board";
 import { Calendar } from "./list-views/calendar";
+import { Gantt } from "./list-views/gantt";
+import { Matrix } from "./list-views/matrix";
+import { TaskTable } from "./list-views/table-view";
 import { FieldGroupedList, type ListGroup } from "./list-views/field-list";
 import { filterByField, groupByField, sortByField, valueChoices } from "./field-model";
 import { ListView } from "./list-views/list-view";
@@ -24,9 +27,9 @@ import type { ListDetail, ListStatus } from "./types";
 import { cn } from "@/lib/utils";
 
 export type ListTab = "tq" | "viec";
-export type ListViewId = "list" | "board" | "calendar";
-const VIEW_IDS: ListViewId[] = ["list", "board", "calendar"];
-const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", board: "Kanban", calendar: "Lịch" };
+export type ListViewId = "list" | "table" | "board" | "calendar" | "gantt" | "matrix";
+const VIEW_IDS: ListViewId[] = ["list", "table", "board", "calendar", "gantt", "matrix"];
+const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", table: "Bảng", board: "Kanban", calendar: "Lịch", gantt: "Gantt", matrix: "Ma trận" };
 const STATUS_TONE: Record<ListStatus, "ok" | "info" | "warn" | "muted"> = { active: "info", paused: "warn", done: "ok", archived: "muted" };
 
 /** The view a list opens in: the one in the address, else the list's own default (a view not built yet falls back to Danh sách). */
@@ -38,7 +41,7 @@ export function viewOf(param: string, list: Pick<ListDetail, "default_view">): L
 const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictographic}/u.test(s);
 type StatusFilter = "open" | "closed" | "all";
 
-/** The page of one task list (design 9.1): a head with its name and state, the tab Tổng quan and the tab Việc with Danh sách, Kanban and Lịch. */
+/** The page of one task list (design 9.1): a head with its name and state, the tab Tổng quan and the tab Việc with the views Danh sách, Bảng, Kanban, Lịch, Gantt and Ma trận. */
 export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone }: { listId: string; me: string; tab: string; view: string; onTab: (t: ListTab) => void; onView: (v: ListViewId) => void; onOpen: (id: string) => void; onGone: () => void }) {
   const q = useList(listId);
   const tasks = useListTasks(listId);
@@ -98,6 +101,8 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
   const today = vnToday();
   const cur = viewOf(view, list);
   const filtered = !!(text || priority || status !== "open" || (filterField && filterKey));
+  // The ids the filters let through, for the views that read their own data (Gantt, Ma trận); null = no filter besides the status, which they ask the server for.
+  const visibleIds = text || priority || (filterField && filterKey) ? new Set(shown.map((t) => t.id)) : null;
   const clear = () => { setText(""); setPriority(""); setStatus("open"); setFilterField(""); setFilterKey(""); };
   const ffDef = usable.find((f) => f.id === filterField);
   const choices = ffDef ? valueChoices(ffDef, fv.values, nameOf) : [];
@@ -162,10 +167,12 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
                     {choices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                   </Select>
                 )}
-                <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
-                  <option value="">Sắp theo hạn</option>
-                  {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
-                </Select>
+                {(cur === "list" || cur === "board") && (
+                  <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
+                    <option value="">Sắp theo hạn</option>
+                    {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
+                  </Select>
+                )}
               </div>
             )}
             </>
@@ -179,6 +186,12 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
               {tasks.truncated && <p className="text-xs text-warn">Chỉ hiện các việc đầu tiên của list; lọc hoặc đóng bớt việc cũ để xem phần còn lại.</p>}
               {cur === "calendar" ? (
                 <Calendar list={list} rows={tasks.rows} moves={moves} onOpen={onOpen} />
+              ) : cur === "table" ? (
+                <TaskTable list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} fields={usable} truncated={tasks.truncated} filtered={filtered} onClear={clear} />
+              ) : cur === "gantt" ? (
+                <Gantt listId={list.id} status={status} rows={tasks.rows} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />
+              ) : cur === "matrix" ? (
+                <Matrix listId={list.id} status={status} rows={tasks.rows} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />
               ) : cur === "board" ? (
                 <Board list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} by={boardBy} onBy={setBoardBy} fields={boardChoices} fieldId={boardDef?.id ?? ""} onField={setBoardField} values={bv.values} />
               ) : (

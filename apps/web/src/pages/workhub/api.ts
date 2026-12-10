@@ -1,11 +1,11 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo } from "react";
 import { notify } from "@/components/ui/toast";
 import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { CommentItem, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
+import type { GanttData, MatrixData, CommentItem, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -68,6 +68,11 @@ export function useListTasks(listId: string) {
   return { ...q, rows, truncated: !!hasNextPage && count >= LIST_TASK_CAP };
 }
 
+/** The bars, groups and dependencies of the Gantt of a list (what the person sees; `status` as in the list page). */
+export const useGantt = (listId: string, status: string, enabled = true) => useQuery({ queryKey: [WS, "gantt", listId, status], enabled, queryFn: () => api<GanttData>("GET", `/workspace/lists/${listId}/gantt${qs({ status })}`) });
+/** The four cells of the Eisenhower matrix of a list. */
+export const useMatrix = (listId: string, status: string, enabled = true) => useQuery({ queryKey: [WS, "matrix", listId, status], enabled, queryFn: () => api<MatrixData>("GET", `/workspace/lists/${listId}/matrix${qs({ status })}`) });
+
 export const useList = (id: string | null) => useQuery({ queryKey: [WS, "list", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<ListDetail>("GET", `/workspace/lists/${id}`) });
 
 /** `rowId`: the task is opened from the Datahub row it is attached to (read only for a person with no role on it). */
@@ -86,6 +91,17 @@ export function useFieldValues(fieldId: string | null, listId: string) {
   const q = useQuery({ queryKey: [WS, "field-values", listId, fieldId], enabled: !!fieldId, queryFn: () => api<{ items: { task_id: string; value: unknown }[]; truncated: boolean }>("GET", `/workspace/field-values${qs({ field_id: fieldId!, list_id: listId, status: "all" })}`) });
   const values = useMemo(() => new Map((q.data?.items ?? []).map((x) => [x.task_id, x.value] as const)), [q.data]);
   return { values, ready: !!fieldId && q.isSuccess, loading: !!fieldId && q.isLoading, truncated: q.data?.truncated ?? false };
+}
+
+/** The value of several fields on each task of a list (field id -> task id -> value), one query per field (the same cache as `useFieldValues`). */
+export function useFieldValueMaps(fieldIds: string[], listId: string) {
+  const res = useQueries({
+    queries: fieldIds.map((id) => ({ queryKey: [WS, "field-values", listId, id], queryFn: () => api<{ items: { task_id: string; value: unknown }[]; truncated: boolean }>("GET", `/workspace/field-values${qs({ field_id: id, list_id: listId, status: "all" })}`) })),
+  });
+  const stamp = res.map((r) => r.dataUpdatedAt).join(",");
+  const idKey = fieldIds.join(",");
+  const values = useMemo(() => new Map(idKey.split(",").filter(Boolean).map((id, i) => [id, new Map((res[i]?.data?.items ?? []).map((x) => [x.task_id, x.value] as const))] as const)), [idKey, stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { values, loading: res.some((r) => r.isLoading), truncated: res.some((r) => r.data?.truncated) };
 }
 
 export const useMyLists = () => useQuery({ queryKey: [WS, "lists"], queryFn: async () => (await apiList<ListBrief>("/workspace/lists")).data, staleTime: 30_000 });

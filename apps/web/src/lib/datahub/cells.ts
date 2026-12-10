@@ -25,7 +25,9 @@ export function typeOf(col: Pick<Column, "type" | "config">): string {
 }
 
 /** Why a column cannot be typed into (null = it can, when the person may edit data). */
-export function readOnlyReason(col: Column, level: Level, row?: Pick<Row, "can_edit">): string | null {
+export function readOnlyReason(col: Column, level: Level, row?: Pick<Row, "can_edit" | "locked">): string | null {
+  const lock = row?.locked?.["*"] ?? row?.locked?.[col.key];
+  if (lock) return lock;
   if (row?.can_edit === false) return "Bạn xem được dòng này nhưng không sửa được. Người tham gia deal cần bật \"Cho phép leader sửa deal của tôi\".";
   if (col.autofill) return "Cột này do hệ thống điền từ cột Người tham gia, hãy sửa ở đó.";
   if (COMPUTED_TYPES.has(col.type)) return "Cột này do công thức tính, không sửa trực tiếp.";

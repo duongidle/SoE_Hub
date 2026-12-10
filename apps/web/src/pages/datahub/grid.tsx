@@ -104,7 +104,7 @@ export interface GridApi {
   clearSelection: () => void;
 }
 
-export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef, onAddRow, flush }: { flush?: boolean; session: TableSession; level: Level; view: GridView; onOpenRow: (rowId: string) => void; onSelection: (rowIds: string[], activeRowId: string | null) => void; apiRef: React.MutableRefObject<GridApi | null>; onAddRow: () => Promise<void> }) {
+export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef, onAddRow, flush, noAdd }: { flush?: boolean; /** The rows are not added in the grid (the Bảng of Workhub adds a task with the quick-add box). */ noAdd?: boolean; session: TableSession; level: Level; view: GridView; onOpenRow: (rowId: string) => void; onSelection: (rowIds: string[], activeRowId: string | null) => void; apiRef: React.MutableRefObject<GridApi | null>; onAddRow: () => Promise<void> }) {
   const { store, labels } = session;
   useSyncExternalStore(store.subscribe, store.getVersion);
   const layoutVersion = useSyncExternalStore(session.subscribeLayout, session.getLayoutVersion);
@@ -775,8 +775,8 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
           onItemHovered={onItemHovered}
           drawCell={drawCell}
           drawHeader={drawHeader}
-          trailingRowOptions={canWrite && !grouped ? { hint: "Thêm dòng", sticky: true, tint: true } : undefined}
-          onRowAppended={canWrite && !grouped ? () => onAddRow().then(() => undefined) : undefined}
+          trailingRowOptions={canWrite && !grouped && !noAdd ? { hint: "Thêm dòng", sticky: true, tint: true } : undefined}
+          onRowAppended={canWrite && !grouped && !noAdd ? () => onAddRow().then(() => undefined) : undefined}
           smoothScrollX
           smoothScrollY
           overscrollX={0}
@@ -806,7 +806,7 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
         </span>
       )}
       <PointPopover at={menu} label={menu ? `Cột ${menu.col.name}` : "Cột"} onClose={() => setMenu(null)}>
-        {menu && <HeaderMenu col={menu.col} canEdit={view.canEditColumn(menu.col)} inTemplate={view.inTemplate(menu.col)} frozen={view.frozen} index={columns.findIndex((c) => c.id === menu.col.id)} sole={columns.length <= 1} onAction={(a) => { view.onHeaderAction(menu.col.key, a); setMenu(null); }} />}
+        {menu && <HeaderMenu col={menu.col} canEdit={view.canEditColumn(menu.col)} inTemplate={view.inTemplate(menu.col)} frozen={view.frozen} index={columns.findIndex((c) => c.id === menu.col.id)} sole={columns.length <= 1} noGroup={view.noGroup} onAction={(a) => { view.onHeaderAction(menu.col.key, a); setMenu(null); }} />}
       </PointPopover>
       {tip && tip.v === version && (
         <div role="tooltip" className="pointer-events-none fixed z-[70] max-w-xs -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-md [overflow-wrap:anywhere]" style={{ left: tip.x, top: tip.y }}>
@@ -821,7 +821,7 @@ const clampWidth = (w: number) => Math.max(70, Math.min(600, Math.round(w)));
 
 const AGG_SHORT = { count: "Đếm", sum: "Tổng", avg: "TB", min: "Nhỏ nhất", max: "Lớn nhất" } as const;
 
-function HeaderMenu({ col, canEdit, inTemplate, frozen, index, sole, onAction }: { col: Column; canEdit: boolean; inTemplate: boolean; frozen: number; index: number; sole: boolean; onAction: (a: "freeze" | "unfreeze" | "hide" | "asc" | "desc" | "group" | "edit" | "delete" | "template") => void }) {
+function HeaderMenu({ col, canEdit, inTemplate, frozen, index, sole, noGroup, onAction }: { noGroup?: boolean; col: Column; canEdit: boolean; inTemplate: boolean; frozen: number; index: number; sole: boolean; onAction: (a: "freeze" | "unfreeze" | "hide" | "asc" | "desc" | "group" | "edit" | "delete" | "template") => void }) {
   const item = "flex min-h-11 w-full items-center rounded px-2 text-left hover:bg-muted sm:min-h-9 disabled:opacity-50";
   const kind = kindOf(col);
   const [asc, desc] = kind === "date" || kind === "datetime" ? ["Sắp xếp cũ → mới", "Sắp xếp mới → cũ"] : kind === "number" ? ["Sắp xếp nhỏ → lớn", "Sắp xếp lớn → nhỏ"] : kind === "select" ? ["Sắp xếp theo thứ tự lựa chọn", "Sắp xếp ngược thứ tự lựa chọn"] : ["Sắp xếp A → Z", "Sắp xếp Z → A"];
@@ -833,7 +833,7 @@ function HeaderMenu({ col, canEdit, inTemplate, frozen, index, sole, onAction }:
           <button type="button" role="menuitem" className={item} onClick={() => onAction("desc")}>{desc}</button>
         </>
       )}
-      {isGroupable(col) && <button type="button" role="menuitem" className={item} onClick={() => onAction("group")}>Nhóm theo cột này</button>}
+      {isGroupable(col) && !noGroup && <button type="button" role="menuitem" className={item} onClick={() => onAction("group")}>Nhóm theo cột này</button>}
       <button type="button" role="menuitem" className={item} onClick={() => onAction(index + 1 === frozen ? "unfreeze" : "freeze")}>{index + 1 === frozen ? "Bỏ cố định" : "Cố định đến cột này"}</button>
       <button type="button" role="menuitem" className={item} disabled={sole} onClick={() => onAction("hide")}>Ẩn cột</button>
       {inTemplate && (
