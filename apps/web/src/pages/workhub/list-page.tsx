@@ -149,7 +149,7 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
       <Segmented label="Tab của list" role="tab" value={tab === "tq" ? "tq" : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }]} className="self-start" />
 
       {tab === "tq" ? (
-        <ListOverview list={list} tasks={tasks.rows} />
+        <ListOverview list={list} tasks={base.rows} />
       ) : (
         <TaskActions me={me} tasks={base.rows} moves={moves} onOpen={onOpen} canDep={cur === "gantt"}>
         <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-work">
@@ -160,7 +160,6 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
             <SelectToggle />
           </div>
           {cur !== "calendar" && (
-            <>
             <FilterCard>
               <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
               <FilterDivider />
@@ -171,7 +170,8 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
                 <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>
               </div>
             </FilterCard>
-            <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
+          )}
+          <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
               <AdvancedFilter value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter} />
               <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
               {usable.length > 0 && cur === "list" && (
@@ -186,9 +186,7 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
                   {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
                 </Select>
               )}
-            </div>
-            </>
-          )}
+          </div>
           {tasks.isLoading ? (
             <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
           ) : tasks.isError ? (

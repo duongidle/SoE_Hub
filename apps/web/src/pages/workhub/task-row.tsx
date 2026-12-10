@@ -3,6 +3,7 @@ import { Avatar } from "@/components/ui/person";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useTaskActions } from "./actions-context";
+import { dragTasks } from "./drag-tasks";
 import { dueText, estimateText, isOpenStatus, isOverdue, missingParts, PRIORITY_LABEL, STATUS_LABEL } from "./model";
 import type { Task } from "./types";
 
@@ -68,7 +69,7 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
       {grip}
       {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
-      <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 pr-2 text-left sm:min-h-10" aria-label={`Mở việc ${task.name}`}>
+      <button type="button" draggable={!!act && open} onDragStart={(e) => dragTasks(e, act && act.selected.has(task.id) ? [...act.selected] : [task.id])} onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 pr-2 text-left sm:min-h-10" aria-label={`Mở việc ${task.name}`}>
         <span className={cn("min-w-0 text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>
           {task.is_private && <Lock size={12} className="mr-1 inline text-faint" aria-label="Việc riêng tư" />}
           {task.name}

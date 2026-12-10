@@ -114,6 +114,12 @@ function Report({ failures, onClose }: { failures: BulkFailure[]; onClose: () =>
   );
 }
 
+/** The list all these tasks are in, or null when they are in several (or none). */
+function commonList(ids: readonly string[], byId: ReadonlyMap<string, Task>): string | null {
+  const set = new Set(ids.map((i) => byId.get(i)?.list_id ?? null));
+  return set.size === 1 ? ([...set][0] ?? null) : null;
+}
+
 /**
  * The selection of tasks, the right-click menu and the bar of changes of one screen (design 9.4). Wrap a screen with it; its rows, cards and bars read `useTaskActions()`.
  * Every change goes through `workspace.task.bulk_update` (one task or many): each task follows its own rules and the answer says which worked.
@@ -188,8 +194,6 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
   const ids = [...selected];
   const chosen = ids.map((i) => byId.get(i)).filter((t): t is Task => !!t);
   const due = dueBlock(chosen, me);
-  const lists = new Set(chosen.map((t) => t.list_id));
-  const oneList = lists.size === 1 ? ([...lists][0] ?? null) : null;
   const target = dlg ? dlg.ids : ids;
 
   return (
@@ -216,7 +220,7 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
       )}
       {menu && <TaskMenu task={menu.task} at={menu.at} selected={selected} byId={byId} me={me} canDep={!!canDep} onClose={() => setMenu(null)} onOpen={onOpen} onSelect={(id) => toggle(id)} run={run} ask={(d) => setDlg(d)} moves={moves} />}
       {dlg?.kind === "list" && <PickList count={dlg.ids.length} onClose={() => setDlg(null)} onPick={(l) => { setDlg(null); void run(dlg.ids, { changes: { list_id: l, section_id: null } }); }} />}
-      {dlg?.kind === "section" && <PickSection listId={dlg.ids.length === ids.length ? oneList : (byId.get(dlg.ids[0]!)?.list_id ?? null)} count={dlg.ids.length} onClose={() => setDlg(null)} onPick={(s) => { setDlg(null); void run(dlg.ids, { changes: { section_id: s } }); }} />}
+      {dlg?.kind === "section" && <PickSection listId={commonList(dlg.ids, byId)} count={dlg.ids.length} onClose={() => setDlg(null)} onPick={(s) => { setDlg(null); void run(dlg.ids, { changes: { section_id: s } }); }} />}
       {dlg?.kind === "assignee" && <PickPerson meId={me} allowNone onClose={() => setDlg(null)} onPick={(p) => { setDlg(null); void run(dlg.ids, { changes: { assignee_id: p?.id ?? null } }); }} />}
       {dlg?.kind === "tag" && <PickTag count={dlg.ids.length} onClose={() => setDlg(null)} onDone={(a, r) => { setDlg(null); void run(dlg.ids, { ...(a.length ? { add_tag_ids: a } : {}), ...(r.length ? { remove_tag_ids: r } : {}) }); }} />}
       {dlg?.kind === "due" && <PickDate count={dlg.ids.length} onClose={() => setDlg(null)} onPick={(d) => { setDlg(null); void run(dlg.ids, { changes: { due_date: d } }); }} />}

@@ -383,3 +383,18 @@ Phương án: (a) **dạng ứng viên-trước**, chỉ cho tìm theo tên từ
 - **Hàng loạt:** `bulk_update` thêm `status` (todo, doing, done, wont_do, cancelled kèm `reason`, reopen), `add_tag_ids`, `remove_tag_ids`; mỗi việc một savepoint, đúng luật `changeStatus` (ai được đổi, việc con còn mở, chuỗi duyệt: `done` của việc cần duyệt thành Chờ duyệt); trạng thái làm SAU cùng. `cancelled` đi với `recurrence: "stop"` (việc lặp dừng chuỗi). Không có lệnh "việc Inbox kế tiếp": màn Xử lý Inbox gọi `workspace.task.inbox` với `limit` nhỏ, việc đủ thông tin tự rời Inbox nên việc kế luôn nằm đầu danh sách; điều kiện `inbox` cũng dùng được trong bộ lọc.
 - **Ctrl+K nguồn Workhub:** `workspace.search` (`search.ts`) gom list (`listLists`), thư mục (`listFolders`), việc (`listTasks` dạng ứng viên theo tên), tag (`listTags`), view đã lưu của mình; mỗi nhóm đi qua hàm đang quyết quyền của nó. Chưa có nguồn "tài liệu" (đợt 3).
 - **Sửa lỗi có sẵn khi làm:** `visiblePred` (dạng ứng viên của tìm theo tên) thiếu dấu `/*scope*/` nên truy vấn chọn cột (`fields=...`) bị bộ chặn truy vấn từ chối ("Lỗi hệ thống"); đã thêm dấu vào chính hàm (test: `workspace.search` nhóm tasks).
+
+## 10L-B (11/12/2026, web: bộ lọc nâng cao, view đã lưu, tag cây, chọn nhiều, menu chuột phải, Xử lý Inbox)
+
+- **Trình soạn bộ lọc riêng cho Workhub** (`filters.tsx`, `filter-model.ts`), không dùng `datahub/filter-editor.tsx`: cái đó gắn với `Column` và phép của Datahub (ngày dd/mm), còn server việc nhận ngày tương đối (`+7d`, `0d`), `me` và phép riêng. Ghép từ thành phần `ui` chung. Cột trường tuỳ chỉnh có khoá `cf_<mã không gạch>`.
+- **Bản nháp rồi Áp dụng:** sửa trong popover không gọi lại danh sách; số khớp xem trước qua `filter.count`; biểu thức phân tích sau 300 ms, lỗi gạch đúng vị trí.
+- **Bảng giữ localStorage làm bản làm việc** (cột, sắp xếp, độ rộng theo người và list); view đã lưu ghi đè khi áp (`applied.n`), lưu view lấy từ bản làm việc. Khác bàn giao 10L-A ("thay localStorage"), vì sửa độ rộng cột mỗi lần kéo không nên ghi server. Opus xem lại nếu muốn thay hẳn.
+- **Bỏ "Lọc theo trường" cũ** ở trang list: điều kiện trường tuỳ chỉnh là cột `cf_` của bộ lọc nâng cao, nên số việc, tổng và danh sách có một nguồn ở server. `workhub-fields.spec.ts` đã đổi theo.
+- **Trang list tải hai lần khi có bộ lọc:** `base` (cả list) cho tiến độ và tổng quan, bản đã lọc cho các dạng xem.
+- **Tổng cột Bảng** do `workspace.task.totals` (`useTaskTotals`, `table-model.ts` `totalSpecs`); `columnTotals` bỏ.
+- **Chọn nhiều và hàng loạt:** `TaskActions` bọc từng màn; mọi sửa hàng loạt qua `bulk_update` cắt từng 200 việc, báo từng việc lỗi. Menu chuột phải áp cho cả nhóm đã chọn; nhấn chuột phải vào việc chưa chọn thì chọn riêng việc đó. Mục bị khoá hiện lý do (hạn chỉ người giao đổi được).
+- **Điện thoại:** nút "Chọn" thay cho nhấn giữ ở Board/Gantt/Ma trận/Lịch (nhấn giữ đụng dnd).
+- **Tag cây:** kéo đổi cha ở thanh bên (thả lên tiêu đề "Tag" thì lên gốc); `tag_in_use` hỏi lại rồi gửi `confirm=true`; trạng thái gập lưu localStorage.
+- **Xử lý Inbox:** từng việc một; `Alt+1/2/3` theo `e.code` (không phụ thuộc bố cục bàn phím); dùng `workspace.inbox`.
+- **Kéo thả bản địa (HTML5):** việc ở Danh sách kéo lên list ở thanh bên (`bulk_update` `list_id`, xoá nhóm), list kéo vào thư mục (cùng ghi với "Đưa vào thư mục"); mime ở `drag-tasks.ts`.
+- **Chưa làm:** menu chuột phải trong lưới Bảng; nhấn giữ cảm ứng; list kèm `view_type` phạm vi "all" chưa hiện ở thanh bên; thả việc lên view hay tag; ảnh chụp.

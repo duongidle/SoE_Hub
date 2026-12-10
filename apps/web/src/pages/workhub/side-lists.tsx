@@ -5,6 +5,7 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { del, put, useAct, useFolders, useMyLists } from "./api";
+import { carries, LIST_MIME, readIds, TASKS_MIME, useSideDrops } from "./drag-tasks";
 import { FolderDialog, MoveToFolderDialog, NewListDialog } from "./list-dialogs";
 import { DuplicateListDialog, TemplatesDialog } from "./templates";
 import type { FolderBrief, ListBrief } from "./types";
@@ -17,9 +18,15 @@ const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictogra
 
 function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: ListBrief; active: boolean; depth: number; onPick: (id: string) => void; onMove: (l: ListBrief) => void; onDuplicate: (l: ListBrief) => void }) {
   const act = useAct();
+  const drops = useSideDrops();
+  const [over, setOver] = useState(false);
+  const open = l.status === "active" || l.status === "paused";
   return (
-    <div className="group flex items-center" data-testid="nav-list-row">
-      <button type="button" onClick={() => onPick(l.id)} aria-current={active ? "page" : undefined} data-testid="nav-list" title={l.name} style={{ paddingLeft: 12 + depth * 14 }}
+    <div className={cn("group flex items-center rounded-lg", over && "bg-primary-soft ring-1 ring-primary")} data-testid="nav-list-row"
+      onDragOver={(e) => { if (open && carries(e, TASKS_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { setOver(false); if (open && carries(e, TASKS_MIME)) { e.preventDefault(); void drops.toList(l.id, readIds(e)); } }}>
+      <button type="button" draggable onDragStart={(e) => { e.dataTransfer.setData(LIST_MIME, l.id); e.dataTransfer.effectAllowed = "move"; }} onClick={() => onPick(l.id)} aria-current={active ? "page" : undefined} data-testid="nav-list" title={l.name} style={{ paddingLeft: 12 + depth * 14 }}
         className={cn("flex min-h-9 min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg pr-2 text-left text-sm", active ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
         {l.pinned && <Pin size={12} aria-hidden className="shrink-0" />}
         {hasEmoji(l.icon ?? null) ? <span aria-hidden className="shrink-0">{l.icon}</span> : l.color ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: l.color }} /> : null}
@@ -40,6 +47,8 @@ function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: List
  */
 export function SideLists({ listId, onPick, canShared }: { listId: string | null; onPick: (id: string) => void; canShared: boolean }) {
   const act = useAct();
+  const drops = useSideDrops();
+  const [overFolder, setOverFolder] = useState<string | null>(null);
   const [newList, setNewList] = useState(false);
   const [folderDlg, setFolderDlg] = useState<{ folder?: FolderBrief; parent?: string | null; scope?: "shared" | "personal" } | null>(null);
   const [moving, setMoving] = useState<ListBrief | null>(null);
@@ -72,7 +81,10 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
     const Icon = open ? FolderOpen : Folder;
     return (
       <div key={f.id} data-testid="nav-folder">
-        <div className="group flex items-center">
+        <div className={cn("group flex items-center rounded-lg", overFolder === f.id && "bg-primary-soft ring-1 ring-primary")}
+          onDragOver={(e) => { if (carries(e, LIST_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOverFolder(f.id); } }}
+          onDragLeave={() => setOverFolder(null)}
+          onDrop={(e) => { setOverFolder(null); const id = e.dataTransfer.getData(LIST_MIME); if (id) { e.preventDefault(); void drops.toFolder(id, f); } }}>
         <button type="button" onClick={() => toggle(f.id)} aria-expanded={open} title={f.name} style={{ paddingLeft: 12 + depth * 14 }} className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg pr-2 text-left text-sm text-foreground hover:bg-muted">
           <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
           {hasEmoji(f.icon) ? <span aria-hidden className="shrink-0 text-sm leading-none">{f.icon}</span> : <Icon size={14} aria-hidden className="shrink-0" style={f.color ? { color: f.color } : undefined} />}
