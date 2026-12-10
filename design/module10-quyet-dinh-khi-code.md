@@ -398,3 +398,5 @@ Phương án: (a) **dạng ứng viên-trước**, chỉ cho tìm theo tên từ
 - **Xử lý Inbox:** từng việc một; `Alt+1/2/3` theo `e.code` (không phụ thuộc bố cục bàn phím); dùng `workspace.inbox`.
 - **Kéo thả bản địa (HTML5):** việc ở Danh sách kéo lên list ở thanh bên (`bulk_update` `list_id`, xoá nhóm), list kéo vào thư mục (cùng ghi với "Đưa vào thư mục"); mime ở `drag-tasks.ts`.
 - **Chưa làm:** menu chuột phải trong lưới Bảng; nhấn giữ cảm ứng; list kèm `view_type` phạm vi "all" chưa hiện ở thanh bên; thả việc lên view hay tag; ảnh chụp.
+
+- **Opus 11/12 (10L-B):** (1) Bảng giữ localStorage làm bản làm việc, view đã lưu ghi đè khi áp: đồng ý. (2) Trình soạn bộ lọc riêng thay vì `datahub/filter-editor.tsx`: chấp nhận vì ngữ nghĩa khác (ngày tương đối, `me`, phép theo kiểu trường của việc); không gộp hai editor về sau trừ khi có nhu cầu thật. (3) Bỏ ô "Lọc theo trường" cũ: đồng ý.
