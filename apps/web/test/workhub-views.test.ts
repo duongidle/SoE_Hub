@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readOnlyReason } from "../src/lib/datahub/cells";
 import { decideBarDrop, decideDueEdit, decideMatrixDrop, fixSpan, shiftSpan, spanOf, vnInstant } from "../src/pages/workhub/list-views/drag-rules";
 import { boxOf, buildLines, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H } from "../src/pages/workhub/list-views/gantt-model";
+import { cfKey } from "../src/pages/workhub/filter-model";
 import { matrixCells } from "../src/pages/workhub/list-views/matrix-model";
-import { allColumns, chosenColumns, columnLocks, columnTotals, fieldKey, readChoice, sortRows, taskRow } from "../src/pages/workhub/list-views/table-model";
+import { allColumns, chosenColumns, columnLocks, fieldKey, readChoice, sortRows, taskRow, totalSpecs } from "../src/pages/workhub/list-views/table-model";
 import type { FieldOut, GanttGroup, GanttTask, MatrixTask, Task } from "../src/pages/workhub/types";
 
 const ME = "me";
@@ -150,10 +151,9 @@ describe("Bảng", () => {
     const pri = { ...cols.find((c) => c.key === "priority")!, key: "p" };
     expect(sortRows(rows, pri, "asc").map((r) => r.id)).toEqual(["2", "4", "1", "3"]);
   });
-  it("totals only the number columns shown, over the rows given", () => {
-    const rows = [{ id: "1", data: { [fieldKey("m")]: 5, estimate_min: 30, name: "x" } }, { id: "2", data: { [fieldKey("m")]: 7.5, estimate_min: null, name: "y" } }];
-    expect(columnTotals(rows, chosenColumns(cols, ["name", fieldKey("m"), "estimate_min"])).map((t) => [t.key, t.sum])).toEqual([[fieldKey("m"), 12.5], ["estimate_min", 30]]);
-    expect(columnTotals(rows, chosenColumns(cols, ["name"]))).toEqual([]);
+  it("asks the server to total only the number columns shown, each by the name the server knows", () => {
+    expect(totalSpecs(chosenColumns(cols, ["name", fieldKey("m"), "estimate_min", "due_changes"])).map((t) => [t.key, t.field])).toEqual([[fieldKey("m"), cfKey("m")], ["estimate_min", "estimate_min"], ["due_changes", "due_change_count"]]);
+    expect(totalSpecs(chosenColumns(cols, ["name"]))).toEqual([]);
   });
   it("reads the saved choice and falls back on bad data", () => {
     expect(readChoice(null).cols[0]).toBe("name");

@@ -6,6 +6,7 @@ import { TaskRow } from "../task-row";
 import type { Task } from "../types";
 import type { TaskMoves } from "./moves";
 import { progressOf } from "./progress";
+import { useRegisterOrder } from "../actions-context";
 
 export interface ListGroup { key: string; label: string; rows: Task[] }
 
@@ -15,6 +16,7 @@ export interface ListGroup { key: string; label: string; rows: Task[] }
  */
 export function FieldGroupedList({ groups, me, moves, onOpen }: { groups: ListGroup[]; me: string; moves: TaskMoves; onOpen: (id: string) => void }) {
   const today = vnToday();
+  useRegisterOrder(groups.flatMap((g) => g.rows.map((r) => r.id)));
   return (
     <div data-testid="field-grouped-list">
       {groups.map((g) => <Section key={g.key} g={g} me={me} today={today} moves={moves} onOpen={onOpen} />)}

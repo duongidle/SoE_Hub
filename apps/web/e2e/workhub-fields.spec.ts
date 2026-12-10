@@ -122,8 +122,11 @@ test("Danh sách nhóm theo trường, lọc theo giá trị; Kanban theo trư�
   await chooseOption(page.getByLabel("Nhóm theo"), { label: "Nhóm theo Khách" });
   await expect(page.getByTestId(`group-${vng.id}`)).toContainText(T("Làm demo A"));
   await expect(page.getByTestId(`group-${fpt.id}`)).toContainText(T("Làm demo B"));
-  await chooseOption(page.getByLabel("Lọc theo trường"), { label: "Khách" });
-  await chooseOption(page.getByLabel("Giá trị của Khách"), { label: "FPT" });
+  await page.getByTestId("adv-filter-btn").click();
+  await page.getByRole("button", { name: "Thêm điều kiện" }).click();
+  await chooseOption(page.getByLabel("Cột"), { label: "Khách" });
+  await chooseOption(page.getByLabel("Giá trị"), { label: "FPT" });
+  await page.getByTestId("adv-apply").click();
   await expect(page.getByTestId("task-row")).toHaveCount(1);
   await leadS.shot("wf-list-grouped-desktop");
 

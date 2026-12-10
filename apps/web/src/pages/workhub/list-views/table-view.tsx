@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, errorMessage } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { EmptyState, FilteredEmptyState } from "@/components/ui/states";
-import { useAct, patch, put, taskPath, useFieldValueMaps } from "../api";
+import type { FilterNode } from "@soe/shared";
+import { useAct, patch, put, taskPath, useFieldValueMaps, useTaskTotals } from "../api";
+import { useTaskActions } from "../actions-context";
 import { type CellEdit } from "@/lib/datahub/session";
 import { EditRefused } from "@/lib/datahub/session";
 import type { TableSession } from "@/lib/datahub/session";
@@ -16,7 +18,7 @@ import { isOpenStatus } from "../model";
 import type { FieldOut, ListDetail, Task } from "../types";
 import { decideDueEdit } from "./drag-rules";
 import type { TaskMoves } from "./moves";
-import { allColumns, columnLocks, FIELD_PREFIX, chosenColumns, choiceKey, columnTotals, readChoice, sortRows, taskRow, totalText, CLOSED_REASON, type TableChoice } from "./table-model";
+import { allColumns, columnLocks, FIELD_PREFIX, chosenColumns, choiceKey, totalSpecs, readChoice, sortRows, taskRow, totalText, CLOSED_REASON, type TableChoice } from "./table-model";
 
 // ---- the bridge between tasks and the grid of Datahub ---------------------------------------------------------------------------------------------
 // TableGrid reads its rows from a `TableSession` (a RowsStore that fetches blocks of a Datahub table) and writes through it. A list of tasks is not a table,
@@ -156,11 +158,30 @@ class TaskSession {
  * Bảng (design 9.2): one line per task, the columns a person picks (the fixed ones of a task and the custom fields of the list), typed into in place. It is the Datahub grid fed
  * with tasks: sort and pin come from its column menu, the totals of the number columns sit under it. The choice of columns is kept per person and list in this browser.
  */
-export function TaskTable({ list, rows, me, moves, onOpen, fields, truncated, filtered, onClear }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; fields: FieldOut[]; truncated: boolean; filtered: boolean; onClear: () => void }) {
+export function TaskTable({ list, rows, me, moves, onOpen, fields, filtered, onClear, applied, onChoice, totalsQuery }: {
+  list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; fields: FieldOut[]; truncated: boolean; filtered: boolean; onClear: () => void;
+  /** A saved view applied from outside: its columns and sort replace the working choice (each application has its own `n`). */
+  applied?: { cols: string[] | null; sort: string | null; n: number } | null;
+  /** Tells the page what is chosen now, so a saved view can keep it. */
+  onChoice?: (c: TableChoice) => void;
+  /** The filters of the screen, for the totals the server adds up. */
+  totalsQuery: { listId: string; status: string; text: string; priority: string; adv?: FilterNode };
+}) {
   const act = useAct();
   const storeKey = choiceKey(me, list.id);
   const [choice, setChoice] = useState<TableChoice>(() => readChoice(localStorage.getItem(storeKey)));
   const update = useCallback((next: TableChoice) => { setChoice(next); localStorage.setItem(storeKey, JSON.stringify(next)); }, [storeKey]);
+  useEffect(() => { onChoice?.(choice); }, [choice, onChoice]);
+  const lastApplied = useRef<number | null>(null);
+  useEffect(() => {
+    if (!applied || lastApplied.current === applied.n) return;
+    lastApplied.current = applied.n;
+    const [key, dir] = (applied.sort ?? "").split(":");
+    const sort: TableChoice["sort"] = key && (dir === "asc" || dir === "desc") ? { key, dir } : null;
+    const known = new Set(allColumns(list.sections, fields).map((c) => c.key));
+    const cols = (applied.cols ?? choice.cols).filter((k) => known.has(k));
+    update({ ...choice, cols: cols.length > 0 ? cols : choice.cols, sort });
+  }, [applied]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => allColumns(list.sections, fields), [list.sections, fields]);
   const cols = useMemo(() => chosenColumns(all, choice.cols), [all, choice.cols]);
   const fieldIds = useMemo(() => cols.filter((c) => c.key.startsWith(FIELD_PREFIX)).map((c) => c.key.slice(FIELD_PREFIX.length)), [cols]);
@@ -179,7 +200,11 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, truncated, fi
     return sortCol ? sortRows(made, sortCol, choice.sort!.dir) : made;
   }, [rows, locks, sections, fv.values, sortCol, choice.sort]);
   useEffect(() => { session.store.set(lines); }, [session, lines]);
-  const totals = useMemo(() => columnTotals(lines, cols), [lines, cols]);
+  const specs = useMemo(() => totalSpecs(cols), [cols]);
+  const sums = useTaskTotals(specs.map((s) => s.field), totalsQuery);
+  const totals = useMemo(() => specs.map((s) => ({ key: s.key, name: s.name, sum: sums.data?.values.find((v) => v.field === s.field)?.value ?? 0 })), [specs, sums.data]);
+  const act2 = useTaskActions();
+  const onSelect = useCallback((ids: string[]) => act2?.replace(ids), [act2]);
 
   const level = list.status === "active" || list.status === "paused" ? "edit_data" : "view";
   const apiRef = useRef<GridApi | null>(null);
@@ -244,12 +269,12 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, truncated, fi
       {lines.length === 0 ? (
         filtered ? <FilteredEmptyState onClear={onClear} /> : <EmptyState title="List này chưa có việc" />
       ) : (
-        <TableGrid session={session as unknown as TableSession} level={level} view={view} onOpenRow={onOpen} onSelection={noop} apiRef={apiRef} onAddRow={async () => undefined} noAdd />
+        <TableGrid session={session as unknown as TableSession} level={level} view={view} onOpenRow={onOpen} onSelection={onSelect} apiRef={apiRef} onAddRow={async () => undefined} noAdd />
       )}
       {totals.length > 0 && lines.length > 0 && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="table-totals">
           {totals.map((t) => { const col = cols.find((c) => c.key === t.key)!; return <span key={t.key}><span>{t.name}:</span> <strong className="tabular-nums text-foreground">{totalText(col, t.sum, ctx)}</strong></span>; })}
-          <span className="text-faint">{truncated ? "Chỉ tính các việc đã tải." : `Tổng của ${formatNumber(lines.length)} việc đang hiện.`}</span>
+          <span className="text-faint">{`Tổng của ${formatNumber(sums.data?.count ?? lines.length)} việc theo bộ lọc.`}</span>
         </p>
       )}
     </div>

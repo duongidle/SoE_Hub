@@ -100,7 +100,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
       for (const t of cur.resolved_tags) {
         if (dropped.has("tag") || dropped.has(`tag:${t.name.toLowerCase()}`)) continue;
         if (t.tag_id) tagIds.push(t.tag_id);
-        else tagIds.push((await post<{ id: string }>("/workspace/tags", { name: t.name, scope: "personal" })).id);
+        else tagIds.push((await post<{ id: string }>("/workspace/tags/ensure", { path: t.name, scope: "personal" })).id);
       }
       if (tagIds.length) body.tag_ids = tagIds;
       const made = await act(() => post<Task>("/workspace/tasks", body));

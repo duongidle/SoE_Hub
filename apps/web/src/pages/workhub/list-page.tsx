@@ -1,3 +1,4 @@
+import type { FilterNode } from "@soe/shared";
 import { Pin, PinOff, Settings } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -9,13 +10,17 @@ import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/stat
 import { Tip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
 import { put, useAct, useFieldDefs, useFieldValues, useList, useListTasks, usePeopleByIds } from "./api";
+import { AdvancedChip, AdvancedFilter } from "./filters";
+import { ListViewsMenu, NameDialog, useViewActions, type ViewSnapshot } from "./saved-views";
+import { SelectToggle, TaskActions } from "./task-actions";
+import type { TableChoice } from "./list-views/table-model";
 import { Board, type BoardBy } from "./list-views/board";
 import { Calendar } from "./list-views/calendar";
 import { Gantt } from "./list-views/gantt";
 import { Matrix } from "./list-views/matrix";
 import { TaskTable } from "./list-views/table-view";
 import { FieldGroupedList, type ListGroup } from "./list-views/field-list";
-import { filterByField, groupByField, sortByField, valueChoices } from "./field-model";
+import { groupByField, sortByField } from "./field-model";
 import { ListView } from "./list-views/list-view";
 import { useTaskMoves } from "./list-views/moves";
 import { progressOf, splitBySection } from "./list-views/progress";
@@ -23,7 +28,7 @@ import { ListOverview } from "./list-overview";
 import { ListSettings } from "./list-settings";
 import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
 import { QuickAdd } from "./quick-add";
-import type { ListDetail, ListStatus } from "./types";
+import type { ListDetail, ListStatus, SavedView } from "./types";
 import { cn } from "@/lib/utils";
 
 export type ListTab = "tq" | "viec";
@@ -44,7 +49,11 @@ type StatusFilter = "open" | "closed" | "all";
 /** The page of one task list (design 9.1): a head with its name and state, the tab Tổng quan and the tab Việc with the views Danh sách, Bảng, Kanban, Lịch, Gantt and Ma trận. */
 export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone }: { listId: string; me: string; tab: string; view: string; onTab: (t: ListTab) => void; onView: (v: ListViewId) => void; onOpen: (id: string) => void; onGone: () => void }) {
   const q = useList(listId);
-  const tasks = useListTasks(listId);
+  const [adv, setAdv] = useState<FilterNode | undefined>(undefined);
+  // The whole list always loads (its progress, the overview); with an advanced filter the views read a second, filtered load.
+  const base = useListTasks(listId);
+  const narrowed = useListTasks(listId, adv, !!adv);
+  const tasks = adv ? narrowed : base;
   const act = useAct();
   const [settings, setSettings] = useState(false);
   const [boardBy, setBoardBy] = useState<BoardBy>("section");
@@ -55,18 +64,20 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
   const defs = useFieldDefs(listId);
   const usable = useMemo(() => (defs.data ?? []).filter((f) => f.region !== "review" && f.type !== "attachment" && f.type !== "long_text"), [defs.data]);
   const [groupField, setGroupField] = useState("");
-  const [filterField, setFilterField] = useState("");
-  const [filterKey, setFilterKey] = useState("");
   const [sortSpec, setSortSpec] = useState("");
   const [boardField, setBoardField] = useState("");
+  const [activeView, setActiveView] = useState<string | null>(null);
+  const [applied, setApplied] = useState<{ cols: string[] | null; sort: string | null; n: number } | null>(null);
+  const [saveFilter, setSaveFilter] = useState<FilterNode | null>(null);
+  const [tableNow, setTableNow] = useState<TableChoice | null>(null);
+  const views = useViewActions();
   const sortField = sortSpec.split(":")[0] ?? "";
   const boardChoices = useMemo(() => usable.filter((f) => f.type === "single_select"), [usable]);
   const boardDef = boardChoices.find((f) => f.id === boardField) ?? boardChoices[0];
   const gv = useFieldValues(groupField || null, listId);
-  const fv = useFieldValues(filterField || null, listId);
   const sv = useFieldValues(sortField || null, listId);
   const bv = useFieldValues(boardBy === "field" ? (boardDef?.id ?? null) : null, listId);
-  const people = usePeopleByIds([gv, fv, sv].flatMap((x, i) => (usable.find((f) => f.id === [groupField, filterField, sortField][i])?.type === "user" ? [...x.values.values()].filter((v): v is string => typeof v === "string") : [])));
+  const people = usePeopleByIds([gv, sv].flatMap((x, i) => (usable.find((f) => f.id === [groupField, sortField][i])?.type === "user" ? [...x.values.values()].filter((v): v is string => typeof v === "string") : [])));
   const nameOf = (k: string) => people.get(k)?.full_name ?? "…";
   const moves = useTaskMoves(me);
   const list = q.data;
@@ -74,13 +85,11 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
   const shown = useMemo(() => {
     const s = text.trim().toLowerCase();
     let rows = tasks.rows.filter((t) => (status === "all" || (status === "open") === isOpenStatus(t.status)) && (!priority || t.priority === priority) && (!s || t.name.toLowerCase().includes(s)));
-    const ff = usable.find((f) => f.id === filterField);
-    if (ff && filterKey && fv.ready) rows = filterByField(ff, rows, fv.values, filterKey);
     const sf = usable.find((f) => f.id === sortField);
     if (sf && sv.ready) rows = sortByField(sf, rows, sv.values, sortSpec.endsWith(":desc") ? "desc" : "asc", nameOf);
     return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks.rows, text, priority, status, usable, filterField, filterKey, fv.ready, fv.values, sortField, sortSpec, sv.ready, sv.values, people]);
+  }, [tasks.rows, text, priority, status, usable, sortField, sortSpec, sv.ready, sv.values, people]);
   const gdef = usable.find((f) => f.id === groupField);
   const fieldGroups = useMemo((): ListGroup[] | null => {
     const top = shown.filter((t) => !t.parent_id);
@@ -96,16 +105,26 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
   }
   if (!list) return <div className="flex flex-col gap-3" data-testid="list-page"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /></div>;
 
-  const p = progressOf(tasks.rows);
+  const p = progressOf(base.rows);
   const open = list.status === "active" || list.status === "paused";
   const today = vnToday();
   const cur = viewOf(view, list);
-  const filtered = !!(text || priority || status !== "open" || (filterField && filterKey));
+  const filtered = !!(text || priority || status !== "open" || adv);
   // The ids the filters let through, for the views that read their own data (Gantt, Ma trận); null = no filter besides the status, which they ask the server for.
-  const visibleIds = text || priority || (filterField && filterKey) ? new Set(shown.map((t) => t.id)) : null;
-  const clear = () => { setText(""); setPriority(""); setStatus("open"); setFilterField(""); setFilterKey(""); };
-  const ffDef = usable.find((f) => f.id === filterField);
-  const choices = ffDef ? valueChoices(ffDef, fv.values, nameOf) : [];
+  const visibleIds = text || priority || adv ? new Set(shown.map((t) => t.id)) : null;
+  const clear = () => { setText(""); setPriority(""); setStatus("open"); setAdv(undefined); setActiveView(null); };
+
+  // What a saved view keeps: the kind of view, the filter, the group, the sort and (Bảng) the columns.
+  const tableSort = tableNow?.sort ? `${tableNow.sort.key}:${tableNow.sort.dir}` : null;
+  const snapshot: ViewSnapshot = { view_type: cur, filter: adv, group_by: groupField || null, sort: cur === "table" ? tableSort : sortSpec || null, columns: cur === "table" ? (tableNow?.cols ?? null) : null };
+  const applyView = (v: SavedView) => {
+    setAdv((v.filter as FilterNode | null) ?? undefined);
+    if (v.view_type === null) return;
+    onView(v.view_type);
+    setGroupField(v.group_by ?? "");
+    if (v.view_type === "table") setApplied({ cols: v.columns, sort: v.sort, n: Date.now() });
+    else setSortSpec(v.sort ?? "");
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-page" data-list-id={list.id}>
@@ -132,10 +151,13 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
       {tab === "tq" ? (
         <ListOverview list={list} tasks={tasks.rows} />
       ) : (
+        <TaskActions me={me} tasks={base.rows} moves={moves} onOpen={onOpen} canDep={cur === "gantt"}>
         <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-work">
           {open ? <QuickAdd defaults={{ assigneeId: me, listId: list.id }} /> : <p className="rounded-card border border-border bg-muted px-4 py-2 text-sm text-muted-foreground" data-testid="list-closed">List {LIST_STATUS_LABEL[list.status].toLowerCase()}, không nhận việc mới.</p>}
           <div className="flex flex-wrap items-center gap-2">
             <Segmented label="Dạng xem" role="tab" value={cur} onChange={onView} items={VIEW_IDS.map((v) => ({ value: v, label: VIEW_LABEL[v], testid: `view-${v}` }))} />
+            <ListViewsMenu listId={list.id} snapshot={snapshot} activeId={activeView} onActive={setActiveView} onApply={applyView} />
+            <SelectToggle />
           </div>
           {cur !== "calendar" && (
             <>
@@ -149,32 +171,22 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
                 <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>
               </div>
             </FilterCard>
-            {usable.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
-                {cur === "list" && (
-                  <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo" className="!w-auto min-w-44">
-                    <option value="">Nhóm theo nhóm công việc</option>
-                    {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
-                  </Select>
-                )}
-                <Select value={filterField} onChange={(e) => { setFilterField(e.target.value); setFilterKey(""); }} aria-label="Lọc theo trường" className="!w-auto min-w-44">
-                  <option value="">Lọc theo trường</option>
-                  {usable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
+              <AdvancedFilter value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter} />
+              <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
+              {usable.length > 0 && cur === "list" && (
+                <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo" className="!w-auto min-w-44">
+                  <option value="">Nhóm theo nhóm công việc</option>
+                  {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
                 </Select>
-                {ffDef && (
-                  <Select value={filterKey} onChange={(e) => setFilterKey(e.target.value)} aria-label={`Giá trị của ${ffDef.name}`} className="!w-auto min-w-44">
-                    <option value="">Mọi giá trị</option>
-                    {choices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-                  </Select>
-                )}
-                {(cur === "list" || cur === "board") && (
-                  <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
-                    <option value="">Sắp theo hạn</option>
-                    {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
-                  </Select>
-                )}
-              </div>
-            )}
+              )}
+              {usable.length > 0 && (cur === "list" || cur === "board") && (
+                <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
+                  <option value="">Sắp theo hạn</option>
+                  {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
+                </Select>
+              )}
+            </div>
             </>
           )}
           {tasks.isLoading ? (
@@ -187,7 +199,7 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
               {cur === "calendar" ? (
                 <Calendar list={list} rows={tasks.rows} moves={moves} onOpen={onOpen} />
               ) : cur === "table" ? (
-                <TaskTable list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} fields={usable} truncated={tasks.truncated} filtered={filtered} onClear={clear} />
+                <TaskTable list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} fields={usable} truncated={tasks.truncated} filtered={filtered} onClear={clear} applied={applied} onChoice={setTableNow} totalsQuery={{ listId: list.id, status, text, priority, adv }} />
               ) : cur === "gantt" ? (
                 <Gantt listId={list.id} status={status} rows={tasks.rows} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />
               ) : cur === "matrix" ? (
@@ -202,9 +214,12 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
             </>
           )}
         </div>
+        </TaskActions>
       )}
+      {saveFilter && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveFilter(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveFilter, group_by: null, sort: null, columns: null })} />}
       {moves.dialog}
       {settings && <ListSettings list={list} me={me} onClose={() => setSettings(false)} onGone={() => { setSettings(false); onGone(); }} />}
     </div>
   );
 }
+

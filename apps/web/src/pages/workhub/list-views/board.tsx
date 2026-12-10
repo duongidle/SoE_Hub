@@ -4,6 +4,7 @@ import { Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
+import { useRegisterOrder, useTaskActions } from "../actions-context";
 import { fieldBoardColumns } from "../field-model";
 import { isOpenStatus, PRIORITY_LABEL, STATUS_LABEL, vnToday } from "../model";
 import { DueChip, TickButton } from "../task-row";
@@ -36,10 +37,13 @@ export function boardColumns(by: BoardBy, list: Pick<ListDetail, "sections">, ro
 function Card({ task, me, today, onOpen, onTick, move }: { task: Task; me: string; today: string; onOpen: (id: string) => void; onTick: (t: Task) => void; move: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { task }, disabled: !move });
   const open = isOpenStatus(task.status);
+  const act = useTaskActions();
+  const picked = !!act?.selected.has(task.id);
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", isDragging && "opacity-40")}>
+    <div ref={setNodeRef} {...attributes} {...listeners} onContextMenu={act?.menuProps(task).onContextMenu} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", picked && "border-primary bg-primary-soft", isDragging && "opacity-40")}>
+      {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 mt-3.5 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
-      <button type="button" onClick={() => onOpen(task.id)} aria-label={`Mở việc ${task.name}`} className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 py-1 pr-1 text-left sm:min-h-9">
+      <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} aria-label={`Mở việc ${task.name}`} className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 py-1 pr-1 text-left sm:min-h-9">
         <span className={cn("text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>{task.name}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <DueChip task={task} today={today} />
@@ -68,6 +72,7 @@ function Col({ col, children }: { col: Column; children: React.ReactNode }) {
 export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fieldId = "", onField, values }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; by: BoardBy; onBy: (b: BoardBy) => void; /** Single-choice fields a column set can follow. */ fields?: FieldOut[]; fieldId?: string; onField?: (id: string) => void; values?: ReadonlyMap<string, unknown> }) {
   const def = fields.find((f) => f.id === fieldId);
   const cols = useMemo(() => boardColumns(by, list, rows, def && values ? { def, values } : undefined), [by, list, rows, def, values]);
+  useRegisterOrder(cols.flatMap((c) => c.tasks.map((t) => t.id)));
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }), useSensor(KeyboardSensor));
   const [active, setActive] = useState<Task | null>(null);
   const today = vnToday();

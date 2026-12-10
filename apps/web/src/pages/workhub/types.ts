@@ -35,7 +35,7 @@ export interface Task {
   updated_at: string;
 }
 
-export interface TagRef { id: string; scope: "shared" | "personal"; name: string; color: string | null }
+export interface TagRef { id: string; scope: "shared" | "personal"; name: string; color: string | null; /** `a/b/c` of a tag that has parents. */ path?: string }
 export interface AttachmentRef { file_id: string; region: "description" | "result"; filename: string; content_type: string; size_bytes: number; added_by: string | null; created_at: string }
 export interface DueRequest { id: string; task_id: string; requested_by: string; old_due_date: string | null; new_due_date: string; new_due_at: string | null; reason: string; status: string; created_at: string }
 export interface ApprovalStep { round: number; kind: string; actor_id: string | null; actor_name: string | null; approver_id: string | null; note: string | null; at: string }
@@ -188,3 +188,11 @@ export interface TplChild { name: string; description: unknown; priority: "high"
 export interface TplTask extends TplChild { section: number | null; children: TplChild[] }
 export interface TemplateDetail extends TemplateBrief { payload: { v: 1; list: Record<string, unknown>; sections: { name: string }[]; fields: unknown[]; matrix: unknown[]; tasks: TplTask[] } }
 export interface TemplateMade { list: { id: string; name: string }; tasks_created: number; skipped_members: string[] }
+
+// ---- saved views, tags, bulk (10L) ----------------------------------------------------------------------------------------------------------------
+export type ViewKind = "list" | "board" | "calendar" | "table" | "gantt" | "matrix";
+/** A saved view of one person (workspace.view.*): `view_type` null is a saved filter that works in every view (a smart list in the side bar). */
+export interface SavedView { id: string; name: string; scope: "list" | "all"; list_id: string | null; view_type: ViewKind | null; filter: unknown; group_by: string | null; sort: string | null; columns: string[] | null; position: number; version: number }
+/** A tag with its path (`a/b/c`) and parent; the server lists a parent before its children. */
+export interface TagNode { id: string; scope: "shared" | "personal"; name: string; color: string | null; parent_id: string | null; path: string; used: number }
+export interface BulkResult { ok: number; failed: number; results: { id: string; ok: boolean; version: number | null; error: { code: string; message: string; reason: string | null } | null }[] }

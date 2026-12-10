@@ -2,7 +2,8 @@ import { Check, CalendarClock, ListChecks, Lock, Repeat, Users } from "lucide-re
 import { Avatar } from "@/components/ui/person";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { dueText, estimateText, isOpenStatus, isOverdue, PRIORITY_LABEL, STATUS_LABEL } from "./model";
+import { useTaskActions } from "./actions-context";
+import { dueText, estimateText, isOpenStatus, isOverdue, missingParts, PRIORITY_LABEL, STATUS_LABEL } from "./model";
 import type { Task } from "./types";
 
 const RING: Record<string, string> = { high: "border-bad", medium: "border-warn", low: "border-info" };
@@ -59,18 +60,15 @@ export interface RowProps {
 /** One task in a list: tick, name, then the chips that matter (list, sub-tasks, priority, deadline, receiver). */
 export function TaskRow({ task, today, me, listName, showAssignee, missing, onOpen, onTick, trailing, grip, box }: RowProps) {
   const open = isOpenStatus(task.status);
-  const lost: string[] = [];
-  if (missing) {
-    if (!task.list_id && !task.row_id && !task.parent_id) lost.push("list");
-    if (task.kind !== "meeting" && !task.priority) lost.push("ưu tiên");
-    if (!task.due_date) lost.push("hạn");
-    if (!task.assignee_id) lost.push("người nhận");
-  }
+  const act = useTaskActions();
+  const picked = !!act?.selected.has(task.id);
+  const lost = missing ? missingParts(task) : [];
   return (
-    <li ref={box?.ref} style={box?.style} data-testid="task-row" data-task-id={task.id} className={cn("group flex items-center gap-1 border-b border-border-soft bg-card last:border-b-0 hover:bg-primary-soft/40", box?.className)}>
+    <li ref={box?.ref} style={box?.style} data-testid="task-row" data-task-id={task.id} className={cn("group flex items-center gap-1 border-b border-border-soft bg-card last:border-b-0 hover:bg-primary-soft/40", picked && "bg-primary-soft", box?.className)} {...act?.menuProps(task)}>
       {grip}
+      {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
-      <button type="button" onClick={() => onOpen(task.id)} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 pr-2 text-left sm:min-h-10" aria-label={`Mở việc ${task.name}`}>
+      <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 pr-2 text-left sm:min-h-10" aria-label={`Mở việc ${task.name}`}>
         <span className={cn("min-w-0 text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>
           {task.is_private && <Lock size={12} className="mr-1 inline text-faint" aria-label="Việc riêng tư" />}
           {task.name}

@@ -189,3 +189,13 @@ export const FIELD_LABEL: Record<string, string> = {
   estimate_min: "Giờ ước lượng", list_id: "List", section_id: "Nhóm", parent_id: "Việc cha", approval: "Cần duyệt", meeting: "Thông tin họp", watcher_added: "Thêm người theo dõi", watcher_removed: "Bỏ người theo dõi",
   tag_added: "Thêm tag", tag_removed: "Bỏ tag", attachment_added: "Thêm đính kèm", attachment_removed: "Bỏ đính kèm", recurrence: "Lặp", due_request: "Xin dời hạn", "content:description": "Mô tả", "content:result": "Kết quả",
 };
+
+/** What a task in the Inbox still lacks (design 2.1): a place, a priority (not for a meeting), a deadline, a receiver. A sub-task is placed by its parent. */
+export function missingParts(t: { list_id: string | null; row_id: string | null; parent_id: string | null; kind: string; priority: string | null; due_date: string | null; assignee_id: string | null }): string[] {
+  const lost: string[] = [];
+  if (!t.list_id && !t.row_id && !t.parent_id) lost.push("list");
+  if (t.kind !== "meeting" && !t.priority) lost.push("ưu tiên");
+  if (!t.due_date) lost.push("hạn");
+  if (!t.assignee_id) lost.push("người nhận");
+  return lost;
+}

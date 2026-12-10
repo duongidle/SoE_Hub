@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
 import { useGantt } from "../api";
+import { useTaskActions } from "../actions-context";
 import { isOpenStatus, vnStamp, vnToday } from "../model";
 import type { GanttTask, Task } from "../types";
 import { daysMoved, fixSpan, shiftSpan, spanOf, type BarMode, type BarSpan } from "./drag-rules";
@@ -25,6 +26,7 @@ const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
  * a drag from the dot at the end of a bar to another bar makes the dependency "finish first, then start" (a warning on the line when the dates disagree, never a refusal).
  */
 export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }: { listId: string; status: string; rows: Task[]; visible: ReadonlySet<string> | null; moves: TaskMoves; onOpen: (id: string) => void; canMove: boolean }) {
+  const act = useTaskActions();
   const q = useGantt(listId, status);
   const [zoom, setZoom] = useState<Zoom>("week");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -177,6 +179,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
                       aria-label={`Thanh việc ${t.name}`}
                       title={`${t.name} · ${vnStamp(t.bar_start)}${t.bar_end ? ` → ${vnStamp(t.bar_end)}` : ""}${t.planned ? "" : " (chưa có Lịch làm)"}`}
                       data-testid="gantt-bar"
+                      onContextMenu={act?.contextOf(t.id)}
                       data-task-id={t.id}
                       data-planned={t.planned}
                       onPointerDown={(e) => startDrag(e, t, "move")}

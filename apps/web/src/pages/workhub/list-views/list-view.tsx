@@ -10,6 +10,7 @@ import { TaskRow } from "../task-row";
 import type { ListDetail, Task } from "../types";
 import { applyOrder, moveInto } from "./drag-rules";
 import { useServerOrder } from "./server-order";
+import { useRegisterOrder } from "../actions-context";
 import type { TaskMoves } from "./moves";
 import { progressOf, sectionLateDays, splitBySection } from "./progress";
 
@@ -62,6 +63,7 @@ export function ListView({ list, rows, me, moves, onOpen }: { list: ListDetail; 
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const groups = useMemo(() => splitBySection(list.sections, rows).map((g) => ({ ...g, rows: applyOrder(g.rows, order.get(g.key)) })), [list.sections, rows, order]);
+  useRegisterOrder(groups.flatMap((g) => g.rows.map((r) => r.id)));
   const sectionOf = useMemo(() => new Map(groups.flatMap((g) => g.rows.map((r) => [r.id, g.key] as const))), [groups]);
   const [active, setActive] = useState<Task | null>(null);
   const canMove = list.status === "active" || list.status === "paused";

@@ -1,6 +1,7 @@
 import { displayText, type CellCtx } from "../../../lib/datahub/cells";
 import type { Column, Row } from "../../../lib/datahub/types";
 import { fieldColumn } from "../field-model";
+import { cfKey } from "../filter-model";
 import { isOpenStatus, PRIORITY_LABEL, STATUS_LABEL, vnDateOf, vnStamp, vnTime } from "../model";
 import type { FieldOut, SectionOut, Task } from "../types";
 
@@ -152,11 +153,15 @@ export function sortRows<T extends { data: Record<string, unknown> }>(rows: read
 
 const SUMMABLE = new Set(["number", "currency"]);
 
-/** The sum at the foot of each number column that is shown, over the rows given (the rows on the screen, after the filters). Text columns have none. */
-export function columnTotals(rows: readonly { data: Record<string, unknown> }[], cols: readonly Column[]): { key: string; name: string; sum: number }[] {
-  return cols
-    .filter((c) => SUMMABLE.has(c.type))
-    .map((c) => ({ key: c.key, name: c.name, sum: rows.reduce((n, r) => n + (num(r.data[c.key]) ?? 0), 0) }));
+/** The columns of the foot of the Bảng and the name the server knows each by (`workspace.task.totals`: the server adds them up, the screen only shows them). */
+export function totalSpecs(cols: readonly Column[]): { key: string; name: string; field: string }[] {
+  const out: { key: string; name: string; field: string }[] = [];
+  for (const c of cols) {
+    if (!SUMMABLE.has(c.type)) continue;
+    const field = c.key === "estimate_min" ? "estimate_min" : c.key === "due_changes" ? "due_change_count" : c.key.startsWith(FIELD_PREFIX) ? cfKey(c.key.slice(FIELD_PREFIX.length)) : null;
+    if (field) out.push({ key: c.key, name: c.name, field });
+  }
+  return out;
 }
 
 /** A total as the column shows a value (the same code as a cell: thousands, decimals, unit). */

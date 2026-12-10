@@ -2,12 +2,14 @@ import { idFromPath, idToPath } from "@soe/shared";
 import { Briefcase, CalendarCheck, CalendarRange, Inbox, ListTodo, Plus, Send, SlidersHorizontal, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Modal, PageTitle } from "@/components/ui/form";
+import { Modal, PageTitle, Select } from "@/components/ui/form";
 import { NoAccessState } from "@/components/ui/states";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
-import { useInboxCount } from "./api";
+import { useInboxCount, useSavedViews, useTags } from "./api";
+import { SideViews } from "./saved-views";
+import { SideTags } from "./side-tags";
 import { DealTasksScreen } from "./deal-screen";
 import { FieldsEditor } from "./list-fields";
 import { ListPage } from "./list-page";
@@ -20,7 +22,9 @@ import { TaskPanel } from "./task-panel";
 
 type View = "inbox" | "today" | "week" | "mine" | "assigned" | "deal" | "staff";
 const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "deal", "staff"];
-const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "" };
+const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "", tag: "" };
+/** Leaving a screen clears what the others keep in the address. */
+const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "" };
 
 const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", deal: "Việc theo deal", staff: "Nhân viên của tôi" };
 const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, deal: Briefcase, staff: Users };
@@ -59,6 +63,10 @@ export function WorkhubPage() {
   const [treeFields, setTreeFields] = useState(false);
   const inbox = useInboxCount();
   const listId = u.list ? idFromPath(u.list) : null;
+  const svId = !listId && u.sv ? idFromPath(u.sv) : null;
+  const tagId = !listId && !svId && u.tag ? idFromPath(u.tag) : null;
+  const savedViews = useSavedViews(undefined, !!svId);
+  const tags = useTags("", !!tagId);
   const view: View | "list" = listId ? "list" : (VIEWS as string[]).includes(u.v) ? (u.v as View) : "today";
   const taskId = u.viec ? idFromPath(u.viec) : null;
   const uid = me?.user.id ?? "";
@@ -80,34 +88,57 @@ export function WorkhubPage() {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  const spec = useMemo(() => (me && view !== "staff" && view !== "deal" && view !== "list" ? specFor(view, uid, today) : null), [me, view, uid, today]);
+  const savedName = (savedViews.data ?? []).find((v) => v.id === svId)?.name;
+  const tagPath = (tags.data ?? []).find((t) => t.id === tagId)?.path;
+  const spec = useMemo((): ScreenSpec | null => {
+    if (!me || listId) return null;
+    if (svId) return { id: `sv-${svId}`, title: savedName ?? "Bộ lọc", path: "/workspace/tasks", params: {}, grouping: "due", defaults: { assigneeId: uid }, emptyTitle: "Không có việc nào khớp bộ lọc này", saved: svId };
+    if (tagId) return { id: `tag-${tagId}`, title: tagPath ? `#${tagPath}` : "Tag", path: "/workspace/tasks", params: { tag_id: tagId }, grouping: "due", defaults: { assigneeId: uid }, emptyTitle: "Chưa có việc nào gắn tag này" };
+    return view !== "staff" && view !== "deal" && view !== "list" ? specFor(view, uid, today) : null;
+  }, [me, view, uid, today, listId, svId, tagId, savedName, tagPath]);
   const quickDefaults: QuickDefaults = listId ? { assigneeId: uid, listId } : (spec?.defaults ?? { assigneeId: uid });
-  const go = (v: View) => setU({ v, list: "", viec: "", tab: "", xem: "" });
+  const go = (v: View) => setU({ v, ...CLEAR });
   const roleOk = !!me && (me.permissions.includes("workspace:task:read"));
   if (me && !roleOk) return <NoAccessState hint="Workhub dành cho Manager, Leader và nhân viên. Tài khoản của bạn không dùng mục này." />;
-  const active = view === "list" ? "" : TITLE[view];
+  const active = view === "list" ? "" : svId ? (savedName ?? "Bộ lọc") : tagId ? (tagPath ? `#${tagPath}` : "Tag") : TITLE[view];
   const items = (VIEWS.filter((v) => v !== "staff" || canStaff)).map((v) => ({ v, Icon: ICON[v] }));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-4" data-testid="workhub">
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
-        {items.map(({ v, Icon }) => <SideItem key={v} testid={`nav-${v}`} active={view === v} icon={Icon} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
+        {items.map(({ v, Icon }) => <SideItem key={v} testid={`nav-${v}`} active={view === v && !svId && !tagId} icon={Icon} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
         {isManager && <SideItem testid="nav-tree-fields" active={false} icon={SlidersHorizontal} label="Trường mặc định" onClick={() => setTreeFields(true)} />}
-        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ list: idToPath(id), viec: "", tab: "", xem: "" })} />
+        <div className="hidden lg:block"><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} /><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
+        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} />
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <MobileLists listId={listId} onPick={(id) => setU(id ? { list: idToPath(id), viec: "", tab: "", xem: "" } : { list: "", v: "today" })} />
-        {view !== "list" && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
-        {me && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && view === "deal" && <DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        <MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} />
+        <MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} />
+        {!listId && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
+        {me && !spec && !listId && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        {me && !spec && !listId && view === "deal" && <DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ list: "", v: "today", tab: "", xem: "" })} />}
+        {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} />}
       </div>
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       {treeFields && <Modal title="Trường mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
       <QuickAddModal open={adding} onClose={() => setAdding(false)} defaults={quickDefaults} />
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
+    </div>
+  );
+}
+
+/** A phone has no side bar: the saved filters and the tags are one choice box each, like the lists. */
+function MobileExtras({ svId, tagId, onSaved, onTag }: { svId: string | null; tagId: string | null; onSaved: (id: string) => void; onTag: (id: string) => void }) {
+  const views = useSavedViews();
+  const tags = useTags();
+  const filters = (views.data ?? []).filter((v) => v.scope === "all" && v.view_type === null);
+  if (filters.length === 0 && (tags.data ?? []).length === 0) return null;
+  return (
+    <div className="flex gap-2 lg:hidden" data-testid="mobile-extras">
+      {filters.length > 0 && <Select value={svId ?? ""} onChange={(e) => e.target.value && onSaved(e.target.value)} aria-label="Bộ lọc đã lưu"><option value="">Bộ lọc đã lưu…</option>{filters.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Select>}
+      {(tags.data ?? []).length > 0 && <Select value={tagId ?? ""} onChange={(e) => e.target.value && onTag(e.target.value)} aria-label="Tag"><option value="">Tag…</option>{(tags.data ?? []).map((t) => <option key={t.id} value={t.id}>#{t.path}</option>)}</Select>}
     </div>
   );
 }

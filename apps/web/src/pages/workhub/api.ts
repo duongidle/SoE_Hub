@@ -5,7 +5,9 @@ import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { GanttData, MatrixData, CommentItem, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
+import type { FilterNode } from "@soe/shared";
+import { quickFilter } from "./filter-model";
+import type { GanttData, MatrixData, CommentItem, SavedView, TagNode, BulkResult, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -52,18 +54,19 @@ export const LIST_TASK_CAP = 3000;
  * Every task of one list (any status, sub-tasks included), fetched page after page. Danh sách, Kanban, Lịch and the overview of the list page read
  * this one query, so they always show the same tasks; the server already limits it to the tasks the person may see.
  */
-export function useListTasks(listId: string) {
+export function useListTasks(listId: string, adv?: FilterNode, enabled = true) {
   const q = useInfiniteQuery({
-    queryKey: [WS, "list-tasks", listId],
+    queryKey: [WS, "list-tasks", listId, adv ?? null],
+    enabled,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => apiList<Task>(`/workspace/tasks${qs({ list_id: listId, status: "all", sort: "due_date:asc,id:asc", limit: 500, cursor: pageParam })}`),
+    queryFn: ({ pageParam }) => apiList<Task>(`/workspace/tasks${qs({ list_id: listId, status: "all", sort: "due_date:asc,id:asc", limit: 500, cursor: pageParam, adv })}`),
     getNextPageParam: (p) => p.next_cursor ?? undefined,
   });
   const count = q.data?.pages.reduce((n, p) => n + p.data.length, 0) ?? 0;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && count < LIST_TASK_CAP) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, count]);
+    if (enabled && hasNextPage && !isFetchingNextPage && count < LIST_TASK_CAP) void fetchNextPage();
+  }, [enabled, hasNextPage, isFetchingNextPage, fetchNextPage, count]);
   const rows = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
   return { ...q, rows, truncated: !!hasNextPage && count >= LIST_TASK_CAP };
 }
@@ -158,3 +161,35 @@ export const patch = <T,>(path: string, body?: unknown) => api<T>("PATCH", path,
 export const del = <T,>(path: string) => api<T>("DELETE", path);
 
 export const taskPath = (id: string, tail = "") => `/workspace/tasks/${id}${tail}`;
+
+/** The tags the person may use (shared of the tree and their own), each with its path and parent: the side bar builds the tree from them. */
+export const useTags = (q = "", enabled = true) => useQuery({ queryKey: [WS, "tags", "tree", q], enabled, staleTime: 15_000, queryFn: async () => (await api<{ items: TagNode[] }>("GET", `/workspace/tags${qs({ q: q.trim() })}`)).items });
+
+/** The saved views of the person: the ones of the whole Workhub (smart lists in the side bar) and, with `listId`, the ones of that list. */
+export const useSavedViews = (listId?: string | null, enabled = true) =>
+  useQuery({ queryKey: [WS, "views", listId ?? "all"], enabled, staleTime: 15_000, queryFn: async () => (await api<{ items: SavedView[] }>("GET", `/workspace/views${qs({ list_id: listId ?? undefined })}`)).items });
+
+/** How many tasks a filter lets through (the preview before it is applied). `adv` null counts nothing special: every task in the scope. */
+export const useFilterCount = (adv: FilterNode | undefined, p: { listId?: string; status?: string }, enabled = true) =>
+  useQuery({ queryKey: [WS, "filter-count", adv ?? null, p.listId ?? null, p.status ?? "open"], enabled, staleTime: 10_000, queryFn: () => api<{ count: number }>("GET", `/workspace/filters/count${qs({ adv, list_id: p.listId, status: p.status ?? "open" })}`).then((r) => r.count) });
+
+/** A filter written as a typed expression (names, not ids). */
+export const useFilterExpr = (filter: FilterNode | undefined, enabled = true) =>
+  useQuery({ queryKey: [WS, "filter-expr", filter ?? null], enabled: enabled && !!filter, staleTime: 60_000, queryFn: () => api<{ expr: string }>("GET", `/workspace/filters/format${qs({ filter })}`).then((r) => r.expr) });
+
+export interface ParseOut { ok: boolean; filter?: FilterNode; conditions?: number; error?: { message: string; pos: number | null; len: number | null } }
+export const parseExpr = (expr: string) => api<ParseOut>("GET", `/workspace/filters/parse${qs({ expr })}`);
+
+/** Many tasks one change (`workspace.task.bulk_update`): each task follows its own rules and the answer says which worked. */
+export const bulkUpdate = (body: Record<string, unknown>) => post<BulkResult>("/workspace/tasks/bulk-update", body);
+
+/** The foot of the Bảng: `workspace.task.totals` over the same tasks the list returns (same filters, same rights). */
+export const useTaskTotals = (fields: string[], p: { listId: string; status: string; text: string; priority: string; adv?: FilterNode }) => {
+  const filter = quickFilter(p.text, p.priority);
+  return useQuery({
+    queryKey: [WS, "totals", p.listId, p.status, filter ?? null, p.adv ?? null, fields.join(",")],
+    enabled: fields.length > 0,
+    placeholderData: (prev) => prev,
+    queryFn: () => api<{ count: number; values: { field: string; agg: string; value: number | null }[] }>("GET", `/workspace/tasks/totals${qs({ list_id: p.listId, status: p.status, filter, adv: p.adv, columns: fields.map((field) => ({ field, agg: "sum" })) })}`),
+  });
+};

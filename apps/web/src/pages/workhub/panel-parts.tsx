@@ -134,14 +134,14 @@ export function TagEditor({ taskId, tags, editable }: { taskId: string; tags: Ta
   const have = new Set(tags.map((t) => t.id));
   const add = (id: string) => act(() => post(taskPath(taskId, "/tags"), { tag_id: id }));
   const create = async () => {
-    const t = await act(() => post<TagRef>("/workspace/tags", { name: q.trim(), scope }));
+    const t = await act(() => post<TagRef>("/workspace/tags/ensure", { path: q.trim(), scope }));
     if (t) { await add(t.id); setQ(""); }
   };
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {tags.map((t) => (
         <span key={t.id} className="inline-flex min-h-7 items-center gap-1 rounded-full border border-border-soft bg-muted px-2 text-xs" data-testid="tag-chip">
-          #{t.name}{t.scope === "personal" && <span className="text-faint">(riêng)</span>}
+          #{t.path ?? t.name}{t.scope === "personal" && <span className="text-faint">(riêng)</span>}
           {editable && <button type="button" aria-label={`Bỏ tag ${t.name}`} className="grid size-6 place-items-center rounded-full hover:bg-card" onClick={() => void act(() => del(taskPath(taskId, `/tags/${t.id}`)))}><X size={12} aria-hidden /></button>}
         </span>
       ))}
@@ -149,13 +149,13 @@ export function TagEditor({ taskId, tags, editable }: { taskId: string; tags: Ta
       {editable && (
         <Popover label="Thêm tag" open={open} onOpenChange={setOpen} width="w-[18rem]" modal trigger={<Button variant="ghost" className="!min-h-8 text-xs">+ Tag</Button>}>
           <div className="flex flex-col gap-2">
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm hoặc tạo tag" aria-label="Tên tag" autoFocus maxLength={60} />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm hoặc tạo tag" aria-label="Tên tag" autoFocus maxLength={400} />
             <ul className="flex max-h-48 flex-col overflow-y-auto">
               {(all.data?.items ?? []).filter((t) => !have.has(t.id)).map((t) => (
-                <li key={t.id}><button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-left hover:bg-primary-soft sm:min-h-8" onClick={() => void add(t.id)}><span>#{t.name}</span><span className="text-xs text-faint">{t.scope === "personal" ? "riêng" : "chung"}</span></button></li>
+                <li key={t.id}><button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-left hover:bg-primary-soft sm:min-h-8" onClick={() => void add(t.id)}><span>#{t.path ?? t.name}</span><span className="text-xs text-faint">{t.scope === "personal" ? "riêng" : "chung"}</span></button></li>
               ))}
             </ul>
-            {q.trim() && !(all.data?.items ?? []).some((t) => t.name.toLowerCase() === q.trim().toLowerCase()) && (
+            {q.trim() && !(all.data?.items ?? []).some((t) => (t.path ?? t.name).toLowerCase() === q.trim().toLowerCase()) && (
               <div className="flex items-center gap-2">
                 <Select value={scope} onChange={(e) => setScope(e.target.value as "personal" | "shared")} aria-label="Loại tag"><option value="personal">Tag riêng</option><option value="shared">Tag chung</option></Select>
                 <Button onClick={() => void create()}>Tạo</Button>
