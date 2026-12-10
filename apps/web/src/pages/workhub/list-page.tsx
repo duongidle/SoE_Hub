@@ -8,12 +8,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { Tip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
-import { put, useAct, useList, useListTasks } from "./api";
+import { put, useAct, useFieldDefs, useFieldValues, useList, useListTasks, usePeopleByIds } from "./api";
 import { Board, type BoardBy } from "./list-views/board";
 import { Calendar } from "./list-views/calendar";
+import { FieldGroupedList, type ListGroup } from "./list-views/field-list";
+import { filterByField, groupByField, sortByField, valueChoices } from "./field-model";
 import { ListView } from "./list-views/list-view";
 import { useTaskMoves } from "./list-views/moves";
-import { progressOf } from "./list-views/progress";
+import { progressOf, splitBySection } from "./list-views/progress";
 import { ListOverview } from "./list-overview";
 import { ListSettings } from "./list-settings";
 import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
@@ -46,13 +48,44 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
   const [text, setText] = useState("");
   const [priority, setPriority] = useState("");
   const [status, setStatus] = useState<StatusFilter>("open");
+  // Custom fields (design 9.2): group the list by one, keep the tasks with one value of one, sort by one. The values come from one query per field, never per task.
+  const defs = useFieldDefs(listId);
+  const usable = useMemo(() => (defs.data ?? []).filter((f) => f.region !== "review" && f.type !== "attachment" && f.type !== "long_text"), [defs.data]);
+  const [groupField, setGroupField] = useState("");
+  const [filterField, setFilterField] = useState("");
+  const [filterKey, setFilterKey] = useState("");
+  const [sortSpec, setSortSpec] = useState("");
+  const [boardField, setBoardField] = useState("");
+  const sortField = sortSpec.split(":")[0] ?? "";
+  const boardChoices = useMemo(() => usable.filter((f) => f.type === "single_select"), [usable]);
+  const boardDef = boardChoices.find((f) => f.id === boardField) ?? boardChoices[0];
+  const gv = useFieldValues(groupField || null, listId);
+  const fv = useFieldValues(filterField || null, listId);
+  const sv = useFieldValues(sortField || null, listId);
+  const bv = useFieldValues(boardBy === "field" ? (boardDef?.id ?? null) : null, listId);
+  const people = usePeopleByIds([gv, fv, sv].flatMap((x, i) => (usable.find((f) => f.id === [groupField, filterField, sortField][i])?.type === "user" ? [...x.values.values()].filter((v): v is string => typeof v === "string") : [])));
+  const nameOf = (k: string) => people.get(k)?.full_name ?? "…";
   const moves = useTaskMoves(me);
   const list = q.data;
 
   const shown = useMemo(() => {
     const s = text.trim().toLowerCase();
-    return tasks.rows.filter((t) => (status === "all" || (status === "open") === isOpenStatus(t.status)) && (!priority || t.priority === priority) && (!s || t.name.toLowerCase().includes(s)));
-  }, [tasks.rows, text, priority, status]);
+    let rows = tasks.rows.filter((t) => (status === "all" || (status === "open") === isOpenStatus(t.status)) && (!priority || t.priority === priority) && (!s || t.name.toLowerCase().includes(s)));
+    const ff = usable.find((f) => f.id === filterField);
+    if (ff && filterKey && fv.ready) rows = filterByField(ff, rows, fv.values, filterKey);
+    const sf = usable.find((f) => f.id === sortField);
+    if (sf && sv.ready) rows = sortByField(sf, rows, sv.values, sortSpec.endsWith(":desc") ? "desc" : "asc", nameOf);
+    return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks.rows, text, priority, status, usable, filterField, filterKey, fv.ready, fv.values, sortField, sortSpec, sv.ready, sv.values, people]);
+  const gdef = usable.find((f) => f.id === groupField);
+  const fieldGroups = useMemo((): ListGroup[] | null => {
+    const top = shown.filter((t) => !t.parent_id);
+    if (gdef && gv.ready) return groupByField(gdef, top, gv.values, nameOf).map((g) => ({ key: g.key, label: g.label, rows: g.rows }));
+    if (!gdef && sortField && sv.ready && list) return splitBySection(list.sections, shown).map((g) => ({ key: g.key, label: g.section?.name ?? (list.sections.length ? "Không có nhóm" : ""), rows: g.rows }));
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, gdef, gv.ready, gv.values, sortField, sv.ready, list, people]);
 
   if (q.isError) {
     const gone = q.error instanceof ApiError && q.error.status === 404;
@@ -64,8 +97,10 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
   const open = list.status === "active" || list.status === "paused";
   const today = vnToday();
   const cur = viewOf(view, list);
-  const filtered = !!(text || priority || status !== "open");
-  const clear = () => { setText(""); setPriority(""); setStatus("open"); };
+  const filtered = !!(text || priority || status !== "open" || (filterField && filterKey));
+  const clear = () => { setText(""); setPriority(""); setStatus("open"); setFilterField(""); setFilterKey(""); };
+  const ffDef = usable.find((f) => f.id === filterField);
+  const choices = ffDef ? valueChoices(ffDef, fv.values, nameOf) : [];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-page" data-list-id={list.id}>
@@ -107,6 +142,33 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
                 </Select>
                 <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>
               </div>
+              {usable.length > 0 && (
+                <>
+                  <FilterDivider />
+                  <div className="flex min-w-0 flex-wrap gap-2" data-testid="field-controls">
+                    {cur === "list" && (
+                      <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo">
+                        <option value="">Nhóm theo nhóm công việc</option>
+                        {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
+                      </Select>
+                    )}
+                    <Select value={filterField} onChange={(e) => { setFilterField(e.target.value); setFilterKey(""); }} aria-label="Lọc theo trường">
+                      <option value="">Lọc theo trường</option>
+                      {usable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    </Select>
+                    {ffDef && (
+                      <Select value={filterKey} onChange={(e) => setFilterKey(e.target.value)} aria-label={`Giá trị của ${ffDef.name}`}>
+                        <option value="">Mọi giá trị</option>
+                        {choices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                      </Select>
+                    )}
+                    <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường">
+                      <option value="">Sắp theo hạn</option>
+                      {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
+                    </Select>
+                  </div>
+                </>
+              )}
             </FilterCard>
           )}
           {tasks.isLoading ? (
@@ -119,10 +181,10 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
               {cur === "calendar" ? (
                 <Calendar list={list} rows={tasks.rows} moves={moves} onOpen={onOpen} />
               ) : cur === "board" ? (
-                <Board list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} by={boardBy} onBy={setBoardBy} />
+                <Board list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} by={boardBy} onBy={setBoardBy} fields={boardChoices} fieldId={boardDef?.id ?? ""} onField={setBoardField} values={bv.values} />
               ) : (
                 <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
-                  {shown.filter((t) => !t.parent_id).length === 0 ? (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title="List này chưa có việc" />) : <ListView list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} />}
+                  {shown.filter((t) => !t.parent_id).length === 0 ? (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title="List này chưa có việc" />) : fieldGroups ? <FieldGroupedList groups={fieldGroups} me={me} moves={moves} onOpen={onOpen} /> : <ListView list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} />}
                 </div>
               )}
             </>

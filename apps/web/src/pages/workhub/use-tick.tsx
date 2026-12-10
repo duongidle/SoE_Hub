@@ -3,30 +3,45 @@ import { Button, Modal } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { post, taskPath, useAct } from "./api";
+import { RequiredFieldsDialog } from "./field-blocks";
+import { missingFromError, type MissingFields } from "./field-model";
 import { isOpenStatus } from "./model";
 
 interface Tickable { id: string; name: string; status: string; version: number }
 
 /**
  * "Tick is done" (design 3.4): the receiver ticks, the server moves the task to Chờ duyệt or Xong; ticking a closed task reopens it.
- * A task with open sub-tasks asks first: finish them all, or keep them open. `dialog` is the question; render it once.
+ * A task with open sub-tasks asks first: finish them all, or keep them open. A task with a required field of its result still empty (design 3.3) asks for those
+ * fields and repeats the step with them; it keeps its status until all are given. `dialog` is the question; render it once. `flag`: the task and the ids of the
+ * fields the server found empty, for a detail pane to mark them.
  */
 export function useTick() {
   const act = useAct();
   const [ask, setAsk] = useState<{ task: Tickable; open: number } | null>(null);
+  const [need, setNeed] = useState<{ task: Tickable; children?: "complete" | "keep"; missing: MissingFields } | null>(null);
+  const [flag, setFlag] = useState<{ taskId: string; ids: ReadonlySet<string> } | null>(null);
 
-  const complete = async (task: Tickable, children?: "complete" | "keep") => {
+  const complete = async (task: Tickable, children?: "complete" | "keep", fields?: Record<string, unknown>): Promise<MissingFields | null> => {
+    let missing: MissingFields | null = null;
     const r = await act(
-      () => post<{ status: string }>(taskPath(task.id, "/complete"), { version: task.version || undefined, children }),
+      () => post<{ status: string }>(taskPath(task.id, "/complete"), { version: task.version || undefined, children, ...(fields ? { fields } : {}) }),
       (e) => {
         if (e instanceof ApiError && e.code === "conflict" && e.details?.reason === "open_children") {
           setAsk({ task, open: Number(e.details.open_children ?? 0) });
           return true;
         }
+        missing = missingFromError(e);
+        if (missing) {
+          setFlag({ taskId: task.id, ids: new Set(missing.fields.map((x) => x.id)) });
+          if (!fields) setNeed({ task, children, missing });
+          return true;
+        }
         return false;
       },
     );
+    if (r) setFlag(null);
     if (r?.status === "review") notify.ok("Đã báo xong, đang chờ duyệt.");
+    return missing;
   };
 
   const tick = async (task: Tickable) => {
@@ -44,5 +59,16 @@ export function useTick() {
       </div>
     </Modal>
   );
-  return { tick, dialog };
+  const needDialog = need && (
+    <RequiredFieldsDialog
+      key={need.task.id}
+      taskId={need.task.id}
+      missing={need.missing}
+      title={`Báo xong: ${need.task.name}`}
+      confirmLabel="Báo xong"
+      onSend={(values) => complete(need.task, need.children, values)}
+      onClose={() => setNeed(null)}
+    />
+  );
+  return { tick, dialog: <>{dialog}{needDialog}</>, flag };
 }

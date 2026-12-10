@@ -5,11 +5,12 @@ import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { del, patch, post, put, useAct, useFolders, usePeopleByIds } from "./api";
 import { PersonSelect, PersonValue } from "./fields";
+import { FieldsEditor } from "./list-fields";
 import { SectionsEditor } from "./list-sections";
 import { LIST_STATUS_LABEL, ROLE_LABEL } from "./model";
 import type { ListDetail, ListRole, ListStatus } from "./types";
 
-type TabId = "info" | "team" | "rules" | "sections" | "more";
+type TabId = "info" | "team" | "rules" | "sections" | "fields" | "more";
 /** Colours a list can take (the person's own pick, content like a form colour). */
 export const LIST_COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7"];
 const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "board", label: "Kanban" }, { value: "calendar", label: "Lịch" }];
@@ -161,7 +162,7 @@ function Rules({ list }: { list: ListDetail }) {
 /** The settings of a list (design 2.3, 2.4, 3.9, 4.1): information, team, approval and who sees whose tasks, groups of work, and the risky actions. */
 export function ListSettings({ list, me, onClose, onGone }: { list: ListDetail; me: string; onClose: () => void; onGone: () => void }) {
   const [tab, setTab] = useState<TabId>("info");
-  const items: { value: TabId; label: string }[] = [{ value: "info", label: "Thông tin" }, ...(list.kind === "team" ? [{ value: "team" as TabId, label: "Đội ngũ" }, { value: "rules" as TabId, label: "Duyệt và quyền" }] : []), { value: "sections", label: "Nhóm công việc" }];
+  const items: { value: TabId; label: string }[] = [{ value: "info", label: "Thông tin" }, ...(list.kind === "team" ? [{ value: "team" as TabId, label: "Đội ngũ" }, { value: "rules" as TabId, label: "Duyệt và quyền" }] : []), { value: "sections", label: "Nhóm công việc" }, { value: "fields", label: "Trường" }];
   return (
     <Modal title="Cài đặt list" open onClose={onClose} wide>
       <div data-testid="list-settings">
@@ -171,6 +172,7 @@ export function ListSettings({ list, me, onClose, onGone }: { list: ListDetail; 
         {tab === "team" && <Team list={list} me={me} />}
         {tab === "rules" && <Rules list={list} />}
         {tab === "sections" && <SectionsEditor list={list} />}
+        {tab === "fields" && <FieldsEditor listId={list.id} canEdit={list.can.manage} />}
       </div>
     </Modal>
   );

@@ -1,5 +1,5 @@
 import { CalendarClock, Eye, EyeOff, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input, Modal, Select } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/drawer";
@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
+import { RegionFields, slipVisible } from "./field-blocks";
+import { missingFromError } from "./field-model";
 import { idToPath } from "@soe/shared";
 import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, usePeopleByIds, useTask, useTaskHistory } from "./api";
 import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
@@ -81,7 +83,11 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
   const listNames = useListNames([t?.list_id]);
   const history = useTaskHistory(id, !!t, rowId);
   const [tab, setTab] = useState<"detail" | "history">("detail");
-  const { tick, dialog } = useTick();
+  const { tick, dialog, flag } = useTick();
+  // Writes of custom fields still in flight: a step pressed right after typing waits for them (the field saves when it loses focus).
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
+  const track = (p: Promise<unknown>) => { writes.current = Promise.all([writes.current, p]); };
+  const [slipFlag, setSlipFlag] = useState<ReadonlySet<string>>(new Set());
   const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | null>(null);
   const [newChild, setNewChild] = useState("");
   const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by]);
@@ -128,9 +134,19 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
     if (r) setDlg(null);
   };
   const decide = async (decision: "approve" | "return", note?: string) => {
-    const r = await act(() => post(taskPath(t.id, "/approval"), { decision, note: note || undefined, version: t.version }));
-    if (r) setDlg(null);
+    await writes.current;
+    const r = await act(() => post(taskPath(t.id, "/approval"), { decision, note: note || undefined, version: t.version }), (e) => {
+      const m = missingFromError(e);
+      if (!m) return false;
+      setSlipFlag(new Set(m.fields.map((x) => x.id)));
+      setDlg(null);
+      notify.error(`Phiếu duyệt còn ${m.fields.length} trường bắt buộc: ${m.fields.map((x) => x.name).join(", ")}.`);
+      document.querySelector("[data-testid=approval-block]")?.scrollIntoView({ block: "center" });
+      return true;
+    });
+    if (r) { setDlg(null); setSlipFlag(new Set()); }
   };
+  const resultFlag = flag && flag.taskId === t.id ? flag.ids : undefined;
 
   return (
     <Drawer
@@ -152,7 +168,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
       ) : (
         <div className="flex flex-col gap-4" data-testid="task-panel">
           <div className="flex items-start gap-1">
-            <TickButton task={t} mine={t.assignee_id === me} onTick={() => void tick(t)} />
+            <TickButton task={t} mine={t.assignee_id === me} onTick={() => void writes.current.then(() => tick(t))} />
             <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!border-transparent !bg-transparent text-base font-semibold" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
           </div>
 
@@ -171,7 +187,19 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
           {t.status === "review" && (
             <section className="rounded-[10px] border border-warn-border bg-warn-bg p-3 text-sm" aria-label="Duyệt" data-testid="approval-block">
               <p>Đang chờ duyệt{approverName ? <>: <strong>{approverName}</strong></> : ""}.</p>
+              {slipVisible(t.fields) && (
+                <div className="mt-3 flex flex-col gap-2" data-testid="review-slip">
+                  <h3 className="text-sm font-semibold">Phiếu duyệt</h3>
+                  <RegionFields taskId={t.id} fields={t.fields} region="review" flag={slipFlag} track={track} rowId={rowId} />
+                </div>
+              )}
               {info.can_decide && <div className="mt-2 flex gap-2"><Button onClick={() => void decide("approve")}>Duyệt</Button><Button variant="secondary" onClick={() => setDlg("return")}>Trả lại</Button></div>}
+            </section>
+          )}
+          {t.status !== "review" && slipVisible(t.fields) && (
+            <section aria-label="Phiếu duyệt" className="flex flex-col gap-2" data-testid="review-slip">
+              <h3 className="text-sm font-semibold">Phiếu duyệt</h3>
+              <RegionFields taskId={t.id} fields={t.fields} region="review" rowId={rowId} />
             </section>
           )}
           {info.steps.length > 0 && (
@@ -276,11 +304,13 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
           <section aria-label="Mô tả" className="flex flex-col gap-1.5">
             <h3 className="text-sm font-semibold">Mô tả</h3>
             <RichField taskId={t.id} region="description" label="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} />
+            <RegionFields taskId={t.id} fields={t.fields} region="description" track={track} rowId={rowId} />
             <Attachments taskId={t.id} region="description" items={t.attachments} editable={ownEdit} />
           </section>
           <section aria-label="Kết quả" className="flex flex-col gap-1.5">
             <h3 className="text-sm font-semibold">{t.kind === "meeting" ? "Biên bản" : "Kết quả"}</h3>
             <RichField taskId={t.id} region="result" label="Kết quả" content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
+            <RegionFields taskId={t.id} fields={t.fields} region="result" flag={resultFlag} track={track} rowId={rowId} />
             <Attachments taskId={t.id} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
           </section>
 

@@ -1,14 +1,15 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, Inbox, ListTodo, Plus, Send, Users } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, Inbox, ListTodo, Plus, Send, SlidersHorizontal, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { PageTitle } from "@/components/ui/form";
+import { Modal, PageTitle } from "@/components/ui/form";
 import { NoAccessState } from "@/components/ui/states";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { useInboxCount } from "./api";
 import { DealTasksScreen } from "./deal-screen";
+import { FieldsEditor } from "./list-fields";
 import { ListPage } from "./list-page";
 import { MobileLists, SideLists } from "./side-lists";
 import { addDays, vnToday } from "./model";
@@ -55,6 +56,7 @@ export function WorkhubPage() {
   const me = useMe().data;
   const [u, setU] = useUrlState(URL_DEFAULTS);
   const [adding, setAdding] = useState(false);
+  const [treeFields, setTreeFields] = useState(false);
   const inbox = useInboxCount();
   const listId = u.list ? idFromPath(u.list) : null;
   const view: View | "list" = listId ? "list" : (VIEWS as string[]).includes(u.v) ? (u.v as View) : "today";
@@ -62,6 +64,7 @@ export function WorkhubPage() {
   const uid = me?.user.id ?? "";
   const roles = me?.user.roles ?? [];
   const canStaff = roles.includes("leader") || roles.includes("manager");
+  const isManager = roles.includes("manager");
   const today = vnToday();
 
   // Key N adds a task from anywhere on the page (not while typing).
@@ -90,6 +93,7 @@ export function WorkhubPage() {
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
         {items.map(({ v, Icon }) => <SideItem key={v} testid={`nav-${v}`} active={view === v} icon={Icon} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
+        {isManager && <SideItem testid="nav-tree-fields" active={false} icon={SlidersHorizontal} label="Trường mặc định" onClick={() => setTreeFields(true)} />}
         <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ list: idToPath(id), viec: "", tab: "", xem: "" })} />
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
@@ -101,6 +105,7 @@ export function WorkhubPage() {
         {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ list: "", v: "today", tab: "", xem: "" })} />}
       </div>
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
+      {treeFields && <Modal title="Trường mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
       <QuickAddModal open={adding} onClose={() => setAdding(false)} defaults={quickDefaults} />
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
     </div>

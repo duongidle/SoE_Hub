@@ -139,6 +139,8 @@ describe("values are checked by the column types of Module 2", () => {
     expect((await fails(call("userA1")("workspace.task.fields.set", { id: x.id, values: { [att.id]: [file.id] } }))).details.reason).toBe("attachment_invalid");
     const ok = await call("userA2")("workspace.task.fields.set", { id: x.id, values: { [att.id]: [file.id] } });
     expect(ok.fields[0].value).toEqual([file.id]);
+    expect(ok.fields[0].files).toEqual([{ id: file.id, filename: "demo.pdf", size_bytes: bytes.length }]);
+    expect(((await get("userA1", x.id)).fields[0] as Any).files[0].filename).toBe("demo.pdf");
     expect((await call("userA1")("workspace.task.attachment.url", { id: x.id, file_id: file.id })).url).toBeTruthy();
     expect((await fails(call("userB1")("workspace.task.attachment.url", { id: x.id, file_id: file.id }))).code).toBe("not_found");
   });
@@ -338,6 +340,13 @@ describe("filter, sort and group by a field, always inside what the caller sees"
     const gm = await call("userA2")("workspace.task.field_groups", { field_id: mul.id, list_id: list });
     expect(gm.groups).toEqual([{ value: mopt("Gấp"), label: "Gấp", count: 2 }, { value: mopt("Dài"), label: "Dài", count: 1 }, { value: null, label: null, count: 2 }]);
     expect((await fails(call("userB1")("workspace.task.field_groups", { field_id: sel.id }))).code).toBe("not_found");
+    // field.values: the value on each task (tasks with no value are left out), for grouping a list on the screen.
+    const fv = await call("userA2")("workspace.field.values", { field_id: sel.id, list_id: list });
+    expect(Object.fromEntries(fv.items.map((x: Any) => [x.task_id, x.value]))).toEqual({ [a]: opt("VNG"), [b]: opt("FPT"), [c]: opt("VNG") });
+    expect(fv.truncated).toBe(false);
+    const fm = await call("userA2")("workspace.field.values", { field_id: mul.id, list_id: list });
+    expect(fm.items.find((x: Any) => x.task_id === b).value).toEqual([mopt("Gấp"), mopt("Dài")]);
+    expect((await fails(call("userB1")("workspace.field.values", { field_id: sel.id }))).code).toBe("not_found");
   });
 
   it("a person who does not see a task never gets its value, in a list, a filter, a sort or a group", async () => {
@@ -359,6 +368,7 @@ describe("filter, sort and group by a field, always inside what the caller sees"
     expect(ids(await call("userA1")("workspace.task.list", { list_id: list, sort: cf(sel.id), filter: cao })).sort()).toEqual([pub.id, watched.id, tight.id].sort());
     expect((await call("userA1")("workspace.task.field_groups", { field_id: sel.id, list_id: list })).groups).toEqual([{ value: o("Cao"), label: "Cao", count: 3 }]);
     expect(ids(await call("userA2")("workspace.task.list", { list_id: list, filter: cao })).sort()).toEqual([pub.id, watched.id].sort());
+    expect((await call("userA2")("workspace.field.values", { field_id: sel.id, list_id: list })).items.map((x: Any) => x.task_id).sort()).toEqual([pub.id, watched.id].sort());
     expect((await call("userA2")("workspace.task.field_groups", { field_id: sel.id, list_id: list })).groups).toEqual([{ value: o("Cao"), label: "Cao", count: 2 }]);
     const viaTree = await call("mgrA")("workspace.task.list", { filter: JSON.stringify({ field: cf(field2.id), op: "eq", value: field2.config.options[0].id }), status: "all" });
     expect(viaTree.items).toEqual([]);

@@ -5,7 +5,7 @@ import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { CommentItem, CommentTarget, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail } from "./types";
+import type { CommentItem, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -76,6 +76,17 @@ export const useTaskHistory = (id: string, enabled: boolean, rowId?: string) => 
 
 /** Number of tasks left in the Inbox (the badge in the side bar). */
 export const useInboxCount = () => useQuery({ queryKey: [WS, "inbox-count"], queryFn: async () => (await apiList<Task>(`/workspace/inbox${qs({ limit: 1, include_total: true })}`)).total ?? 0, staleTime: 15_000 });
+
+/** The custom fields of a list, or the default set of the tree when `listId` is null (design 3.3). `hidden`: the hidden ones too (the settings screen). */
+export const useFieldDefs = (listId: string | null, hidden = false, enabled = true) =>
+  useQuery({ queryKey: [WS, "fields", listId ?? "tree", hidden], enabled, staleTime: 30_000, queryFn: () => api<{ list_id: string | null; items: FieldOut[] }>("GET", `/workspace/fields${qs({ list_id: listId ?? undefined, include_hidden: hidden || undefined })}`).then((r) => r.items) });
+
+/** The value of one field on each task of a list the person sees (task id -> stored value), for grouping and filtering a list by that field. */
+export function useFieldValues(fieldId: string | null, listId: string) {
+  const q = useQuery({ queryKey: [WS, "field-values", listId, fieldId], enabled: !!fieldId, queryFn: () => api<{ items: { task_id: string; value: unknown }[]; truncated: boolean }>("GET", `/workspace/field-values${qs({ field_id: fieldId!, list_id: listId, status: "all" })}`) });
+  const values = useMemo(() => new Map((q.data?.items ?? []).map((x) => [x.task_id, x.value] as const)), [q.data]);
+  return { values, ready: !!fieldId && q.isSuccess, loading: !!fieldId && q.isLoading, truncated: q.data?.truncated ?? false };
+}
 
 export const useMyLists = () => useQuery({ queryKey: [WS, "lists"], queryFn: async () => (await apiList<ListBrief>("/workspace/lists")).data, staleTime: 30_000 });
 

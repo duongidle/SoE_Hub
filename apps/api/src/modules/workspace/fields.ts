@@ -163,6 +163,8 @@ async function valuesOf(db: Executor, taskId: string): Promise<Map<string, Value
 
 export const FieldValueOut = FieldOut.extend({
   value: z.unknown(),
+  /** File fields only: name and size of each file the value holds (download with `workspace.task.attachment.url`). */
+  files: z.array(z.object({ id: Id, filename: z.string(), size_bytes: z.number().int() })).optional(),
   /** The value as a person reads it (select names instead of option ids). */
   label: z.unknown(),
   round: z.number().int(),
@@ -174,11 +176,19 @@ export async function fieldsOfTask(ctx: Ctx, v: Viewer, t: TaskRow, r: Rights, o
   const defs = await defsOfTask(ctx.db, t);
   if (defs.length === 0) return [];
   const vals = await valuesOf(ctx.db, t.id);
+  // The names of the files held by file fields.
+  const fileIds = [...new Set(defs.filter((d) => d.type === "attachment").flatMap((d) => { const x = vals.get(d.id)?.value; return Array.isArray(x) ? (x as string[]) : []; }))];
+  const meta = new Map<string, { id: string; filename: string; size_bytes: number }>();
+  if (fileIds.length > 0) {
+    const r = await ctx.db.execute(sql`SELECT id, filename, size_bytes::int AS size_bytes FROM files WHERE /*scope:system*/ id = ANY(${`{${fileIds.join(",")}}`}::uuid[]) AND deleted_at IS NULL`);
+    for (const f of r.rows as { id: string; filename: string; size_bytes: number }[]) meta.set(f.id, f);
+  }
   return defs.map((d) => {
     const x = vals.get(d.id);
     const value = (x?.value ?? null) as Stored;
     const td = columnTypeDef(d.type);
-    return { ...fieldOut(d), value, label: value === null ? null : (td.toLabel ? td.toLabel(value, colOf(d)) : value), round: x?.round ?? 0, can_edit: !o.readOnly && canFillRegion(d.region, v, t, r) };
+    const files = d.type === "attachment" && Array.isArray(value) ? { files: (value as string[]).flatMap((id) => meta.get(id) ?? []) } : {};
+    return { ...fieldOut(d), ...files, value, label: value === null ? null : (td.toLabel ? td.toLabel(value, colOf(d)) : value), round: x?.round ?? 0, can_edit: !o.readOnly && canFillRegion(d.region, v, t, r) };
   });
 }
 
@@ -369,6 +379,31 @@ export async function fieldGroups(ctx: Ctx, i: z.output<typeof FieldGroupsInput>
     .map((g) => ({ value: g.value ?? null, label: g.value === null || g.value === undefined ? null : (options.find((o) => o.id === g.value)?.name ?? g.value), count: g.n }))
     .sort((a, b) => (a.value === null ? 1 : b.value === null ? -1 : rank(a.value) - rank(b.value) || String(a.value).localeCompare(String(b.value))));
   return { field_id: d.id, groups };
+}
+
+export const FieldValuesInput = z.object({
+  field_id: Id,
+  list_id: Id.optional(),
+  status: z.enum(["open", "closed", "all"]).default("all"),
+});
+
+/** The most tasks `fieldValues` returns; the caller is told when there are more. */
+export const FIELD_VALUES_CAP = 5000;
+
+/**
+ * The value of one field on each task the caller sees (optionally of one list), for grouping, filtering and sorting a list by that field. Tasks with no value are
+ * left out. Goes through the shared visibility function, like `fieldGroups`.
+ */
+export async function fieldValues(ctx: Ctx, i: z.output<typeof FieldValuesInput>) {
+  const v = await viewerOf(ctx);
+  const [d] = await loadCfDefs(ctx, [i.field_id]);
+  if (!d) throw new AppError("not_found", "Không tìm thấy trường này.");
+  const seen = taskVisibleSql(v, { status: i.status, ...(i.list_id ? { listIds: [i.list_id] } : {}) });
+  const res = await ctx.db.execute(sql`SELECT t.id AS task_id, x.value AS value FROM ws_tasks t
+    CROSS JOIN LATERAL (SELECT fv.value FROM ws_field_values fv WHERE /*scope:system*/ fv.task_id = t.id AND fv.field_id = ${d.id}::uuid ORDER BY fv.round DESC LIMIT 1) x
+    WHERE t.id IN (${seen}) ${i.list_id ? sql`AND t.list_id = ${i.list_id}::uuid` : sql``} LIMIT ${FIELD_VALUES_CAP + 1}`);
+  const rows = res.rows as { task_id: string; value: unknown }[];
+  return { field_id: d.id, items: rows.slice(0, FIELD_VALUES_CAP), truncated: rows.length > FIELD_VALUES_CAP };
 }
 
 // ---- definitions: list, create, change, order, hide ----------------------------------------------------------------------------------------------------

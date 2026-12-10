@@ -55,7 +55,14 @@ const tableAdapter = (tableId: string, qc: ReturnType<typeof useQueryClient>): C
   refresh: () => qc.invalidateQueries({ queryKey: dhKeys.table(tableId) }),
 });
 
-export function ColumnEditor({ table, column, onClose, adapter, confirmText, notice }: { table: TableDetail; column?: Column; onClose: () => void; adapter?: ColumnAdapter; confirmText?: string; notice?: React.ReactNode }) {
+/** Types a Workhub field may take (design module10 3.3): groups Cơ bản, Lựa chọn, Liên hệ, File. The server checks again. */
+const workhubTypes = (types: TypeInfo[]): TypeInfo[] => types.filter((t) => t.available && t.writable && ["basic", "select", "contact", "file"].includes(t.group));
+
+/**
+ * `workhub`: the form of a custom field of Workhub, not of a Datahub column. Same form, same type settings and checks; but only the types of Workhub, the type cannot
+ * change after creation, and the settings that mean nothing for a field (allow edit, unique, number format, per-person attributes) are left out.
+ */
+export function ColumnEditor({ table, column, onClose, adapter, confirmText, notice, workhub }: { table: TableDetail; column?: Column; onClose: () => void; adapter?: ColumnAdapter; confirmText?: string; notice?: React.ReactNode; workhub?: boolean }) {
   const qc = useQueryClient();
   const ad = adapter ?? tableAdapter(table.id, qc);
   // The Template page asks "Áp dụng cho N người" before the first write of a save.
@@ -63,7 +70,7 @@ export function ColumnEditor({ table, column, onClose, adapter, confirmText, not
   const confirmed = useRef(false);
   const editing = !!column;
   const typesQ = useQuery({ queryKey: ["dh-column-types"], queryFn: columnTypes, staleTime: Infinity });
-  const types: TypeInfo[] = typesQ.data ?? [];
+  const types: TypeInfo[] = workhub ? workhubTypes(typesQ.data ?? []) : (typesQ.data ?? []);
   const original = useMemo(() => (column ? draftFromColumn(column) : emptyDraft("text")), [column]);
   const [draft, setDraft] = useState<ColumnDraft>(original);
   const [errors, setErrors] = useState<DraftErrors>({});
@@ -190,22 +197,22 @@ export function ColumnEditor({ table, column, onClose, adapter, confirmText, not
 
 
   const convertible = column ? convertibleTypes(types, column.type) : [];
-  const typeLocked = editing && convertible.length === 0;
+  const typeLocked = editing && (workhub || convertible.length === 0);
   const typeList = editing ? convertible : types;
   const typeLabel = (t: string) => types.find((x) => x.type === t)?.label ?? t;
-  const numberFormat = hasNumberFormat(draft.type, COMPUTED.has(draft.type) ? draft.resultType || "number" : draft.type);
+  const numberFormat = !workhub && hasNumberFormat(draft.type, COMPUTED.has(draft.type) ? draft.resultType || "number" : draft.type);
 
   return (
     <>
       <ColumnModal
-        title={editing ? `Sửa cột "${column!.name}"` : "Thêm cột"}
+        title={workhub ? (editing ? `Sửa trường "${column!.name}"` : "Thêm trường") : editing ? `Sửa cột "${column!.name}"` : "Thêm cột"}
         formula={draft.type === "formula"}
         onClose={onClose}
         dirty={dirty && !busy}
         footer={
           <div className="flex items-center justify-end gap-3">
             <Button variant="secondary" onClick={onClose} className="!min-h-9 !px-4 !text-[13px]">Huỷ</Button>
-            <Button type="submit" form="column-form" loading={busy} className="!min-h-9 !px-5 !text-[13px]">{editing ? "Lưu cột" : "Thêm cột"}</Button>
+            <Button type="submit" form="column-form" loading={busy} className="!min-h-9 !px-5 !text-[13px]">{editing ? (workhub ? "Lưu trường" : "Lưu cột") : workhub ? "Thêm trường" : "Thêm cột"}</Button>
           </div>
         }
       >
@@ -214,12 +221,12 @@ export function ColumnEditor({ table, column, onClose, adapter, confirmText, not
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             <div data-field="name">
-              <Field label="Tên cột" required error={shown("name")} hint="Không trùng tên cột khác trong bảng, không chứa [ hoặc ]. Công thức gọi cột bằng tên này.">
+              <Field label={workhub ? "Tên trường" : "Tên cột"} required error={shown("name")} hint={workhub ? "Không trùng tên trường khác của bộ trường này, không chứa [ hoặc ]." : "Không trùng tên cột khác trong bảng, không chứa [ hoặc ]. Công thức gọi cột bằng tên này."}>
                 <Input value={draft.name} onChange={(e) => { set({ name: e.target.value }); setErrors((x) => ({ ...x, name: undefined })); }} maxLength={100} autoComplete="off" autoFocus {...fieldProps("name")} />
               </Field>
             </div>
 
-            <Field label="Kiểu cột" hint={typeLocked ? "Không đổi được kiểu của cột này." : editing ? "Đổi kiểu sẽ chuyển giá trị đang có. Bạn xem kết quả trước khi áp dụng." : undefined}>
+            <Field label={workhub ? "Kiểu trường" : "Kiểu cột"} hint={typeLocked ? (workhub ? "Không đổi được kiểu của trường đã tạo." : "Không đổi được kiểu của cột này.") : editing ? "Đổi kiểu sẽ chuyển giá trị đang có. Bạn xem kết quả trước khi áp dụng." : undefined}>
               {typesQ.isLoading ? (
                 <Skeleton className="h-9" />
               ) : (
@@ -238,10 +245,10 @@ export function ColumnEditor({ table, column, onClose, adapter, confirmText, not
             </Field>
             </div>
 
-            <TypeFields draft={draft} set={set} shown={shown} fieldProps={fieldProps} table={table} column={column} others={others} />
+            <TypeFields draft={draft} set={set} shown={shown} fieldProps={fieldProps} table={table} column={column} others={others} workhub={workhub} />
 
-            <Field label="Mô tả" hint="Hiện cho người nhập dữ liệu khi sửa dòng.">
-              <Textarea rows={2} placeholder="Nhập hướng dẫn ý nghĩa cột để thành viên dễ hiểu…" value={draft.description} maxLength={1000} onChange={(e) => set({ description: e.target.value })} />
+            <Field label={workhub ? "Gợi ý" : "Mô tả"} hint={workhub ? "Hiện dưới ô nhập, cho người điền trường." : "Hiện cho người nhập dữ liệu khi sửa dòng."}>
+              <Textarea rows={2} placeholder={workhub ? "Ví dụ: dán link bản demo đã chạy được…" : "Nhập hướng dẫn ý nghĩa cột để thành viên dễ hiểu…"} value={draft.description} maxLength={1000} onChange={(e) => set({ description: e.target.value })} />
             </Field>
           </div>
 
@@ -262,15 +269,15 @@ export function ColumnEditor({ table, column, onClose, adapter, confirmText, not
           {(hasProperty(draft.type, "allow_edit") || hasProperty(draft.type, "required")) && (
             <Section title="Thuộc tính">
               {hasProperty(draft.type, "required") && <Switch checked={draft.required} onChange={(v) => set({ required: v })} label="Bắt buộc có giá trị" />}
-              {hasProperty(draft.type, "allow_edit") && (
+              {!workhub && hasProperty(draft.type, "allow_edit") && (
                 <Switch checked={draft.allowEdit} onChange={(v) => set({ allowEdit: v })} label="Cho phép sửa" hint="Người được chia sẻ có quyền Sửa được gõ vào cột này; chủ bảng luôn sửa được." />
               )}
             </Section>
           )}
 
-          {(hasProperty(draft.type, "unique", info) || hasProperty(draft.type, "default")) && (
+          {((!workhub && hasProperty(draft.type, "unique", info)) || hasProperty(draft.type, "default")) && (
             <Section title="Nâng cao">
-              {hasProperty(draft.type, "unique", info) && <Switch checked={draft.unique} onChange={(v) => set({ unique: v })} label="Không cho trùng giá trị" />}
+              {!workhub && hasProperty(draft.type, "unique", info) && <Switch checked={draft.unique} onChange={(v) => set({ unique: v })} label="Không cho trùng giá trị" />}
               {hasProperty(draft.type, "default") && (
                 <div data-field="default">
                   {draft.type === "checkbox" ? (
@@ -372,7 +379,7 @@ function TypeChangeDialog({ column, from, to, report, busy, onConfirm, onClose }
 type Shown = (k: keyof DraftErrors) => string | undefined;
 type FieldProps = (k: keyof DraftErrors) => { "aria-invalid"?: true; onBlur: () => void };
 
-function TypeFields({ draft, set, shown, fieldProps, table, column, others }: { draft: ColumnDraft; set: (p: Partial<ColumnDraft>) => void; shown: Shown; fieldProps: FieldProps; table: TableDetail; column?: Column; others: Column[] }) {
+function TypeFields({ draft, set, shown, fieldProps, table, column, others, workhub }: { draft: ColumnDraft; set: (p: Partial<ColumnDraft>) => void; shown: Shown; fieldProps: FieldProps; table: TableDetail; column?: Column; others: Column[]; workhub?: boolean }) {
   const t = draft.type;
   const num = (k: keyof DraftErrors, label: string, key: keyof ColumnDraft, hint?: string, required = false) => (
     <div data-field={k}>
@@ -389,7 +396,7 @@ function TypeFields({ draft, set, shown, fieldProps, table, column, others }: { 
   if (t === "single_select" || t === "multi_select") return <OptionsEditor draft={draft} set={set} error={shown("options")} />;
   if (t === "relation") return <RelationFields draft={draft} set={set} shown={shown} fieldProps={fieldProps} table={table} locked={!!column} />;
   if (t === "lookup" || t === "rollup") return <LookupFields draft={draft} set={set} shown={shown} table={table} others={others} />;
-  if (t === "user") return <AttrsEditor draft={draft} set={set} error={shown("attrs")} />;
+  if (t === "user") return workhub ? null : <AttrsEditor draft={draft} set={set} error={shown("attrs")} />;
   if (t === "field_modified") {
     // Columns people type into; computed and system-made values change without anyone editing, so they cannot be watched.
     const watchable = others.filter((c) => !COMPUTED.has(c.type) && !SYSTEM_TYPES.has(c.type) && c.type !== "auto_number");

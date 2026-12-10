@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineCommand, defineQuery } from "../../core/registry";
 import {
-  CreateFieldInput, createField, FieldGroupsInput, fieldGroups, fieldOut, FieldOut, FieldValueOut, fieldsOfTask, HideFieldInput, hideField, ListFieldsInput, listFields, ReorderFieldsInput, reorderFields,
+  CreateFieldInput, createField, FieldGroupsInput, fieldGroups, fieldOut, FieldValuesInput, fieldValues, FieldOut, FieldValueOut, fieldsOfTask, HideFieldInput, hideField, ListFieldsInput, listFields, ReorderFieldsInput, reorderFields,
   setTaskFields, UpdateFieldInput, updateField,
 } from "./fields";
 import { loadTask, rightsOf } from "./tasks";
@@ -97,5 +97,16 @@ export const workspaceFieldOperations = [
     output: z.object({ field_id: Id, groups: z.array(z.object({ value: z.unknown(), label: z.unknown(), count: z.number().int() })) }),
     http: { method: "GET", path: "/workspace/field-groups" },
     handler: async (ctx, i) => fieldGroups(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.field.values",
+    summary: "Giá trị của một trường trên từng việc người gọi thấy được (lọc theo list, trạng thái): dùng để nhóm, lọc, sắp một list theo trường.",
+    description: "Việc chưa có giá trị không có trong kết quả. Giá trị ở dạng lưu (chọn một = id lựa chọn, nhiều = mảng id, người = uuid, file = mảng id file). Tối đa 5000 việc; quá thì `truncated: true`.",
+    permission: READ,
+    aiAllowed: true,
+    input: FieldValuesInput,
+    output: z.object({ field_id: Id, items: z.array(z.object({ task_id: Id, value: z.unknown() })), truncated: z.boolean() }),
+    http: { method: "GET", path: "/workspace/field-values" },
+    handler: async (ctx, i) => fieldValues(ctx, i),
   }),
 ];

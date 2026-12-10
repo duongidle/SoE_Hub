@@ -1,20 +1,26 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { useMemo, useState } from "react";
+import { Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
+import { fieldBoardColumns } from "../field-model";
 import { isOpenStatus, PRIORITY_LABEL, STATUS_LABEL, vnToday } from "../model";
 import { DueChip, TickButton } from "../task-row";
-import type { ListDetail, Task } from "../types";
+import type { FieldOut, ListDetail, Task } from "../types";
 import { columnOf, STATUS_COLUMNS, type StatusColumn } from "./drag-rules";
 import type { TaskMoves } from "./moves";
 
-export type BoardBy = "section" | "status";
+export type BoardBy = "section" | "status" | "field";
 interface Column { id: string; label: string; tasks: Task[]; drop: boolean }
 
 /** Columns of the board: the groups of the list ("Không có nhóm" first), or the four statuses (with "Đã đóng không xong" only when a task has no column of its own). */
-export function boardColumns(by: BoardBy, list: Pick<ListDetail, "sections">, rows: Task[]): Column[] {
+export function boardColumns(by: BoardBy, list: Pick<ListDetail, "sections">, rows: Task[], field?: { def: FieldOut; values: ReadonlyMap<string, unknown> }): Column[] {
   const top = rows.filter((r) => !r.parent_id);
+  // A single-choice field: a column per option (in the option order, empty ones kept to drop on), "Chưa có giá trị" first, like "Không có nhóm".
+  if (by === "field" && field) {
+    return fieldBoardColumns(field.def, top, field.values).map((c) => ({ ...c, drop: true }));
+  }
   if (by === "status") {
     const cols: Column[] = STATUS_COLUMNS.map((s) => ({ id: `st|${s}`, label: STATUS_LABEL[s]!, tasks: top.filter((r) => columnOf(r.status) === s), drop: true }));
     const closed = top.filter((r) => columnOf(r.status) === "closed");
@@ -59,8 +65,9 @@ function Col({ col, children }: { col: Column; children: React.ReactNode }) {
  * Kanban (design 9.2): one column per group of the list, or per status. Drag a card to another column: to a group = change its group;
  * to a status = the same flow as the detail pane (the receiver reports done, a card waiting for approval stays until the approver decides).
  */
-export function Board({ list, rows, me, moves, onOpen, by, onBy }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; by: BoardBy; onBy: (b: BoardBy) => void }) {
-  const cols = useMemo(() => boardColumns(by, list, rows), [by, list, rows]);
+export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fieldId = "", onField, values }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; by: BoardBy; onBy: (b: BoardBy) => void; /** Single-choice fields a column set can follow. */ fields?: FieldOut[]; fieldId?: string; onField?: (id: string) => void; values?: ReadonlyMap<string, unknown> }) {
+  const def = fields.find((f) => f.id === fieldId);
+  const cols = useMemo(() => boardColumns(by, list, rows, def && values ? { def, values } : undefined), [by, list, rows, def, values]);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }), useSensor(KeyboardSensor));
   const [active, setActive] = useState<Task | null>(null);
   const today = vnToday();
@@ -72,10 +79,14 @@ export function Board({ list, rows, me, moves, onOpen, by, onBy }: { list: ListD
     if (!task || !over) return;
     if (over.startsWith("sec|")) void moves.moveSection(task, over === "sec|none" ? null : over.slice(4));
     else if (over.startsWith("st|")) void moves.dropStatus(task, over.slice(3) as StatusColumn);
+    else if (over.startsWith("fld|") && def) void moves.setField(task, def.id, over === "fld|none" ? null : over.slice(4), values?.get(task.id));
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="board">
-      <Segmented label="Cột Kanban theo" role="radio" size="sm" value={by} onChange={onBy} items={[{ value: "section", label: "Theo nhóm" }, { value: "status", label: "Theo trạng thái" }]} className="self-start" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented label="Cột Kanban theo" role="radio" size="sm" value={by} onChange={onBy} items={[{ value: "section", label: "Theo nhóm" }, { value: "status", label: "Theo trạng thái" }, ...(fields.length > 0 ? [{ value: "field" as const, label: "Theo trường" }] : [])]} className="self-start" />
+        {by === "field" && fields.length > 0 && <Select value={fieldId} onChange={(e) => onField?.(e.target.value)} aria-label="Trường làm cột" className="!w-auto">{fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>}
+      </div>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setActive(rows.find((r) => r.id === e.active.id) ?? null)} onDragEnd={end} onDragCancel={() => setActive(null)}>
         <div className="contain-scroll-y flex min-h-0 flex-1 items-start gap-3 overflow-x-auto pb-2">
           {cols.map((c) => (

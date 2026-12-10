@@ -49,6 +49,12 @@ export interface ApprovalInfo {
   can_decide: boolean;
   steps: ApprovalStep[];
 }
+export type FieldRegion = "description" | "result" | "review";
+/** A custom field of a list (or the default set of the tree), design 3.3. `default_value` and `value` are in stored form (select = option id). */
+export interface FieldOut { id: string; list_id: string | null; region: FieldRegion; type: string; name: string; hint: string | null; required: boolean; default_value: unknown; config: Record<string, unknown>; position: number; hidden: boolean; version: number }
+export interface FieldFile { id: string; filename: string; size_bytes: number }
+/** A field of one task: its definition, the value, whether the caller fills it now. `files`: the files of a file field. */
+export interface FieldValue extends FieldOut { value: unknown; label: unknown; round: number; can_edit: boolean; files?: FieldFile[] }
 export interface TaskContent { region: "description" | "result"; content: unknown; text: string; version: number }
 export interface MeetingInfo { guest?: string; place?: string; link?: string }
 
@@ -57,11 +63,12 @@ export interface TaskDetail extends Task {
   watchers: { user_id: string; full_name: string | null }[];
   children: { id: string; name: string; status: string; version: number; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[];
   contents: TaskContent[];
+  fields: FieldValue[];
   tags: TagRef[];
   attachments: AttachmentRef[];
   due_request: DueRequest | null;
   approval_info: ApprovalInfo;
-  can: { decide: boolean; request_due: boolean; set_approval: boolean; edit_all: boolean; edit_assignee_fields: boolean; complete: boolean; cancel: boolean; reopen: boolean; watch: boolean };
+  can: { decide: boolean; request_due: boolean; set_approval: boolean; edit_all: boolean; edit_assignee_fields: boolean; complete: boolean; cancel: boolean; reopen: boolean; watch: boolean; fill_description_fields: boolean; fill_result_fields: boolean; fill_review_fields: boolean };
 }
 
 export interface HistoryItem { id: string; at: string; actor_id: string | null; actor_name: string | null; via: string; connection_name: string | null; field: string; old: unknown; new: unknown }

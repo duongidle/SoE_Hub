@@ -1,0 +1,26 @@
+meta {
+  name: workspace.field.values
+  type: http
+  seq: 79
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/field-values
+  body: none
+  auth: none
+}
+
+params:query {
+  field_id: {{field_id}}
+  ~list_id: {{list_id}}
+  ~status: all
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Giá trị của một trường trên từng việc người gọi thấy được (lọc theo list, trạng thái): dùng để nhóm, lọc, sắp một list theo trường. Việc chưa có giá trị không có trong kết quả; tối đa 5000 việc (`truncated`).
+  Quyền: `workspace:task:read`.
+}

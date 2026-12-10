@@ -18,6 +18,12 @@ export function useTaskMoves(me: string) {
 
   const moveSection = useCallback((t: Task, sectionId: string | null) => (t.section_id === sectionId ? undefined : upd(t, { section_id: sectionId })), [upd]);
 
+  /** A card dropped on a column of a single-choice field: the same write as the field in the detail pane (the server checks who fills it). */
+  const setField = useCallback(async (t: Task, fieldId: string, value: string | null, current: unknown) => {
+    if ((current ?? null) === value) return;
+    await act(() => put(taskPath(t.id, "/fields"), { values: { [fieldId]: value } }));
+  }, [act]);
+
   const dropStatus = useCallback(async (t: Task, target: StatusColumn) => {
     const d = decideStatusDrop(t, target, me);
     if (d.kind === "none") return;
@@ -50,7 +56,7 @@ export function useTaskMoves(me: string) {
       )}
     </>
   );
-  return { moveSection, dropStatus, dropCalendar, tick, dialog };
+  return { moveSection, setField, dropStatus, dropCalendar, tick, dialog };
 }
 
 export type TaskMoves = ReturnType<typeof useTaskMoves>;
