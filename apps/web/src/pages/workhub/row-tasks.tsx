@@ -53,7 +53,7 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
       {dialog}
       {openId && (
         <Suspense fallback={null}>
-          <TaskPanel key={openId} id={openId} me={me} onClose={() => setOpenId(null)} onOpenTask={setOpenId} />
+          <TaskPanel key={openId} id={openId} me={me} rowId={rowId} onClose={() => setOpenId(null)} onOpenTask={setOpenId} />
         </Suspense>
       )}
     </div>

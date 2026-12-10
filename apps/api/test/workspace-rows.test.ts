@@ -113,6 +113,40 @@ describe("opening tasks from a row", () => {
     expect((await fails(userA2("workspace.row.tasks", { table_id: own.tableId, row_id: randomUUID() }))).code).toBe("not_found");
   });
 
+  it("the way in from a row (row_id): reads the public task of THAT row only, never a private one, never writes (Opus câu 29)", async () => {
+    const own = await makeTable(userA1, { columns: [{ name: "Tên", type: "text" }] });
+    const row = await userA1("datahub.row.create", { table_id: own.tableId, data: { Tên: "Dòng một" } });
+    const other = await userA1("datahub.row.create", { table_id: own.tableId, data: { Tên: "Dòng hai" } });
+    await userA1("datahub.share.set", { datahub_id: own.dhId, grantee_id: org.userA2.id, permission: "view" });
+    const pub = await mk(userA1, { name: "Việc công", assignee_id: org.leaderA.id, row_table_id: own.tableId, row_id: row.id });
+    const priv = await mk(userA1, { name: "Việc riêng", assignee_id: org.userA1.id, row_table_id: own.tableId, row_id: row.id });
+    const elsewhere = await mk(userA1, { name: "Việc dòng khác", assignee_id: org.leaderA.id, row_table_id: own.tableId, row_id: other.id });
+    // Without row_id the person with no role cannot open it; with the right row_id they can, read only.
+    expect((await fails(userA2("workspace.task.get", { id: pub.id }))).code).toBe("not_found");
+    const g = await userA2("workspace.task.get", { id: pub.id, row_id: row.id });
+    expect(g.id).toBe(pub.id);
+    expect(Object.values(g.can).some(Boolean)).toBe(false);
+    expect((await userA2("workspace.task.history", { id: pub.id, row_id: row.id })).items).toBeDefined();
+    expect((await fails(userA2("workspace.task.history", { id: pub.id }))).code).toBe("not_found");
+    // A private task, a task of another row, a wrong row, a row of a table the caller does not see: not_found.
+    expect((await fails(userA2("workspace.task.get", { id: priv.id, row_id: row.id }))).code).toBe("not_found");
+    expect((await fails(userA2("workspace.task.get", { id: elsewhere.id, row_id: row.id }))).code).toBe("not_found");
+    expect((await fails(userA2("workspace.task.get", { id: pub.id, row_id: other.id }))).code).toBe("not_found");
+    expect((await fails(userA2("workspace.task.get", { id: pub.id, row_id: randomUUID() }))).code).toBe("not_found");
+    expect((await fails(mgrB("workspace.task.get", { id: pub.id, row_id: row.id }))).code).toBe("not_found");
+    // No edit through it: the normal rules apply.
+    expect((await fails(userA2("workspace.task.update", { id: pub.id, version: g.version, name: "Sửa lén" }))).code).toBe("not_found");
+    expect((await fails(userA2("workspace.task.complete", { id: pub.id }))).code).toBe("not_found");
+    // Comments: the same entry (read and write on what the person may open).
+    expect((await fails(userA2("workspace.comment.list", { object_type: "task", object_id: pub.id }))).code).toBe("not_found");
+    expect((await userA2("workspace.comment.list", { object_type: "task", object_id: pub.id, row_id: row.id })).items).toEqual([]);
+    expect((await fails(userA2("workspace.comment.list", { object_type: "task", object_id: priv.id, row_id: row.id }))).code).toBe("not_found");
+    const c = await userA2("workspace.comment.create", { object_type: "task", object_id: pub.id, row_id: row.id, body: "Hỏi thêm" });
+    expect(c.body).toBe("Hỏi thêm");
+    // The author may still edit their own comment (no row_id needed: it is found through the row the task is attached to).
+    expect((await userA2("workspace.comment.update", { id: c.id, body: "Hỏi thêm nữa" })).body).toBe("Hỏi thêm nữa");
+  });
+
   it("status filter: all by default, open or closed on request; closed tasks come back after Xong", async () => {
     const a = await mk(userA1, { name: "Soạn báo giá", assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
     const b = await mk(userA1, { name: "Gửi hợp đồng", assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });

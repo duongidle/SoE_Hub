@@ -111,9 +111,9 @@ export async function decideApproval(ctx: Ctx, i: z.output<typeof DecideInput>):
   return upd;
 }
 
-export async function approvalDetail(ctx: Ctx, id: string) {
+export async function approvalDetail(ctx: Ctx, id: string, rowId?: string) {
   const v = await viewerOf(ctx);
-  const t = await loadTask(ctx, v, id);
+  const t = await loadTask(ctx, v, id, rowId);
   const [info, first, steps] = await Promise.all([
     approvalOf(ctx.db, t),
     approverOf(ctx.db, t),

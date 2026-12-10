@@ -47,10 +47,15 @@ export const StaffOverviewOut = z.object({ days: z.number().int(), people: z.arr
 export async function staffOverview(ctx: Ctx, i: z.output<typeof StaffOverviewInput>): Promise<z.infer<typeof StaffOverviewOut>> {
   const { v, people } = await staffOf(ctx);
   if (people.length === 0) return { days: i.days, people: [] };
+  const ids = people.map((p) => p.id);
+  // Only the tasks the numbers can count: the open ones and the ones closed in the period. The visibility function returns the columns the numbers need,
+  // with that filter pushed into its branches, so the tasks are read once.
+  const closedInPeriod = (a: SQL): SQL => sql`coalesce(${a}.completed_at, ${a}.updated_at) >= now() - make_interval(days => ${i.days})`;
+  const visible = taskVisibleSql(v, [{ assigneeIds: ids, status: "open" }, { assigneeIds: ids, status: "closed", where: closedInPeriod }], { columns: ["assignee_id", "status", "due_date", "completed_at", "updated_at"], disjoint: true });
   const r = await ctx.db.execute(sql`SELECT t.assignee_id AS id,
       count(*) FILTER (WHERE ${kindCond("open", i.days)})::int AS open, count(*) FILTER (WHERE ${kindCond("late", i.days)})::int AS late,
       count(*) FILTER (WHERE ${kindCond("review", i.days)})::int AS review, count(*) FILTER (WHERE ${kindCond("closed", i.days)})::int AS closed
-    FROM ws_tasks t WHERE t.deleted_at IS NULL AND t.assignee_id = ANY(${`{${people.map((p) => p.id).join(",")}}`}::uuid[]) AND t.id IN (${taskVisibleSql(v)}) GROUP BY t.assignee_id`);
+    FROM (${visible}) t GROUP BY t.assignee_id`);
   const n = new Map((r.rows as unknown as { id: string; open: number; late: number; review: number; closed: number }[]).map((x) => [x.id, x]));
   return { days: i.days, people: people.map((p) => ({ id: p.id, full_name: p.full_name, roles: p.roles, open: n.get(p.id)?.open ?? 0, late: n.get(p.id)?.late ?? 0, review: n.get(p.id)?.review ?? 0, closed: n.get(p.id)?.closed ?? 0 })) };
 }
@@ -69,5 +74,7 @@ export async function staffTasks(ctx: Ctx, i: z.output<typeof StaffTasksInput>):
   if (!people.some((p) => p.id === i.person_id)) throw new AppError("not_found", "Không tìm thấy nhân viên.");
   const { person_id, kind, days, ...rest } = i;
   const f: TaskListFilters = { ...rest, assignee_id: person_id, status: "all" };
-  return listTasks(ctx, f, v, [kindCond(kind, days)]);
+  // The kind narrows by status in every branch of the visibility function too (late = open, the date test stays exact in `extra`).
+  const status = kind === "closed" ? "closed" : kind === "review" ? "review" : "open";
+  return listTasks(ctx, f, v, [kindCond(kind, days)], { filter: { status } });
 }

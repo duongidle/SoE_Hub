@@ -35,12 +35,12 @@ export const useComments = (t: CommentTarget, enabled = true) =>
     queryKey: [WS, "comments", t.type, t.id],
     enabled,
     retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
-    queryFn: () => api<{ items: CommentItem[]; total: number }>("GET", `/workspace/comments${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId })}`),
+    queryFn: () => api<{ items: CommentItem[]; total: number }>("GET", `/workspace/comments${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId, row_id: t.rowId })}`),
   });
 
 /** People who can be named with "@" on this object: only those who see it, so a suggestion is never refused when the comment is sent (design 6). */
 export const mentionable = (t: CommentTarget, q: string) =>
-  api<{ items: { id: string; full_name: string }[] }>("GET", `/workspace/comments/mentionable${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId, q })}`).then((r) => r.items as PersonInfo[]);
+  api<{ items: { id: string; full_name: string }[] }>("GET", `/workspace/comments/mentionable${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId, row_id: t.rowId, q })}`).then((r) => r.items as PersonInfo[]);
 
 /** My own order of the tasks inside the groups of one list (kept on the server, the same on every device). */
 export const useListOrder = (listId: string) => useQuery({ queryKey: [WS, "list-order", listId], queryFn: () => api<ListOrder>("GET", `/workspace/lists/${listId}/order`), staleTime: 30_000 });
@@ -70,8 +70,9 @@ export function useListTasks(listId: string) {
 
 export const useList = (id: string | null) => useQuery({ queryKey: [WS, "list", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<ListDetail>("GET", `/workspace/lists/${id}`) });
 
-export const useTask = (id: string | null) => useQuery({ queryKey: [WS, "task", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<TaskDetail>("GET", `/workspace/tasks/${id}`) });
-export const useTaskHistory = (id: string, enabled: boolean) => useQuery({ queryKey: [WS, "history", id], enabled, queryFn: () => api<{ items: HistoryItem[] }>("GET", `/workspace/tasks/${id}/history`) });
+/** `rowId`: the task is opened from the Datahub row it is attached to (read only for a person with no role on it). */
+export const useTask = (id: string | null, rowId?: string) => useQuery({ queryKey: [WS, "task", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<TaskDetail>("GET", `/workspace/tasks/${id}${qs({ row_id: rowId })}`) });
+export const useTaskHistory = (id: string, enabled: boolean, rowId?: string) => useQuery({ queryKey: [WS, "history", id], enabled, queryFn: () => api<{ items: HistoryItem[] }>("GET", `/workspace/tasks/${id}/history${qs({ row_id: rowId })}`) });
 
 /** Number of tasks left in the Inbox (the badge in the side bar). */
 export const useInboxCount = () => useQuery({ queryKey: [WS, "inbox-count"], queryFn: async () => (await apiList<Task>(`/workspace/inbox${qs({ limit: 1, include_total: true })}`)).total ?? 0, staleTime: 15_000 });

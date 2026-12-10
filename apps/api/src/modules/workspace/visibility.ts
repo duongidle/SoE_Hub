@@ -43,48 +43,170 @@ export async function viewerOf(ctx: Ctx): Promise<Viewer> {
 export const uuidArray = (ids: string[]): SQL => sql`${`{${ids.join(",")}}`}::uuid[]`;
 
 /**
- * `SELECT id` of the tasks the viewer sees. `ids` narrows every branch to those tasks (a point lookup), which is how a single-task command checks access
- * in a millisecond instead of evaluating the whole union.
+ * What the caller asks of the tasks it reads. The filter is pushed INTO every branch of the visibility union, so each branch uses its own index and the
+ * union never builds the whole set of tasks a person sees (design 12.2: 500,000 tasks, ~45,000 seen per person). Every field narrows the RESULT tasks;
+ * the caller still applies its own exact conditions on top, so a filter here may be weaker than the caller's but never stronger.
  */
-export function taskVisibleSql(v: Viewer, opts: { ids?: string[] } = {}): SQL {
-  if (!v.member) return sql`/*scope*/ SELECT NULL::uuid AS id WHERE false`;
-  const u = v.userId;
-  const only = opts.ids ? sql` AND t.id = ANY(${uuidArray(opts.ids)})` : sql``;
-  const branches: SQL[] = [
-    ...ownBranches(v, sql`t.deleted_at IS NULL${only}`),
-    // 4. The receiver of a sub-task sees the parent.
-    sql`SELECT p.id FROM ws_tasks c JOIN ws_tasks p ON p.id = c.parent_id
-      WHERE c.assignee_id = ${u}::uuid AND c.deleted_at IS NULL AND p.deleted_at IS NULL AND NOT p.is_private${opts.ids ? sql` AND p.id = ANY(${uuidArray(opts.ids)})` : sql``}`,
-    // 6. Whoever sees the parent through rules 1-3 and 5 sees ALL its public sub-tasks, in full (Opus 09/12). One level, and NOT through rule 4: the receiver of
-    // one sub-task sees the parent, but not its other sub-tasks. With `ids` the parents are looked up from the asked tasks, so it stays a point lookup.
-    sql`SELECT c.id FROM ws_tasks c WHERE c.deleted_at IS NULL AND NOT c.is_private${opts.ids ? sql` AND c.id = ANY(${uuidArray(opts.ids)})` : sql``}
-      AND c.parent_id IN (${sql.join(ownBranches(v, opts.ids ? sql`t.deleted_at IS NULL AND t.id IN (SELECT parent_id FROM ws_tasks WHERE id = ANY(${uuidArray(opts.ids)}) AND parent_id IS NOT NULL)` : sql`t.deleted_at IS NULL`), sql` UNION `)})`,
-  ];
-  return sql`/*scope*/ ${sql.join(branches, sql` UNION `)}`;
+export interface TaskFilter {
+  ids?: string[];
+  assigneeIds?: string[];
+  assignerId?: string;
+  approverId?: string;
+  listIds?: string[];
+  parentId?: string;
+  createdBy?: string;
+  /** Tasks with no receiver. */
+  unassigned?: boolean;
+  /** `open` (todo, doing, review), `closed` (done, will not do, cancelled), one status, or nothing / `all`. */
+  status?: string;
+  dueFrom?: string;
+  dueTo?: string;
+  /** Accent- and case-insensitive substring of the name, the same test as the list filter `contains` (and the same trigram index). */
+  nameContains?: string;
+  /**
+   * How the name test runs. `rare` (see `nameIsRare`): few tasks match, so they are read once through the trigram index and every branch filters that set.
+   * Otherwise (default) the test is hidden from the trigram index and applied last in each branch, on the rows the branch already selected by role.
+   */
+  nameMode?: "rare" | "common";
+  /** Any other narrowing condition, written over the alias it receives (`t`, `p` or `c`). */
+  where?: (a: SQL) => SQL;
 }
 
-/** Rules 1, 2, 3 and 5 of design 4 (everything but the rules about sub-tasks), each one a `SELECT id` over `ws_tasks t` narrowed by `live`. */
-function ownBranches(v: Viewer, live: SQL): SQL[] {
+const OPEN_STATUSES = sql`('todo', 'doing', 'review')`;
+const CLOSED_STATUSES = sql`('done', 'wont_do', 'cancelled')`;
+const likeEscape = (s: string): string => s.replace(/[\\%_]/g, (m) => "\\" + m);
+
+/**
+ * The name test of the list filter `contains`. `hidden`: written as `(expr || '') LIKE`, which no index matches. Postgres guesses 1 matching row for a
+ * pattern like '%giá%' (it cannot estimate a trigram match), so it scans the trigram index once per branch even when half of the tasks match
+ * (measured 10/12: 8 branches x 90 ms); hidden, each branch reads only the rows its role index selects.
+ */
+function nameTest(a: SQL, needle: string, hidden: boolean): SQL {
+  const col = hidden ? sql`(soe_unaccent(lower(${a}.name)) || '')` : sql`soe_unaccent(lower(${a}.name))`;
+  return sql`${col} LIKE soe_unaccent(lower(${"%" + likeEscape(needle) + "%"})) ESCAPE '\\'`;
+}
+
+/** Few tasks (at most `RARE_NAME_HITS`) contain this text: the caller then passes `nameMode: "rare"`. One probe that stops reading at the limit. */
+const RARE_NAME_HITS = 5000;
+export async function nameIsRare(db: Executor, needle: string): Promise<boolean> {
+  const r = await db.execute(sql`SELECT count(*)::int AS n FROM (SELECT 1 FROM ws_tasks t /*scope:system*/ WHERE t.deleted_at IS NULL AND ${nameTest(sql`t`, needle, false)} LIMIT ${RARE_NAME_HITS + 1}) x`);
+  return (r.rows[0] as { n: number }).n <= RARE_NAME_HITS;
+}
+
+/** The conditions of a filter over the alias `a` of `ws_tasks` (it always excludes deleted tasks). */
+export function filterConds(f: TaskFilter, a: string): SQL[] {
+  const A = sql.raw(a);
+  const one = (col: string, ids: string[]): SQL => (ids.length === 1 ? sql`${A}.${sql.raw(col)} = ${ids[0]}::uuid` : sql`${A}.${sql.raw(col)} = ANY(${uuidArray(ids)})`);
+  const c: SQL[] = [sql`${A}.deleted_at IS NULL`];
+  if (f.ids) c.push(one("id", f.ids));
+  if (f.assigneeIds) c.push(one("assignee_id", f.assigneeIds));
+  if (f.assignerId) c.push(sql`${A}.assigner_id = ${f.assignerId}::uuid`);
+  if (f.approverId) c.push(sql`${A}.current_approver_id = ${f.approverId}::uuid`);
+  if (f.listIds) c.push(one("list_id", f.listIds));
+  if (f.parentId) c.push(sql`${A}.parent_id = ${f.parentId}::uuid`);
+  if (f.createdBy) c.push(sql`${A}.created_by = ${f.createdBy}::uuid`);
+  if (f.unassigned) c.push(sql`${A}.assignee_id IS NULL`);
+  if (f.status === "open") c.push(sql`${A}.status IN ${OPEN_STATUSES}`);
+  else if (f.status === "closed") c.push(sql`${A}.status IN ${CLOSED_STATUSES}`);
+  else if (f.status && f.status !== "all") c.push(sql`${A}.status = ${f.status}`);
+  if (f.dueFrom) c.push(sql`${A}.due_date >= ${f.dueFrom}::date`);
+  if (f.dueTo) c.push(sql`${A}.due_date <= ${f.dueTo}::date`);
+  if (f.nameContains) c.push(nameTest(A, f.nameContains, f.nameMode !== "rare"));
+  if (f.where) c.push(f.where(A));
+  return c;
+}
+const and = (c: SQL[]): SQL => sql.join(c, sql` AND `);
+
+/**
+ * `SELECT id` of the tasks the viewer sees, narrowed by `filter` (an array is an OR of filters, each one pushed into its own branches).
+ * No filter: the whole set (only for a caller that really needs it). `ids` is the point lookup of a single-task command.
+ * `disjoint`: the filters of an array never select the same task (different statuses, say), so no duplicate has to be removed.
+ * `columns`: more columns of `ws_tasks` to return next to `id` (a caller that aggregates reads them from here instead of joining the tasks again).
+ * When the filter already implies a role on the task (receiver or giver is the viewer or a person of their team or tree, or the viewer is the approver),
+ * the branches that cannot add anything are dropped: the answer is the viewer's own private tasks plus the public ones the filter selects.
+ * A name search with few hits (`nameMode: "rare"`) first reads the matching tasks ONCE (one trigram scan, a materialized CTE) and every branch filters that
+ * small set; a common word is tested last inside each branch, hidden from the trigram index (see `nameTest`).
+ */
+export function taskVisibleSql(v: Viewer, filter: TaskFilter | TaskFilter[] = {}, opts: { columns?: string[]; disjoint?: boolean } = {}): SQL {
+  if (!v.member) return sql`/*scope*/ SELECT NULL::uuid AS id${sql.join((opts.columns ?? []).map((c) => sql`, NULL AS ${sql.raw(c)}`), sql``)} WHERE false`;
+  const alts = Array.isArray(filter) ? filter : [filter];
+  const ctes: SQL[] = [];
+  const groups = alts.map((f, k) => {
+    const g = branchesOf(v, f, opts.columns ?? [], `hit${k}`);
+    if (g.cte) ctes.push(g.cte);
+    return sql`(${sql.join(g.branches.map((b) => sql`(${b})`), g.disjoint ? sql` UNION ALL ` : sql` UNION `)})`;
+  });
+  return sql`/*scope*/ ${ctes.length > 0 ? sql`WITH ${sql.join(ctes, sql`, `)} ` : sql``}${sql.join(groups, opts.disjoint ? sql` UNION ALL ` : sql` UNION `)}`;
+}
+
+function impliesRole(v: Viewer, f: TaskFilter): boolean {
+  const allowed = new Set([v.userId, ...v.team, ...v.tree]);
+  if (f.assigneeIds && f.assigneeIds.length > 0 && f.assigneeIds.every((x) => allowed.has(x))) return true;
+  if (f.assignerId && allowed.has(f.assignerId)) return true;
+  return f.approverId === v.userId;
+}
+
+/** The columns the branches read from the tasks the filter selected (what the `hit` CTE of a name search carries). */
+const HIT_COLUMNS = ["id", "is_private", "assigner_id", "assignee_id", "current_approver_id", "list_id", "parent_id"];
+
+function branchesOf(v: Viewer, f: TaskFilter, columns: string[], hitName: string): { cte?: SQL; branches: SQL[]; disjoint: boolean } {
+  const u = v.userId;
+  const hit = !!f.nameContains && f.nameMode === "rare";
+  const rel = sql.raw(hit ? hitName : "ws_tasks");
+  const cols = (a: string): SQL => sql.raw(["id", ...columns].map((c) => `${a}.${c}`).join(", "));
+  // The filter is already applied inside the `hit` CTE; on the table itself every branch applies it.
+  const live = (a: string): SQL => (hit ? sql`true` : and(filterConds(f, a)));
+  const cte = hit
+    ? sql`${sql.raw(hitName)} AS MATERIALIZED (SELECT ${sql.raw([...new Set([...HIT_COLUMNS, ...columns])].map((c) => `t.${c}`).join(", "))} FROM ws_tasks t WHERE ${and(filterConds(f, "t"))})`
+    : undefined;
+  if (impliesRole(v, f)) {
+    return {
+      cte,
+      disjoint: true,
+      branches: [
+        sql`SELECT ${cols("t")} FROM ${rel} t WHERE ${live("t")} AND t.is_private AND t.assigner_id = ${u}::uuid`,
+        sql`SELECT ${cols("t")} FROM ${rel} t WHERE ${live("t")} AND NOT t.is_private`,
+      ],
+    };
+  }
+  return {
+    cte,
+    disjoint: false,
+    branches: [
+      ...ownBranches(v, live("t"), rel, cols("t")),
+      // 4. The receiver of a sub-task sees the parent.
+      sql`SELECT ${cols("p")} FROM ws_tasks c JOIN ${rel} p ON p.id = c.parent_id
+        WHERE c.assignee_id = ${u}::uuid AND c.deleted_at IS NULL AND NOT p.is_private AND ${live("p")}`,
+      // 6. Whoever sees the parent through rules 1-3 and 5 sees ALL its public sub-tasks, in full (Opus 09/12). One level, and NOT through rule 4: the receiver of
+      // one sub-task sees the parent, but not its other sub-tasks. The parents looked at are only those of the sub-tasks the filter selects.
+      sql`SELECT ${cols("c")} FROM ${rel} c WHERE ${live("c")} AND NOT c.is_private AND c.parent_id IS NOT NULL
+        AND c.parent_id IN (${sql.join(ownBranches(v, sql`t.deleted_at IS NULL AND t.id IN (SELECT k.parent_id FROM ${rel} k WHERE k.parent_id IS NOT NULL AND NOT k.is_private AND ${live("k")})`, sql.raw("ws_tasks"), sql.raw("t.id")), sql` UNION `)})`,
+    ],
+  };
+}
+
+/** Rules 1, 2, 3 and 5 of design 4 (everything but the rules about sub-tasks), each one a `SELECT` of `out` over `rel t` (the tasks table, or the tasks of a name search) narrowed by `live`. */
+function ownBranches(v: Viewer, live: SQL, rel: SQL, out: SQL): SQL[] {
   const u = v.userId;
   const branches: SQL[] = [
     // 1. A private task: only its owner (the giver, who is also the receiver).
-    sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND t.is_private AND t.assigner_id = ${u}::uuid`,
+    sql`SELECT ${out} FROM ${rel} t WHERE ${live} AND t.is_private AND t.assigner_id = ${u}::uuid`,
     // 2. Roles on the task itself.
-    sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.assigner_id = ${u}::uuid`,
-    sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.assignee_id = ${u}::uuid`,
-    sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.current_approver_id = ${u}::uuid`,
-    sql`SELECT t.id FROM ws_task_watchers w JOIN ws_tasks t ON t.id = w.task_id WHERE w.user_id = ${u}::uuid AND ${live} AND NOT t.is_private`,
+    sql`SELECT ${out} FROM ${rel} t WHERE ${live} AND NOT t.is_private AND t.assigner_id = ${u}::uuid`,
+    sql`SELECT ${out} FROM ${rel} t WHERE ${live} AND NOT t.is_private AND t.assignee_id = ${u}::uuid`,
+    sql`SELECT ${out} FROM ${rel} t WHERE ${live} AND NOT t.is_private AND t.current_approver_id = ${u}::uuid`,
+    sql`SELECT ${out} FROM ws_task_watchers w JOIN ${rel} t ON t.id = w.task_id WHERE w.user_id = ${u}::uuid AND ${live} AND NOT t.is_private`,
     // 3. The person who manages the list sees every task of it; members and followers when the "see others" switch is on (no row = on).
-    sql`SELECT t.id FROM ws_list_members m JOIN ws_tasks t ON t.list_id = m.list_id WHERE m.user_id = ${u}::uuid AND m.role = 'manager' AND ${live} AND NOT t.is_private`,
-    sql`SELECT t.id FROM ws_list_members m JOIN ws_tasks t ON t.list_id = m.list_id
+    sql`SELECT ${out} FROM ws_list_members m JOIN ${rel} t ON t.list_id = m.list_id WHERE m.user_id = ${u}::uuid AND m.role = 'manager' AND ${live} AND NOT t.is_private`,
+    sql`SELECT ${out} FROM ws_list_members m JOIN ${rel} t ON t.list_id = m.list_id
       WHERE m.user_id = ${u}::uuid AND m.role IN ('member', 'follower') AND ${live} AND NOT t.is_private
         AND NOT EXISTS (SELECT 1 FROM ws_list_permissions p WHERE p.list_id = m.list_id AND p.role = m.role AND p.permission = 'see_others' AND NOT p.allowed)`,
   ];
   // 5. Leader (team) and Manager (tree): public tasks whose giver or receiver is one of their people.
   const people = [...new Set([...v.team, ...v.tree])];
   if (people.length > 0) {
-    branches.push(sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.assigner_id = ANY(${uuidArray(people)})`);
-    branches.push(sql`SELECT t.id FROM ws_tasks t WHERE ${live} AND NOT t.is_private AND t.assignee_id = ANY(${uuidArray(people)})`);
+    branches.push(sql`SELECT ${out} FROM ${rel} t WHERE ${live} AND NOT t.is_private AND t.assigner_id = ANY(${uuidArray(people)})`);
+    branches.push(sql`SELECT ${out} FROM ${rel} t WHERE ${live} AND NOT t.is_private AND t.assignee_id = ANY(${uuidArray(people)})`);
   }
   return branches;
 }

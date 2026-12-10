@@ -480,6 +480,6 @@ export async function listNames(ctx: Ctx, ids: string[]) {
   if (ids.length === 0) return { items: [] };
   const r = await ctx.db.execute(sql`SELECT l.id, l.name, l.kind, l.status, l.icon, l.color FROM ws_lists l LEFT JOIN ws_list_members m ON m.list_id = l.id AND m.user_id = ${v.userId}::uuid
     WHERE l.deleted_at IS NULL AND l.id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND (${openableListSql(v, p)}
-      OR (l.kind = 'team' AND EXISTS (SELECT 1 FROM ws_tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.id IN (${taskVisibleSql(v)}))))`);
+      OR (l.kind = 'team' AND EXISTS (SELECT 1 FROM ws_tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.id IN (${taskVisibleSql(v, { listIds: ids })}))))`);
   return { items: r.rows as Record<string, unknown>[] };
 }

@@ -14,8 +14,14 @@ import { ensureAllTrees } from "../modules/deal/tree-templates";
  *   pnpm --filter @soe/api load-test:workhub                 dựng dữ liệu (xoá và tạo lại DB soe_loadtest), đo, in bảng và so ngưỡng
  *   --skip-seed: chỉ đo trên dữ liệu đã dựng.  Biến: LOADTEST_ADMIN_URL (mặc định postgres://<user>@localhost:5544/postgres),
  *   LOADTEST_TASKS (500000), LOADTEST_DEALS (20000), LOADTEST_PEOPLE (100), LOADTEST_ITER (20 lượt mỗi phép đo).
- * Dữ liệu: 1 Manager, 10% Leader, còn lại User; 20.000 deal qua lệnh datahub.row.batch của cây Deal; list của team; việc sinh bằng SQL
- * (80% đã đóng, 20% đang mở ≈ 1.000 việc mở mỗi người; 30% tự giao; 10% gắn deal; riêng tư theo luật). Đo ở mức lệnh của hệ thống (executor, không tính HTTP).
+ * Phân bố dữ liệu (design 12.2, Opus 10/12 câu 30):
+ *   - 100 người: 1 Manager, 10% Leader (mỗi Leader có một team), còn lại User; 20.000 deal qua lệnh datahub.row.batch của cây Deal.
+ *   - 500.000 việc sinh bằng SQL: 80% đã đóng, 20% đang mở (≈ 1.000 việc mở mỗi người, "xấu hơn thực tế"); 30% tự giao; 85% nằm trong một list;
+ *     10% gắn deal; 10% không có ưu tiên; 5% không có hạn; riêng tư theo luật (tự giao, không list, không deal).
+ *   - List team: LOADTEST_TASKS / 500 list (1.000 ở 500k việc), mỗi list do một Leader quản lý; MỖI NGƯỜI (cả Leader) là thành viên của 10–20 list team
+ *     (không phải 85 như lần 10G đầu), chọn ngẫu nhiên; công tắc "thấy việc người khác" để mặc định (bật).
+ *   - 30% việc có người theo dõi (một người ngẫu nhiên), lịch sử một dòng cho mỗi việc đã xong.
+ * Đo ở mức lệnh của hệ thống (executor, không tính HTTP).
  * Ngưỡng (một phần ba ngưỡng VPS): màn chính < 100 ms, tìm kiếm < 150 ms, ghi < 20 ms (p95). Thoát mã 1 khi có phép đo trượt.
  */
 const arg = (n: string): boolean => process.argv.includes("--" + n);
@@ -98,7 +104,8 @@ async function seed(c: Container, owner: pg.Client): Promise<World> {
   await owner.query("INSERT INTO ws_lists (id, name, kind, tree_id, owner_id, status, approval, name_key, created_by) SELECT gen_random_uuid(), 'List tải ' || g, 'team', $1::uuid, ($2::uuid[])[1 + (g % $3::int)], 'active', 'required', 'lt-' || g, $1::uuid FROM generate_series(1, $4::int) g", [mgr, arr(leaders), leaders.length, LISTS]);
   const listIds = ((await owner.query("SELECT id FROM ws_lists WHERE tree_id = $1 ORDER BY name_key", [mgr])).rows as { id: string }[]).map((l) => l.id);
   await owner.query("INSERT INTO ws_list_members (list_id, user_id, role) SELECT id, owner_id, 'manager' FROM ws_lists WHERE tree_id = $1", [mgr]);
-  await owner.query("INSERT INTO ws_list_members (list_id, user_id, role) SELECT l.id, ($2::uuid[])[1 + floor(random() * $3::int)::int], 'member' FROM ws_lists l, generate_series(1, 8) k WHERE l.tree_id = $1 ON CONFLICT DO NOTHING", [mgr, arr(all), all.length]);
+  // Mỗi người là thành viên của 10–20 list team ngẫu nhiên (LATERAL: random() chạy lại cho từng người).
+  await owner.query("INSERT INTO ws_list_members (list_id, user_id, role) SELECT l.id, u, 'member' FROM unnest($2::uuid[]) u, LATERAL (SELECT id FROM ws_lists WHERE tree_id = $1 ORDER BY random() LIMIT 10 + floor(random() * 11)::int) l ON CONFLICT DO NOTHING", [mgr, arr(all)]);
   log("list: " + listIds.length);
 
   const givers = arr([mgr, ...leaders]);

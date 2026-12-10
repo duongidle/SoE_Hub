@@ -195,9 +195,9 @@ export const workspaceOperations = [
     summary: "Chi tiết một việc: trường, người theo dõi, việc con, Mô tả, Kết quả, và những gì người gọi được làm.",
     permission: READ,
     aiAllowed: true,
-    input: z.object({ id: Id }),
+    input: z.object({ id: Id, row_id: Id.optional().describe("Mở từ một dòng Datahub: người xem được dòng đọc được việc công gắn đúng dòng đó (chỉ đọc).") }),
     http: { method: "GET", path: "/workspace/tasks/:id" },
-    handler: async (ctx, i) => getTask(ctx, i.id),
+    handler: async (ctx, i) => getTask(ctx, i.id, i.row_id),
   }),
 
   defineQuery({
@@ -279,9 +279,9 @@ export const workspaceOperations = [
     summary: "Lịch sử thay đổi trường của một việc, từ cũ đến mới (không chứa nội dung Mô tả, Kết quả).",
     permission: READ,
     aiAllowed: true,
-    input: z.object({ id: Id }),
+    input: z.object({ id: Id, row_id: Id.optional().describe("Mở từ một dòng Datahub (như workspace.task.get).") }),
     http: { method: "GET", path: "/workspace/tasks/:id/history" },
-    handler: async (ctx, i) => taskHistory(ctx, i.id),
+    handler: async (ctx, i) => taskHistory(ctx, i.id, i.row_id),
   }),
 ];
 

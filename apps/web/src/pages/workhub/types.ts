@@ -130,7 +130,7 @@ export interface QuickParse {
 export interface DealCandidate { table_id: string; row_id: string; name: string; code: string | null }
 
 export type CommentObject = "task" | "list" | "row";
-export interface CommentTarget { type: CommentObject; id: string; /** The Datahub table, required for a row. */ tableId?: string }
+export interface CommentTarget { type: CommentObject; id: string; /** The Datahub table, required for a row. */ tableId?: string; /** A task opened from the row it is attached to (the way in of someone who only sees the row). */ rowId?: string }
 export interface CommentItem {
   id: string;
   object_type: CommentObject;

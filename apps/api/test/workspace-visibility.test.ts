@@ -24,12 +24,12 @@ afterAll(async () => {
   await t.close();
 });
 
-const seen = async (w: Who): Promise<Set<string>> => {
+const seen = async (w: Who, params: Record<string, unknown> = {}): Promise<Set<string>> => {
   try {
     const out = new Set<string>();
     let cursor: string | null = null;
     do {
-      const r = (await call(w)("workspace.task.list", { status: "all", limit: 500, ...(cursor ? { cursor } : {}) })) as { items: { id: string }[]; nextCursor: string | null };
+      const r = (await call(w)("workspace.task.list", { status: "all", limit: 500, ...params, ...(cursor ? { cursor } : {}) })) as { items: { id: string }[]; nextCursor: string | null };
       for (const x of r.items) out.add(x.id);
       cursor = r.nextCursor;
     } while (cursor);
@@ -172,7 +172,7 @@ describe("the function against the same rules in JavaScript", () => {
         lists.push({ id, tree, members, off });
       }
     }
-    interface T { id: string; assigner: string; assignee: string | null; approver: string | null; list: L | null; watchers: string[]; priv: boolean; parent: string | null }
+    interface T { id: string; assigner: string; assignee: string | null; approver: string | null; list: L | null; watchers: string[]; priv: boolean; parent: string | null; status: string; due: string | null; name: string; prio: boolean }
     const tasks: T[] = [];
     const rows: (typeof wsTasks.$inferInsert)[] = [];
     const wrows: { taskId: string; userId: string }[] = [];
@@ -187,13 +187,13 @@ describe("the function against the same rules in JavaScript", () => {
       const approver = rnd() < 0.1 ? pick(pool) : null;
       const priv = rnd() < 0.2;
       // a private task has the same giver and receiver, as the system would compute
-      const tk: T = { id: newId(), assigner, assignee: priv ? assigner : assignee, approver: priv ? null : approver, list: priv ? null : list, watchers: priv ? [] : watchers, priv, parent: null };
+      const tk: T = { id: newId(), assigner, assignee: priv ? assigner : assignee, approver: priv ? null : approver, list: priv ? null : list, watchers: priv ? [] : watchers, priv, parent: null, status: pick(["todo", "doing", "review", "done", "wont_do", "cancelled"]), due: rnd() < 0.2 ? null : "2026-12-" + String(1 + Math.floor(rnd() * 28)).padStart(2, "0"), name: `t${k}`, prio: rnd() < 0.6 };
       if (rnd() < 0.15 && tasks.length > 0 && !priv) {
         const p = pick(tasks.filter((x) => !x.priv && !x.parent && treeOf[x.assigner] === tree));
         if (p) tk.parent = p.id;
       }
       tasks.push(tk);
-      rows.push({ id: tk.id, name: `t${k}`, assignerId: tk.assigner, assigneeId: tk.assignee, currentApproverId: tk.approver, listId: tk.list?.id ?? null, parentId: tk.parent, isPrivate: tk.priv, createdBy: tk.assigner, updatedBy: tk.assigner, deletedAt: rnd() < 0.05 ? new Date() : null });
+      rows.push({ id: tk.id, name: tk.name, status: tk.status, dueDate: tk.due, priority: tk.prio ? "medium" : null, assignerId: tk.assigner, assigneeId: tk.assignee, currentApproverId: tk.approver, listId: tk.list?.id ?? null, parentId: tk.parent, isPrivate: tk.priv, createdBy: tk.assigner, updatedBy: tk.assigner, deletedAt: rnd() < 0.05 ? new Date() : null });
       for (const w of tk.watchers) wrows.push({ taskId: tk.id, userId: w });
     }
     // parents must exist before children: insert in two passes
@@ -239,6 +239,62 @@ describe("the function against the same rules in JavaScript", () => {
       checked += want.size;
     }
     expect(checked).toBeGreaterThan(300);
+    // The filter form (Opus 30): the same function with the filter pushed into every branch. Result = the rules of design 4, then the same filter in plain JS.
+    const open = new Set(["todo", "doing", "review"]);
+    const closed = new Set(["done", "wont_do", "cancelled"]);
+    interface Case { name: string; params: (w: Who) => Record<string, unknown>; ok: (w: Who, x: T) => boolean }
+    const allIds = Object.keys(treeOf);
+    const cases: Case[] = [
+      { name: "open", params: () => ({ status: "open" }), ok: (_w, x) => open.has(x.status) },
+      { name: "closed", params: () => ({ status: "closed" }), ok: (_w, x) => closed.has(x.status) },
+      { name: "doing", params: () => ({ status: "doing" }), ok: (_w, x) => x.status === "doing" },
+      { name: "mine", params: (w) => ({ assignee_id: org[w].id, status: "open" }), ok: (w, x) => x.assignee === org[w].id && open.has(x.status) },
+      { name: "given by me", params: (w) => ({ assigner_id: org[w].id, status: "open" }), ok: (w, x) => x.assigner === org[w].id && open.has(x.status) },
+      { name: "waiting for my approval", params: (w) => ({ approver_id: org[w].id, status: "all" }), ok: (w, x) => x.approver === org[w].id },
+      { name: "someone's tasks", params: () => ({ assignee_id: org.userA1.id }), ok: (_w, x) => x.assignee === org.userA1.id },
+      { name: "someone's given tasks", params: () => ({ assigner_id: org.userA2.id, status: "all" }), ok: (_w, x) => x.assigner === org.userA2.id },
+      { name: "a team person who is not the viewer", params: () => ({ assignee_id: org.leaderA.id, status: "open" }), ok: (_w, x) => x.assignee === org.leaderA.id && open.has(x.status) },
+      { name: "a list", params: () => ({ list_id: lists[1]!.id, status: "all" }), ok: (_w, x) => x.list?.id === lists[1]!.id },
+      { name: "a list, open", params: () => ({ list_id: lists[7]!.id, status: "open" }), ok: (_w, x) => x.list?.id === lists[7]!.id && open.has(x.status) },
+      { name: "due range", params: () => ({ status: "all", due_from: "2026-12-05", due_to: "2026-12-20" }), ok: (_w, x) => !!x.due && x.due >= "2026-12-05" && x.due <= "2026-12-20" },
+      { name: "name contains", params: () => ({ status: "all", filter: { field: "name", op: "contains", value: "t12" } }), ok: (_w, x) => x.name.includes("t12") },
+      { name: "name contains + open + assignee", params: (w) => ({ status: "open", assignee_id: org[w].id, filter: { and: [{ field: "name", op: "contains", value: "t1" }] } }), ok: (w, x) => x.name.includes("t1") && open.has(x.status) && x.assignee === org[w].id },
+      { name: "sub-tasks of a parent", params: () => ({ status: "all", parent_id: tasks.find((x) => x.parent)!.parent! }), ok: (_w, x) => x.parent === tasks.find((y) => y.parent)!.parent },
+    ];
+    void allIds;
+    let filtered = 0;
+    for (const w of people) {
+      for (const cs of cases) {
+        const got = await seen(w, cs.params(w));
+        const want = new Set(tasks.filter((x) => visible(org[w].id, x) && cs.ok(w, x)).map((x) => x.id));
+        const missing = [...want].filter((x) => !got.has(x));
+        const extra = [...got].filter((x) => byId.has(x) && !want.has(x));
+        expect({ viewer: w, case: cs.name, missing: missing.length, extra: extra.length }).toEqual({ viewer: w, case: cs.name, missing: 0, extra: 0 });
+        filtered += want.size;
+      }
+    }
+    expect(filtered).toBeGreaterThan(500);
+    // the staff page (Leader, Manager): the same rules for the tasks of one person of their staff
+    for (const [boss, person] of [["leaderA", "userA1"], ["mgrA", "userA1"], ["mgrA", "leaderA"], ["mgrA", "userA2"]] as [Who, Who][]) {
+      for (const kind of ["open", "closed", "review"] as const) {
+        const r = (await call(boss)("workspace.staff.tasks", { person_id: org[person].id, kind, limit: 500 })) as { items: { id: string }[] };
+        const want = new Set(tasks.filter((x) => x.assignee === org[person].id && visible(org[boss].id, x) && (kind === "open" ? open.has(x.status) : kind === "review" ? x.status === "review" : closed.has(x.status))).map((x) => x.id));
+        expect(new Set(r.items.map((x) => x.id)).size).toBe(r.items.length);
+        expect(r.items.filter((x) => byId.has(x.id)).map((x) => x.id).sort()).toEqual([...want].sort());
+      }
+      const ov = (await call(boss)("workspace.staff.overview", {})) as { people: { id: string; open: number; review: number; closed: number }[] };
+      const row = ov.people.find((p) => p.id === org[person].id)!;
+      // The database also holds tasks of the tests above, so the numbers are compared with the lists of the same page (one place decides both).
+      const n = async (kind: string): Promise<number> => ((await call(boss)("workspace.staff.tasks", { person_id: org[person].id, kind, limit: 500 })) as { items: unknown[] }).items.length;
+      expect({ boss, person, open: row.open, review: row.review, closed: row.closed }).toEqual({ boss, person, open: await n("open"), review: await n("review"), closed: await n("closed") });
+    }
+    // the Inbox (OR of two filters) gives what the exact condition says
+    for (const w of people) {
+      const u = org[w].id;
+      const r = (await call(w)("workspace.task.inbox", { limit: 500 })) as { items: { id: string }[] };
+      const want = tasks.filter((x) => visible(u, x) && open.has(x.status) && ((x.assignee === u && (x.list === null || !x.prio || x.due === null) && ((x.parent === null && x.list === null) || !x.prio || x.due === null)) || (x.assignee === null && x.assigner === u)));
+      expect(r.items.map((x) => x.id).filter((id) => byId.has(id)).sort()).toEqual(want.map((x) => x.id).sort());
+    }
     // the single-task path (narrowed to ids) agrees with the whole-list path
     for (const w of ["userA1", "leaderA", "mgrA", "userB1"] as Who[]) {
       const got = await seen(w);
@@ -250,5 +306,5 @@ describe("the function against the same rules in JavaScript", () => {
     // soft-deleted tasks are not visible to anyone
     for (const w of people) for (const id of deleted) expect((await seen(w)).has(id)).toBe(false);
     void sql;
-  });
+  }, 90_000); // the filter cases roughly double the work of this test (about 10 s alone); the default 20 s fails when files run in parallel
 });

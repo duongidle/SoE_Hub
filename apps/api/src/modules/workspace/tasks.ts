@@ -126,15 +126,31 @@ export function requireMember(v: Viewer): void {
 }
 
 /** A task the caller sees, or `not_found` (no hint that it exists). Goes through the shared visibility function, narrowed to this id. */
-export async function loadTask(ctx: Ctx, v: Viewer, id: string): Promise<TaskRow> {
+export async function loadTask(ctx: Ctx, v: Viewer, id: string, rowId?: string): Promise<TaskRow> {
+  return (await loadTaskAccess(ctx, v, id, rowId)).row;
+}
+
+/**
+ * Like `loadTask`, and says whether the task was opened only THROUGH its row (`viaRow`). `rowId` is the "open from a row" path (design module10 4, rule 7): the
+ * caller names the row, the row is checked ONCE with the Datahub row rule, and the task must be attached to exactly that row and must not be private. That
+ * path only reads: the caller has no role on the task, so every edit still goes through the normal rules (and fails).
+ */
+export async function loadTaskAccess(ctx: Ctx, v: Viewer, id: string, rowId?: string): Promise<{ row: TaskRow; viaRow: boolean }> {
   requireMember(v);
   const [row] = await ctx.db
     .select()
     .from(wsTasks)
     .where(and(eq(wsTasks.id, id), isNull(wsTasks.deletedAt), sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [id] })})`))
     .limit(1);
-  if (!row) throw new AppError("not_found", "Không tìm thấy việc này.");
-  return row;
+  if (row) return { row, viaRow: false };
+  if (rowId) {
+    const [open] = await ctx.db.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, id), isNull(wsTasks.deletedAt), eq(wsTasks.isPrivate, false), eq(wsTasks.rowId, rowId))).limit(1);
+    if (open?.rowTableId) {
+      await assertRowSeen(ctx, open.rowTableId, rowId); // not_found when the row is not seen: the same answer as a missing task
+      return { row: open, viaRow: true };
+    }
+  }
+  throw new AppError("not_found", "Không tìm thấy việc này.");
 }
 
 export interface Rights {

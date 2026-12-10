@@ -6,7 +6,7 @@ import { AccessContext, PrincipalLoader, systemScope } from "../../auth/access";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { emitComment } from "./events";
 import { loadList } from "./lists";
-import { assertRowSeen, seenRowIds } from "./row-access";
+import { assertRowSeen } from "./row-access";
 import { loadTask, type Ctx } from "./tasks";
 import { fold } from "./quick-add";
 import { recomputePrivacy, viewerOf } from "./visibility";
@@ -31,6 +31,8 @@ interface Target {
   id: string;
   /** The Datahub table of a row. */
   tableId: string | null;
+  /** A task opened FROM the row it is attached to (design 4, rule 7): `"attached"` = the row the task is attached to (a comment already written). */
+  viaRow?: string;
 }
 
 interface Seen {
@@ -55,15 +57,12 @@ async function seeObject(c: Ctx, t: Target): Promise<Seen | null> {
     const v = await viewerOf(c);
     if (!v.member) return null;
     if (t.type === "task") {
-      let row;
-      try {
-        row = await loadTask(c, v, t.id);
-      } catch (e) {
-        if (!isNotFound(e)) throw e;
-        const [open] = await c.db.select().from(wsTasks).where(and(systemScope(), eq(wsTasks.id, t.id), sql`deleted_at IS NULL AND NOT is_private AND row_id IS NOT NULL`)).limit(1);
-        if (!open?.rowTableId || !open.rowId || !(await seenRowIds(c, open.rowTableId, [open.rowId])).has(open.rowId)) return null;
-        row = open;
+      let rowId = t.viaRow;
+      if (rowId === "attached") {
+        const [a] = await c.db.select({ rowId: wsTasks.rowId }).from(wsTasks).where(and(systemScope(), eq(wsTasks.id, t.id))).limit(1);
+        rowId = a?.rowId ?? undefined;
       }
+      const row = await loadTask(c, v, t.id, rowId);
       const w = await c.db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${row.id}::uuid`);
       const audience = row.isPrivate ? [] : [...new Set([row.assignerId, ...(row.assigneeId ? [row.assigneeId] : []), ...(w.rows as { user_id: string }[]).map((x) => x.user_id)])];
       return { label: row.name, link: `/workhub?viec=${idToPath(row.id)}`, audience, isPrivate: row.isPrivate };
@@ -106,7 +105,12 @@ const excerpt = (s: string): string => (s.length > EXCERPT ? `${s.slice(0, EXCER
 
 const Body = z.string().trim().min(1, "Bình luận không được để trống.").max(MAX_BODY);
 const Mentions = z.array(Id).max(MAX_MENTIONS).default([]);
-const Obj = { object_type: z.enum(OBJECT_TYPES), object_id: Id, table_id: Id.optional().describe("Mã bảng Datahub, bắt buộc khi object_type là row.") };
+const Obj = {
+  object_type: z.enum(OBJECT_TYPES),
+  object_id: Id,
+  table_id: Id.optional().describe("Mã bảng Datahub, bắt buộc khi object_type là row."),
+  row_id: Id.optional().describe("Chỉ với object_type = task: mở việc từ dòng Datahub nó gắn vào (người xem được dòng đọc và bình luận được việc công của dòng đó)."),
+};
 
 export const CommentOut = z.object({
   id: Id,
@@ -144,9 +148,9 @@ const out = (r: DbComment): CommentOutT => ({
   deleted_by: r.deleted_by, deleted_by_name: r.deleted_by_name, anchor: r.anchor ?? null, resolved: r.resolved,
 });
 
-const targetOf = (i: { object_type: ObjectType; object_id: string; table_id?: string }): Target => {
+const targetOf = (i: { object_type: ObjectType; object_id: string; table_id?: string; row_id?: string }): Target => {
   if (i.object_type === "row" && !i.table_id) throw new AppError("validation_error", "Bình luận trên dòng cần mã bảng.", { reason: "table_required" });
-  return { type: i.object_type, id: i.object_id, tableId: i.object_type === "row" ? (i.table_id ?? null) : null };
+  return { type: i.object_type, id: i.object_id, tableId: i.object_type === "row" ? (i.table_id ?? null) : null, ...(i.object_type === "task" && i.row_id ? { viaRow: i.row_id } : {}) };
 };
 
 /** A comment of an object the caller sees (the object check runs first, so a comment of an unseen object is not_found). */
@@ -154,7 +158,7 @@ async function loadComment(ctx: Ctx, id: string): Promise<{ row: DbComment; targ
   const r = await ctx.db.execute(sql`${SELECT} WHERE /*scope:system*/ c.id = ${id}::uuid`);
   const row = r.rows[0] as unknown as DbComment | undefined | undefined;
   if (!row) throw new AppError("not_found", "Không tìm thấy bình luận này.");
-  const target: Target = { type: row.object_type, id: row.object_id, tableId: row.table_id };
+  const target: Target = { type: row.object_type, id: row.object_id, tableId: row.table_id, ...(row.object_type === "task" ? { viaRow: "attached" } : {}) };
   const seen = await seeObject(ctx, target);
   if (!seen) throw new AppError("not_found", "Không tìm thấy bình luận này.");
   return { row, target, seen };

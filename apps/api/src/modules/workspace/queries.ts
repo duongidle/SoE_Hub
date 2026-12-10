@@ -6,8 +6,8 @@ import { approvalDetail } from "./approval";
 import { attachmentsOf } from "./attachments";
 import { openDueRequest } from "./due-requests";
 import { tagsOf } from "./tags";
-import { canReopen, isOpen, loadTask, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
-import { taskVisibleSql, viewerOf, type Viewer } from "./visibility";
+import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
+import { nameIsRare, taskVisibleSql, viewerOf, type TaskFilter, type Viewer } from "./visibility";
 
 export const taskFields: FieldMap = {
   id: { type: "uuid", expr: sql`t.id` },
@@ -84,12 +84,47 @@ export interface TaskListFilters {
   due_to?: string;
 }
 
+/** The text of a top-level `name contains <text>` condition of a list filter (alone or inside an `and`), to push into the visibility branches (trigram index). */
+function nameNeedle(f: FilterNode | null | undefined): string | undefined {
+  if (!f) return undefined;
+  if ("and" in f) {
+    for (const x of f.and) {
+      const n = nameNeedle(x);
+      if (n) return n;
+    }
+    return undefined;
+  }
+  if ("or" in f) return undefined;
+  return f.field === "name" && f.op === "contains" && typeof f.value === "string" && f.value.trim() !== "" ? f.value : undefined;
+}
+
 /** Every read of tasks goes through here: the visibility function is part of the base condition. */
 /** `extra`: conditions of the caller inside the module (the staff page), added to the base condition. */
+/** `opts.filter`: more narrowing pushed into the visibility branches (the staff page). The exact conditions stay in `extra`. */
 /** `opts.visible`: a `SELECT id` that replaces the shared visibility function, for the one path that opens tasks from a Datahub row (design 4, rule 7; `rows.ts`). */
-export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = [], opts: { visible?: SQL } = {}): Promise<ListOutput> {
+export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = [], opts: { visible?: SQL; filter?: TaskFilter } = {}): Promise<ListOutput> {
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
-  const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${opts.visible ?? taskVisibleSql(v)})`];
+  // The same narrowing as the exact conditions below, pushed into every branch of the visibility function.
+  const kind = i.kind;
+  const needle = opts.visible ? undefined : nameNeedle(i.filter);
+  const push: TaskFilter = {
+    ...(i.assignee_id ? { assigneeIds: [i.assignee_id] } : {}),
+    ...(i.assigner_id ? { assignerId: i.assigner_id } : {}),
+    ...(i.approver_id ? { approverId: i.approver_id } : {}),
+    ...(i.list_id ? { listIds: [i.list_id] } : {}),
+    ...(i.parent_id ? { parentId: i.parent_id } : {}),
+    ...(kind ? { where: (a: SQL) => sql`${a}.kind = ${kind}` } : {}),
+    status: i.status ?? "open",
+    ...(i.due_from ? { dueFrom: i.due_from } : {}),
+    ...(i.due_to ? { dueTo: i.due_to } : {}),
+    ...(needle ? { nameContains: needle, nameMode: ((await nameIsRare(ctx.db, needle)) ? "rare" : "common") as "rare" | "common" } : {}),
+    ...opts.filter,
+  };
+  const inbox: TaskFilter[] = [
+    { ...push, ...(push.assigneeIds ? {} : { assigneeIds: [v.userId] }), where: (a) => (push.where ? sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL) AND ${push.where(a)}` : sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL)`) },
+    { ...push, unassigned: true, createdBy: v.userId },
+  ];
+  const conds: SQL[] = [sql`t.deleted_at IS NULL`, sql`t.id IN (${opts.visible ?? taskVisibleSql(v, i.in_inbox ? inbox : push)})`];
   if (i.assignee_id) conds.push(sql`t.assignee_id = ${i.assignee_id}::uuid`);
   if (i.assigner_id) conds.push(sql`t.assigner_id = ${i.assigner_id}::uuid`);
   if (i.list_id) conds.push(sql`t.list_id = ${i.list_id}::uuid`);
@@ -120,9 +155,9 @@ export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Vi
 }
 
 /** One task for its detail pane: the task, followers, sub-tasks (name, receiver, status), Description and Result, and what the caller may do. */
-export async function getTask(ctx: Ctx, id: string) {
+export async function getTask(ctx: Ctx, id: string, rowId?: string) {
   const v = await viewerOf(ctx);
-  const t = await loadTask(ctx, v, id);
+  const { row: t, viaRow } = await loadTaskAccess(ctx, v, id, rowId);
   const r = await rightsOf(ctx, v, t);
   const open = isOpen(t.status);
   const kids = await ctx.db.execute(sql`SELECT c.id, c.name, c.status, c.version, c.assignee_id, u.full_name AS assignee_name, c.due_date::text AS due_date FROM ws_tasks c LEFT JOIN users u ON u.id = c.assignee_id
@@ -132,7 +167,7 @@ export async function getTask(ctx: Ctx, id: string) {
   const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
   const watchers = await watcherIds(ctx.db, t.id);
   const own = (r.full || r.self) && open;
-  const [tags, attachments, due_request, approval] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id)]);
+  const [tags, attachments, due_request, approval] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId)]);
   return {
     ...taskOut(t),
     assigner_name: nameOf.get(t.assignerId) ?? null,
@@ -144,7 +179,8 @@ export async function getTask(ctx: Ctx, id: string) {
     attachments,
     due_request,
     approval_info: approval,
-    can: {
+    // Opened only through its row: read-only, whatever the rights above say.
+    can: viaRow ? { decide: false, request_due: false, set_approval: false, edit_all: false, edit_assignee_fields: false, complete: false, cancel: false, reopen: false, watch: false } : {
       decide: approval.can_decide,
       request_due: open && r.isAssignee && !r.self && t.kind !== "meeting" && !!t.dueDate && !due_request,
       set_approval: open && r.full,
@@ -158,9 +194,9 @@ export async function getTask(ctx: Ctx, id: string) {
   };
 }
 
-export async function taskHistory(ctx: Ctx, id: string) {
+export async function taskHistory(ctx: Ctx, id: string, rowId?: string) {
   const v = await viewerOf(ctx);
-  const t = await loadTask(ctx, v, id);
+  const t = await loadTask(ctx, v, id, rowId);
   const r = await ctx.db.execute(sql`SELECT h.id, h.created_at, h.actor_id, u.full_name AS actor_name, h.via, h.connection_name, h.field, h.old_value, h.new_value
     FROM ws_task_history h LEFT JOIN users u ON u.id = h.actor_id WHERE /*scope:system*/ h.task_id = ${t.id}::uuid ORDER BY h.created_at, h.id`);
   return {

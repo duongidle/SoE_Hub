@@ -73,13 +73,13 @@ function approvalSourceText(src: string, listName?: string): string {
 }
 
 /** The detail of one task (design 3.1–3.7, 3.10–3.12), a drawer on the right; the full screen on a phone. */
-export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: string; onClose: () => void; onOpenTask: (id: string) => void }) {
-  const q = useTask(id);
+export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; me: string; /** Opened from this Datahub row. */ rowId?: string; onClose: () => void; onOpenTask: (id: string) => void }) {
+  const q = useTask(id, rowId);
   const t = q.data;
   const act = useAct();
   const lists = useMyLists();
   const listNames = useListNames([t?.list_id]);
-  const history = useTaskHistory(id, !!t);
+  const history = useTaskHistory(id, !!t, rowId);
   const [tab, setTab] = useState<"detail" | "history">("detail");
   const { tick, dialog } = useTick();
   const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | null>(null);
@@ -307,7 +307,7 @@ export function TaskPanel({ id, me, onClose, onOpenTask }: { id: string; me: str
           )}
           <section aria-label="Bình luận" className="flex flex-col gap-1.5" data-testid="task-comments">
             <h3 className="text-sm font-semibold">Bình luận</h3>
-            <Comments target={{ type: "task", id: t.id }} />
+            <Comments target={{ type: "task", id: t.id, rowId }} />
           </section>
         </div>
       )}

@@ -210,6 +210,11 @@ export const wsTasks = pgTable(
         .on(t.assigneeId, t.createdAt)
         .where(sql`${open} AND (${t.listId} IS NULL OR ${t.priority} IS NULL OR ${t.dueDate} IS NULL)`),
       index("ws_tasks_inbox_creator_idx").on(t.createdBy, t.createdAt).where(sql`${open} AND ${t.assigneeId} IS NULL`),
+      // 10G2: the visibility function pushes its filter into each branch (giver, receiver, approver); the name search is an expression index in the migration (0051).
+      index("ws_tasks_assigner_idx").on(t.assignerId).where(sql`${t.deletedAt} IS NULL`),
+      index("ws_tasks_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} IS NULL`),
+      index("ws_tasks_approver_idx").on(t.currentApproverId).where(sql`${t.deletedAt} IS NULL AND ${t.currentApproverId} IS NOT NULL`),
+      index("ws_tasks_closed_recent_idx").on(sql`(coalesce(${t.completedAt}, ${t.updatedAt}))`).where(sql`${t.deletedAt} IS NULL AND ${t.status} IN ('done', 'wont_do', 'cancelled')`),
       index("ws_tasks_list_idx").on(t.listId, t.status).where(sql`${t.deletedAt} IS NULL AND ${t.listId} IS NOT NULL`),
       index("ws_tasks_row_idx").on(t.rowTableId, t.rowId).where(sql`${t.deletedAt} IS NULL AND ${t.rowId} IS NOT NULL`),
       // Reminders by the clock (10B2): only the tasks that have a deadline time / a planned start, so both indexes stay small.
