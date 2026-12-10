@@ -254,3 +254,5 @@ Phương án: (a) **dạng ứng viên-trước**, chỉ cho tìm theo tên từ
 **Test:** typecheck, lint sạch; vitest workspace + onboarding-workhub + notify + mcp 18 file 242 pass; e2e desktop workhub-core + workhub-list + workhub-deal 23 pass.
 
 **Ghi chú ngoài phạm vi:** `_journal.json` có mục 0049 (when 1796852043356) và 0050 (1796854606000) nhỏ hơn mục 0048 (1797190175332); DB đã áp 0048 sẽ bỏ qua 0049, 0050 (drizzle chỉ áp mục có `when` lớn hơn mục đã áp cuối). Cần Opus xem (0050 xoá `done_at`, `done_by`; 0049 là migration từ trước). 0051, 0052 đã đặt `when` lớn hơn mọi mục.
+
+- **Opus 10/12 (câu 33 và journal của 10G2 vòng 2):** (33) Đo p95 bằng **60 lượt** mỗi phép đo (20 lượt thì p95 chính là lượt chậm nhất, nhiễu máy dev quyết định kết quả); ngưỡng giữ nguyên. Ghi vào script và mục 12.2. (Journal) Lỗi thật: DB dev `soe_hub` dừng ở 0048, chưa có `push_subscriptions`, `done_at` còn. Sửa `when`: 0049 = 1797193775332, 0050 = 1797197375332 (0051, 0052 đã lớn hơn); migrate DB dev; thêm unit test kiểm `when` tăng ngặt trong `_journal.json` để lỗi này không lặp lại lần ba.
