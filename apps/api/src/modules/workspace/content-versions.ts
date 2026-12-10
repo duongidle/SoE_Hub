@@ -9,8 +9,8 @@ export const VERSION_OBJECTS = ["task", "list"] as const;
 export type VersionObject = (typeof VERSION_OBJECTS)[number];
 export const VERSION_REGIONS = ["description", "result", "note"] as const;
 export type VersionRegion = (typeof VERSION_REGIONS)[number];
-/** Saves by the same person this soon after the FIRST save of a group fold into one version (Opus 10/12: 10 minutes; the group is bounded, so a long session still leaves restore points). */
-export const MERGE_MINUTES = 10;
+/** Saves by the same person this soon after the FIRST save of a group fold into one version (design 3.8: 5 minutes; the group is bounded, so a long session still leaves restore points). */
+export const MERGE_MINUTES = 5;
 /** Older versions are dropped after this many days; the newest of each object and region always stays. */
 export const KEEP_DAYS = 365;
 
@@ -27,7 +27,7 @@ export interface VersionInput {
   restoredFrom?: string;
 }
 
-/** Records one save: folds into the person's open group (same person, first save under 10 minutes ago, not a restore) or starts a new one. Returns the id of the row. */
+/** Records one save: folds into the person's open group (same person, first save under 5 minutes ago, not a restore) or starts a new one. Returns the id of the row. */
 export async function recordVersion(ex: Executor, v: VersionInput): Promise<string> {
   const json = JSON.stringify(v.content ?? null);
   if (!v.restoredFrom) {

@@ -44,7 +44,7 @@ async function upload(w: Who, body: string, name = "bao-cao.pdf"): Promise<strin
 }
 
 describe("versions of a task content", () => {
-  it("saves of the same person within 10 minutes fold into one; another person or a later time makes a new one; the audit log has no text", async () => {
+  it("saves of the same person within 5 minutes fold into one; another person or a later time makes a new one; the audit log has no text", async () => {
     const x = await mk("userA1", { assignee_id: org.userA2.id });
     const secret = uniq("noi-dung-rieng");
     await save("userA1", x.id, "description", doc("một"), "một");
@@ -54,8 +54,8 @@ describe("versions of a task content", () => {
     expect(v).toHaveLength(1);
     expect(v[0]).toMatchObject({ saved_by: org.userA1.id, version: 3, restored_from: null });
     expect((await call("userA2")("workspace.content.version.get", { id: v[0].id })).text).toBe(secret);
-    // 11 minutes later: a new version
-    await backdate(x.id, 11);
+    // 6 minutes later: a new version
+    await backdate(x.id, 6);
     await save("userA1", x.id, "description", doc("bốn"), "bốn");
     v = await versions("userA1", x.id, "description");
     expect(v.map((r: Any) => r.version)).toEqual([4, 3]);

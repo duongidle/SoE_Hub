@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
+import { type Editor, type JSONContent } from "@tiptap/react";
 import { useRef, useState } from "react";
+import { MarkdownButtons, NotionEditorView, useNotionEditor } from "@/components/rich-editor/shell";
+import { lookupPeople } from "@/lib/datahub/api";
 import { useLeafChip } from "@/lib/page-chrome";
 import { cn } from "@/lib/utils";
 import { FileText, Paperclip, X } from "lucide-react";
@@ -9,7 +11,7 @@ import { Button, ErrorText, Input, Notice, PageTitle, Select, Textarea } from "@
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
-import { CATEGORY_LABEL, EDITOR_EXTENSIONS, IssueList, issuesOf, otherIssues, STATE_LABEL, TYPE_LABEL, type CheckResult } from "../library/common";
+import { CATEGORY_LABEL, IssueList, issuesOf, otherIssues, STATE_LABEL, TYPE_LABEL, type CheckResult } from "../library/common";
 import { ArticleView, type ArticleDetail } from "./read";
 
 interface Form {
@@ -22,6 +24,13 @@ interface Form {
 }
 const EMPTY: Form = { title: "", summary: "", category: "", type: "", tags: "", for_sale: false };
 const FIELDS = ["title", "summary", "body", "category", "type", "tags", "for_sale", "file_ids"];
+
+const wordsOfDoc = (doc: JSONContent | null | undefined): number => {
+  let text = "";
+  const walk = (n: JSONContent) => { if (n.text) text += n.text + " "; else if (n.type && n.type !== "doc") text += " "; n.content?.forEach(walk); };
+  if (doc) walk(doc);
+  return text.trim().split(/\s+/).filter(Boolean).length;
+};
 
 const tbBtn = (on?: boolean) => cn("inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-md px-2.5 text-[13px] font-semibold transition-colors hover:bg-primary-soft sm:min-h-7", on ? "text-primary" : "text-foreground");
 const Sep = () => <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />;
@@ -81,6 +90,9 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Sep />
       <UrlPopover label="Link" active={editor.isActive("link")} initial={() => (editor.getAttributes("link").href as string | undefined) ?? ""} onApply={(u) => { if (u) c().extendMarkRange("link").setLink({ href: u }).run(); else c().extendMarkRange("link").unsetLink().run(); }} onRemove={() => c().extendMarkRange("link").unsetLink().run()} />
       <UrlPopover label="Ảnh" initial={() => ""} onApply={(u) => c().setImage({ src: u }).run()} check={(u) => (/^https?:\/\//.test(u) ? null : "Địa chỉ ảnh phải bắt đầu bằng http:// hoặc https://")} />
+      <Sep />
+      {b("Checklist", () => c().toggleTaskList().run(), editor.isActive("taskList"))}
+      <span className="ml-auto flex items-center"><MarkdownButtons editor={editor} name="bai-viet" className={tbBtn()} /></span>
     </div>
   );
 }
@@ -103,9 +115,15 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   const [check, setCheck] = useState<CheckResult | null>(null);
   const loaded = true;
   const docRef = useRef<JSONContent | null>(c0?.body ?? null);
-  const [words, setWords] = useState(0);
+  const [words, setWords] = useState(() => wordsOfDoc(c0?.body));
   const countWords = (e: Editor) => setWords(e.getText().trim().split(/\s+/).filter(Boolean).length);
-  const editor = useEditor({ extensions: EDITOR_EXTENSIONS, content: c0?.body ?? "", editorProps: { attributes: { class: "tiptap-doc", "aria-label": "Nội dung bài", "data-testid": "body-editor" } }, onCreate: ({ editor: e }) => countWords(e), onUpdate: ({ editor: e }) => { docRef.current = e.getJSON(); countWords(e); } });
+  const { editor, view: editorView } = useNotionEditor({
+    content: c0?.body ?? "",
+    editable: true,
+    attributes: { class: "tiptap-doc", "aria-label": "Nội dung bài", "data-testid": "body-editor" },
+    ctx: { searchPeople: async (q) => (await lookupPeople({ q })).map((p) => ({ id: p.id, label: p.full_name })) },
+    onUpdate: (e) => { docRef.current = e.getJSON(); countWords(e); },
+  });
   const [preview, setPreview] = useState<JSONContent | null | false>(false);
   // Top bar chip: "Bản nháp mới" until the first save, then the state of the article (same labels as "Bài viết của tôi").
   const [saved, setSaved] = useState(false);
@@ -190,10 +208,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
             )}
             <div className={cn("tiptap-edit overflow-hidden rounded-[9px] border border-border bg-card", preview !== false && "hidden")}>
               {editor && <Toolbar editor={editor} />}
-              <div className="relative">
-                <EditorContent editor={editor} />
-                {words === 0 && editor?.isEmpty && <span aria-hidden className="pointer-events-none absolute top-3 left-3 text-[15px] text-faint">Viết nội dung chi tiết bài hướng dẫn, quy trình hoặc tài liệu sản phẩm tại đây...</span>}
-              </div>
+              <NotionEditorView editor={editor} view={editorView} hints={["Viết nội dung chi tiết bài hướng dẫn, quy trình hoặc tài liệu sản phẩm tại đây... Gõ / để chèn khối."]} />
             </div>
             <IssueList check={check} path="body" />
           </div>

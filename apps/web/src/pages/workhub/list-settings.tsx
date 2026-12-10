@@ -155,6 +155,15 @@ function Rules({ list }: { list: ListDetail }) {
           <Switch key={r} label={ROLE_LABEL[r]} disabled={!can} checked={list.matrix.see_others?.[r] ?? true} testid={`see-others-${r}`} onChange={(v) => void act(() => put(`/workspace/lists/${list.id}/permissions`, { role: r, permission: "see_others", allowed: v }))} />
         ))}
       </div>
+      {([["edit_sections", "Sửa nhóm", "Thêm, sửa, xoá nhóm công việc."], ["edit_notes", "Sửa ghi chú", "Sửa mục tiêu và ghi chú của list."]] as const).map(([perm, title, hint]) => (
+        <div key={perm} className="flex flex-col gap-1 border-t border-border-soft pt-3" data-testid={`matrix-${perm}`}>
+          <h4 className="text-sm font-semibold">{title}</h4>
+          <p className="text-xs text-muted-foreground">{hint} Quản lý list luôn sửa được.</p>
+          {roles.map((r) => (
+            <Switch key={r} label={ROLE_LABEL[r]} disabled={!can} checked={list.matrix[perm]?.[r] ?? false} testid={`${perm}-${r}`} onChange={(v) => void act(() => put(`/workspace/lists/${list.id}/permissions`, { role: r, permission: perm, allowed: v }))} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

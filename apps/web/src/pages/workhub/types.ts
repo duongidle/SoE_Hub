@@ -154,7 +154,15 @@ export interface CommentItem {
   deleted_at: string | null;
   deleted_by: string | null;
   deleted_by_name: string | null;
+  /** A comment on a piece of text (Mô tả, Kết quả, Ghi chú list): the words as they were, and what the mark says now. */
+  anchor: { region: AnchorRegion; mark_id: string; quote: string } | null;
+  anchor_state: "ok" | "changed" | "removed" | null;
+  anchor_current: string | null;
+  resolved: boolean;
+  files: CommentFile[];
 }
+export type AnchorRegion = "description" | "result" | "note";
+export interface CommentFile { file_id: string; filename: string; content_type: string; size_bytes: number }
 
 export interface ListOrder { list_id: string; orders: { section_id: string | null; task_ids: string[]; updated_at: string }[] }
 

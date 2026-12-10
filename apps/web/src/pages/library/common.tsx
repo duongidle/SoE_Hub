@@ -1,14 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Check, Copy, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import Image from "@tiptap/extension-image";
-import Link2 from "@tiptap/extension-link";
-import { Table } from "@tiptap/extension-table";
-import TableCell from "@tiptap/extension-table-cell";
-import TableHeader from "@tiptap/extension-table-header";
-import TableRow from "@tiptap/extension-table-row";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import { buildExtensions } from "@/components/rich-editor/extensions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
@@ -96,15 +90,8 @@ export function Snippet({ html }: { html: string }) {
   return <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="snippet">{out}</p>;
 }
 
-export const EDITOR_EXTENSIONS = [
-  StarterKit.configure({ heading: { levels: [2, 3] } }),
-  Link2.configure({ openOnClick: false, autolink: true }),
-  Image,
-  Table.configure({ resizable: false }),
-  TableRow,
-  TableHeader,
-  TableCell,
-];
+/** The extensions of the shared editor, without the parts of a screen: enough to read every block (Knowledge reading, version preview). */
+export const EDITOR_EXTENSIONS = buildExtensions();
 
 /** Tiptap document, read only. */
 export function RichView({ doc }: { doc: JSONContent | null }) {

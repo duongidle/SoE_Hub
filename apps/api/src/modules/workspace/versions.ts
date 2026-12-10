@@ -78,7 +78,7 @@ export const workspaceVersionOperations = [
   defineQuery({
     name: "workspace.content.version.list",
     summary: "Các phiên bản của Mô tả, Kết quả của một việc hoặc Ghi chú của một list: người lưu, giờ lưu; mới nhất trước.",
-    description: "Các lần lưu liên tiếp của cùng một người trong 10 phút gộp thành một phiên bản. Ai thấy việc (hoặc mở được list) thì xem được; không thấy: not_found. Tối đa 200 phiên bản, không kèm nội dung (xem một phiên bản: `workspace.content.version.get`). Phiên bản cũ giữ 365 ngày, bản mới nhất luôn giữ.",
+    description: "Các lần lưu liên tiếp của cùng một người trong 5 phút gộp thành một phiên bản. Ai thấy việc (hoặc mở được list) thì xem được; không thấy: not_found. Tối đa 200 phiên bản, không kèm nội dung (xem một phiên bản: `workspace.content.version.get`). Phiên bản cũ giữ 365 ngày, bản mới nhất luôn giữ.",
     permission: READ,
     aiAllowed: true,
     input: z.object(Target),

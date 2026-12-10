@@ -393,3 +393,45 @@ button, a, input, select, textarea { transition-duration: 130ms; }
 .tiptap-doc th, .tiptap-doc td { border: 1px solid var(--color-border); padding: 0.35rem 0.6rem; min-width: 4rem; vertical-align: top; }
 .tiptap-doc th { background: var(--color-muted); font-weight: 600; }
 .tiptap-edit .tiptap-doc { min-height: 16rem; padding: 0.75rem; }
+
+/* The shared editor (Workhub and Knowledge): more blocks than the first Knowledge editor. */
+.tiptap-doc h1 { font-size: 1.6rem; font-weight: 600; margin: 1.5em 0 0.45em; }
+.tiptap-doc > :first-child { margin-top: 0; }
+.tiptap-doc hr { border: 0; border-top: 1px solid var(--color-border); margin: 1em 0; }
+.tiptap-doc :not(pre) > code { background: var(--color-muted); border-radius: 4px; padding: 0.1em 0.3em; }
+.tiptap-doc ul[data-type="taskList"] { list-style: none; padding-left: 0.25rem; }
+.tiptap-doc ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.5rem; }
+.tiptap-doc ul[data-type="taskList"] li > label { flex: none; display: flex; align-items: center; height: 1.7em; margin: 0; user-select: none; }
+.tiptap-doc ul[data-type="taskList"] li > label input { width: 1rem; height: 1rem; accent-color: var(--color-primary); }
+.tiptap-doc ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.tiptap-doc ul[data-type="taskList"] li > div > p { margin: 0; }
+.tiptap-doc ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--color-muted-foreground); text-decoration: line-through; }
+.tiptap-doc .callout { background: var(--color-info-bg); border: 1px solid var(--color-info-border); border-radius: 10px; padding: 0.4rem 0.9rem; margin: 0.8em 0; }
+.tiptap-doc .toggle { display: flex; align-items: flex-start; gap: 0.15rem; margin: 0.4em 0; }
+.tiptap-doc .toggle-btn { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.7em; border-radius: 6px; color: var(--color-muted-foreground); cursor: pointer; }
+.tiptap-doc .toggle-btn:hover { background: var(--color-muted); }
+.tiptap-doc .toggle-btn svg { transition: transform 0.12s; }
+.tiptap-doc .toggle[data-open="true"] .toggle-btn svg { transform: rotate(90deg); }
+.tiptap-doc .toggle-body { flex: 1; min-width: 0; }
+.tiptap-doc .toggle-body > div > :first-child { font-weight: 600; margin-top: 0; }
+.tiptap-doc .toggle-body > div > :not(:first-child) { margin-left: 0; }
+.tiptap-doc .toggle[data-open="false"] .toggle-body > div > :not(:first-child) { display: none; }
+.tiptap-doc a.link-card { display: flex; flex-direction: column; gap: 0.1rem; text-decoration: none; color: inherit; border: 1px solid var(--color-border); border-radius: 10px; padding: 0.55rem 0.8rem; margin: 0.6em 0; background: var(--color-card); }
+.tiptap-doc a.link-card:hover { background: var(--color-muted); }
+.tiptap-doc .link-card-title { font-weight: 600; }
+.tiptap-doc .link-card-host { font-size: 0.8rem; color: var(--color-muted-foreground); }
+.tiptap-doc .file-block { margin: 0.5em 0; }
+.tiptap-doc .file-block-btn { display: inline-flex; max-width: 100%; align-items: center; gap: 0.5rem; border: 1px solid var(--color-border-soft); border-radius: 8px; background: var(--color-card); padding: 0.3rem 0.6rem; font-size: 0.9rem; cursor: pointer; }
+.tiptap-doc .file-block-btn:hover { background: var(--color-muted); }
+.tiptap-doc .mention { background: var(--color-primary-soft); color: var(--color-primary); border-radius: 4px; padding: 0 0.2em; font-weight: 500; }
+.tiptap-doc .task-mention { background: var(--color-muted); color: var(--color-foreground); }
+.tiptap-doc .comment-anchor { background: var(--color-warn-bg); border-bottom: 2px solid var(--color-warn-border); cursor: pointer; }
+.tiptap-doc .comment-anchor.is-active { background: var(--color-warn-border); }
+.tiptap-doc .ProseMirror-selectednode { outline: 2px solid var(--color-primary-border); outline-offset: 2px; border-radius: 6px; }
+.tiptap-doc pre .hljs-comment, .tiptap-doc pre .hljs-quote { color: var(--color-muted-foreground); font-style: italic; }
+.tiptap-doc pre .hljs-keyword, .tiptap-doc pre .hljs-selector-tag, .tiptap-doc pre .hljs-literal, .tiptap-doc pre .hljs-built_in { color: var(--color-primary); }
+.tiptap-doc pre .hljs-string, .tiptap-doc pre .hljs-attr, .tiptap-doc pre .hljs-regexp { color: var(--color-ok); }
+.tiptap-doc pre .hljs-number, .tiptap-doc pre .hljs-symbol, .tiptap-doc pre .hljs-variable { color: var(--color-warn); }
+.tiptap-doc pre .hljs-title, .tiptap-doc pre .hljs-function, .tiptap-doc pre .hljs-type, .tiptap-doc pre .hljs-class { color: var(--color-info); }
+.tiptap-doc pre .hljs-deletion { color: var(--color-bad); }
+

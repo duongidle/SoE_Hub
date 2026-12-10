@@ -1,18 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EditorContent, useEditor } from "@tiptap/react";
-import { Bold, Download, Italic, List, ListOrdered, Paperclip, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Download, Paperclip, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Field, Input, Modal, Notice, Select, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/datahub/api";
-import { useReportSave, type SaveState } from "@/lib/save-status";
-import { cn } from "@/lib/utils";
-import { EDITOR_EXTENSIONS } from "@/pages/library/common";
 import { uploadError } from "@/pages/datahub/attachment-field";
 import { del, post, put, taskPath, useAct, usePeopleByIds, WS } from "./api";
+import { RegionEditor } from "./region-editor";
 import { FIELD_LABEL, PRIORITY_LABEL, recurrenceText, STATUS_LABEL, vnDateOf, vnStamp, weekdayName } from "./model";
 import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent } from "./types";
 
@@ -33,88 +30,42 @@ export function ReasonDialog({ title, label, confirmLabel, required, danger, onC
 
 // ---- Mô tả / Kết quả -------------------------------------------------------------------------------------------------------------------------
 
-const toolBtn = "grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary sm:size-7";
+const HINTS = ["Xong thì có gì?", "Việc từ đâu, ai yêu cầu? (dán link)", "Cần file nào?", "Đã làm tới đâu?"];
 
-/** The editor of one region of a task (the editor of Knowledge, no extras in wave 1). Saves itself 1 s after typing stops and when it loses focus. */
+/** The editor of one region of a task (Mô tả, Kết quả): the shared Notion-style editor (`RegionEditor`), files kept on the task. */
 export function RichField({ taskId, region, label, content, editable }: { taskId: string; region: "description" | "result"; label: string; content: TaskContent | undefined; editable: boolean }) {
   const qc = useQueryClient();
-  const version = useRef(content?.version ?? 0);
-  const dirty = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [state, setState] = useState<SaveState>("idle");
-  const [conflict, setConflict] = useState<number | null>(null);
-  useReportSave(`ws-content-${region}`, state);
-  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
-  const canEdit = useRef(editable);
-
-  const save = async (force?: number) => {
-    const ed = editorRef.current;
-    if (!ed || !dirty.current) return;
-    clearTimeout(timer.current);
-    setState("saving");
-    try {
-      const r = await put<{ version: number }>(taskPath(taskId, `/content/${region}`), { text: ed.getText(), json: ed.getJSON(), version: force ?? version.current });
-      version.current = r.version;
-      dirty.current = false;
-      setConflict(null);
-      setState("saved");
-      void qc.invalidateQueries({ queryKey: [WS, "history", taskId] });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "conflict" && typeof e.details?.current_version === "number") {
-        setConflict(e.details.current_version);
-        setState("error");
-      } else {
-        setState("error");
-        notify.error(e instanceof Error ? e.message : "Không lưu được.");
-      }
-    }
-  };
-  const later = () => { if (!canEdit.current) return; dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(() => void save(), 1000); };
-
-  const editor = useEditor(
-    {
-      extensions: EDITOR_EXTENSIONS,
-      content: (content?.content as object | null) ?? "",
-      editable,
-      onUpdate: later,
-      onBlur: () => void save(),
-      editorProps: { attributes: { class: "tiptap-doc min-h-[4.5rem] !max-w-none px-3 py-2 text-sm", "aria-label": label, "data-testid": `editor-${region}` } },
+  const attach = {
+    upload: async (file: File) => {
+      const f = await uploadFile(file);
+      await post(taskPath(taskId, "/attachments"), { file_id: f.id, region });
+      void qc.invalidateQueries({ queryKey: [WS, "task", taskId] });
+      return { id: f.id, filename: f.filename, size_bytes: f.size_bytes };
     },
-    [taskId, region],
-  );
-  useEffect(() => { editorRef.current = editor; }, [editor]);
-  useEffect(() => { canEdit.current = editable; editor?.setEditable(editable, false); }, [editor, editable]);
-  // Leaving the panel with a change not yet sent: send it.
-  useEffect(() => () => { clearTimeout(timer.current); void save(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const takeServer = async () => {
-    const fresh = await api<{ contents: TaskContent[] }>("GET", taskPath(taskId));
-    const c = fresh.contents.find((x) => x.region === region);
-    version.current = c?.version ?? 0;
-    dirty.current = false;
-    editor?.commands.setContent((c?.content as object | null) ?? "");
-    setConflict(null);
-    setState("idle");
+    download: async (fileId: string) => {
+      const r = await api<{ url: string }>("GET", taskPath(taskId, `/attachments/${fileId}/download-url`));
+      window.open(r.url, "_blank", "noopener");
+    },
   };
-
   return (
-    <div className={cn("rounded-[10px] border border-border bg-card", !editable && "bg-muted/40")}>
-      {editable && editor && (
-        <div className="flex items-center gap-0.5 border-b border-border-soft px-1.5 py-1" role="toolbar" aria-label={`Định dạng ${label}`}>
-          <button type="button" className={toolBtn} aria-pressed={editor.isActive("bold")} aria-label="In đậm" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={14} aria-hidden /></button>
-          <button type="button" className={toolBtn} aria-pressed={editor.isActive("italic")} aria-label="In nghiêng" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={14} aria-hidden /></button>
-          <button type="button" className={toolBtn} aria-pressed={editor.isActive("bulletList")} aria-label="Danh sách chấm" onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={14} aria-hidden /></button>
-          <button type="button" className={toolBtn} aria-pressed={editor.isActive("orderedList")} aria-label="Danh sách số" onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={14} aria-hidden /></button>
-        </div>
-      )}
-      <EditorContent editor={editor} />
-      {conflict !== null && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-t border-warn-border bg-warn-bg p-3 text-sm">
-          <span>Phần này vừa được người khác sửa.</span>
-          <span className="flex gap-2"><Button variant="secondary" onClick={() => void takeServer()}>Lấy bản mới</Button><Button onClick={() => void save(conflict)}>Giữ bản của tôi</Button></span>
-        </div>
-      )}
-    </div>
+    <RegionEditor
+      object={{ type: "task", id: taskId }}
+      region={region}
+      label={label}
+      testid={`editor-${region}`}
+      content={content?.content ?? null}
+      version={content?.version ?? 0}
+      editable={editable}
+      hints={region === "description" ? HINTS : undefined}
+      attach={attach}
+      save={async (json, text, version) => (await put<{ version: number }>(taskPath(taskId, `/content/${region}`), { text, json, version })).version}
+      reload={async () => {
+        const fresh = await api<{ contents: TaskContent[] }>("GET", taskPath(taskId));
+        const c = fresh.contents.find((x) => x.region === region);
+        return { content: c?.content ?? null, version: c?.version ?? 0 };
+      }}
+      onSaved={() => void qc.invalidateQueries({ queryKey: [WS, "history", taskId] })}
+    />
   );
 }
 

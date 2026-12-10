@@ -1,31 +1,37 @@
-import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/person";
 import { cn } from "@/lib/utils";
-import { EDITOR_EXTENSIONS } from "@/pages/library/common";
-import { patch, useAct, usePeopleByIds } from "./api";
+import { api } from "@/lib/api";
+import { put, usePeopleByIds, WS } from "./api";
 import { Comments } from "./comments";
 import { progressOf, sectionLateDays, splitBySection } from "./list-views/progress";
 import { isOpenStatus, isOverdue, ROLE_LABEL, vnToday } from "./model";
+import { RegionEditor } from "./region-editor";
 import type { ListDetail, Task } from "./types";
 
-/** The note of the list (design 2.3): an editor, saved when it loses focus. Only a person the matrix lets edit notes can type. */
+/** The note of the list (design 2.3): the shared editor, saved by itself. Only a person the matrix lets edit notes can type; the others read. */
 function ListNote({ list }: { list: ListDetail }) {
-  const act = useAct();
-  const version = useRef(list.version);
-  useEffect(() => { version.current = list.version; }, [list.version]);
-  const editor = useEditor({
-    extensions: EDITOR_EXTENSIONS,
-    content: (list.note as object | null) ?? "",
-    editable: list.can.edit_notes,
-    onBlur: ({ editor: ed }) => {
-      if (JSON.stringify(ed.getJSON()) === JSON.stringify(list.note ?? { type: "doc", content: [{ type: "paragraph" }] })) return;
-      void act(() => patch(`/workspace/lists/${list.id}`, { note: ed.getJSON(), version: version.current }));
-    },
-    editorProps: { attributes: { class: "tiptap-doc min-h-[5rem] !max-w-none px-3 py-2 text-sm", "aria-label": "Ghi chú của list", "data-testid": "list-note" } },
-  }, [list.id]);
-  return <div className={cn("rounded-[10px] border border-border bg-card", !list.can.edit_notes && "bg-muted/40")}><EditorContent editor={editor} /></div>;
+  const qc = useQueryClient();
+  return (
+    <RegionEditor
+      object={{ type: "list", id: list.id }}
+      region="note"
+      label="Ghi chú của list"
+      testid="list-note"
+      content={list.note}
+      version={list.version}
+      followVersion
+      editable={list.can.edit_notes}
+      minHeight="5rem"
+      save={async (json, _text, version) => (await put<{ version: number }>(`/workspace/lists/${list.id}/note`, { note: json, version })).version}
+      reload={async () => {
+        const l = await api<ListDetail>("GET", `/workspace/lists/${list.id}`);
+        return { content: l.note, version: l.version };
+      }}
+      onSaved={() => void qc.invalidateQueries({ queryKey: [WS, "list", list.id] })}
+    />
+  );
 }
 
 function Block({ title, children, testid }: { title: string; children: React.ReactNode; testid?: string }) {
