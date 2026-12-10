@@ -17,8 +17,9 @@ import { idToPath } from "@soe/shared";
 import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, usePeopleByIds, useTask, useTaskHistory } from "./api";
 import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
 import { dueText, estimateText, isOpenStatus, isOverdue, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
-import { ApprovalKind, Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor } from "./panel-parts";
+import { Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor } from "./panel-parts";
 import { Comments } from "./comments";
+import { ApprovalChain, ForwardDialog, type ForwardKind } from "./approval-actions";
 import { RowField } from "./row-bits";
 import { TickButton } from "./task-row";
 import type { TaskDetail } from "./types";
@@ -88,9 +89,9 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const track = (p: Promise<unknown>) => { writes.current = Promise.all([writes.current, p]); };
   const [slipFlag, setSlipFlag] = useState<ReadonlySet<string>>(new Set());
-  const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | null>(null);
+  const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | ForwardKind | null>(null);
   const [newChild, setNewChild] = useState("");
-  const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by]);
+  const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by, ...(t?.approval_info.steps.map((s) => s.approver_id) ?? [])]);
 
   if (q.isError) {
     return (
@@ -133,9 +134,9 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
     const r = await act(() => post(taskPath(t.id, "/cancel"), { reason, version: t.version, recurrence }));
     if (r) setDlg(null);
   };
-  const decide = async (decision: "approve" | "return", note?: string) => {
+  const decide = async (decision: "approve" | "return" | "forward" | "approve_forward", note?: string, forwardTo?: string) => {
     await writes.current;
-    const r = await act(() => post(taskPath(t.id, "/approval"), { decision, note: note || undefined, version: t.version }), (e) => {
+    const r = await act(() => post(taskPath(t.id, "/approval"), { decision, note: note || undefined, forward_to: forwardTo, version: t.version }), (e) => {
       const m = missingFromError(e);
       if (!m) return false;
       setSlipFlag(new Set(m.fields.map((x) => x.id)));
@@ -193,7 +194,19 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
                   <RegionFields taskId={t.id} fields={t.fields} region="review" flag={slipFlag} track={track} rowId={rowId} />
                 </div>
               )}
-              {info.can_decide && <div className="mt-2 flex gap-2"><Button onClick={() => void decide("approve")}>Duyệt</Button><Button variant="secondary" onClick={() => setDlg("return")}>Trả lại</Button></div>}
+              {(info.can_decide || (ownEdit && t.assignee_id !== me)) && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {info.can_decide && (
+                    <>
+                      <Button onClick={() => void decide("approve")}>Duyệt</Button>
+                      <Button variant="secondary" onClick={() => setDlg("forward")}>Chuyển tiếp</Button>
+                      <Button variant="secondary" onClick={() => setDlg("approve_forward")}>Duyệt và chuyển tiếp</Button>
+                      <Button variant="secondary" onClick={() => setDlg("return")}>Trả lại</Button>
+                    </>
+                  )}
+                  {ownEdit && t.assignee_id !== me && <Button variant={info.can_decide ? "ghost" : "secondary"} data-testid="reassign-approver" onClick={() => setDlg("reassign")}>Đổi người duyệt</Button>}
+                </div>
+              )}
             </section>
           )}
           {t.status !== "review" && slipVisible(t.fields) && (
@@ -202,11 +215,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
               <RegionFields taskId={t.id} fields={t.fields} region="review" rowId={rowId} />
             </section>
           )}
-          {info.steps.length > 0 && (
-            <ul className="flex flex-col gap-1 text-xs text-muted-foreground" aria-label="Chuỗi duyệt" data-testid="approval-steps">
-              {info.steps.map((s, i) => <li key={i}>Lượt {s.round}: {s.actor_name ?? "Một người"} · {ApprovalKind[s.kind] ?? s.kind}{s.note ? ` — ${s.note}` : ""} · {vnStamp(s.at)}</li>)}
-            </ul>
-          )}
+          {info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
 
           {t.due_request && (
             <section className="rounded-[10px] border border-info-border bg-info-bg p-3 text-sm" aria-label="Xin dời hạn" data-testid="due-request">
@@ -343,6 +352,12 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
       )}
       {dialog}
       {dlg === "cancel" && <CancelDialog recurring={!!t.recurrence_id} onClose={() => setDlg(null)} onConfirm={cancel} />}
+      {(dlg === "forward" || dlg === "approve_forward") && (
+        <ForwardDialog kind={dlg} excludeIds={[me, ...(t.assignee_id ? [t.assignee_id] : [])]} onClose={() => setDlg(null)} onConfirm={(p, n) => decide(dlg, n, p.id)} />
+      )}
+      {dlg === "reassign" && (
+        <ForwardDialog kind="reassign" excludeIds={[...(t.assignee_id ? [t.assignee_id] : []), ...(t.current_approver_id ? [t.current_approver_id] : [])]} onClose={() => setDlg(null)} onConfirm={async (p, n) => { const r = await act(() => post(taskPath(t.id, "/approval/reassign"), { approver_id: p.id, note: n || undefined, version: t.version })); if (r) setDlg(null); }} />
+      )}
       {dlg === "return" && <ReasonDialog title="Trả lại việc" label="Lý do trả lại" required confirmLabel="Trả lại" onClose={() => setDlg(null)} onConfirm={(n) => decide("return", n)} />}
       {dlg === "reject" && <ReasonDialog title="Không đồng ý dời hạn" label="Bình luận" required confirmLabel="Không đồng ý" onClose={() => setDlg(null)} onConfirm={async (n) => { const r = await act(() => put(taskPath(t.id, "/due-requests/open"), { decision: "reject", note: n, version: t.version })); if (r) setDlg(null); }} />}
       {dlg === "due" && <DueRequestDialog current={t.due_date!} onClose={() => setDlg(null)} onSend={async (b) => { const r = await act(() => post(taskPath(t.id, "/due-requests"), b)); if (r) setDlg(null); }} />}

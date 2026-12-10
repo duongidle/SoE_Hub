@@ -28,8 +28,8 @@ function readCookie(name: string): string | null {
 }
 
 /** Calls the REST API with the session cookie. Writes send the CSRF header (double submit). Returns `data`. */
-export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { accept: "application/json" };
+export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { accept: "application/json", ...extraHeaders };
   if (method !== "GET") {
     const csrf = readCookie("soe_csrf");
     if (csrf) headers["x-csrf-token"] = csrf;

@@ -3,7 +3,11 @@ import { Button, ConfirmDialog, Field, Input, Modal, Select, Tabs, Textarea } fr
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
+import { idToPath } from "@soe/shared";
+import { useUrlState } from "@/lib/use-url-state";
+import { useMe } from "@/lib/session";
 import { del, patch, post, put, useAct, useFolders, usePeopleByIds } from "./api";
+import { DuplicateListDialog, SaveTemplateDialog } from "./templates";
 import { PersonSelect, PersonValue } from "./fields";
 import { FieldsEditor } from "./list-fields";
 import { SectionsEditor } from "./list-sections";
@@ -15,8 +19,11 @@ type TabId = "info" | "team" | "rules" | "sections" | "fields" | "more";
 export const LIST_COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7"];
 const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "board", label: "Kanban" }, { value: "calendar", label: "Lịch" }];
 
-function Info({ list, onGone }: { list: ListDetail; onGone: () => void }) {
+function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void; onClose: () => void }) {
   const act = useAct();
+  const roles = useMe().data?.user.roles ?? [];
+  const [, setU] = useUrlState({ list: "", viec: "", tab: "", xem: "" });
+  const [tplDlg, setTplDlg] = useState<"save" | "dup" | null>(null);
   const folders = useFolders();
   const [f, setF] = useState({ name: list.name, icon: list.icon ?? "", color: list.color ?? "", goal: list.goal ?? "", start: list.start_date ?? "", due: list.due_date ?? "", status: list.status as ListStatus, priority: list.priority ?? "", view: list.default_view ?? "", folder: list.folder_id ?? "" });
   const [closing, setClosing] = useState<{ open: number } | null>(null);
@@ -87,11 +94,15 @@ function Info({ list, onGone }: { list: ListDetail; onGone: () => void }) {
       </div>
 
       <div className="flex flex-wrap gap-2 border-t border-border-soft pt-3">
+        {list.can.manage && <Button variant="secondary" data-testid="save-as-template" onClick={() => setTplDlg("save")}>Lưu thành mẫu</Button>}
+        {list.can.manage && <Button variant="secondary" data-testid="duplicate-list-btn" onClick={() => setTplDlg("dup")}>Nhân bản list</Button>}
         {list.can.change_kind && <Button variant="secondary" onClick={() => void changeKind()}>{list.kind === "team" ? "Đổi thành list cá nhân" : "Đổi thành list của team"}</Button>}
         {list.kind === "team" && list.my_role && <Button variant="secondary" onClick={() => void act(() => post(`/workspace/lists/${list.id}/leave`)).then((r) => { if (r) onGone(); })}>Rời list</Button>}
         {list.can.delete && <Button variant="danger" onClick={() => setDelAsk(true)}>Xoá list</Button>}
       </div>
 
+      {tplDlg === "save" && <SaveTemplateDialog list={list} canTree={roles.includes("leader") || roles.includes("manager")} onClose={() => setTplDlg(null)} />}
+      {tplDlg === "dup" && <DuplicateListDialog list={list} onClose={() => setTplDlg(null)} onCreated={(id) => { onClose(); setU({ list: idToPath(id), viec: "", tab: "", xem: "" }); }} />}
       {closing && (
         <Modal title={`List còn ${closing.open} việc mở`} open onClose={() => setClosing(null)}>
           <p className="text-sm">Đóng list thì huỷ hết các việc đang mở, hay giữ chúng mở?</p>
@@ -177,7 +188,7 @@ export function ListSettings({ list, me, onClose, onGone }: { list: ListDetail; 
       <div data-testid="list-settings">
         {!list.can.manage && <p className="mb-3 rounded-card border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">Chỉ Quản lý list sửa được các mục này. Bạn vẫn ghim, đổi thư mục của tôi và rời list được.</p>}
         <Tabs value={tab} onChange={setTab} items={items} />
-        {tab === "info" && <Info list={list} onGone={onGone} />}
+        {tab === "info" && <Info list={list} onGone={onGone} onClose={onClose} />}
         {tab === "team" && <Team list={list} me={me} />}
         {tab === "rules" && <Rules list={list} />}
         {tab === "sections" && <SectionsEditor list={list} />}

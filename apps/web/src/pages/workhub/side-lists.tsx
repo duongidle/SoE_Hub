@@ -1,4 +1,4 @@
-import { ChevronDown, Folder, FolderOpen, MoreHorizontal, Pin, Plus } from "lucide-react";
+import { ChevronDown, Folder, FolderOpen, LayoutTemplate, MoreHorizontal, Pin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Select } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { del, put, useAct, useFolders, useMyLists } from "./api";
 import { FolderDialog, MoveToFolderDialog, NewListDialog } from "./list-dialogs";
+import { DuplicateListDialog, TemplatesDialog } from "./templates";
 import type { FolderBrief, ListBrief } from "./types";
 
 const SHUT_KEY = "workhub-folders-shut";
@@ -14,7 +15,7 @@ const readShut = (): Set<string> => {
 };
 const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictographic}/u.test(s);
 
-function ListButton({ l, active, depth, onPick, onMove }: { l: ListBrief; active: boolean; depth: number; onPick: (id: string) => void; onMove: (l: ListBrief) => void }) {
+function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: ListBrief; active: boolean; depth: number; onPick: (id: string) => void; onMove: (l: ListBrief) => void; onDuplicate: (l: ListBrief) => void }) {
   const act = useAct();
   return (
     <div className="group flex items-center" data-testid="nav-list-row">
@@ -27,6 +28,7 @@ function ListButton({ l, active, depth, onPick, onMove }: { l: ListBrief; active
       <Menu trigger={<button type="button" aria-label={`Thao tác với list ${l.name}`} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"><MoreHorizontal size={14} aria-hidden /></button>}>
         <MenuItem onSelect={() => void act(() => put(`/workspace/lists/${l.id}/pin`, { pinned: !l.pinned }))}>{l.pinned ? "Bỏ ghim" : "Ghim lên đầu"}</MenuItem>
         <MenuItem onSelect={() => onMove(l)}>Đưa vào thư mục…</MenuItem>
+        <MenuItem onSelect={() => onDuplicate(l)}>Nhân bản list…</MenuItem>
       </Menu>
     </div>
   );
@@ -42,6 +44,8 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
   const [folderDlg, setFolderDlg] = useState<{ folder?: FolderBrief; parent?: string | null; scope?: "shared" | "personal" } | null>(null);
   const [moving, setMoving] = useState<ListBrief | null>(null);
   const [doomed, setDoomed] = useState<FolderBrief | null>(null);
+  const [templates, setTemplates] = useState(false);
+  const [dup, setDup] = useState<ListBrief | null>(null);
   const lists = useMyLists();
   const folders = useFolders();
   const [shut, setShut] = useState<Set<string>>(readShut);
@@ -87,7 +91,7 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
         {open && (
           <div className="flex flex-col gap-0.5">
             {(kids.get(f.id) ?? []).map((c) => renderFolder(c, depth + 1))}
-            {mine.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={depth + 1} onPick={onPick} onMove={setMoving} />)}
+            {mine.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={depth + 1} onPick={onPick} onMove={setMoving} onDuplicate={setDup} />)}
           </div>
         )}
       </div>
@@ -102,6 +106,7 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
   const newMenu = (
     <Menu align="start" trigger={<button type="button" aria-label="Tạo list hoặc thư mục" data-testid="side-new" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Plus size={14} aria-hidden /></button>}>
       <MenuItem onSelect={() => setNewList(true)}>List mới</MenuItem>
+      <MenuItem onSelect={() => setTemplates(true)}>Tạo list từ mẫu…</MenuItem>
       <MenuItem onSelect={() => setFolderDlg({})}>Thư mục mới</MenuItem>
     </Menu>
   );
@@ -110,12 +115,14 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
       <div className="flex items-center justify-between pl-3 pr-1 pt-1"><span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">List</span>{newMenu}</div>
       {!pinned.length && !folders.data?.length && !loose.length && <p className="px-3 py-1 text-xs text-faint">Chưa có list nào.</p>}
       <div className="contain-scroll-y flex max-h-[50dvh] flex-col gap-0.5 overflow-y-auto">
-        {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
+        {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} onDuplicate={setDup} />)}</>}
         {shared.length > 0 && <>{head("Thư mục chung")}{shared.map((f) => renderFolder(f, 0))}</>}
         {personal.length > 0 && <>{head("Thư mục của tôi")}{personal.map((f) => renderFolder(f, 0))}</>}
-        {loose.length > 0 && <>{(pinned.length > 0 || (folders.data?.length ?? 0) > 0) && head("Chưa vào thư mục")}{loose.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} />)}</>}
+        {loose.length > 0 && <>{(pinned.length > 0 || (folders.data?.length ?? 0) > 0) && head("Chưa vào thư mục")}{loose.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} onDuplicate={setDup} />)}</>}
       </div>
       {newList && <NewListDialog onClose={() => setNewList(false)} onCreated={onPick} />}
+      {templates && <TemplatesDialog onClose={() => setTemplates(false)} onCreated={onPick} />}
+      {dup && <DuplicateListDialog list={dup} onClose={() => setDup(null)} onCreated={onPick} />}
       {folderDlg && <FolderDialog {...folderDlg} canShared={canShared} onClose={() => setFolderDlg(null)} />}
       {moving && <MoveToFolderDialog list={moving} onClose={() => setMoving(null)} />}
       {doomed && <ConfirmDialog title={`Xoá thư mục «${doomed.name}»`} message="Các list bên trong ra ngoài thư mục, không bị xoá." confirmLabel="Xoá thư mục" onClose={() => setDoomed(null)} onConfirm={() => void act(() => del(`/workspace/folders/${doomed.id}`)).then(() => setDoomed(null))} />}
@@ -127,6 +134,7 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
 export function MobileLists({ listId, onPick }: { listId: string | null; onPick: (id: string | null) => void }) {
   const lists = useMyLists();
   const [newList, setNewList] = useState(false);
+  const [templates, setTemplates] = useState(false);
   return (
     <div className="flex gap-2 lg:hidden" data-testid="mobile-lists">
       <Select value={listId ?? ""} onChange={(e) => onPick(e.target.value || null)} aria-label="Chọn list">
@@ -134,7 +142,9 @@ export function MobileLists({ listId, onPick }: { listId: string | null; onPick:
         {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </Select>
       <button type="button" aria-label="List mới" onClick={() => setNewList(true)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card"><Plus size={16} aria-hidden /></button>
+      <button type="button" aria-label="Tạo list từ mẫu" onClick={() => setTemplates(true)} className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card"><LayoutTemplate size={16} aria-hidden /></button>
       {newList && <NewListDialog onClose={() => setNewList(false)} onCreated={onPick} />}
+      {templates && <TemplatesDialog onClose={() => setTemplates(false)} onCreated={onPick} />}
     </div>
   );
 }

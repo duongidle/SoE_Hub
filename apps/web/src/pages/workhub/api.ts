@@ -5,7 +5,7 @@ import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
-import type { CommentItem, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail } from "./types";
+import type { CommentItem, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -130,6 +130,13 @@ export function useAct() {
 }
 
 export const post = <T,>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
+/** A write that must not run twice (making tasks from a template): the same `key` returns the first answer. */
+export const postOnce = <T,>(path: string, body: unknown, key: string) => api<T>("POST", path, body, { "idempotency-key": key });
+
+/** The templates the person may use: their own and the shared ones of the tree (design 2.7). */
+export const useTemplates = (enabled = true) => useQuery({ queryKey: [WS, "templates"], enabled, staleTime: 30_000, queryFn: async () => (await api<{ items: TemplateBrief[] }>("GET", "/workspace/templates")).items });
+/** One template with its sample tasks (the editor and the preview before applying). */
+export const useTemplate = (id: string | null) => useQuery({ queryKey: [WS, "template", id], enabled: !!id, queryFn: () => api<TemplateDetail>("GET", `/workspace/templates/${id}`) });
 export const put = <T,>(path: string, body?: unknown) => api<T>("PUT", path, body ?? {});
 export const patch = <T,>(path: string, body?: unknown) => api<T>("PATCH", path, body ?? {});
 export const del = <T,>(path: string) => api<T>("DELETE", path);

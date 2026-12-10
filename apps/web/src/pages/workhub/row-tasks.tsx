@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LayoutTemplate } from "lucide-react";
 import { Button } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useRowTasks } from "./api";
 import { isOpenStatus, vnToday } from "./model";
 import { QuickAdd } from "./quick-add";
+import { ApplyTemplateDialog } from "./templates";
 import { TaskRow } from "./task-row";
 import { useTick } from "./use-tick";
 
@@ -22,12 +23,16 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
   const { tick, dialog } = useTick();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [applying, setApplying] = useState(false);
   const today = vnToday();
   const { open, done } = useMemo(() => ({ open: q.rows.filter((t) => isOpenStatus(t.status)), done: q.rows.filter((t) => !isOpenStatus(t.status)) }), [q.rows]);
   const row = (t: (typeof q.rows)[number]) => <TaskRow key={t.id} task={t} today={today} me={me} onOpen={setOpenId} onTick={(x) => void tick(x)} />;
   return (
     <div className="flex flex-col gap-3" data-testid="row-tasks">
-      <QuickAdd defaults={{ assigneeId: me, row: { table_id: tableId, row_id: rowId } }} placeholder="Giao việc: Gửi báo giá mai 15h @linh" />
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1 basis-60"><QuickAdd defaults={{ assigneeId: me, row: { table_id: tableId, row_id: rowId } }} placeholder="Giao việc: Gửi báo giá mai 15h @linh" /></div>
+        <Button variant="secondary" data-testid="apply-template-btn" onClick={() => setApplying(true)}><LayoutTemplate size={14} className="mr-1" aria-hidden />Áp mẫu</Button>
+      </div>
       {q.isLoading ? (
         <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
       ) : q.isError ? (
@@ -51,6 +56,7 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
       )}
       {q.hasNextPage && <div className="flex justify-center"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
       {dialog}
+      {applying && <ApplyTemplateDialog tableId={tableId} rowId={rowId} onClose={() => setApplying(false)} />}
       {openId && (
         <Suspense fallback={null}>
           <TaskPanel key={openId} id={openId} me={me} rowId={rowId} onClose={() => setOpenId(null)} onOpenTask={setOpenId} />

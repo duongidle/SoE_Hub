@@ -47,6 +47,7 @@ export interface ApprovalInfo {
   first_approver_source: string;
   current_approver_id: string | null;
   can_decide: boolean;
+  max_turns: number;
   steps: ApprovalStep[];
 }
 export type FieldRegion = "description" | "result" | "review";
@@ -167,3 +168,13 @@ export interface CommentFile { file_id: string; filename: string; content_type: 
 export interface ListOrder { list_id: string; orders: { section_id: string | null; task_ids: string[]; updated_at: string }[] }
 
 export interface RecurrenceOut { id: string; rule: RecurrenceRule; anchor: "due" | "completion"; end_kind: "never" | "until" | "count"; until_date: string | null; max_count: number | null; made_count: number; status: string }
+
+// ---- list templates (design 2.7) ----------------------------------------------------------------------------------------------------------------
+export type TemplateScope = "mine" | "tree";
+export interface TemplateBrief { id: string; name: string; scope: TemplateScope; owner_id: string; owner_name: string | null; sections: number; fields: number; tasks: number; can_edit: boolean; version: number; created_at: string; updated_at: string }
+/** Who gets a sample task: the person who applies the template, or the Leading person of the deal (null: nobody, the task goes to an Inbox). */
+export type TplAssignee = "applier" | "leading";
+export interface TplChild { name: string; description: unknown; priority: "high" | "medium" | "low" | null; approval: "required" | "none" | null; due_offset: number | null; assignee: TplAssignee | null; estimate_min: number | null }
+export interface TplTask extends TplChild { section: number | null; children: TplChild[] }
+export interface TemplateDetail extends TemplateBrief { payload: { v: 1; list: Record<string, unknown>; sections: { name: string }[]; fields: unknown[]; matrix: unknown[]; tasks: TplTask[] } }
+export interface TemplateMade { list: { id: string; name: string }; tasks_created: number; skipped_members: string[] }
