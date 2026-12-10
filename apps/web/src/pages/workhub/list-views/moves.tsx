@@ -84,13 +84,11 @@ export function useTaskMoves(me: string) {
 
   /** Task A must end before task B starts (a warning at the server, never a refusal for the dates). */
   const addDep = useCallback(async (beforeId: string, afterId: string) => {
-    const r = await act(() => post<{ warning: { code: string } | null }>("/workspace/task-deps", { before_id: beforeId, after_id: afterId }), (e) => {
+    return act(() => post<{ warning: { code: string } | null }>("/workspace/task-deps", { before_id: beforeId, after_id: afterId }), (e) => {
       const reason = (e as { details?: { reason?: string } })?.details?.reason;
       const text = DEP_REASON[reason ?? ""];
       if (text) { notify.error(text); return true; }
     });
-    if (r?.warning) notify.info("Việc sau bắt đầu trước khi việc trước kết thúc.");
-    return r;
   }, [act]);
   const removeDep = useCallback((beforeId: string, afterId: string) => act(() => del(`/workspace/task-deps/${beforeId}/${afterId}`)), [act]);
 

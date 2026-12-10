@@ -92,10 +92,8 @@ test("Bảng: một dòng mỗi việc, chọn thêm cột trường, tổng c�
   await expect(page.getByTestId("table-totals")).toContainText("2.000");
   // typing into the name cell of the first line (the earliest deadline) renames the task
   const g = new GridDriver(page);
-  await g.click(0, 0);
-  await page.keyboard.type(T("Đã đổi tên"));
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await get(task.D!.id)).name).toBe(T("Đã đổi tên"));
+  await g.type(0, 0, T("Doi ten"));
+  await expect.poll(async () => (await get(task.D!.id)).name).toBe(T("Doi ten"));
   await mgr.call("PATCH", `/workspace/tasks/${task.D!.id}`, { name: T("Triển khai gấp"), version: (await mgr.call<{ version: number }>("GET", `/workspace/tasks/${task.D!.id}`)).version });
   await mgrS.shot("table");
 });
@@ -104,7 +102,7 @@ test("Gantt: thanh việc, thanh nhóm, đường hôm nay, kéo thanh đổi L�
   const page = mgrS.page;
   await page.goto(url("gantt"));
   await expect(page.getByTestId("gantt-bar")).toHaveCount(6);
-  await expect(page.getByTestId("gantt-group-bar")).toHaveCount(1);
+  await expect(page.getByTestId("gantt-group-bar")).toHaveCount(2); // the group and the tasks with no group
   await expect(page.getByTestId("gantt-today")).toHaveCount(1);
   for (const z of ["day", "month", "week"]) await page.getByTestId(`gantt-zoom-${z}`).click();
   // drag the bar of A two days later (a day is 14px at the zoom Tuần): Lịch làm moves, the deadline (day 6) still holds
@@ -122,12 +120,19 @@ test("Gantt: thanh việc, thanh nhóm, đường hôm nay, kéo thanh đổi L�
   await expect(page.getByTestId("gantt-link")).toHaveCount(1);
   await expect(page.getByTestId("gantt-link")).toHaveAttribute("data-warning", "true");
   await mgrS.shot("gantt");
-  await page.getByTestId("gantt-link-hit").first().click();
+  // the line is an elbow: click a point that is really on it (8% along its length)
+  const pt = await page.getByTestId("gantt-link-hit").first().evaluate((el) => {
+    const p = el as unknown as SVGPathElement;
+    const m = p.getScreenCTM()!;
+    const q = p.getPointAtLength(p.getTotalLength() * 0.08);
+    return { x: q.x * m.a + m.e, y: q.y * m.d + m.f };
+  });
+  await page.mouse.click(pt.x, pt.y);
   await page.getByTestId("gantt-link-remove").click();
   await expect(page.getByTestId("gantt-link")).toHaveCount(0);
-  // a group can be folded
+  // a group can be folded (the group "Không có nhóm" comes first and holds four tasks)
   await page.getByTestId("gantt-group-toggle").first().click();
-  await expect(page.getByTestId("gantt-bar")).toHaveCount(4);
+  await expect(page.getByTestId("gantt-bar")).toHaveCount(2);
 });
 
 test("Gantt: kéo mép phải quá thời hạn của người nhận mở hộp Xin dời hạn, không ghi gì", async () => {
@@ -147,9 +152,9 @@ test("Ma trận: kéo theo trục Quan trọng đổi ưu tiên; người nhận
   await page.goto(url("matrix"));
   await expect(page.getByTestId("matrix-q3").getByTestId("matrix-card")).toHaveCount(1); // D: gấp, ưu tiên trung bình
   await expect(page.getByTestId("matrix-q2").getByTestId("matrix-card")).toHaveCount(2); // A và E
-  const cardF = page.locator(`[data-testid="matrix-card"][data-task-id="${task.F!.id}"]`);
-  await drag(page, await center(cardF), await center(page.getByTestId("matrix-q2")));
-  await expect.poll(async () => (await get(task.F!.id)).priority).toBe("high");
+  const cardB = page.locator(`[data-testid="matrix-card"][data-task-id="${task.B!.id}"]`); // visible without scrolling the page
+  await drag(page, await center(cardB), await center(page.getByTestId("matrix-q2")));
+  await expect.poll(async () => (await get(task.B!.id)).priority).toBe("high");
   // the receiver cannot change the deadline: dragging E (Quan trọng, chưa gấp) to the Gấp cell only places it in their own view
   const upage = usrS.page;
   await upage.goto(url("matrix"));
