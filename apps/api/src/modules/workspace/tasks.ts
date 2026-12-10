@@ -17,13 +17,12 @@ import { recordVersion } from "./content-versions";
 import { attachTags } from "./tags";
 import { recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
 
+import { DateStr, IsoTime, KINDS, OPEN_STATUSES, PRIORITIES, Priority, STATUSES, TimeStr } from "./task-consts";
+export { DateStr, IsoTime, KINDS, OPEN_STATUSES, PRIORITIES, Priority, STATUSES, TimeStr };
+
 export type Ctx = HandlerCtx<Actor>;
 export type TaskRow = typeof wsTasks.$inferSelect;
 
-export const OPEN_STATUSES = ["todo", "doing", "review"] as const;
-export const STATUSES = ["todo", "doing", "review", "done", "wont_do", "cancelled"] as const;
-export const PRIORITIES = ["high", "medium", "low"] as const;
-export const KINDS = ["task", "meeting"] as const;
 export const MAX_CHILDREN = 50;
 export const MAX_WATCHERS = 20;
 /** A meeting without an end time lasts this long (design 3.12, 8.1: 2 hours; the per-type table of design 8.1 comes with Workload). */
@@ -31,10 +30,6 @@ export const MEETING_DEFAULT_MIN = 120;
 export const isOpen = (s: string): boolean => (OPEN_STATUSES as readonly string[]).includes(s);
 
 const Uuid = z.uuid();
-export const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày dạng YYYY-MM-DD.");
-export const TimeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ dạng HH:MM.");
-export const IsoTime = z.iso.datetime({ offset: true });
-export const Priority = z.enum(PRIORITIES);
 const MeetingInfo = z.object({ guest: z.string().max(200).optional(), place: z.string().max(300).optional(), link: z.string().max(500).optional() });
 
 export const TaskOut = z.object({

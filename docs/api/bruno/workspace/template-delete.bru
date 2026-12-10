@@ -1,0 +1,21 @@
+meta {
+  name: workspace.template.delete
+  type: http
+  seq: 91
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/templates/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá một mẫu (list và việc đã tạo từ mẫu không bị ảnh hưởng).
+  Quyền: `workspace:list:write`.
+}

@@ -161,6 +161,7 @@ const TASK_PROPS = {
   description: STR("Markdown for the Description region (the giver writes it). For a meeting: the minutes."),
   result: STR("Markdown for the Result region (the receiver writes it)."),
   fields: { type: "object", description: "Custom fields by NAME (see custom_fields of task_get): {\"Link bản demo\": \"https://...\", \"Số giờ thực tế\": 3}. A select takes the option name; a person takes a person id; null clears. The giver fills the Description fields, the receiver and followers the Result fields." },
+  allow_duplicate: { type: "boolean", description: "Create only. By default an open task you made in the last 24 hours with the same name, receiver and deadline day is NOT made again: the item answers duplicate_of with the old id. Set true only when the user really wants a second copy." },
   children: { type: "array", maxItems: MAX_CHILDREN, description: "Sub-tasks to create under this task: {name, assignee_id?, due_date?, due_time?, priority?}. Create only.", items: { type: "object" } },
 };
 
@@ -231,7 +232,7 @@ const tasksSave: ToolDef = {
   description:
     "Create or update up to 50 tasks in one call (the standard use: turn meeting minutes into tasks for several people). An item without id creates, with id + version updates. Each item is saved on its own: the answer lists, per item, ok with id and version, or the error with the reason (a failed item never blocks the others). " +
     "Rules: the DEADLINE BELONGS TO THE GIVER (the user making the call) - set due_date only from what the user said; the receiver can only ask to move it later (task_action request_due). When a person, list or deal is ambiguous, call ws_find, ask the user, never guess. A task missing receiver, list, deadline or priority goes to an Inbox, which is fine. " +
-    "Use text for a sentence in the user's words, or the structured fields. Tasks with the 'human only' flag cannot be ticked by AI. Pass request_id (any unique string) so a retry never creates duplicates.",
+    "Use text for a sentence in the user's words, or the structured fields. Tasks with the 'human only' flag cannot be ticked by AI. Pass request_id (any unique string) so a retry never creates duplicates. A new task identical in name, receiver and deadline day to an open task you made in the last 24 hours is not created: the item answers duplicate_of (the old id) - tell the user; set allow_duplicate true only if they want another copy.",
   inputSchema: OBJ(
     {
       tasks: { type: "array", minItems: 1, maxItems: MAX_TASKS, items: OBJ(TASK_PROPS) },
@@ -254,7 +255,7 @@ const tasksSave: ToolDef = {
         results.push({ index: i, ok: false, error: errOf(e) });
       }
     }
-    return { saved: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
+    return { saved: results.filter((r) => r.ok && !r.duplicate_of).length, duplicates: results.filter((r) => r.duplicate_of).length, failed: results.filter((r) => !r.ok).length, results };
   },
 };
 
@@ -271,6 +272,10 @@ async function saveOne(ctx: McpCtx, raw: Obj, key: KeyFn): Promise<Obj> {
     task = Object.keys(patch).length > 0 ? ((await ctx.call("workspace.task.update", { id: raw.id, version: raw.version, ...patch }, key("update"))) as Obj) : { id: raw.id, version: raw.version };
   } else {
     if (typeof merged.name !== "string" || !merged.name.trim()) throw new ItemError("Việc mới cần name (hoặc text có tên việc).", { reason: "name_required" });
+    if (raw.allow_duplicate !== true && merged.kind !== "meeting" && !merged.parent_id) {
+      const dup = (await ctx.call("workspace.task.find_duplicate", { name: merged.name, assignee_id: merged.assignee_id ?? null, due_date: merged.due_date ?? null, ...(key("create") ? { replay_key: key("create")!.idempotencyKey } : {}) })) as { duplicate_of: string | null };
+      if (dup.duplicate_of) return { duplicate_of: dup.duplicate_of, created: false, name: merged.name };
+    }
     task = (await ctx.call("workspace.task.create", pick(merged, CREATE_KEYS), key("create"))) as Obj;
   }
   const id = task.id as string;

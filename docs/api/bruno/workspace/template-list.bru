@@ -1,0 +1,20 @@
+meta {
+  name: workspace.template.list
+  type: http
+  seq: 88
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/templates
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Mẫu của tôi và mẫu chung của cây.
+  Quyền: `workspace:list:read`.
+}

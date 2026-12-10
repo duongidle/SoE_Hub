@@ -62,7 +62,7 @@ export function listOut(l: ListRow): z.infer<typeof ListOut> {
 // ---- the matrix (design 4.1) ----------------------------------------------------------------------------------------------------------------
 
 /** Defaults of the matrix when a list has no row for a role and permission. The Quản lý list column is always on and locked. */
-const MATRIX_DEFAULTS: Record<ListPerm, Record<ListRole, boolean>> = {
+export const MATRIX_DEFAULTS: Record<ListPerm, Record<ListRole, boolean>> = {
   see_others: { manager: true, member: true, follower: true },
   edit_sections: { manager: true, member: false, follower: false },
   edit_notes: { manager: true, member: true, follower: false },

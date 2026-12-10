@@ -131,6 +131,13 @@ async function settleLeading(db: Db, tree: Tree, deals: Dealt[]): Promise<void> 
   for (const x of deals) x.leading = x.people.filter((id) => isLeadingRole(roles.get(x.id)?.get(id) ?? null));
 }
 
+/** The people who are Leading on one deal row of the tree's Deals table (read where the money commands read it); no Deals table, or another table: nobody. For Workhub templates (module10 2.7). */
+export async function leadingOfRow(db: Db, managerId: string, tableId: string, rowId: string): Promise<string[]> {
+  const tree = await loadTree(db, managerId);
+  if (!tree || tree.deals.tableId !== tableId) return [];
+  return (await dealsByIds(db, tree, [rowId])).get(rowId)?.leading ?? [];
+}
+
 async function dealsByIds(db: Db, tree: Tree, ids: string[]): Promise<Map<string, Dealt>> {
   const out = new Map<string, Dealt>();
   if (ids.length === 0) return out;

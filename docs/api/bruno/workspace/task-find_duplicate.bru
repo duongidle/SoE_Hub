@@ -1,0 +1,26 @@
+meta {
+  name: workspace.task.find_duplicate
+  type: http
+  seq: 86
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/task-duplicates
+  body: none
+  auth: none
+}
+
+params:query {
+  name: name
+  ~assignee_id: {{assignee_id}}
+  ~due_date: due_date
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Có việc mở nào do chính bạn tạo trong 24 giờ qua trùng tên (không phân biệt hoa thường, dấu), người nhận và ngày hạn không? Trả id việc cũ hoặc null.
+  Quyền: `workspace:task:read`.
+}

@@ -579,3 +579,31 @@ export const wsSettings = pgTable(
   },
   (t) => [uniqueIndex("ws_settings_tree_key_uq").on(t.treeId, t.key)],
 );
+
+/**
+ * A list template (design module10 2.7): the settings, groups, fields, matrix and sample tasks of a list kept as data, with people by ROLE, never by name,
+ * and deadlines relative to a "day 0". `mine` = only the owner; `tree` = shared in the tree (Manager, Leader make it). `payload` is validated by the
+ * workspace module (`templates.ts`), version `v` inside it.
+ */
+export const wsTemplates = pgTable(
+  "ws_templates",
+  {
+    ...standardColumns(),
+    treeId: uuid("tree_id")
+      .notNull()
+      .references((): AnyPgColumn => users.id),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references((): AnyPgColumn => users.id),
+    /** `mine` | `tree`. */
+    scope: text("scope").notNull(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    payload: jsonb("payload").notNull(),
+  },
+  (t) => [
+    uniqueIndex("ws_templates_tree_name_uq").on(t.treeId, t.nameKey).where(sql`${t.deletedAt} IS NULL AND ${t.scope} = 'tree'`),
+    uniqueIndex("ws_templates_mine_name_uq").on(t.ownerId, t.nameKey).where(sql`${t.deletedAt} IS NULL AND ${t.scope} = 'mine'`),
+    index("ws_templates_tree_idx").on(t.treeId, t.scope).where(sql`${t.deletedAt} IS NULL`),
+  ],
+);

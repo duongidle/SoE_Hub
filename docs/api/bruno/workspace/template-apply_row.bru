@@ -1,0 +1,30 @@
+meta {
+  name: workspace.template.apply_row
+  type: http
+  seq: 93
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/templates/{{id}}/apply
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "table_id": "{{table_id}}",
+    "row_id": "{{row_id}}",
+    "day0": "day0"
+  }
+}
+
+docs {
+  Áp một mẫu vào một dòng Datahub hoặc một deal: tạo các việc mẫu gắn dòng đó (không tạo list).
+  Quyền: `workspace:task:write`.
+}

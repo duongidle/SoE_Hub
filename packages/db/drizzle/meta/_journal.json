@@ -386,6 +386,13 @@
       "when": 1797535775332,
       "tag": "0054_workspace_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797622175332,
+      "tag": "0055_workspace_templates",
+      "breakpoints": true
     }
   ]
 }

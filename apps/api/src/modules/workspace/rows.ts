@@ -7,7 +7,8 @@ import { listRows } from "../datahub/rows-read";
 import { TableSchema } from "../datahub/table-schema";
 import { listTasks } from "./queries";
 import { seenRowIds } from "./row-access";
-import { DateStr, KINDS, STATUSES, type Ctx } from "./tasks";
+import { DateStr, KINDS, STATUSES } from "./task-consts";
+import type { Ctx } from "./tasks";
 import { taskVisibleSql, uuidArray, viewerOf, type Viewer } from "./visibility";
 
 /**

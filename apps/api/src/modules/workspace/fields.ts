@@ -118,6 +118,9 @@ export async function defsOfTask(db: Executor, t: Pick<TaskRow, "listId" | "assi
   return (r.rows as unknown as DefRaw[]).map(defOf);
 }
 
+/** The visible fields of one list (template saving and list duplication read them here). */
+export const listFieldDefs = (db: Executor, listId: string): Promise<FieldDef[]> => defsOfSet(db, { listId, treeId: "" });
+
 async function defsOfSet(db: Executor, set: { listId: string | null; treeId: string }, o: { hidden?: boolean } = {}): Promise<FieldDef[]> {
   const live = o.hidden ? sql`true` : sql`NOT d.hidden`;
   const where = set.listId ? sql`d.list_id = ${set.listId}::uuid` : sql`d.list_id IS NULL AND d.tree_id = ${set.treeId}::uuid`;

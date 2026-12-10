@@ -1,0 +1,29 @@
+meta {
+  name: workspace.list.duplicate
+  type: http
+  seq: 94
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/lists/{{id}}/duplicate
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name",
+    "include_open_tasks": false
+  }
+}
+
+docs {
+  Nhân bản một list: cài đặt, nhóm, trường, ma trận, đội ngũ; tuỳ chọn kèm việc đang mở (việc đã xong không kèm).
+  Quyền: `workspace:list:write`.
+}
