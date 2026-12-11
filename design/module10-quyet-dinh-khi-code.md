@@ -571,3 +571,27 @@ Chỗ sửa: bản đồ code Module 10 (10N-B). Server không đổi.
 3. **Workload nhân viên** (133 / 285 ms, còn từ 10N-A) và **Ctrl+K "khách"** (171 ms, tìm tag + list + việc là ba truy vấn rồi gộp) và **Các list sắp theo cờ** (176 ms: tiến độ của 1.000 list là một `GROUP BY` trên 425k dòng, 155 ms): đều là tập lớn chưa có chỉ mục cứu được (EXPLAIN: Seq Scan 54 ms + HashAggregate 100 ms). Nghiêng về chấp nhận cho v1 với Manager 1.000 list (ngưỡng 100 ms cho trang 1 mặc định đã đạt, 10 ms), ghi lại.
 
 - **Opus 11/12 (10P-B, câu 34):** (1) Tag gồm con và bộ lọc có tag: làm **(a)** ứng viên trước cho điều kiện tag (tập việc có tag trong cây tag → kiểm quyền trên tập nhỏ); mục tiêu Manager < 150 ms, lọc theo tag cha < 150 ms. Không đạt thì báo số, không nâng ngưỡng. (2) Nguồn chỉ số Việc cache lạnh: cache bị xoá mỗi lần việc đổi nên giờ làm việc gần như luôn lạnh, 3,5 s là quá chậm. Thử cách rẻ trước: `rel` chỉ dựng JSON cho **các cột biểu đồ dùng** (truyền danh sách cột từ plan nếu engine cho phép không đổi chữ ký chung; đổi chữ ký thì grep mọi nơi gọi) và gom cột tính đắt (giờ Focus) chỉ khi được dùng. Mục tiêu Manager < 1 s cache lạnh. Không đạt sau cách đó thì chấp nhận cho v1, ghi mục 12.2 và `update_v1.md`. (3) Workload nhân viên, Ctrl+K "khách" 171 ms, Các list sắp theo cờ 176 ms: chấp nhận cho v1, ghi mục 12.2.
+
+### 10P-B: làm theo Opus 11/12 (câu 34), mã 38fbe9a và commit kế
+
+**(1) Ứng viên trước cho điều kiện tag.** `Prepared.hasTag` (`filters.ts`): bộ lọc nâng cao nêu tag ở đâu đó (trong AND hay OR); `taskQuery` (`queries.ts`) dùng `visiblePred` làm điều kiện quyền xem (như tìm theo tên) khi có tag (bộ lọc nâng cao hoặc `tag_id`) và bộ lọc chưa suy ra được vai trò. Hai thứ kèm theo, cả hai đo bằng EXPLAIN: (a) điều kiện tag viết `(SELECT true FROM ws_task_tags ... LIMIT 1) IS NOT NULL` ở danh sách (tra khoá chính từng việc; EXISTS thường bị Postgres đổi thành join đọc 145k việc có tag), còn ở đếm (`filter.count`, `task.totals`, tham số `all` của `Prepared.where`) giữ `EXISTS` (một tập dựng một lần; tra từng việc ở đó chậm 3 lần). (b) Migration 0060, index `ws_tasks_open_due_idx (due_date, id)` cho việc mở: trang đầu của mọi list đọc index theo đúng thứ tự `due_date NULLS LAST, id` rồi dừng. Test: `workspace-filters` (17, random so với luật JS; thêm: `filter.count` của Manager và userA2 bằng đúng số việc danh sách trả, nên hai dạng tag cho một đáp án), `workspace-visibility` (4), `journal`. **Không có dạng cũ để so**: dạng cũ không còn trong mã; so với luật JS như trước.
+
+**(2) Nguồn chỉ số Việc.** `workhubTable` chỉ dựng trong JSON các ô mà biểu đồ đọc: `read` của mỗi cột ghi khoá vào một tập khi engine dựng câu lệnh, văn bản `data` (`getSQL`) viết lúc câu lệnh được dựng thành chuỗi; không đổi chữ ký engine (tớ thử truyền cột từ `resolveSource` trước, nhưng định nghĩa metric không tới được đó). `id` chỉ vào khi cột lười (Giờ Focus, Tag) cần. Người xem cả cây hoặc cả đội (Manager, Leader) đọc bằng `visiblePred` một điều kiện trên bảng (không còn union chín nhánh dedupe 960k id) và không có `OFFSET 0`; người xem ít việc giữ `OFFSET 0` và `IN (union)`. Dấu chỗ trống `ME` đổi thành `__ME__` (`ME` khớp cả "TIME ZONE"). Test `workspace-metric-source` (14) và `onboarding-workhub` (8) pass; chạy thêm `apps/api/test/metrics*`, `dashboard*`, `workspace*`: 40 file, 544 pass, 5 skip có sẵn.
+
+**Bảng số (p95, 60 lượt, cùng DB 5544 500k việc):**
+
+| Phép đo | Trước | Sau | Mục tiêu Opus |
+|---|---|---|---|
+| Lọc theo tag cha (Manager) | 1.429 | **6,5** | < 150 |
+| Bộ lọc nâng cao AND/OR + tag + ngày: Manager / Leader / User | 378 / 303 / 93 | **7,4 / 11 / 51** | < 150 |
+| `filter.count` (Manager) | 355 | **123** | < 150 |
+| `task.totals` (Manager, cả cây) | 386 | **135** | < 150 |
+| Nguồn chỉ số Việc: Manager, cache lạnh (mỗi lượt một bộ lọc khác) | 3.500 (đo một lần) | **956** (p50 929) | < 1.000 |
+| Nguồn chỉ số Việc: Leader lạnh | 1.224 | **267** | |
+| Nguồn chỉ số Việc: User "Xong theo người" lạnh | 231 (2.680 trước OFFSET 0) | **120** | |
+| Ctrl+K "giá" User / Manager (đổi theo, nhờ index mới) | 87 / 94 | 15,5 / 13,5 | |
+| Việc của tôi, Tìm "giá", mọi phép đo đạt trước | đạt | đạt (không đổi) | |
+
+Còn trượt 100 ms (ngưỡng 100) nhưng trong mục tiêu 150 của Opus: `filter.count` 123, `task.totals` 135. Còn trượt và đã chấp nhận (câu 34 mục 3): Workload nhân viên 142 (Leader) / 286 (Manager), Ctrl+K "khách" 172 (ngưỡng 150), Các list sắp theo cờ (Manager, 1.000 list) 186, nguồn chỉ số Việc lạnh của Leader 267 / User 120 / Manager 956 (cache bị xoá mỗi lần việc đổi).
+
+**(3) Nội dung cho mục 12.2 của Module 10 (Opus chép; tớ không sửa file thiết kế).** Ghi: "Chấp nhận ở v1 (Dương/Opus 11/12/2026, 500k việc, p95 60 lượt): Workload nhân viên của một trang 20 người, Manager: 286 ms (Leader: 142 ms); Ctrl+K tìm theo từ khoá có tag, list và việc cùng lúc: 172 ms; trang Các list sắp theo cờ của Manager có 1.000 list: 186 ms (trang 1 mặc định 13 ms); nguồn chỉ số Việc khi cache lạnh: Manager 956 ms, Leader 267 ms, User 120 ms. Cache bị xoá mỗi lần việc đổi, nên giờ làm việc tính như lạnh; ngưỡng 100 ms của màn chính áp cho các màn đọc việc, không áp cho tính chỉ số. Bộ lọc nâng cao, đếm và tổng của Manager cả cây: tới 135 ms (ngưỡng 150)." Việc để update_v1: tính sẵn tiến độ list (bảng đếm) và tổng quan Workload theo nhóm; bảng chỉ số tính sẵn của nguồn Việc.
