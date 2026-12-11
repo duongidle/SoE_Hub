@@ -14,11 +14,11 @@ Cập nhật: 11/12/2026
 
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 
-10A–10G xong, chi tiết từng bước ở `design/module10-quyet-dinh-khi-code.md` và git log. Load test 500k việc 21/21 đạt (p95 60 lượt, mã `4514ce3`, file quyết định mục 10G2). Đã push `dev`, `main` ở `5845fc8` (Dương 10/12). Còn treo: Web Push thật trên Chrome (Dương thử tay), e2e 375px, vitest và e2e cả bộ khi đóng v1.
+10A–10G xong, chi tiết từng bước ở `design/module10-quyet-dinh-khi-code.md` và git log. Load test 500k việc 21/21 đạt (p95 60 lượt, mã `4514ce3`, file quyết định mục 10G2). Đã push `dev`, `main` ở `5845fc8` (Dương 10/12). Web Push thật trên Chrome: Dương thử tay chạy (11/12). Còn treo: vitest và e2e cả bộ khi đóng v1.
 
 ## Stage 10 Workhub, đợt 2: xong (11/12)
 
-10H–10P xong, chi tiết từng bước và quyết định ở `design/module10-quyet-dinh-khi-code.md`. E2e cuối đợt (desktop): `stage9` 2 pass; `workhub-core, -deal, -editor, -templates, -push, -views, -list` 44 pass; `workhub-filters` 13, `workhub-lists` 8 pass (10P-A). Load test 500k việc (DB 5544, mã `f29897b`): đạt trừ các phép chấp nhận ở thiết kế mục 12.2. Còn treo (Dương thử tay): Web Push thật trên Chrome, cửa sổ nổi PiP/`window.open` của Focus, nhấn giữ trên điện thoại thật.
+10H–10P xong, chi tiết từng bước và quyết định ở `design/module10-quyet-dinh-khi-code.md`. E2e cuối đợt (desktop): `stage9` 2 pass; `workhub-core, -deal, -editor, -templates, -push, -views, -list` 44 pass; `workhub-filters` 13, `workhub-lists` 8 pass (10P-A). Load test 500k việc (DB 5544, mã `f29897b`): đạt trừ các phép chấp nhận ở thiết kế mục 12.2. Web Push thật: Dương thử tay chạy (11/12). Còn treo (Dương thử tay): cửa sổ nổi PiP/`window.open` của Focus. Điện thoại thật: Dương 11/12 chưa cần, không kiểm.
 
 ## Đang làm: Stage 10 Workhub, đợt 3 (mục 16 dòng Đợt 3)
 
