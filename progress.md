@@ -25,6 +25,8 @@ Cập nhật: 11/12/2026
 
 ## Stage 10 Workhub, đợt 3: chức năng xong (12/12), chờ giao diện mới của Dương
 
+- [ ] 10T Ghi việc vào Google Calendar theo lựa chọn, nối hai chiều, chọn Riêng tư/Mặc định (Dương chốt 12/12, mục 8.2). 10T-A server, 10T-B web cơ bản. Không e2e (giao diện đang vẽ lại).
+
 Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản. Google chạy chế độ thử với localhost; cần Google Cloud project của công ty (Dương tạo, ứng dụng Internal) để thử thật.
 
 - [x] 10Q Phiên bản file + trích văn bản (Module 0), Tài liệu của list (2.5). **10Q-A server xong 11/12** (mã ad45afa; 37 file, 433 pass / 0 fail / 0 skip). **10Q-B web xong 11/12** (mã 62da831): tab Tài liệu, xem trước, phiên bản, hộp quyền, đính kèm của việc, Ctrl+K, lệnh `workspace.doc.text.retry`. Test: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test` 27 file, 291 pass / 0 fail; server `workspace-docs openapi ban-do-code workspace-mcp journal` 5 file, 32 pass; e2e desktop `workhub-docs` 6 pass, `workhub-core` 10 pass (ảnh `apps/web/e2e/screenshots/desktop-docs-*.png`, gồm 375px). Chưa chạy e2e điện thoại (ưu tiên thấp).

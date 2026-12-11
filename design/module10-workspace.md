@@ -604,7 +604,14 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 - Chưa nối lịch thì không trừ họp, trang Workload nhắc "chưa nối lịch nên giờ họp chưa được tính".
 - Token mã hoá khi lưu (Module 0), người dùng ngắt kết nối thì xoá token và bộ đệm. Admin, Leader, Manager **không** thấy lịch của người khác; trang Nhân viên của tôi chỉ thấy tổng giờ họp đã trừ.
 - **Ứng dụng Google loại Internal** (Dương chốt 09/12): chỉ tài khoản Google Workspace của công ty nối được, không cần Google thẩm định. Google Cloud project tạo bằng tài khoản quản trị Google Workspace của công ty; dùng thật cần domain công khai, trên máy dev chạy ở chế độ thử với localhost. Ghi vào `ha-tang.md` mục 4 khi code đợt 3.
-- Họp Google trên Lịch có nút **"Gắn vào deal"**: tạo một việc Họp chép giờ và tên, gắn deal đã chọn (mục 3.12). Không ghi ngược lên Google.
+- Họp Google trên Lịch có nút **"Gắn vào deal"**: tạo một việc Họp chép giờ và tên, gắn deal đã chọn (mục 3.12). Không ghi ngược lên Google (trừ việc người dùng tự chọn ghi, dưới đây).
+
+- **Ghi việc vào Google Calendar theo lựa chọn (Dương chốt 12/12/2026, đổi quy định "chỉ đọc, không ghi ngược lên Google" ở trên):**
+  - Nút **"Ghi vào Google Calendar"** ở ngăn việc và menu việc, chỉ hiện với việc có giờ (Họp; việc có Lịch làm; việc có hạn kèm giờ) và người đã nối Google. Bấm thì tạo sự kiện trên **lịch Google của chính người bấm** (lịch chính hoặc lịch họ chọn ghi): tên việc, giờ, link về việc trong SoE. Không mời ai, không gửi email. Việc giao nhiều người: ai muốn thì tự bấm. Việc riêng tư ghi được (lịch của chính họ, họ tự chọn).
+  - Khi ghi chọn **hiển thị**: **Riêng tư** (Google `visibility = private`: người khác chỉ thấy "Bận") hoặc **Mặc định** (theo cài đặt hiển thị mặc định của tài khoản Google). Đổi được sau.
+  - **Đã ghi thì nối hai chiều:** đổi giờ, tên, huỷ việc trong Workhub → cập nhật sự kiện; sửa giờ (kéo) hay xoá sự kiện trên Google → đổi Lịch làm của việc (Họp: đổi giờ họp) / bỏ nối. Hai bên cùng sửa: bản sửa sau thắng. Nút **"Gỡ khỏi Google Calendar"** xoá sự kiện và bỏ nối.
+  - Sự kiện do SoE tạo có đánh dấu (extended property) nên không hiện trùng thành khối [M] và không bị trừ sức chứa hai lần.
+  - Quyền Google đổi `calendar.readonly` → `calendar.events`; người đã nối phải nối lại một lần (web báo "Nối lại để ghi việc vào lịch").
 
 ## 9. Giao diện
 
