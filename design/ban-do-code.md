@@ -628,6 +628,8 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 
 - **Việc của người đã rời (10O-A, server):** `apps/api/src/modules/workspace/departed.ts`: `departedCond` (MỘT chỗ định nghĩa "đã rời": người nhận bị khoá hoặc không còn là người dùng Workhub = `locked`; còn hoạt động nhưng bản ghi `org_memberships` đã kết thúc, trừ Manager = `left_tree`), `departedTasks`, lệnh `workspace.departed.list` (GET `/workspace/departed-tasks`, chỉ Leader/Manager; qua `taskVisibleSql` nên chỉ thấy việc mình được thấy). Trả `{items, total, page, page_size, people}`. Giao lại: dùng `workspace.task.bulk_update` với `changes.assignee_id`. Test `apps/api/test/workspace-departed.test.ts`.
 
+- **Gợi ý dời việc (10O-A):** `apps/api/src/modules/workspace/workload-calc.ts` `suggestMoves` chỉ đọc cờ `movable`; `apps/api/src/modules/workspace/workload.ts` đặt cờ (việc công khai, hoặc việc riêng của chính chủ). Luật cấm: không cho Leader/Manager nhận gợi ý dời việc riêng tư của nhân viên.
+
 ## Module 11: Cài đặt còn lại, Feedback (11A: server)
 
 **Chỗ gọi vào**

@@ -353,7 +353,7 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
   const no_estimate = [...touched].filter((id) => !fixedIds.has(id) && hours.get(id)?.source === "default").length;
   const overdue = data.pub.concat(data.priv).filter((t) => t.kind === "task" && t.due_date && t.due_date < today).length;
   const suggestions = o.detail
-    ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: d.capacity_min, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) })), cfg.params.overload_margin_min)
+    ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: d.capacity_min, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) || self })), cfg.params.overload_margin_min)
         .map((m) => ({ ...m, name: by.get(m.task_id)?.name ?? null }))
     : [];
   return {

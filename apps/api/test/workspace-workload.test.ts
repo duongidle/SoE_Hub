@@ -267,6 +267,22 @@ describe("overload and suggestions", () => {
     expect(ok.suggestions).toEqual([]);
   });
 
+  it("a private task is suggested to move only for its owner; the Leader and the Manager looking at the same overloaded day never get it", async () => {
+    const thu = addDays(monday, 3);
+    const priv = await task({ name: "Việc riêng lớn", priv: true, est: 240, due: thu });
+    const pub = await task({ name: "Việc chung", est: 200, due: thu });
+    await task({ name: "Việc nhỏ chung", est: 140, due: thu });
+    const mine = await get(userA1);
+    expect(mine.suggestions).toEqual([expect.objectContaining({ task_id: priv, from_date: thu, to_date: monday, minutes: 240, name: "Việc riêng lớn" })]);
+    for (const viewer of [leaderA, mgrA]) {
+      const w = await get(viewer, { person_id: A1() });
+      expect(w.days[3]).toMatchObject({ overloaded: true });
+      expect(w.suggestions).toEqual([expect.objectContaining({ task_id: pub, minutes: 200 })]);
+      expect(JSON.stringify(w.suggestions)).not.toContain(priv);
+      expect(JSON.stringify(w)).not.toContain("Việc riêng lớn");
+    }
+  });
+
   it("a task with no deadline is not planned, only counted; an overdue task is planned on the first day of the range", async () => {
     await task({ name: "Chưa có hạn", due: null });
     const late = await task({ name: "Quá hạn", due: addDays(vn(0), -5), est: 120 });

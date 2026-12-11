@@ -288,7 +288,7 @@ export interface MoveSuggestion {
 
 /**
  * Suggestions for the overloaded days (design 8.1): from the biggest piece down until the excess is gone, each piece goes to the EARLIEST day of the range that
- * has room and is not after its deadline. Only the "Lịch làm" changes, nothing moves until the person presses. A piece fixed by a block, or private, is not moved.
+ * has room and is not after its deadline. Only the "Lịch làm" changes, nothing moves until the person presses. A piece fixed by a block is not moved; a private piece moves only when `movable` says so (the caller sets it when the viewer is the owner: Leader and Manager never move a private task of their staff).
  */
 export function suggestMoves(days: DayLoad[], segs: (Segment & { due: string; movable: boolean })[], margin: number): MoveSuggestion[] {
   const used = new Map(days.map((d) => [d.date, d.planned_min]));
