@@ -284,6 +284,8 @@ async function runExtras(c: Container, owner: pg.Client, w: World, x: Extras): P
 
   // The metric source workhub:tasks: one chart, count by person.
   await measure("Nguồn chỉ số Việc: đếm việc theo người nhận (Manager)", "main", () => as_(w.mgr)("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"] } }));
+  // Cold every time: each lap has another filter (always true), so the answer cache never has it (the cost after any change of a task).
+  await measure("Nguồn chỉ số Việc: Manager, cache lạnh mỗi lượt", "main", (i) => as_(w.mgr)("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"], filter: { and: [{ field: "Số lần dời hạn", op: "gte", value: -1 - i }] } } }));
   await measure("Nguồn chỉ số Việc: đếm việc theo người nhận (Leader)", "main", (i) => as_(pick(w.leaders, i))("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"] } }));
   await measure("Nguồn chỉ số Việc: việc Xong theo người (User)", "main", (i) => as_(pick(w.staff, i))("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"], filter: { and: [{ field: "Trạng thái", op: "eq", value: "Xong" }] } } }));
   void team;

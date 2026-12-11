@@ -6,7 +6,7 @@ import type { Actor } from "@soe/shared";
 import { loadPrincipal } from "../../auth/access";
 import { z } from "zod";
 import { defineQuery } from "../../core/registry";
-import { taskVisibleSql, viewerOfPrincipal } from "./visibility";
+import { taskVisibleSql, viewerOfPrincipal, visiblePred } from "./visibility";
 
 /**
  * The tasks of Workhub as a source of the metric engine (design module10 5.5, Opus 11/12). A system table that is not a Datahub table: `resolveSource` turns the reserved name
@@ -66,15 +66,22 @@ const COLUMNS: MColumn[] = [
 
 const TODAY = `(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
 
-/** The shape of one row of the source: the cells of design 5.5. `a` is the alias of `ws_tasks`, `l` of its list. */
-function dataSql(): string {
-  return `jsonb_build_object(
-    'id', t.id, 'name', t.name, 'type', t.kind, 'status', t.status, 'assigner', t.assigner_id, 'assignee', t.assignee_id,
-    'list', CASE WHEN t.l_kind = 'team' OR t.l_owner_id = ME THEN t.l_name END, 'row', t.row_id, 'priority', t.priority, 'due', t.due_date, 'completed', t.completed_at,
-    'overdue', (t.status IN ('todo', 'doing') AND t.due_date IS NOT NULL AND t.due_date < ${TODAY}), 'due_changes', t.due_change_count,
-    'est_h', t.estimate_min::numeric / 60, 'start', CASE WHEN t.kind = 'meeting' THEN t.plan_start END, 'end', CASE WHEN t.kind = 'meeting' THEN t.plan_end END,
-    'guest', CASE WHEN t.kind = 'meeting' THEN nullif(t.meeting->>'guest', '') END,
-    'meeting_h', CASE WHEN t.kind = 'meeting' AND t.plan_start IS NOT NULL AND t.plan_end IS NOT NULL THEN extract(epoch FROM (t.plan_end - t.plan_start)) / 3600 END)`;
+/** The cells of one row (design 5.5), each one the SQL of its key in `data`. `t` is the fenced inner query of `workhubTable`. */
+function dataCells(): Record<string, string> {
+  return {
+    id: "t.id", name: "t.name", type: "t.kind", status: "t.status", assigner: "t.assigner_id", assignee: "t.assignee_id",
+    list: "CASE WHEN t.l_kind = 'team' OR t.l_owner_id = __ME__ THEN t.l_name END", row: "t.row_id", priority: "t.priority", due: "t.due_date", completed: "t.completed_at",
+    overdue: `(t.status IN ('todo', 'doing') AND t.due_date IS NOT NULL AND t.due_date < ${TODAY})`, due_changes: "t.due_change_count",
+    est_h: "t.estimate_min::numeric / 60", start: "CASE WHEN t.kind = 'meeting' THEN t.plan_start END", end: "CASE WHEN t.kind = 'meeting' THEN t.plan_end END",
+    guest: "CASE WHEN t.kind = 'meeting' THEN nullif(t.meeting->>'guest', '') END",
+    meeting_h: "CASE WHEN t.kind = 'meeting' AND t.plan_start IS NOT NULL AND t.plan_end IS NOT NULL THEN extract(epoch FROM (t.plan_end - t.plan_start)) / 3600 END",
+  };
+}
+
+/** The JSON of one row with ONLY the keys the metric reads (see `workhubTable`): building all 17 cells for 480k tasks was the cost of a cold chart (3.5 s for a Manager at 500k tasks, 10P-B). */
+function dataSql(used: Set<string>): string {
+  const cells = dataCells();
+  return `jsonb_build_object(${Object.keys(cells).filter((k) => used.has(k)).map((k) => `'${k}', ${cells[k]}`).join(", ")})`;
 }
 
 type Ctx = { db: Executor; actor: Actor };
@@ -84,19 +91,24 @@ export async function workhubTable(ctx: Ctx): Promise<MTable> {
   const p = await loadPrincipal(ctx.db, ctx.actor.userId);
   if (!p) throw new AppError("not_found", "Không tìm thấy người dùng.");
   const v = await viewerOfPrincipal(ctx.db, p);
+  // A person who sees through the tree or the team reads (nearly) the whole table: one condition on each task (the first branch of it is true for almost all) beats the union of nine branches that sorts 960k ids to remove the duplicates (10P-B).
+  const whole = v.tree.length > 0 || v.team.length > 0;
   const visible = taskVisibleSql(v, { where: (a) => sql`NOT ${a}.is_private` });
-  const data = sql.raw(dataSql().replace("ME", `'${v.userId}'::uuid`));
+  // The JSON of a row holds only the cells the metric reads: `read` of each column notes its key while the engine builds the statement, and the text of `data` is written when the statement is rendered.
+  const used = new Set<string>();
+  const data = { getSQL: () => sql.raw(dataSql(used).replace("__ME__", `'${v.userId}'::uuid`)) };
+  const columns = COLUMNS.map((c) => (c.read ? { ...c, read: (d: string, as: "text" | "json") => { used.add("id"); return c.read!(d, as); } } : c.key in dataCells() ? { ...c, read: (d: string, as: "text" | "json") => { used.add(c.key); return sql.raw(`${d}${as === "text" ? "->>" : "->"}'${c.key}'`); } } : c));
   // The visible tasks are picked in an inner query fenced by OFFSET 0: the JSON of the row (many expressions) is built only for the rows that survive the join, never for every task of the table
   // (10P-B: for a person who sees 13k of 480k tasks the planner hashed the whole table and built the JSON of all of it first, 2.6 s).
   const rel = sql`(SELECT t.id, 0::bigint AS row_no, t.created_at, t.updated_at, t.created_by, t.updated_by, NULL::timestamptz AS deleted_at, ${sql.raw(`'${WORKHUB_TABLE_ID}'::uuid`)} AS table_id, ${data} AS data
     FROM (SELECT t.id, t.name, t.kind, t.status, t.assigner_id, t.assignee_id, t.row_id, t.priority, t.due_date, t.completed_at, t.due_change_count, t.estimate_min, t.plan_start, t.plan_end, t.meeting,
         t.created_at, t.updated_at, t.created_by, t.updated_by, l.kind AS l_kind, l.owner_id AS l_owner_id, l.name AS l_name
       FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id
-      WHERE t.deleted_at IS NULL AND NOT t.is_private AND t.id IN (${visible}) OFFSET 0) t)`;
+      WHERE t.deleted_at IS NULL AND NOT t.is_private AND ${whole ? visiblePred(v, "t") : sql`t.id IN (${visible})`} ${whole ? sql`` : sql`OFFSET 0`}) t)`;
   return {
     id: WORKHUB_TABLE_ID,
     name: "Việc (Workhub)",
-    columns: COLUMNS,
+    columns,
     scope: (alias) => sql`/*scope:rows*/ ${sql.raw(alias)}.table_id = ${sql.raw(`'${WORKHUB_TABLE_ID}'::uuid`)}`,
     rel,
     // Who sees which tasks depends on the reader; the statement itself carries the reader's id and people, this key keeps one reader's cached answer from another's.
