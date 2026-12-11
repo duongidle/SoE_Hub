@@ -655,3 +655,5 @@ Quyết định nhỏ khi code (Sonnet):
 - Chrome chỉ cho Document PiP và `window.open` khi còn "user activation", nên cửa sổ được xin ngay trong handler click (`preopen`), kể cả nút Ghim/Mở cửa sổ nổi và "Mở thành Sticky note" (xin trước khi gọi server tạo note). Hiệu ứng chỉ nhận cửa sổ đã xin; không có thì hiện nút "Mở cửa sổ nổi" để người dùng bấm. Lỗi trình duyệt chỉ ra console.
 - 400 `validation_error` ở `PATCH /workspace/stickies`: cửa sổ nổi trong trang gập lại cao dưới 40 (hoặc tọa độ kéo thả lẻ) bị gửi nguyên; web nay đưa về số nguyên trong 120-1600 x 40-1600 (`fitGeo`). Schema server giữ nguyên.
 - Thanh Focus (dock) đặt góc dưới phải (trên điện thoại nâng lên để chừa nút +), không còn che thanh điều hướng.
+
+- **Opus 12/12 (10R-B):** (1) CSP: mở **đúng các host Google** Picker cần (script `apis.google.com`, khung `docs.google.com`/`drive.google.com`, kết nối `*.googleapis.com` nếu cần) **chỉ khi** `GOOGLE_API_KEY` và `GOOGLE_APP_ID` có cấu hình; không cấu hình thì CSP giữ nguyên. Có test CSP hai trường hợp. (2) Link Drive của việc không có list: chi tiết việc trả thêm mảng `drive` (theo quyền xem việc), web đọc từ đó. Làm ở 10S-A.
