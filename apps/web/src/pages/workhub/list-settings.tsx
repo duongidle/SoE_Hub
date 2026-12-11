@@ -25,7 +25,7 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
   const [, setU] = useUrlState({ list: "", viec: "", tab: "", xem: "" });
   const [tplDlg, setTplDlg] = useState<"save" | "dup" | null>(null);
   const folders = useFolders();
-  const [f, setF] = useState({ name: list.name, icon: list.icon ?? "", color: list.color ?? "", goal: list.goal ?? "", start: list.start_date ?? "", due: list.due_date ?? "", status: list.status as ListStatus, priority: list.priority ?? "", view: list.default_view ?? "", folder: list.folder_id ?? "" });
+  const [f, setF] = useState({ name: list.name, icon: list.icon ?? "", color: list.color ?? "", goal: list.goal ?? "", start: list.start_date ?? "", due: list.due_date ?? "", status: list.status as ListStatus, priority: list.priority ?? "", view: list.default_view ?? "", folder: list.folder_id ?? "", estMin: list.default_est_min ? String(list.default_est_min) : "" });
   const [closing, setClosing] = useState<{ open: number } | null>(null);
   const [kindAsk, setKindAsk] = useState<{ count: number } | null>(null);
   const [delAsk, setDelAsk] = useState(false);
@@ -35,8 +35,9 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
   const personal = (folders.data ?? []).filter((x) => x.scope === "personal");
 
   const save = async (openTasks?: "cancel" | "keep") => {
-    const body: Record<string, unknown> = { version: list.version, name: f.name.trim(), icon: f.icon.trim() || null, color: f.color || null, goal: f.goal.trim() || null, start_date: f.start || null, due_date: f.due || null, priority: f.priority || null, default_view: f.view || null, status: f.status };
+    const body: Record<string, unknown> = { version: list.version, name: f.name.trim(), icon: f.icon.trim() || null, color: f.color || null, goal: f.goal.trim() || null, start_date: f.start || null, due_date: f.due || null, priority: f.priority || null, default_view: f.view || null, status: f.status, default_est_min: f.estMin.trim() ? Math.round(Number(f.estMin)) : null };
     if (list.kind === "team") body.folder_id = f.folder || null;
+    if (f.estMin.trim() && !(Number(f.estMin) >= 1 && Number(f.estMin) <= 1440)) { notify.error("Giờ mặc định của list: nhập số phút từ 1 đến 1440, hoặc để trống."); return; }
     if (openTasks) body.open_tasks = openTasks;
     const r = await act(() => patch(`/workspace/lists/${list.id}`, body), (e) => {
       if (e instanceof ApiError && e.code === "conflict" && e.details?.reason === "open_tasks") { setClosing({ open: Number(e.details.open_tasks ?? 0) }); return true; }
@@ -76,6 +77,9 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
           <Field label="Mức độ ưu tiên"><Select value={f.priority} onChange={(e) => set("priority", e.target.value)} aria-label="Mức độ ưu tiên của list"><option value="">Chưa đặt</option><option value="high">Cao</option><option value="medium">Trung bình</option><option value="low">Thấp</option></Select></Field>
           <Field label="Dạng xem mặc định"><Select value={VIEW_OPTIONS.some((o) => o.value === f.view) ? f.view : ""} onChange={(e) => set("view", e.target.value)} aria-label="Dạng xem mặc định">{VIEW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
         </div>
+        <Field label="Giờ mặc định cho việc trong list (phút)" hint="Việc chưa ước giờ tính tạm theo số này trong Workload; để trống thì dùng bảng giờ mặc định của hệ thống.">
+          <Input type="number" min={1} max={1440} step={5} value={f.estMin} onChange={(e) => set("estMin", e.target.value)} aria-label="Giờ mặc định của list (phút)" data-testid="list-default-est" />
+        </Field>
         {list.kind === "team" && (
           <Field label="Thư mục chung">
             <Select value={f.folder} onChange={(e) => set("folder", e.target.value)} aria-label="Thư mục chung của list"><option value="">Không nằm trong thư mục</option>{shared.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>

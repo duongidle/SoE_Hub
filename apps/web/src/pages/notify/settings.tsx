@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { currentSubscription, disablePush, enablePush } from "@/lib/push";
 import { can, useMe } from "@/lib/session";
 import { CATEGORY_LABEL } from "./inbox";
+import { QuietHours } from "./quiet-hours";
 
 interface TypeRow { type: string; category: string; label: string; description: string; mandatory: boolean; enabled: boolean; push: boolean }
 interface Settings { morning_digest: boolean; types: TypeRow[] }
@@ -217,6 +218,7 @@ export function NotificationSettingsPage() {
     <div className="flex flex-col gap-6">
       <PageTitle actions={<Link to="/thong-bao" className={buttonClass({ variant: "secondary" })}><Bell size={14} aria-hidden />Thông báo</Link>}>Cài đặt thông báo</PageTitle>
       <PushDevices />
+      <QuietHours />
       <TypeSettings />
       {me && <DueRules />}
     </div>

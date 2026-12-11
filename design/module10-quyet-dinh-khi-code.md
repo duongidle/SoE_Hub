@@ -467,3 +467,19 @@ Chỗ sửa: bản đồ code Module 10 (10N-A). Số đo: mục cuối.
 - **Đo lại (DB 5544, mỗi người ~1.000 việc mở, p95 của 20 lượt):** User 29 ms; Leader xem một người 25 ms; `workload.staff` Leader (10 người) 128 ms; một trang Manager (20 người) 284 ms. CHƯA ĐẠT mục tiêu (Leader < 100, trang Manager < 150). Với 10 người: SQL ~55 ms (việc công 25 ms, 9.855 dòng; EXPLAIN: Bitmap Index Scan `ws_tasks_open_assignee_cover_idx` → Hash Right Anti Join (việc cha) → Hash Left Join `ws_lists` → Sort + WindowAgg, 16,6 ms thực thi, 2.656 buffer; còn lại là truyền 9.855 dòng và Focus/tag), JS ~60 ms (so tên 25 ms, xếp việc, ngày). Mức này là dữ liệu xấu nhất (1.000 việc mở/người); đã chạm sàn của cách làm hiện tại.
 
 - **Opus 11/12 (10N-A vòng 2):** Chấp nhận `workload.staff` 128 ms (Leader 10 người) / 284 ms (một trang Manager 20 người): đo trên dữ liệu xấu nhất (~1.000 việc mở mỗi người, gấp nhiều lần thực tế), cả hai dưới 2 lần ngưỡng; chi phí đã dàn đều, tối ưu thêm phải bớt độ chính xác (trung vị Focus) hoặc thêm cache. Không bớt `HISTORY_TASKS`/`MEDIAN_NAMES`. Đo lại lúc đóng v1 cùng load test chung.
+
+
+## 10N-B (11/12/2026, web: Workload, ca, Lịch, cài đặt Admin, giờ yên lặng)
+
+Chỗ sửa: bản đồ code Module 10 (10N-B). Server không đổi.
+
+- **Màn Workload của tôi** là `?v=workload` (mục "Workload" ở thanh bên, lệnh Ctrl+K "Mở Workload"). Dải 14 ô thành hai hàng ở dưới 1280px (7 cột), một hàng ở `xl`. Dải mỏng (`MiniStrip`, ẩn ở điện thoại) nằm trên "Việc của tôi"; bấm một ô mở Workload. Design 8.1 nói Việc của tôi và Lịch đều có dải: Lịch là dạng xem của một list nên không gắn dải theo người ở đó (Lịch có khối nghỉ trưa và kéo mép).
+- **Chấp nhận đề xuất dời:** ghi `plan_start`/`plan_end` của việc bằng `workspace.task.update` (đọc `version` mới ngay trước khi ghi). Giờ đặt: đầu ca của người đó (`suggestedSlot`); việc không vừa trước nghỉ trưa mà vừa buổi chiều thì bắt đầu sau nghỉ trưa. Chỉ xem được đề xuất ở Workload của mình; xem nhân viên là chỉ đọc.
+- **Việc riêng tư:** ở Workload của mình việc riêng tư hiện đủ tên, không có dòng "Việc riêng: X giờ" (dòng đó chỉ cho người xem nhân viên). **Hỏi Opus:** `suggestMoves` coi mọi việc riêng tư là không dời được (`movable: !privIds.has`), kể cả khi người xem chính là chủ việc; chủ việc riêng tư quá tải sẽ không có đề xuất. Chưa đổi server.
+- **Lịch:** khối nghỉ trưa vẽ từ `workload.config.lunch` (mọi ngày, mọi ca). Thả việc vào ô giờ nghỉ trưa: không ghi gì, báo "Nghỉ trưa … không đặt việc vào giờ này" (giữ luật 9.4: không nhận thả, nói lý do). Việc bắt đầu trước nghỉ trưa và kéo dài qua nó vẫn được (server trừ nghỉ trưa khi tính giờ). Kéo mép dưới: bước 15 phút, tối thiểu 15 phút, hết ngày là cùng; kéo dài việc đang xếp sau thời hạn theo luật 3.6 (giao: đổi hạn; nhận: Xin dời hạn). Dòng việc của list đôi khi có giờ dạng `2026-12-11 09:00:00+07`: chuyển sang ISO trước khi ghi (lỗi 400 phát hiện khi chạy e2e).
+- **Cài đặt Admin:** nhóm Workload là thẻ riêng ở đầu "Cài đặt hệ thống", mỗi khoá một nhóm có nút Lưu (gửi `version` khi khoá đã có). Bảng giờ mặc định: thêm, xoá, đưa lên/xuống, từ khoá và tag cách nhau bằng dấu phẩy. Ràng buộc chéo (ca nằm trong danh sách, nghỉ trưa nằm trong ca) vẫn không kiểm, theo 10N-A.
+- **Giờ yên lặng:** thẻ ở "Cài đặt thông báo" (`/tai-khoan/thong-bao`), công tắc, hai giờ, bảy ô ngày cả ngày (T2…CN, 0 = Chủ nhật), Lưu một lần.
+- **Giờ mặc định của list:** ô số phút ở tab Thông tin của cài đặt list (chỉ Quản lý list sửa).
+- **Tab Workload ở Nhân viên của tôi:** một dòng mỗi người (thanh giờ, số ngày quá tải, chưa ước giờ, chưa có hạn, quá hạn, chọn ca); phân trang 20 người; bấm một người mở 14 ngày chỉ đọc.
+- **Chưa làm / dồn 10P:** menu chuột phải trong lưới Bảng, nhấn giữ cảm ứng, thả việc lên view/tag ở thanh bên (từ 10L-B).
+

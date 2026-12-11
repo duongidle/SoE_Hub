@@ -1,5 +1,5 @@
 import { addDays, daysBetween, isoWeekday, vnDateOf } from "../model";
-import { durationOf, minuteOf } from "./drag-rules";
+import { durationOf, minuteOf, RESIZE_STEP, snap } from "./drag-rules";
 import { isOpenStatus } from "../model";
 import type { Task } from "../types";
 
@@ -97,3 +97,6 @@ export function parseDropId(id: string): { day: string; minute: number | null } 
   if (kind === "day" && day) return { day, minute: null };
   return null;
 }
+
+/** The end of a block (minutes from midnight) after its bottom edge moved `dy` pixels: snapped to the step, at least a step after the start, within the day. */
+export const resizedEnd = (start: number, end: number, dy: number, hourPx: number): number => Math.min(1440, Math.max(start + RESIZE_STEP, snap(end + (dy / hourPx) * 60, RESIZE_STEP)));

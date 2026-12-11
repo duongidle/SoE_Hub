@@ -4,7 +4,7 @@ import { del, patch, post, put, taskPath, useAct } from "../api";
 import { DueRequestDialog } from "../task-panel";
 import type { Task } from "../types";
 import { useTick } from "../use-tick";
-import { decideBarDrop, decideCalendarDrop, decideMatrixDrop, decideStatusDrop, type BarSpan, type MatrixCellId, type StatusColumn } from "./drag-rules";
+import { decideBarDrop, decideCalendarDrop, decideMatrixDrop, decideResize, decideStatusDrop, type BarSpan, type MatrixCellId, type StatusColumn } from "./drag-rules";
 
 const DEP_REASON: Record<string, string> = {
   dep_cycle: "Nối như vậy tạo vòng: việc trước đã phụ thuộc việc sau.",
@@ -43,6 +43,16 @@ export function useTaskMoves(me: string) {
 
   const dropCalendar = useCallback(async (t: Task, day: string, minute: number | null) => {
     const d = decideCalendarDrop(t, day, minute, me);
+    if (d.kind === "none") return;
+    if (d.kind === "deny") { notify.error(d.reason); return; }
+    if (d.kind === "request_due") { setAsk({ task: t, date: d.date }); return; }
+    if (d.kind === "plan") { await upd(t, { plan_start: d.plan_start, plan_end: d.plan_end }); return; }
+    await upd(t, { due_date: d.due_date, ...(d.plan_start ? { plan_start: d.plan_start, plan_end: d.plan_end } : {}) });
+  }, [me, upd]);
+
+  /** The bottom edge of a block on the calendar dragged to `endMinute`: the length of Lịch làm (same deadline rules as a drop). */
+  const resizeCalendar = useCallback(async (t: Task, day: string, endMinute: number) => {
+    const d = decideResize(t, day, endMinute, me);
     if (d.kind === "none") return;
     if (d.kind === "deny") { notify.error(d.reason); return; }
     if (d.kind === "request_due") { setAsk({ task: t, date: d.date }); return; }
@@ -105,7 +115,7 @@ export function useTaskMoves(me: string) {
       )}
     </>
   );
-  return { moveSection, setField, dropStatus, dropCalendar, dropBar, askDue, dropMatrix, clearMatrix, addDep, removeDep, tick, dialog };
+  return { moveSection, setField, dropStatus, dropCalendar, resizeCalendar, dropBar, askDue, dropMatrix, clearMatrix, addDep, removeDep, tick, dialog };
 }
 
 export type TaskMoves = ReturnType<typeof useTaskMoves>;

@@ -3,11 +3,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
+import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useTaskActions } from "../actions-context";
 import { isOpenStatus, isoWeekday, vnTime, vnToday, weekdayName } from "../model";
+import { useWorkloadConfig } from "../workload/use-workload";
+import { inLunch, shiftMinutes, type Range } from "../workload/workload-model";
 import type { ListDetail, Task } from "../types";
-import { dayBlocks, dayId, dueOnly, gridDays, MODE_LABEL, monthGrid, onDay, parseDropId, slotId, stepAnchor, trayOf, type Block, type CalMode } from "./calendar-model";
+import { dayBlocks, dayId, dueOnly, gridDays, MODE_LABEL, monthGrid, onDay, parseDropId, resizedEnd, slotId, stepAnchor, trayOf, type Block, type CalMode } from "./calendar-model";
 import type { TaskMoves } from "./moves";
 
 const HOUR_PX = 52;
@@ -37,15 +40,35 @@ function Slot({ day, minute }: { day: string; minute: number }) {
   return <div ref={setNodeRef} style={{ height: SLOT_PX }} className={cn(minute % 60 === 0 ? "border-t border-border-soft" : "border-t border-dashed border-border-soft/50", isOver && "bg-primary-soft")} />;
 }
 
-function DayColumn({ day, tasks, today, nowMin, onOpen }: { day: string; tasks: Task[]; today: string; nowMin: number; onOpen: (id: string) => void }) {
+/** The bottom edge of a block: drag it to change the length of Lịch làm (design 9.4). It does not start the drag of the block itself. */
+function ResizeEdge({ block, onDrag, onDone }: { block: Block; onDrag: (end: number | null) => void; onDone: (end: number) => void }) {
+  const from = useRef<number | null>(null);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const endAt = (e: React.PointerEvent) => resizedEnd(block.start, block.end, e.clientY - from.current!, HOUR_PX);
+  return (
+    <div role="separator" aria-orientation="horizontal" aria-label={`Đổi độ dài của ${block.task.name}`} data-testid="cal-resize" data-task-id={block.task.id}
+      onPointerDown={(e) => { e.stopPropagation(); from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onMouseDown={stop} onTouchStart={stop} onClick={stop} onKeyDown={stop}
+      onPointerMove={(e) => { if (from.current !== null) onDrag(endAt(e)); }}
+      onPointerUp={(e) => { if (from.current === null) return; const end = endAt(e); from.current = null; onDrag(null); onDone(end); }}
+      onPointerCancel={() => { from.current = null; onDrag(null); }}
+      className="absolute inset-x-0 bottom-0 z-10 h-2.5 cursor-ns-resize touch-none after:absolute after:inset-x-1/3 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-primary/40 hover:after:bg-primary" />
+  );
+}
+
+function DayColumn({ day, tasks, today, nowMin, lunch, onOpen, onResize }: { day: string; tasks: Task[]; today: string; nowMin: number; lunch?: Range; onOpen: (id: string) => void; onResize: (t: Task, day: string, endMinute: number) => void }) {
   const blocks = useMemo(() => dayBlocks(tasks, day), [tasks, day]);
+  const [grow, setGrow] = useState<{ id: string; end: number } | null>(null);
+  const lunchMin = lunch ? shiftMinutes(lunch) : null;
   return (
     <div className={cn("relative min-w-0 flex-1 border-l border-border-soft", day === today && "bg-primary-soft/20")} data-testid={`cal-day-${day}`}>
       {Array.from({ length: SLOTS }, (_, i) => <Slot key={i} day={day} minute={i * SLOT} />)}
+      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] flex items-center justify-center overflow-hidden bg-muted/70 text-[11px] text-faint [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(0_0_0/0.04)_6px_12px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }}>Nghỉ trưa</div>}
       {blocks.map((b: Block) => (
-        <Chip key={b.task.id} task={b.task} onOpen={onOpen} className="absolute px-1.5 py-0.5" style={{ top: (b.start / 60) * HOUR_PX, height: Math.max(20, ((b.end - b.start) / 60) * HOUR_PX - 2), left: `calc(${(b.col / b.cols) * 100}% + 1px)`, width: `calc(${100 / b.cols}% - 3px)` }}>
+        <Chip key={b.task.id} task={b.task} onOpen={onOpen} className="absolute z-[2] px-1.5 py-0.5" style={{ top: (b.start / 60) * HOUR_PX, height: Math.max(20, (((grow?.id === b.task.id ? grow.end : b.end) - b.start) / 60) * HOUR_PX - 2), left: `calc(${(b.col / b.cols) * 100}% + 1px)`, width: `calc(${100 / b.cols}% - 3px)` }}>
           <span className="block truncate font-medium">{b.task.name}</span>
           <span className="block truncate text-[11px] opacity-80">{vnTime(b.task.plan_start!)}{b.task.plan_end ? ` - ${vnTime(b.task.plan_end)}` : ""}</span>
+          {canDrag(b.task) && <ResizeEdge block={b} onDrag={(end) => setGrow(end === null ? null : { id: b.task.id, end })} onDone={(end) => onResize(b.task, day, end)} />}
         </Chip>
       ))}
       {day === today && <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-bad" style={{ top: (nowMin / 60) * HOUR_PX }}><span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-bad" /></div>}
@@ -106,6 +129,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
   const tray = useMemo(() => trayOf(rows.filter((r) => !r.parent_id)), [rows]);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }), useSensor(KeyboardSensor));
   const move = list.status === "active" || list.status === "paused";
+  const lunch = useWorkloadConfig().data?.lunch;
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = FIRST_VISIBLE_HOUR * HOUR_PX; }, [mode]);
 
   const days = mode === "month" ? [] : gridDays(mode, anchor, n);
@@ -114,7 +138,9 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
     setActive(null);
     const task = rows.find((r) => r.id === e.active.id);
     const to = e.over ? parseDropId(String(e.over.id)) : null;
-    if (task && to && move) void moves.dropCalendar(task, to.day, to.minute);
+    if (!task || !to || !move) return;
+    if (lunch && to.minute !== null && inLunch(to.minute, lunch)) { notify.error(`Nghỉ trưa ${lunch.start} - ${lunch.end}: không đặt việc vào giờ này.`); return; }
+    void moves.dropCalendar(task, to.day, to.minute);
   };
   const toDay = (d: string) => { setAnchor(d); setMode("day"); };
 
@@ -153,7 +179,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
                 <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto" style={{ maxHeight: "60dvh" }} data-testid="cal-scroll">
                   <div className="flex" style={{ height: 24 * HOUR_PX }}>
                     <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-1 -translate-y-1/2 text-[11px] tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
-                    {days.map((d) => <DayColumn key={d} day={d} tasks={tasks} today={today} nowMin={nowMin} onOpen={onOpen} />)}
+                    {days.map((d) => <DayColumn key={d} day={d} tasks={tasks} today={today} nowMin={nowMin} lunch={lunch} onOpen={onOpen} onResize={(t, day, end) => { if (move) void moves.resizeCalendar(t, day, end); }} />)}
                   </div>
                 </div>
               </>

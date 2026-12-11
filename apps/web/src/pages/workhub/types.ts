@@ -97,6 +97,8 @@ export interface ListDetail {
   default_view: string | null;
   approval: "required" | "none";
   default_approver_id: string | null;
+  /** Minutes counted for a task of the list that has no estimate (Workload); null = the table of the system. */
+  default_est_min: number | null;
   version: number;
   my_role: ListRole | null;
   members: ListMember[];

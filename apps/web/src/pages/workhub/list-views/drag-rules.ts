@@ -45,6 +45,32 @@ export function durationOf(t: Pick<Task, "plan_start" | "plan_end" | "estimate_m
   return Math.max(15, t.estimate_min ?? 60);
 }
 
+/** Smallest length a block on the calendar can be stretched down to, and the step of the edge. */
+export const RESIZE_STEP = 15;
+
+/**
+ * The bottom edge of a planned block dragged to `endMinute` of `day` (design 9.4: it changes Lịch làm). The start stays; the length is at least 15 minutes
+ * and ends within the day. Lengthening a task that is planned past its deadline follows the same rule as a drop there (the giver moves the deadline, the
+ * receiver asks, others are refused); shortening only changes the plan.
+ */
+export function decideResize(t: Dragged, day: string, endMinute: number, me: string): CalendarDrop {
+  if (!isOpenStatus(t.status)) return { kind: "deny", reason: "Việc đã đóng, không đổi lịch." };
+  if (!t.plan_start) return { kind: "deny", reason: "Việc chưa có Lịch làm." };
+  const start = minuteOf(t.plan_start);
+  const end = Math.min(DAY, Math.max(start + RESIZE_STEP, snap(endMinute, RESIZE_STEP)));
+  const current = Math.min(DAY, start + durationOf(t));
+  if (end === current) return { kind: "none" };
+  const plan_end = vnInstant(day, end);
+  // A list row may carry the time as "2026-12-11 09:00:00+07": the write wants a proper ISO instant.
+  const plan_start = new Date(t.plan_start).toISOString();
+  if (end > current && t.kind !== "meeting" && t.due_date && day > t.due_date) {
+    if (t.assigner_id === me) return { kind: "set_due", due_date: day, plan_start, plan_end };
+    if (t.assignee_id === me) return { kind: "request_due", date: day };
+    return { kind: "deny", reason: "Chỉ người giao đổi được thời hạn, người nhận xin dời hạn." };
+  }
+  return { kind: "plan", plan_start, plan_end };
+}
+
 /** The hour a task dropped on a whole day (no hour) starts at. */
 export const DAY_DROP_START = 9 * 60;
 
