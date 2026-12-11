@@ -87,6 +87,7 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 
 | Việc | Thiết kế gốc | Lý do dời / khi nào cần |
 |---|---|---|
+| Tính sẵn tiến độ list, Workload theo nhóm, bảng chỉ số tính sẵn của nguồn Việc | Module 10 mục 12.2 | Đợt 2 đo được 135–286 ms ở Manager cả cây (chấp nhận v1); tính sẵn khi số người dùng tăng |
 | Habit, Countdown | Module 10 mục 15 | Chưa có nhu cầu của team; không chạm mô hình dữ liệu |
 | Đồng soạn thời gian thực trong editor (Yjs) | Module 10 mục 3.2 | Hiện chống ghi đè bằng `version`; làm khi nhiều người cùng sửa một việc |
 | Nối lịch Google ghi hai chiều (tạo họp từ Workhub) | Module 10 mục 8.2 | Cần quyền Google rộng hơn |

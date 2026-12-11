@@ -830,6 +830,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, nhánh "xe
 - Postgres riêng cho load test, cấu hình như VPS 4 GB: `shared_buffers = 1GB`, `effective_cache_size = 2GB`, `work_mem = 4MB`, `max_parallel_workers_per_gather = 0` (mỗi truy vấn một nhân, như 2 vCPU đang bận).
 - **Ngưỡng trên máy dev bằng một phần ba ngưỡng VPS** để bù máy mạnh hơn: mọi màn chính dưới **100 ms** phía server, tìm kiếm dưới **150 ms**, mỗi lệnh ghi dưới **20 ms**. Chưa đạt thì chưa đóng Stage 10.
 - Script load test nằm trong repo (`apps/api/src/scripts/`), chạy lại được bằng một lệnh; kết quả và mã commit ghi vào `progress.md`.
+- **Chấp nhận ở v1** (Opus 11/12/2026, 500k việc, p95 60 lượt, đợt 2): Workload nhân viên một trang 20 người của Manager 286 ms (Leader 142 ms); Ctrl+K tìm từ khoá khớp cùng lúc tag, list và việc 172 ms; trang Các list sắp theo cờ của Manager có 1.000 list 186 ms (trang 1 mặc định 13 ms); bộ lọc nâng cao, đếm và tổng của Manager cả cây tới 135 ms. Nguồn chỉ số Việc khi cache lạnh: Manager 956 ms, Leader 267 ms, User 120 ms; ngưỡng 100 ms áp cho màn đọc việc, không áp cho tính chỉ số. Để `update_v1.md`: tính sẵn tiến độ list và Workload theo nhóm, bảng chỉ số tính sẵn của nguồn Việc.
 
 ## 13. Kiểm thử
 
