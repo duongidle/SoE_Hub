@@ -38,7 +38,7 @@ Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản. Google 
 
 - [~] 10R Form tạo việc (5.3); Google (3.10, 8.2). **10R-A server xong 12/12** (447 pass). **10R-B web xong 12/12** (mã ở commit "10R-B"): thẻ Google (Tài khoản của tôi), form tạo việc (Cài đặt form + dòng việc ở tab Cá nhân), khối [M] + Gắn vào deal ở Lịch, nhắc nối lịch ở Workload, Picker + dán link ở việc/Tài liệu/editor. Test: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test` 28 file, 301 pass / 0 fail; e2e desktop `workhub-google` 4 pass (viết spec và tự chạy; lần cuối trùng một lượt e2e khác dùng chung DB nên chạy lại sau). Chưa chạy 375px ngoài ảnh trong spec.
 - [x] Sửa cửa sổ nổi PiP + 400 sticky (Dương thử tay, 12/12): `requestWindow`/`window.open` gọi đồng bộ trong click (`preopen` ở `floating.tsx`), thông báo lỗi tiếng Việt, `fitGeo` cho PATCH sticky, thanh Focus chuyển xuống góc dưới phải. Test: typecheck sạch; lint chỉ còn lỗi `form/settings.tsx` (việc của agent khác); vitest `apps/web/test/sticky-geo.test.ts` 1 pass; e2e desktop `workhub-focus` 6 pass. Mã commit: xem git log "Sửa cửa sổ nổi".
-- [ ] 10S Kiểm thử đợt 3 (e2e phần mới + bị ảnh hưởng). Sau đó: đóng Module 10, rà `update_v1.md` với Dương.
+- [ ] 10S Chức năng còn thiếu của đợt 3 (Dương 12/12: không e2e, vì Dương đang vẽ lại giao diện toàn bộ Module 10; e2e Workhub chạy một lượt sau khi làm lại giao diện): CSP Google Picker, link Drive của việc không có list, phân trang Tài liệu, load test Tài liệu. Sau đó: đóng chức năng Module 10, chờ thiết kế giao diện mới của Dương, rà `update_v1.md`.
 
 ## Dữ liệu hệ thống test trên DB dev (29/11)
 

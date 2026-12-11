@@ -657,3 +657,5 @@ Quyết định nhỏ khi code (Sonnet):
 - Thanh Focus (dock) đặt góc dưới phải (trên điện thoại nâng lên để chừa nút +), không còn che thanh điều hướng.
 
 - **Opus 12/12 (10R-B):** (1) CSP: mở **đúng các host Google** Picker cần (script `apis.google.com`, khung `docs.google.com`/`drive.google.com`, kết nối `*.googleapis.com` nếu cần) **chỉ khi** `GOOGLE_API_KEY` và `GOOGLE_APP_ID` có cấu hình; không cấu hình thì CSP giữ nguyên. Có test CSP hai trường hợp. (2) Link Drive của việc không có list: chi tiết việc trả thêm mảng `drive` (theo quyền xem việc), web đọc từ đó. Làm ở 10S-A.
+
+- **Dương 12/12 (10S):** 10S chỉ làm chức năng còn thiếu, **không chạy e2e**: Dương đang vẽ lại giao diện toàn bộ Module 10. E2e Workhub chạy một lượt sau khi làm lại giao diện (spec sẽ sửa theo giao diện mới), cả bộ khi đóng v1.
