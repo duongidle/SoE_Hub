@@ -9,6 +9,7 @@ import { registerOwnedTable } from "../../auth/query-guard";
 import type { Subscriber } from "../../core/outbox-dispatcher";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { NOTIFICATION_TYPES } from "./catalog";
+import { DEFAULT_QUIET, isQuietNow, QuietPref, type QuietPrefT } from "./quiet-hours";
 
 registerOwnedTable("push_subscriptions");
 
@@ -53,6 +54,25 @@ export const pushEnabled = (): boolean => keys !== null;
 /** Types that never go to a device: the code is for the screen the person is looking at. */
 const NEVER_PUSHED = new Set<string>([NOTIFICATION_TYPES.authCode]);
 
+/**
+ * Types that are pushed even in the quiet hours of a person (design module6 5.2): the reminders and due dates the person set up themselves. `important`
+ * notifications are pushed too. Everything else, including a mandatory type that is only `normal`, waits: the bell still has it.
+ */
+export const QUIET_BYPASS = new Set<string>([NOTIFICATION_TYPES.reminderDue, NOTIFICATION_TYPES.dealDue, NOTIFICATION_TYPES.workspaceDue, NOTIFICATION_TYPES.workspaceMeetingSoon, NOTIFICATION_TYPES.workspacePlanSoon]);
+
+let pushClock: () => Date = () => new Date();
+/** Tests only: the clock the quiet hours read (null = the real one). */
+export function setPushClock(fn: (() => Date) | null): void {
+  pushClock = fn ?? (() => new Date());
+}
+
+/** The quiet hours of a person: their preference `notify.quiet`, or the default of the design (21:00-07:30 and Sunday). */
+export async function quietOf(db: Db, userId: string): Promise<QuietPrefT> {
+  const r = (await db.execute(sql`SELECT value FROM user_prefs /*scope:system*/ WHERE user_id = ${userId}::uuid AND key = 'notify.quiet'`)).rows[0] as { value: unknown } | undefined;
+  const parsed = r ? QuietPref.safeParse(r.value) : null;
+  return parsed?.success ? parsed.data : DEFAULT_QUIET;
+}
+
 export interface PushPayload {
   title: string;
   body: string;
@@ -92,8 +112,10 @@ export function createPushSubscriber(): Subscriber {
       try {
         const [s] = await db.select({ off: notificationSettings.pushDisabledTypes }).from(notificationSettings).where(ownedBy(notificationSettings.userId, p.user_id)).limit(1);
         if (s?.off.includes(p.type)) return;
-        const [n] = await db.select({ title: notifications.title, body: notifications.body, link: notifications.link }).from(notifications).where(and(ownedBy(notifications.userId, p.user_id), eq(notifications.id, p.notification_id))).limit(1);
+        const [n] = await db.select({ title: notifications.title, body: notifications.body, link: notifications.link, priority: notifications.priority }).from(notifications).where(and(ownedBy(notifications.userId, p.user_id), eq(notifications.id, p.notification_id))).limit(1);
         if (!n) return;
+        // Quiet hours: saved and counted by the bell, not pushed (unless important, or a reminder the person set by the clock).
+        if (n.priority !== "important" && !QUIET_BYPASS.has(p.type) && isQuietNow(await quietOf(db, p.user_id), pushClock())) return;
         const [u] = (await db.execute(sql`SELECT 1 AS ok FROM users WHERE id = ${p.user_id}::uuid AND kind = 'person' AND status <> 'locked'`)).rows;
         if (!u) return;
         await pushToUser(db, p.user_id, { title: n.title, body: n.body.slice(0, 300), link: n.link, tag: p.notification_id });

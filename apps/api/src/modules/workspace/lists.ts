@@ -48,6 +48,8 @@ export const ListOut = z.object({
   default_view: z.string().nullable(),
   approval: z.string(),
   default_approver_id: Id.nullable(),
+  /** Hours (in minutes) given to a task of this list that has no estimate (Workload, design 8.1); null = none. */
+  default_est_min: z.number().int().nullable(),
   version: z.number().int(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -55,7 +57,7 @@ export const ListOut = z.object({
 export function listOut(l: ListRow): z.infer<typeof ListOut> {
   return {
     id: l.id, name: l.name, kind: l.kind, status: l.status, owner_id: l.ownerId, tree_id: l.treeId, folder_id: l.folderId, icon: l.icon, color: l.color, goal: l.goal, note: l.note ?? null,
-    start_date: l.startDate, due_date: l.dueDate, priority: l.priority, default_view: l.defaultView, approval: l.approval, default_approver_id: l.defaultApproverId, version: l.version, created_at: l.createdAt.toISOString(), updated_at: l.updatedAt.toISOString(),
+    start_date: l.startDate, due_date: l.dueDate, priority: l.priority, default_view: l.defaultView, approval: l.approval, default_approver_id: l.defaultApproverId, default_est_min: l.defaultEstMin, version: l.version, created_at: l.createdAt.toISOString(), updated_at: l.updatedAt.toISOString(),
   };
 }
 
@@ -155,6 +157,8 @@ const Fields = {
   approval: z.enum(["required", "none"]).optional(),
   /** Who approves first when the section names nobody (design 3.9). */
   default_approver_id: Id.nullable().optional(),
+  /** Default hours of a task of this list without an estimate, in minutes (design 8.1 "Theo list"); null removes it. Set by the list manager. */
+  default_est_min: z.number().int().min(1).max(24 * 60).nullable().optional(),
 };
 
 export const CreateListInput = z.object({ name: z.string().trim().min(1, "Tên list không được để trống.").max(120), kind: z.enum(["team", "personal"]).default("team"), ...Fields });
@@ -188,7 +192,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
     .values({
       id, createdBy: v.userId, updatedBy: v.userId, name: i.name, nameKey: key, kind: i.kind, treeId: p.managerId, ownerId: v.userId, folderId: i.folder_id ?? null, icon: i.icon ?? null, color: i.color ?? null,
       goal: i.goal ?? null, note: i.note ?? null, startDate: i.start_date ?? null, dueDate: i.due_date ?? null, priority: i.priority ?? null, defaultView: i.default_view ?? null,
-      approval: i.approval ?? "required", defaultApproverId: i.default_approver_id ?? null,
+      approval: i.approval ?? "required", defaultApproverId: i.default_approver_id ?? null, defaultEstMin: i.default_est_min ?? null,
     })
     .returning();
   await ctx.db.insert(wsListMembers).values({ listId: id, userId: v.userId, role: "manager" });
@@ -239,6 +243,7 @@ export async function updateList(ctx: Ctx, i: z.output<typeof UpdateListInput>):
     await checkApprover(ctx, i.default_approver_id);
     set.defaultApproverId = i.default_approver_id;
   }
+  if (i.default_est_min !== undefined) set.defaultEstMin = i.default_est_min;
   if (i.start_date !== undefined) set.startDate = i.start_date;
   if (i.due_date !== undefined) set.dueDate = i.due_date;
   checkDates(i.start_date !== undefined ? i.start_date : l.startDate, i.due_date !== undefined ? i.due_date : l.dueDate);

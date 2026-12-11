@@ -414,6 +414,13 @@
       "when": 1797795975332,
       "tag": "0058_workspace_focus",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797882375332,
+      "tag": "0059_workspace_workload",
+      "breakpoints": true
     }
   ]
 }

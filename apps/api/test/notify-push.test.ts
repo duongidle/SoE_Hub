@@ -6,7 +6,7 @@ import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 import { notify, NOTIFICATION_TYPES } from "../src/modules/notification";
 import { revokeUserSessions } from "../src/auth/sessions";
-import { configurePush, pushEnabled } from "../src/modules/notification/push";
+import { configurePush, pushEnabled, setPushClock } from "../src/modules/notification/push";
 
 vi.mock("web-push", async (orig) => {
   const m = await orig<Record<string, unknown> & { default?: Record<string, unknown> }>();
@@ -39,6 +39,57 @@ beforeEach(async () => {
   send.mockResolvedValue({ statusCode: 201 });
   await t.c.db.db.execute(sql`DELETE /*scope:system*/ FROM push_subscriptions`);
   await t.c.db.db.execute(sql`UPDATE /*scope:system*/ notification_settings SET push_disabled_types = '{}'`);
+  await t.c.db.db.execute(sql`DELETE /*scope:system*/ FROM user_prefs WHERE key = 'notify.quiet'`);
+  setPushClock(() => new Date("2026-12-16T10:00:00+07:00")); // a Wednesday morning: outside the default quiet hours
+});
+afterAll(() => setPushClock(null));
+
+describe("quiet hours", () => {
+  const sendType = (type: string, priority?: "important" | "normal") => notify.send(t.c.db.db, { type, recipients: [org.userA1.id], ...(priority ? { priority } : {}), render: () => ({ title: "Thử", body: "Nội dung", link: "/workhub" }) });
+  it("by default 21:00-07:30 and Sunday: the notification is saved (bell) but not pushed", async () => {
+    await a1("notification.push.subscribe", sub(1));
+    expect(await a1("home.prefs.get", { key: "notify.quiet" })).toEqual({ key: "notify.quiet", value: { enabled: true, from: "21:00", to: "07:30", days: [0] } });
+    for (const clock of ["2026-12-16T22:00:00+07:00", "2026-12-17T06:00:00+07:00", "2026-12-20T12:00:00+07:00"]) {
+      setPushClock(() => new Date(clock));
+      expect(await msg(org.userA1.id)).toBe(1);
+      await drainOutbox(t);
+    }
+    expect(send).not.toHaveBeenCalled();
+    setPushClock(() => new Date("2026-12-17T07:30:00+07:00"));
+    await msg(org.userA1.id);
+    await drainOutbox(t);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("important notifications and the reminders and due dates the person set go through; a normal one waits", async () => {
+    await a1("notification.push.subscribe", sub(1));
+    setPushClock(() => new Date("2026-12-16T23:00:00+07:00"));
+    await sendType(NOTIFICATION_TYPES.datahubShared, "important");
+    await sendType(NOTIFICATION_TYPES.reminderDue);
+    await sendType("workspace.task.due");
+    await sendType(NOTIFICATION_TYPES.datahubShared); // normal: waits
+    await drainOutbox(t);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+  it("own hours and days off; off means always pushed", async () => {
+    await a1("notification.push.subscribe", sub(1));
+    await a1("home.prefs.set", { key: "notify.quiet", value: { enabled: true, from: "12:00", to: "13:30", days: [3] } });
+    setPushClock(() => new Date("2026-12-16T22:00:00+07:00")); // Wednesday: a whole quiet day
+    await msg(org.userA1.id);
+    setPushClock(() => new Date("2026-12-17T12:30:00+07:00")); // Thursday at lunch
+    await msg(org.userA1.id);
+    await drainOutbox(t);
+    expect(send).not.toHaveBeenCalled();
+    setPushClock(() => new Date("2026-12-17T22:00:00+07:00")); // Thursday evening: the default is replaced, not added
+    await msg(org.userA1.id);
+    await drainOutbox(t);
+    expect(send).toHaveBeenCalledTimes(1);
+    await a1("home.prefs.set", { key: "notify.quiet", value: { enabled: false, from: "21:00", to: "07:30", days: [0] } });
+    setPushClock(() => new Date("2026-12-20T23:00:00+07:00"));
+    await msg(org.userA1.id);
+    await drainOutbox(t);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect((await fails(a1("home.prefs.set", { key: "notify.quiet", value: { enabled: true, from: "25:00", to: "07:30", days: [] } }))).details.reason).toBe("pref_invalid");
+  });
 });
 
 describe("Web Push", () => {

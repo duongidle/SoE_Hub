@@ -38167,6 +38167,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "default_est_min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -38298,6 +38310,18 @@
                             }
                           ]
                         },
+                        "default_est_min": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -38328,6 +38352,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "default_est_min",
                         "version",
                         "created_at",
                         "updated_at"
@@ -38744,6 +38769,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "default_est_min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -38875,6 +38912,18 @@
                             }
                           ]
                         },
+                        "default_est_min": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -38905,6 +38954,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "default_est_min",
                         "version",
                         "created_at",
                         "updated_at"
@@ -39468,6 +39518,18 @@
                             }
                           ]
                         },
+                        "default_est_min": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -39498,6 +39560,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "default_est_min",
                         "version",
                         "created_at",
                         "updated_at"
@@ -39787,6 +39850,18 @@
                             }
                           ]
                         },
+                        "default_est_min": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -39817,6 +39892,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "default_est_min",
                         "version",
                         "created_at",
                         "updated_at"
@@ -40075,6 +40151,18 @@
                             }
                           ]
                         },
+                        "default_est_min": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -40105,6 +40193,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "default_est_min",
                         "version",
                         "created_at",
                         "updated_at"
@@ -51041,6 +51130,18 @@
                                 }
                               ]
                             },
+                            "default_est_min": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "version": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -51071,6 +51172,7 @@
                             "default_view",
                             "approval",
                             "default_approver_id",
+                            "default_est_min",
                             "version",
                             "created_at",
                             "updated_at"
@@ -51630,6 +51732,18 @@
                                 }
                               ]
                             },
+                            "default_est_min": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "version": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -51660,6 +51774,7 @@
                             "default_view",
                             "approval",
                             "default_approver_id",
+                            "default_est_min",
                             "version",
                             "created_at",
                             "updated_at"
@@ -59889,6 +60004,1094 @@
           },
           "403": {
             "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/workload": {
+      "get": {
+        "operationId": "workspace.workload.get",
+        "summary": "Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa còn lại, giờ họp, giờ đã xếp, quá tải, việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.",
+        "description": "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ ước lượng hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.workload.get",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:read",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            }
+          },
+          {
+            "name": "person_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "person_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "shift": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": "string"
+                            },
+                            "is_default": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end",
+                            "is_default"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "working": {
+                                "type": "boolean"
+                              },
+                              "capacity_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "meeting_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "planned_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "private_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "free_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "fill_pct": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "overloaded": {
+                                "type": "boolean"
+                              },
+                              "over_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "tasks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "name": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "minutes": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "estimate",
+                                        "name",
+                                        "focus",
+                                        "default",
+                                        "plan"
+                                      ]
+                                    },
+                                    "estimated": {
+                                      "type": "boolean"
+                                    },
+                                    "priority": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "due_date": {
+                                      "type": "string"
+                                    },
+                                    "private": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "minutes",
+                                    "source",
+                                    "estimated",
+                                    "priority",
+                                    "due_date",
+                                    "private"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "meetings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "name": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "start": {
+                                      "type": "string"
+                                    },
+                                    "end": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "start",
+                                    "end"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "working",
+                              "capacity_min",
+                              "meeting_min",
+                              "planned_min",
+                              "private_min",
+                              "free_min",
+                              "fill_pct",
+                              "overloaded",
+                              "over_min",
+                              "tasks",
+                              "meetings"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "unscheduled": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "no_estimate": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "overdue": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "overloaded_days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "total_planned_min": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "total_capacity_min": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        },
+                        "suggestions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "task_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "from_date": {
+                                "type": "string"
+                              },
+                              "to_date": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "minutes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "task_id",
+                              "name",
+                              "from_date",
+                              "to_date",
+                              "minutes"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "person_id",
+                        "from",
+                        "to",
+                        "shift",
+                        "days",
+                        "unscheduled",
+                        "no_estimate",
+                        "overdue",
+                        "overloaded_days",
+                        "total_planned_min",
+                        "total_capacity_min",
+                        "truncated",
+                        "suggestions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/workload/staff": {
+      "get": {
+        "operationId": "workspace.workload.staff",
+        "summary": "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa ước giờ, chưa có hạn, quá hạn.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.workload.staff",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:read",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "full_name": {
+                                "type": "string"
+                              },
+                              "shift": {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "string"
+                                  },
+                                  "end": {
+                                    "type": "string"
+                                  },
+                                  "is_default": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "start",
+                                  "end",
+                                  "is_default"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "planned_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "capacity_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "private_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "overloaded_days": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "no_estimate": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "unscheduled": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "overdue": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "truncated": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "full_name",
+                              "shift",
+                              "planned_min",
+                              "capacity_min",
+                              "private_min",
+                              "overloaded_days",
+                              "no_estimate",
+                              "unscheduled",
+                              "overdue",
+                              "truncated"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "people"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/workload/config": {
+      "get": {
+        "operationId": "workspace.workload.config",
+        "summary": "Cấu hình Workload đang dùng (sức chứa, ca, nghỉ trưa, ngày làm việc, ngày nghỉ lễ, bảng giờ mặc định) và ca của tôi. Admin sửa ở cài đặt hệ thống (`system.setting.set`, khoá `workload.*`).",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.workload.config",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:read",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "params": {
+                          "type": "object",
+                          "properties": {
+                            "capacity_hours": {
+                              "type": "number"
+                            },
+                            "overload_margin_min": {
+                              "type": "number"
+                            },
+                            "overrun_min": {
+                              "type": "number"
+                            },
+                            "per_task_day_min": {
+                              "type": "number"
+                            },
+                            "name_similarity_pct": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "capacity_hours",
+                            "overload_margin_min",
+                            "overrun_min",
+                            "per_task_day_min",
+                            "name_similarity_pct"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "shifts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "start": {
+                                "type": "string"
+                              },
+                              "end": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "start",
+                              "end"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "default_shift": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "lunch": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "work_days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "holidays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "hours": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "meeting",
+                                  "task",
+                                  "any"
+                                ]
+                              },
+                              "keywords": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "minutes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "kind",
+                              "keywords",
+                              "tags",
+                              "minutes"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "my_shift": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": "string"
+                            },
+                            "is_default": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end",
+                            "is_default"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "params",
+                        "shifts",
+                        "default_shift",
+                        "lunch",
+                        "work_days",
+                        "holidays",
+                        "hours",
+                        "my_shift"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/workload/shift": {
+      "put": {
+        "operationId": "workspace.workload.shift.set",
+        "summary": "Gán ca làm cho một người: Leader cho nhân viên của mình, Manager cho mọi người trong cây. `shift` phải là một ca trong danh sách ca của hệ thống; null = ca mặc định.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.workload.shift.set",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "shift": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "start": {
+                            "type": "string"
+                          },
+                          "end": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "start",
+                          "end"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "shift"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "user_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "shift": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": "string"
+                            },
+                            "is_default": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end",
+                            "is_default"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "user_id",
+                        "shift"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
             "content": {
               "application/json": {
                 "schema": {
@@ -111902,6 +113105,7 @@
                 "home.dashboard_tabs",
                 "workhub.keys",
                 "workhub.pomodoro",
+                "notify.quiet",
                 "theme"
               ]
             }
@@ -112010,7 +113214,7 @@
       },
       "put": {
         "operationId": "home.prefs.set",
-        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard mình xem được (của mình hoặc được chia sẻ) ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn. `workhub.keys`: phím tắt Workhub đã đổi {mã lệnh: phím}. `workhub.pomodoro`: {work_min, break_min} của đồng hồ Focus.",
+        "summary": "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard mình xem được (của mình hoặc được chia sẻ) ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn. `workhub.keys`: phím tắt Workhub đã đổi {mã lệnh: phím}. `workhub.pomodoro`: {work_min, break_min} của đồng hồ Focus. `notify.quiet`: giờ yên lặng của Web Push {enabled, from, to, days}.",
         "tags": [
           "home"
         ],
@@ -112030,6 +113234,7 @@
                 "home.dashboard_tabs",
                 "workhub.keys",
                 "workhub.pomodoro",
+                "notify.quiet",
                 "theme"
               ]
             }

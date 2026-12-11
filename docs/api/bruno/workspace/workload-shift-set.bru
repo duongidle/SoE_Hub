@@ -1,0 +1,29 @@
+meta {
+  name: workspace.workload.shift.set
+  type: http
+  seq: 133
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/workload/shift
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "user_id": "{{user_id}}",
+    "shift": {}
+  }
+}
+
+docs {
+  Gán ca làm cho một người: Leader cho nhân viên của mình, Manager cho mọi người trong cây. `shift` phải là một ca trong danh sách ca của hệ thống; null = ca mặc định.
+  Quyền: `workspace:task:write`.
+}

@@ -145,6 +145,14 @@ export async function resumeFocus(ctx: Ctx): Promise<Out> {
 export async function endFocus(ctx: Ctx, i: { note?: string | undefined }): Promise<Out> {
   const v = await viewerOf(ctx);
   const cur = await mustCurrent(ctx, v, ["running", "paused"]);
+  // A Pomodoro that runs past its work minutes (the page was closed, the laptop slept) is cut: it ends where the work ended, so the Focus hours that feed
+  // Workload are right (Opus 11/12). `focus_sec` is the live count (the open pause is not in it); the cut keeps the closed pauses and drops the open one.
+  const workSec = cur.kind === "pomodoro" && cur.work_min ? cur.work_min * 60 : null;
+  if (workSec !== null && cur.focus_sec > workSec) {
+    await ctx.db.execute(sql`UPDATE ws_focus_sessions SET ended_at = started_at + make_interval(secs => ${workSec + cur.paused_sec}), active_sec = ${workSec}, paused_at = NULL, state = 'ended',
+        note = coalesce(${i.note ?? null}, note), updated_at = now(), version = version + 1 /*scope:system*/ WHERE id = ${cur.id}::uuid`);
+    return oneOut(ctx, v, cur.id);
+  }
   await ctx.db.execute(sql`UPDATE ws_focus_sessions SET ended_at = now(), paused_sec = paused_sec + CASE WHEN paused_at IS NULL THEN 0 ELSE floor(extract(epoch FROM now() - paused_at))::int END,
       active_sec = greatest(0, floor(extract(epoch FROM now() - started_at))::int - paused_sec - CASE WHEN paused_at IS NULL THEN 0 ELSE floor(extract(epoch FROM now() - paused_at))::int END),
       paused_at = NULL, state = 'ended', note = coalesce(${i.note ?? null}, note), updated_at = now(), version = version + 1 /*scope:system*/ WHERE id = ${cur.id}::uuid`);

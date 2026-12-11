@@ -25,9 +25,11 @@ export { workspaceTemplateOperations } from "./template-ops";
 export { workspaceViewOperations } from "./view-ops";
 export { workspaceFilterOperations } from "./filter-ops";
 export { workspacePersonalOperations } from "./personal-ops";
+export { workspaceWorkloadOperations } from "./workload";
+export { runWorkloadWarnings } from "./workload-warn";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
-for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions", "ws_templates", "ws_task_deps", "ws_matrix_overrides", "ws_saved_views", "ws_focus_sessions", "ws_stickies"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions", "ws_templates", "ws_task_deps", "ws_matrix_overrides", "ws_saved_views", "ws_focus_sessions", "ws_stickies", "ws_user_shifts"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");

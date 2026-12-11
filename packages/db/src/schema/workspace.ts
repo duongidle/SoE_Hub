@@ -43,6 +43,8 @@ export const wsLists = pgTable(
     approval: text("approval").notNull().default("required"),
     /** Who approves first when the section sets nobody (design 3.9); empty = the giver. */
     defaultApproverId: uuid("default_approver_id").references((): AnyPgColumn => users.id),
+    /** Default hours of a task of this list that has no estimate (design 8.1 "Theo list"), in minutes; set by the list manager. Null = none. */
+    defaultEstMin: integer("default_est_min"),
   },
   (t) => [
     index("ws_lists_tree_idx").on(t.treeId, t.status).where(sql`${t.deletedAt} IS NULL`),
@@ -640,6 +642,20 @@ export const wsFieldValues = pgTable(
   },
   (t) => [primaryKey({ columns: [t.taskId, t.fieldId, t.round] }), index("ws_field_values_field_idx").on(t.fieldId, t.taskId)],
 );
+
+/**
+ * The work shift of a person (design module10 8.1): "HH:MM" start and end in Vietnam time. No row = the default shift of the system settings.
+ * Set by the Leader (their staff) or the Manager (their tree). The list of allowed shifts is a system setting (`workload.shifts`).
+ */
+export const wsUserShifts = pgTable("ws_user_shifts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  shiftStart: text("shift_start").notNull(),
+  shiftEnd: text("shift_end").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
 
 /** Settings of a tree, one row per key (design 12.1): `due_rules` (reminders of deadlines). Written by the Manager of the tree. */
 export const wsSettings = pgTable(

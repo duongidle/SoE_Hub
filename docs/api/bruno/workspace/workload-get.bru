@@ -1,0 +1,26 @@
+meta {
+  name: workspace.workload.get
+  type: http
+  seq: 130
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/workload
+  body: none
+  auth: none
+}
+
+params:query {
+  ~from: from
+  ~days: 14
+  ~person_id: {{person_id}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa còn lại, giờ họp, giờ đã xếp, quá tải, việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.
+  Quyền: `workspace:task:read`.
+}

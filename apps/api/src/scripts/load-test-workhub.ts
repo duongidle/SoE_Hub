@@ -127,6 +127,8 @@ interface Stat { name: string; kind: "main" | "search" | "write"; limit: number;
 const stats: Stat[] = [];
 
 async function measure(name: string, kind: Stat["kind"], runs: (i: number) => Promise<unknown>): Promise<void> {
+  // LOADTEST_ONLY=Workload: measure only the tests whose name contains this text (a re-measure of one part).
+  if (process.env.LOADTEST_ONLY && !name.includes(process.env.LOADTEST_ONLY)) return;
   const ms: number[] = [];
   await runs(-1).catch(() => undefined); // một lượt nóng máy, không tính
   for (let i = 0; i < ITER; i++) { const s = performance.now(); await runs(i); ms.push(performance.now() - s); }
@@ -164,6 +166,10 @@ async function run(c: Container, owner: pg.Client, w: World): Promise<void> {
   });
 
   const search = (term: string): Record<string, unknown> => ({ status: "all", filter: { field: "name", op: "contains", value: term }, limit: 50 });
+  await measure("Workload (User, 14 ngày)", "main", (i) => as_(pick(w.staff, i))("workspace.workload.get", { days: 14 }));
+  await measure("Workload (Leader xem một nhân viên, 14 ngày)", "main", (i) => { const m = pick(team, i); return as_(m.leader_id)("workspace.workload.get", { person_id: m.user_id, days: 14 }); });
+  await measure("Workload nhân viên (Leader)", "main", (i) => as_(pick(w.leaders, i))("workspace.workload.staff", { days: 14 }));
+  await measure("Workload nhân viên (Manager, cả cây)", "main", () => as_(w.mgr)("workspace.workload.staff", { days: 14 }));
   await measure("Tìm 'giá' (từ thường gặp, User)", "search", (i) => as_(pick(w.staff, i))("workspace.task.list", search("giá")));
   await measure("Tìm 'giá' (Manager, mọi việc trong cây)", "search", () => as_(w.mgr)("workspace.task.list", search("giá")));
   await measure("Tìm '#4821x' (từ hiếm, Leader)", "search", (i) => as_(pick(w.leaders, i))("workspace.task.list", search("#4821" + (i % 10))));
@@ -176,6 +182,17 @@ async function run(c: Container, owner: pg.Client, w: World): Promise<void> {
   await measure("Báo xong (việc tự giao)", "write", async () => { const t = mine[at++]!; await as_(t.assignee_id)("workspace.task.complete", { id: t.id }); });
   await measure("Tạo việc (có list, hạn, ưu tiên)", "write", async (i) => { const l = pick(memberLists, i); await as_(l.user_id)("workspace.task.create", { name: "Việc mới " + i, assignee_id: l.user_id, list_id: l.list_id, priority: "medium", due_date: today }); });
   await measure("Tạo việc gắn dòng deal", "write", async (i) => { await as_(w.mgr)("workspace.task.create", { name: "Việc deal " + i, assignee_id: pick(peopleAll, i), row_table_id: w.dealsTable, row_id: pick(w.dealRows, i * 11), priority: "high", due_date: today }); });
+}
+
+/** Focus history for the Workload median (10N): each person with finished tasks gets Focus sessions on up to 300 of them (once; skipped when there are sessions). */
+async function seedFocus(owner: pg.Client): Promise<void> {
+  const have = ((await owner.query("SELECT count(*)::int AS n FROM ws_focus_sessions")).rows[0] as { n: number }).n;
+  if (have > 0) return;
+  log("dựng lịch sử Focus (tối đa 300 việc đã xong mỗi người)…");
+  await owner.query(`INSERT INTO ws_focus_sessions (id, user_id, task_id, kind, state, started_at, ended_at, active_sec, created_at, updated_at)
+    SELECT gen_random_uuid(), x.assignee_id, x.id, 'stopwatch', 'ended', x.completed_at - interval '1 hour' * (1 + random()), x.completed_at, (300 + floor(random() * 7000))::int, x.completed_at, x.completed_at
+    FROM (SELECT t.id, t.assignee_id, coalesce(t.completed_at, t.updated_at) AS completed_at, row_number() OVER (PARTITION BY t.assignee_id ORDER BY t.id) AS rn FROM ws_tasks t WHERE t.status = 'done' AND t.assignee_id IS NOT NULL) x WHERE x.rn <= 300`);
+  await owner.query("ANALYZE ws_focus_sessions");
 }
 
 async function main(): Promise<void> {
@@ -205,6 +222,7 @@ async function main(): Promise<void> {
     } else w = await seed(c, owner);
     const counts = (await owner.query("SELECT (SELECT count(*) FROM ws_tasks) tasks, (SELECT count(*) FROM ws_tasks WHERE status IN ('todo','doing','review')) open, (SELECT count(*) FROM ws_lists) lists, (SELECT pg_size_pretty(pg_total_relation_size('ws_tasks'))) size")).rows[0];
     log("dữ liệu: " + JSON.stringify(counts));
+    await seedFocus(owner);
     await run(c, owner, w);
     const bad = stats.filter((s) => s.p95 > s.limit);
     log(bad.length ? "TRƯỢT " + bad.length + "/" + stats.length + " phép đo: " + bad.map((b) => b.name).join("; ") : "ĐẠT cả " + stats.length + " phép đo");

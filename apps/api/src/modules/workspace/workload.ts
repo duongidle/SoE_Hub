@@ -1,0 +1,424 @@
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { AppError } from "@soe/shared";
+import type { Executor } from "@soe/db";
+import { defineCommand, defineQuery } from "../../core/registry";
+import { DateStr, type Ctx } from "./tasks";
+import { staffOf } from "./staff";
+import { taskVisibleSql, uuidArray, viewerOf, type Viewer } from "./visibility";
+import { addDays, alikeValues, blockMinutesOnDay, dayCapacity, defaultMinutes, median, nameEstimateMin, overMin, placeTasks, remainingMin, stripEstimate, suggestMoves, vnDate, type Block, type PlaceTask } from "./workload-calc";
+import { loadWorkloadConfig, type Shift, type WorkloadConfig } from "./workload-settings";
+
+/**
+ * Workload (design module10 8.1, Stage 10N): computed when it is read, ONE place (`computeWorkload`); the web and the reminder job only show it.
+ * Who sees whom: the person themselves; a Leader the staff of their team, a Manager everyone in the tree (`staffOf`). The tasks of a person are read
+ * through the shared visibility function; the PRIVATE tasks of the person (design 4.0) are read apart and only their HOURS leave this file for somebody else
+ * (a line "Việc riêng: X giờ", never a name). The meetings the person only attends (watcher) are read the same way: a block of time, no name.
+ * The hours of a task, top tier wins: (1) typed (estimate field, or at the end of the name); (2) median Focus of the tasks of the same kind of name that
+ * the person finished (similarity of names, `pg_trgm`); (3) the table of default hours (`defaultMinutes`). Only what is left is planned.
+ */
+export const MAX_TASKS = 3000;
+/** The most finished tasks of a person looked at for the Focus median (the newest ones), and the most task names compared against them. */
+export const HISTORY_TASKS = 800;
+/** The most distinct task names looked up in the Focus history per call (the ones due soonest); the rest use the default hours. */
+export const MEDIAN_NAMES = 150;
+export const MAX_DAYS = 31;
+export const DEFAULT_DAYS = 14;
+/** Tasks due after the range still reach into it when they are big: look this many days past its end. */
+const REACH_DAYS = 60;
+const NO_LUNCH: Shift = { start: "00:00", end: "00:00" };
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
+export const TaskSource = z.enum(["estimate", "name", "focus", "default", "plan"]);
+const Id = z.uuid();
+
+export const WorkloadTask = z.object({
+  id: Id,
+  /** Null for a private task of somebody else, and for a meeting the person only attends. */
+  name: z.string().nullable(),
+  minutes: z.number().int(),
+  /** Where the hours come from: `estimate` typed, `name` typed in the name, `focus` median Focus, `default` table of default hours, `plan` the block of "Lịch làm". */
+  source: TaskSource,
+  /** False for `default`: the label "chưa ước giờ". */
+  estimated: z.boolean(),
+  priority: z.string().nullable(),
+  due_date: z.string(),
+  private: z.boolean(),
+});
+export const WorkloadDay = z.object({
+  date: z.string(),
+  working: z.boolean(),
+  /** What can be planned this day: the shift without lunch and without the hours already gone, at most the capacity, minus meetings. */
+  capacity_min: z.number().int(),
+  meeting_min: z.number().int(),
+  planned_min: z.number().int(),
+  private_min: z.number().int(),
+  free_min: z.number().int(),
+  /** planned / capacity as a percent, at most 100. */
+  fill_pct: z.number().int(),
+  overloaded: z.boolean(),
+  /** Minutes past the capacity (0 when not overloaded). */
+  over_min: z.number().int(),
+  tasks: z.array(WorkloadTask),
+  meetings: z.array(z.object({ id: Id.nullable(), name: z.string().nullable(), start: z.string(), end: z.string() })),
+});
+export const WorkloadOut = z.object({
+  person_id: Id,
+  from: z.string(),
+  to: z.string(),
+  shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }),
+  days: z.array(WorkloadDay),
+  /** Open tasks of the person with no deadline: not planned, counted apart ("chưa xử lý"). */
+  unscheduled: z.number().int(),
+  /** Tasks with minutes in the range that are counted by the default hours ("chưa ước giờ"). */
+  no_estimate: z.number().int(),
+  overdue: z.number().int(),
+  overloaded_days: z.number().int(),
+  total_planned_min: z.number().int(),
+  total_capacity_min: z.number().int(),
+  /** More tasks than `MAX_TASKS`: the numbers cover the first ones by deadline. */
+  truncated: z.boolean(),
+  suggestions: z.array(z.object({ task_id: Id, name: z.string().nullable(), from_date: z.string(), to_date: z.string().nullable(), minutes: z.number().int() })),
+});
+export type WorkloadResult = z.infer<typeof WorkloadOut>;
+
+interface TRow {
+  id: string;
+  name: string;
+  kind: "task" | "meeting";
+  due_date: string | null;
+  plan_start: Date | string | null;
+  plan_end: Date | string | null;
+  estimate_min: number | null;
+  list_id: string | null;
+  priority: string | null;
+  list_default: number | null;
+}
+const COLS = ["name", "kind", "plan_start", "plan_end", "estimate_min", "list_id", "priority"];
+const asDate = (d: Date | string | null): Date | null => (d ? new Date(d) : null);
+
+/** The shift of a person: their own row, or the default of the settings. */
+export async function shiftOf(db: Executor, userId: string, cfg: WorkloadConfig): Promise<{ shift: Shift; isDefault: boolean }> {
+  const r = (await db.execute(sql`SELECT shift_start, shift_end FROM ws_user_shifts /*scope:system*/ WHERE user_id = ${userId}::uuid`)).rows[0] as { shift_start: string; shift_end: string } | undefined;
+  return r ? { shift: { start: r.shift_start, end: r.shift_end }, isDefault: false } : { shift: cfg.defaultShift, isDefault: true };
+}
+
+/** The open tasks of one person that Workload counts, plus the private ones and the meetings they only attend (hours only). */
+async function readPerson(db: Executor, v: Viewer, personId: string, from: string, to: string): Promise<{ pub: TRow[]; priv: TRow[]; attend: TRow[]; unscheduled: number; truncated: boolean }> {
+  const horizon = addDays(to, REACH_DAYS);
+  const visible = taskVisibleSql(v, { assigneeIds: [personId], status: "open", where: (a) => sql`NOT ${a}.is_private AND (${a}.due_date IS NULL OR ${a}.due_date <= ${horizon}::date OR ${a}.kind = 'meeting')` }, { columns: ["due_date", ...COLS] });
+  const pub = (await db.execute(sql`SELECT t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, l.default_est_min AS list_default
+    FROM (${visible}) t LEFT JOIN ws_lists l /*scope:system*/ ON l.id = t.list_id ORDER BY t.due_date NULLS LAST, t.id LIMIT ${MAX_TASKS + 1}`)).rows as unknown as TRow[];
+  const truncated = pub.length > MAX_TASKS;
+  // Private tasks of the person: authorised by "the caller is this person or their Leader/Manager"; only hours leave (names are dropped by the caller).
+  const priv = (await db.execute(sql`SELECT t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, l.default_est_min AS list_default
+    FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id /*scope:system*/
+    WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ${personId}::uuid AND t.status IN ('todo', 'doing', 'review') AND t.due_date IS NOT NULL AND t.due_date <= ${horizon}::date
+    ORDER BY t.due_date, t.id LIMIT ${MAX_TASKS}`)).rows as unknown as TRow[];
+  const attend = (await db.execute(sql`SELECT t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, NULL::int AS list_default
+    FROM ws_task_watchers w JOIN ws_tasks t ON t.id = w.task_id /*scope:system*/
+    WHERE w.user_id = ${personId}::uuid AND t.deleted_at IS NULL AND t.kind = 'meeting' AND NOT t.is_private AND t.status IN ('todo', 'doing') AND t.assignee_id IS DISTINCT FROM ${personId}::uuid
+      AND t.plan_start >= ${from}::date - 1 AND t.plan_start < ${to}::date + 2 LIMIT 500`)).rows as unknown as TRow[];
+  const privNoDue = (await db.execute(sql`SELECT count(*)::int AS n FROM ws_tasks t /*scope:system*/ WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ${personId}::uuid AND t.status IN ('todo', 'doing', 'review') AND t.due_date IS NULL AND t.kind = 'task'`)).rows[0] as { n: number };
+  return { pub: pub.slice(0, MAX_TASKS), priv, attend, unscheduled: pub.slice(0, MAX_TASKS).filter((t) => t.kind === "task" && !t.due_date).length + privNoDue.n, truncated };
+}
+
+/** Seconds of Focus the person did on each of these tasks (the part already done, to be taken off the hours). */
+async function focusDone(db: Executor, personId: string, ids: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (ids.length === 0) return out;
+  const r = await db.execute(sql`SELECT s.task_id, sum(s.active_sec)::int AS sec FROM ws_focus_sessions s /*scope:system*/
+    WHERE s.user_id = ${personId}::uuid AND s.state = 'ended' AND s.deleted_at IS NULL AND s.task_id = ANY(${uuidArray(ids)}) GROUP BY s.task_id`);
+  for (const x of r.rows as { task_id: string; sec: number }[]) out.set(x.task_id, x.sec);
+  return out;
+}
+
+/**
+ * Tier 2: for each (name without hours) the MEDIAN of the Focus totals of the tasks this person FINISHED whose name is alike (the similarity of `pg_trgm`, at
+ * least `pct` percent; computed by `alikeValues` because the SQL `similarity()` over all pairs cost about 80 ms per person). The history is the person's
+ * newest `HISTORY_TASKS` finished tasks with at least one minute of Focus.
+ */
+export async function focusMedians(db: Executor, personId: string, names: string[], pct: number): Promise<Map<string, { minutes: number; n: number }>> {
+  const out = new Map<string, { minutes: number; n: number }>();
+  const targets = [...new Set(names)].filter((n) => n.length >= 3);
+  if (targets.length === 0) return out;
+  const r = await db.execute(sql`WITH hist AS (
+      SELECT s.task_id, sum(s.active_sec)::int AS sec FROM ws_focus_sessions s /*scope:system*/
+      WHERE s.user_id = ${personId}::uuid AND s.state = 'ended' AND s.deleted_at IS NULL AND s.task_id IS NOT NULL AND s.active_sec >= 60
+      GROUP BY s.task_id ORDER BY max(s.started_at) DESC LIMIT ${HISTORY_TASKS})
+    SELECT t.name, h.sec FROM hist h JOIN ws_tasks t ON t.id = h.task_id /*scope:system*/ WHERE t.deleted_at IS NULL AND t.status = 'done'`);
+  const history = (r.rows as { name: string; sec: number }[]).map((x) => ({ name: stripEstimate(x.name), value: x.sec }));
+  for (const [name, secs] of alikeValues(targets, history, pct / 100)) {
+    const m = median(secs)!;
+    out.set(name, { minutes: Math.max(1, Math.round(m / 60)), n: secs.length });
+  }
+  return out;
+}
+
+async function tagsOf(db: Executor, ids: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (ids.length === 0) return out;
+  const r = await db.execute(sql`SELECT tt.task_id, g.name_norm FROM ws_task_tags tt JOIN ws_tags g ON g.id = tt.tag_id /*scope:system*/ WHERE tt.task_id = ANY(${uuidArray(ids)}) AND g.deleted_at IS NULL`);
+  for (const x of r.rows as { task_id: string; name_norm: string }[]) out.set(x.task_id, [...(out.get(x.task_id) ?? []), x.name_norm]);
+  return out;
+}
+
+interface Hours {
+  minutes: number;
+  source: z.infer<typeof TaskSource>;
+}
+
+/** Tiers 1 to 3 for a set of tasks (design 8.1), then the part already done is taken off. */
+async function hoursOf(db: Executor, personId: string, rows: TRow[], cfg: WorkloadConfig): Promise<Map<string, Hours>> {
+  const out = new Map<string, Hours>();
+  const rest: TRow[] = [];
+  for (const t of rows) {
+    if (t.estimate_min != null && t.estimate_min > 0) out.set(t.id, { minutes: t.estimate_min, source: "estimate" });
+    else {
+      const n = nameEstimateMin(t.name);
+      if (n != null && n > 0) out.set(t.id, { minutes: n, source: "name" });
+      else rest.push(t);
+    }
+  }
+  // Only the names of the tasks due soonest are looked up (`MEDIAN_NAMES`): the comparison against the history is the costly part, and a task due far away
+  // reaches into the range only when it is huge.
+  const names = new Set<string>();
+  for (const t of rest.filter((x) => x.kind === "task").sort((a, b) => (a.due_date ?? "9999") < (b.due_date ?? "9999") ? -1 : 1)) {
+    if (names.size >= MEDIAN_NAMES) break;
+    names.add(stripEstimate(t.name));
+  }
+  const med = await focusMedians(db, personId, [...names], cfg.params.name_similarity_pct);
+  const left: TRow[] = [];
+  for (const t of rest) {
+    const m = t.kind === "task" ? med.get(stripEstimate(t.name)) : undefined;
+    if (m) out.set(t.id, { minutes: m.minutes, source: "focus" });
+    else left.push(t);
+  }
+  const tags = await tagsOf(db, left.map((t) => t.id));
+  for (const t of left) out.set(t.id, { minutes: defaultMinutes(cfg.hours, { kind: t.kind, name: t.name, tags: tags.get(t.id) ?? [], listDefault: t.list_default }).minutes, source: "default" });
+  const done = await focusDone(db, personId, rows.filter((t) => t.kind === "task").map((t) => t.id));
+  for (const t of rows) {
+    const h = out.get(t.id);
+    if (h && t.kind === "task") out.set(t.id, { ...h, minutes: remainingMin(h.minutes, done.get(t.id) ?? 0, cfg.params.overrun_min) });
+  }
+  return out;
+}
+
+export interface WorkloadOpts {
+  from: string;
+  days: number;
+  now: Date;
+  cfg: WorkloadConfig;
+  /** Names and tasks per day, and the suggestions. Off: only the numbers of each day. */
+  detail: boolean;
+}
+
+/** The Workload of one person. The caller has already checked that the viewer may look at this person. */
+export async function computeWorkload(db: Executor, v: Viewer, personId: string, o: WorkloadOpts): Promise<WorkloadResult> {
+  const { cfg } = o;
+  const today = vnDate(o.now);
+  const from = o.from < today ? today : o.from;
+  const days = Array.from({ length: o.days }, (_, k) => addDays(from, k));
+  const to = days[days.length - 1]!;
+  const self = v.userId === personId;
+  const { shift, isDefault } = await shiftOf(db, personId, cfg);
+  const data = await readPerson(db, v, personId, from, to);
+  const isWorking = (d: string): boolean => cfg.workDays.includes(new Date(`${d}T00:00:00Z`).getUTCDay() || 7) && !cfg.holidays.includes(d) && d >= today;
+
+  const tasksRows = [...data.pub.filter((t) => t.kind === "task" && t.due_date), ...data.priv.filter((t) => t.kind === "task")];
+  const meetingRows = [...data.pub.filter((t) => t.kind === "meeting" && t.plan_start), ...data.priv.filter((t) => t.kind === "meeting" && t.plan_start), ...data.attend.filter((t) => t.plan_start)];
+  const hours = await hoursOf(db, personId, [...tasksRows, ...meetingRows.filter((m) => !m.plan_end && !(m.estimate_min ?? 0))], cfg);
+
+  // Meetings as blocks of time.
+  const meetings = meetingRows.map((m) => {
+    const start = asDate(m.plan_start)!;
+    const end = asDate(m.plan_end) ?? new Date(start.getTime() + (m.estimate_min && m.estimate_min > 0 ? m.estimate_min : (hours.get(m.id)?.minutes ?? 120)) * 60000);
+    return { row: m, start, end, hidden: data.attend.includes(m) || (data.priv.includes(m) && !self) };
+  });
+
+  const place: PlaceTask[] = [];
+  const by = new Map(tasksRows.map((t) => [t.id, t]));
+  for (const t of tasksRows) {
+    const h = hours.get(t.id)!;
+    const ps = asDate(t.plan_start);
+    const pe = asDate(t.plan_end);
+    const block: Block | null = ps && pe && pe > ps ? { start: ps, end: pe } : null;
+    place.push({ id: t.id, due: t.due_date!, minutes: h.minutes, block });
+  }
+  const segs = placeTasks(place, days, isWorking, cfg.params.per_task_day_min, cfg.lunch);
+  const privIds = new Set(data.priv.map((t) => t.id));
+
+  const out: WorkloadResult["days"] = days.map((date) => {
+    const mt = meetings.filter((m) => blockMinutesOnDay({ start: m.start, end: m.end }, date, NO_LUNCH) > 0);
+    const cap = dayCapacity({ date, shift, lunch: cfg.lunch, params: cfg.params, workDays: cfg.workDays, holidays: cfg.holidays, now: o.now, meetings: mt.map((m) => ({ start: m.start, end: m.end })) });
+    const mine = segs.filter((s) => s.date === date);
+    const planned = mine.reduce((n, s) => n + s.minutes, 0);
+    const private_min = mine.filter((s) => privIds.has(s.taskId)).reduce((n, s) => n + s.minutes, 0);
+    const over = overMin(planned, cap.capacity_min, cfg.params.overload_margin_min);
+    return {
+      date, working: cap.working, capacity_min: cap.capacity_min, meeting_min: cap.meeting_min, planned_min: planned, private_min,
+      free_min: Math.max(0, cap.capacity_min - planned), fill_pct: cap.capacity_min > 0 ? Math.min(100, Math.round((planned / cap.capacity_min) * 100)) : planned > 0 ? 100 : 0,
+      overloaded: over > 0, over_min: over,
+      tasks: o.detail
+        ? mine
+            .map((s) => {
+              const t = by.get(s.taskId)!;
+              const h = hours.get(s.taskId)!;
+              const isPriv = privIds.has(s.taskId);
+              return { id: t.id, name: isPriv && !self ? null : t.name, minutes: s.minutes, source: (s.fixed ? "plan" : h.source) as Hours["source"], estimated: s.fixed || h.source !== "default", priority: t.priority, due_date: t.due_date!, private: isPriv };
+            })
+            .sort((a, b) => (PRIORITY_RANK[a.priority ?? ""] ?? 3) - (PRIORITY_RANK[b.priority ?? ""] ?? 3) || b.minutes - a.minutes || a.id.localeCompare(b.id))
+        : [],
+      meetings: o.detail
+        ? mt.map((m) => ({ id: m.hidden ? null : m.row.id, name: m.hidden ? null : m.row.name, start: m.start.toISOString(), end: m.end.toISOString() }))
+        : [],
+    };
+  });
+
+  const touched = new Set(segs.map((s) => s.taskId));
+  const no_estimate = [...touched].filter((id) => !segs.some((s) => s.taskId === id && s.fixed) && hours.get(id)?.source === "default").length;
+  const overdue = data.pub.concat(data.priv).filter((t) => t.kind === "task" && t.due_date && t.due_date < today).length;
+  const suggestions = o.detail
+    ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: d.capacity_min, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) })), cfg.params.overload_margin_min)
+        .map((m) => ({ ...m, name: by.get(m.task_id)?.name ?? null }))
+    : [];
+  return {
+    person_id: personId, from, to, shift: { ...shift, is_default: isDefault }, days: out, unscheduled: data.unscheduled, no_estimate, overdue,
+    overloaded_days: out.filter((d) => d.overloaded).length, total_planned_min: out.reduce((n, d) => n + d.planned_min, 0), total_capacity_min: out.reduce((n, d) => n + d.capacity_min, 0),
+    truncated: data.truncated, suggestions,
+  };
+}
+
+// ---- commands --------------------------------------------------------------------------------------------------------------------------------
+
+const READ = "workspace:task:read" as const;
+const WRITE = "workspace:task:write" as const;
+
+const Range = z.object({ from: DateStr.optional(), days: z.coerce.number().int().min(1).max(MAX_DAYS).default(DEFAULT_DAYS) });
+export const WorkloadInput = Range.extend({ person_id: Id.optional() });
+export const WorkloadStaffInput = Range;
+export const WorkloadStaffOut = z.object({
+  from: z.string(),
+  to: z.string(),
+  people: z.array(z.object({
+    id: Id, full_name: z.string(), shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }),
+    planned_min: z.number().int(), capacity_min: z.number().int(), private_min: z.number().int(), overloaded_days: z.number().int(), no_estimate: z.number().int(), unscheduled: z.number().int(), overdue: z.number().int(), truncated: z.boolean(),
+  })),
+});
+
+/** The clock of a call: the database's `now()`, so a test and a server agree. */
+async function dbNow(db: Executor): Promise<Date> {
+  return new Date(((await db.execute(sql`SELECT now() AS n`)).rows[0] as { n: Date | string }).n);
+}
+
+export async function workloadOf(ctx: Ctx, i: z.output<typeof WorkloadInput>): Promise<WorkloadResult> {
+  const v = await viewerOf(ctx);
+  if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
+  const person = i.person_id ?? v.userId;
+  if (person !== v.userId) {
+    const { people } = await staffOf(ctx);
+    if (!people.some((p) => p.id === person)) throw new AppError("not_found", "Không tìm thấy nhân viên.");
+  }
+  const now = await dbNow(ctx.db);
+  return computeWorkload(ctx.db, v, person, { from: i.from ?? vnDate(now), days: i.days, now, cfg: await loadWorkloadConfig(ctx.db), detail: true });
+}
+
+export async function workloadStaff(ctx: Ctx, i: z.output<typeof WorkloadStaffInput>): Promise<z.infer<typeof WorkloadStaffOut>> {
+  const { v, people } = await staffOf(ctx);
+  const now = await dbNow(ctx.db);
+  const cfg = await loadWorkloadConfig(ctx.db);
+  const from = i.from ?? vnDate(now);
+  const rows: z.infer<typeof WorkloadStaffOut>["people"] = [];
+  let range = { from, to: addDays(from < vnDate(now) ? vnDate(now) : from, i.days - 1) };
+  for (const p of people) {
+    const w = await computeWorkload(ctx.db, v, p.id, { from, days: i.days, now, cfg, detail: false });
+    range = { from: w.from, to: w.to };
+    rows.push({ id: p.id, full_name: p.full_name, shift: w.shift, planned_min: w.total_planned_min, capacity_min: w.total_capacity_min, private_min: w.days.reduce((n, d) => n + d.private_min, 0), overloaded_days: w.overloaded_days, no_estimate: w.no_estimate, unscheduled: w.unscheduled, overdue: w.overdue, truncated: w.truncated });
+  }
+  return { ...range, people: rows };
+}
+
+export const ConfigOut = z.object({
+  params: z.object({ capacity_hours: z.number(), overload_margin_min: z.number(), overrun_min: z.number(), per_task_day_min: z.number(), name_similarity_pct: z.number() }),
+  shifts: z.array(z.object({ start: z.string(), end: z.string() })),
+  default_shift: z.object({ start: z.string(), end: z.string() }),
+  lunch: z.object({ start: z.string(), end: z.string() }),
+  work_days: z.array(z.number().int()),
+  holidays: z.array(z.string()),
+  hours: z.array(z.object({ name: z.string(), kind: z.enum(["meeting", "task", "any"]), keywords: z.array(z.string()), tags: z.array(z.string()), minutes: z.number().int() })),
+  my_shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }),
+});
+
+export async function workloadConfig(ctx: Ctx): Promise<z.infer<typeof ConfigOut>> {
+  const v = await viewerOf(ctx);
+  if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
+  const c = await loadWorkloadConfig(ctx.db);
+  const s = await shiftOf(ctx.db, v.userId, c);
+  return { params: c.params, shifts: c.shifts, default_shift: c.defaultShift, lunch: c.lunch, work_days: c.workDays, holidays: c.holidays, hours: c.hours, my_shift: { ...s.shift, is_default: s.isDefault } };
+}
+
+export const SetShiftInput = z.object({ user_id: Id, shift: z.object({ start: z.string(), end: z.string() }).nullable() });
+
+/** A Leader sets the shift of their staff, a Manager of everyone in the tree (and their own). `shift` must be one of the shifts of the settings; null = the default. */
+export async function setShift(ctx: Ctx, i: z.output<typeof SetShiftInput>): Promise<{ user_id: string; shift: { start: string; end: string; is_default: boolean } }> {
+  const v = await viewerOf(ctx);
+  if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
+  const cfg = await loadWorkloadConfig(ctx.db);
+  if (!(v.isManager && i.user_id === v.userId)) {
+    const { people } = await staffOf(ctx);
+    if (!people.some((p) => p.id === i.user_id)) throw new AppError("forbidden", "Chỉ Leader gán ca cho nhân viên của mình, Manager cho mọi người trong cây.");
+  }
+  if (!i.shift) {
+    await ctx.db.execute(sql`DELETE FROM ws_user_shifts /*scope:system*/ WHERE user_id = ${i.user_id}::uuid`);
+    return { user_id: i.user_id, shift: { ...cfg.defaultShift, is_default: true } };
+  }
+  if (!cfg.shifts.some((s) => s.start === i.shift!.start && s.end === i.shift!.end)) throw new AppError("validation_error", "Ca này không có trong danh sách ca của hệ thống.", { reason: "shift_not_allowed" });
+  await ctx.db.execute(sql`INSERT INTO ws_user_shifts (user_id, shift_start, shift_end, updated_by) /*scope:system*/ VALUES (${i.user_id}::uuid, ${i.shift.start}, ${i.shift.end}, ${v.userId}::uuid)
+    ON CONFLICT (user_id) DO UPDATE SET shift_start = EXCLUDED.shift_start, shift_end = EXCLUDED.shift_end, updated_by = EXCLUDED.updated_by, updated_at = now()`);
+  return { user_id: i.user_id, shift: { ...i.shift, is_default: false } };
+}
+
+export const workspaceWorkloadOperations = [
+  defineQuery({
+    name: "workspace.workload.get",
+    summary: "Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa còn lại, giờ họp, giờ đã xếp, quá tải, việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.",
+    description: "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ ước lượng hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
+    permission: READ,
+    aiAllowed: true,
+    input: WorkloadInput,
+    output: WorkloadOut,
+    http: { method: "GET", path: "/workspace/workload" },
+    handler: async (ctx, i) => workloadOf(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.workload.staff",
+    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa ước giờ, chưa có hạn, quá hạn.",
+    permission: READ,
+    aiAllowed: true,
+    input: WorkloadStaffInput,
+    output: WorkloadStaffOut,
+    http: { method: "GET", path: "/workspace/workload/staff" },
+    handler: async (ctx, i) => workloadStaff(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.workload.config",
+    summary: "Cấu hình Workload đang dùng (sức chứa, ca, nghỉ trưa, ngày làm việc, ngày nghỉ lễ, bảng giờ mặc định) và ca của tôi. Admin sửa ở cài đặt hệ thống (`system.setting.set`, khoá `workload.*`).",
+    permission: READ,
+    aiAllowed: true,
+    input: z.object({}),
+    output: ConfigOut,
+    http: { method: "GET", path: "/workspace/workload/config" },
+    handler: async (ctx) => workloadConfig(ctx),
+  }),
+  defineCommand({
+    name: "workspace.workload.shift.set",
+    summary: "Gán ca làm cho một người: Leader cho nhân viên của mình, Manager cho mọi người trong cây. `shift` phải là một ca trong danh sách ca của hệ thống; null = ca mặc định.",
+    permission: WRITE,
+    aiAllowed: true,
+    input: SetShiftInput,
+    output: z.object({ user_id: Id, shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }) }),
+    http: { method: "PUT", path: "/workspace/workload/shift" },
+    handler: async (ctx, i) => setShift(ctx, i),
+  }),
+];
+

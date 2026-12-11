@@ -9,6 +9,7 @@ import { addIndexMonths, runDueRules, runMorningDigest, snapshotAllTrees } from 
 import { sweepRecurrences } from "../modules/workspace/recurrence";
 import { purgeContentVersions } from "../modules/workspace/content-versions";
 import { runTimedReminders, runWorkspaceDueRules } from "../modules/workspace/due";
+import { runWorkloadWarnings } from "../modules/workspace/workload-warn";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
@@ -237,6 +238,16 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await runWorkspaceDueRules(db);
       logger.info({ job: "workspace-due-rules", sent: n }, "workspace due reminders sent");
+    },
+  },
+  {
+    name: "workspace-workload-warn",
+    cron: "10 8 * * *",
+    tz: BUSINESS_TIMEZONE,
+    description: "08:10 mỗi ngày báo cho người có ngày sắp quá tải trong 7 ngày tới (cùng số của Workload); mỗi người một thông báo mỗi ngày.",
+    async run({ db, logger }) {
+      const n = await runWorkloadWarnings(db);
+      if (n > 0) logger.info({ job: "workspace-workload-warn", sent: n }, "workload warnings sent");
     },
   },
   {

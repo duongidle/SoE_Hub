@@ -1,0 +1,20 @@
+meta {
+  name: workspace.workload.config
+  type: http
+  seq: 132
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/workload/config
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Cấu hình Workload đang dùng (sức chứa, ca, nghỉ trưa, ngày làm việc, ngày nghỉ lễ, bảng giờ mặc định) và ca của tôi. Admin sửa ở cài đặt hệ thống (`system.setting.set`, khoá `workload.*`).
+  Quyền: `workspace:task:read`.
+}
