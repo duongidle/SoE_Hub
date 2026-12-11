@@ -60,6 +60,8 @@ export interface TaskContent { region: "description" | "result"; content: unknow
 export interface MeetingInfo { guest?: string; place?: string; link?: string }
 
 export interface TaskDetail extends Task {
+  /** Hours of Focus on the task: everyone's (ended sessions) and mine. */
+  focus?: { total_sec: number; my_sec: number };
   meeting: MeetingInfo | null;
   watchers: { user_id: string; full_name: string | null }[];
   children: { id: string; name: string; status: string; version: number; assignee_id: string | null; assignee_name: string | null; due_date: string | null }[];

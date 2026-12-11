@@ -22,6 +22,7 @@ import { HelpButton } from "./feedback/help";
 import { BellButton } from "./notify/inbox";
 import { SettingsLayout } from "./settings";
 import { ShellPalette, type PageEntry } from "./shell-palette";
+import { WorkToolsHost } from "./workhub/work-tools";
 import { openPalette } from "@/components/command-palette";
 
 const PUBLIC_PATHS = ["/dang-nhap", "/dang-ky", "/quen-mat-khau"];
@@ -288,6 +289,7 @@ export function Shell() {
     <div className="h-dvh md:p-3">
       <ThemeSync />
       <ShellPalette pages={pages} workhub={can(me, "workspace:task:read") && !me.user.roles.includes("guest")} />
+      {can(me, "workspace:task:read") && !me.user.roles.includes("guest") && <WorkToolsHost />}
       <a href="#noi-dung" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[80] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow-md">
         Bỏ qua, tới nội dung
       </a>

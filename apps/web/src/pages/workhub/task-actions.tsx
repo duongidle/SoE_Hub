@@ -13,11 +13,12 @@ import { bulkUpdate, useAct, useList, useMyLists, useTags } from "./api";
 import { BULK_STATUS, chunk, dueBlock, failuresOf, mergeResults, rangeIds, stillSelected, summaryText, type BulkFailure } from "./bulk-model";
 import { DuePicker, PersonSelect } from "./fields";
 import { TaskMenu } from "./task-menu";
+import { lastKind, useFocusActions } from "./focus/use-focus";
 import { ReasonDialog } from "./panel-parts";
 import type { TaskMoves } from "./list-views/moves";
 import type { BulkResult, Task } from "./types";
 import type { Dialog } from "./actions-context";
-import { PRIORITY_LABEL } from "./model";
+import { isOpenStatus, PRIORITY_LABEL } from "./model";
 
 function PickPerson({ meId, allowNone, onPick, onClose }: { meId: string; allowNone?: boolean; onPick: (p: PersonInfo | null) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
@@ -127,6 +128,7 @@ function commonList(ids: readonly string[], byId: ReadonlyMap<string, Task>): st
  */
 export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me: string; tasks: Task[]; moves?: TaskMoves; onOpen: (id: string) => void; /** The Gantt: the menu offers "Nối phụ thuộc với…". */ canDep?: boolean; children: React.ReactNode }) {
   const act = useAct();
+  const focus = useFocusActions();
   const [on, setOn] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);
@@ -197,6 +199,9 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
   const ids = [...selected];
   // Delete (or the palette) cancels what is selected: it asks for the reason first, like the bar's "Huỷ…".
   useCommands(selected.size > 0 ? [{ id: "workhub.cancel", label: "Huỷ các việc đang chọn", run: () => setDlg({ kind: "cancel", ids: [...selected] }) }] : []);
+  // F starts Focus on the one task that is selected.
+  const only = ids.length === 1 ? byId.get(ids[0]!) : undefined;
+  useCommands(only && isOpenStatus(only.status) ? [{ id: "workhub.focus", label: "Bắt đầu Focus việc đang chọn", run: () => void focus.start({ kind: lastKind(), task_id: only.id }) }] : []);
   const chosen = ids.map((i) => byId.get(i)).filter((t): t is Task => !!t);
   const due = dueBlock(chosen, me);
   const target = dlg ? dlg.ids : ids;

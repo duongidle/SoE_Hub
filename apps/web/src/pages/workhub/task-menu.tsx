@@ -1,13 +1,15 @@
 import { idToPath } from "@soe/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { lastKind, useFocusActions } from "./focus/use-focus";
+import { useOpenSticky } from "./sticky/use-stickies";
 import { PointPopover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { BULK_STATUS, dueBlock } from "./bulk-model";
 import { quickDays } from "./fields";
 import type { TaskMoves } from "./list-views/moves";
-import { PRIORITY_LABEL, vnToday } from "./model";
+import { isOpenStatus, PRIORITY_LABEL, vnToday } from "./model";
 import type { Dialog } from "./actions-context";
 import type { Task } from "./types";
 
@@ -32,6 +34,8 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
   run: (ids: string[], body: Record<string, unknown>) => Promise<void>; ask: (d: Dialog) => void; moves?: TaskMoves;
 }) {
   const [page, setPage] = useState<Page>("root");
+  const focus = useFocusActions();
+  const openSticky = useOpenSticky();
   const box = useRef<HTMLDivElement>(null);
   const many = selected.has(task.id) && selected.size > 1;
   const ids = selected.has(task.id) ? [...selected] : [task.id];
@@ -62,6 +66,8 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
           <>
             {!many && <Item onClick={() => go(() => onOpen(task.id))}>Mở việc</Item>}
             {!selected.has(task.id) && <Item onClick={() => go(() => onSelect(task.id))}>Chọn việc này</Item>}
+            {!many && isOpenStatus(task.status) && <Item onClick={() => go(() => void focus.start({ kind: lastKind(), task_id: task.id }))}>Focus việc này</Item>}
+            {!many && <Item onClick={() => go(() => void openSticky(task.id))}>Mở thành Sticky note</Item>}
             <Item more onClick={() => setPage("status")}>Trạng thái</Item>
             <Item more onClick={() => setPage("priority")}>Ưu tiên</Item>
             <Item more disabled={!!dueWhy} why={dueWhy} onClick={() => setPage("due")}>Hạn</Item>

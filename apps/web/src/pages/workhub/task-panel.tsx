@@ -1,3 +1,4 @@
+import { useCommands } from "@/components/command-palette";
 import { CalendarClock, Eye, EyeOff, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,8 @@ import { RowField } from "./row-bits";
 import { TickButton } from "./task-row";
 import type { TaskDetail } from "./types";
 import { useTick } from "./use-tick";
+import { TaskFocus } from "./focus/task-focus";
+import { lastKind, useFocusActions } from "./focus/use-focus";
 
 const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 
@@ -92,6 +95,10 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
   const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | ForwardKind | null>(null);
   const [newChild, setNewChild] = useState("");
   const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by, ...(t?.approval_info.steps.map((s) => s.approver_id) ?? [])]);
+
+  const focusActions = useFocusActions();
+  // F starts Focus on the task that is open (the task the person works on wins over a selection behind the drawer).
+  useCommands(t && isOpenStatus(t.status) ? [{ id: "workhub.focus", label: "Bắt đầu Focus việc này", run: () => void focusActions.start({ kind: lastKind(), task_id: t.id }) }] : []);
 
   if (q.isError) {
     return (
@@ -184,6 +191,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
             {t.cancel_reason && <span className="text-xs text-muted-foreground">Lý do huỷ: {t.cancel_reason}</span>}
             {t.parent_id && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onOpenTask(t.parent_id!)}>Việc con của một việc khác: mở việc cha</Button>}
           </div>
+          <TaskFocus taskId={t.id} open={open} focus={t.focus} onSticky={onClose} />
 
           {t.status === "review" && (
             <section className="rounded-[10px] border border-warn-border bg-warn-bg p-3 text-sm" aria-label="Duyệt" data-testid="approval-block">

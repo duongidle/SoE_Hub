@@ -14,6 +14,7 @@ import { vnToday } from "./model";
 import { TaskRow } from "./task-row";
 import type { Task } from "./types";
 import { useTick } from "./use-tick";
+import { StaffSummary } from "./summary";
 
 interface StaffPerson { id: string; full_name: string; roles: string[]; open: number; late: number; review: number; closed: number }
 interface StaffOverview { days: number; people: StaffPerson[] }
@@ -63,8 +64,18 @@ function Person({ m, kind, me, open, onToggle, onOpen }: { m: StaffPerson; kind:
   );
 }
 
-/** "Nhân viên của tôi", tab Việc: the public tasks of each person under me, one block per person. */
+/** "Nhân viên của tôi": the tab Việc (the public tasks of each person under me, one block per person) and the tab Summary. */
 export function StaffScreen({ me, onOpen }: { me: string; onOpen: (id: string) => void }) {
+  const [tab, setTab] = useState<"tasks" | "summary">("tasks");
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-tabs">
+      <Segmented label="Tab" role="tab" size="sm" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc" }, { value: "summary", label: "Summary" }]} />
+      {tab === "tasks" ? <StaffTasks me={me} onOpen={onOpen} /> : <StaffSummary />}
+    </div>
+  );
+}
+
+function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }) {
   const staff = useStaff();
   const [kind, setKind] = useState<Kind>("open");
   const [shut, setShut] = useState<Set<string>>(new Set());

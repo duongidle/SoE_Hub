@@ -8,7 +8,7 @@ export interface ShortcutDef {
   group: string;
   /** Phím mặc định (`e.key`, chữ thường), null = không có phím. */
   key: string | null;
-  /** false: lệnh chưa làm (10M); chưa hiện ở bảng phím tắt. */
+  /** false: lệnh chưa làm; chưa hiện ở bảng phím tắt. */
   live?: boolean;
 }
 
@@ -35,8 +35,8 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: "workhub.inbox.process", label: "Xử lý Inbox", group: "Workhub", key: null },
   ...VIEW_SHORTCUTS.map((v) => ({ id: v.id, label: `Dạng xem ${v.label} (trong list)`, group: "Workhub", key: v.key })),
   { id: "workhub.cancel", label: "Huỷ các việc đang chọn", group: "Workhub", key: "Delete" },
-  { id: "workhub.focus", label: "Bắt đầu Focus việc đang chọn", group: "Workhub", key: "f", live: false },
-  { id: "workhub.sticky", label: "Mở Sticky note", group: "Workhub", key: null, live: false },
+  { id: "workhub.focus", label: "Bắt đầu Focus việc đang chọn", group: "Workhub", key: "f" },
+  { id: "workhub.sticky", label: "Mở Sticky note", group: "Workhub", key: null },
 ];
 
 export const NONE = "none";

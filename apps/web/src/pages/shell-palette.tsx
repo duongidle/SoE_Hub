@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarCheck, ListChecks, Plus, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ListChecks, Plus, StickyNote, Timer, type LucideIcon } from "lucide-react";
 import { CommandPalette, useCommands, useSource, type PaletteItem } from "@/components/command-palette";
 import { workhubSource } from "./workhub/palette";
 
@@ -18,6 +18,9 @@ export function ShellPalette({ pages, workhub }: { pages: PageEntry[]; workhub: 
     { id: "workhub.add", label: "Thêm việc", icon: Plus, keys: false, run: () => go("/workhub?v=today&them=1") },
     { id: "workhub.today", label: "Về Hôm nay", icon: CalendarCheck, keys: false, run: () => go("/workhub") },
     { id: "workhub.inbox.process", label: "Xử lý Inbox", icon: ListChecks, keys: false, run: () => go("/workhub?v=inbox&xl=1") },
+    // "workhub.focus" (the F key) is the one of the open task or the selection; this one opens the Focus screen from anywhere.
+    { id: "workhub.focus.open", label: "Bắt đầu Focus", icon: Timer, keys: false, keywords: "focus pomodoro bam gio tap trung", run: () => go("/workhub?v=focus") },
+    { id: "workhub.sticky", label: "Mở Sticky note", icon: StickyNote, keys: false, keywords: "sticky ghi chu dan", run: () => go("/workhub?v=sticky") },
   ] : []);
   return <CommandPalette />;
 }
