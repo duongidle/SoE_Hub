@@ -97,11 +97,21 @@ export function similarity(a: Set<string>, b: Set<string>): number {
  */
 export function alikeValues(targets: string[], history: { name: string; value: number }[], min: number): Map<string, number[]> {
   const byName = new Map<string, number[]>();
-  for (const h of history) byName.set(h.name, [...(byName.get(h.name) ?? []), h.value]);
+  for (const h of history) {
+    const l = byName.get(h.name);
+    if (l) l.push(h.value);
+    else byName.set(h.name, [h.value]);
+  }
   const names = [...byName.keys()];
   const sets = names.map(trigrams);
   const index = new Map<string, number[]>();
-  sets.forEach((s, i) => s.forEach((g) => index.set(g, [...(index.get(g) ?? []), i])));
+  sets.forEach((s, i) =>
+    s.forEach((g) => {
+      const l = index.get(g);
+      if (l) l.push(i);
+      else index.set(g, [i]);
+    }),
+  );
   const out = new Map<string, number[]>();
   for (const target of new Set(targets)) {
     const a = trigrams(target);

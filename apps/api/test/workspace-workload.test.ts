@@ -211,6 +211,43 @@ describe("names that are alike", () => {
   });
 });
 
+describe("parent tasks and the staff page", () => {
+  it("a parent with an open sub-task is not counted, only its sub-tasks; with no open sub-task it counts again", async () => {
+    const parent = await task({ name: "Việc cha", est: 300 });
+    const kid1 = await task({ name: "Con một", est: 60 });
+    const kid2 = await task({ name: "Con hai", est: 30, status: "done" });
+    await db().execute(sql`UPDATE ws_tasks SET parent_id = ${parent}::uuid /*scope:system*/ WHERE id IN (${kid1}::uuid, ${kid2}::uuid)`);
+    let w = await get(userA1);
+    expect(hoursOf(w, parent).minutes).toBe(0);
+    expect(hoursOf(w, kid1).minutes).toBe(60);
+    expect(w.total_planned_min).toBe(60);
+    await db().execute(sql`UPDATE ws_tasks SET status = 'done' /*scope:system*/ WHERE id = ${kid1}::uuid`);
+    w = await get(userA1);
+    expect(hoursOf(w, parent).minutes).toBe(300);
+    // the same for a private parent and for the count of tasks with no deadline
+    const noDue = await task({ name: "Cha chưa hạn", due: null });
+    const k = await task({ name: "Con chưa hạn", due: null });
+    await db().execute(sql`UPDATE ws_tasks SET parent_id = ${noDue}::uuid /*scope:system*/ WHERE id = ${k}::uuid`);
+    expect((await get(userA1)).unscheduled).toBe(1);
+  });
+
+  it("the staff page is one read for the group, 20 people a page, and gives the same numbers as the Workload of each person", async () => {
+    await task({ name: "Việc một", est: 120, due: addDays(monday, 1) });
+    await task({ name: "Việc hai", est: 90, assignee: org.userA2.id, assigner: org.mgrA.id, due: addDays(monday, 1) });
+    const p = (await mgrA("workspace.workload.staff", { from: monday, days: 7 })) as { total: number; page: number; page_size: number; people: { id: string; planned_min: number; capacity_min: number }[] };
+    expect(p).toMatchObject({ page: 1, page_size: 20 });
+    expect(p.total).toBe(p.people.length);
+    for (const row of p.people) {
+      const w = await get(mgrA, { person_id: row.id });
+      expect(row.planned_min).toBe(w.total_planned_min);
+      expect(row.capacity_min).toBe(w.days.reduce((n, d) => n + d.capacity_min, 0));
+    }
+    const two = (await mgrA("workspace.workload.staff", { from: monday, days: 7, page: 2 })) as { total: number; people: unknown[] };
+    expect(two.people).toEqual([]);
+    expect(two.total).toBe(p.total);
+  });
+});
+
 describe("overload and suggestions", () => {
   it("planned hours past the capacity by more than 15 minutes make an overloaded day; the biggest piece is suggested to the earliest day with room, before its deadline", async () => {
     const thu = addDays(monday, 3);

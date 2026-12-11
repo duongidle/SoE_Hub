@@ -118,6 +118,12 @@ export async function loadWorkloadConfig(db: Executor): Promise<WorkloadConfig> 
 }
 
 /** Folds text for comparing: lower case, no accents, single spaces. */
+const foldCache = new Map<string, string>();
 export function fold(s: string): string {
-  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+  const hit = foldCache.get(s);
+  if (hit !== undefined) return hit;
+  const r = s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+  if (foldCache.size > 20000) foldCache.clear();
+  foldCache.set(s, r);
+  return r;
 }

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import type { Executor } from "@soe/db";
@@ -21,7 +21,9 @@ export const MAX_TASKS = 3000;
 /** The most finished tasks of a person looked at for the Focus median (the newest ones), and the most task names compared against them. */
 export const HISTORY_TASKS = 800;
 /** The most distinct task names looked up in the Focus history per call (the ones due soonest); the rest use the default hours. */
-export const MEDIAN_NAMES = 150;
+export const MEDIAN_NAMES = 60;
+/** Only tasks due up to this many days past the end of the range are looked up in the Focus history. */
+export const MEDIAN_REACH_DAYS = 7;
 export const MAX_DAYS = 31;
 export const DEFAULT_DAYS = 14;
 /** Tasks due after the range still reach into it when they are big: look this many days past its end. */
@@ -103,55 +105,88 @@ export async function shiftOf(db: Executor, userId: string, cfg: WorkloadConfig)
   return r ? { shift: { start: r.shift_start, end: r.shift_end }, isDefault: false } : { shift: cfg.defaultShift, isDefault: true };
 }
 
-/** The open tasks of one person that Workload counts, plus the private ones and the meetings they only attend (hours only). */
-async function readPerson(db: Executor, v: Viewer, personId: string, from: string, to: string): Promise<{ pub: TRow[]; priv: TRow[]; attend: TRow[]; unscheduled: number; truncated: boolean }> {
-  const horizon = addDays(to, REACH_DAYS);
-  const visible = taskVisibleSql(v, { assigneeIds: [personId], status: "open", where: (a) => sql`NOT ${a}.is_private AND (${a}.due_date IS NULL OR ${a}.due_date <= ${horizon}::date OR ${a}.kind = 'meeting')` }, { columns: ["due_date", ...COLS] });
-  const pub = (await db.execute(sql`SELECT t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, l.default_est_min AS list_default
-    FROM (${visible}) t LEFT JOIN ws_lists l /*scope:system*/ ON l.id = t.list_id ORDER BY t.due_date NULLS LAST, t.id LIMIT ${MAX_TASKS + 1}`)).rows as unknown as TRow[];
-  const truncated = pub.length > MAX_TASKS;
-  // Private tasks of the person: authorised by "the caller is this person or their Leader/Manager"; only hours leave (names are dropped by the caller).
-  const priv = (await db.execute(sql`SELECT t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, l.default_est_min AS list_default
-    FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id /*scope:system*/
-    WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ${personId}::uuid AND t.status IN ('todo', 'doing', 'review') AND t.due_date IS NOT NULL AND t.due_date <= ${horizon}::date
-    ORDER BY t.due_date, t.id LIMIT ${MAX_TASKS}`)).rows as unknown as TRow[];
-  const attend = (await db.execute(sql`SELECT t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, NULL::int AS list_default
-    FROM ws_task_watchers w JOIN ws_tasks t ON t.id = w.task_id /*scope:system*/
-    WHERE w.user_id = ${personId}::uuid AND t.deleted_at IS NULL AND t.kind = 'meeting' AND NOT t.is_private AND t.status IN ('todo', 'doing') AND t.assignee_id IS DISTINCT FROM ${personId}::uuid
-      AND t.plan_start >= ${from}::date - 1 AND t.plan_start < ${to}::date + 2 LIMIT 500`)).rows as unknown as TRow[];
-  const privNoDue = (await db.execute(sql`SELECT count(*)::int AS n FROM ws_tasks t /*scope:system*/ WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ${personId}::uuid AND t.status IN ('todo', 'doing', 'review') AND t.due_date IS NULL AND t.kind = 'task'`)).rows[0] as { n: number };
-  return { pub: pub.slice(0, MAX_TASKS), priv, attend, unscheduled: pub.slice(0, MAX_TASKS).filter((t) => t.kind === "task" && !t.due_date).length + privNoDue.n, truncated };
+interface PersonData {
+  pub: TRow[];
+  priv: TRow[];
+  attend: TRow[];
+  unscheduled: number;
+  truncated: boolean;
 }
+const emptyData = (): PersonData => ({ pub: [], priv: [], attend: [], unscheduled: 0, truncated: false });
+const OPEN_SQL = sql`('todo', 'doing', 'review')`;
+const ROW_COLS = sql`t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority`;
 
-/** Seconds of Focus the person did on each of these tasks (the part already done, to be taken off the hours). */
-async function focusDone(db: Executor, personId: string, ids: string[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+/**
+ * The open tasks of a GROUP of people that Workload counts, plus their private ones and the meetings they only attend (hours only), each in ONE query for the
+ * whole group (the staff page reads a page of people at once). A parent task that still has an open sub-task is NOT counted: its sub-tasks are (Opus 11/12).
+ */
+async function readPeople(db: Executor, v: Viewer, ids: string[], from: string, to: string): Promise<Map<string, PersonData>> {
+  const out = new Map<string, PersonData>(ids.map((id) => [id, emptyData()]));
   if (ids.length === 0) return out;
-  const r = await db.execute(sql`SELECT s.task_id, sum(s.active_sec)::int AS sec FROM ws_focus_sessions s /*scope:system*/
-    WHERE s.user_id = ${personId}::uuid AND s.state = 'ended' AND s.deleted_at IS NULL AND s.task_id = ANY(${uuidArray(ids)}) GROUP BY s.task_id`);
-  for (const x of r.rows as { task_id: string; sec: number }[]) out.set(x.task_id, x.sec);
+  const horizon = addDays(to, REACH_DAYS);
+  const visible = taskVisibleSql(v, { assigneeIds: ids, status: "open", where: (a) => sql`NOT ${a}.is_private AND (${a}.due_date IS NULL OR ${a}.due_date <= ${horizon}::date OR ${a}.kind = 'meeting')` }, { columns: ["assignee_id", "due_date", ...COLS] });
+  const noOpenChild = (a: string): SQL => sql`NOT EXISTS (SELECT 1 FROM ws_tasks c /*scope:system*/ WHERE c.parent_id = ${sql.raw(a)}.id AND c.deleted_at IS NULL AND c.status IN ${OPEN_SQL})`;
+  const pub = (await db.execute(sql`SELECT * FROM (SELECT ${ROW_COLS}, t.assignee_id AS pid, l.default_est_min AS list_default,
+        row_number() OVER (PARTITION BY t.assignee_id ORDER BY t.due_date NULLS LAST, t.id) AS rn
+      FROM (${visible}) t LEFT JOIN ws_lists l /*scope:system*/ ON l.id = t.list_id WHERE ${noOpenChild("t")}) x WHERE x.rn <= ${MAX_TASKS + 1}`)).rows as unknown as (TRow & { pid: string; rn: number })[];
+  // Private tasks of the people: authorised by "the caller is this person or their Leader/Manager"; only hours leave (names are dropped by the caller).
+  const priv = (await db.execute(sql`SELECT * FROM (SELECT ${ROW_COLS}, t.assignee_id AS pid, l.default_est_min AS list_default, row_number() OVER (PARTITION BY t.assignee_id ORDER BY t.due_date, t.id) AS rn
+      FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id /*scope:system*/
+      WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ANY(${uuidArray(ids)}) AND t.status IN ${OPEN_SQL} AND t.due_date IS NOT NULL AND t.due_date <= ${horizon}::date AND ${noOpenChild("t")}) x WHERE x.rn <= ${MAX_TASKS}`)).rows as unknown as (TRow & { pid: string })[];
+  const attend = (await db.execute(sql`SELECT ${ROW_COLS}, w.user_id AS pid, NULL::int AS list_default
+    FROM ws_task_watchers w JOIN ws_tasks t ON t.id = w.task_id /*scope:system*/
+    WHERE w.user_id = ANY(${uuidArray(ids)}) AND t.deleted_at IS NULL AND t.kind = 'meeting' AND NOT t.is_private AND t.status IN ('todo', 'doing') AND t.assignee_id IS DISTINCT FROM w.user_id
+      AND t.plan_start >= ${from}::date - 1 AND t.plan_start < ${to}::date + 2`)).rows as unknown as (TRow & { pid: string })[];
+  const privNoDue = (await db.execute(sql`SELECT t.assignee_id AS pid, count(*)::int AS n FROM ws_tasks t /*scope:system*/ WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ANY(${uuidArray(ids)})
+    AND t.status IN ${OPEN_SQL} AND t.due_date IS NULL AND t.kind = 'task' AND ${noOpenChild("t")} GROUP BY t.assignee_id`)).rows as { pid: string; n: number }[];
+  for (const r of pub) {
+    const d = out.get(r.pid)!;
+    if (r.rn > MAX_TASKS) d.truncated = true;
+    else d.pub.push(r);
+  }
+  for (const r of priv) out.get(r.pid)!.priv.push(r);
+  for (const r of attend) out.get(r.pid)?.attend.push(r);
+  for (const d of out.values()) d.unscheduled = d.pub.filter((t) => t.kind === "task" && !t.due_date).length;
+  for (const r of privNoDue) out.get(r.pid)!.unscheduled += r.n;
   return out;
 }
 
+/** Seconds of Focus each person did on each of these tasks (the part already done, to be taken off the hours): person -> task -> seconds. */
+async function focusDone(db: Executor, personIds: string[], taskIds: string[]): Promise<Map<string, Map<string, number>>> {
+  const out = new Map<string, Map<string, number>>();
+  if (taskIds.length === 0) return out;
+  const r = await db.execute(sql`SELECT s.user_id, s.task_id, sum(s.active_sec)::int AS sec FROM ws_focus_sessions s /*scope:system*/
+    WHERE s.user_id = ANY(${uuidArray(personIds)}) AND s.state = 'ended' AND s.deleted_at IS NULL AND s.task_id = ANY(${uuidArray(taskIds)}) GROUP BY s.user_id, s.task_id`);
+  for (const x of r.rows as { user_id: string; task_id: string; sec: number }[]) {
+    if (!out.has(x.user_id)) out.set(x.user_id, new Map());
+    out.get(x.user_id)!.set(x.task_id, x.sec);
+  }
+  return out;
+}
+
+type History = { name: string; value: number }[];
 /**
- * Tier 2: for each (name without hours) the MEDIAN of the Focus totals of the tasks this person FINISHED whose name is alike (the similarity of `pg_trgm`, at
- * least `pct` percent; computed by `alikeValues` because the SQL `similarity()` over all pairs cost about 80 ms per person). The history is the person's
- * newest `HISTORY_TASKS` finished tasks with at least one minute of Focus.
+ * The Focus history for tier 2 of a group of people in ONE query: per person the newest `HISTORY_TASKS` finished tasks with at least one minute of Focus, as
+ * (name without hours, total seconds). The names are compared by `alikeValues` (the similarity of `pg_trgm`; the SQL `similarity()` over all pairs cost about
+ * 80 ms per person).
  */
-export async function focusMedians(db: Executor, personId: string, names: string[], pct: number): Promise<Map<string, { minutes: number; n: number }>> {
+async function focusHistory(db: Executor, ids: string[]): Promise<Map<string, History>> {
+  const out = new Map<string, History>(ids.map((id) => [id, []]));
+  const r = await db.execute(sql`WITH hist AS (
+      SELECT s.user_id, s.task_id, sum(s.active_sec)::int AS sec, row_number() OVER (PARTITION BY s.user_id ORDER BY max(s.started_at) DESC) AS rn
+      FROM ws_focus_sessions s /*scope:system*/
+      WHERE s.user_id = ANY(${uuidArray(ids)}) AND s.state = 'ended' AND s.deleted_at IS NULL AND s.task_id IS NOT NULL AND s.active_sec >= 60 GROUP BY s.user_id, s.task_id)
+    SELECT h.user_id, t.name, h.sec FROM hist h JOIN ws_tasks t ON t.id = h.task_id /*scope:system*/ WHERE h.rn <= ${HISTORY_TASKS} AND t.deleted_at IS NULL AND t.status = 'done'`);
+  for (const x of r.rows as { user_id: string; name: string; sec: number }[]) out.get(x.user_id)!.push({ name: stripEstimate(x.name), value: x.sec });
+  return out;
+}
+
+/** Tier 2 for one person: the median (minutes) of the Focus totals of the finished tasks with an alike name. */
+export function focusMedians(history: History, names: string[], pct: number): Map<string, { minutes: number; n: number }> {
   const out = new Map<string, { minutes: number; n: number }>();
   const targets = [...new Set(names)].filter((n) => n.length >= 3);
-  if (targets.length === 0) return out;
-  const r = await db.execute(sql`WITH hist AS (
-      SELECT s.task_id, sum(s.active_sec)::int AS sec FROM ws_focus_sessions s /*scope:system*/
-      WHERE s.user_id = ${personId}::uuid AND s.state = 'ended' AND s.deleted_at IS NULL AND s.task_id IS NOT NULL AND s.active_sec >= 60
-      GROUP BY s.task_id ORDER BY max(s.started_at) DESC LIMIT ${HISTORY_TASKS})
-    SELECT t.name, h.sec FROM hist h JOIN ws_tasks t ON t.id = h.task_id /*scope:system*/ WHERE t.deleted_at IS NULL AND t.status = 'done'`);
-  const history = (r.rows as { name: string; sec: number }[]).map((x) => ({ name: stripEstimate(x.name), value: x.sec }));
-  for (const [name, secs] of alikeValues(targets, history, pct / 100)) {
-    const m = median(secs)!;
-    out.set(name, { minutes: Math.max(1, Math.round(m / 60)), n: secs.length });
-  }
+  if (targets.length === 0 || history.length === 0) return out;
+  for (const [name, secs] of alikeValues(targets, history, pct / 100)) out.set(name, { minutes: Math.max(1, Math.round(median(secs)! / 60)), n: secs.length });
   return out;
 }
 
@@ -168,8 +203,17 @@ interface Hours {
   source: z.infer<typeof TaskSource>;
 }
 
-/** Tiers 1 to 3 for a set of tasks (design 8.1), then the part already done is taken off. */
-async function hoursOf(db: Executor, personId: string, rows: TRow[], cfg: WorkloadConfig): Promise<Map<string, Hours>> {
+/** What one read of a group of people needs, fetched once for all of them. */
+interface Pre {
+  shifts: Map<string, { shift: Shift; isDefault: boolean }>;
+  data: Map<string, PersonData>;
+  history: Map<string, History>;
+  done: Map<string, Map<string, number>>;
+  tags: Map<string, string[]>;
+}
+
+/** Tiers 1 to 3 for a set of tasks (design 8.1), then the part already done is taken off. Pure over `Pre`. */
+function hoursOf(pre: Pre, personId: string, rows: TRow[], cfg: WorkloadConfig, reach: string): Map<string, Hours> {
   const out = new Map<string, Hours>();
   const rest: TRow[] = [];
   for (const t of rows) {
@@ -183,25 +227,38 @@ async function hoursOf(db: Executor, personId: string, rows: TRow[], cfg: Worklo
   // Only the names of the tasks due soonest are looked up (`MEDIAN_NAMES`): the comparison against the history is the costly part, and a task due far away
   // reaches into the range only when it is huge.
   const names = new Set<string>();
-  for (const t of rest.filter((x) => x.kind === "task").sort((a, b) => (a.due_date ?? "9999") < (b.due_date ?? "9999") ? -1 : 1)) {
+  for (const t of rest.filter((x) => x.kind === "task" && (x.due_date ?? "9999") <= reach).sort((a, b) => (a.due_date ?? "9999") < (b.due_date ?? "9999") ? -1 : 1)) {
     if (names.size >= MEDIAN_NAMES) break;
     names.add(stripEstimate(t.name));
   }
-  const med = await focusMedians(db, personId, [...names], cfg.params.name_similarity_pct);
+  const med = focusMedians(pre.history.get(personId) ?? [], [...names], cfg.params.name_similarity_pct);
   const left: TRow[] = [];
   for (const t of rest) {
     const m = t.kind === "task" ? med.get(stripEstimate(t.name)) : undefined;
     if (m) out.set(t.id, { minutes: m.minutes, source: "focus" });
     else left.push(t);
   }
-  const tags = await tagsOf(db, left.map((t) => t.id));
-  for (const t of left) out.set(t.id, { minutes: defaultMinutes(cfg.hours, { kind: t.kind, name: t.name, tags: tags.get(t.id) ?? [], listDefault: t.list_default }).minutes, source: "default" });
-  const done = await focusDone(db, personId, rows.filter((t) => t.kind === "task").map((t) => t.id));
+  for (const t of left) out.set(t.id, { minutes: defaultMinutes(cfg.hours, { kind: t.kind, name: t.name, tags: pre.tags.get(t.id) ?? [], listDefault: t.list_default }).minutes, source: "default" });
+  const done = pre.done.get(personId);
   for (const t of rows) {
     const h = out.get(t.id);
-    if (h && t.kind === "task") out.set(t.id, { ...h, minutes: remainingMin(h.minutes, done.get(t.id) ?? 0, cfg.params.overrun_min) });
+    if (h && t.kind === "task") out.set(t.id, { ...h, minutes: remainingMin(h.minutes, done?.get(t.id) ?? 0, cfg.params.overrun_min) });
   }
   return out;
+}
+
+/** Everything the Workload of these people needs from the database, in a fixed number of queries whatever the number of people. */
+async function prefetch(db: Executor, v: Viewer, ids: string[], from: string, to: string, cfg: WorkloadConfig): Promise<Pre> {
+  const sr = await db.execute(sql`SELECT user_id, shift_start, shift_end FROM ws_user_shifts /*scope:system*/ WHERE user_id = ANY(${uuidArray(ids)})`);
+  const own = new Map((sr.rows as { user_id: string; shift_start: string; shift_end: string }[]).map((r) => [r.user_id, r]));
+  const shifts = new Map(ids.map((id) => [id, own.has(id) ? { shift: { start: own.get(id)!.shift_start, end: own.get(id)!.shift_end }, isDefault: false } : { shift: cfg.defaultShift, isDefault: true }]));
+  const data = await readPeople(db, v, ids, from, to);
+  const history = await focusHistory(db, ids);
+  const all = [...data.values()].flatMap((d) => [...d.pub, ...d.priv, ...d.attend]);
+  const done = await focusDone(db, ids, [...new Set(all.filter((t) => t.kind === "task").map((t) => t.id))]);
+  // Tags only matter for a task with no hours typed (the others never reach tier 3); fetching them for those is one query for the group.
+  const tags = await tagsOf(db, [...new Set(all.filter((t) => !(t.estimate_min && t.estimate_min > 0)).map((t) => t.id))]);
+  return { shifts, data, history, done, tags };
 }
 
 export interface WorkloadOpts {
@@ -215,19 +272,35 @@ export interface WorkloadOpts {
 
 /** The Workload of one person. The caller has already checked that the viewer may look at this person. */
 export async function computeWorkload(db: Executor, v: Viewer, personId: string, o: WorkloadOpts): Promise<WorkloadResult> {
+  return (await computeWorkloads(db, v, [personId], o)).get(personId)!;
+}
+
+/** The Workload of a group of people, read together (a fixed number of queries); each result is exactly what `computeWorkload` gives for that person. */
+export async function computeWorkloads(db: Executor, v: Viewer, ids: string[], o: WorkloadOpts): Promise<Map<string, WorkloadResult>> {
+  const today = vnDate(o.now);
+  const from = o.from < today ? today : o.from;
+  const to = addDays(from, o.days - 1);
+  const out = new Map<string, WorkloadResult>();
+  if (ids.length === 0) return out;
+  const pre = await prefetch(db, v, ids, from, to, o.cfg);
+  for (const id of ids) out.set(id, workloadFor(v, id, o, pre));
+  return out;
+}
+
+function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): WorkloadResult {
   const { cfg } = o;
   const today = vnDate(o.now);
   const from = o.from < today ? today : o.from;
   const days = Array.from({ length: o.days }, (_, k) => addDays(from, k));
   const to = days[days.length - 1]!;
   const self = v.userId === personId;
-  const { shift, isDefault } = await shiftOf(db, personId, cfg);
-  const data = await readPerson(db, v, personId, from, to);
+  const { shift, isDefault } = pre.shifts.get(personId)!;
+  const data = pre.data.get(personId)!;
   const isWorking = (d: string): boolean => cfg.workDays.includes(new Date(`${d}T00:00:00Z`).getUTCDay() || 7) && !cfg.holidays.includes(d) && d >= today;
 
   const tasksRows = [...data.pub.filter((t) => t.kind === "task" && t.due_date), ...data.priv.filter((t) => t.kind === "task")];
   const meetingRows = [...data.pub.filter((t) => t.kind === "meeting" && t.plan_start), ...data.priv.filter((t) => t.kind === "meeting" && t.plan_start), ...data.attend.filter((t) => t.plan_start)];
-  const hours = await hoursOf(db, personId, [...tasksRows, ...meetingRows.filter((m) => !m.plan_end && !(m.estimate_min ?? 0))], cfg);
+  const hours = hoursOf(pre, personId, [...tasksRows, ...meetingRows.filter((m) => !m.plan_end && !(m.estimate_min ?? 0))], cfg, addDays(to, MEDIAN_REACH_DAYS));
 
   // Meetings as blocks of time.
   const meetings = meetingRows.map((m) => {
@@ -276,7 +349,8 @@ export async function computeWorkload(db: Executor, v: Viewer, personId: string,
   });
 
   const touched = new Set(segs.map((s) => s.taskId));
-  const no_estimate = [...touched].filter((id) => !segs.some((s) => s.taskId === id && s.fixed) && hours.get(id)?.source === "default").length;
+  const fixedIds = new Set(segs.filter((s) => s.fixed).map((s) => s.taskId));
+  const no_estimate = [...touched].filter((id) => !fixedIds.has(id) && hours.get(id)?.source === "default").length;
   const overdue = data.pub.concat(data.priv).filter((t) => t.kind === "task" && t.due_date && t.due_date < today).length;
   const suggestions = o.detail
     ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: d.capacity_min, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) })), cfg.params.overload_margin_min)
@@ -296,10 +370,15 @@ const WRITE = "workspace:task:write" as const;
 
 const Range = z.object({ from: DateStr.optional(), days: z.coerce.number().int().min(1).max(MAX_DAYS).default(DEFAULT_DAYS) });
 export const WorkloadInput = Range.extend({ person_id: Id.optional() });
-export const WorkloadStaffInput = Range;
+export const STAFF_PAGE_SIZE = 20;
+export const WorkloadStaffInput = Range.extend({ page: z.coerce.number().int().min(1).default(1) });
 export const WorkloadStaffOut = z.object({
   from: z.string(),
   to: z.string(),
+  /** People of the caller, all pages (sorted by name); `people` is the page asked for, `STAFF_PAGE_SIZE` (20) at most. */
+  total: z.number().int(),
+  page: z.number().int(),
+  page_size: z.number().int(),
   people: z.array(z.object({
     id: Id, full_name: z.string(), shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }),
     planned_min: z.number().int(), capacity_min: z.number().int(), private_min: z.number().int(), overloaded_days: z.number().int(), no_estimate: z.number().int(), unscheduled: z.number().int(), overdue: z.number().int(), truncated: z.boolean(),
@@ -328,14 +407,17 @@ export async function workloadStaff(ctx: Ctx, i: z.output<typeof WorkloadStaffIn
   const now = await dbNow(ctx.db);
   const cfg = await loadWorkloadConfig(ctx.db);
   const from = i.from ?? vnDate(now);
+  const pageIds = people.slice((i.page - 1) * STAFF_PAGE_SIZE, i.page * STAFF_PAGE_SIZE);
+  const all = await computeWorkloads(ctx.db, v, pageIds.map((p) => p.id), { from, days: i.days, now, cfg, detail: false });
   const rows: z.infer<typeof WorkloadStaffOut>["people"] = [];
-  let range = { from, to: addDays(from < vnDate(now) ? vnDate(now) : from, i.days - 1) };
-  for (const p of people) {
-    const w = await computeWorkload(ctx.db, v, p.id, { from, days: i.days, now, cfg, detail: false });
-    range = { from: w.from, to: w.to };
+  const today = vnDate(now);
+  const first = from < today ? today : from;
+  const range = { from: first, to: addDays(first, i.days - 1) };
+  for (const p of pageIds) {
+    const w = all.get(p.id)!;
     rows.push({ id: p.id, full_name: p.full_name, shift: w.shift, planned_min: w.total_planned_min, capacity_min: w.total_capacity_min, private_min: w.days.reduce((n, d) => n + d.private_min, 0), overloaded_days: w.overloaded_days, no_estimate: w.no_estimate, unscheduled: w.unscheduled, overdue: w.overdue, truncated: w.truncated });
   }
-  return { ...range, people: rows };
+  return { ...range, total: people.length, page: i.page, page_size: STAFF_PAGE_SIZE, people: rows };
 }
 
 export const ConfigOut = z.object({
@@ -392,7 +474,7 @@ export const workspaceWorkloadOperations = [
   }),
   defineQuery({
     name: "workspace.workload.staff",
-    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa ước giờ, chưa có hạn, quá hạn.",
+    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa ước giờ, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
     permission: READ,
     aiAllowed: true,
     input: WorkloadStaffInput,

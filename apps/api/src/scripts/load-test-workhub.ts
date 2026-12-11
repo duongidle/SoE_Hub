@@ -169,7 +169,7 @@ async function run(c: Container, owner: pg.Client, w: World): Promise<void> {
   await measure("Workload (User, 14 ngày)", "main", (i) => as_(pick(w.staff, i))("workspace.workload.get", { days: 14 }));
   await measure("Workload (Leader xem một nhân viên, 14 ngày)", "main", (i) => { const m = pick(team, i); return as_(m.leader_id)("workspace.workload.get", { person_id: m.user_id, days: 14 }); });
   await measure("Workload nhân viên (Leader)", "main", (i) => as_(pick(w.leaders, i))("workspace.workload.staff", { days: 14 }));
-  await measure("Workload nhân viên (Manager, cả cây)", "main", () => as_(w.mgr)("workspace.workload.staff", { days: 14 }));
+  await measure("Workload nhân viên (Manager, một trang 20 người)", "main", () => as_(w.mgr)("workspace.workload.staff", { days: 14 }));
   await measure("Tìm 'giá' (từ thường gặp, User)", "search", (i) => as_(pick(w.staff, i))("workspace.task.list", search("giá")));
   await measure("Tìm 'giá' (Manager, mọi việc trong cây)", "search", () => as_(w.mgr)("workspace.task.list", search("giá")));
   await measure("Tìm '#4821x' (từ hiếm, Leader)", "search", (i) => as_(pick(w.leaders, i))("workspace.task.list", search("#4821" + (i % 10))));
