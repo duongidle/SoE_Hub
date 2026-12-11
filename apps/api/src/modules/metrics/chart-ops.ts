@@ -20,6 +20,7 @@ import { rethrowNameConflict } from "../datahub/errors";
 import { Id, Ts } from "../datahub/shared";
 import { readSetting } from "../system/settings-catalog";
 import { resolveSource, isUuid, type Ctx } from "./context";
+import { WORKHUB_TABLE_ID } from "../workspace/metric-source";
 import { GUEST_DATA_TYPE, checkViewerFilters, chartRowsOf, computeCtx, dashFields, savedMetricDefs, viewChart, viewDash, viewerChart, type ViewedDash } from "./dashboard-access";
 import {
   DashFull,
@@ -89,6 +90,8 @@ async function rowsOf(ctx: Ctx, chartId: string, seriesIndex: number, group: (st
       throw e;
     }
   }
+  // The tasks of Workhub are not rows of a Datahub table: the number is opened in Workhub itself (design module10 5.5).
+  if (viewerSource.base.id === WORKHUB_TABLE_ID) throw new AppError("validation_error", "Con số này đếm việc của Workhub: xem các việc ở Workhub (Việc của tôi, Nhân viên của tôi), không mở dòng ở đây.", { reason: "no_rows_for_workhub" });
   const mine = await runRowIds(ctx, viewerSource, spec, ov, group, limit, offset);
   const owner = dash.role === "owner" ? mine : await runRowIds(cctx, await resolveSource(cctx, rs.def.source!, dash.datahubId), spec, ov, group, 1, 0);
   const access = await loadTableAccess(ctx, viewerSource.base.id);

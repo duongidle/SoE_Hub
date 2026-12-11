@@ -10,6 +10,7 @@ import { columnTypeDef } from "../datahub/column-types";
 import { TableSchema, normName } from "../datahub/table-schema";
 import { assertColumnKey, type DhColumn, type SelectOption } from "../datahub/types";
 import { hasAttrs } from "../datahub/user-values";
+import { WORKHUB_SOURCE, isWorkhubSource, workhubTable } from "../workspace/metric-source";
 
 export type Ctx = Pick<HandlerCtx, "db" | "actor">;
 
@@ -96,7 +97,9 @@ export async function resolveSource(ctx: Ctx, source: string | SourceDef, datahu
   let def: SourceDef;
   let dh = datahubId ?? null;
   let savedId: string | null = null;
-  if (typeof source === "string") {
+  if (typeof source === "string" && isWorkhubSource(source)) {
+    def = { table: WORKHUB_SOURCE };
+  } else if (typeof source === "string") {
     const ref = source.trim();
     let row: { id: string; datahub_id: string; config: unknown } | undefined;
     if (isUuid(ref)) {
@@ -116,8 +119,13 @@ export async function resolveSource(ctx: Ctx, source: string | SourceDef, datahu
   } else {
     def = source;
   }
+  // The tasks of Workhub (design module10 5.5): a system table of its own, no join, no table id in the saved definition (it is not a Datahub table).
+  if (isWorkhubSource(def.table)) {
+    if ((def.joins ?? []).length > 0) throw new AppError("validation_error", "Nguồn Việc (Workhub) không ghép với bảng khác.", { reason: "workhub_no_join" });
+    return { datahubId: dh ?? "", def, base: await workhubTable(ctx), joins: [], tableIds: [], savedId };
+  }
   const lookup = async (ref: string): Promise<string> => (isUuid(ref) ? ref : await tableIdByName(ctx, dh ?? "", ref));
-  if (!dh && !isUuid(def.table)) throw new AppError("validation_error", `Gọi bảng "${def.table}" bằng tên thì phải kèm datahub_id.`, { reason: "datahub_required" });
+  if (!dh && !isUuid(def.table) && !isWorkhubSource(def.table)) throw new AppError("validation_error", `Gọi bảng "${def.table}" bằng tên thì phải kèm datahub_id.`, { reason: "datahub_required" });
   const baseAcc = await loadTableAccess(ctx, await lookup(def.table));
   if (dh && baseAcc.table.datahubId !== dh) throw new AppError("not_found", "Không tìm thấy bảng.");
   dh = baseAcc.table.datahubId;

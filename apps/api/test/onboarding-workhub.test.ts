@@ -10,6 +10,8 @@ import { NOTIFICATION_TYPES } from "../src/modules/notification";
 import { runOnboardingDue } from "../src/modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../src/modules/onboarding/workhub";
 import { runTimedReminders } from "../src/modules/workspace/due";
+import { invalidateMetricCache } from "../src/modules/metrics";
+import { WORKHUB_TABLE_ID } from "../src/modules/workspace/metric-source";
 
 /**
  * Stage 10E: Onboarding as a view of Workhub (design module10 5.2). Invented data only. Tree A: MgrA > LeaderA > UserA1; UserA2 under MgrA.
@@ -120,6 +122,26 @@ describe("onboarding as a view of Workhub", () => {
     // a later occurrence has no task yet: the tick makes it first
     const far = occ.find((o: any) => o.item === "Review xa");
     expect((await staff("onboarding.item.tick", { occurrence_id: far.id })).task_id).not.toBeNull();
+  });
+
+  it("a checkpoint counts the person's ticked tasks through the Workhub source (design 5.5): not another person's, only ticked ones", async () => {
+    await db().execute(sql`/*scope:system*/ UPDATE onb_plans SET status = 'stopped' WHERE staff_id = ${org.userA1.id}::uuid AND status = 'active'`);
+    const cond = { type: "metric", source: "workhub", form_id: null, agg: "count", range: "plan", threshold: 2, filter: { field: "Tên việc", op: "contains", value: "Báo cáo" } };
+    const made = await leader("onboarding.plan.create", { name: `Lộ trình ${randomUUID().slice(0, 6)}`, structure: structure(), checkpoints: [{ week_no: 1, name: "Báo cáo ≥ 2", conditions: [cond] }] });
+    await leader("onboarding.plan.assign", { plan_id: made.id, staff_id: org.userA1.id, start_date: mondayThisWeek(), followers: [] });
+    const dailies = occurrences(await leader("onboarding.plan.get", { plan_id: made.id })).filter((o: any) => o.item === "Báo cáo cuối ngày" && o.task_id);
+    expect(dailies.length).toBeGreaterThanOrEqual(2);
+    const value = async () => ((await leader("onboarding.progress.get", { plan_id: made.id })) as any).checkpoints[0].conditions[0];
+    expect(await value()).toMatchObject({ value: 0, met: false });
+    await staff("workspace.task.complete", { id: dailies[0].task_id });
+    invalidateMetricCache({ tables: [WORKHUB_TABLE_ID] }); // in production the worker clears the cache when a task changes
+    expect(await value()).toMatchObject({ value: 1, met: false });
+    await staff("workspace.task.complete", { id: dailies[1].task_id });
+    invalidateMetricCache({ tables: [WORKHUB_TABLE_ID] });
+    expect(await value()).toMatchObject({ value: 2, met: true });
+    // a form on a Workhub condition is refused
+    const bad = await fails(leader("onboarding.plan.create", { name: "x", structure: structure(), checkpoints: [{ week_no: 1, name: "Sai", conditions: [{ ...cond, form_id: randomUUID() }] }] }));
+    expect(bad.details.reason).toBe("workhub_condition_no_form");
   });
 
   it("the person an onboarding task is for reopens it themselves (Opus câu 22); an ordinary task still reopens only by its giver", async () => {

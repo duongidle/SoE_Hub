@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Actor } from "@soe/shared";
-import { computeScope, type AccessContext } from "../../auth/access";
+import { computeScope, type AccessContext, type Principal } from "../../auth/access";
 import type { Executor } from "@soe/db";
 
 /**
@@ -28,13 +28,17 @@ type Ctx = { access: AccessContext; db: Executor; actor?: Actor };
 
 /** The viewer of a call, from the org-tree helper of Module 1 (`computeScope`). The Admin role never widens the view. */
 export async function viewerOf(ctx: Ctx): Promise<Viewer> {
-  const p = await ctx.access.requirePrincipal();
+  return viewerOfPrincipal(ctx.db, await ctx.access.requirePrincipal());
+}
+
+/** Same as `viewerOf` for a principal already loaded (the metric engine runs with only a database and an actor, sometimes the owner of a dashboard). */
+export async function viewerOfPrincipal(db: Executor, p: Principal): Promise<Viewer> {
   const roles = p.kind === "person" ? p.roles : [];
   const isManager = roles.includes("manager");
   const isLeader = roles.includes("leader");
   const member = isManager || isLeader || roles.includes("user");
   const others = async (role: "manager" | "leader"): Promise<string[]> => {
-    const s = await computeScope(ctx.db, { ...p, roles: [role] }, "deal");
+    const s = await computeScope(db, { ...p, roles: [role] }, "deal");
     return s.all ? [] : s.userIds.filter((id) => id !== p.userId);
   };
   return { userId: p.userId, member, isManager, isLeader, tree: member && isManager ? await others("manager") : [], team: member && isLeader ? await others("leader") : [] };

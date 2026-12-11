@@ -7,6 +7,7 @@ import type { SseSignal } from "../../http/sse";
 import { CACHE_CHANNEL, SSE_CHANNEL } from "../../http/sse";
 import { datahubAudience } from "../datahub/access";
 import type { InvalidateMessage } from "./runner";
+import { WORKHUB_TABLE_ID } from "../workspace/metric-source";
 
 /** Postgres channel the worker uses to tell every api process which cached metric answers to drop. */
 export const METRIC_CACHE_CHANNEL = CACHE_CHANNEL;
@@ -68,6 +69,8 @@ async function changeOf(ev: OutboxRow, db: Db): Promise<Change | null> {
     const dh = p.datahub_id as string;
     return { reason: "share", datahubId: dh, tables: await tablesOfDatahub(db, dh), all: false };
   }
+  // The tasks of Workhub (source `workhub:tasks`): a task or a list (people, roles) changed. No datahub, so no signal to open dashboards.
+  if (ev.event.startsWith("ws.task.") || ev.event === "ws.list.changed") return { reason: "rows", datahubId: null, tables: [WORKHUB_TABLE_ID], all: false };
   if (ev.event === "org.member.changed") return { reason: "org", datahubId: null, tables: [], all: true };
   return null;
 }
@@ -79,7 +82,7 @@ async function changeOf(ev: OutboxRow, db: Db): Promise<Change | null> {
  */
 export const metricCacheSubscriber: Subscriber = {
   name: "metrics.cache",
-  match: (e) => e.startsWith("datahub.row.") || e === "datahub.formula.recalculated" || e === "datahub.structure.changed" || e === "datahub.share.changed" || e === "org.member.changed",
+  match: (e) => e.startsWith("datahub.row.") || e === "datahub.formula.recalculated" || e === "datahub.structure.changed" || e === "datahub.share.changed" || e === "org.member.changed" || e.startsWith("ws.task.") || e === "ws.list.changed",
   async handle(ev, db) {
     const c = await changeOf(ev, db);
     if (!c) return;

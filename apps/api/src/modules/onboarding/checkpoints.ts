@@ -7,7 +7,8 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { runDefinition } from "../metrics/engine";
 import { applyGrants, ownerOf } from "./grants";
-import { DONE_AT, TASK_JOIN, closePlanList, noticeTo } from "./workhub";
+import { DONE_AT, TASK_JOIN, actAs, closePlanList, giverOf, noticeTo } from "./workhub";
+import { WORKHUB_SOURCE } from "../workspace/metric-source";
 import { FILLER_COLUMN_DEFAULT, Id, KINDS, addDays, dateOf, guardAi, loadPlan, requirePlan, rights, type PlanRow } from "./shared";
 
 type Ctx = HandlerCtx<Actor>;
@@ -28,7 +29,7 @@ const Common = {
   label: z.string().trim().max(200).optional(),
 };
 export const ConditionIn = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("metric"), ...Common, agg: z.enum(AGGS), field: z.string().trim().min(1).max(200).optional(), op: z.enum(OPS).default("gte"), threshold: z.number() }),
+  z.strictObject({ type: z.literal("metric"), ...Common, source: z.literal("workhub").optional().describe('"workhub" = đếm việc Workhub của nhân sự (nguồn `workhub:tasks`: cột "Tên việc", "Trạng thái", "Ngày xong"...) thay cho bảng của form; thêm điều kiện bằng `filter`. Người nhận mặc định là nhân sự; ngày tính theo "Ngày xong".'), agg: z.enum(AGGS), field: z.string().trim().min(1).max(200).optional(), op: z.enum(OPS).default("gte"), threshold: z.number() }),
   z.strictObject({
     type: z.literal("weighted"), ...Common,
     columns: z.array(z.strictObject({ field: z.string().trim().min(1).max(200), weight: z.number().positive(), floor: z.number().optional() })).min(1).max(30),
@@ -58,6 +59,7 @@ export async function writeCheckpoints(ctx: Pick<Ctx, "db">, plan: PlanRow, list
       if (k.type !== "manual" && k.form_id) formIds.add(k.form_id);
       if (k.type !== "manual" && k.range === "week" && c.week_no == null) throw new AppError("validation_error", `Checkpoint "${c.name}": khoảng "tuần" cần chọn tuần cho checkpoint.`, { reason: "range_week_needs_week" });
       if (k.type !== "manual" && k.range === "since" && !k.since) throw new AppError("validation_error", `Checkpoint "${c.name}": khoảng "từ mốc giờ" cần điền since.`, { reason: "since_missing" });
+      if (k.type === "metric" && k.source === "workhub" && k.form_id) throw new AppError("validation_error", `Checkpoint "${c.name}": điều kiện đọc việc Workhub thì không chọn form.`, { reason: "workhub_condition_no_form" });
       if (k.type === "metric" && k.agg !== "count" && !k.field) throw new AppError("validation_error", `Checkpoint "${c.name}": phép "${k.agg}" cần chỉ rõ cột.`, { reason: "field_missing" });
     }
   }
@@ -135,7 +137,25 @@ function windowOf(env: Env, k: { range: (typeof RANGES)[number]; since?: string 
   return { from, to, ...(k.range === "since" && k.since ? { since: k.since } : {}) };
 }
 
+/**
+ * A condition on the tasks of Workhub (`source: "workhub"`, design module10 5.5): the metric engine's source `workhub:tasks`, read as the giver of the plan (the Leader, who sees the
+ * tasks of the list) and cut to the tasks the person receives. The days count by the day the task was done.
+ */
+async function workhubAgg(env: Env, k: Extract<Condition, { form_id: string | null }>, a: (typeof AGGS)[number], field: string | undefined): Promise<number | null> {
+  const w = windowOf(env, k);
+  if (w.to < w.from) return a === "count" ? 0 : null;
+  const person: FilterNode = { field: k.person_field ?? "Người nhận", op: "eq", value: env.plan.staffId! };
+  const filter = and([person, { field: "Trạng thái", op: "eq", value: "Xong" }, k.filter, w.since ? { field: "Ngày xong", op: "gte", value: w.since } : undefined]);
+  const def = MetricDefSchema.parse({ name: "onboarding", source: WORKHUB_SOURCE, measure: { agg: a, ...(field ? { field } : {}) }, ...(filter ? { filter } : {}), time: { field: "Ngày xong", range: { kind: "between", from: w.from, to: w.to } } }) as MetricDef;
+  const giver = actAs(env.ctx.db, await giverOf(env.ctx.db, env.plan));
+  const ans = await runDefinition({ db: env.ctx.db, actor: giver.actor }, def, {}, {});
+  const v = ans.rows[0]?.value;
+  if (v === null || v === undefined) return a === "count" || a === "sum" ? 0 : null;
+  return Number(v);
+}
+
 async function agg(env: Env, k: Extract<Condition, { form_id: string | null }>, a: (typeof AGGS)[number], field: string | undefined): Promise<number | null> {
+  if ("source" in k && k.source === "workhub") return workhubAgg(env, k, a, field);
   const f = k.form_id ? env.forms.get(k.form_id) : undefined;
   if (!f?.tableId) throw new AppError("validation_error", "Điều kiện chưa chọn form (hoặc form không còn bảng).", { reason: "condition_form_missing" });
   const w = windowOf(env, k);

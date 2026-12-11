@@ -291,6 +291,15 @@ async function dashboards(e: Env, t: { hubOps: string; hubLead: string; hubAcc: 
       { type: "bar", title: "Đầu việc theo người", x: 0, y: 8, w: 6, h: 5, metric: { source: "Kế hoạch tuần", agg: "count" }, group: [{ field: "Người thực hiện" }], fmt: "number" },
       { type: "bullet", title: "OKR: thực tế so với chỉ tiêu", x: 6, y: 8, w: 6, h: 5, metric: { source: "OKR quý 4", agg: "sum", field: "Thực tế" }, group: [{ field: "Mục tiêu" }], target: { table: "OKR quý 4", value_field: "Chỉ tiêu", by: { "Mục tiêu": "Mục tiêu" } } },
     ]],
+    // Nguồn chỉ số "Việc" của Workhub (Module 10 mục 5.5): số trên đây là số của Manager, tính theo quyền xem việc của Manager.
+    [t.hubPlan, "Việc và họp (Workhub)", [
+      { type: "kpi", title: "Việc đang mở", x: 0, y: 0, w: 3, h: 3, metric: { source: "workhub:tasks", agg: "count" }, filter: { op: "in", field: "Trạng thái", value: ["Cần làm", "Đang làm", "Chờ duyệt"] }, fmt: "number" },
+      { type: "kpi", title: "Việc quá hạn", x: 3, y: 0, w: 3, h: 3, metric: { source: "workhub:tasks", agg: "count" }, filter: { op: "eq", field: "Quá hạn", value: true }, fmt: "number" },
+      { type: "kpi", title: "Giờ họp khách (30 ngày)", x: 6, y: 0, w: 3, h: 3, metric: { source: "workhub:tasks", agg: "sum", field: "Giờ họp", time: { field: "Giờ bắt đầu", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, filter: { op: "is_not_empty", field: "Khách họp" }, fmt: "number" },
+      { type: "kpi", title: "Giờ Focus đã ghi", x: 9, y: 0, w: 3, h: 3, metric: { source: "workhub:tasks", agg: "sum", field: "Giờ Focus" }, fmt: "number" },
+      { type: "bar", title: "Việc quá hạn theo người", x: 0, y: 3, w: 6, h: 5, metric: { source: "workhub:tasks", agg: "count" }, filter: { op: "eq", field: "Quá hạn", value: true }, group: [{ field: "Người nhận" }], order: "value_desc", fmt: "number" },
+      { type: "column", title: "Họp khách theo ngày", x: 6, y: 3, w: 6, h: 5, metric: { source: "workhub:tasks", agg: "count", time: { field: "Giờ bắt đầu", bucket: "day", range: { kind: "preset", preset: "last_n_days", n: 30 } } }, filter: { op: "is_not_empty", field: "Khách họp" }, fmt: "number" },
+    ]],
   ];
   for (const [hub, name, charts] of specs) {
     const id = await dashboard(M, hub, name, charts);
