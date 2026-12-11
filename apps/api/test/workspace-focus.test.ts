@@ -34,6 +34,7 @@ const mk = (o: Record<string, unknown> = {}) => leaderA("workspace.task.create",
 const clean = async (userId: string) => {
   await db().execute(sql`UPDATE ws_focus_sessions SET deleted_at = now() /*scope:system*/ WHERE user_id = ${userId}::uuid AND deleted_at IS NULL`);
 };
+const closeTask = (id: string) => db().execute(sql`UPDATE ws_tasks SET status = 'done', completed_at = now() /*scope:system*/ WHERE id = ${id}::uuid`);
 const shift = (id: string, col: string, secAgo: number) => db().execute(sql`UPDATE ws_focus_sessions SET ${sql.raw(col)} = now() - make_interval(secs => ${secAgo}) /*scope:system*/ WHERE id = ${id}::uuid`);
 
 describe("Focus: one running session, pause, the seconds of focus", () => {
@@ -106,7 +107,7 @@ describe("Focus on a task", () => {
     expect(ls.task_id).toBe(mine.id);
     await leaderA("workspace.focus.end", {});
     expect((await leaderA("workspace.task.get", { id: mine.id })).status).toBe("todo");
-    await userA1("workspace.task.complete", { id: mine.id });
+    await closeTask(mine.id);
     expect((await fails(userA1("workspace.focus.start", { task_id: mine.id }))).details.reason).toBe("task_closed");
   });
 
@@ -231,7 +232,7 @@ describe("Sticky notes and ticking the checklist", () => {
     const theirs = await userA2("workspace.sticky.create", { task_id: task.id });
     expect(theirs.task.can_tick).toBe(false);
     // a closed task is not ticked
-    await userA1("workspace.task.complete", { id: task.id });
+    await closeTask(task.id);
     expect((await fails(userA1("workspace.task.checklist.tick", { id: task.id, index: 2, checked: true }))).details.reason).toBe("task_closed");
   });
 
@@ -254,6 +255,8 @@ const checklistFromGet = (g: any): boolean[] => {
 describe("Summary", () => {
   it("counts only the person's own tasks, in the period, against numbers built by hand", async () => {
     const A1 = org.userA1.id;
+    await clean(A1); // sessions and tasks of the tests above would add to the numbers
+    await db().execute(sql`UPDATE ws_tasks SET deleted_at = now() /*scope:system*/ WHERE assignee_id = ${A1}::uuid AND deleted_at IS NULL`);
     const listId = await makeList(t, { ownerId: org.leaderA.id, treeId: org.mgrA.id, name: "List Summary", members: [{ userId: org.leaderA.id, role: "manager" }, { userId: A1, role: "member" }] });
     const tagId = newId();
     await db().insert(wsTags).values({ id: tagId, scope: "personal", ownerId: A1, name: "bao-cao", nameNorm: "bao-cao", createdBy: A1, updatedBy: A1 });

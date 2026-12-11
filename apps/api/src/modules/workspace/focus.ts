@@ -49,10 +49,11 @@ interface Row {
 /** Seconds of focus of a session row `s`, live for the open ones. */
 const FOCUS_SEC = sql.raw(`greatest(0, floor(CASE s.state WHEN 'ended' THEN coalesce(s.active_sec, 0) WHEN 'paused' THEN extract(epoch FROM s.paused_at - s.started_at) - s.paused_sec ELSE extract(epoch FROM now() - s.started_at) - s.paused_sec END))::int`);
 const COLS = sql`s.id, s.task_id, s.kind, s.state, s.started_at, s.ended_at, s.paused_at, s.paused_sec, ${FOCUS_SEC} AS focus_sec, s.work_min, s.break_min, s.note, now() AS server_now`;
-const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+/** Raw SQL gives timestamps as text or as Date, depending on the driver path: read both. */
+const iso = (d: Date | string | null): string | null => (d ? new Date(d).toISOString() : null);
 const toOut = (r: Row): Out => ({
-  id: r.id, task_id: r.task_id, task_name: r.task_name, kind: r.kind, state: r.state, started_at: r.started_at.toISOString(), ended_at: iso(r.ended_at), paused_at: iso(r.paused_at),
-  paused_sec: r.paused_sec, focus_sec: r.focus_sec, work_min: r.work_min, break_min: r.break_min, note: r.note, server_now: r.server_now.toISOString(),
+  id: r.id, task_id: r.task_id, task_name: r.task_name, kind: r.kind, state: r.state, started_at: iso(r.started_at)!, ended_at: iso(r.ended_at), paused_at: iso(r.paused_at),
+  paused_sec: r.paused_sec, focus_sec: r.focus_sec, work_min: r.work_min, break_min: r.break_min, note: r.note, server_now: iso(r.server_now)!,
 });
 const invalid = (reason: string, message: string, details: Record<string, unknown> = {}): AppError => new AppError("validation_error", message, { reason, ...details });
 
@@ -171,7 +172,7 @@ export async function addManualFocus(ctx: Ctx, i: z.output<typeof ManualInput>):
   const start = new Date(i.started_at);
   const end = new Date(i.ended_at);
   const [clock] = (await ctx.db.execute(sql`SELECT now() AS n`)).rows as { n: Date }[];
-  const now = clock!.n;
+  const now = new Date(clock!.n);
   if (!(end.getTime() > start.getTime())) throw invalid("focus_range", "Giờ kết thúc phải sau giờ bắt đầu.");
   if (end.getTime() > now.getTime()) throw invalid("focus_future", "Phiên bù không được nằm trong tương lai.");
   if ((end.getTime() - start.getTime()) / 60000 > MANUAL_MAX_MIN) throw invalid("focus_too_long", `Một phiên bù tối đa ${MANUAL_MAX_MIN / 60} giờ.`);
@@ -180,7 +181,7 @@ export async function addManualFocus(ctx: Ctx, i: z.output<typeof ManualInput>):
   await lock(ctx, v.userId);
   const clash = (await ctx.db.execute(sql`SELECT s.id, s.started_at, coalesce(s.ended_at, now()) AS ended_at FROM ws_focus_sessions s /*scope:system*/
     WHERE s.user_id = ${v.userId}::uuid AND s.deleted_at IS NULL AND s.started_at < ${end} AND coalesce(s.ended_at, now()) > ${start} LIMIT 1`)).rows[0] as { id: string; started_at: Date; ended_at: Date } | undefined;
-  if (clash) throw new AppError("conflict", "Khoảng giờ này trùng một phiên Focus khác của bạn.", { reason: "focus_overlap", with: clash.id, started_at: clash.started_at.toISOString(), ended_at: clash.ended_at.toISOString() });
+  if (clash) throw new AppError("conflict", "Khoảng giờ này trùng một phiên Focus khác của bạn.", { reason: "focus_overlap", with: clash.id, started_at: iso(clash.started_at), ended_at: iso(clash.ended_at) });
   const id = newId();
   const sec = Math.floor((end.getTime() - start.getTime()) / 1000);
   await ctx.db.execute(sql`INSERT INTO ws_focus_sessions (id, created_by, updated_by, user_id, task_id, kind, state, started_at, ended_at, active_sec, note) /*scope:system*/
