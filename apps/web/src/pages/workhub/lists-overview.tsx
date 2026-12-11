@@ -1,0 +1,173 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Flag, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { FilterCard, FilterSearch } from "@/components/ui/filter-bar";
+import { Button, Field, Input, Modal, Select } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { notify } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
+import { dueText, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
+import { put, useAct, useListHealth, useListsOverview, WS } from "./api";
+import { FLAG_HINT, flagText, pageCount, rangeText, SORT_LABEL, type SortKey } from "./lists-overview-model";
+import type { ListFlag, OverviewItem } from "./types";
+
+const STATUS_TONE: Record<string, "ok" | "info" | "warn" | "muted"> = { active: "info", paused: "warn", done: "ok", archived: "muted" };
+const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictographic}/u.test(s);
+const PAGE_SIZE = 20;
+
+/** The red/amber flag chips of a list the person manages (design 2.6); `null` flags = the person does not manage the list, nothing is shown. */
+export function FlagChips({ flags, idleDays, lateGroups }: { flags: ListFlag[] | null | undefined; idleDays: number | null | undefined; lateGroups?: number | null }) {
+  if (!flags || flags.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1" data-testid="list-flags">
+      {flags.map((f) => <Badge key={f} tone="warn" title={FLAG_HINT[f]} data-testid={`flag-${f}`}><Flag size={11} aria-hidden className="mr-1" />{flagText(f, idleDays ?? null, lateGroups ?? null)}</Badge>)}
+    </span>
+  );
+}
+
+function ProgressBar({ p }: { p: OverviewItem["progress"] }) {
+  const pct = p.pct ?? 0;
+  return (
+    <div className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground" title="Việc xong trên tổng số việc (không tính huỷ, không làm)">
+      <span className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-border"><span className="block h-full bg-primary" style={{ width: `${pct}%` }} /></span>
+      <span data-testid="row-progress">{p.total === 0 ? "Chưa có việc" : `${p.done}/${p.total} · ${pct}%`}</span>
+    </div>
+  );
+}
+
+function Row({ l, today, onOpen }: { l: OverviewItem; today: string; onOpen: (id: string) => void }) {
+  const late = !!l.due_date && l.due_date < today && l.status === "active" && l.progress.open > 0;
+  return (
+    <li>
+      <button type="button" onClick={() => onOpen(l.id)} data-testid="lists-row" data-list-id={l.id}
+        className="grid w-full min-w-0 gap-x-4 gap-y-1.5 border-b border-border-soft px-4 py-3 text-left hover:bg-muted/60 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_9rem_minmax(0,1.6fr)] lg:items-center">
+        <span className="flex min-w-0 items-center gap-2">
+          {hasEmoji(l.icon) ? <span aria-hidden>{l.icon}</span> : l.color ? <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: l.color }} /> : null}
+          <span className="min-w-0 truncate text-sm font-medium" data-testid="row-name">{l.name}</span>
+          <Badge tone={STATUS_TONE[l.status] ?? "muted"} className="shrink-0">{LIST_STATUS_LABEL[l.status as keyof typeof LIST_STATUS_LABEL] ?? l.status}</Badge>
+          {l.kind === "personal" && <Badge className="shrink-0">Cá nhân</Badge>}
+        </span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground" data-testid="row-managers">
+          {l.managers.length > 0 ? l.managers.map((m) => m.full_name ?? "Chưa rõ").join(", ") : "Không có người quản lý"}
+          {l.priority ? ` · Ưu tiên ${PRIORITY_LABEL[l.priority]?.toLowerCase() ?? l.priority}` : ""}
+        </span>
+        <span className={cn("text-xs tabular-nums", late ? "font-medium text-bad" : "text-muted-foreground")}>{l.due_date ? `Hạn ${dueText(l.due_date, null, today)}` : "Chưa có hạn"}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <ProgressBar p={l.progress} />
+          <FlagChips flags={l.flags} idleDays={l.idle_days} lateGroups={l.late_groups} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** "Số ngày nguội" of the tree (design 2.6): the Manager changes it; others read it. */
+function ColdDaysDialog({ days, canEdit, onClose }: { days: number; canEdit: boolean; onClose: () => void }) {
+  const [v, setV] = useState(String(days));
+  const [busy, setBusy] = useState(false);
+  const act = useAct();
+  const qc = useQueryClient();
+  const n = Number(v);
+  const ok = Number.isInteger(n) && n >= 1 && n <= 365;
+  return (
+    <Modal title="Cài đặt list của cây" open onClose={onClose}>
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!ok || !canEdit) return; setBusy(true); void act(() => put("/workspace/list-health", { cold_days: n })).then((r) => { setBusy(false); if (r) { notify.ok("Đã lưu."); void qc.invalidateQueries({ queryKey: [WS, "list-health"] }); onClose(); } }); }}>
+        <Field label="List bị cờ Nguội sau bao nhiêu ngày không có hoạt động" hint="Từ 1 đến 365 ngày. Áp cho mọi list nhóm đang chạy của cây.">
+          <Input type="number" inputMode="numeric" min={1} max={365} value={v} disabled={!canEdit} onChange={(e) => setV(e.target.value)} data-testid="cold-days-input" />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Đóng</Button>
+          {canEdit && <Button type="submit" disabled={!ok} loading={busy} data-testid="cold-days-save">Lưu</Button>}
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Trang Các list (design 9.1): every list the person opens, one row each, with progress, the flags for the lists they manage, the managers and the status. The server
+ * counts all of it (`workspace.list.overview`), filters, sorts and pages; this page only shows it.
+ */
+export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }) {
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("not_archived");
+  const [kind, setKind] = useState("");
+  const [role, setRole] = useState("");
+  const [flag, setFlag] = useState("");
+  const [sort, setSort] = useState<SortKey>("name");
+  const [dir, setDir] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(1);
+  const [settings, setSettings] = useState(false);
+  const health = useListHealth();
+  const today = vnToday();
+  useEffect(() => { const t = setTimeout(() => setQ(text.trim()), 250); return () => clearTimeout(t); }, [text]);
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
+  const res = useListsOverview({ q: q || undefined, status, kind: kind || undefined, my_role: role || undefined, flag: flag || undefined, sort, dir, page, page_size: PAGE_SIZE });
+  const d = res.data;
+  const pages = pageCount(d?.total ?? 0, PAGE_SIZE);
+  const cur = Math.min(page, pages);
+  const filtered = !!q || status !== "not_archived" || !!kind || !!role || !!flag;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-lists">
+      <FilterCard>
+        <FilterSearch value={text} onChange={(v) => { setText(v); setPage(1); }} placeholder="Tìm list" label="Tìm list" testid="lists-search" />
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <div className="sm:w-44"><Select value={status} onChange={(e) => reset(setStatus)(e.target.value)} aria-label="Lọc theo trạng thái list" data-testid="lists-status">
+            <option value="not_archived">Trừ đã lưu trữ</option>
+            <option value="active">Đang chạy</option>
+            <option value="paused">Tạm dừng</option>
+            <option value="done">Xong</option>
+            <option value="archived">Lưu trữ</option>
+            <option value="all">Tất cả trạng thái</option>
+          </Select></div>
+          <div className="sm:w-44"><Select value={kind} onChange={(e) => reset(setKind)(e.target.value)} aria-label="Lọc theo loại list">
+            <option value="">Mọi loại list</option>
+            <option value="team">List của team</option>
+            <option value="personal">List cá nhân</option>
+          </Select></div>
+          <div className="sm:w-44"><Select value={role} onChange={(e) => reset(setRole)(e.target.value)} aria-label="Lọc theo vai trò của tôi">
+            <option value="">Mọi vai trò</option>
+            <option value="manager">Tôi quản lý</option>
+            <option value="member">Tôi là thành viên</option>
+            <option value="follower">Tôi theo dõi</option>
+          </Select></div>
+          <div className="sm:w-44"><Select value={flag} onChange={(e) => reset(setFlag)(e.target.value)} aria-label="Lọc theo cờ" data-testid="lists-flag">
+            <option value="">Có cờ hay không</option>
+            <option value="any">Đang có cờ</option>
+            <option value="no_next">Thiếu việc tiếp theo</option>
+            <option value="cold">Nguội</option>
+            <option value="late_group">Nhóm trễ</option>
+          </Select></div>
+          <div className="sm:w-44"><Select value={sort} onChange={(e) => reset(setSort)(e.target.value as SortKey)} aria-label="Sắp xếp theo" data-testid="lists-sort">
+            {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => <option key={k} value={k}>{`Sắp theo ${SORT_LABEL[k].toLowerCase()}`}</option>)}
+          </Select></div>
+          <div className="sm:w-44"><Select value={dir} onChange={(e) => reset(setDir)(e.target.value as "asc" | "desc")} aria-label="Thứ tự sắp xếp">
+            <option value="asc">Tăng dần</option>
+            <option value="desc">Giảm dần</option>
+          </Select></div>
+        </div>
+        {health.data?.can_edit && <Button variant="ghost" className="ml-auto !px-2" aria-label="Cài đặt list của cây" title="Số ngày để list bị cờ Nguội" data-testid="lists-settings" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button>}
+      </FilterCard>
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card">
+        {res.isLoading ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+          : res.isError ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
+          : (d?.items ?? []).length === 0 ? <EmptyState title={filtered ? "Không có list nào khớp bộ lọc" : "Chưa có list nào"} />
+          : <ul data-testid="lists-table">{d!.items.map((l) => <Row key={l.id} l={l} today={today} onOpen={onOpen} />)}</ul>}
+      </div>
+      {d && d.total > 0 && (
+        <div className="flex items-center justify-between gap-2 text-xs tabular-nums text-muted-foreground" data-testid="lists-pager">
+          <span>{rangeText(d.page, d.page_size, d.total)} list</span>
+          <span className="flex items-center gap-1">
+            <Button variant="ghost" className="!px-2" aria-label="Trang trước" disabled={cur <= 1} onClick={() => setPage(cur - 1)}><ChevronLeft size={16} aria-hidden /></Button>
+            <span>Trang {cur}/{pages}</span>
+            <Button variant="ghost" className="!px-2" aria-label="Trang sau" disabled={cur >= pages} onClick={() => setPage(cur + 1)}><ChevronRight size={16} aria-hidden /></Button>
+          </span>
+        </div>
+      )}
+      {settings && health.data && <ColdDaysDialog days={health.data.settings.cold_days} canEdit onClose={() => setSettings(false)} />}
+    </div>
+  );
+}

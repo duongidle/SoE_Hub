@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { getTable, listViews, dhKeys } from "@/lib/datahub/api";
 import { getDealHome } from "@/lib/datahub/deal-api";
 import { overlayQuery, useSharedPeriodState } from "@/lib/datahub/deal-view";
+import { PeriodButton } from "@/pages/deal/period-bar";
 import { buildQuery } from "@/lib/datahub/view-config";
 import { cn } from "@/lib/utils";
 import { PersonSelect } from "./fields";
@@ -20,6 +21,8 @@ import { TaskRow } from "./task-row";
 import { useTick } from "./use-tick";
 import type { DealCandidate } from "./types";
 
+/** Where Việc theo deal keeps its own period (design 5.1, Opus 11/12: "Tất cả" at first, remembered). */
+export const DEAL_PERIOD_KEY = "workhub.deal.period";
 type Mode = "view" | "deals";
 type Status = "open" | "closed" | "all";
 
@@ -39,7 +42,9 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const deals = useDealsTable();
   const table = useQuery({ queryKey: dhKeys.table(deals.id ?? ""), enabled: !!deals.id, queryFn: () => getTable(deals.id!), staleTime: 60_000 });
   const views = useQuery({ queryKey: dhKeys.views(deals.id ?? ""), enabled: !!deals.id, queryFn: () => listViews(deals.id!), staleTime: 60_000 });
-  const period = useSharedPeriodState().value;
+  // The period of this screen is its own (not the one of the Deals page): "Tất cả" at first, remembered on this device.
+  const periodState = useSharedPeriodState({ key: DEAL_PERIOD_KEY, defaultAll: true });
+  const period = periodState.value;
   const lists = useMyLists();
   const [mode, setMode] = useState<Mode>("view");
   const [viewId, setViewId] = useState<string>("");
@@ -57,7 +62,9 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
 
   const base = { table_id: deals.id ?? undefined, status, kind: kind || undefined, list_id: listId || undefined, assignee_id: assignee?.id };
   const params = mode === "deals" ? { ...base, row_ids: picked.map((d) => d.row_id) as never } : { ...base, row_filter: readQuery?.filter as never, row_time_filter: readQuery?.timeFilter as never, row_search: readQuery?.search };
-  const ready = !!deals.id && (mode === "deals" ? picked.length > 0 : !!readQuery);
+  // The server refuses a call that picks no deal ("deals_required"): a view with no filter on "Tất cả" narrows nothing, so the screen asks for a view with a filter or a period.
+  const narrowed = !!(readQuery && (readQuery.filter || readQuery.timeFilter || readQuery.search));
+  const ready = !!deals.id && (mode === "deals" ? picked.length > 0 : narrowed);
   const q = useTaskPages("deal-tasks", "/workspace/deal-tasks", params, ready);
   const labels = useRowLabels(deals.id, q.rows.map((t) => t.row_id ?? ""));
   const names = useListNames(q.rows.map((t) => t.list_id));
@@ -74,10 +81,13 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
         <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         <FilterDivider />
         {mode === "view" ? (
-          <div className="min-w-[10rem] flex-1">
+          <div className="flex min-w-[10rem] flex-1 items-center gap-2">
+          <div className="min-w-0 flex-1">
             <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
               {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </Select>
+          </div>
+          <span data-testid="deal-period"><PeriodButton state={periodState} scope="deals" showRule /></span>
           </div>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -109,7 +119,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
       </FilterCard>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
         {!ready ? (
-          mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+          mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
           <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isError ? (

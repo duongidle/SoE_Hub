@@ -1,5 +1,5 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, ListChecks, ListTodo, Plus, Send, SlidersHorizontal, StickyNote, Timer, Users } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, SlidersHorizontal, StickyNote, Timer, Users } from "lucide-react";
 import { useCommands, VIEW_SHORTCUTS } from "@/components/command-palette";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { SideTags } from "./side-tags";
 import { DealTasksScreen } from "./deal-screen";
 import { FieldsEditor } from "./list-fields";
 import { ListPage } from "./list-page";
+import { ListsOverviewScreen } from "./lists-overview";
 import { MobileLists, SideLists } from "./side-lists";
 import { addDays, vnToday } from "./model";
 import { QuickAddModal, type QuickDefaults } from "./quick-add";
@@ -25,17 +26,17 @@ import { SummaryScreen } from "./summary";
 import { MiniStrip, WorkloadScreen } from "./workload/workload-screen";
 import { TaskPanel } from "./task-panel";
 
-type View = "inbox" | "today" | "week" | "mine" | "assigned" | "deal" | "staff" | "focus" | "sticky" | "summary" | "workload";
-const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "workload", "deal", "focus", "sticky", "summary", "staff"];
+type View = "inbox" | "today" | "week" | "mine" | "assigned" | "lists" | "deal" | "staff" | "focus" | "sticky" | "summary" | "workload";
+const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "workload", "lists", "deal", "focus", "sticky", "summary", "staff"];
 /** Screens that are not one task query. */
-type Own = "staff" | "deal" | "focus" | "sticky" | "summary" | "workload";
-const OWN: View[] = ["staff", "deal", "focus", "sticky", "summary", "workload"];
+type Own = "staff" | "lists" | "deal" | "focus" | "sticky" | "summary" | "workload";
+const OWN: View[] = ["staff", "lists", "deal", "focus", "sticky", "summary", "workload"];
 const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "", tag: "", them: "", xl: "" };
 /** Leaving a screen clears what the others keep in the address. */
 const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "" };
 
-const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
-const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
+const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", lists: "Các list", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
+const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, lists: LayoutList, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
 
 /** The screens fed by one task query; `me` is the signed-in person. */
 function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpec {
@@ -123,6 +124,7 @@ export function WorkhubPage() {
         <MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} />
         {!listId && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
         {me && !spec && !listId && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        {me && !spec && !listId && view === "lists" && <ListsOverviewScreen onOpen={(id) => setU({ ...CLEAR, list: idToPath(id) })} />}
         {me && !spec && !listId && view === "deal" && <DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && !spec && !listId && view === "focus" && <FocusScreen me={uid} />}
         {me && !spec && !listId && view === "sticky" && <StickyScreen />}

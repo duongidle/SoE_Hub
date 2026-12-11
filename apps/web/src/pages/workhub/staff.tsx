@@ -15,6 +15,7 @@ import { TaskRow } from "./task-row";
 import type { Task } from "./types";
 import { useTick } from "./use-tick";
 import { StaffSummary } from "./summary";
+import { DepartedSection } from "./departed";
 import { StaffWorkloadTab } from "./workload/staff-workload";
 
 interface StaffPerson { id: string; full_name: string; roles: string[]; open: number; late: number; review: number; closed: number }
@@ -86,11 +87,14 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
       <FilterCard>
         <Segmented label="Lọc việc" role="radio" size="sm" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở" }, { value: "late", label: "Quá hạn" }, { value: "review", label: "Chờ duyệt" }, { value: "closed", label: `Đóng ${staff.data?.days ?? 30} ngày` }]} />
       </FilterCard>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card">
+      <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <DepartedSection onOpen={onOpen} />
+      <div className="rounded-card border border-border bg-card shadow-card">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
           : (staff.data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
           : staff.data!.people.map((m, i) => <Person key={m.id + kind} m={m} kind={kind} me={me} open={i < 3 ? !shut.has(m.id) : shut.has(m.id)} onToggle={() => toggle(m.id)} onOpen={onOpen} />)}
+      </div>
       </div>
     </div>
   );

@@ -4,6 +4,8 @@ import type { MColumn, MTable } from "@soe/metrics";
 import type { Executor } from "@soe/db";
 import type { Actor } from "@soe/shared";
 import { loadPrincipal } from "../../auth/access";
+import { z } from "zod";
+import { defineQuery } from "../../core/registry";
 import { taskVisibleSql, viewerOfPrincipal } from "./visibility";
 
 /**
@@ -97,3 +99,29 @@ export async function workhubTable(ctx: Ctx): Promise<MTable> {
     scopeKey: `workhub:${v.member ? v.userId : "none"}`,
   };
 }
+
+/**
+ * The columns of the source for the chart builder of the web (one list, the same `COLUMNS` the engine reads): the web cannot ask a Datahub table for them.
+ * Needs the same right as reading tasks; the numbers themselves still follow `taskVisibleSql`.
+ */
+export const workspaceMetricSourceOperations = [
+  defineQuery({
+    name: "workspace.metric_source.get",
+    summary: "Cột của nguồn chỉ số `workhub:tasks` (các việc công mình thấy): tên, loại giá trị, lựa chọn. Dùng để dựng biểu đồ và chỉ số từ việc Workhub.",
+    description: "Đặt `source: \"workhub:tasks\"` ở chỉ số (`metrics.query`, biểu đồ); gọi cột bằng đúng tên trong danh sách này. Không ghép bảng khác.",
+    permission: "workspace:task:read",
+    aiAllowed: true,
+    input: z.object({}),
+    output: z.object({
+      source: z.string(),
+      name: z.string(),
+      columns: z.array(z.object({ key: z.string(), name: z.string(), kind: z.string(), type_label: z.string().nullable(), options: z.array(z.object({ id: z.string(), name: z.string() })).nullable() })),
+    }),
+    http: { method: "GET", path: "/workspace/metric-source" },
+    handler: async () => ({
+      source: WORKHUB_SOURCE,
+      name: "Việc (Workhub)",
+      columns: COLUMNS.map((c) => ({ key: c.key, name: c.name, kind: c.kind as string, type_label: c.typeLabel ?? null, options: c.options ?? null })),
+    }),
+  }),
+];

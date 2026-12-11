@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, Modal } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
-import { post, taskPath, useAct } from "./api";
+import { post, taskPath, useAct, WS } from "./api";
+import { FormRequiredDialog, formNeededOf, type FormNeeded } from "./form-required";
 import { RequiredFieldsDialog } from "./field-blocks";
 import { missingFromError, type MissingFields } from "./field-model";
 import { isOpenStatus } from "./model";
@@ -17,6 +19,9 @@ interface Tickable { id: string; name: string; status: string; version: number }
  */
 export function useTick() {
   const act = useAct();
+  const qc = useQueryClient();
+  const [form, setForm] = useState<{ form: FormNeeded; taskName: string } | null>(null);
+  const refresh = useCallback(() => { void qc.invalidateQueries({ queryKey: [WS] }); }, [qc]);
   const [ask, setAsk] = useState<{ task: Tickable; open: number } | null>(null);
   const [need, setNeed] = useState<{ task: Tickable; children?: "complete" | "keep"; missing: MissingFields } | null>(null);
   const [flag, setFlag] = useState<{ taskId: string; ids: ReadonlySet<string> } | null>(null);
@@ -28,6 +33,11 @@ export function useTick() {
       (e) => {
         if (e instanceof ApiError && e.code === "conflict" && e.details?.reason === "open_children") {
           setAsk({ task, open: Number(e.details.open_children ?? 0) });
+          return true;
+        }
+        const needForm = formNeededOf(e);
+        if (needForm) {
+          setForm({ form: needForm, taskName: task.name });
           return true;
         }
         missing = missingFromError(e);
@@ -70,5 +80,6 @@ export function useTick() {
       onClose={() => setNeed(null)}
     />
   );
-  return { tick, dialog: <>{dialog}{needDialog}</>, flag };
+  const formDialog = form && <FormRequiredDialog form={form.form} taskName={form.taskName} onClose={() => setForm(null)} onReturn={refresh} />;
+  return { tick, dialog: <>{dialog}{needDialog}{formDialog}</>, flag };
 }

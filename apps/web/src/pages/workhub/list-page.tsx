@@ -25,6 +25,7 @@ import { ListView } from "./list-views/list-view";
 import { useTaskMoves } from "./list-views/moves";
 import { progressOf, splitBySection } from "./list-views/progress";
 import { ListOverview } from "./list-overview";
+import { FlagChips } from "./lists-overview";
 import { ListSettings } from "./list-settings";
 import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
 import { QuickAdd } from "./quick-add";
@@ -141,6 +142,7 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
           <span className="h-1.5 w-20 overflow-hidden rounded-full bg-border"><span className="block h-full bg-primary" style={{ width: `${p.pct}%` }} /></span>
           {p.done}/{p.total} · {p.pct}%
         </span>
+        <FlagChips flags={list.flags} idleDays={list.idle_days} />
         <span className="ml-auto flex items-center gap-1">
           <Tip label={list.pinned ? "Bỏ ghim" : "Ghim lên đầu thanh bên"}><span><Button variant="ghost" className="!px-2" aria-label={list.pinned ? "Bỏ ghim list" : "Ghim list"} onClick={() => void act(() => put(`/workspace/lists/${list.id}/pin`, { pinned: !list.pinned }))}>{list.pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</Button></span></Tip>
           <Tip label="Cài đặt list"><span><Button variant="ghost" className="!px-2" aria-label="Cài đặt list" data-testid="list-settings-btn" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button></span></Tip>

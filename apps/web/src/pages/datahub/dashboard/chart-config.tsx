@@ -13,6 +13,9 @@ import { CHART_TYPES, type Agg, type Bucket, type ChartDef, type ChartRecord, ty
 import { dhKeys, getTable } from "@/lib/datahub/api";
 import { dealKeys, getDealHome } from "@/lib/datahub/deal-api";
 import type { Column, DatahubBrief } from "@/lib/datahub/types";
+import { useMe } from "@/lib/session";
+import { useWorkhubSource } from "@/pages/workhub/api";
+import { sourceColumnToColumn, WORKHUB_SOURCE } from "@/pages/workhub/metric-source-model";
 import { FilterEditor } from "../filter-editor";
 import { ChartBody } from "./chart-body";
 
@@ -36,6 +39,8 @@ interface Cols {
 }
 
 function useSourceColumns(dh: DatahubBrief, sources: SavedSource[], sel: string | undefined): Cols {
+  const workhub = sel === WORKHUB_SOURCE;
+  const wh = useWorkhubSource(workhub);
   const src = sources.find((s) => s.id === sel);
   const baseRef = src ? src.definition.table : sel;
   const byRef = (ref?: string) => dh.tables.find((t) => t.id === ref || t.name.toLowerCase() === ref?.toLowerCase());
@@ -45,6 +50,10 @@ function useSourceColumns(dh: DatahubBrief, sources: SavedSource[], sel: string 
   const qs = useQueries({ queries: ids.map((id) => ({ queryKey: dhKeys.table(id), queryFn: () => getTable(id), staleTime: 60_000 })) });
   const detail = (id?: string) => qs.find((q) => q.data?.id === id)?.data;
   const baseCols = detail(base?.id)?.columns ?? [];
+  if (workhub) {
+    const cols = (wh.data?.columns ?? []).map(sourceColumnToColumn);
+    return { base: cols, all: cols.map((c) => ({ name: c.name, col: c })), loading: wh.isPending };
+  }
   const all: Cols["all"] = [
     ...baseCols.map((c) => ({ name: c.name, col: c })),
     ...baseCols.filter((c) => !!c.role).map((c) => ({ name: `role:${c.role}`, col: c, role: c.name })),
@@ -171,6 +180,8 @@ function SeriesEditor({ dh, chart, index, series: s, metrics, sources, onChange,
   const tables = dh.tables;
   // The template tables of Quản lý Deal are their own group in the list of sources (module4 13).
   const dealHome = useQuery({ queryKey: dealKeys.home, queryFn: getDealHome, staleTime: 60_000 });
+  // The tasks of Workhub are a source of their own (module10 5.5), offered to a person who may read tasks.
+  const canWorkhub = !!useMe().data?.permissions.includes("workspace:task:read");
   const dealTableIds = new Set((dealHome.data?.tables ?? []).filter((x) => x.template_id !== null).map((x) => x.id));
 
   const patchMetric = (p: Partial<NonNullable<SeriesDef["metric"]>>) => {
@@ -246,6 +257,11 @@ function SeriesEditor({ dh, chart, index, series: s, metrics, sources, onChange,
               <optgroup label="Bảng">
                 {tables.filter((t) => !dealTableIds.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </optgroup>
+              {(canWorkhub || sel === WORKHUB_SOURCE) && (
+                <optgroup label="Workhub">
+                  <option value={WORKHUB_SOURCE}>Việc (Workhub)</option>
+                </optgroup>
+              )}
               {sources.length > 0 && (
                 <optgroup label="Nguồn đã lưu">
                   {sources.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}

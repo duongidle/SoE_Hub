@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
 import { CP_TONE, OPS, OpenTaskContext, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
 import { JourneyTab } from "./journey";
+import { FormRequiredDialog, formNeededOf, type FormNeeded } from "../workhub/form-required";
 // The Workhub task drawer: the same component Workhub opens (module10 5.2). Loaded when a task is opened.
 const TaskPanel = lazy(() => import("../workhub/task-panel").then((m) => ({ default: m.TaskPanel })));
 import { ProgressBar, TaskRow, condLabel, cpLinks } from "./parts";
@@ -248,7 +249,9 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const tab = (["journey", "today", "results"].includes(muc) ? muc : "journey") as "journey" | "today" | "results";
   const [dlg, setDlg] = useState<"finish" | "stop" | null>(null);
   const [openTask, setOpenTask] = useState<string | null>(null);
-  const tick = useMutation({ mutationFn: (v: { id: string; done: boolean }) => api("POST", `/onboarding/occurrences/${v.id}/tick`, { done: v.done }), onSuccess: refresh, onError: (e) => notify.error(e instanceof Error ? e.message : "Không lưu được.") });
+  // A task with a form is finished by handing in the form (design 5.2): the server refuses the tick and names the form, so the person is sent there.
+  const [formNeed, setFormNeed] = useState<FormNeeded | null>(null);
+  const tick = useMutation({ mutationFn: (v: { id: string; done: boolean }) => api("POST", `/onboarding/occurrences/${v.id}/tick`, { done: v.done }), onSuccess: refresh, onError: (e) => { const f = formNeededOf(e); if (f) setFormNeed(f); else notify.error(e instanceof Error ? e.message : "Không lưu được."); } });
   const brk = useMutation({ mutationFn: (v: { week_no: number; is_break: boolean }) => api("POST", `/onboarding/plans/${planId}/week-break`, v), onSuccess: refresh, onError: (e) => notify.error(e instanceof Error ? e.message : "Không lưu được.") });
   if (plan.isLoading) return <div className="flex flex-col gap-4" aria-busy="true"><Skeleton className="h-9 w-72" /><Skeleton className="h-40 w-full" /><Skeleton className="h-72 w-full" /><p className="sr-only">Đang tải...</p></div>;
   if (plan.error) return <ErrorState error={plan.error} onRetry={() => void plan.refetch()} />;
@@ -260,6 +263,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   return (
     <OpenTaskContext.Provider value={setOpenTask}>
     <div data-testid="onb-plan-view" className="flex flex-col gap-4">
+      {formNeed && <FormRequiredDialog form={formNeed} onClose={() => setFormNeed(null)} onReturn={refresh} />}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{p.name}</h2>

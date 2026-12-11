@@ -37,25 +37,30 @@ export const TableMenuExtraContext = createContext<ReactNode>(null);
 
 const KEY = "soe.deal.period";
 interface Stored { choice: PeriodChoice | null; rule: DealPeriodRule; all: boolean }
-const readStored = (): Stored => {
+const readStored = (key: string, defaultAll: boolean): Stored => {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as { choice?: PeriodChoice; rule?: DealPeriodRule; all?: boolean } | null;
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null") as { choice?: PeriodChoice; rule?: DealPeriodRule; all?: boolean } | null;
     const c = raw?.choice;
     const ok = c && ["month", "quarter", "year"].includes(c.unit) && Number.isInteger(c.year) && (c.unit === "year" || Number.isInteger(c.index));
-    return { choice: ok ? c : null, rule: raw?.rule && ["related", "received", "closed", "expected"].includes(raw.rule) ? raw.rule : "related", all: raw?.all === true };
+    return { choice: ok ? c : null, rule: raw?.rule && ["related", "received", "closed", "expected"].includes(raw.rule) ? raw.rule : "related", all: typeof raw?.all === "boolean" ? raw.all : defaultAll };
   } catch {
-    return { choice: null, rule: "related", all: false };
+    return { choice: null, rule: "related", all: defaultAll };
   }
 };
 
-/** The period chosen on the bar (default: this quarter, from the server's calendar) and the way "a deal belongs to the period" is read. */
-export function useSharedPeriodState() {
-  const [stored, setStored] = useState(readStored);
+/**
+ * The period chosen on the bar (default: this quarter, from the server's calendar) and the way "a deal belongs to the period" is read. `opts`: a screen with a period of its
+ * own (Workhub "Việc theo deal") keeps it under its own `key` and may start on "Toàn bộ thời gian" (`defaultAll`).
+ */
+export function useSharedPeriodState(opts: { key?: string; defaultAll?: boolean } = {}) {
+  const key = opts.key ?? KEY;
+  const defaultAll = opts.defaultAll === true;
+  const [stored, setStored] = useState(() => readStored(key, defaultAll));
   const now = useQuery({ queryKey: dhKeys.timeRange({ kind: "preset", preset: "this_quarter" }), queryFn: () => resolveTimeRange({ kind: "preset", preset: "this_quarter" }), staleTime: 60_000 });
   const save = useCallback((next: Stored) => {
     setStored(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* the choice just does not survive a reload */ }
-  }, []);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* the choice just does not survive a reload */ }
+  }, [key]);
   const range = useMemo(() => {
     if (stored.choice) return { kind: "period" as const, unit: stored.choice.unit, year: stored.choice.year, ...(stored.choice.unit === "year" ? {} : { index: stored.choice.index }) };
     return now.data ? currentPeriod("quarter", now.data) : null;
@@ -69,8 +74,8 @@ export function useSharedPeriodState() {
     setChoice: (choice: PeriodChoice | null) => save({ choice, rule: stored.rule, all: false }),
     setRule: (rule: DealPeriodRule) => save({ ...stored, rule }),
     setAll: (all: boolean) => save({ ...stored, all }),
-    reset: () => save({ choice: null, rule: stored.rule, all: false }),
-    isDefault: stored.choice === null && !stored.all,
+    reset: () => save({ choice: null, rule: stored.rule, all: defaultAll }),
+    isDefault: stored.choice === null && stored.all === defaultAll,
   };
 }
 

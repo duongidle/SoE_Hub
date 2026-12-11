@@ -1,0 +1,20 @@
+meta {
+  name: workspace.metric_source.get
+  type: http
+  seq: 138
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/metric-source
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Cột của nguồn chỉ số `workhub:tasks` (các việc công mình thấy): tên, loại giá trị, lựa chọn. Dùng để dựng biểu đồ và chỉ số từ việc Workhub.
+  Quyền: `workspace:task:read`.
+}

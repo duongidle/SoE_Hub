@@ -151,3 +151,15 @@ describe("the cache", () => {
     }
   });
 });
+
+describe("the columns for the chart builder", () => {
+  it("lists the columns of the source with their kinds and options, for a person who reads tasks", async () => {
+    const r: any = await call("userA1")("workspace.metric_source.get", {});
+    expect(r.source).toBe("workhub:tasks");
+    const by = (n: string) => r.columns.find((c: any) => c.name === n);
+    expect(by("Trạng thái")).toMatchObject({ kind: "enum" });
+    expect(by("Trạng thái").options.map((o: any) => o.name)).toContain("Xong");
+    expect(by("Thời hạn").kind).toBe("date");
+    expect(by("Giờ Focus").kind).toBe("number");
+  });
+});

@@ -7,7 +7,7 @@ import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
 import type { FilterNode } from "@soe/shared";
 import { quickFilter } from "./filter-model";
-import type { GanttData, MatrixData, CommentItem, SavedView, TagNode, BulkResult, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
+import type { DepartedPage, OverviewPage, SourceColumn, GanttData, MatrixData, CommentItem, SavedView, TagNode, BulkResult, CommentTarget, FieldOut, FolderBrief, HistoryItem, ListBrief, ListDetail, ListOrder, QuickParse, Task, TaskDetail, TemplateBrief, TemplateDetail } from "./types";
 
 /** Every Workhub query key starts with this, so one invalidate refreshes the screen after a change or a live signal. */
 export const WS = "ws";
@@ -108,6 +108,21 @@ export function useFieldValueMaps(fieldIds: string[], listId: string) {
 }
 
 export const useMyLists = () => useQuery({ queryKey: [WS, "lists"], queryFn: async () => (await apiList<ListBrief>("/workspace/lists")).data, staleTime: 30_000 });
+
+/** The page "Các list": one page of the lists the person opens with progress and flags, all counted by the server (`workspace.list.overview`). */
+export const useListsOverview = (p: Record<string, string | number | undefined>) =>
+  useQuery({ queryKey: [WS, "lists-overview", p], placeholderData: (prev) => prev, queryFn: () => api<OverviewPage>("GET", `/workspace/lists-overview${qs(p)}`) });
+
+/** After how many quiet days a list is flagged "nguội" for this tree, and whether the person (the Manager) may change it. */
+export const useListHealth = () => useQuery({ queryKey: [WS, "list-health"], staleTime: 60_000, queryFn: () => api<{ settings: { cold_days: number }; can_edit: boolean }>("GET", "/workspace/list-health") });
+
+/** The open tasks of people who left, with the people grouped (`workspace.departed.list`; Leader and Manager only). */
+export const useDeparted = (assigneeId: string, page: number, enabled = true) =>
+  useQuery({ queryKey: [WS, "departed", assigneeId, page], enabled, placeholderData: (prev) => prev, queryFn: () => api<DepartedPage>("GET", `/workspace/departed-tasks${qs({ assignee_id: assigneeId || undefined, page, page_size: 50 })}`) });
+
+/** The columns of the metric source "Việc" (what the chart builder offers; one list, the one the engine reads). */
+export const useWorkhubSource = (enabled = true) =>
+  useQuery({ queryKey: [WS, "metric-source"], enabled, staleTime: 5 * 60_000, queryFn: () => api<{ source: string; name: string; columns: SourceColumn[] }>("GET", "/workspace/metric-source") });
 
 export const useFolders = () => useQuery({ queryKey: [WS, "folders"], queryFn: async () => (await api<{ items: FolderBrief[] }>("GET", "/workspace/folders")).items, staleTime: 30_000 });
 

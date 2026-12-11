@@ -107,7 +107,24 @@ export interface ListDetail {
   pinned: boolean;
   personal_folder_id: string | null;
   can: { manage: boolean; delete: boolean; change_kind: boolean; edit_sections: boolean; edit_notes: boolean };
+  /** Needs-attention flags (design 2.6): null = the person does not manage this list. */
+  flags?: ListFlag[] | null;
+  idle_days?: number | null;
 }
+
+export type ListFlag = "no_next" | "cold" | "late_group";
+export interface ListProgress { total: number; done: number; open: number; pct: number | null }
+/** One row of the page "Các list" (`workspace.list.overview`). `flags` null = the person does not manage the list, so no flags are shown. */
+export interface OverviewItem {
+  id: string; name: string; kind: string; status: string; icon: string | null; color: string | null; priority: string | null; due_date: string | null;
+  folder_id: string | null; pinned: boolean; my_role: ListRole | null; can_manage: boolean; managers: { user_id: string; full_name: string | null }[];
+  progress: ListProgress; flags: ListFlag[] | null; idle_days: number | null; late_groups: number | null; last_activity_at: string | null;
+}
+export interface OverviewPage { items: OverviewItem[]; total: number; page: number; page_size: number; cold_days: number }
+export interface DepartedPerson { user_id: string; full_name: string | null; reason: "locked" | "left_tree"; open_tasks: number }
+export interface DepartedItem { id: string; name: string; status: string; priority: string | null; due_date: string | null; due_at: string | null; overdue: boolean; assignee_id: string; assignee_name: string | null; assignee_reason: "locked" | "left_tree"; assigner_id: string; assigner_name: string | null; list_id: string | null; list_name: string | null }
+export interface DepartedPage { items: DepartedItem[]; total: number; page: number; page_size: number; people: DepartedPerson[] }
+export interface SourceColumn { key: string; name: string; kind: string; type_label: string | null; options: { id: string; name: string }[] | null }
 
 export interface ListBrief { id: string; name: string; kind: string; status: string; icon?: string | null; color?: string | null; pinned?: boolean; my_role?: string | null }
 

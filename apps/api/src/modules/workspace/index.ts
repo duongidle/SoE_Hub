@@ -28,6 +28,7 @@ export { workspacePersonalOperations } from "./personal-ops";
 export { workspaceWorkloadOperations } from "./workload";
 export { workspaceHealthOperations } from "./list-health";
 export { workspaceDepartedOperations } from "./departed";
+export { workspaceMetricSourceOperations } from "./metric-source";
 export { runWorkloadWarnings } from "./workload-warn";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 

@@ -34,6 +34,7 @@ function sourceNames(chart: ChartRecord["chart"], dh: DatahubBrief | undefined):
   for (const s of chart.series) {
     const src = s.metric?.source;
     const id = typeof src === "string" ? src : src?.table;
+    if (id === "workhub:tasks") { names.add("Việc (Workhub)"); continue; }
     const t = id ? dh.tables.find((x) => x.id === id) : undefined;
     if (t) names.add(t.name);
   }
