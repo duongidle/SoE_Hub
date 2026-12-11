@@ -70,7 +70,7 @@ const TODAY = `(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
 function dataSql(): string {
   return `jsonb_build_object(
     'id', t.id, 'name', t.name, 'type', t.kind, 'status', t.status, 'assigner', t.assigner_id, 'assignee', t.assignee_id,
-    'list', CASE WHEN l.kind = 'team' OR l.owner_id = ME THEN l.name END, 'row', t.row_id, 'priority', t.priority, 'due', t.due_date, 'completed', t.completed_at,
+    'list', CASE WHEN t.l_kind = 'team' OR t.l_owner_id = ME THEN t.l_name END, 'row', t.row_id, 'priority', t.priority, 'due', t.due_date, 'completed', t.completed_at,
     'overdue', (t.status IN ('todo', 'doing') AND t.due_date IS NOT NULL AND t.due_date < ${TODAY}), 'due_changes', t.due_change_count,
     'est_h', t.estimate_min::numeric / 60, 'start', CASE WHEN t.kind = 'meeting' THEN t.plan_start END, 'end', CASE WHEN t.kind = 'meeting' THEN t.plan_end END,
     'guest', CASE WHEN t.kind = 'meeting' THEN nullif(t.meeting->>'guest', '') END,
@@ -86,9 +86,13 @@ export async function workhubTable(ctx: Ctx): Promise<MTable> {
   const v = await viewerOfPrincipal(ctx.db, p);
   const visible = taskVisibleSql(v, { where: (a) => sql`NOT ${a}.is_private` });
   const data = sql.raw(dataSql().replace("ME", `'${v.userId}'::uuid`));
+  // The visible tasks are picked in an inner query fenced by OFFSET 0: the JSON of the row (many expressions) is built only for the rows that survive the join, never for every task of the table
+  // (10P-B: for a person who sees 13k of 480k tasks the planner hashed the whole table and built the JSON of all of it first, 2.6 s).
   const rel = sql`(SELECT t.id, 0::bigint AS row_no, t.created_at, t.updated_at, t.created_by, t.updated_by, NULL::timestamptz AS deleted_at, ${sql.raw(`'${WORKHUB_TABLE_ID}'::uuid`)} AS table_id, ${data} AS data
-    FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id
-    WHERE t.deleted_at IS NULL AND NOT t.is_private AND t.id IN (${visible}))`;
+    FROM (SELECT t.id, t.name, t.kind, t.status, t.assigner_id, t.assignee_id, t.row_id, t.priority, t.due_date, t.completed_at, t.due_change_count, t.estimate_min, t.plan_start, t.plan_end, t.meeting,
+        t.created_at, t.updated_at, t.created_by, t.updated_by, l.kind AS l_kind, l.owner_id AS l_owner_id, l.name AS l_name
+      FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id
+      WHERE t.deleted_at IS NULL AND NOT t.is_private AND t.id IN (${visible}) OFFSET 0) t)`;
   return {
     id: WORKHUB_TABLE_ID,
     name: "Việc (Workhub)",

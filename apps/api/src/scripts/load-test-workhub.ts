@@ -21,6 +21,7 @@ import { ensureAllTrees } from "../modules/deal/tree-templates";
  *   - List team: LOADTEST_TASKS / 500 list (1.000 ở 500k việc), mỗi list do một Leader quản lý; MỖI NGƯỜI (cả Leader) là thành viên của 10–20 list team
  *     (không phải 85 như lần 10G đầu), chọn ngẫu nhiên; công tắc "thấy việc người khác" để mặc định (bật).
  *   - 30% việc có người theo dõi (một người ngẫu nhiên), lịch sử một dòng cho mỗi việc đã xong.
+ * 10P-B: thêm dữ liệu custom field và cây tag (`seedExtras`) và 25 phép đo của đợt 2 (`runExtras`); chạy migration cả khi `--skip-seed`.
  * Đo ở mức lệnh của hệ thống (executor, không tính HTTP).
  * Ngưỡng (một phần ba ngưỡng VPS): màn chính < 100 ms, tìm kiếm < 150 ms, ghi < 20 ms (p95). Thoát mã 1 khi có phép đo trượt.
  */
@@ -195,6 +196,99 @@ async function seedFocus(owner: pg.Client): Promise<void> {
   await owner.query("ANALYZE ws_focus_sessions");
 }
 
+interface Extras { fieldLists: { list_id: string; owner_id: string; select_id: string; num_id: string; high_option: string }[]; rootTag: string; childTags: string[] }
+const cfName = (id: string): string => "cf_" + id.replaceAll("-", "");
+
+/**
+ * 10P-B: data for the screens that arrived in round 2 (once; skipped when it exists): custom fields (a select in the Mô tả zone, a number in the Kết quả zone) on 20 lists with a value on EVERY task of the list,
+ * and a tag tree (one root with 5 children; ~25% of the tasks carry a child tag, ~5% the root).
+ */
+async function seedExtras(c: Container, owner: pg.Client, w: World): Promise<Extras> {
+  const have = (await owner.query("SELECT d.list_id, d.id, d.type FROM ws_field_defs d WHERE d.name IN ('Mức độ tải', 'Giá trị tải') AND d.deleted_at IS NULL")).rows as { list_id: string; id: string; type: string }[];
+  const lists = (await owner.query("SELECT l.id, l.owner_id, (SELECT count(*) FROM ws_tasks t WHERE t.list_id = l.id) AS n FROM ws_lists l WHERE l.tree_id = $1 ORDER BY n DESC, l.id LIMIT 20", [w.mgr])).rows as { id: string; owner_id: string; n: string }[];
+  const fieldLists: Extras["fieldLists"] = [];
+  if (have.length === 0) {
+    log("dựng custom field trên " + lists.length + " list…");
+    for (const l of lists) {
+      const f = as(c, l.owner_id);
+      const sel = await f("workspace.field.create", { list_id: l.id, region: "description", type: "single_select", name: "Mức độ tải", config: { options: [{ name: "Thấp" }, { name: "Vừa" }, { name: "Cao" }] } });
+      const num = await f("workspace.field.create", { list_id: l.id, region: "result", type: "number", name: "Giá trị tải" });
+      const opts = (sel.config?.options ?? []) as { id: string; name: string }[];
+      await owner.query("INSERT INTO ws_field_values (task_id, field_id, round, value) SELECT t.id, $1::uuid, 0, to_jsonb(($3::text[])[1 + floor(random() * 3)::int]) FROM ws_tasks t WHERE t.list_id = $2 ON CONFLICT DO NOTHING", [sel.id, l.id, opts.map((o) => o.id)]);
+      await owner.query("INSERT INTO ws_field_values (task_id, field_id, round, value) SELECT t.id, $1::uuid, 0, to_jsonb(floor(random() * 1000)::int) FROM ws_tasks t WHERE t.list_id = $2 ON CONFLICT DO NOTHING", [num.id, l.id]);
+    }
+    await owner.query("ANALYZE ws_field_values");
+  }
+  const defs = (await owner.query("SELECT d.list_id, d.id, d.name, d.config FROM ws_field_defs d WHERE d.name IN ('Mức độ tải', 'Giá trị tải') AND d.deleted_at IS NULL")).rows as { list_id: string; id: string; name: string; config: { options?: { id: string; name: string }[] } }[];
+  for (const l of lists) {
+    const s = defs.find((d) => d.list_id === l.id && d.name === "Mức độ tải");
+    const n = defs.find((d) => d.list_id === l.id && d.name === "Giá trị tải");
+    if (s && n) fieldLists.push({ list_id: l.id, owner_id: l.owner_id, select_id: s.id, num_id: n.id, high_option: s.config.options!.find((o) => o.name === "Cao")!.id });
+  }
+  let root = ((await owner.query("SELECT id FROM ws_tags WHERE tree_id = $1 AND name = 'Khách tải' AND parent_id IS NULL AND deleted_at IS NULL", [w.mgr])).rows[0] as { id: string } | undefined)?.id;
+  if (!root) {
+    log("dựng cây tag…");
+    const m = as(c, w.mgr);
+    root = (await m("workspace.tag.create", { name: "Khách tải", scope: "shared" })).id as string;
+    for (const n of ["Ngân hàng", "Bán lẻ", "Bảo hiểm", "Giáo dục", "Y tế"]) await m("workspace.tag.create", { name: n, scope: "shared", parent_id: root });
+    const kids = ((await owner.query("SELECT id FROM ws_tags WHERE parent_id = $1", [root])).rows as { id: string }[]).map((r) => r.id);
+    await owner.query("INSERT INTO ws_task_tags (task_id, tag_id) SELECT t.id, ($1::uuid[])[1 + floor(random() * 5)::int] FROM (SELECT id FROM ws_tasks TABLESAMPLE SYSTEM (25)) t ON CONFLICT DO NOTHING", [arr(kids)]);
+    await owner.query("INSERT INTO ws_task_tags (task_id, tag_id) SELECT t.id, $1::uuid FROM (SELECT id FROM ws_tasks TABLESAMPLE SYSTEM (5)) t ON CONFLICT DO NOTHING", [root]);
+    await owner.query("ANALYZE ws_task_tags");
+  }
+  const childTags = ((await owner.query("SELECT id FROM ws_tags WHERE parent_id = $1", [root])).rows as { id: string }[]).map((r) => r.id);
+  return { fieldLists, rootTag: root, childTags };
+}
+
+/** 10P-B: the measures of round 2 (custom fields, advanced filter, totals, Ctrl+K search, the Các list page, the metric source, Workload for comparison). */
+async function runExtras(c: Container, owner: pg.Client, w: World, x: Extras): Promise<void> {
+  const pick = <T>(a: T[], i: number): T => a[(i + 1000) % a.length]!;
+  const team = (await owner.query("SELECT user_id, leader_id FROM org_memberships WHERE leader_id IS NOT NULL")).rows as { user_id: string; leader_id: string }[];
+  const callOf = new Map<string, Call>();
+  const as_ = (u: string): Call => { let f = callOf.get(u); if (!f) { f = as(c, u); callOf.set(u, f); } return f; };
+  const FL = x.fieldLists;
+  if (FL.length === 0) throw new Error("Không có list có custom field");
+  const adv = { and: [{ field: "priority", op: "in", value: ["high", "medium"] }, { or: [{ field: "tag", op: "in", value: [x.rootTag] }, { field: "due", op: "next_n_days", value: 7 }, { field: "due", op: "last_n_days", value: 3 }] }] };
+
+  // Custom fields: a list that has them (the owner of the list, as the screen is opened by the people who manage it).
+  await measure("List có custom field: lọc theo trường chọn", "main", (i) => { const l = pick(FL, i); return as_(l.owner_id)("workspace.task.list", { list_id: l.list_id, status: "all", adv: { and: [{ field: cfName(l.select_id), op: "eq", value: l.high_option }] }, limit: 100 }); });
+  await measure("List có custom field: sắp theo trường số", "main", (i) => { const l = pick(FL, i); return as_(l.owner_id)("workspace.task.list", { list_id: l.list_id, status: "all", sort: cfName(l.num_id), dir: "desc", limit: 100 }); });
+  await measure("List có custom field: nhóm theo trường (field_groups)", "main", (i) => { const l = pick(FL, i); return as_(l.owner_id)("workspace.task.field_groups", { field_id: l.select_id, list_id: l.list_id, status: "all" }); });
+  await measure("List có custom field: giá trị cả list (field.values)", "main", (i) => { const l = pick(FL, i); return as_(l.owner_id)("workspace.field.values", { field_id: l.select_id, list_id: l.list_id, status: "all" }); });
+  await measure("List có custom field: mở list (task.list + field.list)", "main", async (i) => { const l = pick(FL, i); const f = as_(l.owner_id); await f("workspace.field.list", { list_id: l.list_id }); await f("workspace.task.list", { list_id: l.list_id, status: "open", limit: 100 }); });
+
+  // Advanced filter: AND/OR, a tag with its children, relative dates.
+  await measure("Bộ lọc nâng cao AND/OR + tag gồm con + ngày tương đối (Manager)", "main", () => as_(w.mgr)("workspace.task.list", { status: "open", adv, limit: 50 }));
+  await measure("Bộ lọc nâng cao AND/OR + tag gồm con + ngày tương đối (Leader)", "main", (i) => as_(pick(w.leaders, i))("workspace.task.list", { status: "open", adv, limit: 50 }));
+  await measure("Bộ lọc nâng cao AND/OR + tag gồm con + ngày tương đối (User)", "main", (i) => as_(pick(w.staff, i))("workspace.task.list", { status: "open", adv, limit: 50 }));
+  await measure("Lọc theo tag cha (gồm 5 tag con, Manager)", "main", () => as_(w.mgr)("workspace.task.list", { status: "open", adv: { and: [{ field: "tag", op: "in", value: [x.rootTag] }] }, limit: 50 }));
+  await measure("Số việc khớp bộ lọc nâng cao (filter.count, Manager)", "main", () => as_(w.mgr)("workspace.filter.count", { status: "open", adv }));
+
+  // Totals of a column for the same set as the list.
+  await measure("Tổng cột (task.totals, Manager, cả cây, bộ lọc nâng cao)", "main", () => as_(w.mgr)("workspace.task.totals", { status: "open", adv, columns: [{ field: "estimate_min", agg: "sum" }, { field: "child_total", agg: "sum" }] }));
+  await measure("Tổng cột (task.totals, User, Việc của tôi)", "main", (i) => as_(pick(w.staff, i))("workspace.task.totals", { status: "open", assignee_id: pick(w.staff, i), columns: [{ field: "estimate_min", agg: "sum" }] }));
+  await measure("Tổng cột trường số của list (task.totals, cf_)", "main", (i) => { const l = pick(FL, i); return as_(l.owner_id)("workspace.task.totals", { list_id: l.list_id, status: "all", columns: [{ field: cfName(l.num_id), agg: "sum" }, { field: cfName(l.num_id), agg: "avg" }] }); });
+
+  // Ctrl+K.
+  await measure("Ctrl+K: workspace.search 'giá' (User)", "search", (i) => as_(pick(w.staff, i))("workspace.search", { q: "giá" }));
+  await measure("Ctrl+K: workspace.search 'giá' (Manager)", "search", () => as_(w.mgr)("workspace.search", { q: "giá" }));
+  await measure("Ctrl+K: workspace.search 'list tải 1' (Leader)", "search", (i) => as_(pick(w.leaders, i))("workspace.search", { q: "list tải 1" }));
+  await measure("Ctrl+K: workspace.search 'khách' (User, cả tag, list, việc)", "search", (i) => as_(pick(w.staff, i))("workspace.search", { q: "khách" }));
+
+  // The Các list page (a lot of lists).
+  await measure("Các list: trang 1 (User)", "main", (i) => as_(pick(w.staff, i))("workspace.list.overview", {}));
+  await measure("Các list: trang 1 (Manager, 1.000 list)", "main", () => as_(w.mgr)("workspace.list.overview", {}));
+  await measure("Các list: Manager sắp theo cờ", "main", () => as_(w.mgr)("workspace.list.overview", { sort: "flags" }));
+  await measure("Các list: Manager nhóm theo trạng thái", "main", () => as_(w.mgr)("workspace.list.overview", { sort: "status" }));
+  await measure("Các list: Leader lọc cờ cần chú ý", "main", (i) => as_(pick(w.leaders, i))("workspace.list.overview", { flag: "cold" }));
+
+  // The metric source workhub:tasks: one chart, count by person.
+  await measure("Nguồn chỉ số Việc: đếm việc theo người nhận (Manager)", "main", () => as_(w.mgr)("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"] } }));
+  await measure("Nguồn chỉ số Việc: đếm việc theo người nhận (Leader)", "main", (i) => as_(pick(w.leaders, i))("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"] } }));
+  await measure("Nguồn chỉ số Việc: việc Xong theo người (User)", "main", (i) => as_(pick(w.staff, i))("metrics.query", { metric: { name: "Việc", source: "workhub:tasks", measure: { agg: "count" }, group_by: ["Người nhận"], filter: { and: [{ field: "Trạng thái", op: "eq", value: "Xong" }] } } }));
+  void team;
+}
+
 async function main(): Promise<void> {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
@@ -206,7 +300,8 @@ async function main(): Promise<void> {
   const ver = (await admin.query("SELECT current_setting('shared_buffers') sb, current_setting('work_mem') wm, current_setting('max_parallel_workers_per_gather') mp, version() v")).rows[0] as Record<string, string>;
   log("Postgres: shared_buffers " + ver.sb + ", work_mem " + ver.wm + ", parallel/gather " + ver.mp + " (" + ver.v!.slice(0, 40) + ")");
   await admin.end();
-  if (!skip) await runMigrations({ url: ownerUrl.toString(), appPassword: PASS, appRole: ROLE });
+  // Also on data that is already built (--skip-seed): the database may be behind the newest migration (10P-B).
+  await runMigrations({ url: ownerUrl.toString(), appPassword: PASS, appRole: ROLE });
   process.env.DATABASE_URL = appUrl.toString();
   process.env.NODE_ENV = "development";
   const c = createContainer({ queryGuard: false, DB_POOL_MAX: 4, LOG_LEVEL: "warn" } as never, "load-test");
@@ -223,7 +318,9 @@ async function main(): Promise<void> {
     const counts = (await owner.query("SELECT (SELECT count(*) FROM ws_tasks) tasks, (SELECT count(*) FROM ws_tasks WHERE status IN ('todo','doing','review')) open, (SELECT count(*) FROM ws_lists) lists, (SELECT pg_size_pretty(pg_total_relation_size('ws_tasks'))) size")).rows[0];
     log("dữ liệu: " + JSON.stringify(counts));
     await seedFocus(owner);
+    const x = await seedExtras(c, owner, w);
     await run(c, owner, w);
+    await runExtras(c, owner, w, x);
     const bad = stats.filter((s) => s.p95 > s.limit);
     log(bad.length ? "TRƯỢT " + bad.length + "/" + stats.length + " phép đo: " + bad.map((b) => b.name).join("; ") : "ĐẠT cả " + stats.length + " phép đo");
     process.exitCode = bad.length ? 1 : 0;

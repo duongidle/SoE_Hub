@@ -534,3 +534,38 @@ Chỗ sửa: bản đồ code Module 10 (10N-B). Server không đổi.
 - **Còn lại cho Opus:** `stage9` fail ở bước tick việc Q&A vì cổng form (`form_required`, từ 10O-A): spec cần luồng nộp phiếu trước hoặc dùng hộp nộp phiếu; chưa sửa spec vì đó là sửa test để qua.
 
 - **Opus 11/12 (10P-A):** `stage9` tick "Gửi câu hỏi Q&A" bị 409 `form_required`: hành vi mới đúng thiết kế 5.2 (việc có form gắn kèm: tick mở form, nộp xong mới Xong), nên **sửa spec** cho đi qua hộp "Nộp phiếu để xong việc" → nộp form → việc Xong. Không phải sửa test để che lỗi. Thả việc lên view đã lưu: bỏ, đồng ý.
+
+## 10P-B (11/12/2026, kiểm thử đợt 2)
+
+**E2e desktop.** `stage9` pass sau khi sửa spec theo Opus 11/12: tick việc có form mở hộp "Nộp phiếu để xong việc" (phiên được phép nhận 409 `form_required` đó), mở form theo đường dẫn trong hộp, nộp, rồi kiểm việc thành Xong. `workhub-core workhub-deal workhub-editor workhub-templates workhub-push workhub-views workhub-list`: 44 test, lượt đầu 42 pass. Hai fail đều do spec: `workhub-editor` "bình luận theo đoạn" (click đúp chỉ chọn một từ nên đổi sang ba lần bấm; hai ô lọc nút "đã giải quyết" trùng; chữ hoa "Bình luận" so khớp phân biệt hoa thường), `workhub-templates` (chuyển trang ngay sau khi bấm Lưu làm huỷ POST `/workspace/templates`: chờ phản hồi). Sau khi sửa spec, test 375px của `workhub-editor` lộ **lỗi code thật**: Esc khi menu "/" đang mở đóng cả ngăn việc (Radix bắt Esc ở document trước trình soạn thảo). Sửa ở nơi gốc: `Drawer` và `Modal` (`onEscapeKeyDown`) bỏ qua Esc khi `suggestMenuOpen()` (`components/rich-editor/suggest-open.ts`, menu gợi ý mang `data-editor-suggest`), nên Esc đóng menu trước; unit test `rich-editor.test.ts`. Sau sửa `workhub-editor` 7 pass; `workhub-templates` pass; `workhub-views`, `workhub-list`, `workhub-core`, `workhub-deal`, `workhub-push` pass trong lượt đầu.
+
+**Load test (mã sau commit này; DB 5544 dựng lại từ đầu: DB cũ có bảng của 0053+ đã tạo ngoài migration nên `runMigrations` lỗi; dựng lại 4 phút; 500k việc, 99.903 mở, 20k deal, 1.000 list, 100 người).** Script: chạy migration cả khi `--skip-seed`; `seedExtras` (custom field chọn và số trên 20 list lớn nhất, giá trị cho mọi việc của list; cây tag 1 gốc 5 con, ~25% việc mang tag con, ~5% mang tag gốc: tag nặng hơn thực tế) và `runExtras` (25 phép đo mới). p95 60 lượt:
+
+| Phép đo | Ngưỡng | p50 | p95 |
+|---|---|---|---|
+| Việc của tôi / Hôm nay / Tôi giao / Inbox / list bên / Mở list | 100 | 6 / 4 / 21 / 7 / 1,2 / 12,6 | 9 / 4 / 30 / 7 / 1,5 / 16 |
+| Nhân viên: tổng quan Leader / Manager; việc một người | 100 | 27 / 62; 4 | 29 / 65; 5 |
+| Việc theo deal, dòng deal, mở việc; Workload User, Leader xem một người | 100 | 6, 2, 8; 23, 23 | 7, 3, 9; 27, 24 |
+| **Workload nhân viên Leader / Manager (một trang 20 người)** | 100 | 133 / 285 | **139 / 319 (trượt, đã báo ở 10N-A)** |
+| Tìm "giá" User / Manager; từ hiếm; "báo cáo tuần" | 150 | 87 / 107; 3; 106 | 89 / 118; 5; 108 |
+| 5 phép ghi | 20 | 3–10 | 4–13 |
+| List có custom field: lọc theo trường chọn, sắp theo trường số, `field_groups`, `field.values`, mở list | 100 | 11, 9, 8, 8, 9 | 12, 10, 8, 9, 10 |
+| `task.totals` User Việc của tôi; trường số của list (sum, avg) | 100 | 4; 7 | 4; 8 |
+| Bộ lọc nâng cao AND/OR + tag gồm con + ngày tương đối: User | 100 | 86 | 93 |
+| **Cùng bộ lọc: Manager / Leader** | 100 | 352 / 291 | **378 / 303 (trượt)** |
+| **Lọc theo tag cha (gồm 5 con), Manager** | 100 | 1.267 | **1.429 (trượt)** |
+| **`filter.count` (Manager) / `task.totals` (Manager, cả cây, bộ lọc nâng cao)** | 100 | 341 / 360 | **355 / 386 (trượt)** |
+| Ctrl+K "giá" User / Manager; "list tải 1" Leader | 150 | 84 / 92; 5,5 | 87 / 94; 6 |
+| **Ctrl+K "khách" (User: tag, list, việc)** | 150 | 171 | **174 (trượt)** |
+| Các list: trang 1 User / Manager (1.000 list); Manager nhóm theo trạng thái; Leader lọc cờ | 100 | 21 / 10; 10; 58 | 22 / 14; 13; 62 |
+| **Các list: Manager sắp theo cờ** | 100 | 176 | **178 (trượt)** |
+| Nguồn chỉ số Việc: đếm theo người nhận, Manager (có cache sau lượt đầu) | 100 | 3 | 5 |
+| **Nguồn chỉ số Việc: Leader (lạnh: p95 là lượt chưa có cache)** | 100 | 2,3 (cache) | **1.224 (trượt)** |
+| **Nguồn chỉ số Việc: User "Xong theo người" (89 người, lạnh)** | 100 | 224 | **231 (trượt; trước sửa 2.680)** |
+
+**Đã sửa (rõ nguyên nhân):** `metric-source.ts`: với người xem ít việc (User thấy 13k trong 480k), Postgres băm cả bảng và dựng JSON cho 383k dòng trước khi nối (EXPLAIN: Hash 2.534 ms, Hash Left Join 2.397 ms). Chọn việc nhìn thấy trong truy vấn con có `OFFSET 0` (chỉ cột cần), JSON chỉ dựng cho dòng còn lại: 2.680 → 224 ms (nối 95 ms, dựng JSON 13k dòng ~120 ms). Test `workspace-metric-source` (14) và `onboarding-workhub` pass.
+
+**Câu hỏi 34 cho Opus (không tự sửa: cần đổi cách viết hàm quyền xem hoặc engine chỉ số).**
+1. **Tag (gồm con) và bộ lọc nâng cao có tag cho Manager/Leader** (1.267 ms; 352/291; `filter.count`, `totals` cùng gốc). Hàm quyền xem đẩy bộ lọc vào từng nhánh; điều kiện tag `EXISTS (task_tags JOIN tags ...)` lặp ở 9 nhánh, và Manager có hai nhánh `assigner = ANY(cả cây)`, `assignee = ANY(cả cây)` phủ gần cả bảng. EXPLAIN: mỗi nhánh dựng Hash từ `ws_task_tags` (152k dòng, 21 ms) rồi 145k lần tra `ws_tasks_pkey`, ~270 ms mỗi nhánh x 4 nhánh có kết quả; Sort + Unique 57k id. Dữ liệu tag nặng (30% việc có tag của một cây), có thể cao hơn thực tế. Phương án: (a) mở rộng dạng "ứng viên trước" (Opus 10/12 câu 32) cho điều kiện tag: lấy việc có tag một lần bằng `ws_task_tags_tag_idx` rồi kiểm quyền từng dòng bằng `visiblePred`; nghiêng về (a) vì cùng họ với phương án đã chốt và chỉ đổi hàm dùng chung (test so ngẫu nhiên cho cả hai dạng); ước đạt ~150-250 ms ở Manager, chưa chắc đạt 100. (b) Chấp nhận: Manager lọc tag ở mức cả cây hiếm; ngưỡng 100 ms cho riêng bộ lọc có tag với người xem cả cây nâng lên 400 ms (cần Opus đổi 12.2).
+2. **Nguồn chỉ số Việc cho Leader (1,2 s lạnh) và Manager (3,5 s lạnh):** engine dựng JSON cho mọi việc nhìn thấy (120k và 480k dòng) rồi mới lọc/nhóm theo `b.data->>'...'`, kể cả khi biểu đồ chỉ cần việc Xong. Có cache theo người xem nên chỉ trả giá lúc lạnh hoặc sau mỗi thay đổi việc (`invalidate.ts` xoá cache khi việc đổi). Phương án: (a) đẩy bộ lọc của biểu đồ xuống truy vấn nền (đổi engine Module 3, lớn); (b) bảng chỉ số tính sẵn (hoãn); (c) chấp nhận vì dashboard tính nền, tải lần đầu có spinner, và giữ ngưỡng 100 ms chỉ cho màn chính. Nghiêng về (c) cho v1, ghi vào 12.2.
+3. **Workload nhân viên** (133 / 285 ms, còn từ 10N-A) và **Ctrl+K "khách"** (171 ms, tìm tag + list + việc là ba truy vấn rồi gộp) và **Các list sắp theo cờ** (176 ms: tiến độ của 1.000 list là một `GROUP BY` trên 425k dòng, 155 ms): đều là tập lớn chưa có chỉ mục cứu được (EXPLAIN: Seq Scan 54 ms + HashAggregate 100 ms). Nghiêng về chấp nhận cho v1 với Manager 1.000 list (ngưỡng 100 ms cho trang 1 mặc định đã đạt, 10 ms), ghi lại.
