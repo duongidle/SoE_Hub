@@ -428,7 +428,7 @@ export const onboardingOperations = [
 
   defineCommand({
     name: "onboarding.item.tick",
-    summary: "Nhân sự tick xong (hoặc bỏ tick) một việc của mình ở một ngày: đúng là Báo xong (hoặc mở lại) việc Workhub của lần đó. AI không làm được.",
+    summary: "Nhân sự tick xong (hoặc bỏ tick) một việc của mình ở một ngày: đúng là Báo xong (hoặc mở lại) việc Workhub của lần đó. Việc có form gắn kèm: tick bị từ chối `form_required` (kèm mã form), nộp phiếu thì việc tự Xong. AI không làm được.",
     permission: "onboarding:path:read",
     aiAllowed: false,
     input: z.object({ occurrence_id: Id, done: z.boolean().default(true) }),

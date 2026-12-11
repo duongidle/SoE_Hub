@@ -130,7 +130,7 @@ export const workspaceOperations = [
 
   defineCommand({
     name: "workspace.task.complete",
-    summary: "Tick xong một việc (người nhận). Còn việc con mở thì trả lỗi conflict `open_children`: gọi lại với `children` là `complete` hoặc `keep`.",
+    summary: "Tick xong một việc (người nhận). Còn việc con mở thì trả lỗi conflict `open_children`: gọi lại với `children` là `complete` hoặc `keep`. Việc onboarding có form gắn kèm: trả lỗi conflict `form_required` (kèm `form_id`, `form_code`); mở form và nộp phiếu thì việc tự Xong.",
     permission: WRITE,
     aiAllowed: true,
     input: z.object({ id: Id, version: Version.optional(), children: z.enum(["complete", "keep"]).optional(), fields: z.record(z.string(), z.unknown()).optional().describe("Giá trị các trường vùng Kết quả điền ngay lúc báo xong (mã hoặc tên trường).") }),

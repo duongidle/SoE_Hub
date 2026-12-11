@@ -144,6 +144,56 @@ describe("onboarding as a view of Workhub", () => {
     expect(bad.details.reason).toBe("workhub_condition_no_form");
   });
 
+  it("a task whose item has a form is done by handing in the form: a tick is refused with the form; the response finishes the task of today as the person", async () => {
+    const dh = await leader("datahub.datahub.create", { name: `DH ${randomUUID().slice(0, 8)}` });
+    const f = await leader("form.form.create", { name: `Báo cáo ${randomUUID().slice(0, 6)}`, datahub_id: dh.id });
+    const qn = (id: string, input: string, label: string, extra: Record<string, unknown> = {}) => ({ id, type: "question", input, label, ...extra });
+    await leader("form.form.save_draft", { form_id: f.id, config: { schema: "soe-form/1", title: "Báo cáo", description: "", appearance: {}, blocks: [qn("nguoi", "user", "Người điền", { hidden: true, fill_self: true }), qn("tl", "long_text", "Câu trả lời")] } });
+    await leader("form.question.create_columns", { form_id: f.id });
+    await leader("form.form.publish", { form_id: f.id });
+    await leader("form.form.update", { form_id: f.id, access: "selected", audience: { user_ids: [] } });
+    const withForm = { stages: [{ name: "Tháng 1", weeks: [{ name: "W1", items: [{ name: "Báo cáo cuối ngày", repeat: "daily_workdays", until_week_no: 1, due_time: "18:00", form_id: f.id, share_table: true }] }] }] };
+    const id = await run(org.userA1.id, withForm);
+    const occs = occurrences(await leader("onboarding.plan.get", { plan_id: id })).filter((o: any) => o.task_id);
+    const today = businessDate(new Date());
+    const mine = occs.find((o: any) => o.on_date === today) ?? occs[0];
+    // The tick, in Workhub and on the onboarding page, says which form to open and changes nothing.
+    const refused = await fails(staff("workspace.task.complete", { id: mine.task_id }));
+    expect(refused).toMatchObject({ code: "conflict", details: { reason: "form_required", form_id: f.id, form_code: f.code } });
+    expect((await fails(staff("onboarding.item.tick", { occurrence_id: mine.id }))).details.reason).toBe("form_required");
+    expect((await db().execute(sql`/*scope:system*/ SELECT status FROM ws_tasks WHERE id = ${mine.task_id}::uuid`)).rows[0]).toMatchObject({ status: "todo" });
+    // The person hands the form in: the task of today is done, by the person; the other days stay open; a replay changes nothing more.
+    const attempt = randomUUID();
+    const sent = await staff("form.response.submit", { code: f.code, answers: { tl: "Hôm nay làm xong A" }, attempt_id: attempt });
+    expect(sent.replayed).toBe(false);
+    const rows = async () => (await db().execute(sql`/*scope:system*/ SELECT t.id, t.status, t.updated_by FROM ws_tasks t JOIN onb_occurrences o ON o.task_id = t.id WHERE o.plan_id = ${id}::uuid ORDER BY o.on_date`)).rows as any[];
+    const after = await rows();
+    expect(after.filter((x) => x.status === "done")).toHaveLength(1);
+    expect(after.find((x) => x.id === mine.task_id)).toMatchObject({ status: "done", updated_by: org.userA1.id });
+    expect((await staff("form.response.submit", { code: f.code, answers: { tl: "Hôm nay làm xong A" }, attempt_id: attempt })).replayed).toBe(true);
+    expect((await rows()).filter((x) => x.status === "done")).toHaveLength(1);
+    // Another response finishes the next task (never the same one twice); the person can un-tick as before.
+    await staff("form.response.submit", { code: f.code, answers: { tl: "Thêm một phiếu" }, attempt_id: randomUUID() });
+    expect((await rows()).filter((x) => x.status === "done").length).toBe(Math.min(2, occs.length));
+    expect((await staff("onboarding.item.tick", { occurrence_id: mine.id, done: false })).done_at).toBeNull();
+  });
+
+  it("a response sent through an AI connection finishes no task", async () => {
+    const dh = await leader("datahub.datahub.create", { name: `DH ${randomUUID().slice(0, 8)}` });
+    const f = await leader("form.form.create", { name: `Phiếu ${randomUUID().slice(0, 6)}`, datahub_id: dh.id });
+    await leader("form.form.save_draft", { form_id: f.id, config: { schema: "soe-form/1", title: "P", description: "", appearance: {}, blocks: [{ id: "nguoi", type: "question", input: "user", label: "Người điền", hidden: true, fill_self: true }, { id: "tl", type: "question", input: "long_text", label: "Trả lời" }] } });
+    await leader("form.question.create_columns", { form_id: f.id });
+    await leader("form.form.publish", { form_id: f.id });
+    await leader("form.form.update", { form_id: f.id, access: "selected", audience: { user_ids: [] } });
+    const id = await run(org.userA1.id, { stages: [{ name: "T", weeks: [{ name: "W1", items: [{ name: "Nộp phiếu", weekday: 1, form_id: f.id, share_table: true }] }] }] });
+    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.task_id);
+    const tk = await activeToken(t, org.userA1.id, [], { menus: { form: "write" as const } });
+    const actor = { ...actorOf(org.userA1.id, "mcp"), connectionId: tk.id, connectionKind: "personal" as const, connectionName: "test" };
+    const r = (await t.c.executor.execute("form.response.submit", { code: f.code, answers: { tl: "AI nộp" }, attempt_id: randomUUID() }, { actor, requestId: randomUUID() })).result as any;
+    expect(r.replayed).toBe(false); // the response is saved; only the task is left alone
+    expect((await db().execute(sql`/*scope:system*/ SELECT status FROM ws_tasks WHERE id = ${occ.task_id}::uuid`)).rows[0]).toMatchObject({ status: "todo" });
+  });
+
   it("the person an onboarding task is for reopens it themselves (Opus câu 22); an ordinary task still reopens only by its giver", async () => {
     const id = await run();
     const s1 = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.item === "Session 1");

@@ -5,6 +5,7 @@ import { newId, versionedUpdate, wsSections, wsTaskContents, wsTaskHistory, wsTa
 import type { Actor } from "@soe/shared";
 import { scopeIncludes, systemScope } from "../../auth/access";
 import { isConnectionActor } from "../../core/ai-gate";
+import { formOfTask } from "./form-gate";
 import type { HandlerCtx } from "../../core/types";
 import { assertRowSeen } from "./row-access";
 import { addStep, approvalOf, approverOf, currentRound } from "./approval";
@@ -582,7 +583,7 @@ export type StatusAction = "set" | "complete" | "cancel" | "wont_do" | "reopen" 
 
 export async function changeStatus(
   ctx: Ctx,
-  i: { id: string; version?: number; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep"; recurrence?: "continue" | "stop"; fields?: Record<string, unknown> },
+  i: { id: string; version?: number; byForm?: boolean; action: StatusAction; status?: "todo" | "doing"; reason?: string; children?: "complete" | "keep"; recurrence?: "continue" | "stop"; fields?: Record<string, unknown> },
 ): Promise<TaskRow> {
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, i.id);
@@ -601,6 +602,11 @@ export async function changeStatus(
       // Tick is "done": in 10A1 no task needs approval, so it goes straight to `done` (10B adds `review`).
       if (!r.isAssignee) throw deny("Chỉ người nhận tick xong được.");
       if (!open) throw invalid("task_closed", "Việc đã đóng.");
+      // An onboarding task with a form is done by handing in the form (design 5.2): a tick is refused and says which form to open.
+      if (!i.byForm) {
+        const form = await formOfTask(ctx.db, t);
+        if (form) throw new AppError("conflict", `Việc này có form "${form.name}": mở form và nộp phiếu thì việc tự Xong.`, { reason: "form_required", form_id: form.id, form_code: form.code, form_name: form.name });
+      }
       if (t.status === "review") throw invalid("already_review", "Việc đã báo xong, đang Chờ duyệt.");
       const kids = (await ctx.db.execute(sql`SELECT id FROM ws_tasks WHERE /*scope:system*/ parent_id = ${t.id}::uuid AND deleted_at IS NULL AND status IN ('todo', 'doing', 'review')`)).rows as { id: string }[];
       if (kids.length > 0 && !i.children) throw new AppError("conflict", `Còn ${kids.length} việc con đang mở.`, { reason: "open_children", open_children: kids.length });

@@ -27101,7 +27101,7 @@
     "/api/v1/onboarding/occurrences/{occurrence_id}/tick": {
       "post": {
         "operationId": "onboarding.item.tick",
-        "summary": "Nhân sự tick xong (hoặc bỏ tick) một việc của mình ở một ngày: đúng là Báo xong (hoặc mở lại) việc Workhub của lần đó. AI không làm được.",
+        "summary": "Nhân sự tick xong (hoặc bỏ tick) một việc của mình ở một ngày: đúng là Báo xong (hoặc mở lại) việc Workhub của lần đó. Việc có form gắn kèm: tick bị từ chối `form_required` (kèm mã form), nộp phiếu thì việc tự Xong. AI không làm được.",
         "tags": [
           "onboarding"
         ],
@@ -34357,7 +34357,7 @@
     "/api/v1/workspace/tasks/{id}/complete": {
       "post": {
         "operationId": "workspace.task.complete",
-        "summary": "Tick xong một việc (người nhận). Còn việc con mở thì trả lỗi conflict `open_children`: gọi lại với `children` là `complete` hoặc `keep`.",
+        "summary": "Tick xong một việc (người nhận). Còn việc con mở thì trả lỗi conflict `open_children`: gọi lại với `children` là `complete` hoặc `keep`. Việc onboarding có form gắn kèm: trả lỗi conflict `form_required` (kèm `form_id`, `form_code`); mở form và nộp phiếu thì việc tự Xong.",
         "tags": [
           "workspace"
         ],
