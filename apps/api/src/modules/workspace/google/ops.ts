@@ -12,7 +12,8 @@ import { syncUser } from "./calendar";
 import { assertGoogleConfigured, googleApi, googleConfigured, linkRedirectUri, SCOPES } from "./client";
 import { resolveDriveLink } from "./drive";
 import { AddDriveInput, addTaskDrive, DriveAttachOut, RemoveDriveInput, removeTaskDrive } from "./task-drive";
-import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasDriveScope, saveLink, scopesFor } from "./link";
+import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasCalendarWrite, hasDriveScope, linkState, saveLink, scopesFor } from "./link";
+import { GcalOut, getTaskGcal, removeTaskGcal, setGcalVisibility, VISIBILITIES, writeTaskGcal } from "./task-calendar";
 
 /**
  * Linking a Google account per person (design module10 8.2, 3.10), separate from Google login: Calendar read-only and Drive (file picker + file names).
@@ -33,8 +34,10 @@ export const GoogleStatus = z.object({
   calendar_on: z.boolean(),
   drive_on: z.boolean(),
   calendar_ids: z.array(z.string()),
-  /** `revoked`: Google refused the token, connect again. */
-  status: z.enum(["ok", "revoked"]).nullable(),
+  /** `revoked`: Google refused the token, connect again. `needs_reconsent`: linked with the old read-only calendar grant, connect once more to write tasks into the calendar. */
+  status: z.enum(["ok", "revoked", "needs_reconsent"]).nullable(),
+  /** The grant lets Workhub write tasks into the calendar (`calendar.events`). */
+  calendar_write: z.boolean(),
   last_error: z.string().nullable(),
   last_sync_at: z.string().nullable(),
 });
@@ -43,7 +46,7 @@ async function statusOf(ctx: Ctx, cfg: Config): Promise<z.infer<typeof GoogleSta
   const l = await getLink(ctx.db, ctx.actor.userId);
   return {
     configured: googleConfigured(cfg), picker_configured: googleConfigured(cfg) && !!cfg.GOOGLE_API_KEY && !!cfg.GOOGLE_APP_ID, linked: !!l, email: l?.email ?? null,
-    calendar_on: l?.calendar_on ?? false, drive_on: l?.drive_on ?? false, calendar_ids: l?.calendar_ids ?? [], status: l?.status ?? null, last_error: l?.last_error ?? null,
+    calendar_on: l?.calendar_on ?? false, drive_on: l?.drive_on ?? false, calendar_ids: l?.calendar_ids ?? [], status: l ? linkState(l) : null, calendar_write: l ? hasCalendarWrite(l.scopes) : false, last_error: l?.last_error ?? null,
     last_sync_at: l?.last_sync_at ? new Date(l.last_sync_at).toISOString() : null,
   };
 }
@@ -80,7 +83,7 @@ export function workspaceGoogleOperations(cfg: Config) {
     }),
     defineCommand({
       name: "workspace.google.connect",
-      summary: "Bắt đầu nối tài khoản Google: trả địa chỉ để mở trang cấp quyền của Google (Calendar chỉ đọc và/hoặc Drive).",
+      summary: "Bắt đầu nối tài khoản Google: trả địa chỉ để mở trang cấp quyền của Google (Calendar đọc và ghi sự kiện, và/hoặc Drive).",
       description: "Chưa cấu hình Google: lỗi conflict `google_not_configured`. Sau khi người dùng đồng ý, Google đưa trình duyệt về /api/google/link/callback rồi về Cài đặt. Nối lại để đổi quyền (thêm Calendar hoặc Drive).",
       ...NO_AI,
       audit: "none",
@@ -187,6 +190,45 @@ export function workspaceGoogleOperations(cfg: Config) {
         return taskOut(t);
       },
     }),
+    defineQuery({
+      name: "workspace.task.gcal.get",
+      summary: "Việc này đã ghi vào Google Calendar của tôi chưa (hiển thị Riêng tư/Mặc định, lịch, lỗi gần nhất), và tôi ghi được không (chưa nối, cần nối lại, việc chưa có giờ, việc đã đóng).",
+      permission: READ,
+      aiAllowed: false,
+      input: z.object({ id: Id }),
+      output: GcalOut,
+      http: { method: "GET", path: "/workspace/tasks/:id/gcal" },
+      handler: async (ctx, i) => getTaskGcal(ctx, i),
+    }),
+    defineCommand({
+      name: "workspace.task.gcal.write",
+      summary: "Ghi việc có giờ vào Google Calendar của chính tôi (Họp, việc có Lịch làm, việc có hạn kèm giờ), chọn hiển thị Riêng tư hoặc Mặc định. Không mời ai, không gửi email.",
+      description: "Chỉ việc tôi xem được và còn mở. `visibility`: `private` (người khác chỉ thấy \"Bận\") hoặc `default` (theo cài đặt hiển thị mặc định của tài khoản Google). `calendar_id` bỏ trống thì dùng lịch chính. Gọi lại là idempotent: đổi hiển thị hoặc lịch, không tạo sự kiện thứ hai. Lỗi: `google_needs_reconsent` (nối lại Google để có quyền ghi), `gcal_task_no_time`, `google_calendar_not_writable`. Sau khi ghi, đổi giờ/tên/huỷ việc trong Workhub cập nhật sự kiện; sửa giờ hay xoá sự kiện trên Google đổi lại Lịch làm hoặc bỏ nối (bản sửa sau thắng).",
+      ...NO_AI,
+      input: z.object({ id: Id, visibility: z.enum(VISIBILITIES).default("default"), calendar_id: z.string().trim().min(1).max(300).optional() }),
+      output: GcalOut,
+      http: { method: "POST", path: "/workspace/tasks/:id/gcal" },
+      handler: async (ctx, i) => writeTaskGcal(ctx, cfg, i),
+    }),
+    defineCommand({
+      name: "workspace.task.gcal.visibility",
+      summary: "Đổi hiển thị của sự kiện đã ghi: Riêng tư (chỉ thấy \"Bận\") hoặc Mặc định.",
+      description: "Việc chưa ghi vào lịch của tôi: lỗi `gcal_not_linked`. Sự kiện đã bị xoá trên Google: lỗi `gcal_event_gone` và bỏ nối.",
+      ...NO_AI,
+      input: z.object({ id: Id, visibility: z.enum(VISIBILITIES) }),
+      output: GcalOut,
+      http: { method: "PATCH", path: "/workspace/tasks/:id/gcal" },
+      handler: async (ctx, i) => setGcalVisibility(ctx, cfg, i),
+    }),
+    defineCommand({
+      name: "workspace.task.gcal.remove",
+      summary: "Gỡ khỏi Google Calendar: xoá sự kiện trên lịch của tôi và bỏ nối. Gọi khi chưa ghi thì không làm gì.",
+      ...NO_AI,
+      input: z.object({ id: Id }),
+      output: GcalOut,
+      http: { method: "DELETE", path: "/workspace/tasks/:id/gcal" },
+      handler: async (ctx, i) => removeTaskGcal(ctx, cfg, i),
+    }),
     defineCommand({
       name: "workspace.google.drive.token",
       summary: "Lấy access token ngắn hạn (khoảng 1 giờ) của riêng tôi để mở hộp chọn file Google Drive trên web, kèm khoá trình duyệt và mã dự án của Picker.",
@@ -252,7 +294,7 @@ export async function registerGoogleLinkRoutes(app: FastifyInstance, deps: { con
     try {
       const tok = await googleApi(config).exchangeCode(q.code, linkRedirectUri(config));
       const granted = tok.scope.split(/\s+/);
-      const calendar = st.c && granted.includes(SCOPES.calendar);
+      const calendar = st.c && hasCalendarScope(granted);
       const drive = st.d && granted.includes(SCOPES.driveFile);
       await saveLink(db, config, { userId: st.u, email: tok.email, scopes: granted, refreshToken: tok.refreshToken, calendar, drive });
       if (calendar) await syncUser(db, config, st.u).catch((e) => req.log.warn({ err: e }, "first google calendar sync failed"));

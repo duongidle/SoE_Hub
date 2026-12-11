@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.gcal.remove
+  type: http
+  seq: 210
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/gcal
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Gỡ khỏi Google Calendar: xoá sự kiện và bỏ nối.
+  Quyền: `workspace:task:write`.
+}

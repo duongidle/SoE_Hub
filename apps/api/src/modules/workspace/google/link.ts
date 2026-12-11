@@ -27,7 +27,16 @@ export async function getLink(db: Executor, userId: string): Promise<LinkRow | n
 export function scopesFor(o: { calendar: boolean; drive: boolean }): string[] {
   return [...SCOPES.identity, ...(o.calendar ? [SCOPES.calendar] : []), ...(o.drive ? [SCOPES.driveFile, SCOPES.driveMeta] : [])];
 }
-export const hasCalendarScope = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar);
+/** Either calendar scope lets the sync read events. */
+export const hasCalendarScope = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar) || scopes.includes(SCOPES.calendarReadonly);
+/** Only `calendar.events` lets Workhub write a task into the calendar. */
+export const hasCalendarWrite = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar);
+/** `needs_reconsent`: the person linked the calendar with the old read-only grant, so writing needs one more consent (design 8.2). */
+export type LinkState = "ok" | "revoked" | "needs_reconsent";
+export function linkState(l: Pick<LinkRow, "status" | "scopes">): LinkState {
+  if (l.status !== "ok") return "revoked";
+  return l.scopes.includes(SCOPES.calendarReadonly) && !l.scopes.includes(SCOPES.calendar) ? "needs_reconsent" : "ok";
+}
 export const hasDriveScope = (scopes: string[]): boolean => scopes.includes(SCOPES.driveFile);
 
 export async function saveLink(db: Executor, cfg: Config, o: { userId: string; email: string | null; scopes: string[]; refreshToken: string | null; calendar: boolean; drive: boolean }): Promise<void> {
@@ -71,6 +80,8 @@ export async function disconnect(db: Executor, cfg: Config, userId: string): Pro
   if (!r) return false;
   cache.delete(userId);
   await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid`);
+  // The events SoE wrote stay in the person's Google (the token is going away, so they cannot be removed); only the ties are dropped.
+  await db.execute(sql`DELETE FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   await db.execute(sql`DELETE FROM ws_google_links /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   try {
     await googleApi(cfg).revoke(decrypt(cfg.AUTH_SECRET, r.refresh_token_enc));

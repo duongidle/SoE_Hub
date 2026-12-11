@@ -75167,13 +75167,17 @@
                               "type": "string",
                               "enum": [
                                 "ok",
-                                "revoked"
+                                "revoked",
+                                "needs_reconsent"
                               ]
                             },
                             {
                               "type": "null"
                             }
                           ]
+                        },
+                        "calendar_write": {
+                          "type": "boolean"
                         },
                         "last_error": {
                           "type": [
@@ -75197,6 +75201,7 @@
                         "drive_on",
                         "calendar_ids",
                         "status",
+                        "calendar_write",
                         "last_error",
                         "last_sync_at"
                       ],
@@ -75364,13 +75369,17 @@
                               "type": "string",
                               "enum": [
                                 "ok",
-                                "revoked"
+                                "revoked",
+                                "needs_reconsent"
                               ]
                             },
                             {
                               "type": "null"
                             }
                           ]
+                        },
+                        "calendar_write": {
+                          "type": "boolean"
                         },
                         "last_error": {
                           "type": [
@@ -75394,6 +75403,7 @@
                         "drive_on",
                         "calendar_ids",
                         "status",
+                        "calendar_write",
                         "last_error",
                         "last_sync_at"
                       ],
@@ -75489,7 +75499,7 @@
     "/api/v1/workspace/google/connect": {
       "post": {
         "operationId": "workspace.google.connect",
-        "summary": "Bắt đầu nối tài khoản Google: trả địa chỉ để mở trang cấp quyền của Google (Calendar chỉ đọc và/hoặc Drive).",
+        "summary": "Bắt đầu nối tài khoản Google: trả địa chỉ để mở trang cấp quyền của Google (Calendar đọc và ghi sự kiện, và/hoặc Drive).",
         "description": "Chưa cấu hình Google: lỗi conflict `google_not_configured`. Sau khi người dùng đồng ý, Google đưa trình duyệt về /api/google/link/callback rồi về Cài đặt. Nối lại để đổi quyền (thêm Calendar hoặc Drive).",
         "tags": [
           "workspace"
@@ -75830,13 +75840,17 @@
                               "type": "string",
                               "enum": [
                                 "ok",
-                                "revoked"
+                                "revoked",
+                                "needs_reconsent"
                               ]
                             },
                             {
                               "type": "null"
                             }
                           ]
+                        },
+                        "calendar_write": {
+                          "type": "boolean"
                         },
                         "last_error": {
                           "type": [
@@ -75860,6 +75874,7 @@
                         "drive_on",
                         "calendar_ids",
                         "status",
+                        "calendar_write",
                         "last_error",
                         "last_sync_at"
                       ],
@@ -76585,6 +76600,862 @@
                         "version",
                         "created_at",
                         "updated_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/tasks/{id}/gcal": {
+      "get": {
+        "operationId": "workspace.task.gcal.get",
+        "summary": "Việc này đã ghi vào Google Calendar của tôi chưa (hiển thị Riêng tư/Mặc định, lịch, lỗi gần nhất), và tôi ghi được không (chưa nối, cần nối lại, việc chưa có giờ, việc đã đóng).",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.task.gcal.get",
+        "x-ai-allowed": false,
+        "x-permission": "workspace:task:read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "linked": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "private",
+                                "default"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_sync_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "can_write": {
+                          "type": "boolean"
+                        },
+                        "blocked": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "not_linked",
+                                "needs_reconsent",
+                                "revoked",
+                                "no_time",
+                                "closed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "linked",
+                        "visibility",
+                        "calendar_id",
+                        "last_error",
+                        "last_sync_at",
+                        "can_write",
+                        "blocked"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "workspace.task.gcal.write",
+        "summary": "Ghi việc có giờ vào Google Calendar của chính tôi (Họp, việc có Lịch làm, việc có hạn kèm giờ), chọn hiển thị Riêng tư hoặc Mặc định. Không mời ai, không gửi email.",
+        "description": "Chỉ việc tôi xem được và còn mở. `visibility`: `private` (người khác chỉ thấy \"Bận\") hoặc `default` (theo cài đặt hiển thị mặc định của tài khoản Google). `calendar_id` bỏ trống thì dùng lịch chính. Gọi lại là idempotent: đổi hiển thị hoặc lịch, không tạo sự kiện thứ hai. Lỗi: `google_needs_reconsent` (nối lại Google để có quyền ghi), `gcal_task_no_time`, `google_calendar_not_writable`. Sau khi ghi, đổi giờ/tên/huỷ việc trong Workhub cập nhật sự kiện; sửa giờ hay xoá sự kiện trên Google đổi lại Lịch làm hoặc bỏ nối (bản sửa sau thắng).",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.task.gcal.write",
+        "x-ai-allowed": false,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visibility": {
+                    "default": "default",
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "default"
+                    ]
+                  },
+                  "calendar_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "linked": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "private",
+                                "default"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_sync_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "can_write": {
+                          "type": "boolean"
+                        },
+                        "blocked": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "not_linked",
+                                "needs_reconsent",
+                                "revoked",
+                                "no_time",
+                                "closed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "linked",
+                        "visibility",
+                        "calendar_id",
+                        "last_error",
+                        "last_sync_at",
+                        "can_write",
+                        "blocked"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "workspace.task.gcal.visibility",
+        "summary": "Đổi hiển thị của sự kiện đã ghi: Riêng tư (chỉ thấy \"Bận\") hoặc Mặc định.",
+        "description": "Việc chưa ghi vào lịch của tôi: lỗi `gcal_not_linked`. Sự kiện đã bị xoá trên Google: lỗi `gcal_event_gone` và bỏ nối.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.task.gcal.visibility",
+        "x-ai-allowed": false,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "default"
+                    ]
+                  }
+                },
+                "required": [
+                  "visibility"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "linked": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "private",
+                                "default"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_sync_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "can_write": {
+                          "type": "boolean"
+                        },
+                        "blocked": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "not_linked",
+                                "needs_reconsent",
+                                "revoked",
+                                "no_time",
+                                "closed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "linked",
+                        "visibility",
+                        "calendar_id",
+                        "last_error",
+                        "last_sync_at",
+                        "can_write",
+                        "blocked"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "workspace.task.gcal.remove",
+        "summary": "Gỡ khỏi Google Calendar: xoá sự kiện trên lịch của tôi và bỏ nối. Gọi khi chưa ghi thì không làm gì.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.task.gcal.remove",
+        "x-ai-allowed": false,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "linked": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "private",
+                                "default"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_sync_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "can_write": {
+                          "type": "boolean"
+                        },
+                        "blocked": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "not_linked",
+                                "needs_reconsent",
+                                "revoked",
+                                "no_time",
+                                "closed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "linked",
+                        "visibility",
+                        "calendar_id",
+                        "last_error",
+                        "last_sync_at",
+                        "can_write",
+                        "blocked"
                       ],
                       "additionalProperties": false
                     }

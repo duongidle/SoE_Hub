@@ -1,0 +1,28 @@
+meta {
+  name: workspace.task.gcal.write
+  type: http
+  seq: 210
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/gcal
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "visibility": "private"
+  }
+}
+
+docs {
+  Ghi việc có giờ vào Google Calendar của chính tôi. `visibility`: `private` (người khác chỉ thấy "Bận") hoặc `default`. `calendar_id` tuỳ chọn.
+  Quyền: `workspace:task:write`.
+}

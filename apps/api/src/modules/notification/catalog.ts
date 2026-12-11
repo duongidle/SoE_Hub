@@ -69,6 +69,7 @@ export const NOTIFICATION_TYPES = {
   workspaceComment: "workspace.comment.new",
   workspaceMention: "workspace.mention",
   workspaceWorkloadWarn: "workspace.workload.warn",
+  workspaceGoogleRevoked: "workspace.google.revoked",
 } as const;
 
 const vnTime = (iso: string): string =>

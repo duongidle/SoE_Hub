@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.gcal.get
+  type: http
+  seq: 210
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/gcal
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Việc này đã ghi vào Google Calendar của tôi chưa, và tôi ghi được không.
+  Quyền: `workspace:task:read`.
+}

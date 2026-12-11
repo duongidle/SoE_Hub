@@ -1,0 +1,28 @@
+meta {
+  name: workspace.task.gcal.visibility
+  type: http
+  seq: 210
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/gcal
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "visibility": "default"
+  }
+}
+
+docs {
+  Đổi hiển thị của sự kiện đã ghi.
+  Quyền: `workspace:task:write`.
+}

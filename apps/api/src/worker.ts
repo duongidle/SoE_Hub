@@ -58,7 +58,7 @@ const jobLoop = startJobLoop({ db: c.db.db, executor: c.executor, storage: c.sto
 // Text out of the files of documents (Module 0 mục 15): one file at a time, outside the commands.
 const texts = startTextExtractLoop(c.db.db, c.storage, c.logger, c.config.WORKER_OUTBOX_POLL_MS);
 
-const dispatcher = startOutboxDispatcher(c.db.db, defaultSubscribers(c.events, c.config.AUTH_SECRET), c.logger, c.config.WORKER_OUTBOX_POLL_MS);
+const dispatcher = startOutboxDispatcher(c.db.db, defaultSubscribers(c.events, c.config.AUTH_SECRET, c.config), c.logger, c.config.WORKER_OUTBOX_POLL_MS);
 c.logger.info("worker started");
 
 const shutdown = async (signal: string) => {

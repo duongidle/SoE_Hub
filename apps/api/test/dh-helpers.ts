@@ -35,7 +35,7 @@ export async function fails(p: Promise<unknown>): Promise<{ code: string; messag
  */
 export async function drainOutbox(t: TestApp, opts: { now?: Date; maxRatio?: number } = {}): Promise<void> {
   for (let i = 0; i < 40; i++) {
-    const n = await dispatchOutboxOnce(t.c.db.db, defaultSubscribers(t.c.events, t.c.config.AUTH_SECRET), t.c.logger, { batchSize: 500 });
+    const n = await dispatchOutboxOnce(t.c.db.db, defaultSubscribers(t.c.events, t.c.config.AUTH_SECRET, t.c.config), t.c.logger, { batchSize: 500 });
     const m = await processPendingColumns(t.c.db.db, { now: opts.now, maxRatio: opts.maxRatio });
     const g = await processPendingMerges(t.c.db.db);
     const f = await processPendingRefills(t.c.db.db);

@@ -56,7 +56,7 @@ Mỗi người tự nối trong Cài đặt cá nhân; tách khỏi đăng nhậ
 
 1. Google Cloud project tạo bằng tài khoản quản trị Google Workspace của công ty. Mục **OAuth consent screen**: loại **Internal** (chỉ tài khoản Workspace của công ty nối được, **không cần Google thẩm định**).
 2. Bật hai API: **Google Calendar API** và **Google Drive API**. Thêm **Google Picker API** nếu dùng hộp chọn file.
-3. Quyền (scope) hệ thống xin theo lựa chọn của từng người: `openid`, `email`; Calendar chỉ đọc `https://www.googleapis.com/auth/calendar.readonly`; Drive `https://www.googleapis.com/auth/drive.file` (hộp chọn file, chỉ file người đó chọn) và `https://www.googleapis.com/auth/drive.metadata.readonly` (đổi link dán thành tên file). Với ứng dụng Internal, các quyền này không phải qua thẩm định.
+3. Quyền (scope) hệ thống xin theo lựa chọn của từng người: `openid`, `email`; Calendar đọc và ghi sự kiện `https://www.googleapis.com/auth/calendar.events` (từ 12/12/2026, thay `calendar.readonly`: người đã nối bằng quyền cũ phải nối lại một lần để ghi việc vào lịch; đọc lịch vẫn chạy với quyền cũ); Drive `https://www.googleapis.com/auth/drive.file` (hộp chọn file, chỉ file người đó chọn) và `https://www.googleapis.com/auth/drive.metadata.readonly` (đổi link dán thành tên file). Với ứng dụng Internal, các quyền này không phải qua thẩm định.
 4. **OAuth client ID** (Web application, dùng lại client của mục 4) thêm **Authorized redirect URI**:
    - Dev (localhost): `http://localhost:3000/api/google/link/callback` (và `http://localhost:5173/api/google/link/callback` nếu mở web qua cổng Vite). Thêm cả **Authorized JavaScript origins** `http://localhost:3000`, `http://localhost:5173` cho Google Picker.
    - Thật: `https://<domain>/api/google/link/callback`.

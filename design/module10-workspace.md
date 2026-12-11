@@ -598,7 +598,7 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 
 ### 8.2 Nối Google Calendar (tuỳ chọn, từng người) · [Khó đảo]
 
-- Mỗi người tự **Nối lịch Google** trong cài đặt cá nhân: OAuth, **chỉ đọc** (`calendar.readonly`), chọn lịch nào dùng. Tách khỏi đăng nhập Google (Module 1 mục 6.7, mặc định tắt) nên người đăng nhập bằng email + mật khẩu vẫn nối lịch được.
+- Mỗi người tự **Nối lịch Google** trong cài đặt cá nhân: OAuth, đọc lịch và (từ 12/12) ghi việc vào lịch theo lựa chọn (`calendar.events`, xem cuối mục), chọn lịch nào dùng. Tách khỏi đăng nhập Google (Module 1 mục 6.7, mặc định tắt) nên người đăng nhập bằng email + mật khẩu vẫn nối lịch được.
 - SoE Hub **đọc trực tiếp** từ Google Calendar, không qua Zapier hay dịch vụ trung gian. Đồng bộ định kỳ và khi bấm Làm mới, lưu bộ đệm `ws_calendar_events` (chỉ giờ, tên, trạng thái bận; **không lưu mô tả, người tham dự**).
 - Họp hiện trên Lịch là khối **[M]** (chỉ đọc, không kéo, không sửa). Giờ họp **trừ vào sức chứa** của ngày. Họp cả ngày tách theo khung làm; họp trùng chỉ tính một lần; sự kiện đánh dấu "rảnh" của Google tính là rảnh.
 - Chưa nối lịch thì không trừ họp, trang Workload nhắc "chưa nối lịch nên giờ họp chưa được tính".
@@ -920,7 +920,6 @@ Ghi cùng ở `update_v1.md` mục Module 10.
 |---|---|
 | Habit, Countdown | Chưa có nhu cầu của team; không chạm mô hình dữ liệu, thêm lúc nào cũng được |
 | Đồng soạn thời gian thực trong editor | Cần Yjs; hiện chống ghi đè bằng `version` |
-| Nối lịch ghi hai chiều (tạo họp lên Google từ Workhub) | Cần quyền Google rộng hơn; hiện chỉ đọc |
 | Tự động tạo việc theo sự kiện (deal Won tự áp mẫu…) | Thuộc Automation (đang hoãn); hiện áp mẫu bằng tay |
 | Việc đổ về từ Gmail, thông báo và nhắc việc của Base | Cần nối thêm từng nguồn ngoài; dùng lại `workspace.task.create` |
 | Nhập việc từ công cụ khác | Team đang làm tay (Dương 09/12) |

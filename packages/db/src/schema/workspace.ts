@@ -848,6 +848,34 @@ export const wsCalendarEvents = pgTable(
   (t) => [uniqueIndex("ws_calendar_events_uq").on(t.userId, t.calendarId, t.eventId), index("ws_calendar_events_user_idx").on(t.userId, t.startsAt)],
 );
 
+/**
+ * A task written into a person's Google Calendar (design module10 8.2, 10T): one row per (task, person). Holds only what the sync needs: the event id, the last
+ * seen `etag`/`updated` of Google, the hours and title Google holds NOW (so the two sides compare without reading the task), the display choice and the last error.
+ */
+export const wsTaskGcal = pgTable(
+  "ws_task_gcal",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    taskId: uuid("task_id").notNull().references(() => wsTasks.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    calendarId: text("calendar_id").notNull(),
+    eventId: text("event_id").notNull(),
+    etag: text("etag"),
+    /** The `updated` time of the Google event as last seen (after our own write too). A bigger value on the next read means somebody edited it in Google. */
+    remoteUpdated: timestamp("remote_updated", { withTimezone: true, mode: "date" }),
+    /** `private` (others only see "Bận") or `default` (the display setting of the Google account). */
+    visibility: text("visibility").notNull().default("default"),
+    summary: text("summary").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }).notNull(),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true, mode: "date" }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ws_task_gcal_task_user_uq").on(t.taskId, t.userId), uniqueIndex("ws_task_gcal_event_uq").on(t.userId, t.calendarId, t.eventId)],
+);
+
 /** A form response that made a task (design 5.3): idempotent per response. `kind` = `task` or `overflow` (counted in the "N phiếu mới" task). */
 export const wsFormTasks = pgTable("ws_form_tasks", {
   responseId: uuid("response_id").primaryKey(),

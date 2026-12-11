@@ -22,7 +22,12 @@ let dealsTable = "";
 let alpha = "";
 let beta = "";
 
-const state = { events: [] as GoogleEvent[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false };
+let stampLast = 0;
+let seqId = 0;
+/** Strictly rising ISO times, like the `updated` of Google. */
+const stamp = (): string => new Date((stampLast = Math.max(Date.now(), stampLast + 1))).toISOString();
+type Fev = GoogleEvent & { cal?: string };
+const state = { events: [] as GoogleEvent[], writes: [] as string[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false };
 const fake: GoogleApi = {
   authUrl: ({ state: s, scopes }) => {
     state.requestedScopes = scopes;
@@ -35,7 +40,29 @@ const fake: GoogleApi = {
   },
   revoke: async (tok) => void state.revokedTokens.push(tok),
   listCalendars: async () => [{ id: "primary-a1", summary: "Lịch chính", primary: true }, { id: "team", summary: "Team", primary: false }],
-  listEvents: async () => state.events,
+  listEvents: async (_t, cal) => state.events.filter((e) => !(e as Fev).cal || (e as Fev).cal === cal),
+  getEvent: async (_t, cal, id) => (state.events.find((e) => e.id === id && (e as Fev).cal === cal && e.status !== "cancelled") as GoogleEvent | undefined) ?? null,
+  createEvent: async (_t, cal, i) => {
+    const e: Fev = { id: `soe-${++seqId}`, status: "confirmed", summary: i.summary, start: i.start.toISOString(), end: i.end.toISOString(), allDay: false, busy: true, etag: "e1", updated: stamp(), visibility: i.visibility, soeTaskId: i.soeTaskId, cal };
+    state.events.push(e);
+    state.writes.push(`create ${e.id} ${i.visibility}`);
+    return { id: e.id, etag: e.etag!, updated: e.updated!, visibility: e.visibility! };
+  },
+  patchEvent: async (_t, cal, id, p) => {
+    const e = state.events.find((x) => x.id === id && (x as Fev).cal === cal) as Fev | undefined;
+    if (!e) return null;
+    if (p.summary !== undefined) e.summary = p.summary;
+    if (p.start) e.start = p.start.toISOString();
+    if (p.end) e.end = p.end.toISOString();
+    if (p.visibility) e.visibility = p.visibility;
+    e.updated = stamp();
+    state.writes.push(`patch ${id}`);
+    return { id, etag: "e2", updated: e.updated, visibility: e.visibility ?? null };
+  },
+  deleteEvent: async (_t, cal, id) => {
+    state.events = state.events.filter((x) => !(x.id === id && (x as Fev).cal === cal));
+    state.writes.push(`delete ${id}`);
+  },
   driveFile: async (_t, id) => {
     if (state.driveDown) throw new Error("down");
     return state.files[id] ?? null;
@@ -221,6 +248,221 @@ describe("Gắn vào deal", () => {
     expect((await fails(userA2("workspace.google.event.to_meeting", { event_id: e.id, row_table_id: dealsTable, row_id: beta }))).code).toBe("not_found");
     // the meeting and the event are the same hour: it counts once
     expect(mondayOf(await workload(userA1)).meeting_min).toBe(60);
+  });
+});
+
+describe("10T: ghi việc vào Google Calendar", () => {
+  const evOf = (taskId: string) => state.events.find((e) => e.soeTaskId === taskId) as Fev | undefined;
+  const tie = async (taskId: string, userId = org.userA1.id) => ((await db().execute(sql`SELECT * FROM ws_task_gcal /*scope:system*/ WHERE task_id = ${taskId}::uuid AND user_id = ${userId}::uuid`)).rows[0] as Record<string, unknown> | undefined);
+  const meeting = (who: Call, name: string, o: Record<string, unknown> = {}) => who("workspace.task.create", { name, kind: "meeting", assignee_id: org.userA1.id, plan_start: at(monday, "11:00"), plan_end: at(monday, "12:00"), ...o });
+  const sync = async () => void (await userA1("workspace.google.sync"));
+  const resetCalendar = () => {
+    state.events = [];
+    state.writes = [];
+  };
+
+  it("needs a link with the write grant: not linked, old read-only grant (needs_reconsent), then ok", async () => {
+    resetCalendar();
+    const t1 = await meeting(userA2, "Họp thử quyền", { assignee_id: org.userA2.id });
+    // A2 is not linked
+    expect(await userA2("workspace.task.gcal.get", { id: t1.id })).toMatchObject({ linked: false, can_write: false, blocked: "not_linked" });
+    expect((await fails(userA2("workspace.task.gcal.write", { id: t1.id, visibility: "private" }))).details.reason).toBe("google_not_linked");
+    // A1 linked with the old grant only
+    const scopes = (await db().execute(sql`SELECT scopes FROM ws_google_links /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`)).rows[0] as { scopes: string[] };
+    await db().execute(sql`UPDATE ws_google_links SET scopes = ${`{${SCOPES.calendarReadonly}}`}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    const t2 = await meeting(userA1, "Họp quyền cũ");
+    expect(await userA1("workspace.google.status")).toMatchObject({ status: "needs_reconsent", calendar_write: false, calendar_on: true });
+    expect(await userA1("workspace.task.gcal.get", { id: t2.id })).toMatchObject({ can_write: false, blocked: "needs_reconsent" });
+    expect((await fails(userA1("workspace.task.gcal.write", { id: t2.id, visibility: "default" }))).details.reason).toBe("google_needs_reconsent");
+    // reading the calendar still works with the old grant
+    await sync();
+    await db().execute(sql`UPDATE ws_google_links SET scopes = ${`{${scopes.scopes.join(",")}}`}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    expect(await userA1("workspace.google.status")).toMatchObject({ status: "ok", calendar_write: true });
+    expect(state.requestedScopes).toContain(SCOPES.calendar);
+    expect(state.requestedScopes).not.toContain(SCOPES.calendarReadonly);
+    expect(state.writes).toEqual([]);
+  });
+
+  it("writes a task as private or default; a second call makes no second event; the display and the calendar can change; one can remove it", async () => {
+    resetCalendar();
+    const m = await meeting(userA1, "Họp khách Gamma");
+    const w1 = await userA1("workspace.task.gcal.write", { id: m.id, visibility: "private" });
+    expect(w1).toMatchObject({ linked: true, visibility: "private", calendar_id: "primary-a1", can_write: true, blocked: null });
+    expect(evOf(m.id)).toMatchObject({ summary: "Họp khách Gamma", visibility: "private", start: at(monday, "11:00"), end: at(monday, "12:00"), cal: "primary-a1" });
+    expect(state.writes).toHaveLength(1);
+    // the same call again changes nothing
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "private" });
+    expect(state.writes).toHaveLength(1);
+    // default display
+    expect(await userA1("workspace.task.gcal.write", { id: m.id, visibility: "default" })).toMatchObject({ visibility: "default" });
+    expect(evOf(m.id)!.visibility).toBe("default");
+    expect(await userA1("workspace.task.gcal.visibility", { id: m.id, visibility: "private" })).toMatchObject({ visibility: "private" });
+    expect(evOf(m.id)!.visibility).toBe("private");
+    expect(state.events.filter((e) => e.soeTaskId === m.id)).toHaveLength(1);
+    // another calendar: the event moves there
+    const moved = await userA1("workspace.task.gcal.write", { id: m.id, visibility: "private", calendar_id: "team" });
+    expect(moved.calendar_id).toBe("team");
+    expect(state.events.filter((e) => e.soeTaskId === m.id).map((e) => (e as Fev).cal)).toEqual(["team"]);
+    // remove: the event and the tie go; again is a no-op
+    expect(await userA1("workspace.task.gcal.remove", { id: m.id })).toMatchObject({ linked: false });
+    expect(evOf(m.id)).toBeUndefined();
+    expect(await tie(m.id)).toBeUndefined();
+    expect(await userA1("workspace.task.gcal.remove", { id: m.id })).toMatchObject({ linked: false });
+    expect((await fails(userA1("workspace.task.gcal.visibility", { id: m.id, visibility: "default" }))).details.reason).toBe("gcal_not_linked");
+  });
+
+  it("only a task with hours, that is open and that the person sees", async () => {
+    resetCalendar();
+    const plain = await userA1("workspace.task.create", { name: "Việc không giờ", assignee_id: org.userA1.id, due_date: addDays(monday, 2) });
+    expect(await userA1("workspace.task.gcal.get", { id: plain.id })).toMatchObject({ can_write: false, blocked: "no_time" });
+    expect((await fails(userA1("workspace.task.gcal.write", { id: plain.id, visibility: "default" }))).details.reason).toBe("gcal_task_no_time");
+    // a deadline with a time and a Lịch làm both count
+    const due = await userA1("workspace.task.create", { name: "Hạn có giờ", assignee_id: org.userA1.id, due_date: addDays(monday, 2), due_time: "15:00" });
+    await userA1("workspace.task.gcal.write", { id: due.id, visibility: "default" });
+    expect(evOf(due.id)).toMatchObject({ start: at(addDays(monday, 2), "15:00"), end: at(addDays(monday, 2), "15:30") });
+    const planned = await userA1("workspace.task.create", { name: "Có Lịch làm", assignee_id: org.userA1.id, due_date: addDays(monday, 3), plan_start: at(monday, "13:00"), plan_end: at(monday, "14:30") });
+    await userA1("workspace.task.gcal.write", { id: planned.id, visibility: "default" });
+    expect(evOf(planned.id)).toMatchObject({ start: at(monday, "13:00"), end: at(monday, "14:30") });
+    // a task of somebody else (not seen) and a closed one
+    expect((await fails(userA2("workspace.task.gcal.write", { id: planned.id, visibility: "default" }))).code).toBe("not_found");
+    const done = await meeting(userA1, "Họp đã đóng");
+    await userA1("workspace.task.complete", { id: done.id });
+    expect((await fails(userA1("workspace.task.gcal.write", { id: done.id, visibility: "default" }))).details.reason).toBe("task_closed");
+    await userA1("workspace.task.gcal.remove", { id: due.id });
+    await userA1("workspace.task.gcal.remove", { id: planned.id });
+  });
+
+  it("Workhub to Google: a new name, new hours and a cancel reach the event", async () => {
+    resetCalendar();
+    const m = await meeting(userA1, "Họp Delta");
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "default" });
+    await userA1("workspace.task.update", { id: m.id, version: m.version, name: "Họp Delta (dời)", plan_start: at(monday, "14:00"), plan_end: at(monday, "15:00") });
+    await drainOutbox(t);
+    expect(evOf(m.id)).toMatchObject({ summary: "Họp Delta (dời)", start: at(monday, "14:00"), end: at(monday, "15:00") });
+    expect(state.writes.filter((x) => x.startsWith("patch"))).toHaveLength(1);
+    await drainOutbox(t);
+    expect(state.writes.filter((x) => x.startsWith("patch"))).toHaveLength(1);
+    const cur = await userA1("workspace.task.get", { id: m.id });
+    await userA1("workspace.task.cancel", { id: m.id, version: cur.version, reason: "Khách huỷ" });
+    await drainOutbox(t);
+    expect(evOf(m.id)).toBeUndefined();
+    expect(await tie(m.id)).toBeUndefined();
+  });
+
+  it("Google to Workhub: dragging the event changes the hours of the task, once; it is not a [M] block and the capacity is not cut twice", async () => {
+    resetCalendar();
+    const m = await meeting(userA1, "Họp Epsilon");
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "private" });
+    await sync();
+    expect((await db().execute(sql`SELECT 1 FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid AND title = 'Họp Epsilon'`)).rows).toHaveLength(0);
+    expect(mondayOf(await workload(userA1)).meetings.filter((x) => x.name === "Họp Epsilon").map((x) => x.source)).toEqual(["task"]);
+    // dragged to 16:00-17:30 in Google
+    const e = evOf(m.id)!;
+    e.start = at(monday, "16:00");
+    e.end = at(monday, "17:30");
+    e.updated = stamp();
+    await sync();
+    const got = await userA1("workspace.task.get", { id: m.id });
+    expect(got).toMatchObject({ plan_start: at(monday, "16:00"), plan_end: at(monday, "17:30") });
+    expect(got.version).toBeGreaterThan(m.version);
+    expect(await tie(m.id)).toMatchObject({ last_error: null });
+    const writes = state.writes.length;
+    await drainOutbox(t);
+    await sync();
+    expect(state.writes.length).toBe(writes); // the change that came from Google is not sent back
+    expect(mondayOf(await workload(userA1)).meetings.filter((x) => x.name === "Họp Epsilon")).toHaveLength(1);
+    // a visibility changed in Google is kept
+    e.visibility = "default";
+    e.updated = stamp();
+    await sync();
+    expect((await tie(m.id))!.visibility).toBe("default");
+    await userA1("workspace.task.gcal.remove", { id: m.id });
+  });
+
+  it("the later edit wins: a Workhub edit made after the Google one puts its hours back on the event", async () => {
+    resetCalendar();
+    const m = await meeting(userA1, "Họp Zeta");
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "default" });
+    const e = evOf(m.id)!;
+    e.start = at(monday, "08:00");
+    e.end = at(monday, "08:30");
+    e.updated = stamp();
+    await new Promise((r) => setTimeout(r, 30));
+    // the Workhub edit comes later and the outbox has not delivered it yet when the sync runs
+    await userA1("workspace.task.update", { id: m.id, version: m.version, plan_start: at(monday, "09:00"), plan_end: at(monday, "09:30") });
+    await sync();
+    expect(await userA1("workspace.task.get", { id: m.id })).toMatchObject({ plan_start: at(monday, "09:00"), plan_end: at(monday, "09:30") });
+    expect(evOf(m.id)).toMatchObject({ start: at(monday, "09:00"), end: at(monday, "09:30") });
+    await userA1("workspace.task.gcal.remove", { id: m.id });
+  });
+
+  it("an event deleted in Google ends the tie and leaves the task; an event moved out of the sync window is found by id", async () => {
+    resetCalendar();
+    const m = await meeting(userA1, "Họp Eta");
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "default" });
+    const far = await meeting(userA1, "Họp xa", { plan_start: at(addDays(monday, 2), "10:00"), plan_end: at(addDays(monday, 2), "11:00") });
+    await userA1("workspace.task.gcal.write", { id: far.id, visibility: "default" });
+    // Google no longer lists the second one in the window, but it exists
+    const kept = evOf(far.id)!;
+    state.events = state.events.filter((x) => x.soeTaskId !== m.id);
+    state.events = state.events.filter((x) => x.id !== kept.id);
+    const real = fake.getEvent;
+    fake.getEvent = async (tk, cal, id) => (id === kept.id ? kept : real(tk, cal, id));
+    await sync();
+    fake.getEvent = real;
+    expect(await tie(m.id)).toBeUndefined();
+    expect(await userA1("workspace.task.get", { id: m.id })).toMatchObject({ status: "todo", plan_start: at(monday, "11:00") });
+    expect(await tie(far.id)).toBeTruthy();
+    state.events.push(kept);
+    await userA1("workspace.task.gcal.remove", { id: far.id });
+  });
+
+  it("an edit in Google that the person may not make is refused and the event is put back; a person who cannot see the task any more loses the event", async () => {
+    resetCalendar();
+    await connect(userA2, org.userA2.id, { calendar: true });
+    // A1 gives A2 a task with a deadline time: the receiver may not change the deadline
+    const task = await userA1("workspace.task.create", { name: "Việc hạn giờ của A2", assignee_id: org.userA2.id, due_date: addDays(monday, 1), due_time: "10:00" });
+    await userA2("workspace.task.gcal.write", { id: task.id, visibility: "private" });
+    const e = evOf(task.id)!;
+    expect(e).toMatchObject({ start: at(addDays(monday, 1), "10:00") });
+    e.start = at(addDays(monday, 1), "11:00");
+    e.end = at(addDays(monday, 1), "11:30");
+    e.updated = stamp();
+    await userA2("workspace.google.sync");
+    expect(await userA1("workspace.task.get", { id: task.id })).toMatchObject({ due_date: addDays(monday, 1), due_at: at(addDays(monday, 1), "10:00") });
+    expect(evOf(task.id)).toMatchObject({ start: at(addDays(monday, 1), "10:00"), end: at(addDays(monday, 1), "10:30") });
+    expect((await tie(task.id, org.userA2.id))!.last_error).toContain("không đổi được giờ");
+    // moved to somebody who is not A2: A2 does not see it any more and the event goes
+    const cur = await userA1("workspace.task.get", { id: task.id });
+    await userA1("workspace.task.update", { id: task.id, version: cur.version, assignee_id: org.userA1.id });
+    await drainOutbox(t);
+    const seen = await userA2("workspace.task.get", { id: task.id }).then(() => true, () => false);
+    expect(seen).toBe(false);
+    expect(evOf(task.id)).toBeUndefined();
+    expect(await tie(task.id, org.userA2.id)).toBeUndefined();
+    await userA2("workspace.google.disconnect");
+  });
+
+  it("a revoked Google grant is told to the person, kept on the tie, and does not make the outbox retry for ever", async () => {
+    resetCalendar();
+    const m = await meeting(userA1, "Họp Theta");
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "default" });
+    state.revoked = true;
+    const { accessTokenFor } = await import("../src/modules/workspace/google/link");
+    await expect(accessTokenFor(db(), t.c.config, org.userA1.id, Date.now() + 2 * 3600_000)).rejects.toMatchObject({ details: { reason: "google_revoked" } });
+    await userA1("workspace.task.update", { id: m.id, version: m.version, plan_start: at(monday, "15:00"), plan_end: at(monday, "16:00") });
+    await drainOutbox(t);
+    expect((await tie(m.id))!.last_error).toContain("thu hồi");
+    expect(JSON.stringify(await userA1("notification.list", {}))).toContain("workspace.google.revoked");
+    expect((await db().execute(sql`SELECT 1 FROM outbox /*scope:system*/ WHERE status IN ('pending', 'dead') AND event LIKE 'ws.task.%'`)).rows).toHaveLength(0);
+    state.revoked = false;
+    // connecting again restores the link and the next change reaches Google
+    await connect(userA1, org.userA1.id, { calendar: true, drive: true });
+    const cur = await userA1("workspace.task.get", { id: m.id });
+    await userA1("workspace.task.update", { id: m.id, version: cur.version, name: "Họp Theta (lại)" });
+    await drainOutbox(t);
+    expect(evOf(m.id)).toMatchObject({ summary: "Họp Theta (lại)" });
+    await userA1("workspace.task.gcal.remove", { id: m.id });
   });
 });
 
