@@ -1,22 +1,29 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, type InfiniteData } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { api, qs } from "@/lib/api";
 import { WS } from "../api";
 import { isFiltered, listParams, type DocDetail, type DocFilters, type DocItem, type DocView } from "./model";
 
-/** The documents of one list: the list with its filters, or (a word typed) the search of the list. Both refresh with every other Workhub query. */
+interface DocPage { items: DocItem[]; total: number | null; next: string | null }
+
+/** The documents of one list: the list with its filters, page by page (keyset cursor), or (a word typed) the search of the list. Both refresh with every other Workhub query. */
 export function useListDocs(listId: string, f: DocFilters, q: string) {
   const word = q.trim();
-  return useQuery({
+  const r = useInfiniteQuery<DocPage, Error, InfiniteData<DocPage>, unknown[], string | undefined>({
     queryKey: [WS, "docs", listId, word ? { q: word } : f],
     placeholderData: (prev) => prev,
+    initialPageParam: undefined as string | undefined,
     // The text of a new file is taken out by the worker a little later and no signal says so: while one is pending, ask again.
-    refetchInterval: (q) => (q.state.data?.items.some((d) => d.text?.status === "pending") ? 4000 : false),
-    queryFn: async () => {
-      if (word) return { items: (await api<{ items: DocItem[] }>("GET", `/workspace/docs/search${qs({ q: word, list_id: listId, limit: 50 })}`)).items, total: null as number | null };
-      const r = await api<{ items: DocItem[]; total: number }>("GET", `/workspace/docs${qs(listParams(listId, f))}`);
-      return { items: r.items, total: r.total };
+    refetchInterval: (q) => (q.state.data?.pages.some((p) => p.items.some((d) => d.text?.status === "pending")) ? 4000 : false),
+    queryFn: async ({ pageParam }): Promise<DocPage> => {
+      if (word) return { items: (await api<{ items: DocItem[] }>("GET", `/workspace/docs/search${qs({ q: word, list_id: listId, limit: 50 })}`)).items, total: null, next: null };
+      const p = await api<{ items: DocItem[]; total: number; nextCursor: string | null }>("GET", `/workspace/docs${qs({ ...listParams(listId, f), cursor: pageParam })}`);
+      return { items: p.items, total: p.total, next: p.nextCursor };
     },
+    getNextPageParam: (p) => p.next ?? undefined,
   });
+  const items = useMemo(() => r.data?.pages.flatMap((p) => p.items) ?? [], [r.data]);
+  return { ...r, items, total: r.data?.pages[0]?.total ?? null };
 }
 
 export const useDoc = (id: string | null) => useQuery({ queryKey: [WS, "doc", id], enabled: !!id, refetchInterval: (q) => (q.state.data?.text?.status === "pending" ? 4000 : false), queryFn: () => api<DocDetail>("GET", `/workspace/docs/${id}`) });

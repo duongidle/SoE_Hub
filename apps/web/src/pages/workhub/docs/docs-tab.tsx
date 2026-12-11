@@ -37,7 +37,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
   const open = list.status === "active" || list.status === "paused";
 
   const options = useMemo(() => {
-    const items = base.data?.items ?? [];
+    const items = base.items;
     const people = new Map<string, string>();
     const tasks = new Map<string, string>();
     for (const d of items) {
@@ -45,7 +45,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
       if (d.task) tasks.set(d.task.id, d.task.name);
     }
     return { people: [...people], tasks: [...tasks] };
-  }, [base.data]);
+  }, [base.items]);
 
   const upload = async (files: FileList | File[] | null) => {
     for (const file of Array.from(files ?? [])) {
@@ -66,7 +66,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
     for (const f of await drive.pick()) await act(() => post("/workspace/docs/links", { list_id: list.id, url: f.url, ...(f.name ? { name: f.name } : {}), drive_file_id: f.id, ...(f.mime ? { drive_mime: f.mime } : {}) }));
   };
 
-  const items = searching ? rankByMatch(q.data?.items ?? []) : (q.data?.items ?? []);
+  const items = searching ? rankByMatch(q.items) : q.items;
   const set = (k: keyof DocFilters) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const clear = () => { setText(""); setF(NO_FILTERS); };
 
@@ -109,6 +109,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
           {items.map((d) => <DocRow key={d.id} d={d} searching={searching} onOpen={() => onDoc(d.id)} onTask={onOpenTask} />)}
         </ul>
       )}
+      {!searching && q.hasNextPage && <Button variant="secondary" className="self-center" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} data-testid="docs-more">Xem thêm</Button>}
       {DOC_ID(doc) && <DocDialog id={DOC_ID(doc)!} onClose={() => onDoc(null)} onOpenTask={onOpenTask} />}
     </div>
   );

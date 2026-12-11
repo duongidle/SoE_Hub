@@ -68251,15 +68251,15 @@
             }
           },
           {
-            "name": "offset",
+            "name": "cursor",
             "in": "query",
             "required": false,
             "schema": {
-              "default": 0,
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            }
+              "description": "Con trỏ trang tiếp theo (nextCursor của lần gọi trước).",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Con trỏ trang tiếp theo (nextCursor của lần gọi trước)."
           }
         ],
         "responses": {
@@ -68579,7 +68579,10 @@
                           "maximum": 9007199254740991
                         },
                         "nextCursor": {
-                          "type": "null"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [

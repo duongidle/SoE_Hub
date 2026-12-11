@@ -21,7 +21,7 @@ export function workspaceDocOperations(cfg: Config, storage: StorageDriver) {
       permission: READ,
       aiAllowed: true,
       input: ListDocsInput,
-      output: z.object({ items: z.array(DocOut), total: z.number().int(), nextCursor: z.null() }),
+      output: z.object({ items: z.array(DocOut), total: z.number().int(), nextCursor: z.string().nullable() }),
       http: { method: "GET", path: "/workspace/docs" },
       handler: async (ctx, i) => listDocs(ctx, i),
     }),

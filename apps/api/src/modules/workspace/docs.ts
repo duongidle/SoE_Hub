@@ -102,7 +102,8 @@ interface SelectOpts {
   where?: SQL[];
   order: SQL;
   limit: number;
-  offset?: number;
+  /** Keyset page: only the documents after this one in the order (updated_at DESC, id DESC); `total` still counts every document the caller sees. */
+  after?: { updatedAt: string; id: string };
 }
 
 /** The documents the caller sees among the candidates, with their rights. Every read of documents goes through here. */
@@ -110,7 +111,7 @@ async function selectDocs(ctx: Ctx, dv: DocViewer, o: SelectOpts): Promise<{ row
   const me = dv.v.userId;
   const rights = docRightSql(dv);
   const where = [rights.view, ...(o.where ?? [])];
-  const r = await ctx.db.execute(sql`SELECT d.id, d.name, d.note, d.kind, d.region, d.task_id, d.drive_url, d.drive_file_id, d.drive_mime, d.drive_icon, d.block_download, d.created_by, d.created_at, d.updated_at, d.version,
+  const r = await ctx.db.execute(sql`SELECT * FROM (SELECT d.id, d.name, d.note, d.kind, d.region, d.task_id, d.drive_url, d.drive_file_id, d.drive_mime, d.drive_icon, d.block_download, d.created_by, d.created_at, d.updated_at, d.version, d.updated_at::text AS upd_raw,
       l.id AS list_id, l.name AS list_name, up.full_name AS uploader_name,
       CASE WHEN d.task_id IS NOT NULL AND ${visiblePredOf(dv)} THEN t.name END AS task_name, t.status AS task_status,
       cf.filename, cf.content_type, cf.size_bytes, cf.doc_version,
@@ -126,9 +127,10 @@ async function selectDocs(ctx: Ctx, dv: DocViewer, o: SelectOpts): Promise<{ row
     LEFT JOIN files cf ON cf.id = fd.current_file_id
     LEFT JOIN file_texts ft ON ft.file_id = cf.id
     LEFT JOIN users up ON up.id = d.created_by
-    WHERE ${sql.join(where, sql` AND `)}
+    WHERE ${sql.join(where, sql` AND `)}) x
+    ${o.after ? sql`WHERE (x.updated_at, x.id) < (${o.after.updatedAt}::timestamptz, ${o.after.id}::uuid)` : sql``}
     ORDER BY ${o.order}
-    LIMIT ${o.limit} OFFSET ${o.offset ?? 0}`);
+    LIMIT ${o.limit}`);
   return { rows: r.rows as unknown as (Raw & { total: number; score: number | null })[] };
 }
 
@@ -136,7 +138,7 @@ const visiblePredOf = (dv: DocViewer): SQL => visiblePred(dv.v, "t");
 
 /** One document the caller sees, with its rights, or not_found (no hint that it exists). */
 async function loadDoc(ctx: Ctx, dv: DocViewer, id: string): Promise<{ raw: Raw; out: DocOutT }> {
-  const { rows } = await selectDocs(ctx, dv, { candidates: sql`SELECT ${id}::uuid AS id, NULL::int AS score`, order: sql`d.id`, limit: 1 });
+  const { rows } = await selectDocs(ctx, dv, { candidates: sql`SELECT ${id}::uuid AS id, NULL::int AS score`, order: sql`x.id`, limit: 1 });
   const raw = rows[0];
   if (!raw) throw new AppError("not_found", "Không tìm thấy tài liệu này.");
   return { raw, out: docOut(raw) };
@@ -171,10 +173,17 @@ export const ListDocsInput = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Cập nhật từ ngày (YYYY-MM-DD, giờ Việt Nam)."),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Cập nhật đến ngày."),
   limit: z.coerce.number().int().min(1).max(200).default(100),
-  offset: z.coerce.number().int().min(0).default(0),
+  cursor: z.string().max(200).optional().describe("Con trỏ trang tiếp theo (nextCursor của lần gọi trước)."),
 });
 
-export async function listDocs(ctx: Ctx, i: z.output<typeof ListDocsInput>): Promise<{ items: DocOutT[]; total: number; nextCursor: null }> {
+const encodeCursor = (updatedAt: string, id: string): string => Buffer.from(`${updatedAt}|${id}`).toString("base64url");
+function decodeCursor(c: string): { updatedAt: string; id: string } {
+  const [updatedAt, id] = Buffer.from(c, "base64url").toString().split("|");
+  if (!updatedAt || !id || Number.isNaN(Date.parse(updatedAt)) || !/^[0-9a-f-]{36}$/i.test(id)) throw invalid("bad_cursor", "Con trỏ trang không hợp lệ.");
+  return { updatedAt, id };
+}
+
+export async function listDocs(ctx: Ctx, i: z.output<typeof ListDocsInput>): Promise<{ items: DocOutT[]; total: number; nextCursor: string | null }> {
   const a = await loadList(ctx, i.list_id, "open");
   const dv: DocViewer = { v: a.v, p: a.p };
   const where: SQL[] = [];
@@ -188,8 +197,10 @@ export async function listDocs(ctx: Ctx, i: z.output<typeof ListDocsInput>): Pro
   // Two branches, never one OR: the documents uploaded to the list, and the ones of tasks that are in it now.
   const candidates = sql`SELECT d.id, NULL::int AS score FROM ws_list_docs d WHERE /*scope:system*/ d.list_id = ${i.list_id}::uuid AND d.deleted_at IS NULL
     UNION ALL SELECT d.id, NULL::int FROM ws_list_docs d JOIN ws_tasks t ON t.id = d.task_id WHERE /*scope:system*/ t.list_id = ${i.list_id}::uuid AND d.deleted_at IS NULL AND d.list_id IS NULL`;
-  const { rows } = await selectDocs(ctx, dv, { candidates, where, order: sql`d.updated_at DESC, d.id`, limit: i.limit, offset: i.offset });
-  return { items: rows.map((x) => docOut(x)), total: rows.length > 0 ? Number(rows[0]!.total) : 0, nextCursor: null };
+  const { rows } = await selectDocs(ctx, dv, { candidates, where, order: sql`x.updated_at DESC, x.id DESC`, limit: i.limit + 1, after: i.cursor ? decodeCursor(i.cursor) : undefined });
+  const page = rows.slice(0, i.limit);
+  const last = page[page.length - 1];
+  return { items: page.map((x) => docOut(x)), total: rows.length > 0 ? Number(rows[0]!.total) : 0, nextCursor: rows.length > i.limit && last ? encodeCursor(String(last.upd_raw), last.id) : null };
 }
 
 export const SearchDocsInput = z.object({
@@ -242,7 +253,7 @@ async function searchDocsIn(ctx: Ctx, i: z.output<typeof SearchDocsInput>): Prom
         WHERE /*scope:system*/ ft.tsv @@ to_tsquery('soe_simple', ${tq}) LIMIT ${BRANCH_CAP})
     ) u GROUP BY id`;
   const where = i.list_id ? [sql`l.id = ${i.list_id}::uuid`] : [];
-  const { rows } = await selectDocs(ctx, dv, { candidates, where, order: sql`c.score DESC, d.updated_at DESC, d.id`, limit: i.limit });
+  const { rows } = await selectDocs(ctx, dv, { candidates, where, order: sql`x.score DESC, x.updated_at DESC, x.id`, limit: i.limit });
   const items = rows.map((x) => docOut(x, Number(x.score)));
   // The excerpt of the words found INSIDE the file, for the few documents that matched only by their text (the cost is in the excerpt, so it is bounded).
   const need = items.filter((x) => x.match === "content").slice(0, MAX_SNIPPET_ROWS);

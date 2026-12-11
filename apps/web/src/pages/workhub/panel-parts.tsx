@@ -5,18 +5,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button, Field, Input, Modal, Notice, Select, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
-import { api, qs } from "@/lib/api";
+import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/datahub/api";
 import { isDriveLink, resolveDriveLink } from "@/lib/google";
 import { useDrivePick } from "@/lib/use-drive-pick";
 import { DriveIcon } from "./docs/drive-icon";
-import type { DocItem } from "./docs/model";
 import { uploadError } from "@/pages/datahub/attachment-field";
 import { del, post, put, taskPath, useAct, usePeopleByIds, WS } from "./api";
 import { DocDialog } from "./docs/doc-dialog";
 import { RegionEditor } from "./region-editor";
 import { FIELD_LABEL, PRIORITY_LABEL, recurrenceText, STATUS_LABEL, vnDateOf, vnStamp, weekdayName } from "./model";
-import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent } from "./types";
+import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent, DriveItem } from "./types";
 
 /** A question with a text box (a reason for cancelling, returning, refusing). */
 export function ReasonDialog({ title, label, confirmLabel, required, danger, onConfirm, onClose }: { title: string; label: string; confirmLabel: string; required?: boolean; danger?: boolean; onConfirm: (text: string) => void | Promise<void>; onClose: () => void }) {
@@ -84,21 +83,14 @@ const sizeText = (b: number): string => (b >= 1_048_576 ? `${(b / 1_048_576).toF
 
 interface DriveRef { doc_id: string; name: string; url: string; drive_icon: string | null }
 
-/** The Drive links of a task: the ones the server lists in its list's Tài liệu (a task with no list cannot be listed there, so only those added in this session show). */
-function useTaskDrive(taskId: string, listId: string | null, region: "description" | "result"): DriveRef[] {
-  const q = useQuery({
-    queryKey: [WS, "task-drive", taskId, listId],
-    enabled: !!listId,
-    queryFn: async () => (await api<{ items: DocItem[] }>("GET", `/workspace/docs${qs({ list_id: listId, task_id: taskId, kind: "drive", limit: 50 })}`)).items,
-  });
-  return (q.data ?? []).filter((d) => d.region === region && d.drive_url).map((d) => ({ doc_id: d.id, name: d.name, url: d.drive_url!, drive_icon: d.drive_icon ?? null }));
-}
+/** The Drive links of a task come with the task (`drive` of workspace.task.get), for a task with or without a list. */
+const driveOf = (items: DriveItem[], region: "description" | "result"): DriveRef[] => items.filter((d) => d.region === region).map((d) => ({ doc_id: d.doc_id, name: d.name, url: d.url, drive_icon: d.drive_icon ?? null }));
 
-export function Attachments({ taskId, listId, region, items, editable }: { taskId: string; listId?: string | null; region: "description" | "result"; items: AttachmentRef[]; editable: boolean }) {
+export function Attachments({ taskId, region, items, drive: driveItems = [], editable }: { taskId: string; region: "description" | "result"; items: AttachmentRef[]; drive?: DriveItem[]; editable: boolean }) {
   const act = useAct();
   const drive = useDrivePick();
   const [local, setLocal] = useState<DriveRef[]>([]);
-  const listed = useTaskDrive(taskId, listId ?? null, region);
+  const listed = driveOf(driveItems, region);
   const links = [...listed, ...local.filter((l) => !listed.some((x) => x.doc_id === l.doc_id))];
   const [paste, setPaste] = useState("");
   const input = useRef<HTMLInputElement>(null);

@@ -37,6 +37,7 @@ export interface Task {
 
 export interface TagRef { id: string; scope: "shared" | "personal"; name: string; color: string | null; /** `a/b/c` of a tag that has parents. */ path?: string }
 /** `doc_id` is the document of the list the file became (null while the task has no list), `version` its number; `download_blocked`: this person only previews it (design module10 2.5). */
+export interface DriveItem { doc_id: string; name: string; url: string; region: "description" | "result"; drive_icon: string | null }
 export interface AttachmentRef { file_id: string; region: "description" | "result"; filename: string; content_type: string; size_bytes: number; added_by: string | null; created_at: string; doc_id: string | null; version: number | null; download_blocked: boolean }
 export interface DueRequest { id: string; task_id: string; requested_by: string; old_due_date: string | null; new_due_date: string; new_due_at: string | null; reason: string; status: string; created_at: string }
 export interface ApprovalStep { round: number; kind: string; actor_id: string | null; actor_name: string | null; approver_id: string | null; note: string | null; at: string }
@@ -70,6 +71,8 @@ export interface TaskDetail extends Task {
   fields: FieldValue[];
   tags: TagRef[];
   attachments: AttachmentRef[];
+  /** Google Drive links of the task (workspace.task.get). */
+  drive: DriveItem[];
   due_request: DueRequest | null;
   approval_info: ApprovalInfo;
   can: { decide: boolean; request_due: boolean; set_approval: boolean; edit_all: boolean; edit_assignee_fields: boolean; complete: boolean; cancel: boolean; reopen: boolean; watch: boolean; fill_description_fields: boolean; fill_result_fields: boolean; fill_review_fields: boolean };

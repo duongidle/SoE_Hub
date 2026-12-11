@@ -23,6 +23,15 @@ export const AddDriveInput = z.object({
 });
 export const DriveAttachOut = z.object({ doc_id: Id, name: z.string(), url: z.string(), region: z.enum(["description", "result"]), drive_file_id: z.string().nullable(), drive_mime: z.string().nullable(), drive_icon: z.string().nullable() });
 
+/** The Drive links of a task for its detail (whoever sees the task); a link hidden from the caller by a document right is left out. Read here so a task with no list needs no list to be read. */
+export async function driveOfTask(ctx: Ctx, taskId: string, userId: string): Promise<{ doc_id: string; name: string; url: string; region: "description" | "result"; drive_file_id: string | null; drive_mime: string | null; drive_icon: string | null }[]> {
+  const r = await ctx.db.execute(sql`SELECT d.id, d.name, d.drive_url, d.region, d.drive_file_id, d.drive_mime, d.drive_icon FROM ws_list_docs d /*scope:system*/
+    WHERE d.task_id = ${taskId}::uuid AND d.kind = 'drive' AND d.deleted_at IS NULL AND d.drive_url IS NOT NULL
+      AND (d.created_by = ${userId}::uuid OR NOT EXISTS (SELECT 1 FROM ws_doc_perms p WHERE p.doc_id = d.id AND p.user_id = ${userId}::uuid AND p.kind = 'hide'))
+    ORDER BY d.created_at, d.id`);
+  return (r.rows as { id: string; name: string; drive_url: string; region: string; drive_file_id: string | null; drive_mime: string | null; drive_icon: string | null }[]).map((d) => ({ doc_id: d.id, name: d.name, url: d.drive_url, region: (d.region === "result" ? "result" : "description") as "description" | "result", drive_file_id: d.drive_file_id, drive_mime: d.drive_mime, drive_icon: d.drive_icon }));
+}
+
 const bad = (reason: string, message: string): AppError => new AppError("validation_error", message, { reason });
 
 export async function addTaskDrive(ctx: Ctx, cfg: Config, i: z.output<typeof AddDriveInput>): Promise<z.infer<typeof DriveAttachOut>> {

@@ -12,6 +12,7 @@ import { canFillRegion, cfFieldMap, cfIdOf, cfPushdown, cfRefs, fieldsOfTask, lo
 import { openDueRequest } from "./due-requests";
 import { tagsOf, tagWithDescendants } from "./tags";
 import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
+import { driveOfTask } from "./google/task-drive";
 import { impliesRole, inboxPred, taskVisibleSql, uuidArray, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
 
 export const taskFields: FieldMap = {
@@ -226,7 +227,7 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
   const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
   const watchers = await watcherIds(ctx.db, t.id);
   const own = (r.full || r.self) && open;
-  const [tags, attachments, due_request, approval, fields, deps] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id, { db: ctx.db, access: ctx.access, actor: { userId: ctx.actor.userId } }), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow }), viaRow ? Promise.resolve({ before: [], after: [] }) : depsOfTask(ctx, v, t)]);
+  const [tags, attachments, drive, due_request, approval, fields, deps] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id, { db: ctx.db, access: ctx.access, actor: { userId: ctx.actor.userId } }), driveOfTask(ctx, t.id, v.userId), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow }), viaRow ? Promise.resolve({ before: [], after: [] }) : depsOfTask(ctx, v, t)]);
   return {
     ...taskOut(t),
     assigner_name: nameOf.get(t.assignerId) ?? null,
@@ -236,6 +237,8 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
     contents: (contents.rows as { region: string; content: unknown; text: string; version: number }[]).map((c) => ({ region: c.region, content: c.content, text: c.text, version: c.version })),
     tags,
     attachments,
+    /** Google Drive links of the task (both regions), for a task with or without a list. */
+    drive,
     due_request,
     approval_info: approval,
     fields,

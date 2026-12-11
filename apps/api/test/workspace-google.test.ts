@@ -273,5 +273,24 @@ describe("Drive", () => {
     expect((await fails(userA2("workspace.task.drive.remove", { id: task.id, doc_id: a.doc_id }))).code).toBe("not_found");
     await userA1("workspace.task.drive.remove", { id: task.id, doc_id: a.doc_id });
     expect((await userA1("workspace.doc.list", { list_id: L, task_id: task.id })).items).toHaveLength(0);
+    expect((await userA1("workspace.task.get", { id: task.id })).drive).toEqual([]);
+  });
+
+  it("task.get returns the Drive links of a task with no list too, by the right to see the task; a link hidden from a person is left out", async () => {
+    const url = `https://docs.google.com/spreadsheets/d/${FILE}/edit`;
+    const solo = await userA1("workspace.task.create", { name: "Việc không list", assignee_id: org.userA1.id });
+    expect(solo.list_id ?? null).toBeNull();
+    const a = await userA1("workspace.task.drive.add", { id: solo.id, url, name: "Bảng riêng", drive_file_id: FILE, drive_mime: "application/vnd.google-apps.spreadsheet", region: "result" });
+    expect((await userA1("workspace.task.get", { id: solo.id })).drive).toEqual([expect.objectContaining({ doc_id: a.doc_id, name: "Bảng riêng", url, region: "result", drive_icon: "sheets" })]);
+    // someone who cannot see the task reads nothing
+    expect((await fails(userA2("workspace.task.get", { id: solo.id }))).code).toBe("not_found");
+    // a task of a list: the link is hidden from a member by a document right
+    const L = await makeList(t, { ownerId: org.userA1.id, treeId: org.mgrA.id, members: [{ userId: org.userA1.id, role: "manager" }, { userId: org.userA2.id, role: "member" }] });
+    const task = await userA1("workspace.task.create", { name: "Việc có list và link", assignee_id: org.userA1.id, list_id: L });
+    const b = await userA1("workspace.task.drive.add", { id: task.id, url, name: "Link kín", drive_file_id: FILE });
+    expect((await userA2("workspace.task.get", { id: task.id })).drive.map((d: { doc_id: string }) => d.doc_id)).toEqual([b.doc_id]);
+    await userA1("workspace.doc.perms.set", { id: b.doc_id, hidden: [org.userA2.id] });
+    expect((await userA2("workspace.task.get", { id: task.id })).drive).toEqual([]);
+    expect((await userA1("workspace.task.get", { id: task.id })).drive).toHaveLength(1);
   });
 });

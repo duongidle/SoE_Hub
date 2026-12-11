@@ -378,5 +378,29 @@ describe("search speed on a middling set", () => {
     expect(all.items).toHaveLength(20);
     expect(listed.items).toHaveLength(100);
     expect(listed.total).toBe(5000);
+    expect(listed.nextCursor).toEqual(expect.any(String));
+  });
+
+  it("pages by cursor with no cap: every document once, in order, the same total on each page, the last page has no cursor; a bad cursor is refused", async () => {
+    const L = await teamList();
+    await t.c.db.db.execute(sql`INSERT INTO ws_list_docs (id, list_id, kind, name, created_by, updated_by, updated_at) /*scope:system*/
+      SELECT gen_random_uuid(), ${L}::uuid, 'drive', 'Tài liệu trang ' || g, ${org.userA1.id}::uuid, ${org.userA1.id}::uuid, now() - ((g / 3) || ' seconds')::interval
+      FROM generate_series(1, 450) g`);
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const r: any = await list("userA2", L, { limit: 200, ...(cursor ? { cursor } : {}) });
+      expect(r.total).toBe(450);
+      seen.push(...ids(r));
+      cursor = r.nextCursor ?? undefined;
+      pages++;
+    } while (cursor && pages < 10);
+    expect(pages).toBe(3);
+    expect(new Set(seen).size).toBe(450);
+    expect(seen).toHaveLength(450);
+    const whole = ids(await list("userA2", L, { limit: 200 }));
+    expect(seen.slice(0, 200)).toEqual(whole);
+    expect((await fails(list("userA2", L, { cursor: "xx" }))).details.reason).toBe("bad_cursor");
   });
 });

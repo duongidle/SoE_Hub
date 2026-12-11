@@ -322,13 +322,13 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
             <h3 className="text-sm font-semibold">Mô tả</h3>
             <RichField taskId={t.id} region="description" label="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} />
             <RegionFields taskId={t.id} fields={t.fields} region="description" track={track} rowId={rowId} />
-            <Attachments taskId={t.id} listId={t.list_id} region="description" items={t.attachments} editable={ownEdit} />
+            <Attachments taskId={t.id} drive={t.drive} region="description" items={t.attachments} editable={ownEdit} />
           </section>
           <section aria-label="Kết quả" className="flex flex-col gap-1.5">
             <h3 className="text-sm font-semibold">{t.kind === "meeting" ? "Biên bản" : "Kết quả"}</h3>
             <RichField taskId={t.id} region="result" label="Kết quả" content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
             <RegionFields taskId={t.id} fields={t.fields} region="result" flag={resultFlag} track={track} rowId={rowId} />
-            <Attachments taskId={t.id} listId={t.list_id} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
+            <Attachments taskId={t.id} drive={t.drive} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
           </section>
 
           {!t.parent_id && (
