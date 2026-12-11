@@ -23,6 +23,7 @@ export { workspaceVersionOperations, purgeContentVersions } from "./versions";
 export { workspaceFieldOperations } from "./field-ops";
 export { workspaceTemplateOperations } from "./template-ops";
 export { workspaceViewOperations } from "./view-ops";
+export { workspaceDocOperations } from "./doc-ops";
 export { workspaceFilterOperations } from "./filter-ops";
 export { workspacePersonalOperations } from "./personal-ops";
 export { workspaceWorkloadOperations } from "./workload";
@@ -32,7 +33,7 @@ export { workspaceMetricSourceOperations } from "./metric-source";
 export { runWorkloadWarnings } from "./workload-warn";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 
-for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions", "ws_templates", "ws_task_deps", "ws_matrix_overrides", "ws_saved_views", "ws_focus_sessions", "ws_stickies", "ws_user_shifts"]) registerOwnedTable(t);
+for (const t of ["ws_approval_steps", "ws_due_requests", "ws_recurrences", "ws_tags", "ws_task_tags", "ws_task_attachments", "ws_lists", "ws_list_members", "ws_list_permissions", "ws_list_pins", "ws_list_folder_links", "ws_folders", "ws_sections", "ws_tasks", "ws_task_contents", "ws_task_watchers", "ws_task_history", "ws_task_order", "ws_field_defs", "ws_field_values", "ws_settings", "comments", "comment_versions", "comment_attachments", "ws_content_versions", "ws_templates", "ws_task_deps", "ws_matrix_overrides", "ws_saved_views", "ws_focus_sessions", "ws_stickies", "ws_user_shifts", "ws_list_docs", "ws_doc_perms"]) registerOwnedTable(t);
 // Private tasks hold a person's own names and notes: the Admin's audit log keeps field names, not values. The same for the name of a personal list or folder.
 registerPrivateAuditTarget("ws_task");
 registerPrivateAuditTarget("ws_list");
@@ -41,6 +42,7 @@ registerPrivateAuditTarget("ws_template");
 registerPrivateAuditTarget("ws_tag");
 registerPrivateAuditTarget("ws_saved_view");
 registerPrivateAuditTarget("ws_field");
+registerPrivateAuditTarget("ws_list_doc");
 
 /** Trash of lists (design 2.3: 7 days) and sections. The rows that hang on them are removed with them (the foreign keys do not cascade). */
 export function registerWorkspaceTrash(): void {
@@ -48,6 +50,18 @@ export function registerWorkspaceTrash(): void {
     name: "ws_sections",
     beforePurge: async (ex, cutoff) => {
       await ex.execute(sql`UPDATE ws_tasks SET section_id = NULL WHERE /*scope:system*/ section_id IN (SELECT id FROM ws_sections WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff})`);
+    },
+  });
+  registerTrashTable({
+    name: "ws_list_docs",
+    beforePurge: async (ex, cutoff) => {
+      await ex.execute(sql`DELETE FROM ws_doc_perms WHERE /*scope:system*/ doc_id IN (SELECT id FROM ws_list_docs WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff})`);
+    },
+  });
+  registerTrashTable({
+    name: "file_docs",
+    beforePurge: async (ex, cutoff) => {
+      await ex.execute(sql`UPDATE files SET doc_id = NULL, doc_version = NULL /*scope:system*/ WHERE doc_id IN (SELECT id FROM file_docs WHERE deleted_at IS NOT NULL AND deleted_at < ${cutoff})`);
     },
   });
   registerTrashTable({

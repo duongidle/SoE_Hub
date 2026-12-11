@@ -1,0 +1,31 @@
+meta {
+  name: workspace.doc.link.create
+  type: http
+  seq: 143
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/docs/links
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "list_id": "{{list_id}}",
+    "url": "url",
+    "name": "name",
+    "note": "note"
+  }
+}
+
+docs {
+  Thêm link Google Drive vào Tài liệu của list (không có phiên bản, không tính hạn mức).
+  Quyền: `workspace:task:write`.
+}

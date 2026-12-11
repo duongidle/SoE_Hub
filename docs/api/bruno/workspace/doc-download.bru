@@ -1,0 +1,24 @@
+meta {
+  name: workspace.doc.download
+  type: http
+  seq: 151
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/download-url
+  body: none
+  auth: none
+}
+
+params:query {
+  ~version_no: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Link tải có hạn của tài liệu (phiên bản hiện hành hoặc version_no). Bị từ chối khi tài liệu chặn tải với tôi.
+  Quyền: `workspace:task:read`.
+}

@@ -762,3 +762,49 @@ export const wsStickies = pgTable(
     uniqueIndex("ws_stickies_task_uq").on(t.ownerId, t.taskId).where(sql`${t.taskId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
   ],
 );
+
+/**
+ * A document of a list (design module10 2.5). Either uploaded straight to the list (`list_id`) or collected from a task attachment (`task_id`: the list is
+ * the task's list NOW, so a task that moves takes its documents along and a task with no list has none in any list). `kind` `file` has the versions of
+ * `file_docs` (`file_doc_id`); `drive` is a link to Google Drive (no versions, no bytes, not counted in the quota). The uploader is `created_by`.
+ */
+export const wsListDocs = pgTable(
+  "ws_list_docs",
+  {
+    ...standardColumns(),
+    listId: uuid("list_id").references(() => wsLists.id),
+    taskId: uuid("task_id").references(() => wsTasks.id),
+    /** `description` | `result` for a document of a task attachment. */
+    region: text("region"),
+    /** `file` | `drive`. */
+    kind: text("kind").notNull().default("file"),
+    fileDocId: uuid("file_doc_id"),
+    driveUrl: text("drive_url"),
+    name: text("name").notNull(),
+    note: text("note"),
+    /** Nobody but the uploader and the list manager downloads (the others only see a preview). */
+    blockDownload: boolean("block_download").notNull().default(false),
+  },
+  (t) => [
+    index("ws_list_docs_list_idx").on(t.listId, t.updatedAt).where(sql`${t.deletedAt} IS NULL AND ${t.listId} IS NOT NULL`),
+    index("ws_list_docs_task_idx").on(t.taskId).where(sql`${t.deletedAt} IS NULL AND ${t.taskId} IS NOT NULL`),
+    uniqueIndex("ws_list_docs_file_doc_uq").on(t.fileDocId).where(sql`${t.deletedAt} IS NULL AND ${t.fileDocId} IS NOT NULL`),
+  ],
+);
+
+/** The rights set on one document (design module10 2.5): `hide` takes a person out, `view` adds a person (same tree), `edit` lets a person change it. */
+export const wsDocPerms = pgTable(
+  "ws_doc_perms",
+  {
+    docId: uuid("doc_id")
+      .notNull()
+      .references(() => wsListDocs.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    kind: text("kind").notNull(),
+    addedBy: uuid("added_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.docId, t.userId] }), index("ws_doc_perms_user_idx").on(t.userId)],
+);

@@ -1,0 +1,21 @@
+meta {
+  name: workspace.doc.delete
+  type: http
+  seq: 148
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá tài liệu cùng mọi phiên bản (vào thùng rác của Module 0). Người tải hoặc Quản lý list.
+  Quyền: `workspace:task:write`.
+}

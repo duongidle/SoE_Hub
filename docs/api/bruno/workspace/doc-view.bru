@@ -1,0 +1,24 @@
+meta {
+  name: workspace.doc.view
+  type: http
+  seq: 150
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/view
+  body: none
+  auth: none
+}
+
+params:query {
+  ~version_no: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Xem trước tài liệu mà không cần quyền tải: ảnh và PDF mở trực tiếp (link xem ngắn hạn), DOCX/XLSX/PPTX/MD/TXT hiện bằng văn bản đã trích, link Drive trả link.
+  Quyền: `workspace:task:read`.
+}

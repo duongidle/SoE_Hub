@@ -1,0 +1,29 @@
+meta {
+  name: workspace.doc.version.add
+  type: http
+  seq: 145
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/versions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "file_id": "{{file_id}}",
+    "note": "note"
+  }
+}
+
+docs {
+  Tải phiên bản mới cho tài liệu: số phiên bản tăng, bản cũ giữ nguyên. File đã tải lên bằng file.upload.init và file.upload.complete.
+  Quyền: `workspace:task:write`.
+}

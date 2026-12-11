@@ -1,4 +1,5 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
+import { assertFileDownload } from "../system/file-gate";
 import { z } from "zod";
 import { AppError, idToPath } from "@soe/shared";
 import { newId, commentVersions, comments, wsTasks, type Executor } from "@soe/db";
@@ -443,6 +444,7 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
         : ((await ctx.db.execute(sql`SELECT f.storage_key, f.filename, f.content_type FROM comment_attachments a JOIN files f ON f.id = a.file_id /*scope:system*/
             WHERE a.comment_id = ${row.id}::uuid AND a.file_id = ${i.file_id}::uuid AND f.status = 'ready' AND f.deleted_at IS NULL`)).rows[0] as { storage_key: string; filename: string; content_type: string } | undefined);
       if (!f) throw new AppError("not_found", "Không tìm thấy tệp đính kèm.");
+      await assertFileDownload(ctx, i.file_id);
       const d = await storage.createDownloadUrl({ key: f.storage_key, filename: f.filename, contentType: f.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
       ctx.audit({ type: "ws_comment", id: row.id, details: { action: "file_download", object_type: target.type, object_id: target.id, file_id: i.file_id } });
       return { url: d.url, expires_at: d.expiresAt.toISOString() };

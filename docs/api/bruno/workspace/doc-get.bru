@@ -1,0 +1,20 @@
+meta {
+  name: workspace.doc.get
+  type: http
+  seq: 141
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Một tài liệu: thông tin, lịch sử phiên bản (ai, khi nào, ghi chú), quyền của tôi; người tải và Quản lý list thấy thêm danh sách quyền riêng.
+  Quyền: `workspace:task:read`.
+}

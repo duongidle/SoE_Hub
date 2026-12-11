@@ -6,6 +6,7 @@ import { jobs } from "./jobs";
 import { registerTrashTables } from "./modules";
 import { ensureAllTrees, startDealDefaultsLoop } from "./modules/deal";
 import { startSamplePlanLoop } from "./modules/onboarding";
+import { startTextExtractLoop } from "./modules/system/file-docs";
 import { markVolatilePending, resetRunningColumns, resetRunningJobs, startJobLoop, startMergeLoop, startRecalcLoop, startRefillLoop } from "./modules/datahub";
 
 const c = createContainer({}, "worker");
@@ -54,6 +55,9 @@ const merges = startMergeLoop(c.db.db, c.logger, c.config.WORKER_OUTBOX_POLL_MS)
 await resetRunningJobs(c.db.db);
 const jobLoop = startJobLoop({ db: c.db.db, executor: c.executor, storage: c.storage, logger: c.logger, config: c.config }, c.config.WORKER_OUTBOX_POLL_MS);
 
+// Text out of the files of documents (Module 0 mục 15): one file at a time, outside the commands.
+const texts = startTextExtractLoop(c.db.db, c.storage, c.logger, c.config.WORKER_OUTBOX_POLL_MS);
+
 const dispatcher = startOutboxDispatcher(c.db.db, defaultSubscribers(c.events, c.config.AUTH_SECRET), c.logger, c.config.WORKER_OUTBOX_POLL_MS);
 c.logger.info("worker started");
 
@@ -66,6 +70,7 @@ const shutdown = async (signal: string) => {
   await refills.stop();
   await merges.stop();
   await jobLoop.stop();
+  await texts.stop();
   await boss.stop({ graceful: true, timeout: 10_000 });
   await c.db.close();
   process.exit(0);

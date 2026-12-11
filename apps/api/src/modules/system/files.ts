@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { assertFileDownload } from "./file-gate";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import { files, newId, softDelete, type Executor } from "@soe/db";
@@ -124,6 +125,7 @@ export function fileOperations(cfg: Config, storage: StorageDriver) {
       handler: async (ctx, i) => {
         const row = await loadOwned(ctx, i.id);
         if (row.status !== "ready") throw new AppError("not_found", "File chưa tải lên xong.");
+        await assertFileDownload(ctx, row.id);
         const d = await storage.createDownloadUrl({ key: row.storageKey, filename: row.filename, contentType: row.contentType, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
         ctx.audit({ type: "file", id: row.id, details: { filename: row.filename } });
         return { url: d.url, expires_at: d.expiresAt.toISOString() };

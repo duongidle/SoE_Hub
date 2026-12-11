@@ -56,7 +56,7 @@ const EnvSchema = z.object({
   FILE_USER_QUOTA_BYTES: z.coerce.number().int().default(2 * 1024 * 1024 * 1024),
   FILE_ALLOWED_TYPES: z
     .string()
-    .default("image/png,image/jpeg,image/webp,image/gif,application/pdf,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    .default("image/png,image/jpeg,image/webp,image/gif,application/pdf,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/markdown"),
   DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().default(300),
   UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().default(600),
 

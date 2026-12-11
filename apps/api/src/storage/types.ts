@@ -14,7 +14,8 @@ import type { Readable } from "node:stream";
 export interface StorageDriver {
   readonly name: "s3" | "local";
   createUploadUrl(o: { key: string; contentType: string; sizeBytes: number; ttlSeconds: number }): Promise<SignedUpload>;
-  createDownloadUrl(o: { key: string; filename: string; contentType: string; ttlSeconds: number }): Promise<{ url: string; expiresAt: Date }>;
+  /** inline: the browser shows the file (image, PDF preview) instead of saving it; the default is a download. */
+  createDownloadUrl(o: { key: string; filename: string; contentType: string; ttlSeconds: number; inline?: boolean }): Promise<{ url: string; expiresAt: Date }>;
   /** Server-side write (jobs of the worker: export results, fetched import sources). */
   put(key: string, bytes: Buffer, contentType: string): Promise<void>;
   /** Server-side read as a stream. */

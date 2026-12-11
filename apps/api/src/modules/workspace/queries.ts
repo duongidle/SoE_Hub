@@ -226,7 +226,7 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
   const nameOf = new Map((names.rows as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]));
   const watchers = await watcherIds(ctx.db, t.id);
   const own = (r.full || r.self) && open;
-  const [tags, attachments, due_request, approval, fields, deps] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow }), viaRow ? Promise.resolve({ before: [], after: [] }) : depsOfTask(ctx, v, t)]);
+  const [tags, attachments, due_request, approval, fields, deps] = await Promise.all([tagsOf(ctx.db, t.id, v.userId), attachmentsOf(ctx.db, t.id, { db: ctx.db, access: ctx.access, actor: { userId: ctx.actor.userId } }), openDueRequest(ctx, t.id), approvalDetail(ctx, t.id, rowId), fieldsOfTask(ctx, v, t, r, { readOnly: viaRow }), viaRow ? Promise.resolve({ before: [], after: [] }) : depsOfTask(ctx, v, t)]);
   return {
     ...taskOut(t),
     assigner_name: nameOf.get(t.assignerId) ?? null,

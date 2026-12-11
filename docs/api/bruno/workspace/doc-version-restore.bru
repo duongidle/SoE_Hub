@@ -1,0 +1,21 @@
+meta {
+  name: workspace.doc.version.restore
+  type: http
+  seq: 146
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/versions/{{version_no}}/restore
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Khôi phục một phiên bản cũ làm phiên bản hiện hành (số phiên bản không đổi, không tạo bản mới).
+  Quyền: `workspace:task:write`.
+}

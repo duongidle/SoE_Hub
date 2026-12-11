@@ -1,0 +1,21 @@
+meta {
+  name: workspace.doc.version.delete
+  type: http
+  seq: 147
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/versions/{{version_no}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá một phiên bản cũ (vào thùng rác của Module 0). Không xoá được phiên bản hiện hành.
+  Quyền: `workspace:task:write`.
+}

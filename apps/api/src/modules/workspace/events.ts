@@ -76,7 +76,7 @@ export const TaskEventBase = z.object({
 });
 export type TaskEventBaseT = z.infer<typeof TaskEventBase>;
 
-const ListChange = ["created", "updated", "status_changed", "kind_changed", "deleted", "restored", "members_changed", "permissions_changed", "sections_changed"] as const;
+const ListChange = ["created", "updated", "status_changed", "kind_changed", "deleted", "restored", "members_changed", "permissions_changed", "sections_changed", "documents_changed"] as const;
 
 /** People who may see a task, for the SSE signal (design module1 10: only those who may see the object). A private task: its owner. */
 async function taskAudience(p: TaskEventBaseT, db: Db): Promise<Audience | null> {

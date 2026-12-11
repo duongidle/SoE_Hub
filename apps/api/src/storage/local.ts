@@ -15,6 +15,8 @@ export interface LocalSignedParams {
   ct: string;
   /** Download file name (get only). */
   fn: string;
+  /** "inline" shows the file in the browser; absent: a download. Part of the signature only when present, so old links stay valid. */
+  cd?: string;
   sig: string;
 }
 
@@ -32,7 +34,7 @@ export class LocalStorageDriver implements StorageDriver {
   }
 
   private sign(p: Omit<LocalSignedParams, "sig">): string {
-    return createHmac("sha256", this.secret).update([p.op, p.key, p.exp, p.ct, p.fn].join("\n")).digest("hex");
+    return createHmac("sha256", this.secret).update([p.op, p.key, p.exp, p.ct, p.fn, ...(p.cd ? [p.cd] : [])].join("\n")).digest("hex");
   }
 
   /** Returns true if the signature is valid and not expired. */
@@ -43,9 +45,9 @@ export class LocalStorageDriver implements StorageDriver {
     return expected.length === given.length && timingSafeEqual(expected, given);
   }
 
-  private url(op: LocalOp, key: string, exp: number, ct: string, fn: string): string {
-    const sig = this.sign({ op, key, exp, ct, fn });
-    const q = new URLSearchParams({ key, exp: String(exp), ct, fn, sig });
+  private url(op: LocalOp, key: string, exp: number, ct: string, fn: string, cd?: string): string {
+    const sig = this.sign({ op, key, exp, ct, fn, cd });
+    const q = new URLSearchParams({ key, exp: String(exp), ct, fn, ...(cd ? { cd } : {}), sig });
     return `${this.publicUrl.replace(/\/$/, "")}/api/v1/storage/local/${op}?${q.toString()}`;
   }
 
@@ -59,9 +61,9 @@ export class LocalStorageDriver implements StorageDriver {
     };
   }
 
-  async createDownloadUrl(o: { key: string; filename: string; contentType: string; ttlSeconds: number }) {
+  async createDownloadUrl(o: { key: string; filename: string; contentType: string; ttlSeconds: number; inline?: boolean }) {
     const exp = Math.floor(Date.now() / 1000) + o.ttlSeconds;
-    return { url: this.url("get", o.key, exp, o.contentType, o.filename), expiresAt: new Date(exp * 1000) };
+    return { url: this.url("get", o.key, exp, o.contentType, o.filename, o.inline ? "inline" : undefined), expiresAt: new Date(exp * 1000) };
   }
 
   /** Resolves a key to a path inside the root; rejects anything that escapes it. */

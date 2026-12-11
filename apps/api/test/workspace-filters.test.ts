@@ -494,7 +494,7 @@ describe("search for Ctrl+K", () => {
     expect(r1.folders).toEqual([]);
     expect(r1.views).toEqual([]);
     const rb = (await userB1("workspace.search", { q: key })) as Any;
-    expect(rb).toEqual({ lists: [], folders: [], tasks: [], tags: [], views: [] });
+    expect(rb).toEqual({ lists: [], folders: [], tasks: [], tags: [], views: [], docs: [] });
     expect((await fails(userA2("workspace.search", { q: key, groups: "nope" }))).code).toBe("validation_error");
     expect((await fails(userA2("workspace.search", { q: " " }))).code).toBe("validation_error");
   });

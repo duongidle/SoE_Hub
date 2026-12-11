@@ -4,7 +4,7 @@ import type { LocalSignedParams, LocalStorageDriver } from "../storage/local";
 
 function readParams(op: "put" | "get", q: Record<string, unknown>): LocalSignedParams {
   const s = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : "");
-  return { op, key: s("key"), exp: Number(s("exp")), ct: s("ct"), fn: s("fn"), sig: s("sig") };
+  return { op, key: s("key"), exp: Number(s("exp")), ct: s("ct"), fn: s("fn"), ...(s("cd") ? { cd: s("cd") } : {}), sig: s("sig") };
 }
 
 /** Signed upload/download endpoints of the local (dev) storage driver. The signature is the credential. */
@@ -32,7 +32,7 @@ export function registerLocalStorageRoutes(driver: LocalStorageDriver, maxBytes:
       const safeName = p.fn.replace(/["\r\n]/g, "_");
       return reply
         .header("content-type", p.ct || "application/octet-stream")
-        .header("content-disposition", `attachment; filename*=UTF-8''${encodeURIComponent(safeName)}`)
+        .header("content-disposition", `${p.cd === "inline" ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(safeName)}`)
         .header("x-content-type-options", "nosniff")
         .send(driver.read(p.key));
     });

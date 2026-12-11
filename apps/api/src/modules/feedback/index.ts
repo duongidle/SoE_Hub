@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { assertFileDownload } from "../system/file-gate";
 import { z } from "zod";
 import { AppError, listParamsShape, type ActorRef } from "@soe/shared";
 import { feedback, feedbackMessages, listPage, newId, softDelete, versionedUpdate, type Executor, type FieldMap } from "@soe/db";
@@ -274,6 +275,7 @@ export const feedbackOperations = (cfg: Config, storage: StorageDriver) => [
       const r = await ctx.db.execute(sql`SELECT storage_key, filename, content_type FROM files WHERE /*scope:system*/ id = ${i.file_id}::uuid AND status = 'ready' AND deleted_at IS NULL`);
       const f = r.rows[0] as { storage_key: string; filename: string; content_type: string } | undefined;
       if (!f) throw new AppError("not_found", "File chưa sẵn sàng hoặc đã bị xoá.");
+      await assertFileDownload(ctx, i.file_id);
       const d = await storage.createDownloadUrl({ key: f.storage_key, filename: f.filename, contentType: f.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
       ctx.audit({ type: "feedback", id: row.id, details: { file_id: i.file_id } });
       return { url: d.url, expires_at: d.expiresAt.toISOString() };

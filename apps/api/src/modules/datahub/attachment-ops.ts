@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { assertFileDownload } from "../system/file-gate";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import { files, type Executor } from "@soe/db";
@@ -76,6 +77,7 @@ export function attachmentOperations(cfg: Config, storage: StorageDriver) {
         if (!(await attached(ctx.db, acc, [fileId])).has(fileId)) throw new AppError("not_found", "Không tìm thấy file trong bảng này.");
         const [row] = await ctx.db.select().from(files).where(and(systemScope(), eq(files.id, fileId), isNull(files.deletedAt), eq(files.status, "ready"))).limit(1);
         if (!row) throw new AppError("not_found", "Không tìm thấy file.");
+        await assertFileDownload(ctx, row.id);
         const d = await storage.createDownloadUrl({ key: row.storageKey, filename: row.filename, contentType: row.contentType, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
         ctx.audit({ type: "file", id: row.id, details: { filename: row.filename, table_id: acc.tableId } });
         return { url: d.url, expires_at: d.expiresAt.toISOString(), filename: row.filename };

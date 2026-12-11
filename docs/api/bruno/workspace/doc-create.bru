@@ -1,0 +1,31 @@
+meta {
+  name: workspace.doc.create
+  type: http
+  seq: 142
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/docs
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "list_id": "{{list_id}}",
+    "file_id": "{{file_id}}",
+    "name": "name",
+    "note": "note"
+  }
+}
+
+docs {
+  Tải một file vào Tài liệu của list (phiên bản 1). File đã tải lên bằng file.upload.init và file.upload.complete.
+  Quyền: `workspace:task:write`.
+}

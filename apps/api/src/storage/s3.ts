@@ -32,7 +32,7 @@ export class S3StorageDriver implements StorageDriver {
     return { url, method: "PUT", headers: { "content-type": o.contentType }, expiresAt: new Date(Date.now() + o.ttlSeconds * 1000) };
   }
 
-  async createDownloadUrl(o: { key: string; filename: string; contentType: string; ttlSeconds: number }) {
+  async createDownloadUrl(o: { key: string; filename: string; contentType: string; ttlSeconds: number; inline?: boolean }) {
     const safeName = o.filename.replace(/["\r\n]/g, "_");
     const url = await getSignedUrl(
       this.client,
@@ -40,7 +40,7 @@ export class S3StorageDriver implements StorageDriver {
         Bucket: this.bucket,
         Key: o.key,
         ResponseContentType: o.contentType,
-        ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+        ResponseContentDisposition: `${o.inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(safeName)}`,
       }),
       { expiresIn: o.ttlSeconds },
     );

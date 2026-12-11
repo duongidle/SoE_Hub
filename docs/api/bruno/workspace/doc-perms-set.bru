@@ -1,0 +1,37 @@
+meta {
+  name: workspace.doc.perms.set
+  type: http
+  seq: 149
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/perms
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "block_download": false,
+    "hidden": [
+      "{{hidden}}"
+    ],
+    "viewers": [
+      "{{viewer}}"
+    ],
+    "editors": [
+      "{{editor}}"
+    ]
+  }
+}
+
+docs {
+  Đặt quyền riêng của một tài liệu: ẩn khỏi một số người, thêm người ngoài list (cùng cây), người được sửa, chặn tải về.
+  Quyền: `workspace:task:write`.
+}

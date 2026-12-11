@@ -1,0 +1,26 @@
+meta {
+  name: workspace.doc.search
+  type: http
+  seq: 140
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/docs/search
+  body: none
+  auth: none
+}
+
+params:query {
+  q: q
+  ~list_id: {{list_id}}
+  ~limit: 20
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tìm tài liệu theo tên, ghi chú, tên việc và nội dung văn bản trong file (PDF có chữ, DOCX, XLSX, PPTX, MD, TXT), không phân biệt dấu và hoa thường.
+  Quyền: `workspace:task:read`.
+}

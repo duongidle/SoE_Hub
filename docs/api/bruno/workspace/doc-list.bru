@@ -1,0 +1,33 @@
+meta {
+  name: workspace.doc.list
+  type: http
+  seq: 139
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/docs
+  body: none
+  auth: none
+}
+
+params:query {
+  list_id: {{list_id}}
+  ~kind: file
+  ~source: task
+  ~uploader_id: {{uploader_id}}
+  ~task_id: {{task_id}}
+  ~section_id: {{section_id}}
+  ~from: from
+  ~to: to
+  ~limit: 100
+  ~offset: 0
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tài liệu của một list: file đính kèm ở các việc trong list, file tải riêng và link Google Drive, kèm phiên bản hiện hành và quyền của tôi trên từng tài liệu.
+  Quyền: `workspace:task:read`.
+}
