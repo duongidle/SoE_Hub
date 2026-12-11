@@ -33,6 +33,11 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   /** Redirect URI registered in Google Cloud. Default: PUBLIC_URL + /api/auth/callback/google. */
   GOOGLE_REDIRECT_URI: z.string().optional(),
+  /** Linking a Google account for Calendar / Drive (design module10 8.2), separate from login: same client, its own redirect. Default: PUBLIC_URL + /api/google/link/callback. */
+  GOOGLE_LINK_REDIRECT_URI: z.string().optional(),
+  /** Browser key and project number for the Google Picker; without them only the Drive Picker button is hidden. */
+  GOOGLE_API_KEY: z.string().optional(),
+  GOOGLE_APP_ID: z.string().optional(),
 
   /** Web Push (design module6 8). Both keys empty = push off. Generate with `pnpm --filter @soe/api notify:vapid`. Subject: a mailto: or https: URL of the owner. */
   VAPID_PUBLIC_KEY: z.string().optional(),

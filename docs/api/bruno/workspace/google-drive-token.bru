@@ -1,0 +1,21 @@
+meta {
+  name: workspace.google.drive.token
+  type: http
+  seq: 200
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/google/drive/token
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Lấy access token ngắn hạn của riêng tôi để mở hộp chọn file Google Drive trên web.
+  Quyền: `workspace:task:write`.
+}

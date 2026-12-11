@@ -22,6 +22,7 @@ import { registerLocalStorageRoutes } from "./local-storage";
 import { AccessContext, scopeIncludes } from "../auth/access";
 import type { HttpResponder } from "../core/types";
 import { registerGoogleRoutes } from "../modules/auth/google";
+import { registerGoogleLinkRoutes } from "../modules/workspace/google/ops";
 import type { SseHub, SseSignal } from "./sse";
 import { invalidateMetricCache } from "../modules/metrics";
 import type { InvalidateMessage } from "../modules/metrics/runner";
@@ -332,6 +333,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // ---- Google login (optional) ----------------------------------------------------------------------
   await registerGoogleRoutes(app as unknown as FastifyInstance, { config, db: deps.db.db });
+  await registerGoogleLinkRoutes(app as unknown as FastifyInstance, { config, db: deps.db.db });
 
   // ---- local storage driver (dev) -------------------------------------------------------------------
   if (deps.storage instanceof LocalStorageDriver) {

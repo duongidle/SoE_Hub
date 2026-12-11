@@ -35,6 +35,16 @@ export const OptionsSchema = z.strictObject({
   files_per_question: z.number().int().min(1).max(5).optional(),
   /** People the owner named to grade the quiz (the owner always may). */
   graders: z.array(Id).max(50).optional(),
+  /** "Mỗi phiếu gửi tạo một việc" (design module10 5.3): off by default. The task is given by the owner of the form to `assignee_id`. */
+  tasks: z.strictObject({
+    enabled: z.boolean(),
+    assignee_id: Id,
+    list_id: Id.nullable().optional(),
+    /** Name of the task; `{Tên ô}` is the answer to the question with that label. */
+    name_template: z.string().trim().max(200).optional(),
+    /** Tasks a day for this form; more phiếu are gathered into one task "N phiếu mới" (default 50). */
+    daily_cap: z.number().int().min(1).max(DAILY_LIMIT_MAX).optional(),
+  }).optional(),
 });
 export type FormOptions = z.infer<typeof OptionsSchema>;
 

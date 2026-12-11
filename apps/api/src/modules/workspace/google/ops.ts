@@ -1,0 +1,265 @@
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import type { FastifyInstance } from "fastify";
+import { AppError } from "@soe/shared";
+import type { Db } from "@soe/db";
+import { hmac, safeEqual } from "../../../auth/crypto";
+import type { Config } from "../../../config";
+import { defineCommand, defineQuery } from "../../../core/registry";
+import { CreateInput, createTask, loadTask, requireMember, taskOut, TaskOut, type Ctx } from "../tasks";
+import { viewerOf } from "../visibility";
+import { syncUser } from "./calendar";
+import { assertGoogleConfigured, googleApi, googleConfigured, linkRedirectUri, SCOPES } from "./client";
+import { resolveDriveLink } from "./drive";
+import { AddDriveInput, addTaskDrive, DriveAttachOut, RemoveDriveInput, removeTaskDrive } from "./task-drive";
+import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasDriveScope, saveLink, scopesFor } from "./link";
+
+/**
+ * Linking a Google account per person (design module10 8.2, 3.10), separate from Google login: Calendar read-only and Drive (file picker + file names).
+ * The refresh token is encrypted; the calendar cache keeps hours, title and busy flag only. Not for AI connections: it is the person's own account.
+ */
+const Id = z.uuid();
+const READ = "workspace:task:read" as const;
+const WRITE = "workspace:task:write" as const;
+const STATE_TTL_MS = 10 * 60_000;
+
+export const GoogleStatus = z.object({
+  /** False: the server has no Google client id/secret, so the web hides the buttons. */
+  configured: z.boolean(),
+  /** False: no API key / project number, so the Drive picker is hidden (pasting links still works). */
+  picker_configured: z.boolean(),
+  linked: z.boolean(),
+  email: z.string().nullable(),
+  calendar_on: z.boolean(),
+  drive_on: z.boolean(),
+  calendar_ids: z.array(z.string()),
+  /** `revoked`: Google refused the token, connect again. */
+  status: z.enum(["ok", "revoked"]).nullable(),
+  last_error: z.string().nullable(),
+  last_sync_at: z.string().nullable(),
+});
+
+async function statusOf(ctx: Ctx, cfg: Config): Promise<z.infer<typeof GoogleStatus>> {
+  const l = await getLink(ctx.db, ctx.actor.userId);
+  return {
+    configured: googleConfigured(cfg), picker_configured: googleConfigured(cfg) && !!cfg.GOOGLE_API_KEY && !!cfg.GOOGLE_APP_ID, linked: !!l, email: l?.email ?? null,
+    calendar_on: l?.calendar_on ?? false, drive_on: l?.drive_on ?? false, calendar_ids: l?.calendar_ids ?? [], status: l?.status ?? null, last_error: l?.last_error ?? null,
+    last_sync_at: l?.last_sync_at ? new Date(l.last_sync_at).toISOString() : null,
+  };
+}
+
+const signState = (cfg: Config, p: { u: string; c: boolean; d: boolean; exp: number }): string => {
+  const body = Buffer.from(JSON.stringify(p)).toString("base64url");
+  return `${body}.${hmac(cfg.AUTH_SECRET, `google-link:${body}`)}`;
+};
+export function readState(cfg: Config, state: string, now = Date.now()): { u: string; c: boolean; d: boolean } | null {
+  const [body, sig] = state.split(".");
+  if (!body || !sig || !safeEqual(sig, hmac(cfg.AUTH_SECRET, `google-link:${body}`))) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { u: string; c: boolean; d: boolean; exp: number };
+    return p.exp > now ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export const GoogleEvent = z.object({ id: Id, calendar_id: z.string(), title: z.string(), start: z.string(), end: z.string(), all_day: z.boolean(), busy: z.boolean() });
+
+export function workspaceGoogleOperations(cfg: Config) {
+  const NO_AI = { aiAllowed: false, permission: WRITE } as const;
+  return [
+    defineQuery({
+      name: "workspace.google.status",
+      summary: "Trạng thái nối Google của tôi (Calendar, Drive) và việc máy chủ đã cấu hình Google chưa.",
+      permission: READ,
+      aiAllowed: false,
+      input: z.object({}),
+      output: GoogleStatus,
+      http: { method: "GET", path: "/workspace/google" },
+      handler: async (ctx) => statusOf(ctx, cfg),
+    }),
+    defineCommand({
+      name: "workspace.google.connect",
+      summary: "Bắt đầu nối tài khoản Google: trả địa chỉ để mở trang cấp quyền của Google (Calendar chỉ đọc và/hoặc Drive).",
+      description: "Chưa cấu hình Google: lỗi conflict `google_not_configured`. Sau khi người dùng đồng ý, Google đưa trình duyệt về /api/google/link/callback rồi về Cài đặt. Nối lại để đổi quyền (thêm Calendar hoặc Drive).",
+      ...NO_AI,
+      audit: "none",
+      input: z.object({ calendar: z.boolean().default(true), drive: z.boolean().default(false) }).refine((i) => i.calendar || i.drive, "Chọn ít nhất Calendar hoặc Drive."),
+      output: z.object({ url: z.string() }),
+      http: { method: "POST", path: "/workspace/google/connect" },
+      handler: async (ctx, i) => {
+        assertGoogleConfigured(cfg);
+        const state = signState(cfg, { u: ctx.actor.userId, c: i.calendar, d: i.drive, exp: Date.now() + STATE_TTL_MS });
+        return { url: googleApi(cfg).authUrl({ state, scopes: scopesFor(i), redirectUri: linkRedirectUri(cfg) }) };
+      },
+    }),
+    defineCommand({
+      name: "workspace.google.update",
+      summary: "Chọn lịch Google dùng để trừ giờ họp (mã lịch), hoặc bật/tắt Calendar, Drive đã được cấp quyền.",
+      description: "Bật Calendar hay Drive khi chưa cấp quyền tương ứng: lỗi `google_scope_missing` (gọi workspace.google.connect để cấp). Đổi lịch hoặc bật Calendar thì đồng bộ ngay.",
+      ...NO_AI,
+      input: z.object({ calendar_on: z.boolean().optional(), drive_on: z.boolean().optional(), calendar_ids: z.array(z.string().max(300)).max(30).optional() }),
+      output: GoogleStatus,
+      http: { method: "PATCH", path: "/workspace/google" },
+      handler: async (ctx, i) => {
+        const l = await getLink(ctx.db, ctx.actor.userId);
+        if (!l) throw new AppError("conflict", "Bạn chưa nối tài khoản Google.", { reason: "google_not_linked" });
+        if (i.calendar_on && !hasCalendarScope(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền Google Calendar. Nối lại và chọn Calendar.", { reason: "google_scope_missing", scope: "calendar" });
+        if (i.drive_on && !hasDriveScope(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền Google Drive. Nối lại và chọn Drive.", { reason: "google_scope_missing", scope: "drive" });
+        const calOn = i.calendar_on ?? l.calendar_on;
+        const ids = `{${(i.calendar_ids ?? l.calendar_ids).map((c) => `"${c.replace(/["\\]/g, "")}"`).join(",")}}`;
+        await ctx.db.execute(sql`UPDATE ws_google_links SET calendar_on = ${calOn}, drive_on = ${i.drive_on ?? l.drive_on}, calendar_ids = ${ids}::text[], updated_at = now() /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
+        if (!calOn) await ctx.db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
+        else if (i.calendar_ids || (i.calendar_on && !l.calendar_on)) await syncUser(ctx.db, cfg, ctx.actor.userId);
+        return statusOf(ctx, cfg);
+      },
+    }),
+    defineQuery({
+      name: "workspace.google.calendars",
+      summary: "Các lịch Google của tôi để chọn lịch dùng (đọc trực tiếp từ Google).",
+      permission: READ,
+      aiAllowed: false,
+      input: z.object({}),
+      output: z.object({ items: z.array(z.object({ id: z.string(), summary: z.string(), primary: z.boolean() })) }),
+      http: { method: "GET", path: "/workspace/google/calendars" },
+      handler: async (ctx) => ({ items: await googleApi(cfg).listCalendars(await accessTokenFor(ctx.db, cfg, ctx.actor.userId)) }),
+    }),
+    defineCommand({
+      name: "workspace.google.disconnect",
+      summary: "Ngắt kết nối Google: xoá token và bộ đệm lịch của tôi.",
+      ...NO_AI,
+      input: z.object({}),
+      output: GoogleStatus,
+      http: { method: "POST", path: "/workspace/google/disconnect" },
+      handler: async (ctx) => {
+        await disconnect(ctx.db, cfg, ctx.actor.userId);
+        return statusOf(ctx, cfg);
+      },
+    }),
+    defineCommand({
+      name: "workspace.google.sync",
+      summary: "Làm mới lịch Google của tôi ngay (nút Làm mới).",
+      ...NO_AI,
+      audit: "none",
+      input: z.object({}),
+      output: z.object({ events: z.number().int(), calendars: z.number().int() }),
+      http: { method: "POST", path: "/workspace/google/sync" },
+      handler: async (ctx) => syncUser(ctx.db, cfg, ctx.actor.userId),
+    }),
+    defineQuery({
+      name: "workspace.google.event.list",
+      summary: "Họp Google của tôi trong khoảng ngày (khối [M] trên Lịch): chỉ giờ, tên, bận/rảnh. Không có lịch của người khác.",
+      permission: READ,
+      aiAllowed: false,
+      input: z.object({ from: z.iso.date(), to: z.iso.date() }),
+      output: z.object({ linked: z.boolean(), items: z.array(GoogleEvent) }),
+      http: { method: "GET", path: "/workspace/google/events" },
+      handler: async (ctx, i) => {
+        const l = await getLink(ctx.db, ctx.actor.userId);
+        if (!l || !l.calendar_on) return { linked: false, items: [] };
+        const r = await ctx.db.execute(sql`SELECT id, calendar_id, title, starts_at, ends_at, all_day, busy FROM ws_calendar_events /*scope:system*/
+          WHERE user_id = ${ctx.actor.userId}::uuid AND starts_at < (${i.to}::date + 1)::timestamptz AND ends_at > ${i.from}::date::timestamptz ORDER BY starts_at, id LIMIT 2000`);
+        return {
+          linked: true,
+          items: (r.rows as { id: string; calendar_id: string; title: string; starts_at: Date; ends_at: Date; all_day: boolean; busy: boolean }[]).map((x) => ({ id: x.id, calendar_id: x.calendar_id, title: x.title, start: new Date(x.starts_at).toISOString(), end: new Date(x.ends_at).toISOString(), all_day: x.all_day, busy: x.busy })),
+        };
+      },
+    }),
+    defineCommand({
+      name: "workspace.google.event.to_meeting",
+      summary: "\"Gắn vào deal\": tạo việc Họp chép giờ và tên của một họp Google, gắn dòng deal đã chọn. Không ghi ngược lên Google.",
+      description: "Chọn dòng deal tôi xem được (`row_table_id`, `row_id`). Bấm lần hai cho cùng họp thì trả lại việc đã tạo. Họp cả ngày chép từ 00:00 đến 24:00.",
+      ...NO_AI,
+      input: z.object({ event_id: Id, row_table_id: Id, row_id: Id, list_id: Id.optional() }),
+      output: TaskOut,
+      http: { method: "POST", path: "/workspace/google/events/:event_id/meeting", status: 201 },
+      handler: async (ctx, i) => {
+        const v = await viewerOf(ctx);
+        requireMember(v);
+        const e = (await ctx.db.execute(sql`SELECT id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/ WHERE id = ${i.event_id}::uuid AND user_id = ${v.userId}::uuid`)).rows[0] as { id: string; title: string; starts_at: Date; ends_at: Date } | undefined;
+        if (!e) throw new AppError("not_found", "Không tìm thấy họp này trong lịch của bạn.");
+        const had = (await ctx.db.execute(sql`SELECT id FROM ws_tasks /*scope:system*/ WHERE source_module = 'google_calendar' AND source_ref = ${e.id} AND created_by = ${v.userId}::uuid AND deleted_at IS NULL LIMIT 1`)).rows[0] as { id: string } | undefined;
+        if (had) return taskOut(await loadTask(ctx, v, had.id));
+        const t = await createTask(ctx, CreateInput.parse({
+          name: e.title.slice(0, 200), kind: "meeting", assignee_id: v.userId, plan_start: new Date(e.starts_at).toISOString(), plan_end: new Date(e.ends_at).toISOString(),
+          row_table_id: i.row_table_id, row_id: i.row_id, ...(i.list_id ? { list_id: i.list_id } : {}), source_module: "google_calendar", source_ref: e.id,
+        }));
+        return taskOut(t);
+      },
+    }),
+    defineCommand({
+      name: "workspace.google.drive.token",
+      summary: "Lấy access token ngắn hạn (khoảng 1 giờ) của riêng tôi để mở hộp chọn file Google Drive trên web, kèm khoá trình duyệt và mã dự án của Picker.",
+      description: "Cần đã nối Drive. Thiếu `GOOGLE_API_KEY` hoặc `GOOGLE_APP_ID` thì `picker_configured` false: web ẩn nút \"Chọn từ Google Drive\". Token chỉ người gọi nhận được.",
+      ...NO_AI,
+      audit: "none",
+      input: z.object({}),
+      output: z.object({ access_token: z.string(), expires_in: z.number().int(), client_id: z.string(), api_key: z.string(), app_id: z.string() }),
+      http: { method: "POST", path: "/workspace/google/drive/token" },
+      handler: async (ctx) => {
+        assertGoogleConfigured(cfg);
+        if (!cfg.GOOGLE_API_KEY || !cfg.GOOGLE_APP_ID) throw new AppError("conflict", "Chưa cấu hình hộp chọn file Google (GOOGLE_API_KEY, GOOGLE_APP_ID).", { reason: "google_picker_not_configured" });
+        const l = await getLink(ctx.db, ctx.actor.userId);
+        if (!l || !l.drive_on || !hasDriveScope(l.scopes)) throw new AppError("conflict", "Bạn chưa nối Google Drive. Vào Cài đặt để nối.", { reason: "google_drive_not_linked" });
+        return { access_token: await accessTokenFor(ctx.db, cfg, ctx.actor.userId), expires_in: 3000, client_id: cfg.GOOGLE_CLIENT_ID!, api_key: cfg.GOOGLE_API_KEY, app_id: cfg.GOOGLE_APP_ID };
+      },
+    }),
+    defineCommand({
+      name: "workspace.task.drive.add",
+      summary: "Đính kèm link Google Drive vào một việc (Mô tả hoặc Kết quả): tên file và icon lấy từ Drive khi người dùng đã nối Drive, hoặc từ hộp chọn file của Google.",
+      description: "Cùng quyền với đính kèm file. Tối đa 10 link Drive mỗi phần. Tên bỏ trống mà không lấy được từ Google thì là \"Link Google Drive\". Link hiện ở Tài liệu của list (không có phiên bản).",
+      permission: WRITE,
+      aiAllowed: true,
+      input: AddDriveInput,
+      output: DriveAttachOut,
+      http: { method: "POST", path: "/workspace/tasks/:id/drive", status: 201 },
+      handler: async (ctx, i) => addTaskDrive(ctx, cfg, i),
+    }),
+    defineCommand({
+      name: "workspace.task.drive.remove",
+      summary: "Gỡ link Google Drive khỏi một việc (người đính kèm hoặc người giao).",
+      permission: WRITE,
+      aiAllowed: true,
+      input: RemoveDriveInput,
+      output: z.object({ removed: z.literal(true) }),
+      http: { method: "DELETE", path: "/workspace/tasks/:id/drive/:doc_id" },
+      handler: async (ctx, i) => removeTaskDrive(ctx, i),
+    }),
+    defineQuery({
+      name: "workspace.google.drive.resolve",
+      summary: "Dán link Drive: đổi thành tên file (kèm loại và icon). Không lấy được thì trả link thường, không báo lỗi.",
+      permission: READ,
+      aiAllowed: false,
+      input: z.object({ url: z.string().trim().min(1).max(2000) }),
+      output: z.object({ url: z.string(), resolved: z.boolean(), name: z.string().nullable(), drive_file_id: z.string().nullable(), mime: z.string().nullable(), icon: z.string().nullable() }),
+      http: { method: "GET", path: "/workspace/google/drive/resolve" },
+      handler: async (ctx, i) => resolveDriveLink(ctx.db, cfg, ctx.actor.userId, i.url),
+    }),
+  ];
+}
+
+/** The page Google sends the browser back to. The session cookie must be the same person who started (a link sent to somebody else links nothing). */
+export async function registerGoogleLinkRoutes(app: FastifyInstance, deps: { config: Config; db: Db }): Promise<void> {
+  const { config, db } = deps;
+  app.get("/api/google/link/callback", async (req, reply) => {
+    const q = req.query as { code?: string; state?: string; error?: string };
+    const back = (ok: boolean, message?: string) => reply.redirect(`/cai-dat?${ok ? "google=ok" : `google_loi=${encodeURIComponent(message ?? "Không nối được Google.")}`}`, 302);
+    if (!googleConfigured(config)) return back(false, "Chưa cấu hình Google.");
+    if (!req.actor) return reply.redirect("/dang-nhap", 302);
+    if (q.error) return back(false, q.error === "access_denied" ? "Bạn đã không cấp quyền cho Google." : "Google từ chối: " + q.error);
+    const st = q.state ? readState(config, q.state) : null;
+    if (!st || !q.code || st.u !== req.actor.userId) return back(false, "Phiên nối Google không hợp lệ hoặc đã hết hạn. Thử lại.");
+    try {
+      const tok = await googleApi(config).exchangeCode(q.code, linkRedirectUri(config));
+      const granted = tok.scope.split(/\s+/);
+      const calendar = st.c && granted.includes(SCOPES.calendar);
+      const drive = st.d && granted.includes(SCOPES.driveFile);
+      await saveLink(db, config, { userId: st.u, email: tok.email, scopes: granted, refreshToken: tok.refreshToken, calendar, drive });
+      if (calendar) await syncUser(db, config, st.u).catch((e) => req.log.warn({ err: e }, "first google calendar sync failed"));
+      return back(true);
+    } catch (e) {
+      req.log.error({ err: e }, "google link failed");
+      return back(false, e instanceof AppError ? e.message : "Không nối được Google.");
+    }
+  });
+}

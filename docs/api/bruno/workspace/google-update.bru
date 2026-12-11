@@ -1,0 +1,29 @@
+meta {
+  name: workspace.google.update
+  type: http
+  seq: 200
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/workspace/google
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "calendar_on": true,
+    "calendar_ids": []
+  }
+}
+
+docs {
+  Chọn lịch Google dùng để trừ giờ họp, hoặc bật/tắt Calendar, Drive đã được cấp quyền.
+  Quyền: `workspace:task:write`.
+}

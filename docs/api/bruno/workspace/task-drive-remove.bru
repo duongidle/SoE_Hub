@@ -1,0 +1,21 @@
+meta {
+  name: workspace.task.drive.remove
+  type: http
+  seq: 200
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/drive/{{doc_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Gỡ link Google Drive khỏi một việc.
+  Quyền: `workspace:task:write`.
+}

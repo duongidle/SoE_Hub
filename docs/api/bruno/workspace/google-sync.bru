@@ -1,0 +1,21 @@
+meta {
+  name: workspace.google.sync
+  type: http
+  seq: 200
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/google/sync
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Làm mới lịch Google của tôi ngay.
+  Quyền: `workspace:task:write`.
+}

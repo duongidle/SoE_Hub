@@ -1,0 +1,29 @@
+meta {
+  name: workspace.google.connect
+  type: http
+  seq: 200
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/google/connect
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "calendar": true,
+    "drive": false
+  }
+}
+
+docs {
+  Bắt đầu nối tài khoản Google: trả địa chỉ để mở trang cấp quyền của Google (Calendar chỉ đọc và/hoặc Drive).
+  Quyền: `workspace:task:write`.
+}

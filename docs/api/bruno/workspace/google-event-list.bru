@@ -1,0 +1,25 @@
+meta {
+  name: workspace.google.event.list
+  type: http
+  seq: 200
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/google/events
+  body: none
+  auth: none
+}
+
+params:query {
+  from: 2026-12-14
+  to: 2026-12-20
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Họp Google của tôi trong khoảng ngày: chỉ giờ, tên, bận/rảnh.
+  Quyền: `workspace:task:read`.
+}

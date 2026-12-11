@@ -484,6 +484,15 @@ export const formManageOperations = [
         const ok = await ctx.db.execute(sql`SELECT id FROM users WHERE /*scope:system*/ kind = 'person' AND status = 'active' AND id = ANY(${`{${i.options.graders.join(",")}}`}::uuid[])`);
         if (ok.rows.length !== new Set(i.options.graders).size) throw new AppError("validation_error", "Người chấm phải là tài khoản đang hoạt động.", { reason: "grader_invalid" });
       }
+      if (i.options?.tasks?.enabled) {
+        const t = i.options.tasks;
+        const ok = await ctx.db.execute(sql`SELECT id FROM users WHERE /*scope:system*/ kind = 'person' AND status = 'active' AND id = ${t.assignee_id}::uuid`);
+        if (ok.rows.length !== 1) throw new AppError("validation_error", "Người nhận việc phải là tài khoản đang hoạt động.", { reason: "task_assignee_invalid" });
+        if (t.list_id) {
+          const l = await ctx.db.execute(sql`SELECT id FROM ws_lists /*scope:system*/ WHERE id = ${t.list_id}::uuid AND deleted_at IS NULL`);
+          if (l.rows.length !== 1) throw new AppError("validation_error", "List nhận việc không tồn tại.", { reason: "task_list_invalid" });
+        }
+      }
       if (access === "public" && options.one_per_user) throw new AppError("validation_error", "\"Mỗi người một phản hồi\" chỉ dùng cho form nội bộ.", { reason: "one_per_user_public" });
       if (options.open_at && options.close_at && new Date(options.open_at) >= new Date(options.close_at)) throw new AppError("validation_error", "Giờ đóng phải sau giờ mở.");
       await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET name = ${i.name ?? f.name}, access = ${access}, audience = ${JSON.stringify(i.audience ?? f.audience)}::jsonb, options = ${JSON.stringify(options)}::jsonb,

@@ -16,6 +16,7 @@ import { isEmptyAnswer, publicConfig, questionsOf, visibleBlocks, flatten, type 
 import { disabledIds, isInternalOnly } from "./ops";
 import { attemptsOf, gradeAnswers, scoreCells, summarize, type Result } from "./quiz";
 import { completeTaskByForm } from "../workspace/form-complete";
+import { taskFromResponse } from "../workspace/form-tasks";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { notifyGraders, quizView, type QuizSubmitView } from "./grade";
 import { DAILY_LIMIT_MAX, Id, ownerCtx, VERSION_COLUMN_NAME, liveColumns, loadFormRow, responseCount, stateOf, tableAlive, versionConfig, type FormRow, type LiveColumn } from "./shared";
@@ -220,10 +221,36 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
       });
     }
   }
+  // "Mỗi phiếu gửi tạo một việc" (design module10 5.3): also for a public form. Never fails the submit; the owner is told when the task cannot be made.
+  if (f.options.tasks?.enabled) {
+    const values = questions
+      .filter((q) => !disabled.has(q.id) && visible.has(q.id) && !isEmptyAnswer(answers[q.id]))
+      .map((q) => ({ label: q.label, value: answerText(q, answers[q.id]) }));
+    const made = await taskFromResponse(ctx.db, f, { id, rowId, values }, ctx.requestId);
+    if (made?.failed) {
+      ctx.log?.error({ form_id: f.id, response_id: id, reason: made.failed.reason }, "form response could not make its task");
+      await notify.send(ctx.db as never, {
+        type: NOTIFICATION_TYPES.formTaskFailed,
+        recipients: [f.ownerId],
+        actor: null,
+        object: { type: "form", id: f.id },
+        sourceEventId: stableId("form.task.failed", id),
+        render: () => ({ title: "Phiếu mới chưa tạo được việc", body: `Form "${f.name}" nhận phiếu mới nhưng chưa tạo được việc: ${made.failed!.reason}`, link: `/form/${f.id}`, data: { form_id: f.id, response_id: id } }),
+      });
+    }
+  }
   if (!publicMode && filler) await ctx.db.execute(sql`/*scope:system*/ DELETE FROM form_drafts WHERE form_id = ${f.id}::uuid AND user_id = ${filler.userId}::uuid`);
   if (f.options.max_responses && (await responseCount(ctx.db, f.id)) >= f.options.max_responses) await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET status = 'closed', updated_at = now() WHERE id = ${f.id}::uuid AND status = 'open'`);
   ctx.audit({ type: "form", id: f.id, details: { code: f.code, form_version: f.publishedVersion, ...(publicMode ? { public: true, ip: ctx.client?.ip ?? null } : {}) } });
   return { id, row_id: rowId, form_version: f.publishedVersion, replayed: false, thank_you: thankYou, quiz: quiz ? await quizView(ctx.db, f, id) : null };
+}
+
+/** The answer as text for the name of a task: the labels of chosen options, a list joined by commas. */
+function answerText(q: Question, v: unknown): string {
+  const labelOf = (x: unknown): string => String((q as { options?: { id?: string; label: string }[] }).options?.find((o) => o.id === x)?.label ?? x);
+  if (Array.isArray(v)) return v.map(labelOf).join(", ");
+  if (v !== null && typeof v === "object") return "";
+  return labelOf(v);
 }
 
 /** Errors of the table writer name a column; the person needs the question (design module7 2.3b: a duplicate shows under the right question). */

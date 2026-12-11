@@ -1,0 +1,20 @@
+meta {
+  name: workspace.google.status
+  type: http
+  seq: 200
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/google
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Trạng thái nối Google của tôi (Calendar, Drive) và việc máy chủ đã cấu hình Google chưa.
+  Quyền: `workspace:task:read`.
+}

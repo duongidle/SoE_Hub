@@ -1,0 +1,20 @@
+meta {
+  name: workspace.google.calendars
+  type: http
+  seq: 200
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/google/calendars
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các lịch Google của tôi để chọn lịch dùng.
+  Quyền: `workspace:task:read`.
+}

@@ -62,10 +62,13 @@ export const WorkloadDay = z.object({
   /** Minutes past the capacity (0 when not overloaded). */
   over_min: z.number().int(),
   tasks: z.array(WorkloadTask),
-  meetings: z.array(z.object({ id: Id.nullable(), name: z.string().nullable(), start: z.string(), end: z.string() })),
+  /** `source`: a Workhub meeting (`task`) or an event of the person's Google Calendar (`google`, id always null; the name only for the person themself). */
+  meetings: z.array(z.object({ id: Id.nullable(), name: z.string().nullable(), start: z.string(), end: z.string(), source: z.enum(["task", "google"]) })),
 });
 export const WorkloadOut = z.object({
   person_id: Id,
+  /** Whether this person's Google Calendar is linked (so its meetings are taken off the capacity). Null when somebody else is viewed: Leader and Manager only see the hours. */
+  calendar_linked: z.boolean().nullable(),
   from: z.string(),
   to: z.string(),
   shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }),
@@ -105,14 +108,18 @@ export async function shiftOf(db: Executor, userId: string, cfg: WorkloadConfig)
   return r ? { shift: { start: r.shift_start, end: r.shift_end }, isDefault: false } : { shift: cfg.defaultShift, isDefault: true };
 }
 
+interface CalEvent { title: string; start: Date; end: Date }
 interface PersonData {
+  /** Busy events of the person's Google Calendar (hours and title; Leader and Manager never get the title). */
+  cal: CalEvent[];
+  calendarLinked: boolean;
   pub: TRow[];
   priv: TRow[];
   attend: TRow[];
   unscheduled: number;
   truncated: boolean;
 }
-const emptyData = (): PersonData => ({ pub: [], priv: [], attend: [], unscheduled: 0, truncated: false });
+const emptyData = (): PersonData => ({ cal: [], calendarLinked: false, pub: [], priv: [], attend: [], unscheduled: 0, truncated: false });
 const OPEN_SQL = sql`('todo', 'doing', 'review')`;
 const ROW_COLS = sql`t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority`;
 
@@ -144,6 +151,12 @@ async function readPeople(db: Executor, v: Viewer, ids: string[], from: string, 
     if (r.rn > MAX_TASKS) d.truncated = true;
     else d.pub.push(r);
   }
+  // Google Calendar cache of these people: busy events around the range (the capacity is cut by the hours of each day).
+  const cal = (await db.execute(sql`SELECT user_id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/
+    WHERE user_id = ANY(${uuidArray(ids)}) AND busy AND starts_at < (${to}::date + 2)::timestamptz AND ends_at > (${from}::date - 1)::timestamptz ORDER BY starts_at LIMIT 20000`)).rows as { user_id: string; title: string; starts_at: Date; ends_at: Date }[];
+  for (const r of cal) out.get(r.user_id)?.cal.push({ title: r.title, start: new Date(r.starts_at), end: new Date(r.ends_at) });
+  const linked = (await db.execute(sql`SELECT user_id FROM ws_google_links /*scope:system*/ WHERE user_id = ANY(${uuidArray(ids)}) AND calendar_on AND status = 'ok'`)).rows as { user_id: string }[];
+  for (const r of linked) out.get(r.user_id)!.calendarLinked = true;
   for (const r of priv) out.get(r.pid)!.priv.push(r);
   for (const r of attend) out.get(r.pid)?.attend.push(r);
   for (const d of out.values()) d.unscheduled = d.pub.filter((t) => t.kind === "task" && !t.due_date).length;
@@ -303,11 +316,14 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
   const hours = hoursOf(pre, personId, [...tasksRows, ...meetingRows.filter((m) => !m.plan_end && !(m.estimate_min ?? 0))], cfg, addDays(to, MEDIAN_REACH_DAYS));
 
   // Meetings as blocks of time.
-  const meetings = meetingRows.map((m) => {
+  const meetings: { row: { id: string | null; name: string }; start: Date; end: Date; hidden: boolean; source: "task" | "google" }[] = meetingRows.map((m) => {
     const start = asDate(m.plan_start)!;
     const end = asDate(m.plan_end) ?? new Date(start.getTime() + (m.estimate_min && m.estimate_min > 0 ? m.estimate_min : (hours.get(m.id)?.minutes ?? 120)) * 60000);
-    return { row: m, start, end, hidden: data.attend.includes(m) || (data.priv.includes(m) && !self) };
+    return { row: m, start, end, hidden: data.attend.includes(m) || (data.priv.includes(m) && !self), source: "task" as const };
   });
+  // Google events are blocks of time like a Workhub meeting: two at the same time (or a Workhub meeting made from one) count once in `dayCapacity`, an all-day
+  // event covers the whole working window of its days, and an event marked "free" in Google is not in `cal` at all (`busy`).
+  for (const e of data.cal) meetings.push({ row: { id: null, name: e.title }, start: e.start, end: e.end, hidden: !self, source: "google" });
 
   const place: PlaceTask[] = [];
   const by = new Map(tasksRows.map((t) => [t.id, t]));
@@ -343,7 +359,7 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
             .sort((a, b) => (PRIORITY_RANK[a.priority ?? ""] ?? 3) - (PRIORITY_RANK[b.priority ?? ""] ?? 3) || b.minutes - a.minutes || a.id.localeCompare(b.id))
         : [],
       meetings: o.detail
-        ? mt.map((m) => ({ id: m.hidden ? null : m.row.id, name: m.hidden ? null : m.row.name, start: m.start.toISOString(), end: m.end.toISOString() }))
+        ? mt.map((m) => ({ id: m.hidden ? null : m.row.id, name: m.hidden ? null : m.row.name, start: m.start.toISOString(), end: m.end.toISOString(), source: m.source }))
         : [],
     };
   });
@@ -357,7 +373,7 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
         .map((m) => ({ ...m, name: by.get(m.task_id)?.name ?? null }))
     : [];
   return {
-    person_id: personId, from, to, shift: { ...shift, is_default: isDefault }, days: out, unscheduled: data.unscheduled, no_estimate, overdue,
+    person_id: personId, calendar_linked: self ? data.calendarLinked : null, from, to, shift: { ...shift, is_default: isDefault }, days: out, unscheduled: data.unscheduled, no_estimate, overdue,
     overloaded_days: out.filter((d) => d.overloaded).length, total_planned_min: out.reduce((n, d) => n + d.planned_min, 0), total_capacity_min: out.reduce((n, d) => n + d.capacity_min, 0),
     truncated: data.truncated, suggestions,
   };

@@ -60,13 +60,13 @@ export function workspaceDocOperations(cfg: Config, storage: StorageDriver) {
     defineCommand({
       name: "workspace.doc.link.create",
       summary: "Thêm link Google Drive vào Tài liệu của list (không có phiên bản, không tính hạn mức).",
-      description: "Chỉ nhận https://drive.google.com hoặc https://docs.google.com. Tên do người dùng đặt. Chỉ tìm được theo tên và ghi chú; ai mở được file là do quyền chia sẻ của Drive.",
+      description: "Chỉ nhận https://drive.google.com hoặc https://docs.google.com. Tên do người dùng đặt; bỏ trống thì lấy tên file từ Google Drive (cần đã nối Drive và xem được file), không lấy được thì dùng \"Link Google Drive\". Chọn từ hộp chọn file của Google thì gửi thêm `drive_file_id`, `drive_mime` để hiện icon. Chỉ tìm được theo tên và ghi chú; ai mở được file là do quyền chia sẻ của Drive.",
       permission: WRITE,
       aiAllowed: true,
       input: CreateLinkInput,
       output: DocDetail,
       http: { method: "POST", path: "/workspace/docs/links", status: 201 },
-      handler: async (ctx, i) => createLink(ctx, i),
+      handler: async (ctx, i) => createLink(ctx, i, cfg),
     }),
     defineCommand({
       name: "workspace.doc.update",

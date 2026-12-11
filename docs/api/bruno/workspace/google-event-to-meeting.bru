@@ -1,0 +1,29 @@
+meta {
+  name: workspace.google.event.to_meeting
+  type: http
+  seq: 200
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/google/events/{{event_id}}/meeting
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "row_table_id": "{{table_id}}",
+    "row_id": "{{row_id}}"
+  }
+}
+
+docs {
+  "Gắn vào deal": tạo việc Họp chép giờ và tên của một họp Google, gắn dòng deal đã chọn.
+  Quyền: `workspace:task:write`.
+}

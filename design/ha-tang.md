@@ -50,6 +50,20 @@ Mỗi quý thử khôi phục một lần lên máy dev. Backup chưa từng kh�
 
 Server chỉ chấp nhận email đã có tài khoản trong SoE Hub, nên một người lạ có tài khoản Google cũng không vào được.
 
+### 4b. Nối Google Calendar và Drive từng người (Module 10, ứng dụng Internal)
+
+Mỗi người tự nối trong Cài đặt cá nhân; tách khỏi đăng nhập Google (người đăng nhập bằng email + mật khẩu vẫn nối được). Dùng **cùng OAuth client** với mục 4 nhưng một redirect riêng.
+
+1. Google Cloud project tạo bằng tài khoản quản trị Google Workspace của công ty. Mục **OAuth consent screen**: loại **Internal** (chỉ tài khoản Workspace của công ty nối được, **không cần Google thẩm định**).
+2. Bật hai API: **Google Calendar API** và **Google Drive API**. Thêm **Google Picker API** nếu dùng hộp chọn file.
+3. Quyền (scope) hệ thống xin theo lựa chọn của từng người: `openid`, `email`; Calendar chỉ đọc `https://www.googleapis.com/auth/calendar.readonly`; Drive `https://www.googleapis.com/auth/drive.file` (hộp chọn file, chỉ file người đó chọn) và `https://www.googleapis.com/auth/drive.metadata.readonly` (đổi link dán thành tên file). Với ứng dụng Internal, các quyền này không phải qua thẩm định.
+4. **OAuth client ID** (Web application, dùng lại client của mục 4) thêm **Authorized redirect URI**:
+   - Dev (localhost): `http://localhost:3000/api/google/link/callback` (và `http://localhost:5173/api/google/link/callback` nếu mở web qua cổng Vite). Thêm cả **Authorized JavaScript origins** `http://localhost:3000`, `http://localhost:5173` cho Google Picker.
+   - Thật: `https://<domain>/api/google/link/callback`.
+5. **API key** (Credentials → API key), giới hạn theo HTTP referrer của domain, chỉ cho Google Picker API. **Project number** là số đứng đầu Client ID (trước dấu `-`).
+6. `.env` của server (xem `.env.example`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (có sẵn), `GOOGLE_LINK_REDIRECT_URI` (bỏ trống thì là `PUBLIC_URL` + `/api/google/link/callback`), `GOOGLE_API_KEY`, `GOOGLE_APP_ID` (số dự án). Thiếu API key hoặc app id thì chỉ ẩn nút "Chọn từ Google Drive", phần còn lại vẫn chạy. Chưa có client id/secret thì mọi lệnh Google trả "Chưa cấu hình Google" và web ẩn nút nối.
+7. Refresh token lưu **mã hoá** (AES-GCM, khoá từ `AUTH_SECRET`): đổi `AUTH_SECRET` thì mọi người phải nối lại. Ngắt kết nối xoá token và bộ đệm lịch.
+
 ## 5. Kết nối AI
 
 - Không cần đăng ký gì với Anthropic hay OpenAI.

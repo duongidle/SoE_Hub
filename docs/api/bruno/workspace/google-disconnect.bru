@@ -1,0 +1,21 @@
+meta {
+  name: workspace.google.disconnect
+  type: http
+  seq: 200
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/google/disconnect
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Ngắt kết nối Google: xoá token và bộ đệm lịch của tôi.
+  Quyền: `workspace:task:write`.
+}

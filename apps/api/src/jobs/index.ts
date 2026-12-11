@@ -10,6 +10,7 @@ import { sweepRecurrences } from "../modules/workspace/recurrence";
 import { purgeContentVersions } from "../modules/workspace/content-versions";
 import { runTimedReminders, runWorkspaceDueRules } from "../modules/workspace/due";
 import { runWorkloadWarnings } from "../modules/workspace/workload-warn";
+import { syncAllCalendars } from "../modules/workspace/google/calendar";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
@@ -257,6 +258,15 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await runTimedReminders(db);
       if (n > 0) logger.info({ job: "workspace-timed-reminders", sent: n }, "workspace timed reminders sent");
+    },
+  },
+  {
+    name: "workspace-google-calendar-sync",
+    cron: "*/15 * * * *",
+    description: "Mỗi 15 phút đọc lại lịch Google của những người đã nối (chỉ giờ, tên, bận/rảnh) vào bộ đệm; sự kiện đã huỷ bị xoá. Chưa cấu hình Google thì bỏ qua.",
+    async run({ db, config, logger }) {
+      const n = await syncAllCalendars(db, config, logger);
+      if (n > 0) logger.info({ job: "workspace-google-calendar-sync", users: n }, "google calendars synced");
     },
   },
   ...datahubJobs,

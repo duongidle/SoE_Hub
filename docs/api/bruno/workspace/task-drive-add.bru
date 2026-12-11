@@ -1,0 +1,29 @@
+meta {
+  name: workspace.task.drive.add
+  type: http
+  seq: 200
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/drive
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "region": "description",
+    "url": "https://drive.google.com/file/d/FILE_ID/view"
+  }
+}
+
+docs {
+  Đính kèm link Google Drive vào một việc (Mô tả hoặc Kết quả).
+  Quyền: `workspace:task:write`.
+}

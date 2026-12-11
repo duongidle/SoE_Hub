@@ -10,6 +10,7 @@ import { emitList } from "./events";
 import { loadList, permissionMatrix, roleAllows } from "./lists";
 import { assertPeople, requireMember, type Ctx } from "./tasks";
 import { viewerOf, visiblePred } from "./visibility";
+import { driveIdOf, driveKindOf, isDriveUrl, resolveDriveLink } from "./google/drive";
 
 /**
  * Documents of a list (design module10 2.5): files and Google Drive links, gathered from the attachments of the tasks of the list and uploaded straight to
@@ -42,6 +43,10 @@ export const DocOut = z.object({
   version: z.number().int().nullable(),
   version_count: z.number().int(),
   drive_url: z.string().nullable(),
+  /** Google Drive link: file id, MIME type and the kind of icon (docs, sheets, slides, forms, pdf, folder, image, video, file) when known. */
+  drive_file_id: z.string().nullable(),
+  drive_mime: z.string().nullable(),
+  drive_icon: z.string().nullable(),
   uploaded_by: z.object({ id: Id.nullable(), name: z.string().nullable() }),
   block_download: z.boolean(),
   text: z.object({ status: z.enum(["pending", "done", "skipped", "failed"]), truncated: z.boolean() }).nullable(),
@@ -83,6 +88,7 @@ function docOut(x: Raw, score?: number): DocOutT {
     size_bytes: x.size_bytes === null || x.size_bytes === undefined ? null : Number(x.size_bytes),
     version: x.doc_version === null || x.doc_version === undefined ? null : Number(x.doc_version),
     version_count: Number(x.version_count ?? 0), drive_url: (x.drive_url as string | null) ?? null,
+    drive_file_id: (x.drive_file_id as string | null) ?? null, drive_mime: (x.drive_mime as string | null) ?? null, drive_icon: (x.drive_icon as string | null) ?? null,
     uploaded_by: { id: (x.created_by as string | null) ?? null, name: (x.uploader_name as string | null) ?? null },
     block_download: x.block_download as boolean,
     text: x.text_status ? { status: x.text_status as "pending" | "done" | "skipped" | "failed", truncated: x.text_truncated === true } : null,
@@ -104,7 +110,7 @@ async function selectDocs(ctx: Ctx, dv: DocViewer, o: SelectOpts): Promise<{ row
   const me = dv.v.userId;
   const rights = docRightSql(dv);
   const where = [rights.view, ...(o.where ?? [])];
-  const r = await ctx.db.execute(sql`SELECT d.id, d.name, d.note, d.kind, d.region, d.task_id, d.drive_url, d.block_download, d.created_by, d.created_at, d.updated_at, d.version,
+  const r = await ctx.db.execute(sql`SELECT d.id, d.name, d.note, d.kind, d.region, d.task_id, d.drive_url, d.drive_file_id, d.drive_mime, d.drive_icon, d.block_download, d.created_by, d.created_at, d.updated_at, d.version,
       l.id AS list_id, l.name AS list_name, up.full_name AS uploader_name,
       CASE WHEN d.task_id IS NOT NULL AND ${visiblePredOf(dv)} THEN t.name END AS task_name, t.status AS task_status,
       cf.filename, cf.content_type, cf.size_bytes, cf.doc_version,
@@ -307,11 +313,34 @@ export async function createDoc(ctx: Ctx, i: z.output<typeof CreateDocInput>): P
   return getDoc(ctx, { id });
 }
 
-const DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
-export const CreateLinkInput = z.object({ list_id: Id, url: z.string().trim().max(2000), name: Name, note: Note.optional() });
+export const CreateLinkInput = z.object({
+  list_id: Id,
+  url: z.string().trim().max(2000),
+  name: Name.optional().describe("Bỏ trống thì lấy tên file từ Google Drive nếu người dùng đã nối Drive và xem được file, không thì dùng \"Link Google Drive\"."),
+  note: Note.optional(),
+  drive_file_id: z.string().trim().max(200).optional().describe("Mã file Drive (từ hộp chọn file của Google)."),
+  drive_mime: z.string().trim().max(200).optional().describe("Loại file (MIME) từ hộp chọn file của Google."),
+});
+export const DRIVE_FALLBACK_NAME = "Link Google Drive";
+
+/** Name, id and icon of a Drive link: what the person typed or picked first, then what Google says about the file, else the plain link. */
+export async function driveInfo(ctx: Ctx, cfg: Config | null, userId: string, i: { url: string; name?: string; drive_file_id?: string; drive_mime?: string }): Promise<{ name: string; fileId: string | null; mime: string | null; icon: string | null }> {
+  let name = i.name ?? null;
+  let fileId = i.drive_file_id ?? driveIdOf(i.url);
+  let mime = i.drive_mime ?? null;
+  if ((!name || !mime) && cfg) {
+    const r = await resolveDriveLink(ctx.db, cfg, userId, i.url);
+    if (r.resolved) {
+      name = name ?? r.name;
+      mime = mime ?? r.mime;
+      fileId = fileId ?? r.drive_file_id;
+    }
+  }
+  return { name: name ?? DRIVE_FALLBACK_NAME, fileId, mime, icon: mime ? driveKindOf(mime) : null };
+}
 
 /** A link to Google Drive (design 3.10): kept as a link, no versions, no bytes, not in the quota. The name is typed by the person (reading it from Google comes with the Google link in 10R). */
-export async function createLink(ctx: Ctx, i: z.output<typeof CreateLinkInput>): Promise<z.infer<typeof DocDetail>> {
+export async function createLink(ctx: Ctx, i: z.output<typeof CreateLinkInput>, cfg: Config | null = null): Promise<z.infer<typeof DocDetail>> {
   const a = await loadList(ctx, i.list_id, "open");
   const matrix = await permissionMatrix(ctx.db, i.list_id);
   if (!a.canManage && !roleAllows(matrix, a.role, "upload_documents")) throw new AppError("forbidden", "Vai trò của bạn trong list chưa được thêm tài liệu.", { reason: "upload_forbidden" });
@@ -321,10 +350,11 @@ export async function createLink(ctx: Ctx, i: z.output<typeof CreateLinkInput>):
   } catch {
     throw invalid("bad_link", "Link không hợp lệ.");
   }
-  if (u.protocol !== "https:" || !DRIVE_HOSTS.has(u.hostname)) throw invalid("not_drive_link", "Chỉ nhận link Google Drive hoặc Google Docs (drive.google.com, docs.google.com).");
+  if (!isDriveUrl(u)) throw invalid("not_drive_link", "Chỉ nhận link Google Drive hoặc Google Docs (drive.google.com, docs.google.com).");
   const id = newId();
-  await ctx.db.execute(sql`INSERT INTO ws_list_docs (id, list_id, kind, drive_url, name, note, created_by, updated_by) /*scope:system*/
-    VALUES (${id}::uuid, ${i.list_id}::uuid, 'drive', ${u.toString()}, ${i.name}, ${i.note || null}, ${a.v.userId}::uuid, ${a.v.userId}::uuid)`);
+  const info = await driveInfo(ctx, cfg, a.v.userId, { url: u.toString(), name: i.name, drive_file_id: i.drive_file_id, drive_mime: i.drive_mime });
+  await ctx.db.execute(sql`INSERT INTO ws_list_docs (id, list_id, kind, drive_url, name, note, drive_file_id, drive_mime, drive_icon, created_by, updated_by) /*scope:system*/
+    VALUES (${id}::uuid, ${i.list_id}::uuid, 'drive', ${u.toString()}, ${info.name}, ${i.note || null}, ${info.fileId}, ${info.mime}, ${info.icon}, ${a.v.userId}::uuid, ${a.v.userId}::uuid)`);
   ctx.audit({ type: "ws_list_doc", id, details: { action: "create", kind: "drive" } });
   await emitDocsChanged(ctx, { id: a.list.id, tree_id: a.list.treeId, owner_id: a.list.ownerId, kind: a.list.kind, name: a.list.name });
   return getDoc(ctx, { id });
