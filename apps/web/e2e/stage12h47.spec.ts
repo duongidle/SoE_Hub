@@ -5,7 +5,7 @@ import { API, Session, type ProjectName } from "./helpers";
 import { createAdmin, seedPeople } from "./seed";
 
 /**
- * 12H-47A: personal appearance. Pick an accent and a backdrop on Cài đặt → Giao diện: it applies at once, survives a reload,
+ * 12H-47A: personal appearance. Pick an accent and a page tone on Cài đặt → Giao diện: it applies at once, survives a reload,
  * the sign-in page stays Classic, and "Về mặc định (Classic)" brings Classic back. Invented data only.
  */
 test.describe.configure({ mode: "serial" });
@@ -19,7 +19,6 @@ const SHOTS = process.env.T47_SHOTS ?? path.join(process.cwd(), "e2e/results/sta
 let s: Session;
 
 const primary = (page: Page) => page.evaluate(() => document.documentElement.style.getPropertyValue("--primary").trim());
-const appBg = (page: Page) => page.evaluate(() => document.documentElement.style.getPropertyValue("--app-bg").trim());
 const shot = async (name: string) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   await s.page.setViewportSize({ width: 1440, height: 900 });
@@ -53,8 +52,6 @@ test("chọn màu nhấn và nền: áp ngay, tải lại vẫn giữ, trang đ�
   await page.getByTestId("accent-teal").click();
   await expect(page.getByTestId("accent-teal")).toHaveAttribute("aria-checked", "true");
   expect(await primary(page)).toBe("#0f766e");
-  await page.getByTestId("backdrop-img-bien").click();
-  expect(await appBg(page)).toContain("/themes/img-bien.webp");
   await page.getByTestId("page-cream").click();
   await expect(page.getByTestId("theme-reset")).toBeEnabled();
   await page.waitForResponse((r) => r.url().includes("/me/prefs/theme") && r.request().method() === "PUT").catch(() => undefined);
@@ -67,15 +64,12 @@ test("chọn màu nhấn và nền: áp ngay, tải lại vẫn giữ, trang đ�
   // Tải lại: vẫn giữ (từ máy chủ), và nhìn ngay từ lần vẽ đầu (script trong index.html).
   await page.reload();
   expect(await primary(page)).toBe("#0f766e");
-  expect(await appBg(page)).toContain("/themes/img-bien.webp");
   await page.goto("/tai-khoan/giao-dien");
   await expect(page.getByTestId("accent-teal")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByTestId("backdrop-img-bien")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("page-cream")).toHaveAttribute("aria-checked", "true");
 
   // Cam + màu trơn
   await page.getByTestId("accent-orange").click();
-  await page.getByTestId("backdrop-solid-mint").click();
   await page.getByTestId("page-classic").click();
   expect(await primary(page)).toBe("#c2410c");
   await page.waitForTimeout(500);
@@ -114,10 +108,8 @@ test("chọn màu nhấn và nền: áp ngay, tải lại vẫn giữ, trang đ�
   // Về mặc định
   await page.getByTestId("theme-reset").click();
   await expect(page.getByTestId("accent-classic")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByTestId("backdrop-classic")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("theme-reset")).toBeDisabled();
   expect(await primary(page)).toBe("");
-  expect(await appBg(page)).toBe("");
   await page.waitForTimeout(500);
   await page.reload();
   expect(await primary(page)).toBe("");

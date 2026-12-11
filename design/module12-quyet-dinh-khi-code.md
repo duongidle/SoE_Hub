@@ -905,3 +905,5 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - `OwnerRow` dùng cùng bố cục hai dòng với `PersonAccess` (dòng thứ hai trống), cùng chiều cao.
 - Spec `stage4-1d` đi qua hàng bảng ở Cả datahub (kiểm "Khoá phân chia: Tắt") thay cho chọn Select rồi bấm mở mục. Kiểm: tsc và eslint sạch; e2e desktop `stage2c4` + `stage4-1d` pass (12 test, chạy một lần khi không có lượt khác). Ảnh scratchpad `12h77/whole.png`, `table.png`.
 - 12/12 (Dương): bỏ nền ngoài, app tràn mép cửa sổ: `shell.tsx` bỏ `md:p-3`, `md:rounded-frame`, `md:shadow-frame`; xoá token `--radius-frame`, `--shadow-frame` (sáng, tối); thẻ đăng nhập dùng `shadow-md`. Chỉ typecheck, lint, ảnh desktop sáng/tối (Tổng quan, Workhub, Datahub).
+
+- **Bỏ Nền sau app (12/12/2026, Dương):** cùng lúc bỏ nền ngoài. Xoá thẻ "Nền sau app" ở Cài đặt → Giao diện, `BACKDROPS`, `--app-bg`, `--glow-1/2`, ảnh `public/themes` và script `gen-theme-images`. `ThemePrefSchema.backdrop` còn là chuỗi tuỳ chọn để đọc bản cũ; web bỏ qua. Body nền `--background`. Test: `appearance.test.ts`, `home.test.ts`, e2e `stage12h47`.

@@ -20,6 +20,7 @@ Cập nhật: 11/12/2026
 
 10H–10P xong, chi tiết từng bước và quyết định ở `design/module10-quyet-dinh-khi-code.md`. E2e cuối đợt (desktop): `stage9` 2 pass; `workhub-core, -deal, -editor, -templates, -push, -views, -list` 44 pass; `workhub-filters` 13, `workhub-lists` 8 pass (10P-A). Load test 500k việc (DB 5544, mã `f29897b`): đạt trừ các phép chấp nhận ở thiết kế mục 12.2. Web Push thật: Dương thử tay chạy (11/12). Còn treo (Dương thử tay): cửa sổ nổi PiP/`window.open` của Focus. Điện thoại thật: Dương 11/12 chưa cần, không kiểm.
 
+- 12/12 Bỏ thẻ "Nền sau app" ở Cài đặt → Giao diện cùng backdrop/ảnh/script; schema đọc bản cũ có `backdrop` (typecheck, vitest appearance 27 + home 21, e2e stage12h47 pass).
 - 12/12 Sửa giao diện: bỏ nền ngoài, app tràn mép (`shell.tsx`, token `*-frame` xoá); typecheck sạch phần sửa, ảnh desktop đã xem.
 
 ## Đang làm: Stage 10 Workhub, đợt 3 (mục 16 dòng Đợt 3)

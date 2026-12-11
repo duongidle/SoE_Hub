@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { ACCENT_IDS, BACKDROP_IDS, DEFAULT_THEME, PAGE_IDS, THEME_MODES, type ThemePref } from "@soe/shared";
+import { ACCENT_IDS, DEFAULT_THEME, PAGE_IDS, THEME_MODES, type ThemePref } from "@soe/shared";
 import { Segmented } from "@/components/ui/segmented";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, PageTitle } from "@/components/ui/form";
-import { ACCENTS, applyTheme, BACKDROPS, MODE_LABELS, PAGES, type BackdropGroup } from "@/lib/appearance";
+import { ACCENTS, applyTheme, MODE_LABELS, PAGES } from "@/lib/appearance";
 import { fetchTheme, saveTheme, THEME_KEY } from "@/lib/appearance-sync";
 import { cn } from "@/lib/utils";
 
-const same = (a: ThemePref, b: ThemePref) => a.mode === b.mode && a.accent === b.accent && a.backdrop === b.backdrop && a.page === b.page;
+const same = (a: ThemePref, b: ThemePref) => a.mode === b.mode && a.accent === b.accent && a.page === b.page;
 
 /** Cài đặt → Cá nhân → Giao diện (12H-47): every change applies at once and is saved; there is no Save button. */
 export function AppearancePage() {
@@ -23,12 +23,6 @@ export function AppearancePage() {
     applyTheme(next);
     save.mutate(next);
   };
-  const groups: { title: string; group: BackdropGroup[] }[] = [
-    { title: "Mặc định", group: ["classic"] },
-    { title: "Màu trơn", group: ["solid"] },
-    { title: "Dải màu", group: ["gradient"] },
-    { title: "Ảnh", group: ["image"] },
-  ];
   return (
     <div className="mx-auto flex max-w-[720px] flex-col gap-4" data-testid="appearance">
       <PageTitle actions={<Button variant="secondary" disabled={same(theme, DEFAULT_THEME)} onClick={() => set(DEFAULT_THEME)} data-testid="theme-reset">Về mặc định (Classic)</Button>}>Giao diện</PageTitle>
@@ -57,23 +51,6 @@ export function AppearancePage() {
               );
             })}
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle>Nền sau app</CardTitle></CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {groups.map((g) => {
-            const ids = BACKDROP_IDS.filter((id) => g.group.includes(BACKDROPS[id].group));
-            return (
-              <div key={g.title} role="radiogroup" aria-label={g.title === "Mặc định" ? "Nền sau app" : `Nền sau app: ${g.title}`}>
-                {g.title !== "Mặc định" && <div className="mb-2 text-xs font-medium text-muted-foreground">{g.title}</div>}
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-3">
-                  {ids.map((id) => <Swatch key={id} on={theme.backdrop === id} label={BACKDROPS[id].label} bg={BACKDROPS[id].swatch} testid={`backdrop-${id}`} onPick={() => set({ backdrop: id })} />)}
-                </div>
-              </div>
-            );
-          })}
         </CardContent>
       </Card>
 

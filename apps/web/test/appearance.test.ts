@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ACCENT_IDS, BACKDROP_IDS, PAGE_IDS, DEFAULT_THEME } from "@soe/shared";
-import { ACCENTS, BACKDROPS, PAGES, normalizeTheme, themeVars } from "../src/lib/appearance";
+import { ACCENT_IDS, PAGE_IDS, DEFAULT_THEME } from "@soe/shared";
+import { ACCENTS, PAGES, normalizeTheme, themeVars } from "../src/lib/appearance";
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (h: string) => {
@@ -14,12 +14,8 @@ const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)]; re
 describe("appearance tables (12H-47)", () => {
   it("every code has a row, and the rows have no extras", () => {
     expect(Object.keys(ACCENTS).sort()).toEqual([...ACCENT_IDS].sort());
-    expect(Object.keys(BACKDROPS).sort()).toEqual([...BACKDROP_IDS].sort());
     expect(Object.keys(PAGES).sort()).toEqual([...PAGE_IDS].sort());
     expect(ACCENT_IDS.length).toBe(8);
-    expect(BACKDROP_IDS.filter((b) => b.startsWith("solid-")).length).toBe(6);
-    expect(BACKDROP_IDS.filter((b) => b.startsWith("grad-")).length).toBe(4);
-    expect(BACKDROP_IDS.filter((b) => b.startsWith("img-")).length).toBe(8);
     expect(PAGE_IDS.length).toBe(6);
   });
 
@@ -54,25 +50,23 @@ describe("appearance tables (12H-47)", () => {
     expect(contrast(DARK.text, PAGES[id].dark)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(DARK.muted, PAGES[id].dark)).toBeGreaterThanOrEqual(4.5);
   });
-  it("dark sets the dark accent even for Classic, and a backdrop gets a veil", () => {
-    const v = themeVars({ mode: "dark", accent: "classic", backdrop: "img-bien", page: "classic" }, true);
+  it("dark sets the dark accent even for Classic, ", () => {
+    const v = themeVars({ mode: "dark", accent: "classic", page: "classic" }, true);
     expect(v["--primary"]).toBe(ACCENTS.classic.dark.primary);
     expect(v["--workspace"]).toBe(PAGES.classic.dark);
-    expect(v["--app-bg"]).toMatch(/^linear-gradient\(rgba/);
-    expect(v["--app-bg"]).toContain("/themes/img-bien.webp");
   });
 
   it("Classic sets no variable (the defaults of index.css apply); a choice sets only its own", () => {
     expect(themeVars(DEFAULT_THEME, false)).toEqual({});
-    const v = themeVars({ mode: "light", accent: "teal", backdrop: "img-bien", page: "cream" }, false);
+    const v = themeVars({ mode: "light", accent: "teal", page: "cream" }, false);
     expect(v["--primary"]).toBe(ACCENTS.teal.light.primary);
-    expect(v["--app-bg"]).toContain("/themes/img-bien.webp");
     expect(v["--workspace"]).toBe(PAGES.cream.light);
     expect(themeVars({ ...DEFAULT_THEME, page: "sky" }, false)).toEqual({ "--workspace": PAGES.sky.light });
   });
 
-  it("an unknown saved code falls back to Classic for that part only", () => {
-    expect(normalizeTheme({ mode: "dark", accent: "gone", backdrop: "img-dem", page: "x" })).toEqual({ mode: "dark", accent: "classic", backdrop: "img-dem", page: "classic" });
+  it("an unknown saved code falls back to Classic for that part only; the removed backdrop key is ignored", () => {
+    expect(normalizeTheme({ mode: "dark", accent: "gone", backdrop: "img-dem", page: "x" })).toEqual({ mode: "dark", accent: "classic", page: "classic" });
+    expect(normalizeTheme({ mode: "dark", accent: "teal", backdrop: "img-dem", page: "sky" })).toEqual({ mode: "dark", accent: "teal", page: "sky" });
     expect(normalizeTheme(null)).toEqual(DEFAULT_THEME);
   });
 });

@@ -188,12 +188,7 @@
   --grid-head-line: color-mix(in srgb, var(--foreground) 12%, var(--card));
   --grid-line: #eef0f6;
   --calc: #6366f1;
-  /* Two soft glows behind the frame. */
   --bar-foot: #a5b4fc;
-  --glow-1: rgba(165, 180, 252, 0.3);
-  --glow-2: rgba(167, 243, 208, 0.24);
-  /* Background behind the app frame (body). Classic = two glows on --background; a personal theme (12H-47) replaces this value on <html>. */
-  --app-bg: radial-gradient(circle at 12% 8%, var(--glow-1), transparent 36%), radial-gradient(circle at 88% 12%, var(--glow-2), transparent 38%), var(--background);
   /* Background of a select-option chip; the text on it is always --foreground. */
   --opt-gray: oklch(0.92 0.005 260);
   --opt-blue: oklch(0.9 0.05 250);
@@ -294,7 +289,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--app-bg);
+  background: var(--background);
   background-attachment: fixed;
   color: var(--foreground);
   font-family: "SoE Number", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
