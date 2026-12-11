@@ -58,6 +58,12 @@ export async function queueTextExtract(db: Executor, fileId: string): Promise<vo
   await db.execute(sql`INSERT INTO file_texts (file_id, status) VALUES (${fileId}::uuid, ${status}) /*scope:system*/ ON CONFLICT (file_id) DO NOTHING`);
 }
 
+/** Puts a file whose text failed back in the queue (attempts start again). Returns false when its text is not in the state failed. */
+export async function retryTextExtract(db: Executor, fileId: string): Promise<boolean> {
+  const r = await db.execute(sql`UPDATE file_texts SET status = 'pending', attempts = 0, error = NULL, extracted_at = NULL /*scope:system*/ WHERE file_id = ${fileId}::uuid AND status = 'failed' RETURNING file_id`);
+  return r.rows.length > 0;
+}
+
 /** Makes a document of a plain file (version 1, its text queued). id is the id of the new document. */
 export async function createFileDoc(db: Executor, o: { id: string; fileId: string; ownerId: string }): Promise<void> {
   await loadFreeFile(db, o.fileId, o.ownerId);

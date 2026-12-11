@@ -25,6 +25,7 @@ import { ListView } from "./list-views/list-view";
 import { useTaskMoves } from "./list-views/moves";
 import { progressOf, splitBySection } from "./list-views/progress";
 import { ListOverview } from "./list-overview";
+import { ListDocs } from "./docs/docs-tab";
 import { FlagChips } from "./list-flags";
 import { ListSettings } from "./list-settings";
 import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
@@ -32,7 +33,7 @@ import { QuickAdd } from "./quick-add";
 import type { ListDetail, ListStatus, SavedView } from "./types";
 import { cn } from "@/lib/utils";
 
-export type ListTab = "tq" | "viec";
+export type ListTab = "tq" | "viec" | "tl";
 export type ListViewId = "list" | "table" | "board" | "calendar" | "gantt" | "matrix";
 const VIEW_IDS: ListViewId[] = ["list", "table", "board", "calendar", "gantt", "matrix"];
 const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", table: "Bảng", board: "Kanban", calendar: "Lịch", gantt: "Gantt", matrix: "Ma trận" };
@@ -48,7 +49,7 @@ const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictogra
 type StatusFilter = "open" | "closed" | "all";
 
 /** The page of one task list (design 9.1): a head with its name and state, the tab Tổng quan and the tab Việc with the views Danh sách, Bảng, Kanban, Lịch, Gantt and Ma trận. */
-export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone }: { listId: string; me: string; tab: string; view: string; onTab: (t: ListTab) => void; onView: (v: ListViewId) => void; onOpen: (id: string) => void; onGone: () => void }) {
+export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onOpen, onGone }: { listId: string; me: string; tab: string; view: string; /** The document open in its preview (address form), and how to open or close one (a plain id, null closes). */ doc: string; onDoc: (id: string | null) => void; onTab: (t: ListTab) => void; onView: (v: ListViewId) => void; onOpen: (id: string) => void; onGone: () => void }) {
   const q = useList(listId);
   const [adv, setAdv] = useState<FilterNode | undefined>(undefined);
   // The whole list always loads (its progress, the overview); with an advanced filter the views read a second, filtered load.
@@ -148,10 +149,12 @@ export function ListPage({ listId, me, tab, view, onTab, onView, onOpen, onGone 
           <Tip label="Cài đặt list"><span><Button variant="ghost" className="!px-2" aria-label="Cài đặt list" data-testid="list-settings-btn" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button></span></Tip>
         </span>
       </header>
-      <Segmented label="Tab của list" role="tab" value={tab === "tq" ? "tq" : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }]} className="self-start" />
+      <Segmented label="Tab của list" role="tab" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} className="self-start" />
 
       {tab === "tq" ? (
         <ListOverview list={list} tasks={base.rows} />
+      ) : tab === "tl" ? (
+        <ListDocs list={list} doc={doc} onDoc={onDoc} onOpenTask={onOpen} />
       ) : (
         <TaskActions me={me} tasks={base.rows} moves={moves} onOpen={onOpen} canDep={cur === "gantt"}>
         <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-work">

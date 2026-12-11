@@ -31,9 +31,9 @@ const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "workload",
 /** Screens that are not one task query. */
 type Own = "staff" | "lists" | "deal" | "focus" | "sticky" | "summary" | "workload";
 const OWN: View[] = ["staff", "lists", "deal", "focus", "sticky", "summary", "workload"];
-const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "", tag: "", them: "", xl: "" };
+const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "", tag: "", them: "", xl: "", td: "" };
 /** Leaving a screen clears what the others keep in the address. */
-const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "" };
+const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "", td: "" };
 
 const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", lists: "Các list", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
 const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, lists: LayoutList, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
@@ -132,7 +132,7 @@ export function WorkhubPage() {
         {me && !spec && !listId && view === "workload" && <WorkloadScreen onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && view === "mine" && !listId && !svId && !tagId && <MiniStrip onGo={() => go("workload")} />}
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} onTab={(t) => setU({ tab: t })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} />}
+        {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} />}
       </div>
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       {treeFields && <Modal title="Trường mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}

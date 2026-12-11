@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Paperclip, X } from "lucide-react";
+import { Download, Eye, Paperclip, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Field, Input, Modal, Notice, Select, Textarea } from "@/components/ui/form";
@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/datahub/api";
 import { uploadError } from "@/pages/datahub/attachment-field";
 import { del, post, put, taskPath, useAct, usePeopleByIds, WS } from "./api";
+import { DocDialog } from "./docs/doc-dialog";
 import { RegionEditor } from "./region-editor";
 import { FIELD_LABEL, PRIORITY_LABEL, recurrenceText, STATUS_LABEL, vnDateOf, vnStamp, weekdayName } from "./model";
 import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent } from "./types";
@@ -43,8 +44,12 @@ export function RichField({ taskId, region, label, content, editable }: { taskId
       return { id: f.id, filename: f.filename, size_bytes: f.size_bytes };
     },
     download: async (fileId: string) => {
-      const r = await api<{ url: string }>("GET", taskPath(taskId, `/attachments/${fileId}/download-url`));
-      window.open(r.url, "_blank", "noopener");
+      try {
+        const r = await api<{ url: string }>("GET", taskPath(taskId, `/attachments/${fileId}/download-url`));
+        window.open(r.url, "_blank", "noopener");
+      } catch (e) {
+        notify.error(e instanceof Error ? e.message : "Không tải được file.");
+      }
     },
   };
   return (
@@ -78,6 +83,7 @@ export function Attachments({ taskId, region, items, editable }: { taskId: strin
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string[]>([]);
   const mine = items.filter((a) => a.region === region);
+  const [docId, setDocId] = useState<string | null>(null);
   const upload = async (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
       setBusy((b) => [...b, file.name]);
@@ -107,12 +113,18 @@ export function Attachments({ taskId, region, items, editable }: { taskId: strin
         <div key={a.file_id} className="flex min-h-11 items-center gap-2 rounded-lg border border-border-soft bg-card px-2.5 text-sm sm:min-h-9" data-testid="attachment">
           <Paperclip size={14} className="shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate" title={a.filename}>{a.filename}</span>
+          {a.doc_id && a.version !== null && <button type="button" className="shrink-0 rounded-full border border-border-soft bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground hover:bg-border" aria-label={`Phiên bản ${a.version} của ${a.filename}, mở lịch sử phiên bản`} title="Lịch sử phiên bản" data-testid="attachment-version" onClick={() => setDocId(a.doc_id)}>v{a.version}</button>}
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{sizeText(a.size_bytes)}</span>
-          <Button variant="ghost" className="!px-2" aria-label={`Tải về ${a.filename}`} onClick={() => void download(a)}><Download size={15} aria-hidden /></Button>
+          {a.download_blocked ? (
+            a.doc_id && <Button variant="ghost" className="!px-2" aria-label={`Xem trước ${a.filename}`} data-testid="attachment-preview" onClick={() => setDocId(a.doc_id)}><Eye size={15} aria-hidden /></Button>
+          ) : (
+            <Button variant="ghost" className="!px-2" aria-label={`Tải về ${a.filename}`} onClick={() => void download(a)}><Download size={15} aria-hidden /></Button>
+          )}
           {editable && <Button variant="ghost" className="!px-2" aria-label={`Gỡ ${a.filename}`} onClick={() => void act(() => del(taskPath(taskId, `/attachments/${a.file_id}`)))}><X size={15} aria-hidden /></Button>}
         </div>
       ))}
       {busy.map((n) => <div key={n} className="px-2.5 text-xs text-muted-foreground">Đang tải lên {n}…</div>)}
+      {docId && <DocDialog id={docId} onClose={() => setDocId(null)} onOpenTask={() => setDocId(null)} />}
       {editable && (
         <div>
           <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} data-testid={`file-input-${region}`} />

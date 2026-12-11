@@ -615,3 +615,16 @@ Quyết định nhỏ khi code (Sonnet), thiết kế đã nói phần còn lạ
 - **AI/MCP.** `workspace.doc.*` trong menu `workspace` (`^workspace\.`); AI được đọc, tải lên, thêm link, sửa, thêm/khôi phục phiên bản, xem, tải; **cấm AI**: đặt quyền (`perms.set`), xoá tài liệu, xoá phiên bản.
 
 - **Opus 11/12 (10Q-A):** (1)–(4) đồng ý cả bốn cách đã làm (thành viên tải phiên bản mới khi tài liệu chưa có người sửa riêng; "Ẩn" không áp lên người tải, Quản lý list hiện tại, Manager; gỡ đính kèm cuối thì file trở về người tải, không vào thùng rác; xem trước ảnh/PDF cho người bị chặn tải là link inline ngắn hạn, không stream). Nút "thử lại" trích văn bản lỗi: làm ở 10Q-B (lệnh nhỏ, người sửa tài liệu dùng được). Tìm sai chính tả nặng: không làm (thiết kế chỉ yêu cầu sai nhẹ).
+
+## 10Q-B: màn Tài liệu của list (web, 11/12/2026)
+
+Quyết định nhỏ khi code (Sonnet):
+
+- **Địa chỉ.** Tab là `?tab=tl`; tài liệu đang mở là `&td=<id 22 ký tự>` (thêm `td` vào `URL_DEFAULTS` và `CLEAR` của `index.tsx`). Ctrl+K mở đúng địa chỉ này nên bấm kết quả là vào tab Tài liệu và mở xem trước.
+- **Tìm và lọc.** Có từ khoá thì gọi `workspace.doc.search` (tên xếp trên nội dung do server; web xếp lại ổn định cho chắc) và các ô lọc bị tắt; không có thì gọi `workspace.doc.list` với bộ lọc. Danh sách người tải và việc để lọc lấy từ chính lượt tải không lọc (cùng khoá truy vấn nên không tốn thêm một lượt khi chưa lọc); trần 200 tài liệu một lượt, chưa phân trang.
+- **Trích văn bản không có tín hiệu báo xong** nên web hỏi lại mỗi 4 giây khi còn tài liệu `pending` (danh sách và hộp mở). Nhãn: "Đang trích văn bản", "Không trích được văn bản", "Chỉ tìm được phần đầu"; nút **Thử lại** chỉ hiện khi `failed` và người xem sửa được (`canRetryText`).
+- **Lệnh Thử lại (server):** `workspace.doc.text.retry {id}` đặt lại `file_texts` của phiên bản hiện hành về `pending`, `attempts = 0`, xoá `error`; chỉ khi đang `failed` (lỗi `text_not_failed`), cần quyền sửa tài liệu (`doc_edit_forbidden`), link Drive lỗi `drive_no_text`. Có trong menu `workspace`, `aiAllowed`, Bruno, OpenAPI; test trong `workspace-docs.test.ts`.
+- **Quyền từng tài liệu ở web:** bốn phần của `workspace.doc.perms.set` gom một hộp "Quyền của tài liệu"; mỗi người chỉ ở một danh sách (hộp chọn loại trừ người đã ở danh sách khác để khỏi gặp `person_twice`). "Bỏ một người ra" làm bằng ô "Ẩn với (dù xem được list)" chọn người, không liệt kê cả đội ngũ list. Người ngoài list chọn qua hộp chọn người sẵn có (`PeopleField`), lỗi phạm vi cây do server báo.
+- **Người bị chặn tải:** nút Tải về và tải từng phiên bản ẩn theo `can.download`; xem trước vẫn đủ (ảnh, PDF qua link inline 120 giây, DOCX/XLSX/PPTX/MD/TXT bằng văn bản trích). Ở đính kèm của việc, nút tải được thay bằng nút xem trước; thêm `v{n}` bấm mở lịch sử phiên bản.
+- **375px:** các ô lọc gập sau một nút "Bộ lọc" (ô tìm vẫn hiện); danh sách xếp dọc, cuộn cùng trang. Hộp xem trước dùng `Modal` sẵn có.
+- **Thiếu có chủ ý:** không có ô "chọn cả đội ngũ list để bỏ ra" (Dương thích bình tĩnh, ít thao tác); nút "Chọn từ Google Drive" và dán link làm ở 10R.

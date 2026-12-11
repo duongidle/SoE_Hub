@@ -2,7 +2,7 @@ import { z } from "zod";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
-import { AddVersionInput, addVersion, CreateDocInput, CreateLinkInput, createDoc, createLink, deleteDoc, deleteVersion, DocDetail, DocOut, downloadDoc, getDoc, ListDocsInput, listDocs, restoreVersion, SearchDocsInput, searchDocs, SetPermsInput, setPerms, UpdateDocInput, updateDoc, VersionNoInput, ViewDocInput, ViewOut, viewDoc } from "./docs";
+import { AddVersionInput, addVersion, CreateDocInput, CreateLinkInput, createDoc, createLink, deleteDoc, deleteVersion, DocDetail, DocOut, downloadDoc, getDoc, ListDocsInput, listDocs, restoreVersion, SearchDocsInput, searchDocs, SetPermsInput, setPerms, UpdateDocInput, updateDoc, VersionNoInput, retryText, ViewDocInput, ViewOut, viewDoc } from "./docs";
 
 const Id = z.uuid();
 const READ = "workspace:task:read" as const;
@@ -88,6 +88,16 @@ export function workspaceDocOperations(cfg: Config, storage: StorageDriver) {
       output: DocDetail,
       http: { method: "POST", path: "/workspace/docs/:id/versions", status: 201 },
       handler: async (ctx, i) => addVersion(ctx, i),
+    }),
+    defineCommand({
+      name: "workspace.doc.text.retry",
+      summary: "Thử trích văn bản lại cho phiên bản hiện hành khi lần trích trước lỗi (người tải, Quản lý list, người được cấp quyền sửa).",
+      permission: WRITE,
+      aiAllowed: true,
+      input: z.object({ id: Id }),
+      output: DocDetail,
+      http: { method: "POST", path: "/workspace/docs/:id/text/retry" },
+      handler: async (ctx, i) => retryText(ctx, i),
     }),
     defineCommand({
       name: "workspace.doc.version.restore",

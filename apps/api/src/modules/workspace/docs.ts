@@ -4,7 +4,7 @@ import { AppError } from "@soe/shared";
 import { newId } from "@soe/db";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
-import { addFileVersion, createFileDoc, restoreFileVersion, trashFileDoc, trashFileVersion, versionFile, versionsOf, type VersionOut } from "../system/file-docs";
+import { addFileVersion, createFileDoc, restoreFileVersion, retryTextExtract, trashFileDoc, trashFileVersion, versionFile, versionsOf, type VersionOut } from "../system/file-docs";
 import { docCan, docRightSql, type DocCan, type DocViewer } from "./doc-rights";
 import { emitList } from "./events";
 import { loadList, permissionMatrix, roleAllows } from "./lists";
@@ -360,6 +360,20 @@ export async function addVersion(ctx: Ctx, i: z.output<typeof AddVersionInput>):
   await touch(ctx, i.id, sql`name = name`);
   ctx.audit({ type: "ws_list_doc", id: i.id, details: { action: "version_add", version: r.version } });
   await emitDocsChanged(ctx, await effectiveList(ctx, i.id));
+  return getDoc(ctx, { id: i.id });
+}
+
+/** The text of the version in force failed to come out: queue it again (whoever may edit the document). Only a failed text is queued; any other state is left alone. */
+export async function retryText(ctx: Ctx, i: { id: string }): Promise<z.infer<typeof DocDetail>> {
+  const dv = await dviewer(ctx);
+  const { out } = await loadDoc(ctx, dv, i.id);
+  if (out.kind !== "file") throw invalid("drive_no_text", "Link Google Drive không có văn bản trích.");
+  if (!out.can.edit) throw new AppError("forbidden", "Bạn không có quyền sửa tài liệu này.", { reason: "doc_edit_forbidden" });
+  if (out.text?.status !== "failed") throw invalid("text_not_failed", "Chỉ thử lại được khi việc trích văn bản đã lỗi.");
+  const meta = await fileDocOf(ctx, i.id);
+  const cur = await versionFile(ctx.db, meta.file_doc_id!);
+  await retryTextExtract(ctx.db, cur.id);
+  ctx.audit({ type: "ws_list_doc", id: i.id, details: { action: "text_retry", version: cur.version } });
   return getDoc(ctx, { id: i.id });
 }
 

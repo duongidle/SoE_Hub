@@ -1,0 +1,26 @@
+meta {
+  name: workspace.doc.text.retry
+  type: http
+  seq: 156
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/docs/{{id}}/text/retry
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {}
+}
+
+docs {
+  Thử trích văn bản lại cho phiên bản hiện hành khi lần trích trước lỗi (người tải, Quản lý list, người được cấp quyền sửa).
+  Quyền: `workspace:task:write`.
+}

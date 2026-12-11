@@ -76,6 +76,7 @@ describe("kết quả của workspace.search thành dòng của bảng lệnh", 
       tasks: [{ id, name: "Báo giá", status: "todo", list_id: null, due_date: "2026-12-20" }],
       tags: [{ id, path: "kh/fpt", scope: "shared" }],
       views: [{ id, name: "Cao", view_type: null, scope: "all", list_id: null }, { id, name: "Bảng", view_type: "table", scope: "list", list_id: id }],
+      docs: [{ id, name: "Bảng giá.pdf", list_id: id, list_name: "Demo", kind: "file", filename: "bang-gia.pdf", version: 2, match: "content", snippet: "…«giá»…" }],
     });
     const by = (p: string) => rows.find((r) => r.id.startsWith(p))!;
     expect(by("ws-list:").href).toMatch(/^\/workhub\?list=/);
@@ -84,6 +85,8 @@ describe("kết quả của workspace.search thành dòng của bảng lệnh", 
     expect(by("ws-tag:").label).toBe("#kh/fpt");
     expect(by("ws-tag:").href).toMatch(/\?tag=/);
     expect(rows.filter((r) => r.id.startsWith("ws-view:")).map((r) => r.href)).toEqual([expect.stringMatching(/^\/workhub\?sv=/), expect.stringMatching(/&xem=table$/)]);
+    expect(by("ws-doc:").detail).toBe("Tài liệu · Demo · v2");
+    expect(by("ws-doc:").href).toMatch(/^\/workhub\?list=[^&]+&tab=tl&td=[^&]+$/);
     expect(viewHref({ id, name: "x", view_type: null, scope: "list", list_id: id })).toMatch(/^\/workhub\?list=[^&]+$/);
   });
 });

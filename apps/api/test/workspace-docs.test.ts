@@ -111,6 +111,24 @@ describe("text of files, searched without accents", () => {
     expect((await call("userA1")("workspace.doc.view", { id: img.id })).mode).toBe("inline");
   });
 
+  it("retry: a failed text goes back in the queue by whoever may edit the document; nothing else does", async () => {
+    const L = await teamList();
+    const bad = await call("userA1")("workspace.doc.create", { list_id: L, file_id: await upload("userA1", "không phải file docx", "hong2.docx", DOCX) });
+    const ok = await call("userA1")("workspace.doc.create", { list_id: L, file_id: await upload("userA1", await docx("Nội dung ổn"), "on.docx", DOCX) });
+    await drain();
+    expect((await call("userA1")("workspace.doc.get", { id: bad.id })).text.status).toBe("failed");
+    // only a failed text can be retried; a follower cannot edit
+    expect((await fails(call("userA1")("workspace.doc.text.retry", { id: ok.id }))).details.reason).toBe("text_not_failed");
+    expect((await fails(call("leaderA")("workspace.doc.text.retry", { id: bad.id }))).details.reason).toBe("doc_edit_forbidden");
+    const r = await call("userA1")("workspace.doc.text.retry", { id: bad.id });
+    expect(r.text).toEqual({ status: "pending", truncated: false });
+    const row = await t.c.db.db.execute(sql`SELECT t.attempts, t.error FROM file_texts t JOIN files f ON f.id = t.file_id /*scope:system*/ WHERE f.doc_id = ${(await fileDocOf(bad.id))!}::uuid`);
+    expect(row.rows[0]).toMatchObject({ attempts: 0, error: null });
+    // the worker tries again and, the file still being damaged, records the failure again
+    await drain();
+    expect((await call("userA1")("workspace.doc.get", { id: bad.id })).text.status).toBe("failed");
+  });
+
   it("finds by name (no accents, any case, a slip of a key), then by note, then by the words inside the file; names rank first; a snippet shows the words", async () => {
     const L = await teamList();
     const tag = Math.random().toString(36).slice(2, 7);
