@@ -4,7 +4,7 @@ import { errorMessage } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { post, useAct, WS } from "../api";
-import { canFloat, openFloat } from "../floating";
+import { canFloat, openFloat, pipApi, preopen } from "../floating";
 import type { ChecklistItem, Sticky, StickyColor } from "./sticky-model";
 
 const KEY = [WS, "stickies"] as const;
@@ -37,9 +37,11 @@ export function useOpenSticky() {
   const a = useStickyActions();
   const nav = useNavigate();
   return async (taskId: string) => {
+    // The window is asked for now, in the click, before the note is made: after the await the click no longer counts.
+    const pre = canFloat() ? preopen(!!pipApi(), "ws-float-sticky-new") : undefined;
     const n = await a.create({ task_id: taskId });
-    if (!n) return;
-    if (canFloat()) { openFloat({ key: `sticky:${n.id}`, kind: "sticky", stickyId: n.id }); notify.ok("Đã mở Sticky note."); }
+    if (!n) { pre?.p.then((w) => w.close(), () => undefined); return; }
+    if (pre) { openFloat({ key: `sticky:${n.id}`, kind: "sticky", stickyId: n.id, pre }); notify.ok("Đã mở Sticky note."); }
     else void nav({ href: "/workhub?v=sticky" });
   };
 }

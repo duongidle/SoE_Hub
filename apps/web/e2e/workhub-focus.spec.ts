@@ -196,6 +196,29 @@ test("Sticky note: mở từ việc thành cửa sổ nổi trong trang kèm lý
   await expect(page.getByTestId("sticky-note").filter({ hasText: "Gọi khách lúc 3 giờ" })).toHaveCount(0);
 });
 
+test("Cửa sổ nổi: requestWindow được gọi ngay trong lúc bấm, trước request mạng đầu tiên; lỗi trình duyệt không lộ ra", async () => {
+  const page = userS.page;
+  await page.goto(`/workhub?viec=${idToPath(checkTask.id)}`);
+  await page.getByTestId("task-sticky").waitFor();
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { __log: string[] }).__log = log;
+    const f = window.fetch.bind(window);
+    window.fetch = (...a) => { log.push("fetch"); return f(...a); };
+    (window as unknown as { documentPictureInPicture: unknown }).documentPictureInPicture = {
+      requestWindow: () => { log.push("pip"); return Promise.reject(new Error("Failed to execute 'requestWindow' on 'DocumentPictureInPicture': Document PiP requires user activation")); },
+    };
+  });
+  await page.getByTestId("task-sticky").click();
+  await expect(page.getByTestId("float-inline")).toBeVisible();
+  const log = await page.evaluate(() => (window as unknown as { __log: string[] }).__log);
+  expect(log[0]).toBe("pip");
+  await expect(page.getByTestId("float-reason")).toContainText("Trình duyệt chưa cho mở cửa sổ riêng");
+  await expect(page.getByTestId("float-reason")).not.toContainText("requestWindow");
+  await expect(page.getByTestId("float-reopen")).toBeVisible();
+  await page.getByTestId("float-inline").getByTestId("float-close").click();
+});
+
 test("Summary: số của tôi, đoạn văn sao chép được; tab Summary ở Nhân viên của tôi", async () => {
   const page = userS.page;
   await user.call("POST", `/workspace/tasks/${doneTask.id}/complete`, {});

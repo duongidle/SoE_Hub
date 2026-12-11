@@ -45,3 +45,6 @@ export function noteTitle(n: Pick<Sticky, "task" | "content">): string {
 
 /** The ticks left over: "2/5". */
 export function checklistCount(items: ChecklistItem[]): string { return `${items.filter((i) => i.checked).length}/${items.length}`; }
+
+/** The place and size the server takes (whole numbers; 120-1600 wide, 40-1600 high). A window folded to its bar is lower than 40: sent as it is, the server answers 400 validation_error. */
+export const fitGeo = (g: { x: number; y: number; w: number; h: number }) => ({ x: Math.round(g.x), y: Math.round(g.y), w: Math.min(1600, Math.max(120, Math.round(g.w))), h: Math.min(1600, Math.max(40, Math.round(g.h))) });
