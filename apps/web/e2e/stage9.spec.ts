@@ -112,18 +112,26 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   await expect(up.getByTestId("onb-today")).toBeVisible();
   const occ = up.getByTestId("onb-occ").filter({ hasText: "Gửi câu hỏi Q&A trong tuần" }).first();
   await expect(occ).toBeVisible();
+  // 10O-A: the item has a form attached, so ticking opens "Nộp phiếu để xong việc"; it turns Done only when the form is submitted.
+  user.allow(409, /\/(onboarding|workspace)\//); // the expected form_required refusal
   await occ.getByTestId("occ-tick").click();
-  await expect(occ.getByTestId("occ-tick")).toBeChecked();
-  await up.reload();
-  await expect(up.getByTestId("onb-occ").filter({ hasText: "Gửi câu hỏi Q&A trong tuần" }).first().getByTestId("occ-tick")).toBeChecked();
-
-  const href = await up.getByTestId("onb-occ").filter({ hasText: "Gửi câu hỏi Q&A trong tuần" }).first().getByTestId("occ-form").getAttribute("href");
+  const dlg = up.getByTestId("form-required");
+  await expect(dlg).toBeVisible();
+  await expect(occ.getByTestId("occ-tick")).not.toBeChecked();
+  const href = await dlg.getByTestId("form-required-open").getAttribute("href");
   await up.goto(href!);
   await up.getByLabel("Ngày").fill(vnToday());
   await up.getByLabel("Ứng dụng").fill("HRM");
   await up.getByLabel("Câu hỏi").fill("Làm sao tạo ca làm việc mới?");
   await up.getByTestId("form-submit").click();
   await expect(up.getByTestId("fill-notice")).toBeVisible();
+
+  // The submission completes the item.
+  await expect(async () => {
+    await up.goto("/onboarding");
+    await up.getByRole("tab", { name: "Hôm nay" }).click();
+    await expect(up.getByTestId("onb-occ").filter({ hasText: "Gửi câu hỏi Q&A trong tuần" }).first().getByTestId("occ-tick")).toBeChecked();
+  }).toPass({ timeout: 30_000 });
 
   await expect(async () => {
     await up.goto("/onboarding");
