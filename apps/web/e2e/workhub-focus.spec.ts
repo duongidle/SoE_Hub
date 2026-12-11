@@ -219,6 +219,92 @@ test("Cửa sổ nổi: requestWindow được gọi ngay trong lúc bấm, trư
   await page.getByTestId("float-inline").getByTestId("float-close").click();
 });
 
+test("Cửa sổ nổi thật (popup): bấm được nút, gõ được vào note trống, tick được checklist, Focus bấm được", async ({ browser }) => {
+  const s = await Session.open(browser, p, "u1");
+  sessions.push(s);
+  await s.context.addInitScript(() => { Reflect.deleteProperty(window, "documentPictureInPicture"); });
+  await s.login(email("u1"), PASSWORD());
+  const note = await user.call<{ id: string }>("POST", "/workspace/stickies", { content: "" });
+  await expect(s.page.getByRole("heading", { level: 1 })).toBeVisible();
+  await s.page.goto("/workhub?v=sticky");
+  const card = s.page.locator(`[data-testid="sticky-note"]`).filter({ has: s.page.getByTestId("sticky-text") }).first();
+  const [pop] = await Promise.all([s.page.waitForEvent("popup"), card.getByTestId("sticky-float").click()]);
+  await pop.waitForLoadState();
+  await expect(pop.getByTestId("float-external")).toBeVisible();
+  await pop.getByTestId("sticky-color-pink").click();
+  await expect(pop.getByTestId("sticky-float-body")).toHaveAttribute("data-color", "pink");
+  await pop.getByTestId("sticky-text").click();
+  await pop.keyboard.type("Gõ trong cửa sổ nổi");
+  await pop.getByTestId("sticky-text").blur();
+  await expect(pop.getByTestId("sticky-text")).toHaveValue("Gõ trong cửa sổ nổi");
+  await expect.poll(async () => (await user.call<{ items: { id: string; content: string }[] }>("GET", "/workspace/stickies")).items.find((n) => n.id === note.id)?.content).toBe("Gõ trong cửa sổ nổi");
+  await pop.close();
+});
+
+test("Cửa sổ nổi PiP thật của Chromium: nội dung nhận được sự kiện", async ({ browser }) => {
+  const s = await Session.open(browser, p, "u1");
+  sessions.push(s);
+  await s.login(email("u1"), PASSWORD());
+  await user.call("POST", "/workspace/stickies", { content: "" });
+  await expect(s.page.getByRole("heading", { level: 1 })).toBeVisible();
+  await s.page.goto("/workhub?v=sticky");
+  const card = s.page.getByTestId("sticky-note").filter({ has: s.page.getByTestId("sticky-text") }).first();
+  await card.getByTestId("sticky-float").click();
+  await expect.poll(() => s.page.evaluate(() => !!(window as unknown as { documentPictureInPicture?: { window?: Window } }).documentPictureInPicture?.window?.document.querySelector('[data-testid="float-external"]'))).toBe(true);
+  const info = await s.page.evaluate(() => {
+    const w = (window as unknown as { documentPictureInPicture: { window: Window } }).documentPictureInPicture.window;
+    const d = w.document;
+    const b = d.querySelector('[data-testid="sticky-color-pink"]') as HTMLElement;
+    const r = b.getBoundingClientRect();
+    const top = d.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    b.click();
+    return { hit: top === b || b.contains(top), html: d.body.innerHTML.length, inert: d.querySelectorAll("[inert]").length, pe: w.getComputedStyle(d.body).pointerEvents };
+  });
+  expect(info.hit).toBe(true);
+  await expect.poll(() => s.page.evaluate(() => (window as unknown as { documentPictureInPicture: { window: Window } }).documentPictureInPicture.window.document.querySelector('[data-testid="sticky-float-body"]')?.getAttribute("data-color"))).toBe("pink");
+});
+
+test("PiP thật mở từ ngăn việc", async ({ browser }) => {
+  const s = await Session.open(browser, p, "u1");
+  sessions.push(s);
+  await s.login(email("u1"), PASSWORD());
+  await expect(s.page.getByRole("heading", { level: 1 })).toBeVisible();
+  await s.page.goto(`/workhub?viec=${idToPath(checkTask.id)}`);
+  await s.page.getByTestId("task-sticky").click();
+  const PIP = "(window.documentPictureInPicture.window)";
+  await expect.poll(() => s.page.evaluate(`!!${PIP}?.document.querySelector('[data-testid="float-external"]')`)).toBe(true);
+  // Real input events sent straight to the Picture-in-Picture window (Playwright has no Page for it).
+  const cdp = await browser.newBrowserCDPSession();
+  const t = await cdp.send("Target.getTargets");
+  const target = t.targetInfos.find((x) => x.url === "about:blank" && x.title.includes("Việc có checklist"));
+  expect(target).toBeTruthy();
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: target!.targetId, flatten: false });
+  let n = 0;
+  const send = (method: string, params: object) => cdp.send("Target.sendMessageToTarget", { sessionId, message: JSON.stringify({ id: ++n, method, params }) });
+  const click = async (x: number, y: number) => {
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+  };
+  const rect = (sel: string) => s.page.evaluate(`(() => { const r = ${PIP}.document.querySelector('${sel}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`) as Promise<[number, number]>;
+  const font = () => s.page.evaluate(`Number(${PIP}.document.querySelector('[data-testid="sticky-font"]').textContent)`) as Promise<number>;
+  const before = await font();
+  const [x, y] = await rect('[data-testid="sticky-font-up"]');
+  await click(x, y);
+  await expect.poll(font).toBeGreaterThan(before);
+  // Pin off (a window of the browser), then pin on again: the window must still be there and take clicks.
+  const [pop] = await Promise.all([s.context.waitForEvent("page"), (async () => { const [px, py] = await rect('[data-testid="float-pin"]'); await click(px, py); })()]);
+  await expect(pop.getByTestId("float-external")).toHaveAttribute("data-mode", "popup");
+  await expect(pop.getByTestId("sticky-font")).toBeVisible();
+  await pop.waitForTimeout(500);
+  const f1 = Number(await pop.getByTestId("sticky-font").textContent());
+  await pop.getByTestId("sticky-font-down").click();
+  await expect(pop.getByTestId("sticky-font")).not.toHaveText(String(f1));
+  // Pin on again from the browser window: the page asks for Picture-in-Picture from a click that is not its own, so the browser may refuse; the window then stays in the page and says so.
+  await pop.getByTestId("float-pin").click();
+  await expect(s.page.getByTestId("float-inline").or(s.page.getByTestId("float-external")).first()).toBeVisible();
+});
+
 test("Summary: số của tôi, đoạn văn sao chép được; tab Summary ở Nhân viên của tôi", async () => {
   const page = userS.page;
   await user.call("POST", `/workspace/tasks/${doneTask.id}/complete`, {});

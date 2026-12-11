@@ -30,15 +30,18 @@ export const pipApi = (): DocPip | undefined => (window as unknown as { document
 export interface PreWindow { pinned: boolean; p: Promise<Window>; host?: { mode: "pip" | "popup"; win: Window; el: HTMLElement }; claimed?: boolean }
 const NO_PIP = "no-pip";
 const BLOCKED = "popup-blocked";
-export function preopen(pinned: boolean, name: string, size: { w: number; h: number } = { w: 300, h: 210 }): PreWindow {
+export function preopen(pinned: boolean, name: string, size: { w: number; h: number } = { w: 300, h: 210 }, from: Window = window): PreWindow {
   const width = Math.max(size.w, 240), height = Math.max(size.h, 120);
   let p: Promise<Window>;
   try {
     if (pinned) {
+      // Always the page's own: a Picture-in-Picture window belongs to the window that asked for it and goes when that one closes.
       const api = pipApi();
       p = api ? api.requestWindow({ width, height }) : Promise.reject(new Error(NO_PIP));
     } else {
-      const w = window.open("", name, `popup=yes,width=${width},height=${height}`);
+      const feat = `popup=yes,width=${width},height=${height}`;
+      // A Picture-in-Picture window opens no pop-ups of its own: then the page tries.
+      const w = from.open("", name, feat) ?? (from === window ? null : window.open("", name, feat));
       p = w ? Promise.resolve(w) : Promise.reject(new Error(BLOCKED));
     }
   } catch (e) { p = Promise.reject(e); }
@@ -74,11 +77,11 @@ function dress(win: Window, title: string): HTMLElement {
 type Host = { mode: "pip" | "popup"; win: Window; el: HTMLElement } | { mode: "inline"; reason: string | null } | null;
 
 /** Pin switch and title of a floating window. */
-function Bar({ title, pinned, onPin, onClose, drag, onDouble }: { title: string; pinned: boolean; onPin: () => void; onClose?: () => void; drag?: React.HTMLAttributes<HTMLDivElement>; onDouble?: () => void }) {
+function Bar({ title, pinned, onPin, onClose, drag, onDouble }: { title: string; pinned: boolean; onPin: (from: Window) => void; onClose?: () => void; drag?: React.HTMLAttributes<HTMLDivElement>; onDouble?: () => void }) {
   return (
     <div className={cn("flex min-h-9 items-center gap-1 border-b border-border-soft px-2 select-none", drag && "cursor-grab touch-none active:cursor-grabbing")} {...drag} onDoubleClick={onDouble ?? drag?.onDoubleClick} data-testid="float-bar">
       <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{title}</span>
-      <button type="button" onClick={onPin} aria-pressed={pinned} aria-label="Ghim luôn nổi" title={pinned ? "Đang ghim: luôn nổi trên mọi app" : "Chưa ghim"} data-testid="float-pin" className={cn("grid size-7 place-items-center rounded-md hover:bg-muted", pinned ? "text-primary" : "text-muted-foreground")}>
+      <button type="button" onClick={(e) => onPin(e.currentTarget.ownerDocument.defaultView ?? window)} aria-pressed={pinned} aria-label="Ghim luôn nổi" title={pinned ? "Đang ghim: luôn nổi trên mọi app" : "Chưa ghim"} data-testid="float-pin" className={cn("grid size-7 place-items-center rounded-md hover:bg-muted", pinned ? "text-primary" : "text-muted-foreground")}>
         {pinned ? <Pin size={14} aria-hidden /> : <PinOff size={14} aria-hidden />}
       </button>
       {onClose && <button type="button" onClick={onClose} aria-label="Đóng cửa sổ nổi" data-testid="float-close" className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted"><X size={14} aria-hidden /></button>}
@@ -101,8 +104,9 @@ export function FloatingWindow({ id, title, geo, collapsed, flush, pre, onGeo, o
   useEffect(() => { if (host && host.mode !== "inline") setTitle(host.win, title); }, [host, title]);
 
   /** Both buttons run in a click: the new window is asked for here, not in the effect. */
-  const reopen = (next: boolean) => {
-    pending.current = preopen(next, "ws-float-" + id, first.current);
+  const reopen = (next: boolean, from: Window = window) => {
+    // A click in the floating window itself counts for that window, not for the page: the new window is asked from the window that was clicked.
+    pending.current = preopen(next, "ws-float-" + id, first.current, from);
     setPinned(next);
     setAttempt((n) => n + 1);
   };
@@ -143,7 +147,7 @@ export function FloatingWindow({ id, title, geo, collapsed, flush, pre, onGeo, o
   }, [host]);
 
   if (!host) return null;
-  const bar = <Bar title={title} pinned={pinned} onPin={() => reopen(!pinned)} onDouble={onBarDouble} />;
+  const bar = <Bar title={title} pinned={pinned} onPin={(w) => reopen(!pinned, w)} onDouble={onBarDouble} />;
   if (host.mode !== "inline") {
     return createPortal(<div className="flex h-dvh min-h-0 flex-col overflow-auto bg-background text-foreground" data-testid="float-external" data-mode={host.mode}>{bar}<div className={cn("min-h-0 flex-1", !flush && "p-3")}>{children}</div></div>, host.el);
   }
