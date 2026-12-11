@@ -19,7 +19,7 @@ function AuthCard({ title, children }: { title: string; children: React.ReactNod
       <div className="mb-5 flex justify-center">
         <Brand center />
       </div>
-      <Card className="shadow-frame">
+      <Card className="shadow-md">
         <CardHeader>
           <CardTitle>{title}</CardTitle>
         </CardHeader>

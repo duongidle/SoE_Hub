@@ -286,14 +286,14 @@ export function Shell() {
   const trail = !leaf || isSettingsPath(shown) || baseTrail.at(-1)?.label === leaf ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
   const initials = initialsOf(me.user.full_name);
   return (
-    <div className="h-dvh md:p-3">
+    <div className="h-dvh">
       <ThemeSync />
       <ShellPalette pages={pages} workhub={can(me, "workspace:task:read") && !me.user.roles.includes("guest")} />
       {can(me, "workspace:task:read") && !me.user.roles.includes("guest") && <WorkToolsHost />}
       <a href="#noi-dung" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[80] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow-md">
         Bỏ qua, tới nội dung
       </a>
-      <div className="flex h-full overflow-hidden bg-card md:rounded-frame md:shadow-frame">
+      <div className="flex h-full overflow-hidden bg-card">
         <aside className="hidden w-[80px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
           <div className="flex h-12 shrink-0 items-center justify-center">
             <Link to="/" aria-label="SoE HUB, về Tổng quan">

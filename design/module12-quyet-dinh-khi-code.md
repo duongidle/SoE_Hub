@@ -904,3 +904,4 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - Phạm vi một bảng: mục Phân quyền theo dòng mở sẵn (bỏ `defaultOpen` theo `key_split.enabled`).
 - `OwnerRow` dùng cùng bố cục hai dòng với `PersonAccess` (dòng thứ hai trống), cùng chiều cao.
 - Spec `stage4-1d` đi qua hàng bảng ở Cả datahub (kiểm "Khoá phân chia: Tắt") thay cho chọn Select rồi bấm mở mục. Kiểm: tsc và eslint sạch; e2e desktop `stage2c4` + `stage4-1d` pass (12 test, chạy một lần khi không có lượt khác). Ảnh scratchpad `12h77/whole.png`, `table.png`.
+- 12/12 (Dương): bỏ nền ngoài, app tràn mép cửa sổ: `shell.tsx` bỏ `md:p-3`, `md:rounded-frame`, `md:shadow-frame`; xoá token `--radius-frame`, `--shadow-frame` (sáng, tối); thẻ đăng nhập dùng `shadow-md`. Chỉ typecheck, lint, ảnh desktop sáng/tối (Tổng quan, Workhub, Datahub).
