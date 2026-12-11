@@ -24,7 +24,7 @@ Cập nhật: 11/12/2026
 
 Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản. Google chạy chế độ thử với localhost; cần Google Cloud project của công ty (Dương tạo, ứng dụng Internal) để thử thật.
 
-- [ ] 10Q Phiên bản file + trích văn bản (Module 0), Tài liệu của list (2.5). **10Q-A server xong 11/12** (mã COMMIT; test: `pnpm exec vitest run apps/api/test/workspace apps/api/test/files apps/api/test/knowledge apps/api/test/feedback apps/api/test/aihub apps/api/test/mcp apps/api/test/datahub-columns apps/api/test/onboarding-workhub apps/api/test/openapi.test.ts apps/api/test/ban-do-code.test.ts apps/api/test/text-extract.test.ts packages/db/test/journal.test.ts`: 37 file, 433 pass / 0 fail / 0 skip sau khi sửa kỳ vọng `workspace.search` thêm `docs`; typecheck, lint sạch). **10Q-B web: chưa làm** (màn Tài liệu, hộp quyền, xem trước, Ctrl+K nguồn tài liệu, e2e viết sẵn chưa chạy).
+- [ ] 10Q Phiên bản file + trích văn bản (Module 0), Tài liệu của list (2.5). **10Q-A server xong 11/12** (mã ad45afa; test: `pnpm exec vitest run apps/api/test/workspace apps/api/test/files apps/api/test/knowledge apps/api/test/feedback apps/api/test/aihub apps/api/test/mcp apps/api/test/datahub-columns apps/api/test/onboarding-workhub apps/api/test/openapi.test.ts apps/api/test/ban-do-code.test.ts apps/api/test/text-extract.test.ts packages/db/test/journal.test.ts`: 37 file, 433 pass / 0 fail / 0 skip sau khi sửa kỳ vọng `workspace.search` thêm `docs`; typecheck, lint sạch). **10Q-B web: chưa làm** (màn Tài liệu, hộp quyền, xem trước, Ctrl+K nguồn tài liệu, e2e viết sẵn chưa chạy).
 
 ### Bàn giao 10Q-A → 10Q-B
 
