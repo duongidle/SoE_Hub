@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flagText, pageCount, rangeText } from "../src/pages/workhub/lists-overview-model";
+import { flagText, groupLists, pageCount, rangeText } from "../src/pages/workhub/lists-overview-model";
 import { handoverSummary } from "../src/pages/workhub/departed-model";
 import { sourceColumnToColumn, WORKHUB_SOURCE } from "../src/pages/workhub/metric-source-model";
 import { kindOf } from "../src/lib/datahub/view-config";
@@ -19,6 +19,16 @@ describe("trang Các list", () => {
     expect(pageCount(0, 20)).toBe(1);
     expect(pageCount(41, 20)).toBe(3);
   });
+});
+
+describe("nhóm list theo trạng thái, ưu tiên, thư mục", () => {
+  const l = (id: string, status: string, priority: string | null, folder_id: string | null) => ({ id, status, priority, folder_id });
+  const rows = [l("a", "active", "high", "f1"), l("b", "active", null, "f1"), l("c", "paused", "low", null)];
+  const names = (id: string) => (id === "f1" ? "Q1" : undefined);
+  it("không nhóm thì một khối", () => expect(groupLists(rows, "none", names)).toHaveLength(1));
+  it("nhóm theo trạng thái giữ thứ tự đã sắp", () => expect(groupLists(rows, "status", names).map((g) => [g.label, g.items.length])).toEqual([["Đang chạy", 2], ["Tạm dừng", 1]]));
+  it("nhóm theo ưu tiên có nhóm chưa đặt", () => expect(groupLists(rows, "priority", names).map((g) => g.label)).toEqual(["Ưu tiên cao", "Chưa đặt mức ưu tiên", "Ưu tiên thấp"]));
+  it("nhóm theo thư mục: tên thư mục, hoặc không có thư mục", () => expect(groupLists(rows, "folder", names).map((g) => g.label)).toEqual(["Q1", "Không có thư mục"]));
 });
 
 describe("Việc của người đã rời", () => {

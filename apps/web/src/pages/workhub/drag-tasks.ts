@@ -34,6 +34,18 @@ export function useSideDrops() {
     const all = mergeResults(parts);
     if (all.failed === 0) notify.ok(summaryText(all)); else notify.error(`${summaryText(all)} ${all.results.find((x) => !x.ok)?.error?.message ?? ""}`.trim());
   }, [act]);
+  /** Tasks onto a tag of the side bar: the tag is added (a tag a task already has stays; the server caps the tags of a task). */
+  const toTag = useCallback(async (tagId: string, ids: string[]) => {
+    if (ids.length === 0) return;
+    const parts = [];
+    for (const c of chunk(ids)) {
+      const r = await act(() => bulkUpdate({ ids: c, add_tag_ids: [tagId] }));
+      if (!r) return;
+      parts.push(r);
+    }
+    const all = mergeResults(parts);
+    if (all.failed === 0) notify.ok(summaryText(all)); else notify.error(`${summaryText(all)} ${all.results.find((x) => !x.ok)?.error?.message ?? ""}`.trim());
+  }, [act]);
   const toFolder = useCallback(async (listId: string, folder: FolderBrief) => {
     if (folder.list_ids.includes(listId)) return;
     const r = await act(async () => {
@@ -45,5 +57,5 @@ export function useSideDrops() {
     });
     if (r) notify.ok("Đã đưa list vào thư mục.");
   }, [act]);
-  return { toList, toFolder };
+  return { toList, toTag, toFolder };
 }

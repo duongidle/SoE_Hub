@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
 import { useMatrix } from "../api";
-import { useTaskActions } from "../actions-context";
+import { useTaskActions, withMenu } from "../actions-context";
 import { dueText, isOpenStatus, PRIORITY_LABEL } from "../model";
 import type { MatrixTask, Task } from "../types";
 import { MATRIX_CELLS, MATRIX_LABEL, type MatrixCellId } from "./drag-rules";
@@ -18,7 +18,7 @@ function Card({ task, today, move, onOpen, onClear }: { task: MatrixTask; today:
   const open = isOpenStatus(task.status);
   const act = useTaskActions();
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} onContextMenu={act?.contextOf(task.id)} data-testid="matrix-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", isDragging && "opacity-40")}>
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} data-testid="matrix-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", isDragging && "opacity-40")}>
       <button type="button" onClick={() => onOpen(task.id)} aria-label={`Mở việc ${task.name}`} className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 px-2 py-1 text-left sm:min-h-9">
         <span className={cn("text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>{task.name}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">

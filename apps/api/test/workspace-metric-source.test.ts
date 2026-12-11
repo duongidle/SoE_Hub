@@ -126,6 +126,9 @@ describe("dashboards", () => {
     expect(bar.series[0].rows.map((r: any) => r.groups[0].value)).toContain(org.userA2.id);
     const kpi = await owner("metrics.chart.data", { chart_id: k.id });
     expect(kpi.series[0].rows[0].value).toBeGreaterThanOrEqual(1);
+    // no "Xem các dòng" is offered for the tasks (the chart data says so; the screens only read it)
+    expect(kpi.can_view_rows).toBe(false);
+    expect(bar.can_view_rows).toBe(false);
     // the rows behind a number are Datahub rows: for the tasks the answer says where to look instead of failing
     expect((await fails(owner("metrics.chart.rows", { chart_id: k.id }))).details.reason).toBe("no_rows_for_workhub");
   });

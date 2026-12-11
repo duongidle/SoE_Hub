@@ -6,6 +6,7 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { del, patch, useAct, useTags } from "./api";
+import { carries, readIds, TASKS_MIME, useSideDrops } from "./drag-tasks";
 import { NameDialog } from "./saved-views";
 import { descendantsOf, tagTree, type TagBranch } from "./tag-model";
 import type { TagNode } from "./types";
@@ -16,8 +17,13 @@ const readShut = (): Set<string> => { try { return new Set(JSON.parse(localStora
 function Row({ b, depth, active, shut, onToggle, onPick, onMenu }: { b: TagBranch; depth: number; active: boolean; shut: boolean; onToggle: () => void; onPick: () => void; onMenu: React.ReactNode }) {
   const { setNodeRef: dragRef, attributes, listeners, isDragging } = useDraggable({ id: b.tag.id });
   const { setNodeRef: dropRef, isOver } = useDroppable({ id: b.tag.id });
+  const drops = useSideDrops();
+  const [taskOver, setTaskOver] = useState(false);
   return (
-    <div ref={dropRef} className={cn("group flex items-center rounded-lg", isOver && !isDragging && "bg-primary-soft ring-1 ring-primary")} data-testid="side-tag-row" data-tag-id={b.tag.id}>
+    <div ref={dropRef} className={cn("group flex items-center rounded-lg", ((isOver && !isDragging) || taskOver) && "bg-primary-soft ring-1 ring-primary")} data-testid="side-tag-row" data-tag-id={b.tag.id}
+      onDragOver={(e) => { if (carries(e, TASKS_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setTaskOver(true); } }}
+      onDragLeave={() => setTaskOver(false)}
+      onDrop={(e) => { setTaskOver(false); if (carries(e, TASKS_MIME)) { e.preventDefault(); void drops.toTag(b.tag.id, readIds(e)); } }}>
       <span ref={dragRef} {...attributes} {...listeners} className={cn("flex min-w-0 flex-1 touch-manipulation items-center", isDragging && "opacity-40")}>
         {b.children.length > 0 ? (
           <button type="button" aria-label={shut ? "Mở các tag con" : "Gập các tag con"} aria-expanded={!shut} onPointerDown={(e) => e.stopPropagation()} onClick={onToggle} style={{ marginLeft: 6 + depth * 14 }} className="grid size-6 shrink-0 place-items-center text-muted-foreground"><ChevronDown size={12} aria-hidden className={cn("transition-transform", shut && "-rotate-90")} /></button>

@@ -269,7 +269,7 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, filtered, onC
       {lines.length === 0 ? (
         filtered ? <FilteredEmptyState onClear={onClear} /> : <EmptyState title="List này chưa có việc" />
       ) : (
-        <TableGrid session={session as unknown as TableSession} level={level} view={view} onOpenRow={onOpen} onSelection={onSelect} apiRef={apiRef} onAddRow={async () => undefined} noAdd />
+        <TableGrid session={session as unknown as TableSession} level={level} view={view} onOpenRow={onOpen} onSelection={onSelect} onRowMenu={(id, at) => { const task = tasks.get(id); if (task) act2?.openMenu(task, at); }} apiRef={apiRef} onAddRow={async () => undefined} noAdd />
       )}
       {totals.length > 0 && lines.length > 0 && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="table-totals">

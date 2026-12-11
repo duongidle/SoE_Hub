@@ -84,6 +84,27 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   await lp.getByTestId("plan-save").click();
   await expect(lp.getByText("Đã lưu lộ trình.")).toBeVisible();
 
+  // A checkpoint that counts the done Workhub tasks of the person (design module10 5.5): the source select hides the form and the person column, and it is saved as `source: "workhub"`.
+  await lp.getByRole("tab", { name: /^Checkpoint/ }).click();
+  const before = await lp.getByTestId("ed-cp").count();
+  await lp.getByTestId("ed-add-cp").click();
+  const cp = lp.getByTestId("ed-cp").nth(before);
+  await cp.getByTestId("ed-cp-name").fill("Việc xong trên Workhub");
+  await chooseOption(cp.locator('label:has(> span:text-is("Thuộc")) [role="combobox"]'), "final");
+  await chooseOption(cp.getByTestId("cond-source"), { label: "Việc (Workhub)" });
+  await expect(cp.getByTestId("cond-workhub-note")).toBeVisible();
+  await expect(cp.getByTestId("form-pick")).toHaveCount(0);
+  await chooseOption(cp.locator('label:has(> span:text-is("Khoảng thời gian")) [role="combobox"]'), "plan"); // a final checkpoint has no week
+  await cp.getByTestId("cond-threshold").fill("3");
+  await lp.getByTestId("plan-save").click();
+  await expect(lp.getByText("Đã lưu lộ trình.")).toBeVisible();
+  await expect.poll(async () => {
+    const plan = await leadApi.call<{ checkpoints: { name: string; conditions: { source?: string }[] }[] }>("GET", `/onboarding/plans/${planId}`);
+    const k = plan.checkpoints.find((c) => c.name === "Việc xong trên Workhub");
+    return k ? (k.conditions[0]?.source ?? "(không có source)") : "(chưa có checkpoint)";
+  }).toBe("workhub");
+  await lp.getByRole("tab", { name: /^Cấu trúc/ }).click();
+
   // The person: Today, tick, send one Q&A, My results.
   const up = user.page;
   await up.goto("/onboarding");

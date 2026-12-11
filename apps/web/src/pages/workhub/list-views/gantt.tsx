@@ -179,7 +179,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
                       aria-label={`Thanh việc ${t.name}`}
                       title={`${t.name} · ${vnStamp(t.bar_start)}${t.bar_end ? ` → ${vnStamp(t.bar_end)}` : ""}${t.planned ? "" : " (chưa có Lịch làm)"}`}
                       data-testid="gantt-bar"
-                      onContextMenu={act?.contextOf(t.id)}
+                      {...act?.menuPropsOf(t.id)}
                       data-task-id={t.id}
                       data-planned={t.planned}
                       onPointerDown={(e) => startDrag(e, t, "move")}

@@ -104,7 +104,7 @@ export interface GridApi {
   clearSelection: () => void;
 }
 
-export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef, onAddRow, flush, noAdd }: { flush?: boolean; /** The rows are not added in the grid (the Bảng of Workhub adds a task with the quick-add box). */ noAdd?: boolean; session: TableSession; level: Level; view: GridView; onOpenRow: (rowId: string) => void; onSelection: (rowIds: string[], activeRowId: string | null) => void; apiRef: React.MutableRefObject<GridApi | null>; onAddRow: () => Promise<void> }) {
+export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef, onAddRow, flush, noAdd, onRowMenu }: { flush?: boolean; /** Right click on a row (not on its number): the screen opens its own menu there (the Bảng of Workhub). */ onRowMenu?: (rowId: string, at: { x: number; y: number }) => void; /** The rows are not added in the grid (the Bảng of Workhub adds a task with the quick-add box). */ noAdd?: boolean; session: TableSession; level: Level; view: GridView; onOpenRow: (rowId: string) => void; onSelection: (rowIds: string[], activeRowId: string | null) => void; apiRef: React.MutableRefObject<GridApi | null>; onAddRow: () => Promise<void> }) {
   const { store, labels } = session;
   useSyncExternalStore(store.subscribe, store.getVersion);
   const layoutVersion = useSyncExternalStore(session.subscribeLayout, session.getLayoutVersion);
@@ -705,7 +705,18 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
       }, 0);
     },
     onContextMenu: (e: React.MouseEvent) => {
-      if (markerRowAt(e.clientX, e.clientY) !== null) e.preventDefault();
+      if (markerRowAt(e.clientX, e.clientY) !== null) { e.preventDefault(); return; }
+      if (!onRowMenu || grouped) return;
+      const ed = ref.current;
+      const v = visible.current;
+      if (!ed) return;
+      for (let r = v.y; r <= Math.min(v.y + v.height + 1, rowsCount - 1); r++) {
+        const b = ed.getBounds(0, r);
+        if (!b || e.clientY < b.y || e.clientY >= b.y + b.height) continue;
+        const id = lineAt(r)?.type === "row" ? rowAtLine(r)?.id : undefined;
+        if (id) { e.preventDefault(); onRowMenu(id, { x: e.clientX, y: e.clientY }); }
+        return;
+      }
     },
     // Touch: a tap opens the row (or toggles it, on the tick box while rows are selected), a long press selects it.
     onTouchStartCapture: (e: React.TouchEvent) => {

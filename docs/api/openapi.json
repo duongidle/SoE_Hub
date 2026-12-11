@@ -61267,7 +61267,10 @@
                 "due",
                 "activity",
                 "open",
-                "flags"
+                "flags",
+                "status",
+                "priority",
+                "folder"
               ]
             }
           },

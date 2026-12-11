@@ -25,7 +25,7 @@ import { ListView } from "./list-views/list-view";
 import { useTaskMoves } from "./list-views/moves";
 import { progressOf, splitBySection } from "./list-views/progress";
 import { ListOverview } from "./list-overview";
-import { FlagChips } from "./lists-overview";
+import { FlagChips } from "./list-flags";
 import { ListSettings } from "./list-settings";
 import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
 import { QuickAdd } from "./quick-add";

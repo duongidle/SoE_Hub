@@ -217,6 +217,61 @@ test("tag nhiều tầng: #a/b/c khi nhập nhanh, cây ở thanh bên, lọc th
   await mgrS.shot("tag-tree");
 });
 
+test("Bảng: chuột phải vào một dòng mở menu việc, mục Mở việc mở ngăn chi tiết", async () => {
+  const page = mgrS.page;
+  await page.goto(url("table"));
+  const grid = page.getByTestId("grid");
+  await expect(grid).toBeVisible();
+  const box = (await grid.boundingBox())!;
+  const rowH = Number(await grid.getAttribute("data-row-height"));
+  const headH = Number(await grid.getAttribute("data-header-height"));
+  const marker = Number(await grid.getAttribute("data-marker-width"));
+  await page.mouse.click(box.x + marker + 60, box.y + headH + rowH * 1.5, { button: "right" });
+  await expect(page.getByTestId("task-menu")).toBeVisible();
+  await mgrS.shot("table-context-menu");
+  await page.getByRole("menuitem", { name: "Mở việc" }).click();
+  await expect(page.getByTestId("task-panel")).toBeVisible();
+});
+
+test("nhấn giữ cảm ứng mở menu việc ở Danh sách, Board, Ma trận, Gantt, Lịch", async () => {
+  const page = mgrS.page;
+  const hold = async (target: string) => {
+    const loc = page.locator(target).first();
+    await expect(loc).toBeVisible();
+    await loc.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const t = new Touch({ identifier: 1, target: el, clientX: r.left + 20, clientY: r.top + r.height / 2 });
+      el.dispatchEvent(new TouchEvent("touchstart", { touches: [t], targetTouches: [t], changedTouches: [t], bubbles: true, cancelable: true }));
+    });
+    await expect(page.getByTestId("task-menu")).toBeVisible({ timeout: 3000 });
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("task-menu")).toBeHidden();
+  };
+  for (const [view, sel] of [["list", '[data-testid="task-row"]'], ["board", '[data-testid="board-card"]'], ["matrix", '[data-testid="matrix-card"]'], ["gantt", '[data-testid="gantt-bar"]'], ["calendar", '[data-testid="cal-task"]']] as const) {
+    await page.goto(url(view));
+    await hold(sel);
+  }
+  // a short touch (a tap) opens nothing
+  await page.goto(url("board"));
+  await page.locator('[data-testid="board-card"]').first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const t = new Touch({ identifier: 2, target: el, clientX: r.left + 20, clientY: r.top + 10 });
+    el.dispatchEvent(new TouchEvent("touchstart", { touches: [t], changedTouches: [t], bubbles: true }));
+    el.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [t], bubbles: true }));
+  });
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId("task-menu")).toBeHidden();
+});
+
+test("thả việc lên một tag ở thanh bên gắn tag cho việc; thả lên view đã lưu không nhận", async () => {
+  const page = mgrS.page;
+  await page.goto(url());
+  const tag = page.getByTestId("side-tags").getByTestId("side-tag-row").filter({ hasText: "ngân-hàng" }).first();
+  await expect(tag).toBeVisible();
+  await row(page, T("Rà soát số liệu")).getByRole("button", { name: /^Mở việc/ }).dragTo(tag);
+  await expect.poll(async () => JSON.stringify(await mgr.call("GET", `/workspace/tasks/${task.D!.id}`))).toContain("ngân-hàng");
+});
+
 test("375px: nút Chọn cho chọn nhiều, thanh sửa hàng loạt hiện", async () => {
   const page = mgrS.page;
   await page.setViewportSize({ width: 375, height: 812 });
@@ -225,6 +280,17 @@ test("375px: nút Chọn cho chọn nhiều, thanh sửa hàng loạt hiện", a
   await row(page, T("Báo giá FPT")).getByRole("button", { name: /^Mở việc/ }).click();
   await row(page, T("Rà soát số liệu")).getByRole("button", { name: /^Mở việc/ }).click();
   await expect(page.getByTestId("bulk-count")).toContainText("2 việc đã chọn");
+  // One row: the count, Trạng thái, Ưu tiên, Thêm, and the way out; the rest sits in "Thêm" and the bar stays low enough not to cover the list.
+  const bar = page.getByTestId("bulk-bar");
+  await mgrS.shot("bulk-phone");
+  const barBox = (await bar.boundingBox())!;
+  expect(barBox.height, JSON.stringify(barBox)).toBeLessThan(64);
+  expect(barBox.x + barBox.width, "thanh không tràn ngang").toBeLessThanOrEqual(375);
+  await expect(page.getByTestId("bulk-more")).toBeVisible();
+  await expect(page.getByTestId("bulk-tag")).toBeHidden();
+  await page.getByTestId("bulk-more").click();
+  await expect(page.getByRole("menuitem", { name: "Tag…" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await mgrS.shot("bulk-phone");
   await page.setViewportSize({ width: 1280, height: 800 });
 });

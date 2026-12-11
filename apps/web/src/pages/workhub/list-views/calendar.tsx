@@ -5,7 +5,7 @@ import { Button, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { useTaskActions } from "../actions-context";
+import { useTaskActions, withMenu } from "../actions-context";
 import { isOpenStatus, isoWeekday, vnTime, vnToday, weekdayName } from "../model";
 import { useWorkloadConfig } from "../workload/use-workload";
 import { inLunch, shiftMinutes, type Range } from "../workload/workload-model";
@@ -27,7 +27,7 @@ function Chip({ task, onOpen, className, style, children }: { task: Task; onOpen
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { task }, disabled: !canDrag(task) });
   const act = useTaskActions();
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} style={style} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} onContextMenu={act?.contextOf(task.id)} data-testid="cal-task" data-task-id={task.id}
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} style={style} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
       className={cn("touch-manipulation overflow-hidden rounded-md border text-left text-xs leading-tight", task.kind === "meeting" ? "border-info-border bg-info-bg text-info" : "border-primary-border bg-primary-soft text-foreground", !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
       {children ?? task.name}

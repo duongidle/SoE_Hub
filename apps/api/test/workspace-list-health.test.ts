@@ -172,6 +172,15 @@ describe("the page Các list", () => {
     expect((await page("mgrA", { sort: "progress" })).items.map((x: any) => x.id)).toEqual([b, a, c]);
     expect((await page("mgrA", { sort: "progress", dir: "desc" })).items.map((x: any) => x.id)).toEqual([c, a, b]);
     expect((await page("mgrA", { sort: "open", dir: "desc" })).items.map((x: any) => x.id)[0]).toBe(b);
+    // groups of the page: priority (high, medium, low, none), status (active, paused, done, archived)
+    await db().execute(sql`UPDATE ws_lists SET priority = 'low' WHERE /*scope:system*/ id = ${a}::uuid`);
+    await db().execute(sql`UPDATE ws_lists SET priority = 'high', status = 'paused' WHERE /*scope:system*/ id = ${b}::uuid`);
+    expect((await page("mgrA", { sort: "priority" })).items.map((x: any) => x.id)).toEqual([b, a, c]);
+    expect((await page("mgrA", { sort: "priority", dir: "desc" })).items.map((x: any) => x.id)).toEqual([a, b, c]); // no priority stays last
+    expect((await page("mgrA", { sort: "status" })).items.map((x: any) => x.id)).toEqual([a, c, b]);
+    expect((await page("mgrA", { sort: "status", dir: "desc" })).items.map((x: any) => x.id)).toEqual([b, a, c]);
+    expect((await page("mgrA", { sort: "folder" })).items.map((x: any) => x.id)).toEqual([a, b, c]); // none has a folder: by name
+    await db().execute(sql`UPDATE ws_lists SET priority = NULL, status = 'active' WHERE /*scope:system*/ id = ANY(${`{${a},${b}}`}::uuid[])`);
     // paging
     const p1 = await page("mgrA", { page: 1, page_size: 2 });
     const p2 = await page("mgrA", { page: 2, page_size: 2 });

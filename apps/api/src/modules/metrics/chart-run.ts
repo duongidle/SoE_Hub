@@ -17,6 +17,7 @@ import {
   type ViewFilters,
 } from "@soe/metrics";
 import { readSetting } from "../system/settings-catalog";
+import { isWorkhubSource } from "../workspace/metric-source";
 import { DH_SETTINGS } from "../datahub/limits";
 import { resolveSource, type Ctx } from "./context";
 import { runBoxplot, runDefinition, runHistogram, type MetricAnswer, type MetricSpec } from "./engine";
@@ -152,7 +153,9 @@ export async function runChart(cctx: Ctx, inp: RunChartInput): Promise<ChartData
 
   if (!NO_ROWS.has(chart.type) && rs[0] && rs[0].def.formula === undefined) {
     out.rows_series = 0;
-    out.can_view_rows = inp.reader ? await canReadSource(inp.reader, datahubId, rs[0].def) : true;
+    // The tasks of Workhub are not rows of a table (`chart-ops` refuses to open them), so the chart offers no "Xem các dòng" for them.
+    const src = rs[0].def.source;
+    out.can_view_rows = typeof src === "string" && isWorkhubSource(src) ? false : inp.reader ? await canReadSource(inp.reader, datahubId, rs[0].def) : true;
   }
 
   switch (chart.type) {

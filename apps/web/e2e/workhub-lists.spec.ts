@@ -121,6 +121,48 @@ test("Các list: mỗi list một dòng với tiến độ, cờ chỉ hiện ch
   await expect(page.getByTestId("list-page").getByTestId("flag-no_next")).toBeVisible();
 });
 
+test("Các list: nhóm theo trạng thái và mức ưu tiên; Kanban kéo list sang trạng thái khác", async () => {
+  const page = mgrS.page;
+  mgrS.allow(409, /\/workspace\/lists\//); // closing a list with open tasks asks first (the answer is a 409 on purpose)
+  await page.goto("/workhub?v=lists");
+  await page.getByTestId("lists-search").fill(RUN);
+  await chooseOption(page.getByTestId("lists-group"), "Nhóm theo mức ưu tiên");
+  const blocks = page.getByTestId("lists-group-block");
+  await expect(blocks.first().locator("h3")).toContainText("Ưu tiên cao");
+  await expect(blocks.first().getByTestId("lists-row").filter({ hasText: T("Tiến độ A") })).toHaveCount(1);
+  await expect(blocks.last().locator("h3")).toContainText("Chưa đặt mức ưu tiên");
+  await expect(page.getByTestId("lists-sort")).toBeDisabled();
+  await chooseOption(page.getByTestId("lists-group"), "Nhóm theo trạng thái");
+  await expect(blocks.first().locator("h3")).toContainText("Đang chạy");
+  await mgrS.shot("lists-grouped");
+  await chooseOption(page.getByTestId("lists-group"), "Không nhóm");
+
+  await page.getByTestId("lists-view-kanban").click();
+  await expect(page.getByTestId("lists-kanban")).toBeVisible();
+  const card = (n: string) => page.getByTestId("lists-card").filter({ hasText: T(n) });
+  await expect(page.locator('[data-testid="lists-col"][data-status="active"]').getByTestId("lists-card").filter({ hasText: T("Trống B") })).toHaveCount(1);
+  await mgrS.shot("lists-kanban");
+  // The menu on the card does the same as a drag (list B has no open task, so no question).
+  await card("Trống B").getByRole("button", { name: /Đổi trạng thái list/ }).click();
+  await page.getByRole("menuitem", { name: "Chuyển sang «Tạm dừng»" }).click();
+  await expect.poll(async () => (await mgr.call<{ status: string }>("GET", `/workspace/lists/${listB}`)).status).toBe("paused");
+  // Drag to another column: list B back to "Đang chạy".
+  const from = (await card("Trống B").boundingBox())!;
+  const to = (await page.locator('[data-testid="lists-col"][data-status="active"]').boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 12, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 90, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(async () => (await mgr.call<{ status: string }>("GET", `/workspace/lists/${listB}`)).status).toBe("active");
+  // A list with open tasks asks before it closes.
+  await card("Tiến độ A").getByRole("button", { name: /Đổi trạng thái list/ }).click();
+  await page.getByRole("menuitem", { name: "Chuyển sang «Xong»" }).click();
+  await page.getByTestId("lists-keep").click();
+  await expect.poll(async () => (await mgr.call<{ status: string }>("GET", `/workspace/lists/${listA}`)).status).toBe("done");
+  await mgr.call("PATCH", `/workspace/lists/${listA}`, { status: "active", version: (await mgr.call<{ version: number }>("GET", `/workspace/lists/${listA}`)).version });
+});
+
 test("người không quản lý list thấy list và tiến độ nhưng không thấy cờ", async () => {
   const page = u2S.page;
   await page.goto("/workhub?v=lists");

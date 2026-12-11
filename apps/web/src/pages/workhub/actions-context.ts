@@ -18,8 +18,8 @@ export interface TaskActionsApi {
   openMenu: (task: Task, at: { x: number; y: number }) => void;
   /** Props to spread on the box of a task: right click, the menu key and a long press on a phone. */
   menuProps: (task: Task) => { onContextMenu: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void; onTouchMove: () => void; onTouchEnd: () => void };
-  /** The right-click handler of a task known only by its id (a bar of the Gantt, a card of the matrix, a block of the calendar); undefined when the task is not among the ones this screen loaded. */
-  contextOf: (id: string) => ((e: React.MouseEvent) => void) | undefined;
+  /** `menuProps` of a task known only by its id (a bar of the Gantt, a card of the matrix, a block of the calendar): right click and long press; undefined when the task is not among the ones this screen loaded. */
+  menuPropsOf: (id: string) => ReturnType<TaskActionsApi["menuProps"]> | undefined;
   /** A click on a row: true when it was used to select (Shift, Ctrl, Cmd or "Chọn" mode), false when the row should open. */
   click: (task: Task, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => boolean;
 }
@@ -27,6 +27,16 @@ export const Ctx = createContext<TaskActionsApi | null>(null);
 /** The actions of the screen around this row, or null where nothing is selectable (a dialog, a card of another module). */
 export const useTaskActions = (): TaskActionsApi | null => useContext(Ctx);
 
+
+/**
+ * The props of a draggable box that also has the task menu: right click and long press. dnd-kit's `listeners` already hold an `onTouchStart` (its touch drag), so the two are
+ * called one after the other; spreading the menu props over the listeners would drop the drag.
+ */
+export function withMenu(listeners: Record<string, unknown> | undefined, menu: ReturnType<TaskActionsApi["menuProps"]> | undefined): Record<string, unknown> {
+  if (!menu) return { ...listeners };
+  const drag = listeners?.onTouchStart as ((e: React.TouchEvent) => void) | undefined;
+  return { ...listeners, ...menu, onTouchStart: (e: React.TouchEvent) => { drag?.(e); menu.onTouchStart(e); } };
+}
 
 /** Tells the selection the ids in the order a view shows them (a Shift-click takes everything between). */
 export function useRegisterOrder(ids: readonly string[]): void {

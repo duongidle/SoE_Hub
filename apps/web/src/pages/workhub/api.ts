@@ -110,8 +110,8 @@ export function useFieldValueMaps(fieldIds: string[], listId: string) {
 export const useMyLists = () => useQuery({ queryKey: [WS, "lists"], queryFn: async () => (await apiList<ListBrief>("/workspace/lists")).data, staleTime: 30_000 });
 
 /** The page "Các list": one page of the lists the person opens with progress and flags, all counted by the server (`workspace.list.overview`). */
-export const useListsOverview = (p: Record<string, string | number | undefined>) =>
-  useQuery({ queryKey: [WS, "lists-overview", p], placeholderData: (prev) => prev, queryFn: () => api<OverviewPage>("GET", `/workspace/lists-overview${qs(p)}`) });
+export const useListsOverview = (p: Record<string, string | number | undefined>, enabled = true) =>
+  useQuery({ queryKey: [WS, "lists-overview", p], enabled, placeholderData: (prev) => prev, queryFn: () => api<OverviewPage>("GET", `/workspace/lists-overview${qs(p)}`) });
 
 /** After how many quiet days a list is flagged "nguội" for this tree, and whether the person (the Manager) may change it. */
 export const useListHealth = () => useQuery({ queryKey: [WS, "list-health"], staleTime: 60_000, queryFn: () => api<{ settings: { cold_days: number }; can_edit: boolean }>("GET", "/workspace/list-health") });

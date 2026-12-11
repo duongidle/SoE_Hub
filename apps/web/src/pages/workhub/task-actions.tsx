@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { CheckSquare } from "lucide-react";
+import { CheckSquare, X } from "lucide-react";
 import { useCommands } from "@/components/command-palette";
 import { Ctx, useTaskActions, type TaskActionsApi } from "./actions-context";
 import { Button, Input, Modal, Select } from "@/components/ui/form";
@@ -173,28 +173,29 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setMenu({ task, at: e.clientX === 0 && e.clientY === 0 ? { x: box.left + 24, y: box.top + box.height } : { x: e.clientX, y: e.clientY } });
   }, []);
-  const api0 = ctxHandler;
+  const menuProps = useCallback((task: Task) => {
+    const stop = () => { if (press.current) { clearTimeout(press.current); press.current = null; } };
+    return {
+      // The menu key and Shift+F10 send the event with no pointer: the menu opens by the row.
+      onContextMenu: ctxHandler(task),
+      // A long press opens the menu; a drag (dnd-kit's touch drag starts after 220 ms and moves the finger) or a scroll cancels it.
+      onTouchStart: (e: React.TouchEvent) => { stop(); const t = e.touches[0]; if (!t) return; const at = { x: t.clientX, y: t.clientY }; press.current = setTimeout(() => { press.current = null; setMenu({ task, at }); }, 550); },
+      onTouchMove: stop,
+      onTouchEnd: stop,
+    };
+  }, [ctxHandler]);
   const api = useMemo<TaskActionsApi>(() => ({
     on, setOn, selected, toggle, replace, clear,
     setOrder: (ids) => { order.current = ids; },
     openMenu: (task, at) => setMenu({ task, at }),
-    menuProps: (task) => {
-      const stop = () => { if (press.current) { clearTimeout(press.current); press.current = null; } };
-      return {
-        // The menu key and Shift+F10 send the event with no pointer: the menu opens by the row.
-        onContextMenu: ctxHandler(task),
-        onTouchStart: (e) => { stop(); const t = e.touches[0]; if (!t) return; const at = { x: t.clientX, y: t.clientY }; press.current = setTimeout(() => { press.current = null; setMenu({ task, at }); }, 550); },
-        onTouchMove: stop,
-        onTouchEnd: stop,
-      };
-    },
-    contextOf: (id) => { const t = byId.get(id); return t ? api0(t) : undefined; },
+    menuProps,
+    menuPropsOf: (id) => { const t = byId.get(id); return t ? menuProps(t) : undefined; },
     click: (task, e) => {
       if (e.shiftKey || e.ctrlKey || e.metaKey) { toggle(task.id, e.shiftKey); return true; }
       if (on) { toggle(task.id); return true; }
       return false;
     },
-  }), [on, selected, toggle, replace, clear, byId, ctxHandler, api0]);
+  }), [on, selected, toggle, replace, clear, byId, menuProps]);
 
   const ids = [...selected];
   // Delete (or the palette) cancels what is selected: it asks for the reason first, like the bar's "Huỷ…".
@@ -210,22 +211,29 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
     <Ctx.Provider value={api}>
       {children}
       {selected.size > 0 && (
-        <div className="fixed inset-x-2 bottom-20 z-40 mx-auto flex max-w-4xl flex-wrap items-center gap-2 rounded-card border border-border bg-card p-2 shadow-xl sm:bottom-4" role="toolbar" aria-label="Sửa nhiều việc" data-testid="bulk-bar">
-          <span className="px-2 text-sm font-medium tabular-nums" data-testid="bulk-count">{selected.size} việc đã chọn</span>
-          <Menu align="start" trigger={<Button variant="secondary" data-testid="bulk-status">Trạng thái</Button>}>
+        <div className="fixed inset-x-2 bottom-20 z-40 mx-auto flex max-w-4xl items-center gap-1.5 rounded-card border border-border bg-card p-1.5 shadow-xl sm:bottom-4 sm:flex-wrap sm:gap-2 sm:p-2" role="toolbar" aria-label="Sửa nhiều việc" data-testid="bulk-bar">
+          <span className="whitespace-nowrap px-1 text-xs font-medium tabular-nums sm:px-2 sm:text-sm" data-testid="bulk-count">{selected.size} việc đã chọn</span>
+          <Menu align="start" trigger={<Button variant="secondary" className="max-sm:!px-2.5 max-sm:whitespace-nowrap" data-testid="bulk-status">Trạng thái</Button>}>
             {BULK_STATUS.map((s) => <MenuItem key={s.value} onSelect={() => void run(ids, { status: s.value })}>{s.label}</MenuItem>)}
             <MenuItem danger onSelect={() => setDlg({ kind: "cancel", ids })}>Huỷ…</MenuItem>
           </Menu>
-          <Menu align="start" trigger={<Button variant="secondary" data-testid="bulk-priority">Ưu tiên</Button>}>
+          <Menu align="start" trigger={<Button variant="secondary" className="max-sm:!px-2.5 max-sm:whitespace-nowrap" data-testid="bulk-priority">Ưu tiên</Button>}>
             {(["high", "medium", "low"] as const).map((p) => <MenuItem key={p} onSelect={() => void run(ids, { changes: { priority: p } })}>{PRIORITY_LABEL[p]}</MenuItem>)}
             <MenuItem onSelect={() => void run(ids, { changes: { priority: null } })}>Bỏ ưu tiên</MenuItem>
           </Menu>
-          <span title={due ?? undefined}><DuePicker label="Hạn cho các việc đã chọn" date={null} time={null} onApply={(d, t) => void run(ids, { changes: { due_date: d, due_time: t } })} trigger={<Button variant="secondary" disabled={!!due} data-testid="bulk-due">Hạn</Button>} /></span>
-          <PersonSelect label="Người nhận mới" meId={me} allowClear onPick={(p) => void run(ids, { changes: { assignee_id: p?.id ?? null } })} trigger={<Button variant="secondary" data-testid="bulk-assignee">Người nhận</Button>} />
-          <Button variant="secondary" onClick={() => setDlg({ kind: "list", ids })} data-testid="bulk-list">List</Button>
-          <Button variant="secondary" onClick={() => setDlg({ kind: "section", ids })} data-testid="bulk-section">Nhóm</Button>
-          <Button variant="secondary" onClick={() => setDlg({ kind: "tag", ids })} data-testid="bulk-tag">Tag</Button>
-          <Button variant="ghost" className="ml-auto" onClick={() => { clear(); setOn(false); }} data-testid="bulk-clear">Bỏ chọn</Button>
+          <span title={due ?? undefined} className="max-sm:hidden"><DuePicker label="Hạn cho các việc đã chọn" date={null} time={null} onApply={(d, t) => void run(ids, { changes: { due_date: d, due_time: t } })} trigger={<Button variant="secondary" disabled={!!due} data-testid="bulk-due">Hạn</Button>} /></span>
+          <PersonSelect label="Người nhận mới" meId={me} allowClear onPick={(p) => void run(ids, { changes: { assignee_id: p?.id ?? null } })} trigger={<Button variant="secondary" className="max-sm:hidden" data-testid="bulk-assignee">Người nhận</Button>} />
+          <Button variant="secondary" className="max-sm:hidden" onClick={() => setDlg({ kind: "list", ids })} data-testid="bulk-list">List</Button>
+          <Button variant="secondary" className="max-sm:hidden" onClick={() => setDlg({ kind: "section", ids })} data-testid="bulk-section">Nhóm</Button>
+          <Button variant="secondary" className="max-sm:hidden" onClick={() => setDlg({ kind: "tag", ids })} data-testid="bulk-tag">Tag</Button>
+          <Menu align="end" trigger={<Button variant="secondary" className="whitespace-nowrap max-sm:!px-2.5 sm:hidden" data-testid="bulk-more">Thêm</Button>}>
+            <MenuItem disabled={!!due} onSelect={() => setDlg({ kind: "due", ids })}>Hạn…{due ? ` (${due})` : ""}</MenuItem>
+            <MenuItem onSelect={() => setDlg({ kind: "assignee", ids })}>Người nhận…</MenuItem>
+            <MenuItem onSelect={() => setDlg({ kind: "list", ids })}>List…</MenuItem>
+            <MenuItem onSelect={() => setDlg({ kind: "section", ids })}>Nhóm…</MenuItem>
+            <MenuItem onSelect={() => setDlg({ kind: "tag", ids })}>Tag…</MenuItem>
+          </Menu>
+          <Button variant="ghost" className="ml-auto !px-2 sm:!px-3" aria-label="Bỏ chọn" onClick={() => { clear(); setOn(false); }} data-testid="bulk-clear"><span className="sm:hidden"><X size={16} aria-hidden /></span><span className="max-sm:hidden">Bỏ chọn</span></Button>
         </div>
       )}
       {menu && <TaskMenu task={menu.task} at={menu.at} selected={selected} byId={byId} me={me} canDep={!!canDep} onClose={() => setMenu(null)} onOpen={onOpen} onSelect={(id) => toggle(id)} run={run} ask={(d) => setDlg(d)} moves={moves} />}

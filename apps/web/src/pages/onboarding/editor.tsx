@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
 import { idToPath } from "@soe/shared";
 import { listForms, type FormBrief } from "../form/model";
+import { useWorkhubSource } from "../workhub/api";
 import { Segmented } from "@/components/ui/segmented";
 import { GROUP_LABEL, KIND_LABEL, KIND_TONE, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
 
@@ -33,6 +34,7 @@ function condOut(k: Cond): Record<string, unknown> {
   if (k.label) o.label = k.label;
   if (k.type === "manual") return o;
   o.form_id = k.form_id ?? null;
+  if (k.type === "metric" && k.source === "workhub") o.source = "workhub";
   if (k.person_field) o.person_field = k.person_field;
   o.range = k.range ?? "plan";
   if (k.range === "since" && k.since) o.since = k.since;
@@ -113,17 +115,35 @@ function FormPick({ value, onChange, forms, reload, onNew, label }: { value: str
 
 function CondEditor({ k, onChange, forms, reload, onNew, err }: { k: Cond; onChange: (k: Cond) => void; forms: FormBrief[]; reload: () => void; onNew: () => void; err: (suffix: string) => string | null }) {
   const set = (p: Record<string, unknown>) => onChange({ ...k, ...p } as Cond);
+  const workhub = k.type === "metric" && k.source === "workhub";
+  const source = useWorkhubSource(workhub);
   if (k.type === "manual") return <Field label="Nội dung xác nhận"><Input value={k.label ?? ""} onChange={(e) => set({ label: e.target.value })} /></Field>;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <FormPick value={k.form_id} onChange={(v) => set({ form_id: v })} forms={forms} reload={reload} onNew={onNew} label="Bảng của form" />
-      <Field label="Cột chọn người" hint='Mặc định "Người điền"; phiếu chấm: "Người được chấm"'><Input value={k.person_field ?? ""} onChange={(e) => set({ person_field: e.target.value })} /></Field>
+      {k.type === "metric" && (
+        <Field label="Nguồn số liệu">
+          <Select value={workhub ? "workhub" : "form"} onChange={(e) => set(e.target.value === "workhub" ? { source: "workhub", form_id: null, person_field: undefined, field: undefined } : { source: undefined, field: undefined })} data-testid="cond-source">
+            <option value="form">Bảng của form</option>
+            <option value="workhub">Việc (Workhub)</option>
+          </Select>
+        </Field>
+      )}
+      {workhub ? (
+        <p className="self-end pb-2 text-sm text-muted-foreground sm:col-span-2" data-testid="cond-workhub-note">Đếm các việc đã Xong mà nhân sự là người nhận, theo ngày xong.</p>
+      ) : (
+        <>
+          <FormPick value={k.form_id} onChange={(v) => set({ form_id: v })} forms={forms} reload={reload} onNew={onNew} label="Bảng của form" />
+          <Field label="Cột chọn người" hint='Mặc định "Người điền"; phiếu chấm: "Người được chấm"'><Input value={k.person_field ?? ""} onChange={(e) => set({ person_field: e.target.value })} /></Field>
+        </>
+      )}
       <Field label="Khoảng thời gian"><Select value={k.range ?? "plan"} onChange={(e) => set({ range: e.target.value })}>{Object.entries(RANGE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
       {k.range === "since" && <Field label="Từ ngày" error={err("since")}><Input type="date" value={(k.since ?? "").slice(0, 10)} onChange={(e) => set({ since: e.target.value ? `${e.target.value}T00:00:00+07:00` : undefined })} /></Field>}
       {k.type === "metric" && (
         <>
           <Field label="Phép tính"><Select value={k.agg} onChange={(e) => set({ agg: e.target.value })}>{Object.entries(AGG_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-          {k.agg !== "count" && <Field label="Cột" error={err("field")}><Input value={k.field ?? ""} onChange={(e) => set({ field: e.target.value })} /></Field>}
+          {k.agg !== "count" && (workhub && source.data
+            ? <Field label="Cột" error={err("field")}><Select value={k.field ?? ""} onChange={(e) => set({ field: e.target.value })} data-testid="cond-field"><option value="">Chọn cột</option>{source.data.columns.map((c) => <option key={c.key} value={c.name}>{c.name}</option>)}</Select></Field>
+            : <Field label="Cột" error={err("field")}><Input value={k.field ?? ""} onChange={(e) => set({ field: e.target.value })} /></Field>)}
           <Field label="So sánh"><Select value={k.op ?? "gte"} onChange={(e) => set({ op: e.target.value })}>{Object.entries(OP_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           <Field label="Ngưỡng" error={err("threshold")}><Input type="number" value={k.threshold ?? ""} onChange={(e) => set({ threshold: e.target.value === "" ? "" : Number(e.target.value) })} data-testid="cond-threshold" /></Field>
         </>

@@ -4,7 +4,7 @@ import { Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
-import { useRegisterOrder, useTaskActions } from "../actions-context";
+import { useRegisterOrder, useTaskActions, withMenu } from "../actions-context";
 import { fieldBoardColumns } from "../field-model";
 import { isOpenStatus, PRIORITY_LABEL, STATUS_LABEL, vnToday } from "../model";
 import { DueChip, TickButton } from "../task-row";
@@ -40,7 +40,7 @@ function Card({ task, me, today, onOpen, onTick, move }: { task: Task; me: strin
   const act = useTaskActions();
   const picked = !!act?.selected.has(task.id);
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} onContextMenu={act?.menuProps(task).onContextMenu} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", picked && "border-primary bg-primary-soft", isDragging && "opacity-40")}>
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuProps(task))} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", picked && "border-primary bg-primary-soft", isDragging && "opacity-40")}>
       {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 mt-3.5 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
       <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} aria-label={`Mở việc ${task.name}`} className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 py-1 pr-1 text-left sm:min-h-9">

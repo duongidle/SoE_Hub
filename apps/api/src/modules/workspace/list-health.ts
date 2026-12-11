@@ -128,7 +128,9 @@ export const progressOut = (h: ListHealth) => ({ total: h.total, done: h.done, o
 
 // ---- the page "Các list" ----------------------------------------------------------------------------------------------------------------------------
 
-const SORTS = ["name", "progress", "due", "activity", "open", "flags"] as const;
+const SORTS = ["name", "progress", "due", "activity", "open", "flags", "status", "priority", "folder"] as const;
+const STATUS_RANK: Record<string, number> = { active: 0, paused: 1, done: 2, archived: 3 };
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 const OverviewInput = z.object({
   kind: z.enum(["team", "personal"]).optional(),
   status: z.enum(["active", "paused", "done", "archived", "all", "not_archived"]).default("not_archived"),
@@ -150,7 +152,7 @@ const ItemOut = z.object({
 });
 const OverviewOut = z.object({ items: z.array(ItemOut), total: z.number().int(), page: z.number().int(), page_size: z.number().int(), cold_days: z.number().int() });
 
-interface Row { id: string; name: string; name_key: string; kind: string; status: string; icon: string | null; color: string | null; priority: string | null; due_date: string | null; tree_id: string | null; folder_id: string | null; owner_id: string; my_role: string | null; pinned: boolean; created_at: Date }
+interface Row { id: string; name: string; name_key: string; kind: string; status: string; icon: string | null; color: string | null; priority: string | null; due_date: string | null; tree_id: string | null; folder_id: string | null; folder_key: string | null; owner_id: string; my_role: string | null; pinned: boolean; created_at: Date }
 
 /**
  * The page "Các list": the lists the person opens (same rule as `workspace.list.list`) with progress, flags (for the lists they manage), managers and status; filter, sort
@@ -162,8 +164,9 @@ export async function listOverview(ctx: Ctx, i: z.output<typeof OverviewInput>):
   const kind = i.kind ? sql` AND l.kind = ${i.kind}` : sql``;
   const role = i.my_role ? sql` AND m.role = ${i.my_role}` : sql``;
   const q = i.q && nameKey(i.q) ? sql` AND l.name_key LIKE ${"%" + nameKey(i.q).replace(/[\\%_]/g, (c) => "\\" + c) + "%"} ESCAPE '\\'` : sql``;
-  const res = await ctx.db.execute(sql`SELECT l.id, l.name, l.name_key, l.kind, l.status, l.icon, l.color, l.priority, l.due_date::text AS due_date, l.tree_id, l.folder_id, l.owner_id, l.created_at, m.role AS my_role, (pin.user_id IS NOT NULL) AS pinned
+  const res = await ctx.db.execute(sql`SELECT l.id, l.name, l.name_key, l.kind, l.status, l.icon, l.color, l.priority, l.due_date::text AS due_date, l.tree_id, l.folder_id, lower(f.name) AS folder_key, l.owner_id, l.created_at, m.role AS my_role, (pin.user_id IS NOT NULL) AS pinned
     FROM ws_lists l
+    LEFT JOIN ws_folders f ON f.id = l.folder_id AND f.deleted_at IS NULL
     LEFT JOIN ws_list_members m ON m.list_id = l.id AND m.user_id = ${v.userId}::uuid
     LEFT JOIN ws_list_pins pin ON pin.list_id = l.id AND pin.user_id = ${v.userId}::uuid
     WHERE l.deleted_at IS NULL AND ${openableListSql(v, p)}${st}${kind}${role}${q}`);
@@ -187,6 +190,10 @@ export async function listOverview(ctx: Ctx, i: z.output<typeof OverviewInput>):
     // Pinned lists first only in the default order; any other sort is exactly the one asked for.
     if (i.sort === "name") return (Number(b.pinned) - Number(a.pinned)) || dir * byName(a, b);
     if (i.sort === "due") return (a.due_date === null ? 1 : 0) - (b.due_date === null ? 1 : 0) || dir * String(a.due_date ?? "").localeCompare(String(b.due_date ?? "")) || byName(a, b);
+    // Groups of the page (status, priority, folder): the group order is fixed; "dir" turns it round, and inside a group the lists go by name.
+    if (i.sort === "status") return dir * ((STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9)) || byName(a, b);
+    if (i.sort === "priority") return (a.priority === null ? 1 : 0) - (b.priority === null ? 1 : 0) || dir * ((PRIORITY_RANK[a.priority ?? ""] ?? 9) - (PRIORITY_RANK[b.priority ?? ""] ?? 9)) || byName(a, b);
+    if (i.sort === "folder") return (a.folder_key === null ? 1 : 0) - (b.folder_key === null ? 1 : 0) || dir * String(a.folder_key ?? "").localeCompare(String(b.folder_key ?? "")) || byName(a, b);
     const x = num(a);
     const y = num(b);
     return (x === null ? 1 : 0) - (y === null ? 1 : 0) || dir * ((x ?? 0) - (y ?? 0)) || byName(a, b);
