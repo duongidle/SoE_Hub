@@ -12,7 +12,7 @@ import { ensureAllTrees } from "../modules/deal/tree-templates";
  * Load test của Workhub (design/module10-workspace.md 12.2). Chạy trên Postgres RIÊNG (không phải DB dev hay DB test):
  *   bash apps/api/src/scripts/load-test-pg.sh start          cấu hình như VPS 4 GB (shared_buffers 1GB, work_mem 4MB, không song song)
  *   pnpm --filter @soe/api load-test:workhub                 dựng dữ liệu (xoá và tạo lại DB soe_loadtest), đo, in bảng và so ngưỡng
- *   --skip-seed: chỉ đo trên dữ liệu đã dựng.  Biến: LOADTEST_ADMIN_URL (mặc định postgres://<user>@localhost:5544/postgres),
+ *   --skip-seed: chỉ đo trên dữ liệu đã dựng. --docs-only: chỉ dựng và đo Tài liệu (10S; LOADTEST_DOCS, mặc định 50000).  Biến: LOADTEST_ADMIN_URL (mặc định postgres://<user>@localhost:5544/postgres),
  *   LOADTEST_TASKS (500000), LOADTEST_DEALS (20000), LOADTEST_PEOPLE (100), LOADTEST_ITER (60 lượt mỗi phép đo; p95 tính trên 60 lượt, Opus 10/12 câu 33: với 20 lượt p95 là lượt chậm nhất nên một lượt lẻ làm trượt).
  * Phân bố dữ liệu (design 12.2, Opus 10/12 câu 30):
  *   - 100 người: 1 Manager, 10% Leader (mỗi Leader có một team), còn lại User; 20.000 deal qua lệnh datahub.row.batch của cây Deal.
@@ -291,6 +291,86 @@ async function runExtras(c: Container, owner: pg.Client, w: World, x: Extras): P
   void team;
 }
 
+// ---- 10S: Tài liệu của list (design 2.5, 12.2) -----------------------------------------------------------------------------------------------------
+const DOCS = num("LOADTEST_DOCS", 50_000);
+const VOCAB = ["báo", "cáo", "tháng", "khách", "hàng", "hợp", "đồng", "giá", "doanh", "thu", "kế", "hoạch", "quý", "tuần", "dự", "án", "phê", "duyệt", "bảng", "tổng", "hợp", "chính", "sách", "com", "deal", "đối", "tác", "thanh", "toán", "nghiệm", "thu", "triển", "khai", "mục", "tiêu", "kết", "quả", "phân", "tích", "thị", "trường", "đề", "xuất", "biên", "bản", "họp", "nhân", "sự", "đào", "tạo"];
+
+interface DocWorld { bigList: string; lists: string[]; hiddenFrom: string; outsider: string; member: string; leader: string }
+
+/** 50.000 tài liệu: một list lớn 10.000 + các list 1.000; 10% là file có văn bản trích (1 KB–100 KB chữ), còn lại link Drive; 10% đính kèm của việc; 5% ẩn với một người, 5% thêm một người ngoài list. */
+async function seedDocs(owner: pg.Client, w: World): Promise<DocWorld> {
+  const have = Number(((await owner.query("SELECT count(*) n FROM ws_list_docs")).rows[0] as { n: string }).n);
+  const lists = (await owner.query("SELECT l.id, (SELECT user_id FROM ws_list_members m WHERE m.list_id = l.id AND m.role = 'manager' LIMIT 1) AS mgr FROM ws_lists l WHERE l.tree_id = $1 AND l.kind = 'team' AND EXISTS (SELECT 1 FROM ws_list_members m WHERE m.list_id = l.id AND m.role = 'manager') ORDER BY l.id LIMIT 60", [w.mgr])).rows as { id: string; mgr: string }[];
+  if (lists.length < 41) throw new Error("cần ít nhất 41 list team có Quản lý list");
+  const big = lists[0]!;
+  const plan = [{ l: big, n: Math.round(DOCS / 5) }, ...lists.slice(1, 1 + Math.ceil((DOCS * 0.8) / 1000)).map((l) => ({ l, n: 1000 }))];
+  if (have < DOCS / 2) {
+    log("dựng " + DOCS + " tài liệu trên " + plan.length + " list (10% có văn bản)…");
+    for (const { l, n } of plan) {
+      await owner.query(`
+        WITH g AS (SELECT gs, gen_random_uuid() AS did, gen_random_uuid() AS fid, gen_random_uuid() AS wid, (gs % 10 = 0) AS is_file, gs % 10 = 5 AS on_task FROM generate_series(1, $2::int) gs),
+        tk AS (SELECT array_agg(id) AS ids FROM (SELECT id FROM ws_tasks WHERE list_id = $1::uuid ORDER BY id LIMIT 200) q),
+        fd AS (INSERT INTO file_docs (id, current_file_id, last_version, created_by, updated_by) SELECT did, fid, 1, $3::uuid, $3::uuid FROM g WHERE is_file),
+        ff AS (INSERT INTO files (id, owner_id, storage_key, filename, content_type, size_bytes, status, doc_id, doc_version, created_by, updated_by)
+          SELECT fid, $3::uuid, 'loadtest/' || fid, 'bao-cao-' || gs || '.txt', 'text/plain', 5000, 'ready', did, 1, $3::uuid, $3::uuid FROM g WHERE is_file),
+        ft AS (INSERT INTO file_texts (file_id, status, body, truncated, extracted_at, tsv)
+          SELECT fid, 'done', b, false, now(), to_tsvector('soe_simple', b) FROM (
+            SELECT fid, repeat((SELECT string_agg(($4::text[])[1 + floor(random() * ${VOCAB.length})::int], ' ') FROM generate_series(1, 150 + (g.gs % 3)) k WHERE g.gs > 0), 1 + floor(random() * 100)::int) || ' hồ-sơ-' || gs AS b
+            FROM g WHERE is_file) s)
+        INSERT INTO ws_list_docs (id, list_id, task_id, region, kind, file_doc_id, drive_url, name, note, drive_file_id, drive_mime, drive_icon, created_by, updated_by, created_at, updated_at)
+        SELECT did, CASE WHEN on_task THEN NULL ELSE $1::uuid END, CASE WHEN on_task THEN (SELECT ids[1 + (g.gs % 200)] FROM tk) END, CASE WHEN on_task THEN 'description' END,
+          CASE WHEN is_file THEN 'file' ELSE 'drive' END, CASE WHEN is_file THEN did END, CASE WHEN NOT is_file THEN 'https://drive.google.com/file/d/' || wid END,
+          'Báo cáo tháng ' || gs || ' khu vực ' || (gs % 17), CASE WHEN gs % 50 = 0 THEN 'ghi chú đặc biệt ' || gs END,
+          CASE WHEN NOT is_file THEN wid::text END, CASE WHEN NOT is_file THEN 'application/pdf' END, CASE WHEN NOT is_file THEN 'pdf' END,
+          $3::uuid, $3::uuid, now() - (random() * 400 || ' days')::interval, now() - (random() * 400 || ' days')::interval
+        FROM g`, [l.id, n, l.mgr, arr(VOCAB)]);
+    }
+    // Rights: 5% of the big list hidden from one member, 5% open to an outsider (same tree, not a member).
+  }
+  await owner.query("INSERT INTO ws_list_members (list_id, user_id, role) SELECT $1::uuid, u, 'member' FROM unnest($2::uuid[]) u ON CONFLICT DO NOTHING", [big.id, arr(w.staff.slice(0, 3))]);
+  const m = (await owner.query("SELECT user_id FROM ws_list_members WHERE list_id = $1 AND role = 'member' ORDER BY user_id LIMIT 2", [big.id])).rows as { user_id: string }[];
+  const hiddenFrom = m[0]?.user_id ?? w.staff[0]!;
+  const member = m[1]?.user_id ?? w.staff[1]!;
+  const outsider = ((await owner.query("SELECT u.id FROM users u JOIN org_memberships o ON o.user_id = u.id WHERE o.manager_id = $1 AND u.roles @> ARRAY['user']::text[] AND NOT EXISTS (SELECT 1 FROM ws_list_members x WHERE x.list_id = $2 AND x.user_id = u.id) ORDER BY u.id LIMIT 1", [w.mgr, big.id])).rows[0] as { id: string }).id;
+  const nperm = Number(((await owner.query("SELECT count(*) n FROM ws_doc_perms")).rows[0] as { n: string }).n);
+  if (nperm === 0) {
+    await owner.query("INSERT INTO ws_doc_perms (doc_id, user_id, kind, added_by) SELECT id, $2::uuid, 'hide', $3::uuid FROM ws_list_docs WHERE list_id = $1::uuid AND deleted_at IS NULL AND created_by <> $2::uuid AND (hashtext(id::text) % 20) = 0 ON CONFLICT DO NOTHING", [big.id, hiddenFrom, plan[0]!.l.mgr]);
+    await owner.query("INSERT INTO ws_doc_perms (doc_id, user_id, kind, added_by) SELECT id, $2::uuid, 'view', $3::uuid FROM ws_list_docs WHERE list_id = $1::uuid AND deleted_at IS NULL AND (hashtext(id::text) % 20) = 1 ON CONFLICT DO NOTHING", [big.id, outsider, plan[0]!.l.mgr]);
+  }
+  log("VACUUM ANALYZE tài liệu…");
+  await owner.query("VACUUM (ANALYZE) ws_list_docs, ws_doc_perms, file_docs, files, file_texts");
+  const c = (await owner.query("SELECT (SELECT count(*) FROM ws_list_docs) docs, (SELECT count(*) FROM file_texts WHERE status = 'done') texts, (SELECT pg_size_pretty(pg_total_relation_size('file_texts'))) size, (SELECT count(*) FROM ws_doc_perms) perms")).rows[0];
+  log("tài liệu: " + JSON.stringify(c));
+  return { bigList: big.id, lists: plan.map((p) => p.l.id), hiddenFrom, outsider, member, leader: big.mgr ?? w.mgr } as DocWorld;
+}
+
+async function runDocs(c: Container, owner: pg.Client, w: World, d: DocWorld): Promise<void> {
+  const as_ = (u: string): Call => as(c, u);
+  const pick = <T,>(a: T[], i: number): T => a[(i + 1000) % a.length]!;
+  const listsOf = (await owner.query("SELECT m.list_id, m.user_id FROM ws_list_members m WHERE m.list_id = ANY($1::uuid[]) AND m.role IN ('manager','member')", [arr(d.lists)])).rows as { list_id: string; user_id: string }[];
+  // the first page (limit 100), and the page after a cursor
+  await measure("Tài liệu: list lớn (10.000), trang 1, thành viên", "main", () => as_(d.member)("workspace.doc.list", { list_id: d.bigList, limit: 100 }));
+  await measure("Tài liệu: list thường (1.000), trang 1", "main", (i) => { const m = pick(listsOf, i * 7); return as_(m.user_id)("workspace.doc.list", { list_id: m.list_id, limit: 100 }); });
+  let cursor: string | undefined;
+  { const p = await as_(d.member)("workspace.doc.list", { list_id: d.bigList, limit: 100 }); cursor = p.nextCursor; }
+  await measure("Tài liệu: list lớn, trang sau (cursor)", "main", () => as_(d.member)("workspace.doc.list", { list_id: d.bigList, limit: 100, cursor }));
+  await measure("Tài liệu: lọc theo loại file (list lớn)", "main", () => as_(d.member)("workspace.doc.list", { list_id: d.bigList, kind: "file", limit: 100 }));
+  await measure("Tài liệu: quyền riêng, người bị ẩn 5% (list lớn)", "main", () => as_(d.hiddenFrom)("workspace.doc.list", { list_id: d.bigList, limit: 100 }));
+  const shared = ((await owner.query("SELECT doc_id FROM ws_doc_perms WHERE user_id = $1 AND kind = 'view' LIMIT 1", [d.outsider])).rows[0] as { doc_id: string }).doc_id;
+  await measure("Tài liệu: người ngoài list được thêm mở tài liệu (doc.get)", "main", () => as_(d.outsider)("workspace.doc.get", { id: shared }));
+  await measure("Tìm tài liệu theo tên trong list lớn", "search", (i) => as_(d.member)("workspace.doc.search", { q: "bao cao thang " + (1 + (i + 61) * 13 % 9000), list_id: d.bigList, limit: 20 }));
+  await measure("Tìm tài liệu theo tên, mọi list (member)", "search", (i) => as_(d.member)("workspace.doc.search", { q: "bao cao thang " + (1 + (i + 61) * 17 % 900) + " khu vuc", limit: 20 }));
+  await measure("Tìm tài liệu theo ghi chú", "search", (i) => as_(d.member)("workspace.doc.search", { q: "ghi chu dac biet " + (50 * (1 + (i + 61) % 18)), limit: 20 }));
+  await measure("Tìm tài liệu theo nội dung, trong list lớn", "search", () => as_(d.member)("workspace.doc.search", { q: "hợp đồng phê duyệt", list_id: d.bigList, limit: 20 }));
+  await measure("Tìm tài liệu theo nội dung, mọi list", "search", () => as_(d.member)("workspace.doc.search", { q: "hợp đồng phê duyệt", limit: 20 }));
+  await measure("Tìm tài liệu theo nội dung, từ hiếm (hồ-sơ-n)", "search", (i) => as_(d.member)("workspace.doc.search", { q: "hồ-sơ-" + (10 * (1 + (i + 61) % 900)), limit: 20 }));
+  await measure("Tìm tài liệu theo nội dung, người bị ẩn 5%", "search", () => as_(d.hiddenFrom)("workspace.doc.search", { q: "hợp đồng phê duyệt", limit: 20 }));
+  await measure("Tìm tài liệu theo nội dung, người được thêm", "search", () => as_(d.outsider)("workspace.doc.search", { q: "hợp đồng phê duyệt", limit: 20 }));
+  await measure("Ctrl+K có nguồn tài liệu: 'báo cáo tháng' (member)", "search", () => as_(d.member)("workspace.search", { q: "báo cáo tháng" }));
+  await measure("Ctrl+K nhóm tài liệu: nội dung (member)", "search", () => as_(d.member)("workspace.search", { q: "hợp đồng phê duyệt", groups: "docs" }));
+  await measure("Ctrl+K nhóm tài liệu (Manager)", "search", () => as_(w.mgr)("workspace.search", { q: "báo cáo tháng", groups: "docs" }));
+}
+
 async function main(): Promise<void> {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
@@ -319,10 +399,15 @@ async function main(): Promise<void> {
     } else w = await seed(c, owner);
     const counts = (await owner.query("SELECT (SELECT count(*) FROM ws_tasks) tasks, (SELECT count(*) FROM ws_tasks WHERE status IN ('todo','doing','review')) open, (SELECT count(*) FROM ws_lists) lists, (SELECT pg_size_pretty(pg_total_relation_size('ws_tasks'))) size")).rows[0];
     log("dữ liệu: " + JSON.stringify(counts));
-    await seedFocus(owner);
-    const x = await seedExtras(c, owner, w);
-    await run(c, owner, w);
-    await runExtras(c, owner, w, x);
+    if (arg("docs-only")) {
+      await runDocs(c, owner, w, await seedDocs(owner, w));
+    } else {
+      await seedFocus(owner);
+      const x = await seedExtras(c, owner, w);
+      await run(c, owner, w);
+      await runExtras(c, owner, w, x);
+      await runDocs(c, owner, w, await seedDocs(owner, w));
+    }
     const bad = stats.filter((s) => s.p95 > s.limit);
     log(bad.length ? "TRƯỢT " + bad.length + "/" + stats.length + " phép đo: " + bad.map((b) => b.name).join("; ") : "ĐẠT cả " + stats.length + " phép đo");
     process.exitCode = bad.length ? 1 : 0;

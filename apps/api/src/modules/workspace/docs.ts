@@ -111,26 +111,29 @@ async function selectDocs(ctx: Ctx, dv: DocViewer, o: SelectOpts): Promise<{ row
   const me = dv.v.userId;
   const rights = docRightSql(dv);
   const where = [rights.view, ...(o.where ?? [])];
-  const r = await ctx.db.execute(sql`SELECT * FROM (SELECT d.id, d.name, d.note, d.kind, d.region, d.task_id, d.drive_url, d.drive_file_id, d.drive_mime, d.drive_icon, d.block_download, d.created_by, d.created_at, d.updated_at, d.version, d.updated_at::text AS upd_raw,
-      l.id AS list_id, l.name AS list_name, up.full_name AS uploader_name,
-      CASE WHEN d.task_id IS NOT NULL AND ${visiblePredOf(dv)} THEN t.name END AS task_name, t.status AS task_status,
-      cf.filename, cf.content_type, cf.size_bytes, cf.doc_version,
-      (SELECT count(*)::int FROM files x WHERE x.doc_id = d.file_doc_id AND x.deleted_at IS NULL AND x.status = 'ready') AS version_count,
-      ft.status AS text_status, ft.truncated AS text_truncated, c.score, count(*) OVER () AS total, ${rights.flags}
-    FROM (${o.candidates}) c
-    JOIN ws_list_docs d ON d.id = c.id AND d.deleted_at IS NULL
-    LEFT JOIN ws_tasks t ON t.id = d.task_id AND t.deleted_at IS NULL
-    JOIN ws_lists l ON l.id = COALESCE(d.list_id, t.list_id) AND l.deleted_at IS NULL
-    LEFT JOIN ws_list_members m ON m.list_id = l.id AND m.user_id = ${me}::uuid
-    LEFT JOIN ws_doc_perms pp ON pp.doc_id = d.id AND pp.user_id = ${me}::uuid
-    LEFT JOIN file_docs fd ON fd.id = d.file_doc_id
+  // The page is cut first (rights, count and order need only the light joins); the heavy ones (versions, text state, uploader) run on the page's rows only.
+  const r = await ctx.db.execute(sql`SELECT x.*, up.full_name AS uploader_name, cf.filename, cf.content_type, cf.size_bytes, cf.doc_version,
+      (SELECT count(*)::int FROM files v WHERE v.doc_id = x.file_doc_id AND v.deleted_at IS NULL AND v.status = 'ready') AS version_count,
+      ft.status AS text_status, ft.truncated AS text_truncated
+    FROM (SELECT * FROM (SELECT d.id, d.name, d.note, d.kind, d.region, d.task_id, d.drive_url, d.drive_file_id, d.drive_mime, d.drive_icon, d.block_download, d.created_by, d.created_at, d.updated_at, d.version, d.updated_at::text AS upd_raw, d.file_doc_id,
+        l.id AS list_id, l.name AS list_name,
+        CASE WHEN d.task_id IS NOT NULL AND ${visiblePredOf(dv)} THEN t.name END AS task_name, t.status AS task_status,
+        c.score, count(*) OVER () AS total, ${rights.flags}
+      FROM (${o.candidates}) c
+      JOIN ws_list_docs d ON d.id = c.id AND d.deleted_at IS NULL
+      LEFT JOIN ws_tasks t ON t.id = d.task_id AND t.deleted_at IS NULL
+      JOIN ws_lists l ON l.id = COALESCE(d.list_id, t.list_id) AND l.deleted_at IS NULL
+      LEFT JOIN ws_list_members m ON m.list_id = l.id AND m.user_id = ${me}::uuid
+      LEFT JOIN ws_doc_perms pp ON pp.doc_id = d.id AND pp.user_id = ${me}::uuid
+      WHERE ${sql.join(where, sql` AND `)}) x
+      ${o.after ? sql`WHERE (x.updated_at, x.id) < (${o.after.updatedAt}::timestamptz, ${o.after.id}::uuid)` : sql``}
+      ORDER BY ${o.order}
+      LIMIT ${o.limit}) x
+    LEFT JOIN file_docs fd ON fd.id = x.file_doc_id
     LEFT JOIN files cf ON cf.id = fd.current_file_id
     LEFT JOIN file_texts ft ON ft.file_id = cf.id
-    LEFT JOIN users up ON up.id = d.created_by
-    WHERE ${sql.join(where, sql` AND `)}) x
-    ${o.after ? sql`WHERE (x.updated_at, x.id) < (${o.after.updatedAt}::timestamptz, ${o.after.id}::uuid)` : sql``}
-    ORDER BY ${o.order}
-    LIMIT ${o.limit}`);
+    LEFT JOIN users up ON up.id = x.created_by
+    ORDER BY ${o.order}`);
   return { rows: r.rows as unknown as (Raw & { total: number; score: number | null })[] };
 }
 
