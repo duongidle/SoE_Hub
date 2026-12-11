@@ -11,6 +11,7 @@ import { recordVersion } from "./content-versions";
 import { extractText } from "../publish/tiptap";
 import { emitList, emitTaskStatus, emitTaskUpdated } from "./events";
 import { assertPeople, logHistory, requireMember, type Change, type TaskRow } from "./tasks";
+import { healthOf, progressOut } from "./list-health";
 import { LIST_ROLES, recomputePrivacy, taskVisibleSql, viewerOf, type ListRole, type Viewer } from "./visibility";
 
 type Ctx = HandlerCtx<Actor>;
@@ -485,12 +486,20 @@ export async function getList(ctx: Ctx, id: string) {
     ctx.db.execute(sql`SELECT 1 FROM ws_list_pins WHERE /*scope:system*/ list_id = ${l.id}::uuid AND user_id = ${a.v.userId}::uuid`),
     ctx.db.execute(sql`SELECT folder_id FROM ws_list_folder_links WHERE /*scope:system*/ list_id = ${l.id}::uuid AND user_id = ${a.v.userId}::uuid`),
   ]);
+  const health = (await healthOf(ctx.db, a.v, [{ list: l, canManage: a.canManage }])).get(l.id)!;
   return {
     ...listOut(l),
     my_role: a.role,
     members,
     matrix,
-    sections: sections.rows,
+    progress: progressOut(health),
+    /** Cờ cần chú ý (design 2.6): chỉ Quản lý list thấy, null với người khác. */
+    flags: health.flags,
+    idle_days: health.idle_days,
+    sections: (sections.rows as Record<string, unknown>[]).map((s) => {
+      const h = health.sections.get(s.id as string);
+      return { ...s, progress: h ? { total: h.total, done: h.done, open: h.open, pct: h.pct } : { total: 0, done: 0, open: 0, pct: null }, late: h?.late ?? null };
+    }),
     pinned: pin.rows.length > 0,
     personal_folder_id: (link.rows[0] as { folder_id: string } | undefined)?.folder_id ?? null,
     can: {

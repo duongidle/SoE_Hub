@@ -1,0 +1,20 @@
+meta {
+  name: workspace.list_health.get
+  type: http
+  seq: 135
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/list-health
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Số ngày không hoạt động để list bị cờ `cold` (nguội) của cây tôi thuộc về; mặc định 14.
+  Quyền: `workspace:list:read`.
+}

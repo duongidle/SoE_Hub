@@ -26,6 +26,7 @@ export { workspaceViewOperations } from "./view-ops";
 export { workspaceFilterOperations } from "./filter-ops";
 export { workspacePersonalOperations } from "./personal-ops";
 export { workspaceWorkloadOperations } from "./workload";
+export { workspaceHealthOperations } from "./list-health";
 export { runWorkloadWarnings } from "./workload-warn";
 export { dueRuleOperations as workspaceDueOperations, runTimedReminders, runWorkspaceDueRules } from "./due";
 

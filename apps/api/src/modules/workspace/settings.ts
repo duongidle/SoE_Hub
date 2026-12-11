@@ -6,7 +6,7 @@ import type { Executor } from "@soe/db";
  * (reminders of deadlines, moved here from `system_settings` by migration 0053). The "last run" marker of the reminder job stays in `system_settings`
  * because the engine is shared with the Deal reminders.
  */
-export type TreeSettingKey = "due_rules";
+export type TreeSettingKey = "due_rules" | "list_health";
 
 export async function readTreeSetting<T>(db: Executor, treeId: string, key: TreeSettingKey): Promise<T | null> {
   const r = await db.execute(sql`SELECT value FROM ws_settings WHERE /*scope:system*/ tree_id = ${treeId}::uuid AND key = ${key} AND deleted_at IS NULL`);

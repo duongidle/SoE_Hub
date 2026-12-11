@@ -1,0 +1,28 @@
+meta {
+  name: workspace.list_health.set
+  type: http
+  seq: 136
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/list-health
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "cold_days": 1
+  }
+}
+
+docs {
+  Manager của cây đổi số ngày không hoạt động để list bị cờ `cold` (1–365).
+  Quyền: `workspace:list:write`.
+}

@@ -1,0 +1,32 @@
+meta {
+  name: workspace.list.overview
+  type: http
+  seq: 134
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/lists-overview
+  body: none
+  auth: none
+}
+
+params:query {
+  ~kind: team
+  ~status: not_archived
+  ~q: q
+  ~my_role: manager
+  ~flag: no_next
+  ~sort: name
+  ~dir: asc
+  ~page: 1
+  ~page_size: 20
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Trang Các list: list tôi mở được kèm tiến độ (Xong / tổng việc không Huỷ, không Không làm), cờ cần chú ý (chỉ list tôi quản lý), người quản lý, trạng thái; lọc, sắp xếp, phân trang.
+  Quyền: `workspace:list:read`.
+}
