@@ -1,0 +1,26 @@
+meta {
+  name: workspace.departed.list
+  type: http
+  seq: 137
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/departed-tasks
+  body: none
+  auth: none
+}
+
+params:query {
+  ~assignee_id: {{assignee_id}}
+  ~page: 1
+  ~page_size: 50
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Việc của người đã rời (Leader, Manager): việc mở tôi thấy mà người nhận đã bị khoá hoặc không còn trong cây. Giao lại bằng workspace.task.bulk_update với changes.assignee_id.
+  Quyền: `workspace:task:read`.
+}
