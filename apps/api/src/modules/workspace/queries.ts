@@ -102,7 +102,7 @@ function nameNeedle(f: FilterNode | null | undefined): string | undefined {
 }
 
 /** What a read of tasks selects: the table, its fields, and the base condition (visibility function included). `listTasks` and `totalTasks` both read it. */
-async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[], opts: { visible?: SQL; filter?: TaskFilter }, moreCf: string[] = []): Promise<{ fields: FieldMap; baseWhere: SQL }> {
+async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[], opts: { visible?: SQL; filter?: TaskFilter; all?: boolean }, moreCf: string[] = []): Promise<{ fields: FieldMap; baseWhere: SQL }> {
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
   // The same narrowing as the exact conditions below, pushed into every branch of the visibility function.
   const kind = i.kind;
@@ -135,7 +135,9 @@ async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, e
     { ...push, unassigned: true, createdBy: v.userId },
   ];
   // A name search checks the rules on the tasks the trigram index selects ("candidates first", see `visiblePred`); every other read pushes its filter into the UNION.
-  const seen = opts.visible ? sql`t.id IN (${opts.visible})` : needle && !i.in_inbox && !impliesRole(v, push) ? visiblePred(v, "t") : sql`t.id IN (${taskVisibleSql(v, i.in_inbox ? inbox : push)})`;
+  // The same for a filter that names a tag (the tag index gives the small set; the union of branches would repeat the tag test nine times, 1.3 s for a Manager at 500k tasks, 10P-B).
+  const candidatesFirst = (!!needle || !!adv?.hasTag || !!i.tag_id) && !i.in_inbox && !impliesRole(v, push);
+  const seen = opts.visible ? sql`t.id IN (${opts.visible})` : candidatesFirst ? visiblePred(v, "t") : sql`t.id IN (${taskVisibleSql(v, i.in_inbox ? inbox : push)})`;
   const conds: SQL[] = [sql`t.deleted_at IS NULL`, seen];
   if (i.assignee_id) conds.push(sql`t.assignee_id = ${i.assignee_id}::uuid`);
   if (i.assigner_id) conds.push(sql`t.assigner_id = ${i.assigner_id}::uuid`);
@@ -148,7 +150,7 @@ async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, e
   else if (st !== "all") conds.push(sql`t.status = ${st}`);
   conds.push(...extra);
   if (i.in_inbox) conds.push(inboxCond(v.userId));
-  if (adv) conds.push(adv.where(sql.raw("t")));
+  if (adv) conds.push(adv.where(sql.raw("t"), undefined, { all: opts.all === true }));
   if (i.approver_id) conds.push(sql`t.current_approver_id = ${i.approver_id}::uuid`);
   // A parent tag finds the tasks of its children too (design 9.5).
   if (i.tag_id) conds.push(sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = t.id AND x.tag_id = ANY(${uuidArray(await tagWithDescendants(ctx.db, [i.tag_id]))}) AND (g.scope = 'shared' OR g.owner_id = ${v.userId}::uuid))`);
@@ -193,7 +195,7 @@ export const TotalsOut = z.object({
  */
 export async function totalTasks(ctx: Ctx, i: TaskListFilters & ListParams & { columns: z.infer<typeof TotalColumn>[] }, v: Viewer): Promise<z.infer<typeof TotalsOut>> {
   const cfIds = i.columns.map((c) => cfIdOf(c.field)).filter((x): x is string => !!x);
-  const q = await taskQuery(ctx, i, v, [], {}, cfIds);
+  const q = await taskQuery(ctx, i, v, [], { all: true }, cfIds);
   for (const c of i.columns) {
     const spec = q.fields[c.field];
     if (!spec || spec.type !== "number") throw new AppError("invalid_filter", `Cột "${c.field}" không phải cột số để cộng.`, { field: c.field });

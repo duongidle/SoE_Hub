@@ -216,6 +216,8 @@ export const wsTasks = pgTable(
       index("ws_tasks_assigner_idx").on(t.assignerId).where(sql`${t.deletedAt} IS NULL`),
       index("ws_tasks_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} IS NULL`),
       index("ws_tasks_approver_idx").on(t.currentApproverId).where(sql`${t.deletedAt} IS NULL AND ${t.currentApproverId} IS NOT NULL`),
+      // The open tasks in the order of every list (due date, then id): a first page with a narrow filter reads the index in order and stops (10P-B).
+      index("ws_tasks_open_due_idx").on(t.dueDate, t.id).where(sql`${t.deletedAt} IS NULL AND ${t.status} IN ('todo', 'doing', 'review')`),
       index("ws_tasks_open_assignee_cover_idx").on(t.assigneeId, t.status, t.dueDate, t.completedAt, t.updatedAt).where(sql`${t.deletedAt} IS NULL AND NOT ${t.isPrivate} AND ${t.status} IN ('todo', 'doing', 'review')`),
       index("ws_tasks_closed_recent_idx").on(sql`(coalesce(${t.completedAt}, ${t.updatedAt}))`).where(sql`${t.deletedAt} IS NULL AND ${t.status} IN ('done', 'wont_do', 'cancelled')`),
       index("ws_tasks_list_idx").on(t.listId, t.status).where(sql`${t.deletedAt} IS NULL AND ${t.listId} IS NOT NULL`),

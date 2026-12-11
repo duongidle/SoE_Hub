@@ -1,0 +1,1 @@
+CREATE INDEX "ws_tasks_open_due_idx" ON "ws_tasks" USING btree ("due_date","id") WHERE "ws_tasks"."deleted_at" IS NULL AND "ws_tasks"."status" IN ('todo', 'doing', 'review');

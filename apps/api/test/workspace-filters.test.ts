@@ -276,8 +276,10 @@ describe("the advanced filter against the same rules in JavaScript", () => {
         const got = new Set([...(await idsOf(call, { adv: JSON.stringify(node.json) }))].filter((x) => byId.has(x)));
         expect([...got].sort(), `${JSON.stringify(node.json)} as ${id}`).toEqual([...expected].sort());
         if (expected.size > 0) nonEmpty++;
-        if (id === org.userA2.id && k % 6 === 0) {
-          const c = (await userA2("workspace.filter.count", { adv: JSON.stringify(node.json), status: "all" })) as Any;
+        if (id === org.userA2.id || id === org.mgrA.id) {
+          // The count reads the tag test as a set (counted over every match), the list as a look-up per task (first page): the two forms must give one answer (10P-B).
+          const c = (await call("workspace.filter.count", { adv: JSON.stringify(node.json), status: "all" })) as Any;
+          expect(c.count, `count ${JSON.stringify(node.json)} as ${id}`).toBe((await idsOf(call, { adv: JSON.stringify(node.json) })).size);
           expect(c.count).toBeGreaterThanOrEqual(expected.size);
         }
       }

@@ -129,7 +129,7 @@ const stats: Stat[] = [];
 
 async function measure(name: string, kind: Stat["kind"], runs: (i: number) => Promise<unknown>): Promise<void> {
   // LOADTEST_ONLY=Workload: measure only the tests whose name contains this text (a re-measure of one part).
-  if (process.env.LOADTEST_ONLY && !name.includes(process.env.LOADTEST_ONLY)) return;
+  if (process.env.LOADTEST_ONLY && !process.env.LOADTEST_ONLY.split("|").some((p) => name.includes(p))) return;
   const ms: number[] = [];
   await runs(-1).catch(() => undefined); // một lượt nóng máy, không tính
   for (let i = 0; i < ITER; i++) { const s = performance.now(); await runs(i); ms.push(performance.now() - s); }

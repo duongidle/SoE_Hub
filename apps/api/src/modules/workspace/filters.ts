@@ -112,8 +112,10 @@ export interface Prepared {
   /** The stored form: ids and codes instead of names. */
   tree: FilterNode;
   /** The condition over the alias of `ws_tasks`. `today` is the day (Vietnam time) the relative dates count from. */
-  where: (a: SQL, today?: string) => SQL;
+  where: (a: SQL, today?: string, o?: { all?: boolean }) => SQL;
   conditions: number;
+  /** The filter names a tag somewhere: the tag condition is then the narrow set (via `ws_task_tags_tag_idx`) and the rules of design 4 are checked on it ("candidates first"). */
+  hasTag: boolean;
 }
 
 interface Env {
@@ -124,6 +126,8 @@ interface Env {
   people?: { id: string; full_name: string }[];
   lists?: { id: string; name: string }[];
   folders?: { id: string; name: string }[];
+  /** The condition is counted over ALL the tasks it matches (count, totals), not read for the first page: a tag test is a set that is built once, not looked up per task. */
+  all?: boolean;
 }
 
 /** The place of the VALUE of a condition in the text (its field when it has no value). */
@@ -405,7 +409,8 @@ function leafSql(env: Env, c: FilterCondition, a: SQL, today: string): SQL {
     const mine = sql`(g.scope = 'shared' OR g.owner_id = ${env.v.userId}::uuid)`;
     return setCond(
       cond,
-      (ids) => sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = ${a}.id AND x.tag_id = ANY(${uuidArray(ids)}) AND ${mine})`,
+      // `LIMIT 1` keeps it a per-task look-up of the primary key (task_id, tag_id); as a plain EXISTS the planner turns it into a join that reads every tagged task (145k of 500k, 10P-B).
+      (ids) => (env.all ? sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = ${a}.id AND x.tag_id = ANY(${uuidArray(ids)}) AND ${mine})` : sql`((SELECT true FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = ${a}.id AND x.tag_id = ANY(${uuidArray(ids)}) AND ${mine} LIMIT 1) IS NOT NULL)`),
       sql`EXISTS (SELECT 1 FROM ws_task_tags x JOIN ws_tags g ON g.id = x.tag_id /*scope:system*/ WHERE x.task_id = ${a}.id AND ${mine})`,
     );
   }
@@ -445,9 +450,12 @@ export async function prepareAdv(ctx: Ctx, v: Viewer, node: FilterNode, o: { pos
   return {
     tree,
     conditions,
-    where: (a, today = vnToday()) => build(env, tree, a, today),
+    hasTag: hasTagLeaf(tree),
+    where: (a, today = vnToday(), o) => build(o?.all ? { ...env, all: true } : env, tree, a, today),
   };
 }
+
+const hasTagLeaf = (n: FilterNode): boolean => ("and" in n ? n.and.some(hasTagLeaf) : "or" in n ? n.or.some(hasTagLeaf) : n.field === "tag");
 
 const vnToday = (): string => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 
