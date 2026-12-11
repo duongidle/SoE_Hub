@@ -731,7 +731,7 @@ Kéo thả có ở danh sách, lịch, Gantt, Kanban, ma trận. Mọi thao tác
 
 **Focus** (đồng hồ tập trung): Pomodoro (mặc định 25 phút làm, 5 phút nghỉ, chỉnh được) và bấm giờ xuôi. Bắt đầu từ một việc (nút trên việc hoặc `Ctrl+K`) hoặc không gắn việc. Mỗi phiên ghi `ws_focus_sessions` (người, việc, bắt đầu, kết thúc, loại). Phiên là **dữ liệu riêng của người dùng**; trên việc, Leader chỉ thấy **tổng giờ Focus**, không thấy từng phiên (Opus 09/12: giữ như vậy; Focus trên việc riêng tư không ai khác thấy). Giờ Focus là nguồn cho ước giờ ở mục 8.1 và cho Summary. Quên bấm giờ thì thêm phiên bù thủ công.
 
-**Sticky note:** biến một việc thành ghi chú dán (nút "Mở thành Sticky note" ở việc, hoặc tạo note trống). Hiện tên việc, checklist (tick được, đồng bộ với việc), vùng Mô tả rút gọn; đổi màu, đổi cỡ chữ; thu gọn thành **một dòng** (nhấp đúp thanh trên); mở nhiều note cùng lúc.
+**Sticky note:** biến một việc thành ghi chú dán (nút "Mở thành Sticky note" ở việc, hoặc tạo note trống). Hiện tên việc, checklist (tick được, đồng bộ với việc), vùng Mô tả rút gọn, và ô **"Ghi chú riêng"** gõ tự do (Dương chốt 12/12: lưu trong sticky, chỉ người tạo sticky thấy, không đổi việc; Mô tả của việc vẫn chỉ đọc ở sticky); đổi màu, đổi cỡ chữ; thu gọn thành **một dòng** (nhấp đúp thanh trên); mở nhiều note cùng lúc.
 
 **Cửa sổ nổi, có ghim (áp dụng cho cả Focus và Sticky note):**
 

@@ -25,7 +25,7 @@ Cập nhật: 11/12/2026
 
 ## Stage 10 Workhub, đợt 3: chức năng xong (12/12), chờ giao diện mới của Dương
 
-- [ ] 10T Ghi việc vào Google Calendar theo lựa chọn, nối hai chiều, chọn Riêng tư/Mặc định (Dương chốt 12/12, mục 8.2). 10T-A server, 10T-B web cơ bản. Không e2e (giao diện đang vẽ lại).
+- [ ] 10T Ghi việc vào Google Calendar theo lựa chọn, nối hai chiều, chọn Riêng tư/Mặc định (Dương chốt 12/12, mục 8.2). 10T-A server, 10T-B web cơ bản. Không e2e (giao diện đang vẽ lại). 10T-B gộp thêm: ô "Ghi chú riêng" ở sticky gắn việc (9.6, Dương 12/12; server: cột ghi chú trên `ws_stickies` nếu chưa dùng được cột nội dung sẵn có), sticky hiện "Không tải được, thử lại" khi tải lỗi (Dương thấy 502 lúc server dev khởi động lại thì sticky đứng im).
 
 Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản. Google chạy chế độ thử với localhost; cần Google Cloud project của công ty (Dương tạo, ứng dụng Internal) để thử thật.
 
