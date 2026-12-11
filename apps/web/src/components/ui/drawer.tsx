@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import * as React from "react";
 import { Button } from "@/components/ui/form";
+import { suggestMenuOpen } from "@/components/rich-editor/suggest-open";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,6 +23,7 @@ export function Drawer({ title, titleNode, open, onClose, children, dirty, wide,
         <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
+          onEscapeKeyDown={(e) => { if (suggestMenuOpen()) e.preventDefault(); }}
           // Open on the panel itself, not on the first button (the "previous row" arrow would show a focus ring at once).
           tabIndex={-1}
           ref={panelRef}

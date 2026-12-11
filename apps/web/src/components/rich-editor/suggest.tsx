@@ -49,7 +49,7 @@ const MenuList = forwardRef<Handle, SuggestionProps<MenuItem, MenuItem>>(functio
   }));
   if (items.length === 0) return <div ref={box} style={{ visibility: "hidden" }} className="fixed" />;
   return (
-    <div ref={box} style={style} className="fixed z-[200] max-h-72 w-[min(18rem,calc(100vw-16px))] overflow-y-auto rounded-[10px] border border-border bg-card p-1 shadow-lg" role="listbox" aria-label="Gợi ý" data-testid="editor-menu">
+    <div ref={box} style={style} className="fixed z-[200] max-h-72 w-[min(18rem,calc(100vw-16px))] overflow-y-auto rounded-[10px] border border-border bg-card p-1 shadow-lg" role="listbox" aria-label="Gợi ý" data-testid="editor-menu" data-editor-suggest="">
       {items.map((it, i) => (
         <button key={it.key} type="button" role="option" aria-selected={i === hi} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => command(it)} className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm sm:min-h-9", i === hi && "bg-primary-soft")}>
           {it.icon && <span className="grid size-6 shrink-0 place-items-center text-muted-foreground" aria-hidden>{it.icon}</span>}

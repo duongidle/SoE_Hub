@@ -117,7 +117,9 @@ test("Lưu thành mẫu rồi Tạo list từ mẫu: list mới có đủ việc
   await page.getByTestId("list-settings-btn").click();
   await page.getByTestId("save-as-template").click();
   await page.getByLabel("Tên mẫu").fill(T("Mẫu bàn giao"));
+  const saved = page.waitForResponse((r) => r.url().includes("/workspace/templates") && r.request().method() === "POST");
   await page.getByTestId("save-template-submit").click();
+  expect((await saved).ok()).toBe(true); // navigating before the answer would abort the request
   await page.keyboard.press("Escape");
   await page.goto("/workhub");
   await page.getByTestId("side-new").click();

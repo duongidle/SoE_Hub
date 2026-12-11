@@ -85,7 +85,7 @@ test("bình luận theo đoạn: chọn chữ, bình luận, đoạn được t�
   const page = leadS.page;
   await page.goto(`/workhub?viec=${taskId}`);
   const ed = page.getByTestId("editor-description");
-  await ed.locator("h2").dblclick();
+  await ed.locator("h2").click({ clickCount: 3 }); // a double click picks only the word under the pointer
   await page.getByTestId("bubble-comment").click();
   await expect(page.getByTestId("anchor-draft-quote")).toContainText("Tiêu");
   await page.getByPlaceholder(/Viết bình luận về đoạn/).fill("Đoạn này cần sửa lại");
@@ -103,7 +103,7 @@ test("bình luận theo đoạn: chọn chữ, bình luận, đoạn được t�
   await page.waitForTimeout(1500);
   await page.reload();
   await page.getByTestId("region-threads-description").getByRole("button", { name: /Bình luận theo đoạn/ }).click();
-  await page.getByRole("button", { name: /đã giải quyết/ }).click();
+  await page.getByRole("button", { name: /^Xem \d+ bình luận đã giải quyết/ }).click();
   await expect(page.getByTestId("anchor-state")).toContainText("Đoạn gốc đã đổi");
 });
 
@@ -117,7 +117,7 @@ test("bình luận theo đoạn của người chỉ đọc vùng: người nh�
   await page.getByPlaceholder(/Viết bình luận về đoạn/).fill("Em hỏi về đoạn này");
   await page.getByRole("button", { name: "Bình luận", exact: true }).click();
   await expect(ed.locator(".comment-anchor").first()).toBeVisible();
-  await expect(page.getByTestId("region-threads-description")).toContainText("bình luận");
+  await expect(page.getByTestId("region-threads-description")).toContainText(/bình luận/i);
 });
 
 test("lịch sử phiên bản: người khác sửa Kết quả tạo bản mới; xem bản cũ chỉ đọc và khôi phục", async () => {

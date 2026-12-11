@@ -3,6 +3,7 @@ import { Loader2, X } from "lucide-react";
 import * as React from "react";
 import { ERROR_CODES, type ErrorCode } from "@soe/shared";
 import { ApiError, parseVnDateTime } from "@/lib/api";
+import { suggestMenuOpen } from "@/components/rich-editor/suggest-open";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
 import { useCrumbs, usePageChrome } from "@/lib/page-chrome";
@@ -160,6 +161,7 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
         <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
+          onEscapeKeyDown={(e) => { if (suggestMenuOpen()) e.preventDefault(); }}
           className={cn(
             "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-card border border-border bg-card shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-card",
             panel ? "flex flex-col overflow-hidden" : "contain-scroll-y overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",

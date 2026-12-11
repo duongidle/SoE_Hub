@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anchorIds, lineDiff } from "../src/components/rich-editor/anchors";
+import { suggestMenuOpen } from "../src/components/rich-editor/suggest-open";
 import { looksLikeMarkdown, markdownToHtml, toMarkdown } from "../src/components/rich-editor/markdown";
 
 const p = (...c: object[]) => ({ type: "paragraph", content: c });
@@ -57,5 +58,12 @@ describe("anchors and diff", () => {
   });
   it("diffs by line", () => {
     expect(lineDiff("a\nb\nc", "a\nc\nd")).toEqual([{ kind: "same", text: "a" }, { kind: "del", text: "b" }, { kind: "same", text: "c" }, { kind: "add", text: "d" }]);
+  });
+});
+
+describe("suggestMenuOpen", () => {
+  it("is true only while a suggestion list is on screen, so Esc closes it before the drawer", () => {
+    expect(suggestMenuOpen({ querySelector: () => null })).toBe(false);
+    expect(suggestMenuOpen({ querySelector: (sel: string) => (sel === "[data-editor-suggest]" ? ({} as Element) : null) } as Pick<Document, "querySelector">)).toBe(true);
   });
 });
