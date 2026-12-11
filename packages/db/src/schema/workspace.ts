@@ -682,3 +682,65 @@ export const wsTemplates = pgTable(
     index("ws_templates_tree_idx").on(t.treeId, t.scope).where(sql`${t.deletedAt} IS NULL`),
   ],
 );
+
+/**
+ * A Focus session of one person (design module10 9.6, Stage 10M): a Pomodoro, a forward stopwatch, or a manual (make-up) session. PRIVATE to `user_id`: no command reads
+ * another person's sessions; the task shows only the TOTAL of ended sessions (`active_sec`). `state`: `running` | `paused` | `ended`; one running or paused session per person
+ * (the partial unique index). Active time = (end - start) - paused time, written once in `active_sec` when the session ends. A cancelled session is soft-deleted.
+ */
+export const wsFocusSessions = pgTable(
+  "ws_focus_sessions",
+  {
+    ...standardColumns(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    taskId: uuid("task_id").references(() => wsTasks.id),
+    /** `pomodoro` | `stopwatch` | `manual`. */
+    kind: text("kind").notNull(),
+    state: text("state").notNull().default("running"),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true, mode: "date" }),
+    pausedAt: timestamp("paused_at", { withTimezone: true, mode: "date" }),
+    pausedSec: integer("paused_sec").notNull().default(0),
+    /** Seconds of focus, set when the session ends. */
+    activeSec: integer("active_sec"),
+    /** Pomodoro: minutes of work and of break, as they were when the session started. */
+    workMin: integer("work_min"),
+    breakMin: integer("break_min"),
+    note: text("note"),
+  },
+  (t) => [
+    uniqueIndex("ws_focus_one_running_uq").on(t.userId).where(sql`${t.state} IN ('running', 'paused') AND ${t.deletedAt} IS NULL`),
+    index("ws_focus_user_started_idx").on(t.userId, t.startedAt).where(sql`${t.deletedAt} IS NULL`),
+    index("ws_focus_task_idx").on(t.taskId).where(sql`${t.taskId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+  ],
+);
+
+/**
+ * A sticky note of one person (design module10 9.6): tied to a task (shows its name, checklist and a short Description by the viewer's rights) or free (own text). Private to the owner.
+ * `x`, `y`, `w`, `h`: place and size of the floating note; `position`: order among the person's notes. One note per person per task.
+ */
+export const wsStickies = pgTable(
+  "ws_stickies",
+  {
+    ...standardColumns(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    taskId: uuid("task_id").references(() => wsTasks.id),
+    content: text("content").notNull().default(""),
+    color: text("color").notNull().default("yellow"),
+    fontSize: integer("font_size").notNull().default(14),
+    collapsed: boolean("collapsed").notNull().default(false),
+    x: integer("x").notNull().default(40),
+    y: integer("y").notNull().default(80),
+    w: integer("w").notNull().default(260),
+    h: integer("h").notNull().default(220),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [
+    index("ws_stickies_owner_idx").on(t.ownerId, t.position).where(sql`${t.deletedAt} IS NULL`),
+    uniqueIndex("ws_stickies_task_uq").on(t.ownerId, t.taskId).where(sql`${t.taskId} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+  ],
+);

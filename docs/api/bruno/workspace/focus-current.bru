@@ -1,0 +1,20 @@
+meta {
+  name: workspace.focus.current
+  type: http
+  seq: 118
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/focus/current
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Phiên Focus đang chạy hoặc tạm dừng của tôi (null nếu không có), kèm giờ máy chủ.
+  Quyền: `workspace:task:read`.
+}

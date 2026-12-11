@@ -1,0 +1,20 @@
+meta {
+  name: workspace.sticky.list
+  type: http
+  seq: 125
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/stickies
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Mọi Sticky note của tôi; note gắn việc kèm tên, checklist, Mô tả rút gọn theo quyền xem.
+  Quyền: `workspace:task:read`.
+}

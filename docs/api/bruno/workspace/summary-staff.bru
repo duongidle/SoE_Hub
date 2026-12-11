@@ -1,0 +1,20 @@
+meta {
+  name: workspace.summary.staff
+  type: http
+  seq: 129
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/summary/staff?range=week
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Summary theo từng nhân viên của tôi (Leader, Manager).
+  Quyền: `workspace:task:read`.
+}

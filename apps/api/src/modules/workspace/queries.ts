@@ -6,6 +6,7 @@ import type { ListOutput } from "../../core/types";
 import { approvalDetail } from "./approval";
 import { attachmentsOf } from "./attachments";
 import { depsOfTask } from "./deps";
+import { focusTotals } from "./focus";
 import { advFromInput, type AdvInput } from "./filters";
 import { canFillRegion, cfFieldMap, cfIdOf, cfPushdown, cfRefs, fieldsOfTask, loadCfDefs } from "./fields";
 import { openDueRequest } from "./due-requests";
@@ -206,6 +207,11 @@ export async function totalTasks(ctx: Ctx, i: TaskListFilters & ListParams & { c
 }
 
 /** One task for its detail pane: the task, followers, sub-tasks (name, receiver, status), Description and Result, and what the caller may do. */
+async function focusOf(ctx: Ctx, userId: string, id: string): Promise<{ total_sec: number; my_sec: number }> {
+  const x = (await focusTotals(ctx, userId, [id])).get(id);
+  return { total_sec: x?.total_sec ?? 0, my_sec: x?.my_sec ?? 0 };
+}
+
 export async function getTask(ctx: Ctx, id: string, rowId?: string) {
   const v = await viewerOf(ctx);
   const { row: t, viaRow } = await loadTaskAccess(ctx, v, id, rowId);
@@ -233,6 +239,8 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
     fields,
     /** Finish-to-start dependencies: `before` = tasks this one waits for, `after` = tasks waiting for it; only tasks the caller sees, each with its `warning` (or null). */
     deps,
+    /** Total of ended Focus on this task over all people, in seconds (design 9.6); `my_sec` is the caller's part. Never the sessions themselves. */
+    focus: await focusOf(ctx, v.userId, t.id),
     // Opened only through its row: read-only, whatever the rights above say.
     can: viaRow ? { decide: false, request_due: false, set_approval: false, edit_all: false, edit_assignee_fields: false, complete: false, cancel: false, reopen: false, watch: false, fill_description_fields: false, fill_result_fields: false, fill_review_fields: false } : {
       fill_description_fields: canFillRegion("description", v, t, r),

@@ -1,0 +1,31 @@
+meta {
+  name: workspace.focus.add_manual
+  type: http
+  seq: 120
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/focus/manual
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "task_id": "{{task_id}}",
+    "started_at": "2027-01-05T09:00:00+07:00",
+    "ended_at": "2027-01-05T10:30:00+07:00",
+    "note": "Quên bấm giờ"
+  }
+}
+
+docs {
+  Phiên Focus bù khi quên bấm giờ; không được trùng giờ phiên khác của tôi.
+  Quyền: `workspace:task:write`.
+}

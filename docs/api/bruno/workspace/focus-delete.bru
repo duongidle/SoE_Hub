@@ -1,0 +1,21 @@
+meta {
+  name: workspace.focus.delete
+  type: http
+  seq: 121
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/focus/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá (hoặc huỷ nếu đang chạy) một phiên Focus của tôi.
+  Quyền: `workspace:task:write`.
+}

@@ -29,7 +29,7 @@ function kindCond(kind: StaffKind, days: number): SQL {
 }
 
 /** The people under the caller. A caller who is neither Leader nor Manager (including Admin and Guest) gets `forbidden`. */
-async function staffOf(ctx: Ctx): Promise<{ v: Viewer; people: { id: string; full_name: string; roles: string[] }[] }> {
+export async function staffOf(ctx: Ctx): Promise<{ v: Viewer; people: { id: string; full_name: string; roles: string[] }[] }> {
   const v = await viewerOf(ctx);
   if (!v.member || (!v.isLeader && !v.isManager)) throw new AppError("forbidden", "Chỉ Leader và Manager xem được nhân viên của mình.");
   const ids = [...new Set([...v.team, ...v.tree])].filter((id) => id !== v.userId);

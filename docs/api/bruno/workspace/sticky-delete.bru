@@ -1,0 +1,21 @@
+meta {
+  name: workspace.sticky.delete
+  type: http
+  seq: 124
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/workspace/stickies/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá Sticky note của tôi.
+  Quyền: `workspace:task:write`.
+}

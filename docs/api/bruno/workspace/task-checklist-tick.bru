@@ -1,0 +1,30 @@
+meta {
+  name: workspace.task.checklist.tick
+  type: http
+  seq: 127
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/tasks/{{id}}/checklist
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "index": 0,
+    "checked": true,
+    "text": "Gửi báo giá"
+  }
+}
+
+docs {
+  Tick hoặc bỏ tick một dòng checklist trong Mô tả của việc.
+  Quyền: `workspace:task:write`.
+}

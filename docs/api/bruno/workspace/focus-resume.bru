@@ -1,0 +1,26 @@
+meta {
+  name: workspace.focus.resume
+  type: http
+  seq: 116
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/focus/resume
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {}
+}
+
+docs {
+  Chạy tiếp phiên Focus đang tạm dừng.
+  Quyền: `workspace:task:write`.
+}

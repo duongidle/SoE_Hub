@@ -1,0 +1,29 @@
+meta {
+  name: workspace.sticky.create
+  type: http
+  seq: 122
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workspace/stickies
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "task_id": "{{task_id}}",
+    "color": "yellow"
+  }
+}
+
+docs {
+  Tạo Sticky note gắn việc, hoặc note trống có chữ riêng (bỏ task_id, gửi content).
+  Quyền: `workspace:task:write`.
+}
