@@ -784,6 +784,10 @@ export const wsListDocs = pgTable(
     note: text("note"),
     /** Nobody but the uploader and the list manager downloads (the others only see a preview). */
     blockDownload: boolean("block_download").notNull().default(false),
+    /** Google Drive link: file id, MIME type and icon (from the Picker or the Drive metadata). */
+    driveFileId: text("drive_file_id"),
+    driveMime: text("drive_mime"),
+    driveIcon: text("drive_icon"),
   },
   (t) => [
     index("ws_list_docs_list_idx").on(t.listId, t.updatedAt).where(sql`${t.deletedAt} IS NULL AND ${t.listId} IS NOT NULL`),
@@ -807,4 +811,62 @@ export const wsDocPerms = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.docId, t.userId] }), index("ws_doc_perms_user_idx").on(t.userId)],
+);
+
+/** A person's Google link (design module10 3.10, 8.2): one row per user; the refresh token is encrypted (AES-GCM, Module 0). Separate from Google login. */
+export const wsGoogleLinks = pgTable("ws_google_links", {
+  userId: uuid("user_id").primaryKey().references(() => users.id),
+  email: text("email"),
+  scopes: text("scopes").array().notNull().default(sql`'{}'::text[]`),
+  calendarOn: boolean("calendar_on").notNull().default(false),
+  driveOn: boolean("drive_on").notNull().default(false),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  calendarIds: text("calendar_ids").array().notNull().default(sql`'{}'::text[]`),
+  /** `ok` | `revoked` (Google refused the token: connect again). */
+  status: text("status").notNull().default("ok"),
+  lastError: text("last_error"),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true, mode: "date" }),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+/** Cache of Google Calendar events: hours, title and busy flag only (no description, no attendees). */
+export const wsCalendarEvents = pgTable(
+  "ws_calendar_events",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    calendarId: text("calendar_id").notNull(),
+    eventId: text("event_id").notNull(),
+    title: text("title").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }).notNull(),
+    allDay: boolean("all_day").notNull().default(false),
+    busy: boolean("busy").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ws_calendar_events_uq").on(t.userId, t.calendarId, t.eventId), index("ws_calendar_events_user_idx").on(t.userId, t.startsAt)],
+);
+
+/** A form response that made a task (design 5.3): idempotent per response. `kind` = `task` or `overflow` (counted in the "N phiếu mới" task). */
+export const wsFormTasks = pgTable("ws_form_tasks", {
+  responseId: uuid("response_id").primaryKey(),
+  formId: uuid("form_id").notNull(),
+  taskId: uuid("task_id"),
+  day: date("day", { mode: "string" }).notNull(),
+  kind: text("kind").notNull().default("task"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+/** Per form and day: tasks made and phiếu rolled into the overflow task (cap per day). */
+export const wsFormTaskDays = pgTable(
+  "ws_form_task_days",
+  {
+    formId: uuid("form_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    created: integer("created").notNull().default(0),
+    overflow: integer("overflow").notNull().default(0),
+    overflowTaskId: uuid("overflow_task_id"),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.day] })],
 );
