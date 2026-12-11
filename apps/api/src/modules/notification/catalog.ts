@@ -70,6 +70,7 @@ export const NOTIFICATION_TYPES = {
   workspaceMention: "workspace.mention",
   workspaceWorkloadWarn: "workspace.workload.warn",
   workspaceGoogleRevoked: "workspace.google.revoked",
+  workspaceGoogleTimeRefused: "workspace.google.time_refused",
 } as const;
 
 const vnTime = (iso: string): string =>

@@ -195,10 +195,14 @@ describe("Sticky notes and ticking the checklist", () => {
     expect(s.task.checklist).toEqual([{ index: 0, text: "Gửi bản nháp", checked: false }, { index: 1, text: "Chốt giá", checked: true }]);
     expect(s.task.description_excerpt).toContain("Việc cần làm");
     expect((await userA1("workspace.sticky.create", { task_id: task.id })).id).toBe(s.id);
-    expect((await fails(userA1("workspace.sticky.create", { task_id: task.id, content: "x" }))).details.reason).toBe("sticky_content_with_task");
+    const taskVersion = (await userA1("workspace.task.get", { id: task.id })).version;
+    // "Ghi chú riêng" of a note tied to a task: own text, saved in the note, the task is untouched, nobody else reads it
+    expect((await userA1("workspace.sticky.update", { id: s.id, content: "Nhớ hỏi giá" })).content).toBe("Nhớ hỏi giá");
+    expect((await userA1("workspace.sticky.list", {})).items.find((x: any) => x.id === s.id).content).toBe("Nhớ hỏi giá");
+    expect((await userA1("workspace.sticky.create", { task_id: task.id })).content).toBe("Nhớ hỏi giá");
+    expect((await userA1("workspace.task.get", { id: task.id })).version).toBe(taskVersion);
     const u = await userA1("workspace.sticky.update", { id: s.id, color: "blue", collapsed: true, x: 300, y: 120, w: 320, h: 260, font_size: 18 });
     expect(u).toMatchObject({ color: "blue", collapsed: true, x: 300, y: 120, w: 320, h: 260, font_size: 18 });
-    expect((await fails(userA1("workspace.sticky.update", { id: s.id, content: "chữ" }))).details.reason).toBe("sticky_content_with_task");
     expect((await fails(userA1("workspace.sticky.update", { id: s.id, version: 1 }))).code).toBe("conflict");
     expect((await fails(userA2("workspace.sticky.update", { id: s.id, color: "gray" }))).code).toBe("not_found");
     expect((await userA2("workspace.sticky.list", {})).items).toEqual([]);

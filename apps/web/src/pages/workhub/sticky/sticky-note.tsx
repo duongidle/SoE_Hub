@@ -1,6 +1,6 @@
 import { idToPath } from "@soe/shared";
 import { ChevronsDownUp, ChevronsUpDown, ExternalLink, Minus, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { checklistCount, COLORS, colorOf, noteTitle, stepFont, type ChecklistItem, type Sticky } from "./sticky-model";
 import { useStickyActions } from "./use-stickies";
@@ -27,16 +27,45 @@ export function StickyTools({ note, extra }: { note: Sticky; extra?: React.React
   );
 }
 
-/** The text of a free note: saved when the cursor leaves it. */
-function FreeText({ note }: { note: Sticky }) {
+const SAVE_AFTER_MS = 800;
+
+/**
+ * Text typed freely into a note: the whole text of a free note, or the "Ghi chú riêng" of a note tied to a task (design 9.6; kept in the note, only its owner reads it).
+ * Saved a moment after the last key and when the cursor leaves; a text the server refused stays on screen, with a line saying so, and goes again with the next key or blur.
+ */
+function NoteText({ note, testid, label, placeholder, className }: { note: Sticky; testid: string; label: string; placeholder: string; className?: string }) {
   const a = useStickyActions();
   const [text, setText] = useState(note.content);
-  // The text on the server changed (saved here, or on another device): show it.
-  const [seen, setSeen] = useState(note.version);
-  if (seen !== note.version) { setSeen(note.version); setText(note.content); }
+  const [failed, setFailed] = useState(false);
+  const saved = useRef(note.content); // what the server holds, as far as this note knows
+  const latest = useRef(text);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const save = async () => {
+    clearTimeout(timer.current);
+    const sent = latest.current;
+    if (sent === saved.current) return;
+    const ok = await a.update(note.id, { content: sent });
+    if (ok) saved.current = sent;
+    setFailed(!ok);
+  };
+  const saveRef = useRef(save);
+  useEffect(() => { saveRef.current = save; });
+  // The text on the server changed (saved on another device): show it, unless something typed here is not saved yet.
+  useEffect(() => {
+    if (latest.current !== saved.current) return;
+    saved.current = note.content;
+    if (note.content !== latest.current) { latest.current = note.content; setText(note.content); }
+  }, [note.version, note.content]);
+  // Leaving the screen with an unsaved text: send it.
+  useEffect(() => () => { void saveRef.current(); }, []);
   return (
-    <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={() => { if (text !== note.content) void a.update(note.id, { content: text }); }} aria-label="Nội dung note" data-testid="sticky-text" placeholder="Viết gì đó…"
-      style={{ fontSize: note.font_size }} className="min-h-24 w-full flex-1 resize-none bg-transparent leading-snug outline-none placeholder:text-foreground/40" />
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-1">
+      <textarea value={text} maxLength={5000}
+        onChange={(e) => { latest.current = e.target.value; setText(e.target.value); clearTimeout(timer.current); timer.current = setTimeout(() => void saveRef.current(), SAVE_AFTER_MS); }}
+        onBlur={() => void save()} aria-label={label} data-testid={testid} placeholder={placeholder}
+        style={{ fontSize: note.font_size }} className={cn("min-h-24 w-full flex-1 resize-none bg-transparent leading-snug outline-none placeholder:text-foreground/40", className)} />
+      {failed && <p className="text-xs text-bad" role="status" data-testid="sticky-save-failed">Chưa lưu được, chữ vẫn còn đây. Sẽ lưu lại khi bạn gõ tiếp.</p>}
+    </div>
   );
 }
 
@@ -50,7 +79,7 @@ export function StickyBody({ note, linkTask }: { note: Sticky; /** The link back
     await a.tick(taskId, item, checked);
     setPending((p) => { const n = { ...p }; delete n[item.index]; return n; });
   };
-  if (!note.task) return <FreeText note={note} />;
+  if (!note.task) return <NoteText note={note} testid="sticky-text" label="Nội dung note" placeholder="Viết gì đó…" />;
   if (note.task.state === "unavailable") return <p className="text-sm" data-testid="sticky-gone">Việc này không còn xem được.</p>;
   const t = note.task;
   return (
@@ -72,6 +101,9 @@ export function StickyBody({ note, linkTask }: { note: Sticky; /** The link back
         </ul>
       )}
       {t.description_excerpt && <p className="line-clamp-4 whitespace-pre-line text-[0.85em] opacity-75" data-testid="sticky-excerpt">{t.description_excerpt}</p>}
+      <div className="flex min-h-20 flex-1 flex-col border-t border-foreground/10 pt-1">
+        <NoteText note={note} testid="sticky-private" label="Ghi chú riêng" placeholder="Ghi chú riêng (chỉ bạn thấy)…" className="!min-h-16" />
+      </div>
     </div>
   );
 }

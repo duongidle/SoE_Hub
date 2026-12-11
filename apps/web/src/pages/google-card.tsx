@@ -46,7 +46,13 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
         {linked ? (
           <>
             <div className="text-[13px]" data-testid="google-email">Đã nối <span className="font-medium [overflow-wrap:anywhere]">{s.email}</span></div>
-            <Switch label="Lịch Google" hint="Họp của bạn hiện trên Lịch Workhub và trừ vào sức chứa Workload. Chỉ đọc, không ghi ngược lên Google." checked={s.calendar_on} disabled={update.isPending} onChange={(v) => update.mutate({ calendar_on: v })} testid="google-calendar" />
+            {s.status === "needs_reconsent" && (
+              <div className="flex flex-wrap items-center gap-2" data-testid="google-reconsent">
+                <p className="text-xs text-warn" role="status">Lần nối trước chỉ cho đọc lịch, chưa ghi được việc vào lịch.</p>
+                <Button variant="secondary" loading={connect.isPending} onClick={() => connect.mutate({ calendar: true, drive: s.drive_on })} data-testid="google-reconnect">Nối lại để ghi việc vào lịch</Button>
+              </div>
+            )}
+            <Switch label="Lịch Google" hint="Họp của bạn hiện trên Lịch Workhub và trừ vào sức chứa Workload. Việc có giờ ghi được vào lịch khi bạn chọn." checked={s.calendar_on} disabled={update.isPending} onChange={(v) => update.mutate({ calendar_on: v })} testid="google-calendar" />
             {s.calendar_on && <CalendarPick s={s} onChange={(ids) => update.mutate({ calendar_ids: ids })} busy={update.isPending} />}
             <Switch label="Google Drive" hint="Chọn file từ Drive để đính kèm vào việc và Tài liệu." checked={s.drive_on} disabled={update.isPending} onChange={(v) => update.mutate({ drive_on: v })} testid="google-drive" />
             {s.last_error && <p className="text-xs text-warn" role="status" data-testid="google-error">Lần đồng bộ gần nhất lỗi: {s.last_error}</p>}
@@ -60,14 +66,14 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
         ) : (
           <>
             {s.status === "revoked" && <p className="text-xs text-warn" role="status" data-testid="google-revoked">Google đã thu hồi quyền của lần nối trước. Nối lại để dùng tiếp.</p>}
-            <Switch label="Lịch Google" hint="Họp của bạn hiện trên Lịch Workhub và trừ vào sức chứa Workload (chỉ đọc)." checked={want.calendar} onChange={(v) => setWant({ ...want, calendar: v })} testid="google-want-calendar" />
+            <Switch label="Lịch Google" hint="Họp của bạn hiện trên Lịch Workhub và trừ vào sức chứa Workload. Việc có giờ ghi được vào lịch khi bạn chọn." checked={want.calendar} onChange={(v) => setWant({ ...want, calendar: v })} testid="google-want-calendar" />
             <Switch label="Google Drive" hint="Chọn file từ Drive để đính kèm." checked={want.drive} onChange={(v) => setWant({ ...want, drive: v })} testid="google-want-drive" />
             <ErrorText error={connect.error} />
             <div><Button loading={connect.isPending} disabled={!want.calendar && !want.drive} onClick={() => connect.mutate(want)} data-testid="google-connect">{s.status === "revoked" ? "Nối lại Google" : "Nối tài khoản Google"}</Button></div>
           </>
         )}
       </CardContent>
-      {off && <ConfirmDialog title="Ngắt kết nối Google" message="Họp Google sẽ không còn trên Lịch và Workload. File đã đính kèm vẫn giữ link." confirmLabel="Ngắt kết nối" busy={disconnect.isPending} onConfirm={() => disconnect.mutate()} onClose={() => setOff(false)} />}
+      {off && <ConfirmDialog title="Ngắt kết nối Google" message="Họp Google sẽ không còn trên Lịch và Workload, và việc không tự cập nhật lên Google nữa. Các sự kiện đã ghi vào Google Calendar vẫn còn trên Google. File đã đính kèm vẫn giữ link." confirmLabel="Ngắt kết nối" busy={disconnect.isPending} onConfirm={() => disconnect.mutate()} onClose={() => setOff(false)} />}
     </Card>
   );
 }

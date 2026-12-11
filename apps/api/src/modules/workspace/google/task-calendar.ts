@@ -206,6 +206,17 @@ async function reportRevoked(db: Executor, userId: string, now = new Date()): Pr
   });
 }
 
+/** The person moved a task's hours on Google without the right to change them: told once per task per day (the hours on Google are put back). */
+async function reportTimeRefused(db: Executor, userId: string, t: TaskRow | null, now: Date): Promise<void> {
+  if (!t) return;
+  await notify.send(db as unknown as Db, {
+    type: NOTIFICATION_TYPES.workspaceGoogleTimeRefused,
+    recipients: [userId],
+    sourceEventId: stableId("workspace.google.time_refused", userId, t.id, vnDate(now)),
+    render: () => ({ title: "Không đổi được giờ việc", body: `Không đổi được giờ việc "${t.name}" vì bạn không có quyền sửa; lịch Google đã đặt lại.`, link: taskLink(t.id), data: { task_id: t.id } }),
+  });
+}
+
 async function setError(db: Executor, id: string, e: unknown): Promise<void> {
   await db.execute(sql`UPDATE ws_task_gcal SET last_error = ${errText(e)}, updated_at = now() /*scope:system*/ WHERE id = ${id}::uuid`);
 }
@@ -353,6 +364,7 @@ async function reconcileOne(db: Executor, cfg: Config, link: GcalRow, remote: Go
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       void e;
+      await reportTimeRefused(db, link.user_id, t, now);
       await setSeen({ rs, re, error: "Bạn không đổi được giờ của việc này nên giờ trên Google đã được đặt lại theo Workhub." });
       asRemote.last_error = "Bạn không đổi được giờ của việc này nên giờ trên Google đã được đặt lại theo Workhub.";
     }

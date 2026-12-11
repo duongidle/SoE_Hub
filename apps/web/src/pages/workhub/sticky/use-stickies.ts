@@ -22,9 +22,12 @@ export function useStickyActions() {
   return {
     create: (b: { task_id?: string; content?: string }) => act(() => post<Sticky>("/workspace/stickies", b)),
     /** A change of look or place: the notes are read again, the other screens are left alone. */
-    update: async (id: string, p: StickyPatch) => {
-      try { await api("PATCH", `/workspace/stickies/${id}`, p); } catch (e) { notify.error(errorMessage(e)); }
+    /** Gives back whether the server took it (the text of a note stays on screen when it did not). */
+    update: async (id: string, p: StickyPatch): Promise<boolean> => {
+      let ok = true;
+      try { await api("PATCH", `/workspace/stickies/${id}`, p); } catch (e) { ok = false; notify.error(errorMessage(e)); }
       await qc.invalidateQueries({ queryKey: KEY });
+      return ok;
     },
     remove: (id: string) => act(() => api("DELETE", `/workspace/stickies/${id}`)),
     /** Ticks one line of the task's checklist (the task's own rules apply: an item that changed under the person is refused). */

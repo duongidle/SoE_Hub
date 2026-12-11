@@ -9,7 +9,7 @@ import { taskVisibleSql, viewerOf, type Viewer } from "./visibility";
 /**
  * Sticky notes of one person (design module10 9.6, Stage 10M): a note tied to a task (name, checklist, a short Description, by the viewer's own rights over the task) or a free
  * note with its own text. Private: nobody reads another person's notes. A note on a task that the person no longer sees stays, as `unavailable`.
- * Ticking an item is `workspace.task.checklist.tick` (the task's rules), not a change of the note.
+ * On a note tied to a task `content` is the private "Ghi chú riêng" (9.6): typed freely, kept only here, never changes the task. Ticking an item is `workspace.task.checklist.tick` (the task's rules), not a change of the note.
  */
 export const STICKY_COLORS = ["yellow", "pink", "green", "blue", "purple", "gray"] as const;
 export const MAX_STICKIES = 30;
@@ -103,7 +103,6 @@ async function loadOwn(ctx: Ctx, v: Viewer, id: string): Promise<Row> {
 export async function createSticky(ctx: Ctx, i: z.output<typeof CreateStickyInput>): Promise<Out> {
   const v = await viewerOf(ctx);
   requireMember(v);
-  if (i.task_id && i.content !== undefined) throw invalid("sticky_content_with_task", "Note gắn việc không có nội dung riêng.");
   if (i.task_id) {
     await loadTask(ctx, v, i.task_id);
     const had = await ctx.db.execute(sql`SELECT ${COLS} FROM ws_stickies s /*scope:system*/ WHERE s.owner_id = ${v.userId}::uuid AND s.task_id = ${i.task_id}::uuid AND s.deleted_at IS NULL`);
@@ -123,7 +122,6 @@ export async function updateSticky(ctx: Ctx, i: z.output<typeof UpdateStickyInpu
   const v = await viewerOf(ctx);
   const row = await loadOwn(ctx, v, i.id);
   if (i.version !== undefined && i.version !== row.version) throw new AppError("conflict", undefined, { current_version: row.version, sent_version: i.version });
-  if (i.content !== undefined && row.task_id) throw invalid("sticky_content_with_task", "Note gắn việc không có nội dung riêng.");
   const set: ReturnType<typeof sql>[] = [];
   const add = (col: string, val: unknown): void => { if (val !== undefined) set.push(sql`${sql.raw(col)} = ${val}`); };
   add("content", i.content); add("color", i.color); add("font_size", i.font_size); add("collapsed", i.collapsed); add("x", i.x); add("y", i.y); add("w", i.w); add("h", i.h);

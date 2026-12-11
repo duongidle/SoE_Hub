@@ -115,7 +115,7 @@ export const workspacePersonalOperations = [
   }),
   defineCommand({
     name: "workspace.sticky.update",
-    summary: "Sửa Sticky note của tôi: chữ (note trống), màu, cỡ chữ, thu gọn, vị trí, kích thước.",
+    summary: "Sửa Sticky note của tôi: chữ (note trống: nội dung; note gắn việc: Ghi chú riêng), màu, cỡ chữ, thu gọn, vị trí, kích thước.",
     permission: WRITE,
     aiAllowed: false,
     audit: "none",

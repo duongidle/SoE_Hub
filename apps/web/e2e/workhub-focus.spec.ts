@@ -159,6 +159,11 @@ test("Sticky note: mở từ việc thành cửa sổ nổi trong trang kèm lý
   await page.goto("/workhub?v=sticky");
   const card = page.getByTestId("sticky-note").filter({ hasText: checkTask.name });
   await expect(card.getByTestId("sticky-tick").first()).toBeChecked();
+  // "Ghi chú riêng" (9.6): typed freely, saved by itself, still there after a reload
+  await card.getByTestId("sticky-private").fill("Nhớ hỏi giá trước khi chốt");
+  await expect.poll(async () => ((await user.call("GET", "/workspace/stickies")) as { items: { task_id: string | null; content: string }[] }).items.find((n) => n.task_id === checkTask.id)?.content, { timeout: 5000 }).toBe("Nhớ hỏi giá trước khi chốt");
+  await page.reload();
+  await expect(page.getByTestId("sticky-note").filter({ hasText: checkTask.name }).getByTestId("sticky-private")).toHaveValue("Nhớ hỏi giá trước khi chốt");
   await card.getByTestId("sticky-float").click();
   await expect(box).toBeVisible();
   await expect(card.getByTestId("sticky-floating-hint")).toBeVisible();

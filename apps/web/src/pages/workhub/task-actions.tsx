@@ -18,6 +18,7 @@ import { ReasonDialog } from "./panel-parts";
 import type { TaskMoves } from "./list-views/moves";
 import type { BulkResult, Task } from "./types";
 import type { Dialog } from "./actions-context";
+import { GcalDialog } from "./gcal";
 import { isOpenStatus, PRIORITY_LABEL } from "./model";
 
 function PickPerson({ meId, allowNone, onPick, onClose }: { meId: string; allowNone?: boolean; onPick: (p: PersonInfo | null) => void; onClose: () => void }) {
@@ -244,6 +245,7 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
       {dlg?.kind === "due" && <PickDate count={dlg.ids.length} onClose={() => setDlg(null)} onPick={(d) => { setDlg(null); void run(dlg.ids, { changes: { due_date: d } }); }} />}
       {dlg?.kind === "cancel" && <ReasonDialog title={`Huỷ ${target.length} việc`} label="Lý do huỷ" confirmLabel="Huỷ việc" required danger onClose={() => setDlg(null)} onConfirm={async (reason) => { setDlg(null); await run(dlg.ids, { status: "cancelled", reason }); }} />}
       {dlg?.kind === "dep" && byId.get(dlg.ids[0]!) && <PickDep tasks={tasks} from={byId.get(dlg.ids[0]!)!} onClose={() => setDlg(null)} onPick={(other, dir) => { const from = dlg.ids[0]!; setDlg(null); void (dir === "after" ? moves?.addDep(other, from) : moves?.addDep(from, other)); }} />}
+      {dlg?.kind === "gcal" && <GcalDialog taskId={dlg.ids[0]!} onClose={() => setDlg(null)} />}
       {failures && failures.length > 0 && <Report failures={failures} onClose={() => setFailures(null)} />}
     </Ctx.Provider>
   );

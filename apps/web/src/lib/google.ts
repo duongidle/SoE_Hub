@@ -10,7 +10,8 @@ export interface GoogleStatus {
   calendar_on: boolean;
   drive_on: boolean;
   calendar_ids: string[];
-  status: "ok" | "revoked" | null;
+  status: "ok" | "revoked" | "needs_reconsent" | null;
+  calendar_write?: boolean;
   last_error: string | null;
   last_sync_at: string | null;
 }

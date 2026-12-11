@@ -11,6 +11,7 @@ import { quickDays } from "./fields";
 import type { TaskMoves } from "./list-views/moves";
 import { isOpenStatus, PRIORITY_LABEL, vnToday } from "./model";
 import type { Dialog } from "./actions-context";
+import { useCanGcal } from "./gcal";
 import type { Task } from "./types";
 
 type Page = "root" | "status" | "priority" | "due";
@@ -36,6 +37,7 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
   const [page, setPage] = useState<Page>("root");
   const focus = useFocusActions();
   const openSticky = useOpenSticky();
+  const gcalOk = useCanGcal(task);
   const box = useRef<HTMLDivElement>(null);
   const many = selected.has(task.id) && selected.size > 1;
   const ids = selected.has(task.id) ? [...selected] : [task.id];
@@ -68,6 +70,7 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
             {!selected.has(task.id) && <Item onClick={() => go(() => onSelect(task.id))}>Chọn việc này</Item>}
             {!many && isOpenStatus(task.status) && <Item onClick={() => go(() => void focus.start({ kind: lastKind(), task_id: task.id }))}>Focus việc này</Item>}
             {!many && <Item onClick={() => go(() => void openSticky(task.id))}>Mở thành Sticky note</Item>}
+            {!many && gcalOk && <Item onClick={() => go(() => ask({ kind: "gcal", ids: [task.id] }))}>Ghi vào Google Calendar…</Item>}
             <Item more onClick={() => setPage("status")}>Trạng thái</Item>
             <Item more onClick={() => setPage("priority")}>Ưu tiên</Item>
             <Item more disabled={!!dueWhy} why={dueWhy} onClick={() => setPage("due")}>Hạn</Item>

@@ -432,6 +432,16 @@ describe("10T: ghi việc vào Google Calendar", () => {
     expect(await userA1("workspace.task.get", { id: task.id })).toMatchObject({ due_date: addDays(monday, 1), due_at: at(addDays(monday, 1), "10:00") });
     expect(evOf(task.id)).toMatchObject({ start: at(addDays(monday, 1), "10:00"), end: at(addDays(monday, 1), "10:30") });
     expect((await tie(task.id, org.userA2.id))!.last_error).toContain("không đổi được giờ");
+    // told once: a second drag the same day does not tell again
+    const refused = async (): Promise<number> => JSON.stringify(await userA2("notification.list", {})).split("workspace.google.time_refused").length - 1;
+    const first = await refused();
+    expect(first).toBe(1);
+    const e2 = evOf(task.id)!;
+    e2.start = at(addDays(monday, 1), "12:00");
+    e2.end = at(addDays(monday, 1), "12:30");
+    e2.updated = stamp();
+    await userA2("workspace.google.sync");
+    expect(await refused()).toBe(1);
     // moved to somebody who is not A2: A2 does not see it any more and the event goes
     const cur = await userA1("workspace.task.get", { id: task.id });
     await userA1("workspace.task.update", { id: task.id, version: cur.version, assignee_id: org.userA1.id });

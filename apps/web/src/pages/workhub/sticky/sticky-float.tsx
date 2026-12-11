@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { FloatingWindow, type Geometry, type PreWindow } from "../floating";
 import { colorOf, fitGeo, noteTitle } from "./sticky-model";
@@ -12,6 +13,16 @@ export function StickyFloat({ id, pre, onClose }: { id: string; pre?: PreWindow;
   const note = (q.data ?? []).find((n) => n.id === id);
   const gone = q.isSuccess && !note;
   useEffect(() => { if (gone) onClose(); }, [gone, onClose]);
+  if (!note && q.isError) {
+    return (
+      <FloatingWindow id={`sticky-${id}`} title="Sticky note" geo={{ x: 40, y: 80, w: 260, h: 160 }} pre={pre} onGeo={() => undefined} onClose={onClose}>
+        <div className="flex flex-col items-start gap-2 p-3 text-sm" data-testid="sticky-load-failed">
+          <p>Không tải được, thử lại.</p>
+          <Button variant="secondary" loading={q.isFetching} onClick={() => void q.refetch()} data-testid="sticky-retry">Thử lại</Button>
+        </div>
+      </FloatingWindow>
+    );
+  }
   if (!note) return null;
   const geo: Geometry = { x: note.x, y: note.y, w: note.w, h: note.h };
   return (

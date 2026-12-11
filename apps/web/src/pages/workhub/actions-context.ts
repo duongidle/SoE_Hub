@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect } from "react";
 import type { Task } from "./types";
 
-export type Dialog = { kind: "list" | "section" | "assignee" | "tag" | "cancel" | "due" | "dep"; ids: string[] };
+export type Dialog = { kind: "list" | "section" | "assignee" | "tag" | "cancel" | "due" | "dep" | "gcal"; ids: string[] };
 
 /** What a view needs to take part in selecting and in the menu of a task (design 9.4): the selection, the right-click menu and the order the rows are shown in. */
 export interface TaskActionsApi {
