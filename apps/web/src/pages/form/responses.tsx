@@ -85,7 +85,7 @@ export function ResponsesTab({ form, onShare, reload }: { form: FormDetail; onSh
         <>
           {view === "tom-tat" && <SummaryTab sum={s} onOpenQuestion={(n) => setUrl({ muc: "cau-hoi", cau: String(n) })} />}
           {view === "cau-hoi" && (s.questions.length ? <QuestionTab formId={form.id} sum={s} index={qn} onIndex={(n) => setUrl({ cau: String(n) })} /> : <p className="text-xs text-muted-foreground">Form chưa có câu hỏi nối với bảng.</p>)}
-          {view === "ca-nhan" && <PersonTab formId={form.id} total={s.total} questionCount={s.question_count || s.questions.length} />}
+          {view === "ca-nhan" && <PersonTab formId={form.id} total={s.total} questionCount={s.question_count || s.questions.length} tableId={form.table_id} hasTasks={!!form.options.tasks?.enabled} />}
         </>
       )}
     </div>

@@ -9,6 +9,8 @@ import { formatDateTime } from "@soe/shared";
 import { api, apiList, qs as qsOf, type Page } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
+import { useRowTasks } from "@/pages/workhub/api";
+import { STATUS_LABEL } from "@/pages/workhub/model";
 import { codeOf, fmtNum, GradeLink, nameOf, showValue, smallBtn } from "./responses-parts";
 
 interface Row { row_id: string; created_at: string; created_by: string | null }
@@ -17,7 +19,20 @@ interface Person { row_id: string; name: string | null; created_at: string; quiz
 
 const resultTone = (r: string | null) => (r === null ? "warn" : /^không/i.test(r) ? "bad" : /^đạt$/i.test(r) ? "ok" : "muted");
 
-export function PersonTab({ formId, total, questionCount }: { formId: string; total: number; questionCount: number }) {
+const taskTone = (s: string) => (s === "done" ? "ok" : s === "review" ? "warn" : "muted");
+
+/** The task this response made (form option "Mỗi phiếu gửi tạo một việc"): its name and state, read from the tasks stuck to the response row. */
+function ResponseTask({ tableId, rowId }: { tableId: string; rowId: string }) {
+  const q = useRowTasks(tableId, rowId);
+  if (q.rows.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-label="Việc của phiếu này" data-testid="person-task">
+      {q.rows.map((t) => <li key={t.id} className="flex min-w-0 items-center gap-1.5"><span className="truncate font-medium text-foreground" title={t.name}>{t.name}</span><Badge tone={taskTone(t.status)}>{STATUS_LABEL[t.status] ?? t.status}</Badge></li>)}
+    </ul>
+  );
+}
+
+export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: { formId: string; total: number; questionCount: number; tableId?: string | null; hasTasks?: boolean }) {
   const list = useInfiniteQuery({
     queryKey: ["form-responses", formId, "people"],
     initialPageParam: "",
@@ -72,6 +87,7 @@ export function PersonTab({ formId, total, questionCount }: { formId: string; to
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>Nộp lúc <span className="font-medium text-foreground tabular-nums">{formatDateTime(cur.created_at)}</span></span>
+            {hasTasks && tableId && <ResponseTask tableId={tableId} rowId={cur.row_id} />}
             {d?.quiz && (
               <>
                 <span>Lần làm <span className="font-medium text-foreground tabular-nums">{d.quiz.attempt}</span></span>

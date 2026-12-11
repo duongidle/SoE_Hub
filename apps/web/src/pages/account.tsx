@@ -9,6 +9,7 @@ import { Button, ErrorText, Field, Input, Modal, Notice, PageTitle, Select, Tabl
 import { formatRelative } from "@soe/shared";
 import { api, fmtTime } from "@/lib/api";
 import { useMe } from "@/lib/session";
+import { GoogleCard } from "./google-card";
 
 export function AccountPage() {
   const me = useMe().data;
@@ -31,6 +32,7 @@ export function AccountPage() {
         </div>
       )}
       <Security />
+      <GoogleCard />
       <Devices />
     </div>
   );

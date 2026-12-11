@@ -7,6 +7,8 @@ import { Button, Input, Modal } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { buildExtensions, type CtxRef, type EditorCtx } from "./extensions";
+import { isDriveLink } from "@/lib/google";
+import { pasteDriveLink } from "./drive-paste";
 import { looksLikeMarkdown, markdownToHtml, toMarkdown } from "./markdown";
 
 type Ask = "image" | "card" | "link" | null;
@@ -50,6 +52,7 @@ export function useNotionEditor(o: NotionOptions): { editor: Editor | null; view
           const dt = event.clipboardData;
           if (!dt || !view.editable || dt.getData("text/html")) return false;
           const text = dt.getData("text/plain");
+          if (isDriveLink(text) && editorBox.current) { void pasteDriveLink(editorBox.current, text.trim()); return true; }
           if (!looksLikeMarkdown(text)) return false;
           editorBox.current?.chain().focus().insertContent(markdownToHtml(text)).run();
           return true;

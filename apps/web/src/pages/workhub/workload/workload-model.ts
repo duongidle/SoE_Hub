@@ -3,14 +3,14 @@ import { addDays, estimateText, isoWeekday, weekdayName } from "../model";
 /** Pure rules of the Workload screens (design 8.1). The numbers (capacity, overload, hours of each task) are counted by the server; here they are only shown. */
 
 export interface WTask { id: string; name: string | null; minutes: number; source: "estimate" | "name" | "focus" | "default" | "plan"; estimated: boolean; priority: string | null; due_date: string; private: boolean }
-export interface WMeeting { id: string | null; name: string | null; start: string; end: string }
+export interface WMeeting { id: string | null; name: string | null; start: string; end: string; source?: "task" | "google" }
 export interface WDay {
   date: string; working: boolean; capacity_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number;
   tasks: WTask[]; meetings: WMeeting[];
 }
 export interface WSuggestion { task_id: string; name: string | null; from_date: string; to_date: string | null; minutes: number }
 export interface WorkloadData {
-  person_id: string; from: string; to: string; shift: { start: string; end: string; is_default: boolean }; days: WDay[];
+  person_id: string; /** My own Google Calendar is linked (null when somebody else is read). */ calendar_linked?: boolean | null; from: string; to: string; shift: { start: string; end: string; is_default: boolean }; days: WDay[];
   unscheduled: number; no_estimate: number; overdue: number; overloaded_days: number; total_planned_min: number; total_capacity_min: number; truncated: boolean; suggestions: WSuggestion[];
 }
 export interface HoursRule { name: string; kind: "meeting" | "task" | "any"; keywords: string[]; tags: string[]; minutes: number }

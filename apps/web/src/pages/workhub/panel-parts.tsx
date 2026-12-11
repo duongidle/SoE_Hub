@@ -1,12 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, Paperclip, X } from "lucide-react";
+import { Download, ExternalLink, Eye, HardDrive, Paperclip, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Field, Input, Modal, Notice, Select, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
-import { api } from "@/lib/api";
+import { api, qs } from "@/lib/api";
 import { uploadFile } from "@/lib/datahub/api";
+import { isDriveLink, resolveDriveLink } from "@/lib/google";
+import { useDrivePick } from "@/lib/use-drive-pick";
+import { DriveIcon } from "./docs/drive-icon";
+import type { DocItem } from "./docs/model";
 import { uploadError } from "@/pages/datahub/attachment-field";
 import { del, post, put, taskPath, useAct, usePeopleByIds, WS } from "./api";
 import { DocDialog } from "./docs/doc-dialog";
@@ -78,8 +82,25 @@ export function RichField({ taskId, region, label, content, editable }: { taskId
 
 const sizeText = (b: number): string => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 
-export function Attachments({ taskId, region, items, editable }: { taskId: string; region: "description" | "result"; items: AttachmentRef[]; editable: boolean }) {
+interface DriveRef { doc_id: string; name: string; url: string; drive_icon: string | null }
+
+/** The Drive links of a task: the ones the server lists in its list's Tài liệu (a task with no list cannot be listed there, so only those added in this session show). */
+function useTaskDrive(taskId: string, listId: string | null, region: "description" | "result"): DriveRef[] {
+  const q = useQuery({
+    queryKey: [WS, "task-drive", taskId, listId],
+    enabled: !!listId,
+    queryFn: async () => (await api<{ items: DocItem[] }>("GET", `/workspace/docs${qs({ list_id: listId, task_id: taskId, kind: "drive", limit: 50 })}`)).items,
+  });
+  return (q.data ?? []).filter((d) => d.region === region && d.drive_url).map((d) => ({ doc_id: d.id, name: d.name, url: d.drive_url!, drive_icon: d.drive_icon ?? null }));
+}
+
+export function Attachments({ taskId, listId, region, items, editable }: { taskId: string; listId?: string | null; region: "description" | "result"; items: AttachmentRef[]; editable: boolean }) {
   const act = useAct();
+  const drive = useDrivePick();
+  const [local, setLocal] = useState<DriveRef[]>([]);
+  const listed = useTaskDrive(taskId, listId ?? null, region);
+  const links = [...listed, ...local.filter((l) => !listed.some((x) => x.doc_id === l.doc_id))];
+  const [paste, setPaste] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string[]>([]);
   const mine = items.filter((a) => a.region === region);
@@ -98,6 +119,26 @@ export function Attachments({ taskId, region, items, editable }: { taskId: strin
     }
     if (input.current) input.current.value = "";
   };
+  const addDrive = async (b: { url: string; name?: string; drive_file_id?: string; drive_mime?: string }) => {
+    const r = await act(() => post<DriveRef & { url: string }>(taskPath(taskId, "/drive"), { region, ...b }));
+    if (r) setLocal((l) => [...l, { doc_id: r.doc_id, name: r.name, url: r.url, drive_icon: r.drive_icon }]);
+  };
+  const chooseDrive = async () => {
+    for (const f of await drive.pick()) await addDrive({ url: f.url, name: f.name || undefined, drive_file_id: f.id, drive_mime: f.mime || undefined });
+  };
+  const pasteLink = async (text: string) => {
+    const url = text.trim();
+    if (!url) return;
+    if (!isDriveLink(url)) { notify.error("Chỉ nhận link Google Drive, Docs, Sheets, Slides hoặc Forms."); return; }
+    setPaste("");
+    // The name comes from Drive; when it cannot be read the server keeps the plain link with a generic name.
+    const r = await resolveDriveLink(url).catch(() => null);
+    await addDrive({ url, ...(r?.resolved && r.name ? { name: r.name } : {}), ...(r?.drive_file_id ? { drive_file_id: r.drive_file_id } : {}), ...(r?.mime ? { drive_mime: r.mime } : {}) });
+  };
+  const removeDrive = async (d: DriveRef) => {
+    await act(() => del(taskPath(taskId, `/drive/${d.doc_id}`)));
+    setLocal((l) => l.filter((x) => x.doc_id !== d.doc_id));
+  };
   const download = async (a: AttachmentRef) => {
     try {
       const r = await api<{ url: string }>("GET", taskPath(taskId, `/attachments/${a.file_id}/download-url`));
@@ -106,7 +147,7 @@ export function Attachments({ taskId, region, items, editable }: { taskId: strin
       notify.error(e instanceof Error ? e.message : "Không tải được file.");
     }
   };
-  if (!editable && mine.length === 0) return null;
+  if (!editable && mine.length === 0 && links.length === 0) return null;
   return (
     <div className="mt-2 flex flex-col gap-1.5" data-testid={`attachments-${region}`}>
       {mine.map((a) => (
@@ -123,12 +164,22 @@ export function Attachments({ taskId, region, items, editable }: { taskId: strin
           {editable && <Button variant="ghost" className="!px-2" aria-label={`Gỡ ${a.filename}`} onClick={() => void act(() => del(taskPath(taskId, `/attachments/${a.file_id}`)))}><X size={15} aria-hidden /></Button>}
         </div>
       ))}
+      {links.map((d) => (
+        <div key={d.doc_id} className="flex min-h-11 items-center gap-2 rounded-lg border border-border-soft bg-card px-2.5 text-sm sm:min-h-9" data-testid="attachment-drive">
+          <DriveIcon icon={d.drive_icon} size={14} className="shrink-0 text-muted-foreground" />
+          <a href={d.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate hover:underline" title={d.name}>{d.name}</a>
+          <ExternalLink size={13} className="shrink-0 text-faint" aria-hidden />
+          {editable && <Button variant="ghost" className="!px-2" aria-label={`Gỡ ${d.name}`} onClick={() => void removeDrive(d)}><X size={15} aria-hidden /></Button>}
+        </div>
+      ))}
       {busy.map((n) => <div key={n} className="px-2.5 text-xs text-muted-foreground">Đang tải lên {n}…</div>)}
       {docId && <DocDialog id={docId} onClose={() => setDocId(null)} onOpenTask={() => setDocId(null)} />}
       {editable && (
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} data-testid={`file-input-${region}`} />
           <Button variant="secondary" onClick={() => input.current?.click()}><Paperclip size={14} aria-hidden />Đính kèm file</Button>
+          {drive.available && <Button variant="secondary" loading={drive.busy} onClick={() => void chooseDrive()} data-testid={`drive-pick-${region}`}><HardDrive size={14} aria-hidden />Chọn từ Google Drive</Button>}
+          <Input value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void pasteLink(t); } }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pasteLink(paste); } }} placeholder="Dán link Google Drive" aria-label="Dán link Google Drive" className="!w-52" data-testid={`drive-paste-${region}`} />
         </div>
       )}
     </div>

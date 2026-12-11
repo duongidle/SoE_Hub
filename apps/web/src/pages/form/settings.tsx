@@ -1,7 +1,7 @@
 // Steps Share and Settings of the form editor (design module7 3, 6.3, 8, 14; module12 12H-23: one column, rows of name + control).
 import { useMutation } from "@tanstack/react-query";
 import { Copy, Globe, HelpCircle, Lock, MoreHorizontal, RefreshCw, Users } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, ConfirmDialog, ErrorText, Input, Select, Textarea } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { PeopleField } from "@/components/ui/people-field";
@@ -10,7 +10,10 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/components/ui/toast";
 import { api, fmtTime, parseVnDateTime } from "@/lib/api";
 import { AudiencePicker } from "./audience-picker";
-import { type FormConfig, type FormDetail, type Quiz } from "./model";
+import { questions, type FormConfig, type FormDetail, type Quiz } from "./model";
+import { DAILY_CAP_DEFAULT, DAILY_CAP_MAX, insertToken, parseCap, questionLabels, TEMPLATE_MAX, unknownTokens, type TaskOptions } from "./task-options-model";
+import { useMyLists } from "@/pages/workhub/api";
+import { useMe } from "@/lib/session";
 
 const toIso = (t: string): string | null => parseVnDateTime(t)?.toISOString() ?? null;
 
@@ -100,6 +103,64 @@ export function ShareTab({ form, reload }: { form: FormDetail; reload: () => voi
   );
 }
 
+/** "Mỗi phiếu gửi tạo một việc" (design module10 5.3): the task is given by the owner of the form to the person chosen here, stuck to the response row. */
+function TaskCard({ form, cfg, save, error }: { form: FormDetail; cfg: FormConfig; save: (t: TaskOptions) => void; error: unknown }) {
+  const me = useMe().data?.user.id ?? "";
+  const t = form.options.tasks;
+  const on = !!t?.enabled;
+  const lists = useMyLists();
+  const labels = questionLabels(questions(cfg));
+  const [tpl, setTpl] = useState(t?.name_template ?? "");
+  const [cap, setCap] = useState(t?.daily_cap ? String(t.daily_cap) : "");
+  const [capProblem, setCapProblem] = useState<string | null>(null);
+  const tplRef = useRef<HTMLInputElement>(null);
+  const cur: TaskOptions = { enabled: on, assignee_id: t?.assignee_id ?? me, list_id: t?.list_id ?? null, ...(t?.name_template ? { name_template: t.name_template } : {}), ...(t?.daily_cap ? { daily_cap: t.daily_cap } : {}) };
+  // Two quick edits (a name, then the cap) must not undo each other: the next save starts from what was last sent, until the form read back is the same.
+  const [sent, setSent] = useState<TaskOptions | null>(null);
+  const base = sent && JSON.stringify(sent) !== JSON.stringify(cur) ? sent : cur;
+  const put = (p: Partial<TaskOptions>) => { if (!base.assignee_id) return; const next = { ...base, ...p }; setSent(next); save(next); };
+  const saveTpl = () => { const v = tpl.trim(); if (v !== (base.name_template ?? "")) put({ name_template: v }); };
+  const saveCap = () => { const r = parseCap(cap); if ("problem" in r) { setCapProblem(r.problem); return; } setCapProblem(null); if (r.value !== (base.daily_cap ?? null)) put({ daily_cap: r.value ?? DAILY_CAP_DEFAULT }); };
+  const addToken = (label: string) => {
+    const el = tplRef.current;
+    const r = insertToken(tpl, label, el ? { start: el.selectionStart ?? tpl.length, end: el.selectionEnd ?? tpl.length } : undefined);
+    setTpl(r.text);
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(r.caret, r.caret); });
+  };
+  const bad = unknownTokens(tpl, labels);
+  return (
+    <Card title="Việc" testid="task-card" action={<Switch checked={on} label="Mỗi phiếu gửi tạo một việc" testid="tasks-enabled" onChange={(v) => put({ enabled: v })} />}>
+      {!on ? <Row label="Mỗi phiếu gửi tạo một việc" hint="Việc gắn vào dòng phản hồi, bạn là người giao." /> : (
+        <div className="divide-y divide-border-soft" data-testid="task-settings">
+          <Row label="Người nhận việc" wide>
+            <PeopleField testid="tasks-assignee" label="Người nhận việc" value={base.assignee_id ? [base.assignee_id] : []} onChange={(ids) => { const next = ids.find((x) => x !== base.assignee_id) ?? ids[0]; if (next && next !== base.assignee_id) put({ assignee_id: next }); }} />
+          </Row>
+          <Row label="List" hint="Để trống thì việc vào Inbox của người nhận.">
+            <Select className="w-full sm:w-[260px]" value={base.list_id ?? ""} onChange={(e) => put({ list_id: e.target.value || null })} aria-label="List của việc" data-testid="tasks-list">
+              <option value="">Không chọn list</option>
+              {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </Select>
+          </Row>
+          <Row label="Tên việc" hint="Chèn câu trả lời của phiếu bằng {Tên ô}. Để trống thì lấy câu đầu." wide>
+            <Input ref={tplRef} value={tpl} maxLength={TEMPLATE_MAX} placeholder="Báo giá cho {Tên công ty}" aria-label="Tên việc" onChange={(e) => setTpl(e.target.value)} onBlur={saveTpl} data-testid="tasks-template" />
+            {labels.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Chèn ô của phiếu">
+                {labels.slice(0, 30).map((l) => <button key={l} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => addToken(l)} className="max-w-full truncate rounded-full border border-border-soft bg-muted px-2.5 py-1 text-xs hover:border-primary-border hover:bg-primary-soft" data-testid="tasks-token" title={l}>{l}</button>)}
+              </div>
+            )}
+            {bad.length > 0 && <p className="mt-1.5 text-xs text-warn" role="status">Không có câu hỏi tên {bad.map((b) => `{${b}}`).join(", ")}, phần này sẽ để trống.</p>}
+          </Row>
+          <Row label="Tối đa mỗi ngày" hint={`Quá số này thì các phiếu còn lại gộp vào một việc. Mặc định ${DAILY_CAP_DEFAULT}.`}>
+            <Input type="number" min={1} max={DAILY_CAP_MAX} className="w-28" value={cap} placeholder={String(DAILY_CAP_DEFAULT)} aria-label="Tối đa mỗi ngày" onChange={(e) => setCap(e.target.value)} onBlur={saveCap} data-testid="tasks-cap" />
+          </Row>
+          {capProblem && <p className="py-2 text-sm text-bad" role="alert">{capProblem}</p>}
+        </div>
+      )}
+      <ErrorText error={error} />
+    </Card>
+  );
+}
+
 const STATUS: [string, string][] = [["open", "Đang nhận"], ["paused", "Tạm dừng"], ["closed", "Đã đóng"]];
 
 export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush }: { form: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; reload: () => void; reloadDraft: () => Promise<void>; flush: () => Promise<void> }) {
@@ -172,6 +233,8 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush }: {
           </div>
         )}
       </Card>
+
+      <TaskCard form={form} cfg={cfg} save={(t) => upd.mutate({ options: { ...form.options, tasks: t } })} error={upd.error} />
 
       <Card title="Nâng cao" action={<button type="button" aria-expanded={adv} onClick={() => setAdv((a) => !a)} className="rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="advanced-toggle">{adv ? "Thu gọn" : "Mở"}</button>}>
         {adv ? (

@@ -1,6 +1,8 @@
 import { Link, Navigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { notify } from "@/components/ui/toast";
+import { googleReturn } from "@/lib/google";
 import { cn } from "@/lib/utils";
 import { type Me } from "@/lib/session";
 import { useMe } from "@/lib/session";
@@ -74,7 +76,17 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
 export function SettingsHubPage() {
   const me = useMe().data;
   const wide = useWide();
-  if (!me || !wide) return null;
+  // Google sends the browser back here (`?google=ok` or `?google_loi=…`): tell the person the result once and open the page with the Google card.
+  const [back] = useState(() => googleReturn(window.location.search));
+  const told = useRef(false);
+  useEffect(() => {
+    if (!back || told.current) return;
+    told.current = true;
+    (back.ok ? notify.ok : notify.error)(back.message);
+  }, [back]);
+  if (!me) return null;
+  if (back) return <Navigate to="/tai-khoan" replace />;
+  if (!wide) return null;
   const first = visibleLinks(me)[0];
   return first ? <Navigate to={first.to} replace /> : null;
 }

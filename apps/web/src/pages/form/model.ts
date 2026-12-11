@@ -1,5 +1,6 @@
 // Form configuration `soe-form/1` as the web sees it, and the pure helpers shared by the editor and the filler (design module7 2, 8).
 import { api } from "@/lib/api";
+import type { TaskOptions } from "./task-options-model";
 
 export type Cond = { field: string; op: string; value?: unknown } | { and: Cond[] } | { or: Cond[] };
 export interface Opt { id?: string; label: string }
@@ -242,7 +243,7 @@ export function visibleIds(cfg: FormConfig, given: Record<string, unknown>): Set
 export interface FormBrief {
   id: string; name: string; status: "draft" | "open" | "paused" | "closed"; state: string; state_reason: string | null; code: string; link_path: string;
   access: "public" | "all_accounts" | "selected"; audience: { user_ids: string[]; team_ids: string[]; roles: string[]; guest_ids: string[]; guest_presets: string[] };
-  options: { one_per_user?: boolean; open_at?: string | null; close_at?: string | null; max_responses?: number | null; closed_message?: string | null; graders?: string[] };
+  options: { one_per_user?: boolean; open_at?: string | null; close_at?: string | null; max_responses?: number | null; closed_message?: string | null; graders?: string[]; tasks?: TaskOptions };
   notify_new_response: boolean; table_id: string | null; table_name: string | null; datahub_id: string | null; published_version: number; has_unpublished: boolean; is_quiz: boolean; response_count: number; last_response_at: string | null; version: number; deleted_at: string | null;
 }
 export interface FormDetail extends FormBrief { draft: FormConfig; published: FormConfig | null; disabled_question_ids: string[]; max_columns: number | null }

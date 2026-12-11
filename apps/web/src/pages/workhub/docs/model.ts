@@ -19,6 +19,9 @@ export interface DocItem {
   version: number | null;
   version_count: number;
   drive_url: string | null;
+  drive_file_id?: string | null;
+  drive_mime?: string | null;
+  drive_icon?: string | null;
   uploaded_by: { id: string | null; name: string | null };
   block_download: boolean;
   text: DocText | null;

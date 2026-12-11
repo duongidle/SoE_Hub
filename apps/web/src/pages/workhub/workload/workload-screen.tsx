@@ -1,8 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useGoogle } from "@/lib/google";
 import { cn } from "@/lib/utils";
 import { patch, taskPath, useAct } from "../api";
 import { PRIORITY_LABEL, vnTime } from "../model";
@@ -59,6 +61,7 @@ export function DayDetail({ day, onOpen, showPrivate }: { day: WDay; onOpen?: (i
           {day.meetings.map((m, i) => (
             <li key={(m.id ?? "x") + i} className="flex items-center gap-2 text-sm">
               <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{hm(m.start)} - {hm(m.end)}</span>
+              {m.source === "google" && <span className="shrink-0 rounded border border-dashed border-border px-1 text-[11px] text-muted-foreground" title="Họp từ Google Calendar" data-testid="workload-google">[M] Google</span>}
               {m.id && m.name && onOpen ? <button type="button" className="min-w-0 truncate text-left hover:underline" onClick={() => onOpen(m.id!)}>{m.name}</button> : <span className="min-w-0 truncate text-muted-foreground">{m.name ?? "Họp"}</span>}
             </li>
           ))}
@@ -133,14 +136,17 @@ function Counts({ data }: { data: WorkloadData }) {
  */
 export function WorkloadView({ personId, onOpen }: { personId?: string; onOpen?: (id: string) => void }) {
   const q = useWorkload(personId);
+  const google = useGoogle(!personId);
   const [pick, setPick] = useState<string | null>(null);
   if (q.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" /></div>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const data = q.data!;
+  const showLink = !personId && data.calendar_linked === false && !!google.data?.configured;
   if (data.days.length === 0) return <EmptyState title="Không có ngày nào để tính" />;
   const selected = data.days.find((d) => d.date === pick) ?? data.days.find((d) => d.date === data.from) ?? data.days[0]!;
   return (
     <div className="flex flex-col gap-3" data-testid="workload-view">
+      {showLink && <p className="text-xs text-muted-foreground" data-testid="workload-no-calendar">Chưa nối lịch nên giờ họp chưa được tính. <Link to="/tai-khoan" className="font-medium text-primary hover:underline">Nối Google Calendar</Link></p>}
       <Counts data={data} />
       <WorkloadStrip days={data.days} selected={selected.date} onSelect={setPick} />
       <DayDetail day={selected} onOpen={onOpen} showPrivate={!!personId} />

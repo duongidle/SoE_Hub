@@ -1,0 +1,292 @@
+import path from "node:path";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { idToPath } from "@soe/shared";
+import { API, Session, type ProjectName } from "./helpers";
+import { ApiClient, createAdmin, seedPeople } from "./seed";
+
+/**
+ * Stage 10R-B (Workhub, Google and "mỗi phiếu gửi tạo một việc"; written for the end-of-wave run 10S). There is no Google in the test stack, so the Google commands of the
+ * server and the Google script of the Picker are answered by the browser (`page.route`): what is checked is the screens and the calls they make (path and body). The form
+ * part runs against the real server. Every account is made up.
+ */
+test.describe.configure({ mode: "serial" });
+
+let p: ProjectName;
+const RUN = Date.now().toString(36);
+const PASSWORD = () => `Kiem-thu-10r-${p}-4417`;
+const email = (who: string) => `${p}.wr${who}.${RUN}@base.vn`;
+const ROOT = path.join(process.cwd(), "../..");
+const T = (s: string) => `${s} ${RUN}`;
+
+let lead: ApiClient;
+let leadS: Session;
+let leadId = "";
+let listId = "";
+let taskId = "";
+let dealTable = "";
+let dealRow = "";
+
+interface G { configured: boolean; picker_configured: boolean; linked: boolean; email: string | null; calendar_on: boolean; drive_on: boolean; calendar_ids: string[]; status: "ok" | "revoked" | null; last_error: string | null; last_sync_at: string | null }
+const OFF: G = { configured: false, picker_configured: false, linked: false, email: null, calendar_on: false, drive_on: false, calendar_ids: [], status: null, last_error: null, last_sync_at: null };
+const ON: G = { configured: true, picker_configured: true, linked: true, email: "lead@congty.vn", calendar_on: true, drive_on: true, calendar_ids: [], status: "ok", last_error: null, last_sync_at: "2026-12-14T03:00:00Z" };
+
+/** The calls the page made to the (answered by the browser) Google commands: method, path and body. */
+interface Call { method: string; path: string; body: unknown }
+
+/** Answers the Google commands of the server from `state`; every call is kept in `calls`. */
+async function fakeGoogle(page: Page, state: { g: G; events?: unknown[]; drive?: { name: string; icon: string } }): Promise<Call[]> {
+  const calls: Call[] = [];
+  const ok = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ data }) });
+  await page.route(/\/api\/v1\/workspace\/(google|tasks\/[^/]+\/drive|docs\/links)/, async (r) => {
+    const u = new URL(r.request().url());
+    const m = r.request().method();
+    const body = r.request().postData() ? JSON.parse(r.request().postData()!) : undefined;
+    const sub = u.pathname.replace("/api/v1/workspace", "");
+    if (m !== "GET" || sub !== "/google") calls.push({ method: m, path: sub, body });
+    if (sub === "/google" && m === "GET") return ok(r, state.g);
+    if (sub === "/google" && m === "PATCH") { state.g = { ...state.g, ...(body as Partial<G>) }; return ok(r, state.g); }
+    if (sub === "/google/connect") { state.g = { ...ON, drive_on: !!(body as { drive?: boolean }).drive, calendar_on: !!(body as { calendar?: boolean }).calendar }; return ok(r, { url: "/cai-dat?google=ok" }); }
+    if (sub === "/google/disconnect") { state.g = { ...OFF, configured: true, picker_configured: true }; return ok(r, state.g); }
+    if (sub === "/google/sync") return ok(r, { events: 3, calendars: 1 });
+    if (sub === "/google/calendars") return ok(r, { items: [{ id: "primary", summary: "Lịch của tôi", primary: true }, { id: "team", summary: "Lịch cả nhóm", primary: false }] });
+    if (sub === "/google/events") return ok(r, { linked: state.g.linked && state.g.calendar_on, items: state.events ?? [] });
+    if (sub === "/google/drive/token") return ok(r, { access_token: "tok", expires_in: 3000, client_id: "cid", api_key: "key", app_id: "123" });
+    if (sub === "/google/drive/resolve") return ok(r, { url: u.searchParams.get("url"), resolved: true, name: state.drive?.name ?? "Bảng giá 2027", drive_file_id: "FILE1", mime: "application/vnd.google-apps.spreadsheet", icon: state.drive?.icon ?? "sheets" });
+    if (/^\/google\/events\/[^/]+\/meeting$/.test(sub)) return ok(r, { id: taskId, name: "Họp" }, 201);
+    if (/^\/tasks\/[^/]+\/drive$/.test(sub)) { const b = body as { region: string; url: string; name?: string }; return ok(r, { doc_id: crypto.randomUUID(), name: b.name ?? "Link Google Drive", url: b.url, region: b.region, drive_file_id: "FILE1", drive_mime: null, drive_icon: state.drive?.icon ?? "sheets" }, 201); }
+    if (sub === "/docs/links") return ok(r, { id: crypto.randomUUID() }, 201);
+    return r.continue();
+  });
+  return calls;
+}
+
+/** The script of Google (`apis.google.com/js/api.js`) is a small fake: the box "picks" two files as soon as it is shown. */
+async function fakePicker(page: Page): Promise<void> {
+  await page.route("https://apis.google.com/js/api.js", (r) => r.fulfill({
+    contentType: "text/javascript",
+    body: `window.gapi = { load: (n, cb) => { function B() { this.cb = null; } for (const k of ["addView","enableFeature","setOAuthToken","setDeveloperKey","setAppId","setLocale"]) B.prototype[k] = function () { return this; };
+      B.prototype.setCallback = function (cb) { this.cb = cb; return this; }; B.prototype.build = function () { const cb = this.cb; return { setVisible: () => setTimeout(() => cb({ action: "picked", docs: [
+        { id: "F1", name: "Hợp đồng khung.pdf", url: "https://drive.google.com/file/d/F1/view", mimeType: "application/pdf" },
+        { id: "F2", name: "Báo giá Q1", url: "https://docs.google.com/spreadsheets/d/F2/edit", mimeType: "application/vnd.google-apps.spreadsheet" }] }), 20) }; };
+      function V() {} V.prototype.setIncludeFolders = function () { return this; }; V.prototype.setSelectFolderEnabled = function () { return this; };
+      window.google = { picker: { PickerBuilder: B, DocsView: V, Feature: { MULTISELECT_ENABLED: "m" }, Action: { PICKED: "picked" } } }; cb(); } };`,
+  }));
+}
+
+test.beforeAll(async ({ browser }, info) => {
+  p = info.project.name as ProjectName;
+  test.skip(p === "phone", "Phần 375px nằm trong từng test ở desktop (đổi cỡ cửa sổ)");
+  const admin = await createAdmin(API, email("admin"), `Admin WR ${RUN}`, PASSWORD(), ROOT);
+  await seedPeople(API, admin, [
+    { email: email("mgr"), name: `Manager WR ${RUN}`, roles: ["manager"] },
+    { email: email("lead"), name: `Leader WR ${RUN}`, roles: ["leader"], manager: email("mgr") },
+  ], PASSWORD());
+  lead = await new ApiClient(API).login(email("lead"), PASSWORD());
+  leadId = (await lead.call<{ user: { id: string } }>("GET", "/auth/me")).user.id;
+  leadS = await Session.open(browser, p, "lead");
+  await leadS.login(email("lead"), PASSWORD());
+  listId = (await lead.call<{ id: string }>("POST", "/workspace/lists", { name: T("List Google") })).id;
+  taskId = (await lead.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Việc có link Drive"), list_id: listId, assignee_id: leadId })).id;
+  // A deal the Lịch can stick a meeting to: the add line "$" is answered by the browser, the ids only have to be well-formed.
+  dealTable = crypto.randomUUID();
+  dealRow = crypto.randomUUID();
+});
+test.afterEach(async ({ browserName: _b }, info) => {
+  if (info.status !== info.expectedStatus) await leadS.shot("FAILED-lead").catch(() => undefined);
+  leadS.check();
+});
+test.afterAll(async () => { await leadS?.close(); });
+
+test("form tạo việc: bật, chèn ô vào tên, trần mỗi ngày; phiếu gửi tạo việc hiện ở tab Cá nhân", async () => {
+  const page = leadS.page;
+  const dh = await lead.call<{ id: string }>("POST", "/datahubs", { name: T("Phiếu yêu cầu") });
+  const f = await lead.call<{ id: string; code: string }>("POST", "/forms", { name: T("Phiếu báo giá"), datahub_id: dh.id });
+  await lead.call("PUT", `/forms/${f.id}/draft`, { config: { title: T("Phiếu báo giá"), description: "", appearance: {}, blocks: [
+    { id: "ten", type: "question", input: "text", label: "Tên công ty", required: true },
+    { id: "ghi", type: "question", input: "text", label: "Ghi chú" },
+  ] } });
+  await lead.call("POST", `/forms/${f.id}/create-columns`, {});
+  await lead.call("PATCH", `/forms/${f.id}`, { access: "all_accounts" });
+  await lead.call("POST", `/forms/${f.id}/publish`, {});
+
+  await page.goto(`/form/${f.id}`);
+  await page.getByTestId("step-settings").click();
+  await expect(page.getByTestId("task-card")).toBeVisible();
+  await expect(page.getByTestId("task-settings")).toHaveCount(0);
+  await page.getByTestId("tasks-enabled").click();
+  await expect(page.getByTestId("task-settings")).toBeVisible();
+  // The name of the task: the answer of a question goes in with one click; a word no question has is told.
+  await page.getByTestId("tasks-template").fill("Báo giá cho ");
+  await page.getByTestId("tasks-token").filter({ hasText: "Tên công ty" }).click();
+  await expect(page.getByTestId("tasks-template")).toHaveValue("Báo giá cho {Tên công ty}");
+  await page.getByTestId("tasks-template").fill("Báo giá {Sai}");
+  await expect(page.getByRole("status").filter({ hasText: "{Sai}" })).toBeVisible();
+  await page.getByTestId("tasks-template").fill("Báo giá cho {Tên công ty}");
+  await page.getByTestId("tasks-cap").fill("0");
+  await page.getByTestId("tasks-cap").blur();
+  await expect(page.getByRole("alert")).toContainText("từ 1 đến 1000");
+  await page.getByTestId("tasks-cap").fill("5");
+  await page.getByTestId("tasks-cap").blur();
+  await leadS.shot("form-tasks");
+  await expect.poll(async () => (await lead.call<{ options: { tasks?: { enabled: boolean; assignee_id: string; name_template?: string; daily_cap?: number } } }>("GET", `/forms/${f.id}`)).options.tasks, { timeout: 10_000 }).toEqual({ enabled: true, assignee_id: leadId, list_id: null, name_template: "Báo giá cho {Tên công ty}", daily_cap: 5 });
+  await page.reload();
+  await page.getByTestId("step-settings").click();
+  await expect(page.getByTestId("tasks-template")).toHaveValue("Báo giá cho {Tên công ty}");
+  await expect(page.getByTestId("tasks-cap")).toHaveValue("5");
+
+  // A response makes one task, shown on the response of the person.
+  await lead.call("POST", `/fill/${f.code}/submit`, { answers: { ten: "Thuận Phát" }, attempt_id: crypto.randomUUID() });
+  await page.goto(`/form/${f.id}`);
+  await page.getByTestId("step-responses").click();
+  await page.getByRole("tab", { name: "Cá nhân" }).click();
+  await expect(page.getByTestId("person-task")).toContainText("Báo giá cho Thuận Phát", { timeout: 20_000 });
+  await leadS.shot("form-task-response");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(`/form/${f.id}`);
+  await page.getByTestId("step-settings").click();
+  await expect(page.getByTestId("task-settings")).toBeVisible();
+  await leadS.shot("form-tasks-375");
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test("cài đặt cá nhân: thẻ Google ẩn khi server chưa cấu hình; nối, chọn lịch, làm mới, ngắt kết nối (hỏi lại)", async () => {
+  const page = leadS.page;
+  const state = { g: { ...OFF } };
+  const calls = await fakeGoogle(page, state);
+  await page.goto("/tai-khoan");
+  await expect(page.getByTestId("account-profile")).toBeVisible();
+  await expect(page.getByTestId("google-card")).toHaveCount(0);
+
+  state.g = { ...OFF, configured: true, picker_configured: true };
+  await page.goto("/tai-khoan");
+  await expect(page.getByTestId("google-card")).toBeVisible();
+  await page.getByTestId("google-want-drive").check();
+  await leadS.shot("google-card-unlinked");
+  await page.getByTestId("google-connect").click();
+  // Google sends the browser back to /cai-dat?google=ok: the toast says so and the page with the card opens.
+  await expect(page).toHaveURL(/\/tai-khoan$/);
+  await expect(page.getByText("Đã nối tài khoản Google.")).toBeVisible();
+  expect(calls.find((c) => c.path === "/google/connect")?.body).toEqual({ calendar: true, drive: true });
+  await expect(page.getByTestId("google-email")).toContainText("lead@congty.vn");
+  await expect(page.getByTestId("google-calendars")).toContainText("Lịch cả nhóm");
+  await page.getByTestId("google-calendars").getByText("Lịch cả nhóm").click();
+  await expect.poll(() => calls.find((c) => c.path === "/google" && c.method === "PATCH")?.body).toEqual({ calendar_ids: ["team"] });
+  await page.getByTestId("google-sync").click();
+  await expect(page.getByText("Đã làm mới lịch")).toBeVisible();
+  await leadS.shot("google-card-linked");
+  await page.getByTestId("google-disconnect").click();
+  await page.getByRole("button", { name: "Giữ lại" }).click();
+  expect(calls.some((c) => c.path === "/google/disconnect")).toBe(false);
+  await page.getByTestId("google-disconnect").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ngắt kết nối" }).click();
+  await expect(page.getByTestId("google-connect")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await leadS.shot("google-card-375");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // The settings list opened with an error from Google says so once.
+  await page.goto("/cai-dat?google_loi=Bạn%20đã%20từ%20chối");
+  await expect(page.getByText("Bạn đã từ chối")).toBeVisible();
+  await expect(page).toHaveURL(/\/tai-khoan$/);
+});
+
+test("Lịch: họp Google [M] chỉ đọc, Gắn vào deal tạo việc Họp; Workload nhắc nối lịch", async () => {
+  const page = leadS.page;
+  const now = new Date();
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
+  const at = (hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`).toISOString();
+  const state = { g: { ...ON }, events: [
+    { id: crypto.randomUUID(), calendar_id: "primary", title: "Họp giao ban", start: at("10:00"), end: at("11:00"), all_day: false, busy: true },
+    { id: crypto.randomUUID(), calendar_id: "primary", title: "Nghỉ phép cả ngày", start: at("00:00"), end: new Date(new Date(at("00:00")).getTime() + 86_400_000).toISOString(), all_day: true, busy: false },
+  ] };
+  const calls = await fakeGoogle(page, state);
+  await page.route(/\/api\/v1\/workspace\/quick-parse/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { text: "", tokens: [], deal_query: "thuan", deal_candidates: [{ table_id: dealTable, row_id: dealRow, name: "Thuận Phát", code: "TP01" }] } }) }));
+  await page.goto(`/workhub?list=${listId}&xem=calendar`);
+  await page.getByRole("radio", { name: "Ngày", exact: true }).click();
+  await expect(page.getByTestId("cal-google").first()).toBeVisible();
+  await expect(page.getByTestId("cal-google").filter({ hasText: "[M] Họp giao ban" })).toBeVisible();
+  await leadS.shot("calendar-google");
+  // Read only: no drag handle, no task menu; a click opens "Gắn vào deal".
+  await page.getByTestId("cal-google").filter({ hasText: "Họp giao ban" }).click();
+  await expect(page.getByTestId("google-deal-dialog")).toContainText("Họp giao ban");
+  await expect(page.getByTestId("google-deal-save")).toBeDisabled();
+  await page.getByRole("textbox", { name: "Tìm deal" }).fill("thuan");
+  await page.getByTestId("ws-deal-option").first().click();
+  await page.getByTestId("google-deal-save").click();
+  await expect(page.getByText("Đã tạo việc Họp gắn vào deal")).toBeVisible();
+  expect(calls.find((c) => /\/meeting$/.test(c.path))?.body).toEqual({ row_table_id: dealTable, row_id: dealRow });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(page.getByTestId("cal-google").first()).toBeVisible();
+  await leadS.shot("calendar-google-375");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Workload: the real server says the calendar is not linked, so the reminder shows (it is shown only when the server has Google).
+  await page.goto("/workhub?v=workload");
+  await expect(page.getByTestId("workload-no-calendar")).toContainText("Chưa nối lịch nên giờ họp chưa được tính");
+  await page.getByTestId("workload-no-calendar").getByRole("link", { name: "Nối Google Calendar" }).click();
+  await expect(page).toHaveURL(/\/tai-khoan$/);
+  await leadS.shot("workload-no-calendar");
+  state.g = { ...OFF };
+  await page.goto("/workhub?v=workload");
+  await expect(page.getByTestId("workload-view")).toBeVisible();
+  await expect(page.getByTestId("workload-no-calendar")).toHaveCount(0);
+});
+
+test("Drive: chọn từ Google Drive (nhiều file) ở việc và ở Tài liệu; dán link đổi thành tên file; thiếu API key thì ẩn nút", async () => {
+  const page = leadS.page;
+  const state = { g: { ...ON, calendar_on: false }, drive: { name: "Bảng giá 2027", icon: "sheets" } };
+  const calls = await fakeGoogle(page, state);
+  await fakePicker(page);
+  await page.goto(`/workhub?viec=${idToPath(taskId)}`);
+  const panel = page.getByTestId("task-panel");
+  await expect(panel).toBeVisible();
+  await panel.getByTestId("drive-pick-description").click();
+  await expect(panel.getByTestId("attachment-drive").filter({ hasText: "Hợp đồng khung.pdf" })).toBeVisible();
+  await expect(panel.getByTestId("attachment-drive").filter({ hasText: "Báo giá Q1" })).toBeVisible();
+  const adds = calls.filter((c) => /^\/tasks\/[^/]+\/drive$/.test(c.path)).map((c) => c.body);
+  expect(adds).toEqual([
+    { region: "description", url: "https://drive.google.com/file/d/F1/view", name: "Hợp đồng khung.pdf", drive_file_id: "F1", drive_mime: "application/pdf" },
+    { region: "description", url: "https://docs.google.com/spreadsheets/d/F2/edit", name: "Báo giá Q1", drive_file_id: "F2", drive_mime: "application/vnd.google-apps.spreadsheet" },
+  ]);
+  // A link pasted into the attachment box becomes the name of the file; a text that is not a Drive link is refused.
+  const box = panel.getByTestId("drive-paste-description");
+  await box.fill("không phải link");
+  await box.press("Enter");
+  await expect(page.getByText("Chỉ nhận link Google Drive")).toBeVisible();
+  await box.fill("https://drive.google.com/file/d/FILE1/view");
+  await box.press("Enter");
+  await expect(panel.getByTestId("attachment-drive").filter({ hasText: "Bảng giá 2027" }).getByRole("link")).toHaveAttribute("href", "https://drive.google.com/file/d/FILE1/view");
+  await leadS.shot("task-drive");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(panel.getByTestId("drive-pick-description")).toBeVisible();
+  await leadS.shot("task-drive-375");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // A Drive link pasted into the editor: the link text becomes the name of the file (the link stays).
+  const editor = panel.getByTestId("editor-description");
+  await editor.click();
+  const saved = page.waitForResponse((r) => r.url().includes("/content/description") && r.request().method() === "PUT", { timeout: 20_000 });
+  await editor.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", "https://docs.google.com/document/d/DOC9/edit");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(editor.getByRole("link", { name: "Bảng giá 2027" })).toHaveAttribute("href", "https://docs.google.com/document/d/DOC9/edit");
+  await page.keyboard.press("Escape");
+  await saved;
+
+  // Tài liệu của list.
+  await page.goto(`/workhub?list=${listId}&tab=tl`);
+  await expect(page.getByTestId("list-docs")).toBeVisible();
+  await page.getByTestId("docs-drive-pick").click();
+  await expect.poll(() => calls.filter((c) => c.path === "/docs/links").length).toBe(2);
+  expect(calls.find((c) => c.path === "/docs/links")?.body).toEqual({ list_id: listId, url: "https://drive.google.com/file/d/F1/view", name: "Hợp đồng khung.pdf", drive_file_id: "F1", drive_mime: "application/pdf" });
+
+  // No browser key or project number at the server: no Picker button (a pasted link still works).
+  state.g = { ...state.g, picker_configured: false };
+  await page.goto(`/workhub?list=${listId}&tab=tl`);
+  await expect(page.getByTestId("list-docs")).toBeVisible();
+  await expect(page.getByTestId("docs-drive-pick")).toHaveCount(0);
+  await page.goto(`/workhub?viec=${idToPath(taskId)}`);
+  await expect(page.getByTestId("task-panel").getByTestId("drive-paste-description")).toBeVisible();
+  await expect(page.getByTestId("task-panel").getByTestId("drive-pick-description")).toHaveCount(0);
+});

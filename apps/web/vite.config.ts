@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   server: {
     port: 5173,
+    // /api also carries the Google callback (/api/google/link/callback): it is forwarded as is, so the session cookie of :5173 reaches the api and the redirect stays relative.
     proxy: { "/api": api, "/health": api },
     // The browser tests write traces, screenshots and results under e2e/ while a page is open; a change there must not reload the page.
     watch: { ignored: ["**/e2e/**"] },

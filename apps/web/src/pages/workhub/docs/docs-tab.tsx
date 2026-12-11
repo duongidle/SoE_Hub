@@ -1,5 +1,5 @@
 import { idFromPath } from "@soe/shared";
-import { ExternalLink, FileText, SlidersHorizontal, Image as ImageIcon, Link2, Upload } from "lucide-react";
+import { ExternalLink, FileText, HardDrive, SlidersHorizontal, Image as ImageIcon, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input, Select } from "@/components/ui/form";
@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { uploadFile } from "@/lib/datahub/api";
+import { useDrivePick } from "@/lib/use-drive-pick";
+import { DriveIcon } from "./drive-icon";
 import { cn } from "@/lib/utils";
 import { uploadError } from "@/pages/datahub/attachment-field";
 import { post, useAct } from "../api";
@@ -27,6 +29,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
   const searching = !!text.trim();
   const act = useAct();
   const input = useRef<HTMLInputElement>(null);
+  const drive = useDrivePick();
   const [busy, setBusy] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
   // On a narrow screen the filters fold behind one button so the list stays in view.
@@ -59,6 +62,10 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
     if (input.current) input.current.value = "";
   };
 
+  const chooseDrive = async () => {
+    for (const f of await drive.pick()) await act(() => post("/workspace/docs/links", { list_id: list.id, url: f.url, ...(f.name ? { name: f.name } : {}), drive_file_id: f.id, ...(f.mime ? { drive_mime: f.mime } : {}) }));
+  };
+
   const items = searching ? rankByMatch(q.data?.items ?? []) : (q.data?.items ?? []);
   const set = (k: keyof DocFilters) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const clear = () => { setText(""); setF(NO_FILTERS); };
@@ -74,6 +81,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" multiple hidden data-testid="docs-file-input" onChange={(e) => void upload(e.target.files)} />
         <Button variant="secondary" onClick={() => input.current?.click()} data-testid="docs-upload"><Upload size={15} aria-hidden />Tải tài liệu lên</Button>
+        {drive.available && open && <Button variant="secondary" loading={drive.busy} onClick={() => void chooseDrive()} data-testid="docs-drive-pick"><HardDrive size={15} aria-hidden />Chọn từ Google Drive</Button>}
         {busy.map((n) => <span key={n} className="text-xs text-muted-foreground">Đang tải lên {n}…</span>)}
       </div>
       <FilterCard>
@@ -107,12 +115,12 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
 }
 
 function DocRow({ d, searching, onOpen, onTask }: { d: DocItem; searching: boolean; onOpen: () => void; onTask: (id: string) => void }) {
-  const Icon = d.kind === "drive" ? Link2 : isImage(d.content_type) ? ImageIcon : FileText;
+  const Icon = isImage(d.content_type) ? ImageIcon : FileText;
   const t = textLabel(d.text);
   return (
     <li className="flex flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3" data-testid="doc-row">
       <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 items-start gap-2 text-left sm:min-h-9" data-testid="doc-open" aria-label={`Mở ${d.name}`}>
-        <Icon size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
+        {d.kind === "drive" ? <DriveIcon icon={d.drive_icon} className="mt-0.5 shrink-0 text-muted-foreground" /> : <Icon size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />}
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-medium">{d.name}</span>
