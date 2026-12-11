@@ -23,7 +23,7 @@ Cập nhật: 11/12/2026
 - 12/12 Bỏ thẻ "Nền sau app" ở Cài đặt → Giao diện cùng backdrop/ảnh/script; schema đọc bản cũ có `backdrop` (typecheck, vitest appearance 27 + home 21, e2e stage12h47 pass).
 - 12/12 Sửa giao diện: bỏ nền ngoài, app tràn mép (`shell.tsx`, token `*-frame` xoá); typecheck sạch phần sửa, ảnh desktop đã xem.
 
-## Đang làm: Stage 10 Workhub, đợt 3 (mục 16 dòng Đợt 3)
+## Stage 10 Workhub, đợt 3: chức năng xong (12/12), chờ giao diện mới của Dương
 
 Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản. Google chạy chế độ thử với localhost; cần Google Cloud project của công ty (Dương tạo, ứng dụng Internal) để thử thật.
 
@@ -33,7 +33,7 @@ Mỗi bước con hai agent Sonnet (A server, B web). Test tối giản. Google 
 
 Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch, họp [M] ở Lịch và Workload; "Gắn vào deal"; "Chọn từ Google Drive" ở việc và Tài liệu; dán link Drive; Ngắt kết nối. Spec e2e viết sẵn: `apps/web/e2e/workhub-google.spec.ts`.
 
-- [~] 10R Form tạo việc (5.3); Google (3.10, 8.2). **10R-A server xong 12/12** (447 pass). **10R-B web xong 12/12** (mã ở commit "10R-B"): thẻ Google (Tài khoản của tôi), form tạo việc (Cài đặt form + dòng việc ở tab Cá nhân), khối [M] + Gắn vào deal ở Lịch, nhắc nối lịch ở Workload, Picker + dán link ở việc/Tài liệu/editor. Test: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test` 28 file, 301 pass / 0 fail; e2e desktop `workhub-google` 4 pass (viết spec và tự chạy; lần cuối trùng một lượt e2e khác dùng chung DB nên chạy lại sau). Chưa chạy 375px ngoài ảnh trong spec.
+- [x] 10R Form tạo việc (5.3); Google (3.10, 8.2). **10R-A server xong 12/12** (447 pass). **10R-B web xong 12/12** (mã ở commit "10R-B"): thẻ Google (Tài khoản của tôi), form tạo việc (Cài đặt form + dòng việc ở tab Cá nhân), khối [M] + Gắn vào deal ở Lịch, nhắc nối lịch ở Workload, Picker + dán link ở việc/Tài liệu/editor. Test: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test` 28 file, 301 pass / 0 fail; e2e desktop `workhub-google` 4 pass (viết spec và tự chạy; lần cuối trùng một lượt e2e khác dùng chung DB nên chạy lại sau). Chưa chạy 375px ngoài ảnh trong spec.
 - [x] Sửa cửa sổ nổi PiP + 400 sticky (Dương thử tay, 12/12): `requestWindow`/`window.open` gọi đồng bộ trong click (`preopen` ở `floating.tsx`), thông báo lỗi tiếng Việt, `fitGeo` cho PATCH sticky, thanh Focus chuyển xuống góc dưới phải. Test: typecheck sạch; lint chỉ còn lỗi `form/settings.tsx` (việc của agent khác); vitest `apps/web/test/sticky-geo.test.ts` 1 pass; e2e desktop `workhub-focus` 6 pass. Mã commit: xem git log "Sửa cửa sổ nổi". Thử lại 12/12 (Dương: PiP mở nhưng không bấm được): chưa tái hiện được; thêm e2e PiP thật của Chromium với chuột gửi thẳng vào cửa sổ PiP (CDP) và popup thật, bấm và gõ đều chạy; `workhub-focus` 9 pass.
 - [x] 10S Chức năng còn thiếu của đợt 3 (12/12, không e2e vì Dương vẽ lại giao diện): CSP Google Picker (`http/csp.ts`), `drive` trong `workspace.task.get`, phân trang Tài liệu bằng cursor, load test Tài liệu 50.000 (17/17 đạt, `--docs-only`). Test: typecheck, lint sạch (trừ 2 lỗi `workhub-focus.spec.ts` của agent khác, chưa commit); vitest `csp` 2, `workspace-docs` + `workspace-google` 29, `openapi ban-do-code journal workspace-tasks workspace-mcp`, `apps/web/test/workhub-docs`: pass. Mã: xem git log "10S". Còn lại: chờ giao diện mới của Dương rồi chạy e2e Workhub một lượt (`workhub-docs`, `-google`, `-workload`, `-views`), rà `update_v1.md`.
 
