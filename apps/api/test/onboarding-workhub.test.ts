@@ -144,6 +144,18 @@ describe("onboarding as a view of Workhub", () => {
     expect(bad.details.reason).toBe("workhub_condition_no_form");
   });
 
+  /** A plan with one item that asks for a new form, for UserA1 (the form is open). */
+  async function formPlan() {
+    const dh = await leader("datahub.datahub.create", { name: `DH ${randomUUID().slice(0, 8)}` });
+    const f = await leader("form.form.create", { name: `Phiếu ${randomUUID().slice(0, 6)}`, datahub_id: dh.id });
+    await leader("form.form.save_draft", { form_id: f.id, config: { schema: "soe-form/1", title: "P", description: "", appearance: {}, blocks: [{ id: "nguoi", type: "question", input: "user", label: "Người điền", hidden: true, fill_self: true }, { id: "tl", type: "question", input: "long_text", label: "Trả lời" }] } });
+    await leader("form.question.create_columns", { form_id: f.id });
+    await leader("form.form.publish", { form_id: f.id });
+    await leader("form.form.update", { form_id: f.id, access: "selected", audience: { user_ids: [] } });
+    const id = await run(org.userA1.id, { stages: [{ name: "T", weeks: [{ name: "W1", items: [{ name: "Nộp phiếu", weekday: 1, form_id: f.id, share_table: true }] }] }] });
+    return { f, id };
+  }
+
   it("a task whose item has a form is done by handing in the form: a tick is refused with the form; the response finishes the task of today as the person", async () => {
     const dh = await leader("datahub.datahub.create", { name: `DH ${randomUUID().slice(0, 8)}` });
     const f = await leader("form.form.create", { name: `Báo cáo ${randomUUID().slice(0, 6)}`, datahub_id: dh.id });
@@ -192,6 +204,30 @@ describe("onboarding as a view of Workhub", () => {
     const r = (await t.c.executor.execute("form.response.submit", { code: f.code, answers: { tl: "AI nộp" }, attempt_id: randomUUID() }, { actor, requestId: randomUUID() })).result as any;
     expect(r.replayed).toBe(false); // the response is saved; only the task is left alone
     expect((await db().execute(sql`/*scope:system*/ SELECT status FROM ws_tasks WHERE id = ${occ.task_id}::uuid`)).rows[0]).toMatchObject({ status: "todo" });
+  });
+
+  it("a form that no longer takes responses opens the gate: the receiver ticks the task directly", async () => {
+    const { f, id } = await formPlan();
+    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.task_id);
+    expect((await fails(staff("workspace.task.complete", { id: occ.task_id }))).details.reason).toBe("form_required");
+    await db().execute(sql`/*scope:system*/ UPDATE forms SET status = 'closed' WHERE id = ${f.id}::uuid`);
+    expect((await staff("workspace.task.complete", { id: occ.task_id })).status).toBe("done");
+  });
+
+  it("a submit never fails because of the task: when the task cannot be closed it stays open, the response is saved and the person is told why", async () => {
+    const { f, id } = await formPlan();
+    const occ = occurrences(await leader("onboarding.plan.get", { plan_id: id })).find((o: any) => o.task_id);
+    // An open sub-task stops the tick (open_children); the submit must still succeed.
+    await staff("workspace.task.create", { name: "Việc con mở", parent_id: occ.task_id, assignee_id: org.userA1.id });
+    const sent = await staff("form.response.submit", { code: f.code, answers: { tl: "Nộp dù việc kẹt" }, attempt_id: randomUUID() });
+    expect(sent.replayed).toBe(false);
+    expect(sent.row_id).toBeTruthy();
+    expect((await db().execute(sql`/*scope:system*/ SELECT status FROM ws_tasks WHERE id = ${occ.task_id}::uuid`)).rows[0]).toMatchObject({ status: "todo" });
+    await drainOutbox(t);
+    const n = (await db().execute(sql`/*scope:system*/ SELECT title, body FROM notifications WHERE user_id = ${org.userA1.id}::uuid AND type = 'form.task.pending'`)).rows as any[];
+    expect(n).toHaveLength(1);
+    expect(n[0].body).toContain("chưa Xong");
+    expect(n[0].body).toContain("việc con");
   });
 
   it("the person an onboarding task is for reopens it themselves (Opus câu 22); an ordinary task still reopens only by its giver", async () => {

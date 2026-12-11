@@ -38,6 +38,7 @@ export const NOTIFICATION_TYPES = {
   announcement: "announcement",
   formGradePending: "form.grade.pending",
   formGraded: "form.graded",
+  formTaskPending: "form.task.pending",
   formQuestionOff: "form.question.off",
   postPending: "post.pending",
   postApproved: "post.approved",
@@ -515,6 +516,9 @@ defineNotification({ type: NOTIFICATION_TYPES.announcement, category: "announcem
 defineNotification({ type: NOTIFICATION_TYPES.formGradePending, category: "form", label: "Bài làm chờ chấm", description: "Có người nộp bài cần bạn chấm điểm.", priority: "important", render: () => null });
 /** A quiz was graded and the person may see the score (design module7 7). */
 defineNotification({ type: NOTIFICATION_TYPES.formGraded, category: "form", label: "Bài của bạn đã được chấm", description: "Bài làm của bạn đã có điểm.", render: () => null });
+
+/** A form was handed in but the onboarding task that asks for it could not be closed (design module10 5.2); sent by the form submit, to the person who handed it in. */
+defineNotification({ type: NOTIFICATION_TYPES.formTaskPending, category: "form", label: "Đã nhận phiếu, việc chưa Xong", description: "Phiếu đã được nhận nhưng việc onboarding gắn với phiếu chưa đóng được; kèm lý do.", priority: "important", selfNotify: true, render: () => null });
 
 /** Knowledge / AI Hub posts (design module8 2): waiting for a reviewer, approved, returned with a reason. Sent by the post engine (`publish/engine.ts`). */
 defineNotification({ type: NOTIFICATION_TYPES.postPending, category: "library", label: "Bài chờ duyệt", description: "Có bài Knowledge hoặc AI Hub chờ bạn duyệt.", priority: "important", render: () => null });

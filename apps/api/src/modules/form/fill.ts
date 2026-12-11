@@ -16,6 +16,7 @@ import { isEmptyAnswer, publicConfig, questionsOf, visibleBlocks, flatten, type 
 import { disabledIds, isInternalOnly } from "./ops";
 import { attemptsOf, gradeAnswers, scoreCells, summarize, type Result } from "./quiz";
 import { completeTaskByForm } from "../workspace/form-complete";
+import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { notifyGraders, quizView, type QuizSubmitView } from "./grade";
 import { DAILY_LIMIT_MAX, Id, ownerCtx, VERSION_COLUMN_NAME, liveColumns, loadFormRow, responseCount, stateOf, tableAlive, versionConfig, type FormRow, type LiveColumn } from "./shared";
 
@@ -205,7 +206,20 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
     if (graded.pending) await notifyGraders(ctx, f, id, filler!.userId);
   }
   // A task of an onboarding plan that asks for this form is done by this response (design module10 5.2), as the person who handed it in.
-  if (!publicMode && filler) await completeTaskByForm(ctx as HandlerCtx<Actor>, f.id, filler.userId);
+  // It never fails the submit: when the task cannot be closed, it stays open and the person is told why.
+  if (!publicMode && filler) {
+    const c = await completeTaskByForm(ctx as HandlerCtx<Actor>, f.id, filler.userId);
+    if (c.failed) {
+      await notify.send(ctx.db as never, {
+        type: NOTIFICATION_TYPES.formTaskPending,
+        recipients: [filler.userId],
+        actor: null,
+        object: { type: "form", id: f.id },
+        sourceEventId: stableId("form.task.pending", id),
+        render: () => ({ title: "Đã nhận phiếu, việc chưa Xong", body: `Đã nhận phiếu "${f.name}" nhưng việc "${c.failed!.task_name}" chưa Xong: ${c.failed!.reason}`, link: "/workhub", data: { form_id: f.id, task_id: c.failed!.task_id, response_id: id } }),
+      });
+    }
+  }
   if (!publicMode && filler) await ctx.db.execute(sql`/*scope:system*/ DELETE FROM form_drafts WHERE form_id = ${f.id}::uuid AND user_id = ${filler.userId}::uuid`);
   if (f.options.max_responses && (await responseCount(ctx.db, f.id)) >= f.options.max_responses) await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET status = 'closed', updated_at = now() WHERE id = ${f.id}::uuid AND status = 'open'`);
   ctx.audit({ type: "form", id: f.id, details: { code: f.code, form_version: f.publishedVersion, ...(publicMode ? { public: true, ip: ctx.client?.ip ?? null } : {}) } });
