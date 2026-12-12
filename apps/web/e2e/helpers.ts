@@ -18,11 +18,12 @@ export async function sideNav(page: Page): Promise<Locator> {
 }
 /** A table or dashboard link of the left bar (a name matches as a part of the text, as the old tabs did). */
 export async function sideLink(page: Page, name: string | RegExp, opts: { exact?: boolean } = {}): Promise<Locator> {
-  return (await sideNav(page)).getByRole("link", { name, exact: opts.exact });
+  // The Deals dashboard tab is also named "Deals" (testid deal-dashboard-tab): a table link is the one that is not that tab.
+  return (await sideNav(page)).getByRole("link", { name, exact: opts.exact }).and(page.locator(':not([data-testid="deal-dashboard-tab"])'));
 }
 /** Same link without waiting or expanding (for a check once the bar is open). */
 export function sideLinkNow(page: Page, name: string | RegExp, opts: { exact?: boolean } = {}): Locator {
-  return page.getByRole("complementary", { name: "Bảng và dashboard" }).getByRole("link", { name, exact: opts.exact });
+  return page.getByRole("complementary", { name: "Bảng và dashboard" }).getByRole("link", { name, exact: opts.exact }).and(page.locator(':not([data-testid="deal-dashboard-tab"])'));
 }
 
 /**
@@ -251,6 +252,11 @@ export class Session {
     await this.page.getByLabel("Email").fill(email);
     await this.page.getByLabel("Mật khẩu").fill(password);
     await this.page.getByRole("button", { name: "Đăng nhập" }).click();
+    // Leave the login page (or show its error) before the next step: a goto right after the click aborts the POST and the session is never made.
+    await Promise.race([
+      this.page.waitForURL((u) => !u.pathname.startsWith("/dang-nhap"), { timeout: 15_000 }),
+      this.page.getByRole("alert").first().waitFor({ timeout: 15_000 }),
+    ]).catch(() => undefined);
   }
 
   async logout(): Promise<void> {
@@ -287,6 +293,7 @@ export class Session {
       .poll(
         async () => {
           await this.page.goto("/thong-bao");
+          await this.page.getByTestId("tab-all").click(); // V1-E: the page opens on "Cần xử lý"; a code is information, it sits under "Tất cả"
           const card = this.page.getByTestId("notification-item").filter({ hasText: email }).filter({ has: this.page.locator(".font-mono") }).first();
           // The list loads after the page does: wait for the card instead of looking once.
           await card.waitFor({ timeout: 4000 }).catch(() => undefined);

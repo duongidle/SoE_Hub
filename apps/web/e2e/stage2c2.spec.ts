@@ -146,11 +146,11 @@ const waitSaved = async (page: Page) => {
 test("tab view: thêm, đổi tên, sao chép, xoá; URL giữ view đang chọn", async () => {
   const pg = owner.page;
   await open(owner);
-  // The views are in a switcher at the left of the toolbar: its button names the open view; its menu lists the views and "Thêm view".
-  const switcher = pg.getByRole("button", { name: /^Chọn view/ });
-  await expect(switcher).toHaveAttribute("title", "Dạng bảng");
-  await switcher.click();
-  await pg.getByRole("menuitem", { name: "Thêm view" }).click();
+  // V1: the views are tabs at the left of the toolbar: the open tab names the view (its "..." holds Đổi tên, Sao chép, Xoá) and "+" adds one.
+  const switcher = pg.getByRole("tab", { name: /^Chọn view/ });
+  const viewMenu = pg.getByRole("button", { name: /^Tuỳ chọn view/ });
+  await expect(switcher).toHaveAttribute("title", "Tất cả"); // the default view "Dạng bảng" is shown as "Tất cả"
+  await pg.getByRole("button", { name: "Thêm view", exact: true }).click();
   const longName = "Báo cáo <b>doanh thu</b> & kế hoạch năm 2027 của khối kinh doanh miền Nam &amp; miền Trung xx".slice(0, 100);
   await pg.getByLabel("Tên view *").fill(longName);
   await pg.getByRole("dialog").getByRole("button", { name: "Thêm view" }).click();
@@ -163,25 +163,22 @@ test("tab view: thêm, đổi tên, sao chép, xoá; URL giữ view đang chọn
   await pg.goto(withView);
   await expect(switcher).toHaveAttribute("title", longName);
   // Rename, copy, delete.
-  await pg.getByRole("button", { name: /^Chọn view/ }).click();
+  await viewMenu.click();
   await pg.getByRole("menuitem", { name: "Đổi tên view" }).click();
   await pg.getByLabel("Tên view *").fill("Của tôi");
   await pg.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
   await expect(switcher).toHaveAttribute("title", "Của tôi");
-  await pg.getByRole("button", { name: /^Chọn view/ }).click();
+  await viewMenu.click();
   await pg.getByRole("menuitem", { name: "Sao chép view" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Sao chép" }).click();
   await expect(switcher).toHaveAttribute("title", "Của tôi (bản sao)");
-  await pg.getByRole("button", { name: /^Chọn view/ }).click();
+  await viewMenu.click();
   await pg.getByRole("menuitem", { name: "Xoá view" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Xoá view" }).click();
-  await switcher.click();
-  await expect(pg.getByRole("menuitem", { name: /bản sao/ })).toHaveCount(0);
-  await pg.keyboard.press("Escape");
+  await expect(pg.getByRole("tab", { name: /bản sao/ })).toHaveCount(0);
   await expect.poll(async () => (await views(ownerApi)).filter((v) => !v.shared).map((v) => v.name)).toEqual(["Của tôi"]);
   // Back to the shared view for the next tests, and drop the personal one.
-  await switcher.click();
-  await pg.getByRole("menuitem", { name: "Dạng bảng" }).click();
+  await pg.getByRole("tab", { name: "Tất cả" }).click();
 });
 
 test("lọc: điều kiện lồng nhau tự lưu, giữ sau khi tải lại; lọc rỗng có nút Xoá bộ lọc", async () => {
@@ -392,12 +389,12 @@ test("người Xem và người Sửa đổi view chung: lưu thành bản riên
     expect((await sharedView(ownerApi)).config.sort).toBeUndefined();
     await owner.page.goto(url());
     await expect(rowCount(owner.page, "12")).toBeVisible();
-    await pg.getByRole("button", { name: /^Chọn view/ }).click();
+    await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
     await pg.getByRole("menuitem", { name: "Về mặc định" }).click();
     await expect(pg.getByText("Đã về thiết lập mặc định của chủ bảng")).toBeVisible();
     expect((await views(mine)).find((x) => x.shared)!.has_override).toBe(false);
     // They can also make a personal view; they cannot delete or rename the shared one.
-    await pg.getByRole("button", { name: /^Chọn view/ }).click();
+    await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
     await expect(pg.getByRole("menuitem", { name: "Đổi tên view" })).toHaveCount(0);
     await expect(pg.getByRole("menuitem", { name: "Xoá view" })).toHaveCount(0);
     await pg.keyboard.press("Escape");

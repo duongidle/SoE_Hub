@@ -243,7 +243,7 @@ test("bảng 10.000 dòng: cuộn, nhảy tới cuối, sửa ô, giá trị x�
   expect(filtered).toBeGreaterThan(4000);
   expect(filtered).toBeLessThan(5000);
   await pg.reload();
-  await expect(pg.getByText(`${dotted(filtered)} dòng`, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rowCount(pg, dotted(filtered))).toBeVisible({ timeout: 30_000 }); // V1-D: the foot says "4.999 / 10.000 dòng" while a filter is on
   const sorted = await rowsOf(ownerApi, bigId, `&limit=3&filter=${encodeURIComponent(JSON.stringify(filter))}&sort=${encodeURIComponent(JSON.stringify([{ field: "Tiền", dir: "desc" }]))}`);
   expect(sorted[0]!.data[bigKeys.Tiền!]).toBe(999_999_999_999_999);
   expect(sorted[1]!.data[bigKeys.Tiền!]).toBe(9_999_000);

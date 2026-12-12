@@ -344,7 +344,7 @@ test("nhật ký: lọc theo hành động, người, kết quả; chi tiết c�
   await form.getByLabel("Từ lúc").fill("31/02/2026");
   await expect(form.getByText("Nhập theo dạng dd/mm/yyyy")).toBeVisible();
   await form.getByLabel("Từ lúc").fill("");
-  await expect(admin.page.getByText(/\b\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}\b/).locator("visible=true").first()).toBeVisible();
+  await expect(admin.page.getByText(/\b\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\b/).locator("visible=true").first()).toBeVisible();
   expect(await admin.page.locator('input[type="date"], input[type="datetime-local"]').count()).toBe(0);
 
   // Rows without a signed-in actor: channel filled, "Chưa đăng nhập", the email that was tried.

@@ -94,7 +94,7 @@ test("Tổng quan: lời chào, không còn menu Dashboard chia sẻ, trạng th
   await expect(pg.getByTestId("home-recent")).toContainText("Chưa có gì");
   await expect(pg.getByTestId("home-recent").getByRole("link", { name: /Mở Datahub/ })).toBeVisible();
   await expect(pg.getByTestId("home-reminders").getByRole("button", { name: "Tạo nhắc hẹn" })).toBeVisible();
-  await expect(pg.getByTestId("home-announcement").getByRole("link", { name: /Mở hộp thông báo/ })).toBeVisible();
+  await expect(pg.getByTestId("home-announcement").getByRole("button", { name: "Xem tất cả" })).toBeVisible();
   await expect(pg.getByTestId("home-onboarding")).toHaveCount(0); // no running plan
   // "Ghim dashboard": a person without dashboards is told what to do
   // (12H-73: the picker also lists what is shared with me, here the Manager's Deals dashboard; no "Của tôi" group)

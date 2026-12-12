@@ -24,7 +24,7 @@ export function SettingsRow({ label, hint, children, testid, className, stack }:
         <div className="text-[13px] font-medium text-foreground">{label}</div>
         {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
       </div>
-      {children != null && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 text-[13px]">{children}</div>}
+      {children != null && <div className="flex min-w-0 max-w-full shrink-0 flex-wrap items-center justify-end gap-2 text-[13px] [overflow-wrap:anywhere]">{children}</div>}
     </div>
   );
 }

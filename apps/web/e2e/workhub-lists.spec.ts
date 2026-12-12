@@ -190,6 +190,7 @@ test("Manager đổi số ngày Nguội của cây; điện thoại 375px dùng 
   await page.getByTestId("lists-settings").click();
   await page.getByTestId("cold-days-input").fill("3");
   await page.getByTestId("cold-days-save").click();
+  await expect(page.getByText("Đã lưu.")).toBeVisible(); // the answer is in before the page is left (a goto in flight aborts the PUT)
   await expect.poll(async () => (await mgr.call<{ settings: { cold_days: number } }>("GET", "/workspace/list-health")).settings.cold_days).toBe(3);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/workhub?v=lists");

@@ -92,7 +92,7 @@ function Featured({ a }: { a: ArticleCard }) {
     <Link to="/knowledge/$id" params={{ id: a.id }} className="flex flex-col gap-2 rounded-card bg-foreground p-5 text-background transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-primary" data-testid="kn-featured">
       <span className="text-xs opacity-70">Mới nhất{a.published_at ? ` · ${shortDate(a.published_at)}` : ""}</span>
       <span className="line-clamp-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{a.title}</span>
-      {a.summary && <span className="line-clamp-2 text-[13px] leading-relaxed opacity-80">{a.summary}</span>}
+      {a.summary && <span className="line-clamp-2 text-[13px] leading-relaxed opacity-80 [overflow-wrap:anywhere]">{a.summary}</span>}
       <span className="mt-1 flex items-center gap-3 text-xs opacity-70"><span>{a.author.name}</span><span className="flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
     </Link>
   );

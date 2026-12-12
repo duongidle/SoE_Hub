@@ -110,7 +110,7 @@ export function StaffWorkloadTab({ onOpen }: { onOpen: (id: string) => void }) {
   const dates = data?.people[0]?.days.map((d) => d.date) ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-workload">
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-auto rounded-card border border-border-soft bg-card">
+      <div className="contain-scroll-y relative min-h-0 flex-1 overflow-auto rounded-card border border-border-soft bg-card"> {/* relative: the sr-only spans of the rows are absolute and would otherwise stretch the page, not this box */}
         <div className="min-w-[44rem]">
           {q.isLoading ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
             : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />

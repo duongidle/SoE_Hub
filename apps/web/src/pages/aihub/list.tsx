@@ -89,7 +89,7 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
           <li key={s.id} className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card transition-colors hover:border-primary-border" data-testid="skill-card">
             <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-[9px] bg-muted text-muted-foreground"><Sparkles size={18} /></span>
             <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="font-mono text-sm font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary">{s.name}</Link>
-            <p className="line-clamp-3 min-h-[3.75rem] text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</p>
+            <div className="line-clamp-3 min-h-[3.75rem] text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</div>
             <div className="flex flex-wrap items-center gap-1.5">
               {s.group && <span className="text-xs text-muted-foreground">{GROUP_LABEL[s.group] ?? s.group}</span>}
               {s.clients.map((c, n) => <ColorChip key={c} index={n} color="blue">{CLIENT_LABEL[c] ?? c}</ColorChip>)}

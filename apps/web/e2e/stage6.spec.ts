@@ -155,6 +155,7 @@ test("Cài đặt thông báo: tắt một loại không bắt buộc, loại b�
   await box.click();
   await expect(page.getByText("Đã lưu")).toBeVisible();
   await page.reload();
+  for (const b of await page.getByRole("button", { name: /^Chi tiết / }).all()) await b.click(); // the modules close again after a reload
   await expect(page.getByTestId(id!)).not.toBeChecked();
   await page.getByTestId(id!).click();
   await expect(page.getByTestId(id!)).toBeChecked();

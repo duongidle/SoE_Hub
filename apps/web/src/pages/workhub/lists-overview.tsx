@@ -141,7 +141,7 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
           </div>
         </Popover>
         {!kanban && <Select value={group} onChange={(e) => reset(setGroup)(e.target.value as GroupKey)} aria-label="Nhóm list" data-testid="lists-group" className="!w-auto min-w-40">
-          {(Object.keys(GROUP_LABEL) as GroupKey[]).map((k) => <option key={k} value={k}>{k === "none" ? "Không nhóm" : `Nhóm: ${GROUP_LABEL[k]}`}</option>)}
+          {(Object.keys(GROUP_LABEL) as GroupKey[]).map((k) => <option key={k} value={k}>{GROUP_LABEL[k]}</option>)}
         </Select>}
         {!kanban && <Select value={sort} disabled={grouped} onChange={(e) => reset(setSort)(e.target.value as SortKey)} aria-label="Sắp xếp theo" data-testid="lists-sort" className="!w-auto min-w-40">
           {PLAIN_SORTS.map((k) => <option key={k} value={k}>{`Sắp theo ${SORT_LABEL[k].toLowerCase()}`}</option>)}

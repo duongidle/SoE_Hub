@@ -1084,3 +1084,20 @@ Sửa spec e2e (chưa chạy e2e) theo giao diện v1; giữ nguyên assertion, 
 - Luồng đổi: bảng và dashboard là link ở thanh trái (`aria-current`) thay cho tab; "Chuyển lên/xuống" thay "Chuyển sang trái/phải"; "Thêm dashboard"; nút Mẫu Deal nằm trong `page-more`; Chốt kỳ phải mở nhóm trước khi thấy `review-item`; Knowledge: danh mục là cây bên trái, "Bài của tôi" ở `/knowledge?muc=cua-toi`, bài mới nhất là thẻ `kn-featured`; AI Hub tab "Dùng với" vẫn role tab; Thông báo: nhắc hẹn nằm cột "Sắp tới" của `/thong-bao`, hộp Thông báo chung là dialog (hộp xác nhận thu hồi chọn theo tên); cài đặt thông báo phải bấm "Chi tiết <module>" mới thấy `type-*`; onboarding sửa dạng danh sách dùng `?che=danh-sach`.
 - Nghi lỗi web cho bước chạy: (1) Datahub mới chưa có dashboard thì thanh trái không có link tới "Dashboard 1" tự tạo, spec phải vào bằng URL `/datahub/<id>/dashboard`; (2) dưới 768px thanh trái thu gọn mặc định, ảnh chụp và kiểm tràn ngang điện thoại có thể khác; (3) hộp thoại vẫn ghi "Tạo bảng template" dù `e2e-doi.md` nói đã đổi (spec theo code); (4) `openMore` trên trang dashboard có hai nút "Thêm thao tác".
 - Kiểm: `npx tsc -p e2e/tsconfig.json` sạch, eslint sạch trên `helpers.ts` và `stage*.spec.ts`. Không chạy e2e.
+
+### V1-T2c
+
+Một lượt e2e desktop cả bộ cho đợt Giao diện v1 (lượt đầu: 200 pass, 23 fail, 3 skip). Sửa theo loại:
+
+- **Lỗi code web (sửa tận gốc):**
+  - `GoogleCard` (Tài khoản) gọi `GET /workspace/google` với vai không có Workhub (Admin) và nhận 403: chỉ hỏi khi có `workspace:task:read`.
+  - Đăng nhập có `?next=`: shell chuyển người đã đăng nhập khỏi trang công khai về `/`, tranh với form đăng nhập chuyển về `next` (lúc thắng lúc thua). `nextPath` dời sang `lib/next-path.ts`, shell dùng chung với form đăng nhập.
+  - Breadcrumb: lá trùng nhãn với bất kỳ mục nào của vệt (không chỉ mục cuối) bị bỏ, hết lỗi trùng `key` "Knowledge" ở `/knowledge/soan`.
+  - AI Hub `list.tsx`: `<p>` lồng `<p>` (Snippet) thành `<div>` (cảnh báo hydration).
+  - Cài đặt (`SettingsRow`) và thẻ bài mới nhất Knowledge: chuỗi dài không dấu cách không còn tràn (`overflow-wrap:anywhere`).
+  - Workhub tổng quan list: nhãn nhóm bị lặp "Nhóm: Nhóm theo ..." thành nhãn một lần.
+  - Workload nhân viên: khung cuộn của bản đồ nhiệt thêm `relative` (các `sr-only` tuyệt đối làm trang rộng 861px ở 375px).
+  - Chữ hộp thoại "Tạo bảng mẫu", "Thêm cột vào mẫu"; nút ⋯ của dashboard có aria riêng "Thêm thao tác của dashboard"; bỏ `triage.tsx` (`TriageButton` không còn nơi gọi).
+- **Spec lệch giao diện v1 (giữ điều kiện kiểm):** tab view (`tab` + nút "Tuỳ chọn view", view mặc định hiện "Tất cả"), nút Chuyển tiếp thành menu, nhóm kết quả chốt kỳ phải mở mới thấy mục, "Thông báo" mở ở tab "Cần xử lý" (mã nằm ở "Tất cả"), nhật ký không còn giây, số dòng ở chân bảng ("N / M dòng"), tab Mô-đun thông báo đóng lại sau tải lại, hạn hiện hai bản (ẩn theo cỡ màn hình), việc có form không tick được (thêm việc không form), "Xem tất cả" ở Thông báo chung, link "Deals" trùng tên với tab dashboard Deals.
+- **Chập chờn (nguyên nhân thật, không nới thời gian):** `Session.login` trả về ngay sau khi bấm, spec `goto` tiếp làm huỷ POST đăng nhập (ERR_ABORTED): helper chờ rời trang đăng nhập hoặc thấy lỗi. Spec lưu `cold_days` chờ toast trước khi rời trang. Toast giữa chân trang che dòng "+ Thêm dòng": `clickAddRow` bấm sát bên trái.
+- Không đổi chức năng, quyền, số liệu.

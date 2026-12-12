@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
+import { can, useMe } from "@/lib/session";
 import { useGoogle, useGoogleCalendars, type GoogleStatus } from "@/lib/google";
 
 const needsLink = (e: unknown) => e instanceof ApiError && e.details?.reason === "google_scope_missing";
@@ -16,7 +17,8 @@ const needsLink = (e: unknown) => e instanceof ApiError && e.details?.reason ===
  * (pick files to attach). Each person links his own account; the server holds the tokens. Hidden when the server has no Google configured.
  */
 export function GoogleCard() {
-  const g = useGoogle();
+  const me = useMe().data;
+  const g = useGoogle(can(me, "workspace:task:read")); // the server answers 403 to a role without Workhub (Admin): do not ask
   if (!g.data?.configured) return null;
   return <GoogleBody s={g.data} />;
 }

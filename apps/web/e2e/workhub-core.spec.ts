@@ -68,7 +68,7 @@ test("nhập nhanh: chip nhận diện, bỏ được một chip, Enter tạo vi
   await expect(chips.getByText("Cao")).toBeHidden();
   await page.getByRole("button", { name: "Thêm", exact: true }).click();
   await expect(row(page, T("Gửi báo giá"))).toBeVisible();
-  await expect(row(page, T("Gửi báo giá")).getByText("Ngày mai 15:00")).toBeVisible();
+  await expect(row(page, T("Gửi báo giá")).getByText("Ngày mai 15:00").locator("visible=true")).toBeVisible();
   // Bỏ nhận diện thì "!cao" ở lại trong tên việc, chỉ không có nhãn ưu tiên "Cao".
   await expect(row(page, T("Gửi báo giá")).getByText("Cao", { exact: true })).toBeHidden();
 });

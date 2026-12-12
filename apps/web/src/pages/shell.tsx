@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { PageChromeContext, type LeafChip } from "@/lib/page-chrome";
 import { api } from "@/lib/api";
+import { nextPath } from "@/lib/next-path";
 import { disablePush } from "@/lib/push";
 import { ThemeSync } from "@/lib/appearance-sync";
 import { Palette } from "lucide-react";
@@ -233,7 +234,8 @@ export function Shell() {
     } else if (me.must_set_password) {
       if (path !== "/dat-mat-khau") void nav({ to: "/dat-mat-khau", replace: true });
     } else if (isPublic(path) || path === "/dat-mat-khau") {
-      void nav({ to: "/", replace: true });
+      // Signed in on the login page: go where the login asked (`next`); the login form does the same, whichever runs first must agree.
+      void nav({ href: nextPath(), replace: true });
     }
   }, [me, meQ.isLoading, path, location.searchStr, nav]);
 
@@ -286,7 +288,7 @@ export function Shell() {
   const baseTrail = crumbs(shown);
   const reviewActive = shown === "/duyet" ? (reviewKind() === "skill" ? "/ai-hub" : "/knowledge") : null;
   // A name the menu does not know (datahub, form...) ends the breadcrumb; settings pages already carry their label.
-  const trail = !leaf || isSettingsPath(shown) || baseTrail.at(-1)?.label === leaf ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
+  const trail = !leaf || isSettingsPath(shown) || baseTrail.some((t) => t.label === leaf) ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
   const initials = initialsOf(me.user.full_name);
   return (
     <div className="h-dvh">

@@ -80,8 +80,11 @@ test("Chuyển tiếp: người duyệt đổi sang Leader, chuỗi ghi lượt,
   await usr.call("POST", `/workspace/tasks/${taskId}/complete`, {});
   await page.goto(`/workhub?viec=${idToPath(taskId)}`);
   const block = page.getByTestId("approval-block");
-  for (const n of ["Duyệt", "Chuyển tiếp", "Duyệt và chuyển tiếp", "Trả lại"]) await expect(block.getByRole("button", { name: n, exact: true })).toBeVisible();
+  // V1: "Chuyển tiếp" is a menu button: Chuyển tiếp and Duyệt và chuyển tiếp are its two items.
+  for (const n of ["Duyệt", "Chuyển tiếp", "Trả lại"]) await expect(block.getByRole("button", { name: n, exact: true })).toBeVisible();
   await block.getByRole("button", { name: "Chuyển tiếp", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Duyệt và chuyển tiếp", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Chuyển tiếp", exact: true }).click();
   const dlg = page.getByTestId("forward-dialog");
   await pickPerson(page, dlg.getByTestId("forward-pick"), `Leader WJ ${RUN}`);
   await dlg.getByLabel("Ghi chú cho người nhận quyền duyệt").fill("Anh xem giúp");
@@ -92,7 +95,9 @@ test("Chuyển tiếp: người duyệt đổi sang Leader, chuỗi ghi lượt,
   // The new holder sees the four buttons and approves.
   const lp = leadS.page;
   await lp.goto(`/workhub?viec=${idToPath(taskId)}`);
-  await expect(lp.getByTestId("approval-block").getByRole("button", { name: "Duyệt và chuyển tiếp", exact: true })).toBeVisible();
+  await lp.getByTestId("approval-block").getByRole("button", { name: "Chuyển tiếp", exact: true }).click();
+  await expect(lp.getByRole("menuitem", { name: "Duyệt và chuyển tiếp", exact: true })).toBeVisible();
+  await lp.keyboard.press("Escape");
   await lp.getByTestId("approval-block").getByRole("button", { name: "Duyệt", exact: true }).click();
   await expect(lp.getByTestId("status-badge")).toHaveText("Xong");
 });
