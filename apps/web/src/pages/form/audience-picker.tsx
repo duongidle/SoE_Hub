@@ -12,7 +12,7 @@ type Audience = FormDetail["audience"];
 type Kind = "user" | "team" | "role" | "guest";
 interface Opt { kind: Kind; id: string; title: string; sub: string; email?: string | null }
 
-const ROLES = [["manager", "Mọi Manager"], ["leader", "Mọi Leader"], ["user", "Mọi User"]] as const;
+const ROLES = [["manager", "Mọi Manager"], ["leader", "Mọi Leader"], ["user", "Mọi nhân viên"]] as const;
 const GUESTS = [["sale", "Mọi Guest mẫu Sale"], ["data", "Mọi Guest mẫu Data"]] as const;
 const SUB: Record<Kind, string> = { user: "Người", team: "Cả team", role: "Vai trò", guest: "Guest" };
 

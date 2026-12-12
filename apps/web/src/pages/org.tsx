@@ -3,9 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import "./org-tree.css";
 import { GUEST_PRESET_LABELS, ROLES, ROLE_LABELS, USER_STATUS_LABELS, type Role } from "@soe/shared";
-import { Badge } from "@/components/ui/badge";
 import { PersonChip } from "@/components/ui/person";
+import { StatusDot, RowMenu } from "@/components/ui/v2";
+import { fold } from "@/components/command-palette/match";
 import { disambiguate } from "@/lib/people";
+import type { PageAction } from "@/lib/page-actions";
 import { ChevronDown, ChevronRight, Maximize2, Minus, Plus, Search, UserPlus } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button, ErrorText, Field, Input, Modal, PageTitle, Select, Table } from "@/components/ui/form";
@@ -33,43 +35,78 @@ function roleText(u: { roles: string[]; guest_preset?: string | null }) {
 }
 
 function StatusBadge({ s }: { s: UserView["status"] }) {
-  return <Badge tone={s === "active" ? "ok" : s === "locked" ? "bad" : "warn"}>{USER_STATUS_LABELS[s]}</Badge>;
+  return <StatusDot tone={s === "active" ? "ok" : s === "locked" ? "bad" : "warn"}>{USER_STATUS_LABELS[s]}</StatusDot>;
 }
 
+type OrgView = "tree" | "list";
+
+/** Sơ đồ tổ chức: a search that works on both views, the view switch (Cây, Danh sách), and for the tree the zoom. A link `?nguoi=<id>` (from Tìm nhanh) opens that person. */
 export function OrgPage() {
   const me = useMe().data;
-  const [tab, setTab] = useState<"table" | "tree">("table");
-  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("q") ?? ""); // opened from an audit row
+  const asked = new URLSearchParams(window.location.search);
+  const [tab, setTab] = useState<OrgView>(() => (asked.get("q") ? "list" : "tree")); // a link from an audit row asks for a name: the list filters by it
+  const [search, setSearch] = useState(() => asked.get("q") ?? "");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
-  const members = useMembers(search, status);
+  const [zoom, setZoom] = useState<TreeZoom | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const members = useMembers(tab === "list" ? search : "", tab === "list" ? status : "");
   const all = useMembers("", "");
   const memberNames = disambiguate(members.data ?? []);
   const writable = can(me, "org:member:write");
+  // "/" jumps to the search box (outside a field, a dialog or a menu).
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector("[role=dialog],[role=menu],[data-palette]")) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  // `?nguoi=<id>` opens the person once the list has loaded.
+  const wanted = useRef(asked.get("nguoi"));
+  useEffect(() => {
+    if (!wanted.current || !all.data) return;
+    const r = all.data.find((x) => x.id === wanted.current);
+    wanted.current = null;
+    if (r) setDetail(r);
+  }, [all.data]);
+  const items: PageAction[] = writable ? [{ key: "add", label: "Thêm người", icon: UserPlus, priority: "primary", onClick: () => setEditing("new") }] : [];
+  const needle = fold(search.trim());
+  const matches = tab === "tree" && needle ? new Set((all.data ?? []).filter((u) => fold(`${u.full_name} ${u.email}`).includes(needle)).map((u) => u.id)) : null;
+  const open = (id: string) => { const r = all.data?.find((x) => x.id === id); if (r) setDetail(r); };
   return (
     <div className="w-full">
-      <PageTitle actions={writable && <Button onClick={() => setEditing("new")}><UserPlus size={14} aria-hidden />Thêm người</Button>}>Sơ đồ tổ chức</PageTitle>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Segmented role="tab" value={tab} onChange={setTab} label="Cách xem" items={[{ value: "table", label: "Bảng" }, { value: "tree", label: "Dạng cây" }]} />
-        {tab === "table" && (
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
-            <div className="relative w-full sm:w-[300px]">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-              <Input className="pl-8 sm:min-h-[38px]" placeholder="Tìm theo tên hoặc email" aria-label="Tìm theo tên hoặc email" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:w-[180px] sm:min-h-[38px]" aria-label="Trạng thái">
-              <option value="">Mọi trạng thái</option>
-              {Object.entries(USER_STATUS_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
+      <PageTitle items={items}>Sơ đồ tổ chức</PageTitle>
+      <div className="mb-3 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:w-[260px]">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+          <Input ref={searchRef} className="pl-8 pr-8 sm:min-h-[34px]" placeholder={tab === "tree" ? "Tìm người trong cây" : "Tìm theo tên hoặc email"} aria-label="Tìm theo tên hoặc email" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <kbd aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground max-sm:hidden">/</kbd>
+        </div>
+        {tab === "list" && (
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:w-[160px] sm:min-h-[34px]" aria-label="Trạng thái">
+            <option value="">Mọi trạng thái</option>
+            {Object.entries(USER_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        )}
+        <div className="flex-1" />
+        <Segmented role="tab" value={tab} onChange={setTab} label="Cách xem" items={[{ value: "tree", label: "Cây" }, { value: "list", label: "Danh sách" }]} />
+        {tab === "tree" && zoom && (
+          <div className="flex items-center gap-0.5 rounded-[10px] border border-border bg-card p-0.5" role="toolbar" aria-label="Phóng to thu nhỏ">
+            <Button variant="ghost" className="!px-2" aria-label="Thu nhỏ" disabled={zoom.scale <= MIN_ZOOM} onClick={zoom.out}><Minus size={14} aria-hidden /></Button>
+            <span className="w-10 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">{Math.round(zoom.scale * 100)}%</span>
+            <Button variant="ghost" className="!px-2" aria-label="Phóng to" disabled={zoom.scale >= MAX_ZOOM} onClick={zoom.in}><Plus size={14} aria-hidden /></Button>
+            <Button variant="ghost" onClick={zoom.fit}><Maximize2 size={14} aria-hidden />Vừa khung</Button>
           </div>
         )}
       </div>
-      {tab === "table" ? (
+      {tab === "list" ? (
         <>
           <ErrorText error={members.error} />
           <Table>
@@ -84,7 +121,7 @@ export function OrgPage() {
             </thead>
             <tbody>
               {members.data?.map((u) => (
-                <tr key={u.id}>
+                <tr key={u.id} className={u.id === me?.user.id ? "bg-primary-soft/40" : undefined}>
                   <td>
                     <div className="max-w-md">
                     <div className="font-medium"><PersonChip person={{ id: u.id, full_name: u.full_name, email: u.email }} label={memberNames.get(u.id)} /></div>
@@ -106,14 +143,8 @@ export function OrgPage() {
                     <StatusBadge s={u.status} />
                   </td>
                   <td className="md:whitespace-nowrap">
-                    <Button variant="ghost" onClick={() => setDetail(u)}>
-                      Chi tiết
-                    </Button>
-                    {writable && (
-                      <Button variant="ghost" onClick={() => setEditing(u)}>
-                        Sửa
-                      </Button>
-                    )}
+                    <Button variant="ghost" onClick={() => setDetail(u)}>Chi tiết</Button>
+                    {writable && <RowMenu items={[{ key: "edit", label: "Sửa", onClick: () => setEditing(u) }]} />}
                   </td>
                 </tr>
               ))}
@@ -128,7 +159,7 @@ export function OrgPage() {
           </Table>
         </>
       ) : (
-        <OrgTree onOpen={(id) => { const r = all.data?.find((x) => x.id === id); if (r) setDetail(r); }} />
+        <OrgTree meId={me?.user.id ?? ""} matches={matches} writable={writable} onOpen={open} onEdit={(id) => { const r = all.data?.find((x) => x.id === id); if (r) setEditing(r); }} onZoom={setZoom} />
       )}
       {editing && <MemberForm row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
       {detail && <MemberDetail row={detail} onClose={() => setDetail(null)} />}
@@ -140,46 +171,45 @@ interface TreeNode {
   id: string;
   full_name: string;
   email: string;
+  title?: string | null;
   roles: string[];
   status: UserView["status"];
   guest_preset: string | null;
   members?: TreeNode[];
 }
 
-const ROLE_CHIP: Record<string, string> = {
-  admin: "border-warn-border bg-warn-bg text-warn",
-  manager: "border-primary-border bg-primary-soft text-primary",
-  leader: "border-ai-border bg-ai-bg text-ai",
-  user: "border-gray-border bg-gray-bg text-gray",
-  guest: "border-ok-border bg-ok-bg text-ok",
-};
-const topRole = (p: TreeNode) => ROLES.find((r) => p.roles.includes(r)) ?? "user";
 const countBelow = (n: TNode): number => n.children.reduce((a, c) => a + 1 + countBelow(c), 0);
 
 interface TNode { p: TreeNode; children: TNode[] }
 
-function OrgCard({ n, collapsed, onToggle, onOpen, compact }: { n: TNode; collapsed: boolean; onToggle: () => void; onOpen: () => void; compact?: boolean }) {
-  const role = topRole(n.p);
+/** One person of the chart: a card of 200px (the signed-in person has an accent border), the number of people below in the corner, "..." for the actions. */
+function OrgCard({ n, collapsed, onToggle, onOpen, onEdit, mine, dim, hit }: { n: TNode; collapsed: boolean; onToggle: () => void; onOpen: () => void; onEdit?: () => void; mine?: boolean; dim?: boolean; hit?: boolean }) {
   const below = countBelow(n);
   return (
-    <div className={cn("relative", n.children.length > 0 && "pb-3")}>
+    <div className={cn("group relative", n.children.length > 0 && "pb-3", dim && "opacity-40")}>
       <button
         type="button"
         onClick={onOpen}
-        title={`${n.p.full_name} · ${n.p.email}`}
+        title={`${n.p.full_name} · ${n.p.email} · ${roleText(n.p)}`}
         aria-label={`Chi tiết ${n.p.full_name}`}
-        className={cn("flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left shadow-2xs transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md", compact ? "w-[160px]" : "w-[184px]")}
+        data-me={mine ? "true" : undefined}
+        className={cn("flex w-[200px] items-center gap-2.5 rounded-[14px] border bg-card px-3 py-2.5 text-left shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md", mine ? "border-primary ring-1 ring-primary" : hit ? "border-primary-border ring-1 ring-primary-border" : "border-border")}
       >
-        <Avatar name={n.p.full_name} size="md" className="size-8" />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[13px] font-medium leading-4">{n.p.full_name}</span>
-          <span className="flex items-center gap-1">
-            <span className={cn("rounded-full border px-1.5 text-[11px] font-medium leading-4", ROLE_CHIP[role])}>{roleText(n.p)}</span>
-            {n.p.status !== "active" && <span title={USER_STATUS_LABELS[n.p.status]} aria-label={USER_STATUS_LABELS[n.p.status]} className={cn("size-1.5 rounded-full", n.p.status === "locked" ? "bg-bad" : "bg-warn")} />}
+        <Avatar name={n.p.full_name} size="md" className="!size-[34px]" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold leading-5">{n.p.full_name}</span>
+            {n.p.status !== "active" && <span title={USER_STATUS_LABELS[n.p.status]} aria-label={USER_STATUS_LABELS[n.p.status]} className={cn("size-1.5 shrink-0 rounded-full", n.p.status === "locked" ? "bg-bad" : "bg-warn-dot")} />}
           </span>
-          <span className="truncate text-[11px] leading-4 text-muted-foreground">{below > 0 ? `Team · ${below} người` : n.p.email}</span>
+          <span className="truncate text-xs leading-4 text-muted-foreground">{n.p.title || roleText(n.p)}</span>
         </span>
+        {below > 0 && <span className="num absolute bottom-1.5 right-2.5 text-[11px] tabular-nums text-muted-foreground" title={`${below} người trong nhánh`}>{below}</span>}
       </button>
+      {onEdit && (
+        <div className="absolute right-1 top-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          <RowMenu label={`Thao tác với ${n.p.full_name}`} items={[{ key: "detail", label: "Chi tiết", onClick: onOpen }, { key: "edit", label: "Sửa", onClick: onEdit }]} />
+        </div>
+      )}
       {n.children.length > 0 && (
         <button
           type="button"
@@ -196,16 +226,18 @@ function OrgCard({ n, collapsed, onToggle, onOpen, compact }: { n: TNode; collap
   );
 }
 
-function OrgBranch({ n, closed, toggle, onOpen, depth = 0, compact }: { n: TNode; closed: Set<string>; toggle: (id: string) => void; onOpen: (id: string) => void; depth?: number; compact?: boolean }) {
-  const collapsed = closed.has(n.p.id);
+interface TreeCtx { closed: Set<string>; toggle: (id: string) => void; onOpen: (id: string) => void; onEdit?: (id: string) => void; meId: string; matches: Set<string> | null }
+
+function OrgBranch({ n, ctx, depth = 0 }: { n: TNode; ctx: TreeCtx; depth?: number }) {
+  const collapsed = ctx.closed.has(n.p.id);
   const vertical = depth > 0 && n.children.length > 0 && n.children.every((c) => c.children.length === 0);
   return (
     <li>
-      <OrgCard n={n} collapsed={collapsed} onToggle={() => toggle(n.p.id)} onOpen={() => onOpen(n.p.id)} compact={compact} />
+      <OrgCard n={n} collapsed={collapsed} onToggle={() => ctx.toggle(n.p.id)} onOpen={() => ctx.onOpen(n.p.id)} onEdit={ctx.onEdit ? () => ctx.onEdit!(n.p.id) : undefined} mine={n.p.id === ctx.meId} hit={!!ctx.matches?.has(n.p.id)} dim={!!ctx.matches && !ctx.matches.has(n.p.id)} />
       {n.children.length > 0 && !collapsed && (
         <ul className={vertical ? "otree-v" : undefined}>
           {n.children.map((c) => (
-            <OrgBranch key={c.p.id} n={c} closed={closed} toggle={toggle} onOpen={onOpen} depth={depth + 1} compact={vertical} />
+            <OrgBranch key={c.p.id} n={c} ctx={ctx} depth={depth + 1} />
           ))}
         </ul>
       )}
@@ -216,7 +248,10 @@ function OrgBranch({ n, closed, toggle, onOpen, depth = 0, compact }: { n: TNode
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 
-function OrgTree({ onOpen }: { onOpen: (id: string) => void }) {
+/** What the page needs to draw the zoom buttons that sit in its toolbar. */
+interface TreeZoom { scale: number; in: () => void; out: () => void; fit: () => void }
+
+function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: string; matches: Set<string> | null; writable: boolean; onOpen: (id: string) => void; onEdit: (id: string) => void; onZoom: (z: TreeZoom) => void }) {
   const q = useQuery({ queryKey: ["org", "tree"], queryFn: () => api<{ trees: { manager: TreeNode; leaders: TreeNode[]; direct: TreeNode[] }[]; outside: TreeNode[] }>("GET", "/org/tree") });
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [scale, setScale] = useState(1);
@@ -240,6 +275,11 @@ function OrgTree({ onOpen }: { onOpen: (id: string) => void }) {
     setScale(w > 0 ? clamp(Math.min(1, (frame.current.clientWidth - 32) / w)) : 1);
     frame.current.scrollTo({ left: 0, top: 0 });
   };
+  const fitRef = useRef(fit);
+  useEffect(() => { fitRef.current = fit; });
+  useEffect(() => {
+    onZoom({ scale, in: () => setScale((s) => clamp(s + 0.1)), out: () => setScale((s) => clamp(s - 0.1)), fit: () => fitRef.current() });
+  }, [scale, onZoom]);
   useLayoutEffect(() => {
     if (inner.current) setSize({ w: inner.current.offsetWidth, h: inner.current.offsetHeight });
   }, [q.data, closed]);
@@ -265,47 +305,40 @@ function OrgTree({ onOpen }: { onOpen: (id: string) => void }) {
     el.scrollTop = d.st - dy;
   };
   const endDrag = () => { setTimeout(() => { drag.current = null; }, 0); };
+  const ctx: TreeCtx = { closed, toggle, onOpen, onEdit: writable ? onEdit : undefined, meId, matches };
   return (
     <div className="flex flex-col gap-4">
       <ErrorText error={q.error} />
       {roots.length > 0 && (
-        <div className="relative">
-          <div className="absolute right-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-2xs" role="toolbar" aria-label="Phóng to thu nhỏ">
-            <Button variant="ghost" aria-label="Thu nhỏ" disabled={scale <= MIN_ZOOM} onClick={() => setScale((s) => clamp(s - 0.1))}><Minus size={14} aria-hidden /></Button>
-            <span className="w-10 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">{Math.round(scale * 100)}%</span>
-            <Button variant="ghost" aria-label="Phóng to" disabled={scale >= MAX_ZOOM} onClick={() => setScale((s) => clamp(s + 0.1))}><Plus size={14} aria-hidden /></Button>
-            <Button variant="ghost" onClick={fit}><Maximize2 size={14} aria-hidden />Vừa khung</Button>
-          </div>
-          <div
-            ref={frame}
-            className="otree-dots max-h-[calc(100vh-260px)] min-h-[360px] cursor-grab touch-pan-x touch-pan-y overflow-auto rounded-card border border-border active:cursor-grabbing"
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={endDrag}
-            onPointerLeave={endDrag}
-            onClickCapture={(e) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault(); } }}
-          >
-            <div className="mx-auto p-6" style={{ width: size.w * scale + 48, height: size.h * scale + 48 }}>
-              <div ref={inner} className="otree flex w-max flex-col items-center gap-8" style={{ transform: `scale(${scale})`, transformOrigin: "0 0" }}>
-                {roots.map((r) => (
-                  <div key={r.p.id} className="flex flex-col items-center gap-3">
-                    <div className="text-[11px] font-medium text-muted-foreground">Cây của {r.p.full_name}</div>
-                    <ul className="otree-root">
-                      <OrgBranch n={r} closed={closed} toggle={toggle} onOpen={onOpen} />
-                    </ul>
-                  </div>
-                ))}
-              </div>
+        <div
+          ref={frame}
+          className="otree-dots max-h-[calc(100vh-200px)] min-h-[360px] cursor-grab touch-pan-x touch-pan-y overflow-auto rounded-card border border-border active:cursor-grabbing"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={endDrag}
+          onPointerLeave={endDrag}
+          onClickCapture={(e) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault(); } }}
+        >
+          <div className="mx-auto p-6" style={{ width: size.w * scale + 48, height: size.h * scale + 48 }}>
+            <div ref={inner} className="otree flex w-max flex-col items-center gap-8" style={{ transform: `scale(${scale})`, transformOrigin: "0 0" }}>
+              {roots.map((r) => (
+                <div key={r.p.id} className="flex flex-col items-center gap-3">
+                  <div className="text-[11px] font-medium text-muted-foreground">Cây của {r.p.full_name}</div>
+                  <ul className="otree-root">
+                    <OrgBranch n={r} ctx={ctx} />
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       )}
       {q.data && q.data.outside.length > 0 && (
-        <section className="rounded-card border border-border bg-card p-4 shadow-sm">
+        <section className="rounded-card border border-border bg-card p-4 shadow-card">
           <div className="mb-3 text-[13px] font-medium">Ngoài cây (Admin, Guest tự đăng ký)</div>
           <div className="flex flex-wrap gap-3">
             {q.data.outside.map((p) => (
-              <OrgCard key={p.id} n={{ p, children: [] }} collapsed={false} onToggle={() => {}} onOpen={() => onOpen(p.id)} />
+              <OrgCard key={p.id} n={{ p, children: [] }} collapsed={false} onToggle={() => {}} onOpen={() => onOpen(p.id)} onEdit={writable ? () => onEdit(p.id) : undefined} mine={p.id === meId} dim={!!matches && !matches.has(p.id)} hit={!!matches?.has(p.id)} />
             ))}
           </div>
         </section>

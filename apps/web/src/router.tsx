@@ -4,7 +4,6 @@ import { AuditLogPage, DealDefaultsPage, DatahubLimitsPage, ServiceAccountsPage,
 import { AccountPage, TokensPage } from "@/pages/account";
 import { AnnouncementsDialog } from "@/pages/notify/announcements";
 import { NotificationsPage } from "@/pages/notify/inbox";
-import { RemindersPage } from "@/pages/notify/reminders";
 import { NotificationSettingsPage } from "@/pages/notify/settings";
 import { AppearancePage } from "@/pages/appearance";
 import { ShortcutsPage } from "@/pages/shortcuts";
@@ -135,7 +134,7 @@ export const router = createRouter({
     r("/tai-khoan/token", TokensPage),
     r("/thong-bao", NotificationsRoute),
     r("/thong-bao-chung", AnnouncementsRoute),
-    r("/nhac-hen", RemindersPage),
+    r("/nhac-hen", () => <Navigate to="/thong-bao" replace />),
     r("/tai-khoan/thong-bao", NotificationSettingsPage),
     r("/tai-khoan/giao-dien", AppearancePage),
     r("/tai-khoan/phim-tat", ShortcutsPage),

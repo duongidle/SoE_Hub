@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { BellPlus } from "lucide-react";
+import { BellPlus, Plus } from "lucide-react";
 import { useState } from "react";
-import { Button, buttonClass, ConfirmDialog, DateTimeInput, ErrorText, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
-import { EmptyState } from "@/components/ui/states";
+import { Button, ConfirmDialog, DateTimeInput, ErrorText, Field, Input, Modal, Select } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
+import { RowMenu } from "@/components/ui/v2";
 import { api, fmtTime, parseVnDateTime } from "@/lib/api";
 
 export interface Reminder {
@@ -74,8 +73,44 @@ export function RemindMeButton({ object }: { object: NonNullable<Reminder["objec
   );
 }
 
-/** The reminder list: what is coming, and (below it) a "Xem đã xong (n)" line. Used by the bell and by the page. */
-export function RemindersPanel({ showNew = true }: { showNew?: boolean } = {}) {
+const VN_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+const vnHm = (iso: string) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+
+/** One reminder in the right column: the day as a block, a bar that says if it is late (red), today (accent) or later, the text and the time. */
+function ReminderItem({ r, onDone, onSnooze, onDelete }: { r: Reminder; onDone: () => void; onSnooze: (op: "1h" | "tomorrow_0830") => void; onDelete: () => void }) {
+  const day = VN_DAY.format(new Date(r.due_at));
+  const today = VN_DAY.format(new Date());
+  const [, mm, dd] = day.split("-");
+  const late = r.status !== "done" && new Date(r.due_at) < new Date();
+  const bar = r.status === "done" ? "border-border" : late ? "border-bad" : day === today ? "border-primary" : "border-border";
+  return (
+    <li data-testid="reminder-item" className="group flex items-start gap-3 py-1.5">
+      <div className="w-11 shrink-0 text-center">
+        <div className="num text-lg font-semibold leading-6 tabular-nums">{dd}</div>
+        <div className="text-[11px] text-muted-foreground">Th{Number(mm)}</div>
+      </div>
+      <div className={`min-w-0 flex-1 border-l-2 pl-2.5 ${bar}`}>
+        <div className={`text-[13px] font-medium [overflow-wrap:anywhere] ${r.status === "done" ? "text-muted-foreground line-through" : ""}`}>{r.content}</div>
+        <div className="text-xs text-muted-foreground">
+          {vnHm(r.due_at)}{r.repeat !== "none" ? ` · ${REPEAT_LABEL[r.repeat]}` : ""}{r.status === "fired" ? " · Đã nhắc" : ""}{r.object ? ` · gắn ${r.object.type === "deal" ? "deal" : "dòng"}` : ""}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
+        {r.status !== "done" && <Button variant="ghost" className="!min-h-8" onClick={onDone}>Xong</Button>}
+        <RowMenu label="Thêm thao tác với nhắc hẹn" items={[
+          ...(r.status !== "done" ? [{ key: "1h", label: "Nhắc lại sau 1 giờ", onClick: () => onSnooze("1h") }, { key: "tm", label: "Sáng mai 08:30", onClick: () => onSnooze("tomorrow_0830") }] : []),
+          { key: "del", label: "Xoá", danger: true, onClick: onDelete },
+        ]} />
+      </div>
+    </li>
+  );
+}
+
+/**
+ * "Sắp tới" (right column of Thông báo): the reminders that are coming, add, done, snooze, delete, and a "Xem đã xong (n)" line. The page Nhắc hẹn is gone;
+ * its address goes to Thông báo.
+ */
+export function UpcomingReminders() {
   const qc = useQueryClient();
   const [showDone, setShowDone] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -85,50 +120,27 @@ export function RemindersPanel({ showNew = true }: { showNew?: boolean } = {}) {
   const refresh = () => void qc.invalidateQueries({ queryKey: ["reminders"] });
   const act = useMutation({ mutationFn: (v: { id: string; op: "done" | "1h" | "tomorrow_0830" }) => (v.op === "done" ? api("POST", `/reminders/${v.id}/done`) : api("POST", `/reminders/${v.id}/snooze`, { until: v.op })), onSuccess: refresh });
   const rm = useMutation({ mutationFn: (id: string) => api("DELETE", `/reminders/${id}`), onSuccess: () => { setDel(null); refresh(); } });
-  const item = (r: Reminder) => (
-    <li key={r.id} data-testid="reminder-item" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm">
-      <div className="min-w-0">
-        <div className="font-medium [overflow-wrap:anywhere]">{r.content}</div>
-        <div className="text-xs text-muted-foreground">
-          {fmtTime(r.due_at)} · {REPEAT_LABEL[r.repeat]}{r.status === "fired" ? " · Đã nhắc" : ""}{r.object ? ` · gắn ${r.object.type === "deal" ? "deal" : "dòng"}` : ""}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {r.status !== "done" && (
-          <>
-            <Button variant="secondary" onClick={() => act.mutate({ id: r.id, op: "done" })}>Xong</Button>
-            <Button variant="ghost" onClick={() => act.mutate({ id: r.id, op: "1h" })}>Nhắc lại sau 1 giờ</Button>
-            <Button variant="ghost" onClick={() => act.mutate({ id: r.id, op: "tomorrow_0830" })}>Sáng mai 08:30</Button>
-          </>
-        )}
-        <Button variant="ghost" onClick={() => setDel(r)}>Xoá</Button>
-      </div>
-    </li>
-  );
   const nDone = doneQ.data?.length ?? 0;
+  const row = (r: Reminder) => <ReminderItem key={r.id} r={r} onDone={() => act.mutate({ id: r.id, op: "done" })} onSnooze={(op) => act.mutate({ id: r.id, op })} onDelete={() => setDel(r)} />;
   return (
-    <div>
-      {showNew && <div className="mb-3 flex justify-end"><Button onClick={() => setCreating(true)} data-testid="new-reminder"><BellPlus size={16} aria-hidden /> Nhắc mới</Button></div>}
+    <section aria-label="Sắp tới" data-testid="reminders-panel" className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card">
+      <div className="flex items-center gap-2.5">
+        <h2 className="whitespace-nowrap text-sm font-semibold">Sắp tới</h2>
+        <span className="whitespace-nowrap text-xs text-muted-foreground">Nhắc hẹn</span>
+        <div className="flex-1" />
+        <Button variant="secondary" aria-label="Nhắc mới" onClick={() => setCreating(true)} data-testid="new-reminder"><Plus size={14} aria-hidden /> Thêm</Button>
+      </div>
       <ErrorText error={q.error ?? doneQ.error ?? act.error ?? rm.error} />
-      {q.data?.length === 0 && <EmptyState title="Chưa có nhắc hẹn" hint="Bấm Nhắc mới, hoặc Nhắc tôi ở chi tiết deal hay dòng." />}
-      <ul className="flex flex-col gap-2">{q.data?.map(item)}</ul>
+      {q.data?.length === 0 && <p className="py-6 text-center text-[13px] text-muted-foreground">Chưa có nhắc hẹn nào sắp tới</p>}
+      <ul className="flex flex-col">{q.data?.map(row)}</ul>
       {nDone > 0 && (
-        <div className="mt-3">
+        <div>
           <button type="button" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)} className="inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline" data-testid="reminders-done-toggle">{showDone ? "Ẩn đã xong" : `Xem đã xong (${nDone})`}</button>
-          {showDone && <ul className="mt-2 flex flex-col gap-2" data-testid="reminders-done">{doneQ.data?.map(item)}</ul>}
+          {showDone && <ul className="mt-1 flex flex-col" data-testid="reminders-done">{doneQ.data?.map(row)}</ul>}
         </div>
       )}
       <Modal title="Nhắc mới" open={creating} onClose={() => setCreating(false)}><ReminderForm onDone={() => setCreating(false)} /></Modal>
       {del && <ConfirmDialog title="Xoá nhắc hẹn?" message={`"${del.content}"${del.repeat !== "none" ? " (cả chuỗi lặp)" : ""}`} confirmLabel="Xoá" busy={rm.isPending} onClose={() => setDel(null)} onConfirm={() => rm.mutate(del.id)} />}
-    </div>
-  );
-}
-
-export function RemindersPage() {
-  return (
-    <div>
-      <PageTitle actions={<Link to="/thong-bao" className={buttonClass({ variant: "secondary" })}>Thông báo</Link>}>Nhắc hẹn</PageTitle>
-      <RemindersPanel />
-    </div>
+    </section>
   );
 }

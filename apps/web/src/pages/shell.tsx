@@ -42,26 +42,28 @@ const NAV: NavItem[] = [
   { to: "/ai-hub", label: "AI Hub", icon: Sparkles, permission: "aihub:skill:read" },
 ];
 
-/** Admin pages. Not in the sidebar: they are listed on the Cài đặt page (/cai-dat), by permission. */
-export const SETTINGS_LINKS: { to: string; label: string; hint: string; permission: string | null; icon: LucideIcon }[] = [
-  { to: "/tai-khoan", icon: UserRound, label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
-  { to: "/tai-khoan/thong-bao", icon: Bell, label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
-  { to: "/tai-khoan/giao-dien", icon: Palette, label: "Giao diện", hint: "Chế độ sáng tối, màu nhấn, nền", permission: null },
-  { to: "/tai-khoan/phim-tat", icon: Keyboard, label: "Phím tắt", hint: "Xem và đổi phím tắt Workhub", permission: null },
-  { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
-  { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null },
-  { to: "/to-chuc", icon: Network, label: "Sơ đồ tổ chức", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
-  { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant" },
-  { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage" },
-  { to: "/quan-tri/token", icon: Plug, label: "Kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve" },
-  { to: "/quan-tri/feedback", icon: Inbox, label: "Feedback", hint: "Góp ý của người dùng", permission: "feedback:inbox:manage" },
-  { to: "/quan-tri/tai-khoan-he-thong", icon: Bot, label: "Tài khoản hệ thống", hint: "Tài khoản dịch vụ và key API", permission: "auth:service_account:manage" },
-  { to: "/quan-tri/nhat-ky", icon: ScrollText, label: "Nhật ký", hint: "Nhật ký thao tác của Admin", permission: "system:audit:read" },
-  { to: "/quan-tri/chuyen-giao", icon: ArrowRightLeft, label: "Chuyển giao", hint: "Chuyển dữ liệu của một người sang người khác", permission: "data:transfer" },
-  { to: "/quan-tri/datahub-gioi-han", icon: Gauge, label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write" },
-  { to: "/quan-tri/cai-dat", icon: Settings, label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write" },
-  { to: "/quan-tri/he-thong", icon: HeartPulse, label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write" },
-  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Mẫu Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write" },
+/** The pages of Cài đặt, by group (V1-G): "personal" ones are for everybody (Sơ đồ tổ chức by permission); "admin" ones are drawn locked for a person without the permission. Not in the sidebar. */
+export type SettingsLink = { to: string; label: string; hint: string; permission: string | null; icon: LucideIcon; group: "personal" | "admin" };
+export const SETTINGS_LINKS: SettingsLink[] = [
+  { to: "/tai-khoan", icon: UserRound, label: "Tài khoản", hint: "Mật khẩu, thiết bị, Google", permission: null, group: "personal" },
+  { to: "/tai-khoan/giao-dien", icon: Palette, label: "Giao diện", hint: "Chế độ sáng tối, màu nhấn, nền", permission: null, group: "personal" },
+  { to: "/tai-khoan/thong-bao", icon: Bell, label: "Thông báo", hint: "Cách nhận và loại thông báo", permission: null, group: "personal" },
+  { to: "/to-chuc", icon: Network, label: "Sơ đồ tổ chức", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read", group: "personal" },
+  { to: "/tai-khoan/token", icon: Sparkles, label: "Kết nối AI", hint: "Kết nối AI của tôi", permission: null, group: "personal" },
+  { to: "/tai-khoan/phim-tat", icon: Keyboard, label: "Phím tắt", hint: "Xem và đổi phím tắt Workhub", permission: null, group: "personal" },
+  { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null, group: "personal" },
+  { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null, group: "personal" },
+  { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant", group: "admin" },
+  { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage", group: "admin" },
+  { to: "/quan-tri/token", icon: Plug, label: "Duyệt kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve", group: "admin" },
+  { to: "/quan-tri/feedback", icon: Inbox, label: "Feedback", hint: "Góp ý của người dùng", permission: "feedback:inbox:manage", group: "admin" },
+  { to: "/quan-tri/tai-khoan-he-thong", icon: Bot, label: "Tài khoản hệ thống", hint: "Tài khoản dịch vụ và key API", permission: "auth:service_account:manage", group: "admin" },
+  { to: "/quan-tri/nhat-ky", icon: ScrollText, label: "Nhật ký", hint: "Nhật ký thao tác của Admin", permission: "system:audit:read", group: "admin" },
+  { to: "/quan-tri/chuyen-giao", icon: ArrowRightLeft, label: "Chuyển giao", hint: "Chuyển dữ liệu của một người sang người khác", permission: "data:transfer", group: "admin" },
+  { to: "/quan-tri/datahub-gioi-han", icon: Gauge, label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write", group: "admin" },
+  { to: "/quan-tri/cai-dat", icon: Settings, label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write", group: "admin" },
+  { to: "/quan-tri/he-thong", icon: HeartPulse, label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write", group: "admin" },
+  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Mẫu Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write", group: "admin" },
 ];
 
 /** Pages that need a permission when opened by URL (same permissions the API checks). */
@@ -120,7 +122,6 @@ function crumbs(path: string): Crumb[] {
   if (item) return [{ label: item.label, to: item.to }];
   // The shared-dashboard list moved into the home page (its first tab); the route stays for old links.
   if (path === "/dashboard" || path.startsWith("/dashboard/")) return [{ label: "Tổng quan", to: "/" }, { label: "Dashboard được chia sẻ" }];
-  if (path === "/nhac-hen") return [{ label: "Thông báo", to: "/thong-bao" }, { label: "Nhắc hẹn" }];
   if (path.startsWith("/thong-bao")) return [{ label: "Thông báo", to: "/thong-bao" }];
   return [{ label: BRAND_NAME, to: "/" }];
 }

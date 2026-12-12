@@ -5,12 +5,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isTypingTarget } from "@/lib/search-hotkey";
 import { cn } from "@/lib/utils";
 import { useKeyOverrides } from "./keys";
+import { CHIPS, groupRank, styleOf } from "./filters";
+import { fetchRecent, homeSource } from "./home-source";
 import { fold, matchScore } from "./match";
 import { allCommands, allSources, closePalette, openHelp, openPalette, pushRecent, readRecent, usePaletteState, type PaletteItem, type PaletteSource } from "./registry";
 import { commandOfKey, effectiveKeys, keyLabel, keyOfEvent } from "./shortcuts";
 import { ShortcutHelp } from "./help";
 
 interface Row extends PaletteItem { group: string; shortcut?: string }
+const RECENT_LIMIT = 5;
 const PER_GROUP = 8;
 
 /** Phím đang mở hộp thoại, menu hay ô nhập thì phím tắt không chạy. */
@@ -74,24 +77,28 @@ function PaletteDialog() {
   const [q, setQ] = useState("");
   // The chosen row belongs to the text it was chosen under: a new text starts again at the first row.
   const [pick, setPick] = useState({ q: "", i: 0 });
+  const [chip, setChip] = useState("all");
+  const [serverRecent, setServerRecent] = useState<Row[]>([]);
   const [remote, setRemote] = useState<{ q: string; rows: Row[]; busy: boolean }>({ q: "", rows: [], busy: false });
   const ran = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const text = q.trim();
+  // Recent items the server remembers (the empty box): read once when the box opens; the local list covers what it does not know (pages, commands).
+  useEffect(() => { void fetchRecent().then((r) => setServerRecent(r.map((i) => ({ ...i, group: "Gần đây" })))).catch(() => undefined); }, []);
 
   // The server-side sources: one request per pause in typing; an answer to an older text is dropped.
   useEffect(() => {
-    const sources = allSources(st).filter((s) => s.search);
+    const sources = [homeSource, ...allSources(st)].filter((s) => s.search);
     if (!text || sources.length === 0) return;
     const ctl = new AbortController();
     const t = setTimeout(() => {
       setRemote((r) => ({ ...r, busy: true }));
       void Promise.all(sources.map(async (s: PaletteSource) => {
-        try { return (await s.search!(text, ctl.signal)).map((i): Row => ({ ...i, group: s.title })); } catch { return []; }
+        try { return (await s.search!(text, ctl.signal, chip)).map((i): Row => ({ ...i, group: i.group ?? s.title, dedupe: i.dedupe ?? (i.id.startsWith("ws-task:") ? "task:" + i.id.slice(8) : undefined) })); } catch { return []; }
       })).then((all) => { if (!ctl.signal.aborted) setRemote({ q: text, rows: all.flat(), busy: false }); });
     }, 180);
     return () => { clearTimeout(t); ctl.abort(); };
-  }, [text, st]);
+  }, [text, st, chip]);
 
   const rows = useMemo(() => {
     const shortcuts = effectiveKeys(keys.data);
@@ -103,18 +110,24 @@ function PaletteDialog() {
       const cut = text ? scored.slice(0, PER_GROUP) : scored;
       for (const x of cut) out.push({ ...x.i, group });
     };
-    if (!text) {
-      const recent = readRecent().map((r): Row => ({ id: r.id, label: r.label, detail: r.detail, href: r.href, group: "Gần đây" }));
-      out.push(...recent.slice(0, 5));
+    if (!text && chip === "all") {
+      const local = readRecent().map((r): Row => ({ id: r.id, label: r.label, detail: r.detail, href: r.href, group: "Gần đây" }));
+      const seenHref = new Set<string>();
+      for (const r of [...serverRecent, ...local]) if (r.href && !seenHref.has(r.href) && seenHref.size < RECENT_LIMIT) { seenHref.add(r.href); out.push(r); }
     }
-    take("Lệnh", allCommands(st).map((c) => ({ id: "cmd:" + c.id, label: c.label, keywords: c.keywords, icon: c.icon, group: "Lệnh", run: c.run, shortcut: c.keys === false || !shortcuts[c.id] ? undefined : keyLabel(shortcuts[c.id]!) })));
+    take("Lệnh", allCommands(st).map((c) => ({ id: "cmd:" + c.id, label: c.label, detail: c.detail, kind: "command", keywords: c.keywords, icon: c.icon, group: "Lệnh", run: c.run, shortcut: c.keys === false || !shortcuts[c.id] ? undefined : keyLabel(shortcuts[c.id]!) })));
     for (const s of allSources(st)) if (s.items) take(s.title, s.items().map((i) => ({ ...i, group: s.title })));
     if (text && remote.q === text) {
       const seen = new Set<string>();
       for (const r of remote.rows) if (!seen.has(r.id)) { seen.add(r.id); out.push(r); }
     }
-    return out;
-  }, [text, st, keys.data, remote]);
+    // A quick filter keeps only what belongs to it; one result that came from two sources shows once (the first).
+    const filtered = chip === "all" ? out : out.filter((r) => r.chip === chip);
+    const keyed = new Set<string>();
+    const unique = filtered.filter((r) => { if (!r.dedupe) return true; if (keyed.has(r.dedupe)) return false; keyed.add(r.dedupe); return true; });
+    // With text, the groups follow a fixed order (what was searched for, then Trang and Lệnh); without text the order of the sources stays.
+    return text ? unique.map((r, n) => ({ r, n })).sort((a, b) => groupRank(a.r.group) - groupRank(b.r.group) || a.n - b.n).map((x) => x.r) : unique;
+  }, [text, st, keys.data, remote, chip, serverRecent]);
 
   const active = pick.q === text ? Math.max(0, Math.min(pick.i, rows.length - 1)) : 0;
   const setActive = (f: number | ((a: number) => number)) => setPick({ q: text, i: typeof f === "function" ? f(active) : f });
@@ -132,6 +145,10 @@ function PaletteDialog() {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (rows.length) setActive((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length);
+    } else if (e.key === "Tab" && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      const at = CHIPS.findIndex((c) => c.id === chip);
+      setChip(CHIPS[(at + (e.shiftKey ? -1 : 1) + CHIPS.length) % CHIPS.length]!.id);
     } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       const r = rows[active];
@@ -140,7 +157,7 @@ function PaletteDialog() {
   };
   // Group headers: the first row of each group.
   const header = (i: number) => (i === 0 || rows[i - 1]!.group !== rows[i]!.group ? rows[i]!.group : null);
-  const waiting = !!text && (remote.busy || remote.q !== text) && allSources(st).some((s) => s.search);
+  const waiting = !!text && (remote.busy || remote.q !== text);
 
   return (
     <Dialog.Root open onOpenChange={(o) => !o && closePalette()}>
@@ -151,7 +168,7 @@ function PaletteDialog() {
           data-palette
           data-testid="palette"
           onCloseAutoFocus={(e) => { if (ran.current) e.preventDefault(); }}
-          className="fade-up fixed left-1/2 top-2 z-[70] flex max-h-[85dvh] w-[calc(100vw-1rem)] max-w-[640px] -translate-x-1/2 flex-col overflow-hidden rounded-card border border-border bg-card shadow-lg sm:top-[12vh]"
+          className="fade-up fixed left-1/2 top-2 z-[70] flex max-h-[85dvh] w-[calc(100vw-1rem)] max-w-[640px] -translate-x-1/2 flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-lg sm:top-[12vh]"
         >
           <Dialog.Title className="sr-only">Bảng lệnh</Dialog.Title>
           <div className="flex items-center gap-2 border-b border-border-soft px-4">
@@ -166,10 +183,16 @@ function PaletteDialog() {
               aria-controls="palette-list"
               aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
               aria-label="Tìm trang, việc hay lệnh"
-              placeholder="Tìm trang, việc hay lệnh"
+              placeholder="Tìm deal, việc, bài viết, người, trang hay lệnh"
               data-testid="palette-input"
               className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
             />
+          </div>
+          <div role="tablist" aria-label="Lọc nhanh" className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-border-soft px-3 py-2" data-testid="palette-chips">
+            {CHIPS.map((c) => (
+              <button key={c.id} type="button" role="tab" tabIndex={-1} aria-selected={c.id === chip} data-testid={`palette-chip-${c.id}`} onClick={() => setChip(c.id)}
+                className={cn("h-7 shrink-0 rounded-full px-3 text-xs font-medium transition-colors", c.id === chip ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted")}>{c.label}</button>
+            ))}
           </div>
           <div ref={list} id="palette-list" role="listbox" aria-label="Kết quả" className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-2" data-testid="palette-list">
             {rows.map((r, i) => {
@@ -187,7 +210,7 @@ function PaletteDialog() {
                     onClick={() => choose(r)}
                     className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm sm:min-h-9", i === active ? "bg-primary-soft text-foreground" : "text-foreground")}
                   >
-                    {Icon && <Icon size={16} aria-hidden className="shrink-0 text-muted-foreground" />}
+                    {r.kind ? (() => { const k = styleOf(r.kind); return <span aria-hidden className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg", k.tone)}><k.icon size={14} /></span>; })() : Icon && <Icon size={16} aria-hidden className="shrink-0 text-muted-foreground" />}
                     <span className="min-w-0 flex-1 truncate">{r.label}</span>
                     {r.detail && <span className="max-w-[40%] shrink-0 truncate text-xs text-muted-foreground">{r.detail}</span>}
                     {r.shortcut && <kbd className="shrink-0 rounded border border-border bg-muted px-1.5 font-mono text-xs text-muted-foreground">{r.shortcut}</kbd>}
@@ -198,6 +221,9 @@ function PaletteDialog() {
             })}
             {rows.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground" data-testid="palette-empty" role="status">{waiting ? "Đang tìm..." : fold(text) ? `Không có gì khớp "${text}"` : "Chưa có gì để chọn"}</p>}
             {rows.length > 0 && waiting && <p className="px-3 py-2 text-xs text-muted-foreground" role="status">Đang tìm thêm...</p>}
+          </div>
+          <div className="hidden items-center gap-4 border-t border-border-soft px-4 py-2 text-xs text-muted-foreground sm:flex" aria-hidden>
+            <span>↑↓ chọn</span><span>Enter mở</span><span>Tab đổi nhóm</span><span className="ml-auto">Gõ không dấu cũng được</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

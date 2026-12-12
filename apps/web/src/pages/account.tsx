@@ -1,36 +1,42 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Bell, Clock, Monitor, Sparkles } from "lucide-react";
 import { Avatar } from "@/components/ui/person";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, Field, Input, Modal, Notice, PageTitle, Select, Table } from "@/components/ui/form";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-rows";
+import { StatusDot } from "@/components/ui/v2";
 import { formatRelative } from "@soe/shared";
 import { api, fmtTime } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
+import { roleLabels } from "@/lib/people";
 import { useMe } from "@/lib/session";
 import { GoogleCard } from "./google-card";
 
+/** The rule the server enforces (`assertPasswordPolicy`): 6 to 128 characters, no composition rules, common passwords refused. */
+export const PASSWORD_RULE = "Từ 6 đến 128 ký tự, không dùng mật khẩu quá phổ biến.";
+
+/** Cài đặt → Tài khoản: who I am, how I sign in, where I am signed in. */
 export function AccountPage() {
   const me = useMe().data;
-  const links = [{ to: "/tai-khoan/thong-bao", label: "Cài đặt thông báo", icon: Bell }, { to: "/nhac-hen", label: "Nhắc hẹn", icon: Clock }, { to: "/tai-khoan/token", label: "Kết nối AI", icon: Sparkles }] as const;
   return (
-    <div className="mx-auto flex max-w-[720px] flex-col gap-4">
-      <PageTitle>Tài khoản của tôi</PageTitle>
+    <div className="flex max-w-[720px] flex-col gap-5">
+      <PageTitle>Tài khoản</PageTitle>
       {me && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border bg-card p-4 shadow-sm" data-testid="account-profile">
-          <Avatar name={me.user.full_name} size="md" className="!size-12 !text-base" />
-          <div className="min-w-0 flex-1 basis-60">
-            <div className="text-base font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>
-            <div className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{me.user.email}</div>
+        <>
+          <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-[18px] shadow-card" data-testid="account-profile">
+            <Avatar name={me.user.full_name} size="md" className="!size-14 !text-xl" />
+            <div className="min-w-0 flex-1 basis-60">
+              <div className="text-[17px] font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>
+              <div className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{[me.user.email, me.user.title].filter(Boolean).join(", ")}</div>
+            </div>
           </div>
-          <div className="flex w-full flex-wrap gap-2 border-t border-border-soft pt-3">
-            {links.map((l) => (
-              <Link key={l.to} to={l.to} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-medium hover:border-primary-border hover:bg-primary-soft"><l.icon size={14} aria-hidden />{l.label}</Link>
-            ))}
-          </div>
-        </div>
+          <SettingsSection title="Thông tin cá nhân">
+            <SettingsRow label="Họ và tên"><span>{me.user.full_name}</span></SettingsRow>
+            <SettingsRow label="Số điện thoại"><span className={me.user.phone ? "" : "text-muted-foreground"}>{me.user.phone || "Chưa có"}</span></SettingsRow>
+            <SettingsRow label="Chức danh" hint="Quản trị viên đặt"><span className={me.user.title ? "" : "text-muted-foreground"}>{me.user.title || "Chưa có"}</span></SettingsRow>
+            <SettingsRow label="Vai trò"><span>{roleLabels(me.user.roles)}</span></SettingsRow>
+          </SettingsSection>
+        </>
       )}
       <Security />
       <GoogleCard />
@@ -42,23 +48,12 @@ export function AccountPage() {
 function Security() {
   const [open, setOpen] = useState(false);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Bảo mật</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[13px] font-medium">Mật khẩu</div>
-            <div className="text-xs text-muted-foreground">Tối thiểu 6 ký tự</div>
-          </div>
-          <Button variant="secondary" className="shrink-0" onClick={() => setOpen(true)}>
-            Đổi mật khẩu
-          </Button>
-        </div>
-      </CardContent>
+    <SettingsSection title="Đăng nhập">
+      <SettingsRow label="Mật khẩu" hint={PASSWORD_RULE}>
+        <Button variant="secondary" onClick={() => setOpen(true)}>Đổi mật khẩu</Button>
+      </SettingsRow>
       {open && <ChangePasswordDialog onClose={() => setOpen(false)} />}
-    </Card>
+    </SettingsSection>
   );
 }
 
@@ -84,14 +79,14 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
         <Field label="Mật khẩu hiện tại">
           <Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
         </Field>
-        <Field label="Mật khẩu mới" hint="Tối thiểu 6 ký tự. Đổi xong, các thiết bị khác bị đăng xuất.">
+        <Field label="Mật khẩu mới" hint={`${PASSWORD_RULE} Đổi xong, các thiết bị khác bị đăng xuất.`}>
           <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
         </Field>
         <ErrorText error={m.error} />
         {m.data && <Notice>Đã đổi mật khẩu. {m.data.other_sessions_revoked} thiết bị khác đã bị đăng xuất.</Notice>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            {m.data ? "Đóng" : "Hủy"}
+            {m.data ? "Đóng" : "Huỷ"}
           </Button>
           {!m.data && (
             <Button type="submit" disabled={m.isPending}>
@@ -114,7 +109,8 @@ interface SessionRow {
   last_seen_at: string;
 }
 
-const DEVICE_LIMIT = 5;
+/** The latest devices shown first; the rest behind "Xem thêm". */
+const DEVICE_LIMIT = 2;
 
 function Devices() {
   const qc = useQueryClient();
@@ -125,37 +121,19 @@ function Devices() {
   const shown = all ? rows : rows.slice(0, DEVICE_LIMIT);
   const hidden = rows.length - DEVICE_LIMIT;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Thiết bị đang đăng nhập{q.data ? ` (${rows.length})` : ""}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col text-sm">
-        <ErrorText error={q.error ?? revoke.error} />
-        {shown.map((s, i) => (
-          <div key={s.id} className={`flex min-h-12 items-center gap-3 py-1.5 ${i > 0 ? "border-t border-border-soft" : ""}`}>
-            <Monitor size={18} aria-hidden className="shrink-0 text-muted-foreground" />
-            <div className="min-w-0 flex-1" title={`Đăng nhập ${fmtTime(s.created_at)}`}>
-              <div className="truncate text-[13px] font-medium">{s.user_agent ?? "Không rõ thiết bị"}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {s.ip ?? "—"} · dùng gần nhất {formatRelative(s.last_seen_at).toLowerCase()}
-              </div>
-            </div>
-            {s.current ? (
-              <Badge tone="ok">Thiết bị này</Badge>
-            ) : (
-              <Button variant="ghost" className="shrink-0" onClick={() => revoke.mutate(s.id)}>
-                Đăng xuất
-              </Button>
-            )}
-          </div>
-        ))}
-        {hidden > 0 && (
-          <Button variant="ghost" className="mt-1 self-start" onClick={() => setAll((v) => !v)}>
-            {all ? "Thu gọn" : `Xem thêm ${hidden} thiết bị`}
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+    <SettingsSection title={`Thiết bị đang đăng nhập${q.data ? ` (${rows.length})` : ""}`}>
+      {(q.error || revoke.error) && <div className="px-[18px] py-3"><ErrorText error={q.error ?? revoke.error} /></div>}
+      {shown.map((s) => (
+        <SettingsRow key={s.id} label={<span className="block truncate" title={`Đăng nhập ${fmtTime(s.created_at)}`}>{s.user_agent ?? "Không rõ thiết bị"}</span>} hint={`${s.ip ?? "—"}, dùng gần nhất ${formatRelative(s.last_seen_at).toLowerCase()}`}>
+          {s.current ? <StatusDot tone="ok">Thiết bị này</StatusDot> : <Button variant="ghost" onClick={() => revoke.mutate(s.id)}>Đăng xuất</Button>}
+        </SettingsRow>
+      ))}
+      {hidden > 0 && (
+        <div className="px-[18px] py-2">
+          <Button variant="ghost" onClick={() => setAll((v) => !v)}>{all ? "Thu gọn" : `Xem thêm ${hidden} thiết bị`}</Button>
+        </div>
+      )}
+    </SettingsSection>
   );
 }
 
@@ -257,15 +235,9 @@ export function TokensPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle>Kết nối AI</PageTitle>
-      <p className="text-sm text-muted-foreground">
-        Dùng cho Claude Code, Codex, script. Chọn menu và mức cho kết nối; token chỉ hiện một lần lúc tạo và phải được Admin duyệt mới dùng được. Kết nối không bao giờ rộng hơn quyền của bạn.{" "}
-        <a href="https://github.com/duongidle/SoE_Hub/blob/main/docs/ket-noi-ai.md" target="_blank" rel="noreferrer" className="text-primary underline">Xem hướng dẫn kết nối AI</a>.
-      </p>
-      <Card>
-        <CardHeader>
-          <CardTitle>Tạo kết nối</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection title="Tạo kết nối" right={<a href="https://github.com/duongidle/SoE_Hub/blob/main/docs/ket-noi-ai.md" target="_blank" rel="noreferrer" className="text-[13px] text-primary hover:underline">Hướng dẫn kết nối AI</a>}>
+        <div className="px-[18px] py-3.5">
+          <p className="mb-3 text-xs text-muted-foreground">Dùng cho Claude Code, Codex, script. Token chỉ hiện một lần lúc tạo và phải được Admin duyệt mới dùng được. Kết nối không bao giờ rộng hơn quyền của bạn.</p>
           <form
             className="flex flex-col gap-3"
             onSubmit={(e) => {
@@ -327,8 +299,8 @@ export function TokensPage() {
               Tạo kết nối
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
       <TokenTable
         rows={q.data ?? []}
         onRevoke={(id) => revoke.mutate(id)}

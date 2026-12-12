@@ -184,7 +184,7 @@ function typeTone(type: string): "ok" | "info" | "warn" | "ai" | "primary" | "mu
 }
 
 const LAYER_LABEL = { basic: "Cơ bản", role: "Theo vai trò", team: "Theo team" } as const;
-const ROLE_NAMES: Record<string, string> = { manager: "Manager", leader: "Leader", user: "User" };
+const ROLE_NAMES: Record<string, string> = { manager: "Manager", leader: "Leader", user: "Nhân viên" };
 
 function TemplatePanel({ id, focusColumn, leaderName }: { id: string; focusColumn?: string; leaderName: (id: string | null) => string }) {
   const qc = useQueryClient();

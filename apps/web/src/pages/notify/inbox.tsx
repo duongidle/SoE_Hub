@@ -1,17 +1,23 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Check, CheckCheck, Clock, Pin, Plus, Search, Settings } from "lucide-react";
+import { Bell, Check, CheckCheck, ChevronDown, Pin, Plus, Search, Settings, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, buttonClass, ErrorText, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Button, ErrorText, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
+import { Segmented } from "@/components/ui/segmented";
 import { EmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, apiList, fmtTime, qs, type Page } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { useLeafChip } from "@/lib/page-chrome";
-import { can, type Me } from "@/lib/session";
+import { can, useMe, type Me } from "@/lib/session";
+import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
+import type { PageAction } from "@/lib/page-actions";
 import { AnnouncementsDialog } from "./announcements";
-import { ReminderForm } from "./reminders";
+import { CATEGORY_ICON, rowAction, snoozeUntil, SNOOZE_LABEL, type SnoozeKind } from "./model";
+import { ReminderForm, UpcomingReminders } from "./reminders";
 
 export interface NotificationRow {
   id: string;
@@ -24,6 +30,12 @@ export interface NotificationRow {
   data: { code?: string };
   read_at: string | null;
   created_at: string;
+  object_type?: string | null;
+  object_id?: string | null;
+  /** NULL: only to know. `open`: needs the person's action. `done`: handled. */
+  action_state?: "open" | "done" | null;
+  done_at?: string | null;
+  snooze_until?: string | null;
 }
 
 export const CATEGORY_LABEL: Record<string, string> = { account: "Tài khoản", datahub: "Datahub", ai: "Kết nối AI", deal: "Quản lý Deal", reminder: "Nhắc hẹn", digest: "Bản tin", announcement: "Thông báo chung", feedback: "Góp ý", workhub: "Workhub", form: "Form" };
@@ -72,7 +84,7 @@ function BoldNumbers({ text }: { text: string }) {
 }
 
 /** One notification: a flat row that opens its link and marks it read. The page the link opens shows "Không còn quyền xem" or "Đã bị xoá" by itself. */
-function Item({ n, onOpened, page }: { n: NotificationRow; onOpened?: () => void; page?: boolean }) {
+function Item({ n, onOpened }: { n: NotificationRow; onOpened?: () => void }) {
   const nav = useNavigate();
   const mark = useMarkRead();
   const open = () => {
@@ -81,38 +93,7 @@ function Item({ n, onOpened, page }: { n: NotificationRow; onOpened?: () => void
     if (n.link) void nav({ href: n.link });
   };
   const unread = !n.read_at;
-  const title = !page && n.category === "reminder" && !n.title.startsWith("Nhắc hẹn") ? `Nhắc hẹn · ${n.title}` : n.title;
-  if (page) {
-    // A reminder arrives as title "Nhắc hẹn" + its text: the text is the headline (the group chip already says "Nhắc hẹn").
-    const plainReminder = n.category === "reminder" && n.title === "Nhắc hẹn" && !!n.body;
-    const head = plainReminder ? n.body : title;
-    return (
-      <div className={cn("group relative transition-colors", unread ? "bg-primary/[0.04] hover:bg-primary/[0.08]" : "bg-card hover:bg-muted")}>
-        <button type="button" data-testid="notification-item" onClick={open} className={cn("flex w-full items-start gap-4 px-6 py-4 text-left", unread && "max-sm:pr-14")}>
-          <span className="flex w-2 shrink-0 justify-center pt-2">{unread && <span aria-label="Chưa đọc" className={cn("size-2 rounded-full", dotClass(n))} />}</span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-start justify-between gap-3">
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={cn("text-[14px] leading-snug [overflow-wrap:anywhere]", unread ? "font-bold text-foreground" : "font-medium text-foreground/80")}>
-                  {isPinned(n) && <Pin size={12} aria-label="Ghim" className="mr-1 inline" />}
-                  {head}
-                </span>
-                {CATEGORY_LABEL[n.category] && <span className="shrink-0 rounded-full bg-primary-soft px-2 py-px text-[10.5px] font-semibold text-primary">{CATEGORY_LABEL[n.category]}</span>}
-              </span>
-              <span className={cn("shrink-0 text-xs tabular-nums text-muted-foreground", unread && "sm:group-focus-within:invisible sm:group-hover:invisible")} title={fmtTime(n.created_at)}>{relTime(n.created_at)}</span>
-            </span>
-            {n.body && !plainReminder && <span className={cn("mt-1 block text-[13px] leading-relaxed [overflow-wrap:anywhere]", unread ? "text-foreground/80" : "text-muted-foreground")}><BoldNumbers text={n.body} /></span>}
-            {n.data?.code && <span className="mt-1 block font-mono text-lg tracking-widest">{n.data.code}</span>}
-          </span>
-        </button>
-        {unread && (
-          <button type="button" aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc" onClick={() => mark.mutate({ ids: [n.id] })} className="absolute right-4 top-3.5 flex size-7 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:border-primary hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
-            <Check size={14} aria-hidden />
-          </button>
-        )}
-      </div>
-    );
-  }
+  const title = n.category === "reminder" && !n.title.startsWith("Nhắc hẹn") ? `Nhắc hẹn · ${n.title}` : n.title;
   return (
     <button type="button" data-testid="notification-item" onClick={open} className={cn("flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors", unread ? "bg-primary/[0.04] hover:bg-primary/[0.08]" : "bg-card hover:bg-muted")}>
       <span className="flex w-2 shrink-0 justify-center pt-1.5">{unread && <span aria-label="Chưa đọc" className={cn("size-2 rounded-full", dotClass(n))} />}</span>
@@ -171,24 +152,10 @@ function Segments({ value, onChange }: { value: BellTab; onChange: (v: BellTab) 
   );
 }
 
-function Groups({ rows, onOpened, flat, page }: { rows: NotificationRow[]; onOpened?: () => void; flat?: boolean; page?: boolean }) {
-  if (flat) {
-    const sorted = [...rows.filter(isPinned), ...rows.filter((n) => !isPinned(n))];
-    return <div className="divide-y divide-border/60">{sorted.map((n) => <Item key={n.id} n={n} onOpened={onOpened} />)}</div>;
-  }
-  return (
-    <div className="flex flex-col gap-5">
-      {groups(rows).map((g, gi) => (
-        <section key={g.label} aria-label={g.label}>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{g.label}</h3>
-            {page && gi === 0 && <span className="text-xs text-muted-foreground">Hiển thị {rows.length} thông báo</span>}
-          </div>
-          <div className="divide-y divide-border/60 overflow-hidden rounded-card border border-border bg-card">{g.rows.map((n) => <Item key={n.id} n={n} onOpened={onOpened} page={page} />)}</div>
-        </section>
-      ))}
-    </div>
-  );
+/** The list of the bell: pinned announcements first, then the rest. */
+function BellList({ rows, onOpened }: { rows: NotificationRow[]; onOpened?: () => void }) {
+  const sorted = [...rows.filter(isPinned), ...rows.filter((n) => !isPinned(n))];
+  return <div className="divide-y divide-border/60">{sorted.map((n) => <Item key={n.id} n={n} onOpened={onOpened} />)}</div>;
 }
 
 /** The bell: unread count (live through SSE), the latest notifications in a popover (all / reminders / general announcements, unread switch, "+" for a new reminder), and a toast for a new important one while the app is open. */
@@ -202,13 +169,14 @@ export function BellButton({ me }: { me: Me }) {
   const canRemind = can(me, "notification:manage");
   const canAnnounce = can(me, "notification:announce");
   const mark = useMarkRead();
-  const count = useQuery({ queryKey: ["unread"], queryFn: () => api<{ unread: number }>("GET", "/notifications/unread-count"), enabled, retry: false });
+  const count = useQuery({ queryKey: ["unread"], queryFn: () => api<{ unread: number; action?: number }>("GET", "/notifications/unread-count"), enabled, retry: false });
   const category = tab === "all" ? "" : tab;
   const fetchList = (cat: string, unread: boolean) => apiList<NotificationRow>(`/notifications${qs({ limit: 20, category: cat, unread_only: unread })}`);
   // The watcher (all, 20 newest) always runs for the toast; the shown list is the same query until a filter is chosen.
   const watch = useQuery({ queryKey: ["notifications", "bell", "", false], queryFn: () => fetchList("", false), enabled, retry: false });
   const shown = useQuery({ queryKey: ["notifications", "bell", category, unreadOnly], queryFn: () => fetchList(category, unreadOnly), enabled: enabled && open, retry: false });
   const n = count.data?.unread ?? 0;
+  const needs = count.data?.action ?? 0;
 
   // A new important notification pops a toast. The first load only records what is already there.
   const seen = useRef<Set<string> | null>(null);
@@ -264,11 +232,14 @@ export function BellButton({ me }: { me: Me }) {
           </div>
         </div>
         <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto">
-          {shown.isLoading ? <p className="px-5 py-6 text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="px-6 py-14 text-center text-[13px] font-semibold text-foreground">Không có thông báo nào</p> : <Groups flat rows={rows} onOpened={() => setOpen(false)} />}
+          {shown.isLoading ? <p className="px-5 py-6 text-muted-foreground">Đang tải...</p> : rows.length === 0 ? <p className="px-6 py-14 text-center text-[13px] font-semibold text-foreground">Không có thông báo nào</p> : <BellList rows={rows} onOpened={() => setOpen(false)} />}
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 px-5 py-2.5">
           {canAnnounce ? <button type="button" onClick={() => { setOpen(false); setAnnouncing(true); }} className="text-xs font-medium text-muted-foreground hover:text-primary">Gửi thông báo chung</button> : <span />}
-          <Link to="/thong-bao" onClick={() => setOpen(false)} className="text-xs font-medium text-primary hover:underline">Xem tất cả</Link>
+          <div className="flex items-center gap-3">
+            {needs > 0 && <Link to="/thong-bao" search={{ tab: "action" } as never} onClick={() => setOpen(false)} className="text-xs font-medium text-primary hover:underline" data-testid="bell-needs-action">{needs} cần xử lý</Link>}
+            <Link to="/thong-bao" search={{ tab: "all" } as never} onClick={() => setOpen(false)} className="text-xs font-medium text-primary hover:underline">Xem tất cả</Link>
+          </div>
         </div>
       </Popover>
       {announcing && <AnnouncementsDialog mode="compose" onClose={() => setAnnouncing(false)} />}
@@ -279,8 +250,100 @@ export function BellButton({ me }: { me: Me }) {
   );
 }
 
-/** The full list: filter by group, unread only, search (server side, 300 ms after typing), keyset paging. */
+/** Cần xử lý: Xong, Nhắc lại sau, Hoàn tác (one place for the page rows). */
+function useActionOps() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["notifications"] });
+    void qc.invalidateQueries({ queryKey: ["unread"] });
+  };
+  const reopen = useMutation({ mutationFn: (ids: string[]) => api("POST", "/notifications/action/reopen", { ids }), onSuccess: refresh, onError: () => notify.error("Không hoàn tác được. Thử lại.") });
+  const done = useMutation({
+    mutationFn: (ids: string[]) => api("POST", "/notifications/action/done", { ids }).then(() => ids),
+    onSuccess: (ids) => {
+      refresh();
+      notify.ok("Đã xong", { label: "Hoàn tác", onClick: () => reopen.mutate(ids) });
+    },
+    onError: () => notify.error("Không đánh dấu xong được. Thử lại."),
+  });
+  const snooze = useMutation({
+    mutationFn: (v: { ids: string[]; until: Date }) => api("POST", "/notifications/action/snooze", { ids: v.ids, until: v.until.toISOString() }).then(() => v.ids),
+    onSuccess: (ids) => {
+      refresh();
+      notify.ok("Sẽ nhắc lại sau", { label: "Hoàn tác", onClick: () => reopen.mutate(ids) });
+    },
+    onError: () => notify.error("Không hoãn được. Thử lại."),
+  });
+  return { done, snooze, reopen };
+}
+
+const ROW_BTN = "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted";
+
+/** One row of the page: icon, text (opens the link and marks it read), the one button that handles it, and on hover Xong and Nhắc lại sau. */
+function PageRow({ n, canPay, ops }: { n: NotificationRow; canPay: boolean; ops: ReturnType<typeof useActionOps> }) {
+  const nav = useNavigate();
+  const mark = useMarkRead();
+  const unread = !n.read_at;
+  const Icon = CATEGORY_ICON[n.category] ?? Bell;
+  const act = rowAction(n, canPay);
+  const open = () => {
+    if (unread) mark.mutate({ ids: [n.id] });
+    if (n.link) void nav({ href: n.link });
+  };
+  // A reminder arrives as title "Nhắc hẹn" + its text: the text is the headline.
+  const plainReminder = n.category === "reminder" && n.title === "Nhắc hẹn" && !!n.body;
+  const head = plainReminder ? n.body : n.title;
+  const waiting = n.action_state === "open";
+  const finished = n.action_state === "done";
+  const now = new Date();
+  return (
+    <div data-testid="notification-item" data-state={n.action_state ?? "info"} className={cn("group relative flex gap-3 border-b border-border-soft px-4 py-3 last:border-b-0 transition-colors", unread ? "bg-primary/[0.05]" : "hover:bg-muted/40")}>
+      <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-[10px]", unread ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground")}><Icon size={17} /></span>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={open} className="block w-full text-left">
+          <span className={cn("block text-[13px] leading-5 [overflow-wrap:anywhere]", unread ? "font-semibold text-foreground" : "font-medium text-foreground/85")}>
+            {isPinned(n) && <Pin size={12} aria-label="Ghim" className="mr-1 inline" />}
+            {head}
+          </span>
+          {n.body && !plainReminder && <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]"><BoldNumbers text={n.body} /></span>}
+          {n.data?.code && <span className="mt-1 block font-mono text-lg tracking-widest">{n.data.code}</span>}
+          <span className="mt-0.5 block text-xs text-muted-foreground" title={fmtTime(n.created_at)}>
+            {CATEGORY_LABEL[n.category] ?? n.category}, {formatWhen(n.created_at)}
+            {finished && n.done_at ? ` · Xong ${formatWhen(n.done_at)}` : ""}
+          </span>
+        </button>
+        {act && <div className="mt-2"><Button variant="secondary" onClick={() => { if (unread) mark.mutate({ ids: [n.id] }); void nav({ href: act.href }); }} data-testid="notification-action">{act.label}</Button></div>}
+      </div>
+      {unread && <span aria-label="Chưa đọc" className="mt-2 size-2 shrink-0 rounded-full bg-primary" />}
+      <div className="absolute right-3 top-2 flex items-center gap-0.5 rounded-[10px] border border-border-soft bg-card p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">
+        {waiting && (
+          <>
+            <button type="button" className={ROW_BTN} onClick={() => ops.done.mutate([n.id])} data-testid="notification-done"><Check size={14} aria-hidden /> Xong</button>
+            <Menu trigger={<button type="button" className={ROW_BTN} data-testid="notification-snooze">Nhắc lại sau <ChevronDown size={13} aria-hidden /></button>}>
+              {(["1h", "afternoon", "tomorrow"] as SnoozeKind[]).map((k) => {
+                const until = snoozeUntil(k, now);
+                return until ? <MenuItem key={k} onSelect={() => ops.snooze.mutate({ ids: [n.id], until })}>{SNOOZE_LABEL[k]}</MenuItem> : null;
+              })}
+            </Menu>
+          </>
+        )}
+        {finished && <button type="button" className={ROW_BTN} onClick={() => ops.reopen.mutate([n.id])} data-testid="notification-reopen"><Undo2 size={14} aria-hidden /> Hoàn tác</button>}
+        {!waiting && !finished && unread && (
+          <button type="button" aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc" onClick={() => mark.mutate({ ids: [n.id] })} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-primary"><Check size={14} aria-hidden /></button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type PageTab = "action" | "all" | "done";
+const URL_DEFAULTS = { tab: "action" };
+
+/** The page: tabs (Cần xử lý first, then Tất cả, Đã xong), a group and search filter, the rows grouped by day; at the right the coming reminders. */
 export function NotificationsPage() {
+  const me = useMe().data;
+  const [u, setU] = useUrlState(URL_DEFAULTS);
+  const tab: PageTab = u.tab === "all" || u.tab === "done" ? u.tab : "action";
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState("");
   const [term, setTerm] = useState("");
@@ -290,45 +353,60 @@ export function NotificationsPage() {
     return () => clearTimeout(id);
   }, [term]);
   const mark = useMarkRead();
-  const count = useQuery({ queryKey: ["unread"], queryFn: () => api<{ unread: number }>("GET", "/notifications/unread-count"), retry: false });
+  const ops = useActionOps();
+  const count = useQuery({ queryKey: ["unread"], queryFn: () => api<{ unread: number; action?: number }>("GET", "/notifications/unread-count"), retry: false });
   const unread = count.data?.unread ?? 0;
+  const waiting = count.data?.action ?? 0;
   useLeafChip(unread > 0 ? `${unread} chưa đọc` : null);
   const q = useInfiniteQuery({
-    queryKey: ["notifications", "page", unreadOnly, category, search],
+    queryKey: ["notifications", "page", tab, unreadOnly, category, search],
     initialPageParam: "" as string,
-    queryFn: ({ pageParam }): Promise<Page<NotificationRow>> => apiList<NotificationRow>(`/notifications${qs({ limit: 30, unread_only: unreadOnly, category, q: search, cursor: pageParam })}`),
+    queryFn: ({ pageParam }): Promise<Page<NotificationRow>> => apiList<NotificationRow>(`/notifications${qs({ limit: 30, tab, unread_only: unreadOnly, category, q: search, cursor: pageParam })}`),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
+  const canPay = can(me, "deal:payment:write");
+  const filtered = unreadOnly || !!category || !!search;
+  const items: PageAction[] = [{ key: "settings", label: "Cài đặt thông báo", icon: Settings, to: "/tai-khoan/thong-bao", priority: "secondary" }];
   return (
-    <div>
-      <PageTitle
-        actions={
-          <>
-            <Link to="/nhac-hen" className={buttonClass({ variant: "secondary" })}><Clock size={14} aria-hidden /> Nhắc hẹn</Link>
-            <Link to="/tai-khoan/thong-bao" className={buttonClass({ variant: "secondary" })}><Settings size={14} aria-hidden /> Cài đặt</Link>
-            <button type="button" disabled={unread === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })} className={buttonClass({ variant: "secondary", className: "border-primary-border bg-primary-soft text-primary hover:bg-primary-soft disabled:opacity-50" })}>
-              <Check size={14} aria-hidden /> Đánh dấu tất cả đã đọc
-            </button>
-          </>
-        }
-      >
-        Thông báo
-      </PageTitle>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Select aria-label="Nhóm" className="!w-48" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">Mọi nhóm</option>
-          {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </Select>
-        <UnreadToggle on={unreadOnly} count={unread} onClick={() => setUnreadOnly((v) => !v)} />
-        <div className="relative w-full sm:ml-auto sm:w-72">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-          <Input className="pl-8" aria-label="Tìm thông báo" placeholder="Tìm tiêu đề, tên deal, nội dung…" maxLength={100} value={term} onChange={(e) => setTerm(e.target.value)} />
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <PageTitle items={items}>Thông báo</PageTitle>
+      <section aria-label="Danh sách thông báo" className="min-w-0 overflow-hidden rounded-card border border-border bg-card shadow-card">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border-soft px-4 py-3">
+          <Segmented<PageTab> role="tab" label="Nhóm thông báo" value={tab} onChange={(v) => setU({ tab: v })} items={[
+            { value: "action", label: "Cần xử lý", count: waiting > 0 ? waiting : undefined, testid: "tab-action" },
+            { value: "all", label: "Tất cả", testid: "tab-all" },
+            { value: "done", label: "Đã xong", testid: "tab-done" },
+          ]} />
+          <div className="flex-1" />
+          <div className="relative w-full sm:w-52">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+            <Input className="pl-8" aria-label="Tìm thông báo" placeholder="Tìm thông báo" maxLength={100} value={term} onChange={(e) => setTerm(e.target.value)} />
+          </div>
+          <Select aria-label="Nhóm" className="!w-40" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Mọi module</option>
+            {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+          {tab === "all" && <UnreadToggle on={unreadOnly} count={unread} onClick={() => setUnreadOnly((v) => !v)} />}
+          <Button variant="ghost" disabled={unread === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })}><Check size={14} aria-hidden /> Đánh dấu đã đọc hết</Button>
         </div>
-      </div>
-      <ErrorText error={q.error ?? mark.error} />
-      {rows.length === 0 && !q.isLoading ? <EmptyState title="Không có thông báo" /> : <Groups page rows={rows} />}
-      {q.hasNextPage && <div className="mt-3 text-center"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
+        <ErrorText error={q.error ?? mark.error} />
+        {rows.length === 0 && !q.isLoading ? (
+          filtered ? <EmptyState title="Không có thông báo nào khớp" cta={{ label: "Xoá bộ lọc", onClick: () => { setUnreadOnly(false); setCategory(""); setTerm(""); } }} />
+          : tab === "action" ? <EmptyState title="Không có gì cần xử lý" cta={{ label: "Xem tất cả thông báo", onClick: () => setU({ tab: "all" }) }} />
+          : tab === "done" ? <EmptyState title="Chưa có thông báo nào xong" />
+          : <EmptyState title="Không có thông báo" />
+        ) : (
+          groups(rows).map((g) => (
+            <div key={g.label} role="group" aria-label={g.label}>
+              <div className="px-4 pb-1 pt-3 text-xs font-semibold text-muted-foreground">{g.label}</div>
+              {g.rows.map((n) => <PageRow key={n.id} n={n} canPay={canPay} ops={ops} />)}
+            </div>
+          ))
+        )}
+        {q.hasNextPage && <div className="p-3 text-center"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
+      </section>
+      <UpcomingReminders />
     </div>
   );
 }
