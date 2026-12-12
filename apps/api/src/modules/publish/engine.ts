@@ -459,4 +459,4 @@ export async function listMine(ctx: Ctx, k: PostKind, o: { state?: string; limit
   };
 }
 
-for (const t of ["posts", "post_versions"]) registerOwnedTable(t);
+for (const t of ["posts", "post_versions", "post_feedback"]) registerOwnedTable(t);

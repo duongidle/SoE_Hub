@@ -11,7 +11,7 @@ import { STRUCTURE_EVENT } from "../datahub/shared";
 import { createTableIn } from "../datahub/structure";
 import { updateColumn } from "../datahub/columns";
 import { TableSchema } from "../datahub/table-schema";
-import { AUTO_INPUTS, ensureQuizColumns, isGraded, isManual } from "./quiz";
+import { AUTO_INPUTS, avgScoreSql, ensureQuizColumns, isGraded, isManual, round } from "./quiz";
 import { noteOpened } from "../home/recent";
 import {
   AudienceSchema, FORM_ACCESS, FORM_STATUSES, Id, OptionsSchema, VERSION_COLUMN_NAME, fillable, formFromDb, latestConfig, liveColumns, loadFormRow, loadOwnForm, newCode,
@@ -28,7 +28,7 @@ export interface FormIssue {
   column?: string;
 }
 
-const FormOut = z.object({
+export const FormOut = z.object({
   id: Id,
   name: z.string(),
   status: z.enum(FORM_STATUSES),
@@ -51,6 +51,18 @@ const FormOut = z.object({
   is_quiz: z.boolean(),
   response_count: z.number().int(),
   last_response_at: z.string().nullable(),
+  /** Phản hồi trong 7 ngày qua (mọi form). */
+  responses_7d: z.number().int(),
+  /** Bài kiểm tra (bản đã xuất bản): số phiếu còn câu chấm tay chưa chấm. null khi form không phải bài kiểm tra. */
+  pending_grade: z.number().int().nullable(),
+  /** Bài kiểm tra: điểm trung bình của phiếu đã chấm xong, cùng thang với tab Phản hồi (`scale` 100: trên 100; `raw`: điểm gốc). null khi chưa có phiếu nào chấm xong. */
+  avg_score: z.number().nullable(),
+  /** Điểm tối đa của thang trên: 100, hoặc trung bình điểm tối đa (thang gốc). null khi `avg_score` null. */
+  avg_score_max: z.number().nullable(),
+  /** Link công khai đang nhận phản hồi (chủ có thể tắt, bật lại). Chỉ có nghĩa với form mở cho mọi người (`access = public`). */
+  link_enabled: z.boolean(),
+  /** Lần nhắc người chưa điền gần nhất (giới hạn mỗi form một lần mỗi 24 giờ). */
+  last_nudge_at: z.string().nullable(),
   version: z.number().int(),
   created_at: z.string(),
   deleted_at: z.string().nullable(),
@@ -63,7 +75,43 @@ export function disabledIds(cfg: FormConfig, cols: Map<string, LiveColumn>, hasT
   return out;
 }
 
-async function summary(db: Executor, f: FormRow, extra: { responses?: number; last?: string | null; tableName?: string | null; datahubId?: string | null; alive?: boolean } = {}) {
+export interface FormStats {
+  responses_7d: number;
+  pending_grade: number | null;
+  avg_score: number | null;
+  avg_score_max: number | null;
+}
+
+/**
+ * Numbers of the list cards, for several forms in ONE statement (no query per form). Quiz numbers use the PUBLISHED configuration like the Phản hồi tab
+ * (`form.response.summary`): same rows (the live rows of the table), same scale, same average (`avgScoreSql`).
+ */
+export async function formStats(db: Executor, forms: FormRow[]): Promise<Map<string, FormStats>> {
+  const out = new Map<string, FormStats>();
+  if (forms.length === 0) return out;
+  const r = await db.execute(sql`/*scope:system*/ SELECT f.id, (SELECT count(*)::int FROM form_responses r WHERE r.form_id = f.id AND r.created_at > now() - interval '7 days') AS responses_7d,
+      coalesce(fv.config->'quiz'->>'enabled', 'false') = 'true' AS quiz_on, coalesce(fv.config->'quiz'->>'scale', 'raw') = '100' AS is_hundred, qs.pending, qs.avg_score, qs.avg_max
+    FROM forms f LEFT JOIN form_versions fv ON fv.form_id = f.id AND fv.version = f.published_version
+    LEFT JOIN LATERAL (SELECT (count(*) FILTER (WHERE s.result = 'pending'))::int AS pending, ${avgScoreSql(sql`coalesce(fv.config->'quiz'->>'scale', 'raw') = '100'`)} AS avg_score,
+        avg(s.max_score) FILTER (WHERE s.result <> 'pending') AS avg_max
+      FROM form_scores s WHERE coalesce(fv.config->'quiz'->>'enabled', 'false') = 'true' AND s.form_id = f.id AND s.row_id IN (SELECT id FROM dh_rows WHERE table_id = f.table_id AND deleted_at IS NULL)) qs ON true
+    WHERE f.id = ANY(${`{${forms.map((f) => f.id).join(",")}}`}::uuid[])`);
+  const byId = new Map(forms.map((f) => [f.id, f]));
+  for (const x of r.rows as Raw[]) {
+    const f = byId.get(x.id as string)!;
+    const quiz = !!x.quiz_on || !!f.draft.quiz?.enabled;
+    const avg = x.avg_score === null || x.avg_score === undefined ? null : round(Number(x.avg_score));
+    out.set(x.id as string, {
+      responses_7d: x.responses_7d as number,
+      pending_grade: quiz ? ((x.pending as number | null) ?? 0) : null,
+      avg_score: avg,
+      avg_score_max: avg === null ? null : x.is_hundred ? 100 : round(Number(x.avg_max)),
+    });
+  }
+  return out;
+}
+
+export async function summary(db: Executor, f: FormRow, extra: { responses?: number; last?: string | null; tableName?: string | null; datahubId?: string | null; alive?: boolean; stats?: FormStats } = {}) {
   const responses = extra.responses ?? (await responseCount(db, f.id));
   let tableName = extra.tableName;
   let alive = extra.alive;
@@ -83,10 +131,11 @@ async function summary(db: Executor, f: FormRow, extra: { responses?: number; la
   }
   const st = stateOf(f, { now: new Date(), responses, tableAlive: f.tableId ? !!alive : true });
   const published = await latestConfig(db, f);
+  const stats = extra.stats ?? (await formStats(db, [f])).get(f.id)!;
   return {
     id: f.id, name: f.name, status: f.status, state: st.state, state_reason: st.reason ?? null, code: f.code, link_path: `/f/${f.code}`, access: f.access, audience: f.audience, options: f.options,
     notify_new_response: f.notifyNewResponse, table_id: f.tableId, table_name: tableName ?? null, datahub_id: datahubId ?? null, published_version: f.publishedVersion,
-    has_unpublished: !published || stableJson(published) !== stableJson(f.draft), is_quiz: !!f.draft.quiz?.enabled, response_count: responses, last_response_at: last, version: f.version, created_at: f.createdAt, deleted_at: f.deletedAt,
+    has_unpublished: !published || stableJson(published) !== stableJson(f.draft), is_quiz: !!f.draft.quiz?.enabled, response_count: responses, last_response_at: last, ...stats, link_enabled: f.linkEnabled, last_nudge_at: f.lastNudgeAt, version: f.version, created_at: f.createdAt, deleted_at: f.deletedAt,
   };
 }
 
@@ -411,10 +460,13 @@ export const formManageOperations = [
           (SELECT max(r.created_at) FROM form_responses r WHERE r.form_id = f.id) AS last_at, t.name AS table_name, t.datahub_id AS table_datahub_id, (t.deleted_at IS NULL AND d.deleted_at IS NULL) AS table_alive
         FROM forms f LEFT JOIN dh_tables t ON t.id = f.table_id LEFT JOIN dh_datahubs d ON d.id = t.datahub_id
         WHERE /*scope:system*/ f.owner_id = ${ctx.actor.userId}::uuid AND ${trashed ? sql`f.deleted_at IS NOT NULL` : sql`f.deleted_at IS NULL`} ORDER BY f.created_at DESC, f.id`);
+      const forms = (rows.rows as Raw[]).map((r) => ({ r, f: formFromDb(r) }));
+      // The numbers of the cards (7 days, quiz) for all forms of the page in one statement.
+      const stats = await formStats(ctx.db, forms.map((x) => x.f));
       const items = [];
-      for (const r of rows.rows as Raw[]) {
+      for (const { r, f } of forms) {
         const last = r.last_at ? new Date(r.last_at as string | Date).toISOString() : null;
-        items.push(await summary(ctx.db, formFromDb(r), { responses: r.responses as number, last, tableName: (r.table_name as string | null) ?? null, datahubId: (r.table_datahub_id as string | null) ?? null, alive: r.table_alive === null ? true : !!r.table_alive }));
+        items.push(await summary(ctx.db, f, { responses: r.responses as number, last, tableName: (r.table_name as string | null) ?? null, datahubId: (r.table_datahub_id as string | null) ?? null, alive: r.table_alive === null ? true : !!r.table_alive, stats: stats.get(f.id)! }));
       }
       return { items, nextCursor: null, total: items.length };
     },

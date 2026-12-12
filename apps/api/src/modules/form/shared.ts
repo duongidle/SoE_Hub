@@ -59,6 +59,9 @@ export interface FormRow {
   audience: Audience;
   options: FormOptions;
   notifyNewResponse: boolean;
+  /** The public link takes responses (V1-S2). */
+  linkEnabled: boolean;
+  lastNudgeAt: string | null;
   draft: FormConfig;
   publishedVersion: number;
   version: number;
@@ -79,6 +82,8 @@ export function formFromDb(r: Raw): FormRow {
     audience: AudienceSchema.parse(r.audience ?? {}),
     options: (r.options ?? {}) as FormOptions,
     notifyNewResponse: !!r.notify_new_response,
+    linkEnabled: r.link_enabled === undefined ? true : !!r.link_enabled,
+    lastNudgeAt: r.last_nudge_at ? new Date(r.last_nudge_at as string | Date).toISOString() : null,
     draft: FormConfigSchema.parse(Object.keys((r.draft as object) ?? {}).length ? r.draft : emptyConfig(r.name as string)),
     publishedVersion: r.published_version as number,
     version: r.version as number,

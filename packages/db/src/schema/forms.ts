@@ -37,6 +37,10 @@ export const forms = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     publishedVersion: integer("published_version").notNull().default(0),
+    /** V1-S2: the public link takes responses (false = the owner switched the link off; the code stays). Only the public endpoints look at it. */
+    linkEnabled: boolean("link_enabled").notNull().default(true),
+    /** V1-S2: when the owner last reminded the people who had not filled (one reminder per form per 24 hours). */
+    lastNudgeAt: timestamp("last_nudge_at", { withTimezone: true, mode: "date" }),
   },
   (t) => [uniqueIndex("forms_code_uq").on(t.code), index("forms_owner_idx").on(t.ownerId, t.createdAt.desc()), index("forms_table_idx").on(t.tableId)],
 );

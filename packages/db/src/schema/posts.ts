@@ -71,3 +71,21 @@ export const postVersions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.postId, t.version] })],
 );
+
+/** "Bài này có giúp ích không" (V1-S2): one vote per person per post, can be changed. `reason` only with helpful = false (one line, 300 characters). Names are never read back to authors or reviewers. */
+export const postFeedback = pgTable(
+  "post_feedback",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    helpful: boolean("helpful").notNull(),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] })],
+);

@@ -13,7 +13,7 @@ import { assertColumnKey } from "../datahub/types";
 import { userIdsOf } from "../datahub/user-values";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { flatten, labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
-import { isGraded, isManual, RESULT_LABEL, rubricPoints, scoreCells, summarize, totals, round, type ItemScore, type Result } from "./quiz";
+import { avgScoreSql, isGraded, isManual, RESULT_LABEL, rubricPoints, scoreCells, summarize, totals, round, type ItemScore, type Result } from "./quiz";
 import { Id, liveColumns, loadFormRow, ownerCtx, responseCount, stateOf, tableAlive, versionConfig, type FormRow } from "./shared";
 
 type Raw = Record<string, unknown>;
@@ -600,7 +600,7 @@ export const gradeOperations = [
         const s = (await ctx.db.execute(sql`/*scope:system*/ SELECT
             (count(*) FILTER (WHERE s.result = 'pending'))::int AS pending,
             (count(*) FILTER (WHERE s.result <> 'pending'))::int AS graded,
-            avg(CASE WHEN ${hundred}::boolean THEN (CASE WHEN s.max_score > 0 THEN s.score / s.max_score * 100 ELSE 0 END) ELSE s.score END) FILTER (WHERE s.result <> 'pending') AS avg_score,
+            ${avgScoreSql(sql`${hundred}::boolean`)} AS avg_score,
             avg(s.max_score) FILTER (WHERE s.result <> 'pending') AS avg_max,
             (count(*) FILTER (WHERE s.result = 'pass'))::int AS pass_n,
             (count(*) FILTER (WHERE s.result IN ('pass', 'fail')))::int AS judged

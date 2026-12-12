@@ -6,7 +6,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { NOTIFICATION_TYPES } from "../notification/catalog";
 import { notify, stableId } from "../notification/notify";
 import { dueFor, milestoneSchema, registerDigestSection, runCaughtUp, sendDueByPerson, vnShow, whenText, type DigestPart, type Milestone } from "../notification/due-engine";
-import { inboxCond } from "./queries";
+import { inboxCounts } from "./inbox-prefs";
 import { taskLink } from "./notify";
 import { readTreeSetting, writeTreeSetting } from "./settings";
 
@@ -213,11 +213,8 @@ export async function workspaceDigestCounts(db: Db, day: string, ids: string[]):
       UNION ALL SELECT w.user_id, t.id FROM ws_tasks t JOIN ws_task_watchers w ON w.task_id = t.id WHERE /*scope:system*/ t.deleted_at IS NULL AND t.kind = 'meeting' AND t.status IN ('todo', 'doing') AND t.plan_start >= ${start.toISOString()}::timestamptz AND t.plan_start < ${end.toISOString()}::timestamptz AND w.user_id = ANY(${arr(ids)})
     ) x WHERE u IS NOT NULL GROUP BY u`)).rows as { u: string; n: number }[];
   for (const r of meet) out.get(r.u)!.meetings = r.n;
-  // The Inbox is the one condition of the Inbox screen (`inboxCond`), counted per person.
-  for (const id of ids) {
-    const [r] = (await db.execute(sql`SELECT count(*)::int AS n FROM ws_tasks t WHERE /*scope:system*/ ${inboxCond(id)}`)).rows as { n: number }[];
-    out.get(id)!.inbox = r?.n ?? 0;
-  }
+  // The Inbox is the one condition of the Inbox screen (`inboxWhere` in `inbox-prefs.ts`), counted per person.
+  for (const [id, n] of await inboxCounts(db, ids)) out.get(id)!.inbox = n;
   return out;
 }
 

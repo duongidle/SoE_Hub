@@ -77,6 +77,13 @@ export const notificationEvents: EventDef[] = [
     audience: () => null,
   },
   {
+    name: "form.response.submitted",
+    version: 1,
+    description: "Một người đăng nhập đã gửi phiếu của form nội bộ. Chỉ để chuyển Xong thông báo Nhắc điền form của chính người đó.",
+    schema: z.object({ form_id: z.uuid(), user_id: z.uuid() }),
+    audience: () => null,
+  },
+  {
     name: "form.response.graded",
     version: 1,
     description: "Một bài làm đã chấm xong hết các câu (có kết quả). Chỉ để chuyển Xong thông báo Bài làm chờ chấm.",

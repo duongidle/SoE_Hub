@@ -13,7 +13,8 @@ import { openDueRequest } from "./due-requests";
 import { tagsOf, tagWithDescendants } from "./tags";
 import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
 import { driveOfTask } from "./google/task-drive";
-import { impliesRole, inboxPred, taskVisibleSql, uuidArray, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
+import { inboxExtra, inboxWhere } from "./inbox-prefs";
+import { impliesRole, taskVisibleSql, uuidArray, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
 
 export const taskFields: FieldMap = {
   id: { type: "uuid", expr: sql`t.id` },
@@ -53,15 +54,6 @@ export const taskFields: FieldMap = {
 // The names are scalar sub-queries, not joins: they run for the rows of the page only, after the sort and the limit.
 const from = sql`ws_tasks t`;
 const OPEN_SQL = sql`t.status IN ('todo', 'doing', 'review')`;
-
-/**
- * The Inbox of one person (design 2.1): open tasks they receive, or created by them with no receiver, that miss a place (list or attached row; a sub-task
- * follows its parent), a priority (a meeting needs none), a deadline or a receiver. The loose condition repeats the text of the partial index so that
- * Postgres uses it; the exact condition follows.
- */
-export function inboxCond(userId: string): SQL {
-  return inboxPred(userId, sql.raw("t"));
-}
 
 interface ListParams {
   filter?: FilterNode | null;
@@ -131,9 +123,12 @@ async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, e
     ...opts.filter,
     ...(wheres.length > 0 ? { where: (a: SQL) => sql.join(wheres.map((w) => w(a)), sql` AND `) } : {}),
   };
+  // The extra criteria of the person's Inbox (V1-S2): they only widen it, so they add a third branch to the visibility union and an OR to the exact condition.
+  const inboxX = i.in_inbox ? await inboxExtra(ctx, v) : null;
   const inbox: TaskFilter[] = [
     { ...push, ...(push.assigneeIds ? {} : { assigneeIds: [v.userId] }), where: (a) => (push.where ? sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL) AND ${push.where(a)}` : sql`(${a}.list_id IS NULL OR ${a}.priority IS NULL OR ${a}.due_date IS NULL)`) },
     { ...push, unassigned: true, createdBy: v.userId },
+    ...(inboxX ? [{ ...push, where: (a: SQL) => (push.where ? sql`${push.where(a)} AND ${inboxX.where(a)}` : inboxX.where(a)) }] : []),
   ];
   // A name search checks the rules on the tasks the trigram index selects ("candidates first", see `visiblePred`); every other read pushes its filter into the UNION.
   // The same for a filter that names a tag (the tag index gives the small set; the union of branches would repeat the tag test nine times, 1.3 s for a Manager at 500k tasks, 10P-B).
@@ -150,7 +145,7 @@ async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, e
   else if (st === "closed") conds.push(sql`t.status IN ('done', 'wont_do', 'cancelled')`);
   else if (st !== "all") conds.push(sql`t.status = ${st}`);
   conds.push(...extra);
-  if (i.in_inbox) conds.push(inboxCond(v.userId));
+  if (i.in_inbox) conds.push(inboxWhere(v, sql.raw("t"), inboxX, { all: opts.all === true }));
   if (adv) conds.push(adv.where(sql.raw("t"), undefined, { all: opts.all === true }));
   if (i.approver_id) conds.push(sql`t.current_approver_id = ${i.approver_id}::uuid`);
   // A parent tag finds the tasks of its children too (design 9.5).
@@ -169,18 +164,39 @@ async function taskQuery(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, e
 /** `opts.visible`: a `SELECT id` that replaces the shared visibility function, for the one path that opens tasks from a Datahub row (design 4, rule 7; `rows.ts`). */
 export async function listTasks(ctx: Ctx, i: TaskListFilters & ListParams, v: Viewer, extra: SQL[] = [], opts: { visible?: SQL; filter?: TaskFilter } = {}): Promise<ListOutput> {
   const q = await taskQuery(ctx, i, v, extra, opts);
-  return listPage(ctx.db, {
+  // `focus_minutes` is not a column: it is added to the rows of the page below, so it is dropped from the field list the query validates.
+  const wanted = i.fields ? i.fields.split(",").map((s) => s.trim()).filter(Boolean) : null;
+  const withFocus = !wanted || wanted.includes("focus_minutes");
+  const select = wanted ? wanted.filter((f) => f !== "focus_minutes").join(",") || undefined : undefined;
+  const page = await listPage(ctx.db, {
     from,
     fields: q.fields,
     baseWhere: q.baseWhere,
     filter: i.filter,
     sort: i.sort,
     defaultSort: [{ field: i.in_inbox ? "created_at" : "due_date", dir: i.in_inbox ? "desc" : "asc" }, { field: "id", dir: "asc" }],
-    select: i.fields,
+    select,
     limit: i.limit,
     cursor: i.cursor,
     includeTotal: i.include_total,
   });
+  if (withFocus) await addFocusMinutes(ctx, v.userId, page.items as Record<string, unknown>[]);
+  return page as unknown as ListOutput;
+}
+
+/**
+ * `focus_minutes` of each row of a page: the minutes of Focus of the VIEWER himself on the task (Focus is personal; what others focused is never shown on a row).
+ * Only ENDED sessions count (`active_sec` is set when a session ends), so a session that is running or paused now is not in the number until it ends.
+ * Rounded to the nearest minute; 0 when there is none. One statement for the whole page.
+ */
+export async function addFocusMinutes(ctx: Pick<Ctx, "db">, userId: string, items: Record<string, unknown>[]): Promise<void> {
+  const ids = items.map((x) => x.id).filter((x): x is string => typeof x === "string");
+  const mine = new Map<string, number>();
+  if (ids.length > 0) {
+    const r = await ctx.db.execute(sql`SELECT s.task_id, sum(s.active_sec)::int AS sec FROM ws_focus_sessions s /*scope:system*/ WHERE s.user_id = ${userId}::uuid AND s.task_id = ANY(${uuidArray(ids)}) AND s.state = 'ended' AND s.deleted_at IS NULL GROUP BY s.task_id`);
+    for (const x of r.rows as { task_id: string; sec: number }[]) mine.set(x.task_id, x.sec);
+  }
+  for (const it of items) it.focus_minutes = Math.round((mine.get(it.id as string) ?? 0) / 60);
 }
 
 export const AGGS = ["sum", "avg", "min", "max", "count"] as const;

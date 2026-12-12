@@ -53,6 +53,7 @@ function fillAge(secret: string, code: string, token: string): number | null {
   return want.length === got.length && timingSafeEqual(want, got) ? Date.now() - ts : null;
 }
 
+const LINK_OFF = "Form không nhận phản hồi qua link.";
 const spamError = (reason: string, details: Raw = {}) => new AppError("rate_limited", SLOW_DOWN, { reason, ...details });
 
 // ---------------------------------------------------------------------------------------------
@@ -72,6 +73,23 @@ export async function canFill(db: Executor, f: FormRow, userId: string | null): 
   if (a.user_ids.includes(userId) || (guest && a.guest_ids.includes(userId)) || (guest && !!u.guest_preset && a.guest_presets.includes(u.guest_preset as "sale" | "data"))) return true;
   if (!guest && (a.team_ids.includes(userId) || (u.leader_id && a.team_ids.includes(u.leader_id)) || u.roles.some((x) => (a.roles as string[]).includes(x)))) return true;
   return false;
+}
+
+/**
+ * The people a form of access `selected` is for (`canFill` as a list, the same rules): chosen people, the Leader and the team of the chosen Leaders, the roles,
+ * the chosen Guests and the Guest presets. Active people only, the owner left out. Used by the "Ai đã điền" list and by the reminder.
+ */
+export async function audiencePeople(db: Executor, f: FormRow): Promise<{ id: string; name: string; leader_id: string | null; leader_name: string | null }[]> {
+  const a = f.audience;
+  const ids = (xs: string[]) => sql`${`{${xs.join(",")}}`}::uuid[]`;
+  const r = await db.execute(sql`SELECT u.id, u.full_name AS name, m.leader_id, l.full_name AS leader_name
+    FROM users u LEFT JOIN org_memberships m ON m.user_id = u.id AND m.valid_to IS NULL LEFT JOIN users l ON l.id = m.leader_id
+    WHERE /*scope:system*/ u.kind = 'person' AND u.status = 'active' AND u.id <> ${f.ownerId}::uuid AND (
+      u.id = ANY(${ids(a.user_ids)})
+      OR ('guest' = ANY(u.roles) AND (u.id = ANY(${ids(a.guest_ids)}) OR (u.guest_preset IS NOT NULL AND u.guest_preset = ANY(${`{${a.guest_presets.join(",")}}`}::text[]))))
+      OR (NOT 'guest' = ANY(u.roles) AND (u.id = ANY(${ids(a.team_ids)}) OR m.leader_id = ANY(${ids(a.team_ids)}) OR u.roles && ${`{${a.roles.join(",")}}`}::text[])))
+    ORDER BY u.full_name, u.id LIMIT 1001`);
+  return (r.rows as { id: string; name: string | null; leader_id: string | null; leader_name: string | null }[]).map((x) => ({ id: x.id, name: x.name ?? "", leader_id: x.leader_id, leader_name: x.leader_name }));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -315,9 +333,11 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
     }
   }
 
-  async function publicForm(ctx: AnyCtx, code: string): Promise<FormRow> {
+  /** `allowOff`: the page itself (`form.public.get`) still answers a link the owner switched off, with the state `link_off`; every other public call is refused. */
+  async function publicForm(ctx: AnyCtx, code: string, o: { allowOff?: boolean } = {}): Promise<FormRow> {
     const f = await loadByCode(ctx.db, code);
     if (f.access !== "public") throw new AppError("not_found", "Không tìm thấy form.");
+    if (!f.linkEnabled && !o.allowOff) throw new AppError("conflict", LINK_OFF, { reason: "link_off" });
     return f;
   }
 
@@ -363,13 +383,16 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       permission: "form:response:submit",
       aiAllowed: true,
       menu: "form",
-      emits: ROW_EVENTS,
+      emits: [...ROW_EVENTS, "form.response.submitted"],
       input: z.object({ code: z.string().min(4).max(40), answers: AnswersIn, attempt_id: AttemptId }),
       output: SubmitOut,
       http: { method: "POST", path: "/fill/:code/submit", status: 201 },
       handler: async (ctx, i) => {
         const f = await internalForm(ctx, i.code);
-        return submitResponse(ctx, f, i, false);
+        const out = await submitResponse(ctx, f, i, false);
+        // Settles the reminder of THIS person (`form.nudge`); a replay of the same attempt emits again, which is harmless (nothing open is left to settle).
+        await ctx.emit("form.response.submitted", { aggregateType: "form", aggregateId: f.id, payload: { form_id: f.id, user_id: ctx.actor.userId } });
+        return out;
       },
     }),
 
@@ -412,14 +435,16 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
     defineQuery({
       name: "form.public.get",
       summary: "Mở form công khai theo mã link (không cần đăng nhập): cấu hình bản đã xuất bản, đã lọc.",
-      description: "Không có mã bảng, mã cột, tên datahub hay đáp án. Trả `fill_token` (ký giờ mở form) và `attempt_id` để gửi kèm khi nộp.",
+      description: "Chủ form đã tắt link: `state` = `link_off`, `message` = \"Form không nhận phản hồi qua link.\", không tên, không câu hỏi, không token; gửi bài và tải file qua link đó bị từ chối (`conflict`, `reason: link_off`). Không có mã bảng, mã cột, tên datahub hay đáp án. Trả `fill_token` (ký giờ mở form) và `attempt_id` để gửi kèm khi nộp.",
       permission: null,
       aiAllowed: false,
       input: z.object({ code: z.string().min(4).max(40) }),
       output: z.object({ code: z.string(), name: z.string(), state: z.string(), message: z.string().nullable(), version: z.number().int(), config: z.unknown(), fill_token: z.string().nullable(), attempt_id: z.string() }),
       http: { method: "GET", path: "/public/forms/:code" },
       handler: async (ctx, i) => {
-        const f = await publicForm(ctx, i.code);
+        const f = await publicForm(ctx, i.code, { allowOff: true });
+        // A link the owner switched off says only that (no name, no questions, no token): nothing else of the form leaks.
+        if (!f.linkEnabled) return { code: f.code, name: "", state: "link_off", message: LINK_OFF, version: 0, config: null, fill_token: null, attempt_id: randomUUID() };
         const pubCfg = await versionConfig(ctx.db, f.id, f.publishedVersion);
         if (!pubCfg) throw new AppError("not_found", "Không tìm thấy form.");
         const { userId: _u, ...v } = await fillView(ctx.db, f, pubCfg, null, secret);

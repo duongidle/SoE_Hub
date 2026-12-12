@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
-import { checkOnly, listMine, loadPost, POST_STATES, readPost, saveDraft, submit } from "../publish/engine";
+import { canReadLive, checkOnly, isReviewer, listMine, liveFilter, loadPost, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
 import { articleKind, ArticleFields, ARTICLE_TYPES, CATEGORIES } from "./kind";
 import { noteOpened } from "../home/recent";
 import { relatedArticles, searchArticles, suggestTags } from "./search";
@@ -124,6 +124,69 @@ export const knowledgeOperations = [
     handler: async (ctx, i) => {
       await loadPost(ctx.db, i.id);
       return { items: await relatedArticles(ctx, i.id, i.limit) };
+    },
+  }),
+  defineCommand({
+    name: "knowledge.article.feedback",
+    summary: "Góp ý một bài đã xuất bản: \"Có\" (bài giúp ích) hoặc \"Chưa\" kèm lý do một dòng. Mỗi người một phiếu mỗi bài, gửi lại thì đổi phiếu.",
+    description: "`helpful`: true là Có, false là Chưa. `reason` (tối đa 300 ký tự, một dòng; xuống dòng đổi thành dấu cách) chỉ giữ khi `helpful = false`. Chỉ bài đang xuất bản người gọi đọc được; tác giả không góp ý bài của chính mình. Tác giả và người duyệt xem tổng và lý do ở `knowledge.article.feedback_get`, không thấy tên người góp ý.",
+    permission: "knowledge:article:read",
+    aiAllowed: false,
+    audit: "none",
+    input: z.object({ id: Id, helpful: z.boolean(), reason: z.string().max(1000).optional() }),
+    http: { method: "POST", path: "/knowledge/articles/:id/feedback" },
+    handler: async (ctx, i) => {
+      const v = await viewerOf(ctx);
+      const post = await loadPost(ctx.db, i.id);
+      if (post.kind !== k.kind || !post.publishedVersion || post.archivedAt || !canReadLive(v, k, post.liveFacets as Record<string, unknown>)) throw new AppError("not_found", "Không tìm thấy bài.");
+      if (post.authorId === v.userId) throw new AppError("validation_error", "Bạn không góp ý bài của chính mình.", { reason: "own_article" });
+      const reason = i.helpful ? null : ((i.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null);
+      await ctx.db.execute(sql`INSERT INTO post_feedback (post_id, user_id, helpful, reason) /*scope:system*/ VALUES (${post.id}::uuid, ${v.userId}::uuid, ${i.helpful}, ${reason})
+        ON CONFLICT (post_id, user_id) DO UPDATE SET helpful = EXCLUDED.helpful, reason = EXCLUDED.reason, updated_at = now()`);
+      return { id: post.id, helpful: i.helpful, reason };
+    },
+  }),
+  defineQuery({
+    name: "knowledge.article.feedback_get",
+    summary: "Góp ý của tôi về một bài, và (tác giả, người duyệt) tổng Có/Chưa cùng các lý do.",
+    description: "`mine`: phiếu của người gọi hoặc null. `summary`: chỉ tác giả và người có quyền duyệt Knowledge, còn lại null; gồm `yes`, `no`, `reasons` (lý do của phiếu Chưa, mới nhất trước, tối đa 100, KHÔNG kèm tên người góp ý).",
+    permission: "knowledge:article:read",
+    aiAllowed: false,
+    input: z.object({ id: Id }),
+    http: { method: "GET", path: "/knowledge/articles/:id/feedback" },
+    handler: async (ctx, i) => {
+      const v = await viewerOf(ctx);
+      const post = await loadPost(ctx.db, i.id);
+      const privileged = post.authorId === v.userId || isReviewer(v, k);
+      if (post.kind !== k.kind || (!privileged && !(post.publishedVersion && !post.archivedAt && canReadLive(v, k, post.liveFacets as Record<string, unknown>)))) throw new AppError("not_found", "Không tìm thấy bài.");
+      const [m] = (await ctx.db.execute(sql`SELECT helpful, reason FROM post_feedback /*scope:system*/ WHERE post_id = ${post.id}::uuid AND user_id = ${v.userId}::uuid`)).rows as { helpful: boolean; reason: string | null }[];
+      let summary: { yes: number; no: number; reasons: { reason: string; at: string }[] } | null = null;
+      if (privileged) {
+        const [t] = (await ctx.db.execute(sql`SELECT (count(*) FILTER (WHERE helpful))::int AS yes, (count(*) FILTER (WHERE NOT helpful))::int AS no FROM post_feedback /*scope:system*/ WHERE post_id = ${post.id}::uuid`)).rows as { yes: number; no: number }[];
+        const rs = (await ctx.db.execute(sql`SELECT reason, updated_at FROM post_feedback /*scope:system*/ WHERE post_id = ${post.id}::uuid AND NOT helpful AND reason IS NOT NULL ORDER BY updated_at DESC LIMIT 100`)).rows as { reason: string; updated_at: Date | string }[];
+        summary = { yes: t?.yes ?? 0, no: t?.no ?? 0, reasons: rs.map((r) => ({ reason: r.reason, at: new Date(r.updated_at).toISOString() })) };
+      }
+      return { mine: m ? { helpful: m.helpful, reason: m.reason } : null, summary };
+    },
+  }),
+  defineQuery({
+    name: "knowledge.article.counts",
+    summary: "Số bài cho cây danh mục: bài đã xuất bản theo danh mục và loại (đúng phạm vi bài người gọi đọc được như `knowledge.article.search`), và Bài viết của tôi theo trạng thái.",
+    description: "`total`, `by_category`, `by_type`, `for_sale`: bài đang xuất bản người gọi đọc được. `mine`: bài của người gọi (chưa xoá): `draft`, `pending`, `returned`, `published`, `archived` và `total` (không tính lưu trữ), cùng cách chia trạng thái với `knowledge.article.mine`.",
+    permission: "knowledge:article:read",
+    aiAllowed: true,
+    input: z.object({}),
+    http: { method: "GET", path: "/knowledge/counts" },
+    handler: async (ctx) => {
+      const v = await viewerOf(ctx);
+      const rows = (await ctx.db.execute(sql`SELECT p.live_facets->>'category' AS category, p.live_facets->>'type' AS type, (p.live_facets->>'for_sale') = 'true' AS for_sale, count(*)::int AS n
+        FROM posts p WHERE /*scope:system*/ ${liveFilter(v, articleKind)} GROUP BY 1, 2, 3`)).rows as { category: string | null; type: string | null; for_sale: boolean; n: number }[];
+      const by = (key: "category" | "type") => { const o: Record<string, number> = {}; for (const r of rows) if (r[key]) o[r[key]!] = (o[r[key]!] ?? 0) + r.n; return o; };
+      const mineRows = (await ctx.db.execute(sql`SELECT CASE WHEN archived_at IS NOT NULL THEN 'archived' ELSE status END AS state, count(*)::int AS n FROM posts
+        WHERE /*scope:system*/ author_id = ${v.userId}::uuid AND kind = ${k.kind} AND deleted_at IS NULL GROUP BY 1`)).rows as { state: string; n: number }[];
+      const mine: Record<string, number> = { draft: 0, pending: 0, returned: 0, published: 0, archived: 0 };
+      for (const r of mineRows) mine[r.state] = r.n;
+      return { total: rows.reduce((s, r) => s + r.n, 0), by_category: by("category"), by_type: by("type"), for_sale: rows.filter((r) => r.for_sale).reduce((s, r) => s + r.n, 0), mine: { ...mine, total: mine.draft! + mine.pending! + mine.returned! + mine.published! } };
     },
   }),
 ];

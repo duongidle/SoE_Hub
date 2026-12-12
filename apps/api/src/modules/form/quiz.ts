@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Executor } from "@soe/db";
 import type { HandlerCtx } from "../../core/types";
 import type { TableAccess } from "../datahub/access";
@@ -122,6 +122,12 @@ export function rubricPoints(q: Question, criteria: Record<string, number>): { p
 }
 
 export const round = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+
+/**
+ * SQL of "điểm TB của các phiếu đã chấm xong" over the alias `s` of `form_scores`, on the scale the owner chose (`hundred`: a SQL boolean, scale 100).
+ * The one place the average is worked out: the Phản hồi tab (`form.response.summary`) and the list of forms (`form.form.list`) both use it.
+ */
+export const avgScoreSql = (hundred: SQL) => sql`avg(CASE WHEN ${hundred} THEN (CASE WHEN s.max_score > 0 THEN s.score / s.max_score * 100 ELSE 0 END) ELSE s.score END) FILTER (WHERE s.result <> 'pending')`;
 
 export type Result = "pass" | "fail" | "pending" | "none";
 

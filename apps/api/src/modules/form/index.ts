@@ -6,6 +6,7 @@ import { fillOperations } from "./fill";
 import { formManageOperations } from "./ops";
 import { gradeOperations } from "./grade";
 import { formIoOperations } from "./io";
+import { formShareOperations } from "./share";
 import "./transfer";
 
 export { fillToken, resetSpamState, SPAM } from "./fill";
@@ -13,7 +14,7 @@ export { checkPublish, columnNameFor } from "./ops";
 
 /** Module 7 (Stage 7A1): forms, versions, fill drafts, submissions, the public endpoints. */
 export function formOperations(cfg: Config, storage: StorageDriver) {
-  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations];
+  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations];
 }
 void registerSettings;
 

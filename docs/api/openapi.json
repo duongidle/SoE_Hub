@@ -16180,6 +16180,44 @@
                             "null"
                           ]
                         },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending_grade": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "avg_score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "avg_score_max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link_enabled": {
+                          "type": "boolean"
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -16215,6 +16253,12 @@
                         "is_quiz",
                         "response_count",
                         "last_response_at",
+                        "responses_7d",
+                        "pending_grade",
+                        "avg_score",
+                        "avg_score_max",
+                        "link_enabled",
+                        "last_nudge_at",
                         "version",
                         "created_at",
                         "deleted_at"
@@ -16451,6 +16495,44 @@
                               "null"
                             ]
                           },
+                          "responses_7d": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "pending_grade": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "avg_score": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "avg_score_max": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "link_enabled": {
+                            "type": "boolean"
+                          },
+                          "last_nudge_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -16486,6 +16568,12 @@
                           "is_quiz",
                           "response_count",
                           "last_response_at",
+                          "responses_7d",
+                          "pending_grade",
+                          "avg_score",
+                          "avg_score_max",
+                          "link_enabled",
+                          "last_nudge_at",
                           "version",
                           "created_at",
                           "deleted_at"
@@ -16840,6 +16928,44 @@
                             "null"
                           ]
                         },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending_grade": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "avg_score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "avg_score_max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link_enabled": {
+                          "type": "boolean"
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -16895,6 +17021,12 @@
                         "is_quiz",
                         "response_count",
                         "last_response_at",
+                        "responses_7d",
+                        "pending_grade",
+                        "avg_score",
+                        "avg_score_max",
+                        "link_enabled",
+                        "last_nudge_at",
                         "version",
                         "created_at",
                         "deleted_at",
@@ -17340,6 +17472,44 @@
                             "null"
                           ]
                         },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending_grade": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "avg_score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "avg_score_max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link_enabled": {
+                          "type": "boolean"
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -17375,6 +17545,12 @@
                         "is_quiz",
                         "response_count",
                         "last_response_at",
+                        "responses_7d",
+                        "pending_grade",
+                        "avg_score",
+                        "avg_score_max",
+                        "link_enabled",
+                        "last_nudge_at",
                         "version",
                         "created_at",
                         "deleted_at"
@@ -19633,6 +19809,44 @@
                             "null"
                           ]
                         },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending_grade": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "avg_score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "avg_score_max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link_enabled": {
+                          "type": "boolean"
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -19668,6 +19882,12 @@
                         "is_quiz",
                         "response_count",
                         "last_response_at",
+                        "responses_7d",
+                        "pending_grade",
+                        "avg_score",
+                        "avg_score_max",
+                        "link_enabled",
+                        "last_nudge_at",
                         "version",
                         "created_at",
                         "deleted_at"
@@ -19922,6 +20142,44 @@
                             "null"
                           ]
                         },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending_grade": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "avg_score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "avg_score_max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link_enabled": {
+                          "type": "boolean"
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -19957,6 +20215,12 @@
                         "is_quiz",
                         "response_count",
                         "last_response_at",
+                        "responses_7d",
+                        "pending_grade",
+                        "avg_score",
+                        "avg_score_max",
+                        "link_enabled",
+                        "last_nudge_at",
                         "version",
                         "created_at",
                         "deleted_at"
@@ -20797,7 +21061,7 @@
       "get": {
         "operationId": "form.public.get",
         "summary": "Mở form công khai theo mã link (không cần đăng nhập): cấu hình bản đã xuất bản, đã lọc.",
-        "description": "Không có mã bảng, mã cột, tên datahub hay đáp án. Trả `fill_token` (ký giờ mở form) và `attempt_id` để gửi kèm khi nộp.",
+        "description": "Chủ form đã tắt link: `state` = `link_off`, `message` = \"Form không nhận phản hồi qua link.\", không tên, không câu hỏi, không token; gửi bài và tải file qua link đó bị từ chối (`conflict`, `reason: link_off`). Không có mã bảng, mã cột, tên datahub hay đáp án. Trả `fill_token` (ký giờ mở form) và `attempt_id` để gửi kèm khi nộp.",
         "tags": [
           "form"
         ],
@@ -24460,6 +24724,756 @@
         ]
       }
     },
+    "/api/v1/forms/{form_id}/responses/audience": {
+      "get": {
+        "operationId": "form.response.audience",
+        "summary": "Ai đã điền: danh sách người được giao (Ai điền được) kèm đã hay chưa điền, số đã điền, số chưa điền.",
+        "description": "Chỉ chủ form. Form chọn người (`access = selected`): `listed = true`, `people` gồm người chọn, Leader và team của Leader đã chọn, vai trò, Guest (cùng luật với việc ai mở được form), mỗi người có `filled`, `responses`, `last_at`, `leader_name`; chưa điền xếp trước. Tối đa 1000 người (`truncated`). `reminded_at`: lần nhắc gần nhất, `can_remind_at`: sớm nhất nhắc lại được (null: nhắc được ngay). Form mở cho mọi tài khoản hoặc cho mọi người có link không có danh sách người được giao: `listed = false`, `people` rỗng, `filled` là số người đã đăng nhập điền.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.response.audience",
+        "x-ai-allowed": true,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "listed": {
+                          "type": "boolean"
+                        },
+                        "access": {
+                          "type": "string"
+                        },
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "filled": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        },
+                        "reminded_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "can_remind_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "user_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "leader_name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "filled": {
+                                "type": "boolean"
+                              },
+                              "responses": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "last_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "user_id",
+                              "name",
+                              "leader_name",
+                              "filled",
+                              "responses",
+                              "last_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "listed",
+                        "access",
+                        "total",
+                        "filled",
+                        "pending",
+                        "truncated",
+                        "reminded_at",
+                        "can_remind_at",
+                        "people"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/{form_id}/nudge": {
+      "post": {
+        "operationId": "form.form.nudge",
+        "summary": "Nhắc người chưa điền: gửi thông báo SoE Hub cho người được giao (Ai điền được) mà chưa gửi phiếu nào.",
+        "description": "Chỉ chủ form. Chỉ form đang nhận phản hồi và mở cho người được chọn (`access = selected`); form mở cho mọi tài khoản hoặc mọi người có link không có danh sách người được giao nên bị từ chối (`reason: no_audience_list`). Mỗi form nhắc tối đa một lần mỗi 24 giờ: nhắc sớm hơn trả `rate_limited` kèm `last_nudge_at` và `next_at`. Trả `pending` (số người chưa điền), `sent` (số thông báo đã gửi; người tắt loại thông báo này không nhận), `skipped` (người vượt 300 mỗi lần). Không ai chưa điền thì không gửi và không tính một lần nhắc. Thông báo thuộc tab \"Cần xử lý\" của người nhận, tự Xong khi họ gửi phiếu.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.form.nudge",
+        "x-ai-allowed": false,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "sent": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "skipped": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "sent",
+                        "skipped",
+                        "last_nudge_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/{form_id}/link": {
+      "post": {
+        "operationId": "form.form.set_link",
+        "summary": "Tắt hoặc bật lại link công khai của form (form mở cho mọi người có link). Link tắt: trang link báo \"Form không nhận phản hồi qua link\", gửi bài và tải file bị từ chối; mã link giữ nguyên.",
+        "description": "Chỉ chủ form. Khác `form.form.rotate_link` (đổi mã, link cũ chết hẳn) và `form.form.set_status` (đóng cả form, kể cả người đăng nhập). Chỉ ảnh hưởng đường công khai (`/public/forms/:code`); form nội bộ mở bằng tài khoản không bị đổi.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.form.set_link",
+        "x-ai-allowed": false,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "open",
+                            "paused",
+                            "closed"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "open",
+                            "paused",
+                            "closed",
+                            "not_started"
+                          ]
+                        },
+                        "state_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "link_path": {
+                          "type": "string"
+                        },
+                        "access": {
+                          "type": "string",
+                          "enum": [
+                            "public",
+                            "all_accounts",
+                            "selected"
+                          ]
+                        },
+                        "audience": {},
+                        "options": {},
+                        "notify_new_response": {
+                          "type": "boolean"
+                        },
+                        "table_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "table_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "datahub_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "published_version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "has_unpublished": {
+                          "type": "boolean"
+                        },
+                        "is_quiz": {
+                          "type": "boolean"
+                        },
+                        "response_count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "last_response_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pending_grade": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "avg_score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "avg_score_max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link_enabled": {
+                          "type": "boolean"
+                        },
+                        "last_nudge_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "deleted_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "status",
+                        "state",
+                        "state_reason",
+                        "code",
+                        "link_path",
+                        "access",
+                        "audience",
+                        "options",
+                        "notify_new_response",
+                        "table_id",
+                        "table_name",
+                        "datahub_id",
+                        "published_version",
+                        "has_unpublished",
+                        "is_quiz",
+                        "response_count",
+                        "last_response_at",
+                        "responses_7d",
+                        "pending_grade",
+                        "avg_score",
+                        "avg_score_max",
+                        "link_enabled",
+                        "last_nudge_at",
+                        "version",
+                        "created_at",
+                        "deleted_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/onboarding/plans/{plan_id}/progress": {
       "get": {
         "operationId": "onboarding.progress.get",
@@ -24920,7 +25934,7 @@
       "get": {
         "operationId": "onboarding.overview",
         "summary": "Trang Theo dõi onboarding: mỗi dòng một nhân sự (lộ trình, tuần hiện tại/tổng, tiến độ, checkpoint đạt/tổng, cột theo nhóm, việc trễ, kết quả cuối). Manager xem cả cây, Leader xem team và lộ trình đang theo dõi.",
-        "description": "Lọc theo team (`leader_id`), lộ trình gốc (`source_plan_id`: các lộ trình nhân bản/gắn từ nó), tên (`q`), trạng thái (mặc định `active`). `groups` có các nhóm `test, mockup, on_job, qna, daily, other`, mỗi nhóm `{passed, total, state}`; `state`: `passed`, `failed`, `running`, `not_yet` (màu của ô).",
+        "description": "Mỗi dòng có `mentor_id`, `mentor_name` (Leader trực tiếp, không có thì Manager của cây) và `last_mentor_nudge_at` (lần nhắc mentor gần nhất, `onboarding.plan.nudge_mentor`). Lọc theo team (`leader_id`), lộ trình gốc (`source_plan_id`: các lộ trình nhân bản/gắn từ nó), tên (`q`), trạng thái (mặc định `active`). `groups` có các nhóm `test, mockup, on_job, qna, daily, other`, mỗi nhóm `{passed, total, state}`; `state`: `passed`, `failed`, `running`, `not_yet` (màu của ô).",
         "tags": [
           "onboarding"
         ],
@@ -25021,6 +26035,211 @@
           },
           "403": {
             "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/onboarding/plans/{plan_id}/nudge-mentor": {
+      "post": {
+        "operationId": "onboarding.plan.nudge_mentor",
+        "summary": "Nhắc mentor của một người mới đang trễ: gửi thông báo SoE Hub cho mentor kèm các việc đang trễ (tên và hạn).",
+        "description": "Mentor = Leader trực tiếp của người mới, không có thì Manager của cây. Người gọi cần thấy lộ trình ở trang Theo dõi (Leader của team, Manager của cây, người theo dõi); mentor tự nhắc mình thì bị từ chối (`you_are_mentor`). Chỉ lộ trình đang chạy và đang có việc trễ (`not_late`). Mỗi người mới tối đa một lần mỗi 24 giờ (nhắc sớm hơn: `rate_limited` kèm `last_nudge_at`, `next_at`). Người mới không có mentor: `no_mentor`. Trả mentor, danh sách việc trễ (tối đa 20), `sent` (0 nếu mentor tắt loại thông báo này). Thông báo thuộc tab Cần xử lý của mentor (chỉ Xong tay).",
+        "tags": [
+          "onboarding"
+        ],
+        "x-command-name": "onboarding.plan.nudge_mentor",
+        "x-ai-allowed": false,
+        "x-permission": "onboarding:path:read",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "plan_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "mentor_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "mentor_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "late_total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "late_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "due_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "due_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "last_nudge_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "plan_id",
+                        "mentor_id",
+                        "mentor_name",
+                        "late_total",
+                        "late_items",
+                        "sent",
+                        "last_nudge_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30139,6 +31358,371 @@
           },
           "404": {
             "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/knowledge/articles/{id}/feedback": {
+      "post": {
+        "operationId": "knowledge.article.feedback",
+        "summary": "Góp ý một bài đã xuất bản: \"Có\" (bài giúp ích) hoặc \"Chưa\" kèm lý do một dòng. Mỗi người một phiếu mỗi bài, gửi lại thì đổi phiếu.",
+        "description": "`helpful`: true là Có, false là Chưa. `reason` (tối đa 300 ký tự, một dòng; xuống dòng đổi thành dấu cách) chỉ giữ khi `helpful = false`. Chỉ bài đang xuất bản người gọi đọc được; tác giả không góp ý bài của chính mình. Tác giả và người duyệt xem tổng và lý do ở `knowledge.article.feedback_get`, không thấy tên người góp ý.",
+        "tags": [
+          "knowledge"
+        ],
+        "x-command-name": "knowledge.article.feedback",
+        "x-ai-allowed": false,
+        "x-permission": "knowledge:article:read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "helpful": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "helpful"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "knowledge.article.feedback_get",
+        "summary": "Góp ý của tôi về một bài, và (tác giả, người duyệt) tổng Có/Chưa cùng các lý do.",
+        "description": "`mine`: phiếu của người gọi hoặc null. `summary`: chỉ tác giả và người có quyền duyệt Knowledge, còn lại null; gồm `yes`, `no`, `reasons` (lý do của phiếu Chưa, mới nhất trước, tối đa 100, KHÔNG kèm tên người góp ý).",
+        "tags": [
+          "knowledge"
+        ],
+        "x-command-name": "knowledge.article.feedback_get",
+        "x-ai-allowed": false,
+        "x-permission": "knowledge:article:read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/knowledge/counts": {
+      "get": {
+        "operationId": "knowledge.article.counts",
+        "summary": "Số bài cho cây danh mục: bài đã xuất bản theo danh mục và loại (đúng phạm vi bài người gọi đọc được như `knowledge.article.search`), và Bài viết của tôi theo trạng thái.",
+        "description": "`total`, `by_category`, `by_type`, `for_sale`: bài đang xuất bản người gọi đọc được. `mine`: bài của người gọi (chưa xoá): `draft`, `pending`, `returned`, `published`, `archived` và `total` (không tính lưu trữ), cùng cách chia trạng thái với `knowledge.article.mine`.",
+        "tags": [
+          "knowledge"
+        ],
+        "x-command-name": "knowledge.article.counts",
+        "x-ai-allowed": true,
+        "x-permission": "knowledge:article:read",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -56534,6 +58118,348 @@
           },
           "403": {
             "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/inbox/prefs": {
+      "get": {
+        "operationId": "workspace.inbox.get",
+        "summary": "Inbox của tôi: tên hiển thị và tiêu chí thêm.",
+        "description": "Inbox luôn gồm tiêu chí tối thiểu (việc mở thiếu nơi chứa, ưu tiên, thời hạn hoặc người nhận) và, nếu có, tiêu chí thêm: tiêu chí thêm chỉ mở rộng. Riêng từng người.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.inbox.get",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:read",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "Tên hiển thị của Inbox (mặc định \"Inbox\")."
+                        },
+                        "default_name": {
+                          "type": "string"
+                        },
+                        "filter": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Tiêu chí thêm, bộ lọc nâng cao dạng cây đã chuẩn hoá; null là không có."
+                        },
+                        "filter_expr": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "valid": {
+                          "type": "boolean",
+                          "description": "false: bộ lọc đã lưu không còn dùng được (ví dụ list nó nhắc tới đã bị xoá); khi đó nó chưa mở rộng Inbox, sửa hoặc xoá nó."
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "default_name",
+                        "filter",
+                        "filter_expr",
+                        "valid",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "workspace.inbox.set",
+        "summary": "Đổi tên Inbox và/hoặc tiêu chí thêm của tôi. Chỉ gửi trường cần đổi; `name` null (hoặc rỗng) về tên mặc định, `filter` null xoá tiêu chí thêm.",
+        "description": "`filter` (cây) hoặc `filter_expr` (biểu thức) cùng cú pháp bộ lọc nâng cao của Workhub, kiểm và lưu dạng chuẩn hoá; sai thì `invalid_filter` kèm vị trí. Tiêu chí thêm chỉ mở rộng Inbox, không bỏ được tiêu chí tối thiểu. Tên tối đa 40 ký tự.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.inbox.set",
+        "x-ai-allowed": false,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filter": {
+                    "description": "Tiêu chí thêm: bộ lọc nâng cao dạng cây (và/hoặc, một cấp nhóm).",
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/__schema0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filter_expr": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "Tên hiển thị của Inbox (mặc định \"Inbox\")."
+                        },
+                        "default_name": {
+                          "type": "string"
+                        },
+                        "filter": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Tiêu chí thêm, bộ lọc nâng cao dạng cây đã chuẩn hoá; null là không có."
+                        },
+                        "filter_expr": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "valid": {
+                          "type": "boolean",
+                          "description": "false: bộ lọc đã lưu không còn dùng được (ví dụ list nó nhắc tới đã bị xoá); khi đó nó chưa mở rộng Inbox, sửa hoặc xoá nó."
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "default_name",
+                        "filter",
+                        "filter_expr",
+                        "valid",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
             "content": {
               "application/json": {
                 "schema": {

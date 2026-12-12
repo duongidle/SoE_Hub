@@ -898,3 +898,15 @@ export const wsFormTaskDays = pgTable(
   },
   (t) => [primaryKey({ columns: [t.formId, t.day] })],
 );
+
+/** The Inbox of one person (design module10 2.1): the display name and the extra criteria (an advanced filter in its stored form) that only WIDEN the fixed minimum. */
+export const wsInboxPrefs = pgTable("ws_inbox_prefs", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  /** null = the default name "Inbox". */
+  name: text("name"),
+  filter: jsonb("filter"),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  version: integer("version").notNull().default(1),
+});

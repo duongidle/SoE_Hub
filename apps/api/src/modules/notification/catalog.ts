@@ -38,6 +38,7 @@ export const NOTIFICATION_TYPES = {
   announcement: "announcement",
   formGradePending: "form.grade.pending",
   formGraded: "form.graded",
+  formNudge: "form.nudge",
   formTaskPending: "form.task.pending",
   formTaskFailed: "form.task.failed",
   formQuestionOff: "form.question.off",
@@ -49,6 +50,7 @@ export const NOTIFICATION_TYPES = {
   onboardingDaily: "onboarding.daily",
   onboardingDue: "onboarding.due",
   onboardingOverdue: "onboarding.overdue",
+  onboardingMentorNudge: "onboarding.mentor_nudge",
   onboardingWeekMissed: "onboarding.week_missed",
   onboardingEnded: "onboarding.plan_ended",
   workspaceAssigned: "workspace.task.assigned",
@@ -526,6 +528,10 @@ defineNotification({ type: NOTIFICATION_TYPES.formGradePending, category: "form"
   // Cần xử lý: settled when the response is graded (`form.grade.submit` finished it). The object is the response.
   action: { resolveOn: [{ event: "form.response.graded", objects: (ev) => [{ type: "form_response", id: (ev.payload as { response_id: string }).response_id }] }] },
   render: () => null });
+/** The owner reminds the people who have not filled a form (V1-S2, `form.form.nudge`). Cần xử lý: settled when that person hands in a response (`form.response.submitted`). One notification per person: the object is "this person's fill of this form". */
+defineNotification({ type: NOTIFICATION_TYPES.formNudge, category: "form", label: "Nhắc điền form", description: "Chủ form nhắc bạn điền một form bạn chưa gửi.", priority: "important",
+  action: { resolveOn: [{ event: "form.response.submitted", objects: (ev) => { const p = ev.payload as { form_id: string; user_id: string }; return [{ type: "form_fill", id: `${p.form_id}:${p.user_id}` }]; } }] },
+  render: () => null });
 /** A quiz was graded and the person may see the score (design module7 7). */
 defineNotification({ type: NOTIFICATION_TYPES.formGraded, category: "form", label: "Bài của bạn đã được chấm", description: "Bài làm của bạn đã có điểm.", render: () => null });
 
@@ -607,6 +613,8 @@ defineNotification({
 });
 /** Job-sent (no event): a work item reaches its reminder time, goes overdue, or a checkpoint of the week is still not met on Sunday evening. */
 defineNotification({ type: NOTIFICATION_TYPES.onboardingDue, category: "onboarding", label: "Việc onboarding sắp đến hạn", description: "Nhắc việc onboarding sắp đến hạn.", priority: "important", mandatory: true, render: () => null });
+/** The follow-up page reminds the mentor of a newcomer who is late (V1-S2, `onboarding.plan.nudge_mentor`). Cần xử lý: only the mentor's own "Xong" (nothing settles it by itself). */
+defineNotification({ type: NOTIFICATION_TYPES.onboardingMentorNudge, category: "onboarding", label: "Nhắc theo dõi nhân sự trễ việc", description: "Người theo dõi nhắc bạn về nhân sự onboarding đang trễ việc.", priority: "important", action: {}, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.onboardingOverdue, category: "onboarding", label: "Việc onboarding quá hạn", description: "Việc onboarding đã quá hạn.", priority: "important", mandatory: true, render: () => null });
 /** A plan ended with Workhub tasks still open: the Leader chooses to cancel them all or keep them (module10 5.2). */
 defineNotification({
