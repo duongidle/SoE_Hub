@@ -53,3 +53,14 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 14. **[xem lại] Số migration `0067` có thể trùng với `dev` khi gộp:** đổi số khi merge.
 15. Chạy thử (`draft.test`): một transaction lồng bằng `withDb(tx)` (savepoint) rồi ném `Rollback`; HTTP không gọi (trả `response_sample`), Trì hoãn bỏ qua, không ghi `automation_runs`. Test chứng minh số dòng, thông báo, lượt chạy không đổi.
 16. Chưa kiểm: nhánh Deal của automation cây (khoá kỳ, không đặt Won) chưa có test riêng; 13B thêm khi có `deal.upsert`. Bài kiểm tra qua automation chỉ có test hàm `isHumanOnlyBlockedActor` và nhánh việc `human_only`.
+
+### Opus quyết 13A-2 (12/12)
+
+1. Hàng đợi là bảng `automation_runs` (`FOR UPDATE SKIP LOCKED`) thay pg-boss: **giữ** (một nguồn sự thật, khôi phục dễ). Trì hoãn ở 13B dùng cột hẹn giờ trên run (`waiting` + `resume_at`), cùng vòng lấy việc.
+2. Không thêm làn outbox riêng: **giữ**, vì matcher chỉ đọc chỉ mục trong bộ nhớ và INSERT. 13E load test đo; nếu làn chính chậm thì tách làn.
+3. Cờ `bulk` trên Actor/ActorRef: **giữ**.
+4. Lượt "không khớp điều kiện trigger" ẩn, không tính trần, dọn sau 1 ngày: **giữ**.
+5. Điều kiện trigger tham chiếu chính node trigger: **giữ**.
+6. `task.create` thiếu mô tả, `task.apply_template` bỏ `assignee_id`, `set_status` chỉ todo/doing/done: **13B bổ sung** mô tả và người nhận theo đúng lệnh Workhub có sẵn.
+7. Test nhánh Deal (khoá kỳ, không đặt Won): **13B làm** cùng `deal.upsert`.
+8. "Unhandled error: Không tìm thấy form" khi chạy gộp: coi là test chập chờn → **13B tìm nguyên nhân** (chạy lặp nhóm file), không bỏ qua.
