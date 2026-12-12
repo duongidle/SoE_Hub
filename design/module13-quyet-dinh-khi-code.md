@@ -151,3 +151,9 @@ Web Automation: menu, danh sách, builder. Các mục **[xem lại]** là chỗ 
 9. Tab "Lượt chạy" chỉ liệt kê 30 lượt gần nhất; chi tiết lượt là 13D.
 10. `CONNECTION_MENUS` (`account.tsx`) có menu `automation` nhưng không tick sẵn; nhãn thông báo `automation` ở `notify/inbox.tsx`, `notify/settings.tsx`.
 11. Kiểm giao diện bằng ảnh chụp Playwright với API giả (không DB thật); spec `apps/web/e2e/automation-builder.spec.ts` viết sẵn, chưa chạy.
+
+### Opus quyết 13C-B (12/12)
+
+1. `last_run_at`, `failed_24h` tính ở server trong `automation.automation.list` (một nơi tính); web bỏ cách tự tính từ 200 lượt. Giao agent 13C-A.
+2. DELETE có `?version=`: kiểm ở 13E bằng e2e thật.
+3. Khôi phục phiên bản thành nháp qua `automation.draft.save`: **giữ**, không thêm lệnh.
