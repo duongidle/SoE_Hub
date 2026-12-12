@@ -113,7 +113,7 @@ type Crumb = { label: string; to?: string };
 function crumbs(path: string): Crumb[] {
   if (path === "/cai-dat") return [{ label: "Cài đặt" }];
   if (path === "/duyet") return reviewKind() === "skill" ? [{ label: "AI Hub", to: "/ai-hub" }, { label: "Duyệt skill" }] : [{ label: "Knowledge", to: "/knowledge" }, { label: "Duyệt bài" }];
-  if (path.startsWith("/knowledge/soan")) return [{ label: "Knowledge", to: "/knowledge" }, { label: "Bài của tôi", to: "/knowledge/cua-toi" }];
+  if (path.startsWith("/knowledge/soan")) return [{ label: "Knowledge", to: "/knowledge" }, { label: "Bài viết của tôi", to: "/knowledge/cua-toi" }];
   const setting = settingsLinkFor(path);
   if (setting) return [{ label: "Cài đặt", to: "/cai-dat" }, { label: setting.label, to: setting.to }];
   const item = NAV.filter((n) => (n.to === "/" ? path === "/" : path === n.to || path.startsWith(`${n.to}/`))).sort((x, y) => y.to.length - x.to.length)[0];

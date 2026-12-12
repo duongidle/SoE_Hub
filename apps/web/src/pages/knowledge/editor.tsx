@@ -156,7 +156,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   });
   const send = useMutation({
     mutationFn: () => api<{ published: boolean }>("POST", "/knowledge/articles/submit", { id, ...payload() }),
-    onSuccess: (r) => { notify.ok(r.published ? "Đã xuất bản" : "Đã gửi duyệt"); void nav({ to: "/knowledge/cua-toi" }); },
+    onSuccess: (r) => { notify.ok(r.published ? "Đã xuất bản" : "Đã gửi duyệt"); void nav({ to: "/knowledge", search: { muc: "cua-toi" } as never }); },
     onError: onFail,
   });
   const upload = useMutation({

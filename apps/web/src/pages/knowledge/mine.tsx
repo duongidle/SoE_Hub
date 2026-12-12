@@ -41,7 +41,7 @@ function StatCard({ label, children, note, tile, icon }: { label: string; childr
 }
 
 /** "Bài của tôi" / "Skill của tôi" (mockup soe_hub_ai_hub_skill_cua_toi): three number cards, state filter with search, one card per item. `kind` picks the commands and the links. */
-export function MineList({ kind }: { kind: "article" | "skill" }) {
+export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedded?: boolean }) {
   const qc = useQueryClient();
   const isArticle = kind === "article";
   const base = isArticle ? "/knowledge" : "/aihub";
@@ -66,9 +66,10 @@ export function MineList({ kind }: { kind: "article" | "skill" }) {
   const Icon = isArticle ? FileText : Code2;
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle actions={isArticle ? <Link to="/knowledge/soan" className={newBtn}><PenLine size={14} aria-hidden />Viết bài</Link> : <button type="button" className={newBtn} onClick={() => setUploading({})}><Upload size={14} aria-hidden />Tải lên skill</button>}>
+      {!embedded && <PageTitle actions={isArticle ? <Link to="/knowledge/soan" className={newBtn}><PenLine size={14} aria-hidden />Viết bài</Link> : <button type="button" className={newBtn} onClick={() => setUploading({})}><Upload size={14} aria-hidden />Tải lên skill</button>}>
         {isArticle ? "Bài viết của tôi" : "Skill của tôi"}
-      </PageTitle>
+      </PageTitle>}
+      {embedded && <h2 className="text-[15px] font-semibold">Bài viết của tôi</h2>}
       {all.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="mine-stats">
           <StatCard label={isArticle ? "Bài đang xuất bản" : "Skill đang xuất bản"} tile="bg-primary-soft text-primary" icon={<Sparkles size={20} />}

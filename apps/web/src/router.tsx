@@ -75,6 +75,10 @@ const legacy = <P extends string>(path: P, names: string[], to: string, keep: st
     },
   } as never);
 
+/** An old page that moved: the address still opens and sends to the new place. */
+const moved = <P extends string>(path: P, to: string, search?: Record<string, string>): PlainRoute<P> =>
+  createRoute({ getParentRoute: () => rootRoute, path, beforeLoad: () => { throw redirect({ to: to as never, search: search as never, replace: true }); } } as never);
+
 export const router = createRouter({
   // Back or forward returns to the old scroll position; a new page opens at the top. The scrolling box is the Shell's (data-scroll-restoration-id).
   scrollRestoration: true,
@@ -112,7 +116,8 @@ export const router = createRouter({
     lazyPage("/onboarding/lo-trinh", () => import("@/pages/onboarding/plans"), "PlanListPage"),
     lazyPage("/onboarding/lo-trinh/$planId", () => import("@/pages/onboarding/editor"), "PlanEditorPage", "planId"),
     lazyPage("/knowledge", () => import("@/pages/knowledge/home"), "KnowledgeHomePage"),
-    lazyPage("/knowledge/cua-toi", () => import("@/pages/knowledge/mine-page"), "MyArticlesPage"),
+    moved("/knowledge/cua-toi", "/knowledge", { muc: "cua-toi" }),
+    lazyPage("/knowledge/viet", () => import("@/pages/knowledge/editor"), "ArticleEditorPage"),
     lazyPage("/knowledge/soan", () => import("@/pages/knowledge/editor"), "ArticleEditorPage"),
     lazyPage("/knowledge/soan/$id", () => import("@/pages/knowledge/editor"), "ArticleEditorPage", "id"),
     lazyPage("/knowledge/$id", () => import("@/pages/knowledge/read"), "ArticlePage", "id"),

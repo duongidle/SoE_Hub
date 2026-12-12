@@ -1,15 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bookmark, Eye, PenLine } from "lucide-react";
+import { Eye, FolderOpen, PenLine } from "lucide-react";
 import { useState } from "react";
 import { buttonClass, ErrorText, PageTitle, Select } from "@/components/ui/form";
+import { MineList } from "./mine";
+import { cn } from "@/lib/utils";
 import { ReviewLink } from "../review/review-link";
 import { PersonChip } from "@/components/ui/person";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
-import { CATEGORY_LABEL, ChipTabs, ColorChip, LibraryHead, SearchBox, Snippet, TagStrip, TYPE_LABEL } from "../library/common";
+import { CATEGORY_LABEL, ColorChip, SearchBox, Snippet, TagStrip, TYPE_LABEL } from "../library/common";
 
 export interface ArticleCard {
   id: string;
@@ -24,7 +26,7 @@ export interface ArticleCard {
   view_count: number;
   snippet?: string;
 }
-const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance" };
+const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance", muc: "" };
 type Search = typeof DEFAULTS;
 /** Without a search text "độ khớp" means nothing: the list is the newest first. */
 const qs = (s: Search, limit: number) => {
@@ -60,20 +62,20 @@ export function ArticleItem({ a }: { a: ArticleCard }) {
   );
 }
 
-/** "Xem nhiều": the most viewed articles, a numbered list in the right column. */
+/** "Xem nhiều": the most viewed articles, under the category tree. */
 function TopViewed() {
   const q = useQuery({ queryKey: ["knowledge", "top"], queryFn: () => api<ArticleCard[]>("GET", "/knowledge/search?limit=5&sort=views") });
   if (!q.data?.length) return null;
   return (
-    <section className="rounded-card border border-border bg-card p-4 shadow-2xs" data-testid="kn-top" aria-label="Xem nhiều">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><span aria-hidden className="size-2 rounded-full bg-primary" />Xem nhiều</h2>
+    <section className="flex flex-col gap-2 border-t border-border-soft pt-4" data-testid="kn-top" aria-label="Xem nhiều">
+      <h2 className="px-2 text-xs font-medium text-muted-foreground">Xem nhiều</h2>
       <ol className="flex flex-col gap-2.5">
         {q.data.map((a, n) => (
-          <li key={a.id} className="flex gap-2.5">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-primary-soft text-[11px] font-medium text-primary">{n + 1}</span>
+          <li key={a.id} className="flex gap-2.5 px-2">
+            <span className="num mt-0.5 w-4 shrink-0 text-xs text-faint">{n + 1}</span>
             <div className="min-w-0">
-              <Link to="/knowledge/$id" params={{ id: a.id }} className="line-clamp-2 text-xs leading-snug font-medium [overflow-wrap:anywhere] hover:text-primary">{a.title}</Link>
-              <div className="truncate text-[11px] text-muted-foreground">{a.view_count} lượt xem · {a.author.name}</div>
+              <Link to="/knowledge/$id" params={{ id: a.id }} className="line-clamp-2 text-[13px] leading-snug [overflow-wrap:anywhere] hover:text-primary">{a.title}</Link>
+              <div className="truncate text-xs text-muted-foreground">{a.view_count} lượt xem</div>
             </div>
           </li>
         ))}
@@ -82,61 +84,87 @@ function TopViewed() {
   );
 }
 
+interface Counts { total: number; by_category: Record<string, number>; by_type: Record<string, number>; for_sale: number; mine: { total: number } }
+
+/** The newest article as a dark card above the list. */
+function Featured({ a }: { a: ArticleCard }) {
+  return (
+    <Link to="/knowledge/$id" params={{ id: a.id }} className="flex flex-col gap-2 rounded-card bg-foreground p-5 text-background transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-primary" data-testid="kn-featured">
+      <span className="text-xs opacity-70">Mới nhất{a.published_at ? ` · ${shortDate(a.published_at)}` : ""}</span>
+      <span className="line-clamp-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{a.title}</span>
+      {a.summary && <span className="line-clamp-2 text-[13px] leading-relaxed opacity-80">{a.summary}</span>}
+      <span className="mt-1 flex items-center gap-3 text-xs opacity-70"><span>{a.author.name}</span><span className="flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
+    </Link>
+  );
+}
+
+function TreeItem({ label, count, active, onClick, testid }: { label: string; count?: number; active: boolean; onClick: () => void; testid?: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-current={active ? "true" : undefined} data-testid={testid}
+      className={cn("flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[13px] transition-colors", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
+      <span className="truncate">{label}</span>
+      {count != null && <span className={cn("num text-xs tabular-nums", active ? "text-primary" : "text-faint")}>{count}</span>}
+    </button>
+  );
+}
+
 export function KnowledgeHomePage() {
   const me = useMe().data;
   const [s, set] = useUrlState(DEFAULTS);
+  const mine = s.muc === "cua-toi";
   const [text, setText] = useState(s.tag ? `#${s.tag}` : s.q);
-  const res = useQuery({ queryKey: ["knowledge", "search", s], queryFn: () => api<ArticleCard[]>("GET", `/knowledge/search?${qs(s, 30)}`) });
+  const res = useQuery({ queryKey: ["knowledge", "search", s], enabled: !mine, queryFn: () => api<ArticleCard[]>("GET", `/knowledge/search?${qs(s, 30)}`) });
   const tags = useQuery({ queryKey: ["knowledge", "tags", "popular"], queryFn: () => api<{ items: { tag: string; count: number }[] }>("GET", "/knowledge/tags?limit=8") });
+  const counts = useQuery({ queryKey: ["knowledge", "counts"], queryFn: () => api<Counts>("GET", "/knowledge/counts") });
+  const canPost = can(me, "knowledge:article:post");
   const submit = () => {
     const t = text.trim();
-    if (t.startsWith("#")) set({ q: "", tag: t.slice(1).trim().toLowerCase() });
-    else set({ q: t, tag: "", sort: t ? "relevance" : s.sort });
+    if (t.startsWith("#")) set({ q: "", tag: t.slice(1).trim().toLowerCase(), muc: "" });
+    else set({ q: t, tag: "", sort: t ? "relevance" : s.sort, muc: "" });
   };
-  const pickTag = (t: string) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "" }); };
+  const pickTag = (t: string) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "", muc: "" }); };
+  const c = counts.data;
+  const all = !mine && !s.category && !s.type;
+  const featured = !mine && !s.q && !s.tag && s.sort !== "views" && !s.category && !s.type ? res.data?.[0] : undefined;
+  const rest = featured ? res.data!.slice(1) : res.data;
   const total = res.data?.length;
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle
-        actions={
-          <>
-            <ReviewLink kind="article" />
-            {can(me, "knowledge:article:post") && (
+      <PageTitle actions={<><ReviewLink kind="article" />{canPost && <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>}</>}>Knowledge</PageTitle>
+      <div className="grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-2" data-testid="kn-tree">
+          <nav aria-label="Danh mục" className="flex flex-col gap-0.5">
+            <TreeItem label="Tất cả bài viết" count={c?.total} active={all} onClick={() => set({ category: "", type: "", muc: "" })} testid="kn-tree-all" />
+            {Object.entries(CATEGORY_LABEL).map(([v, l]) => <TreeItem key={v} label={l} count={c?.by_category[v] ?? 0} active={!mine && s.category === v && !s.type} onClick={() => set({ category: v, type: "", muc: "" })} />)}
+            {Object.entries(TYPE_LABEL).map(([v, l]) => <TreeItem key={v} label={l} count={c?.by_type[v] ?? 0} active={!mine && s.type === v && !s.category} onClick={() => set({ type: v, category: "", muc: "" })} />)}
+            {canPost && (
               <>
-                <Link to="/knowledge/cua-toi" className={buttonClass({ variant: "secondary" })}><Bookmark size={14} aria-hidden className="text-muted-foreground" />Bài của tôi</Link>
-                <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>
+                <span className="mt-2 border-t border-border-soft" aria-hidden />
+                <TreeItem label="Bài viết của tôi" count={c?.mine.total} active={mine} onClick={() => set({ muc: "cua-toi", q: "", tag: "" })} testid="kn-tree-mine" />
               </>
             )}
-          </>
-        }
-      >
-        Knowledge
-      </PageTitle>
-      <LibraryHead title="Kho tri thức & Kinh nghiệm triển khai" desc="Tra cứu tài liệu sản phẩm Base, quy trình nội bộ và bài học thực chiến của team SoE Hub." count={total === undefined ? undefined : `${total >= 30 ? "30+" : total} bài viết`}>
-        <SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm tiêu đề, nội dung (không dấu cũng được) hoặc gõ #thẻ" testid="kn-search" />
-        <TagStrip tags={(tags.data?.items ?? []).map((t) => t.tag)} active={s.tag} onPick={pickTag} />
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border-soft pt-3">
-          <ChipTabs label="Danh mục" value={s.category} onChange={(v) => set({ category: v })} items={[{ value: "", label: "Tất cả" }, ...Object.entries(CATEGORY_LABEL).map(([value, label]) => ({ value, label }))]} />
-          <div className="flex shrink-0 items-center gap-2">
-            <Select className="h-8 min-h-8 w-auto text-xs sm:min-h-8" aria-label="Loại bài" value={s.type} onChange={(e) => set({ type: e.target.value })}>
-              <option value="">Loại: tất cả</option>
-              {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>
-            <Select className="h-8 min-h-8 w-auto text-xs sm:min-h-8" aria-label="Sắp xếp" value={s.sort} onChange={(e) => set({ sort: e.target.value })}>
-              <option value="relevance">Sắp xếp: Độ khớp</option>
-              <option value="newest">Sắp xếp: Mới nhất</option>
-              <option value="views">Sắp xếp: Xem nhiều</option>
-            </Select>
-          </div>
+          </nav>
+          <TopViewed />
+        </aside>
+        <div className="flex min-w-0 flex-col gap-4">
+          {mine ? <MineList kind="article" embedded /> : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1 basis-72"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm bài viết hoặc gõ #thẻ" testid="kn-search" /></div>
+                <Select className="h-9 min-h-9 w-auto text-xs sm:min-h-9" aria-label="Sắp xếp" value={s.sort} onChange={(e) => set({ sort: e.target.value })}>
+                  <option value="relevance">Sắp xếp: Độ khớp</option>
+                  <option value="newest">Sắp xếp: Mới nhất</option>
+                  <option value="views">Sắp xếp: Xem nhiều</option>
+                </Select>
+              </div>
+              <TagStrip tags={(tags.data?.items ?? []).map((t) => t.tag)} active={s.tag} onPick={pickTag} />
+              <ErrorText error={res.error} />
+              {total === 0 && <EmptyState title="Không có bài nào khớp" hint="Thử bỏ bớt bộ lọc hoặc đổi từ khoá." icon={FolderOpen} />}
+              {featured && <Featured a={featured} />}
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="kn-results">{rest?.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>
+            </>
+          )}
         </div>
-      </LibraryHead>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="min-w-0">
-          <ErrorText error={res.error} />
-          {total === 0 && <EmptyState title="Không có bài nào khớp" hint="Thử bỏ bớt bộ lọc hoặc đổi từ khoá." />}
-          <ul className="grid gap-4 sm:grid-cols-2" data-testid="kn-results">{res.data?.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>
-        </div>
-        <TopViewed />
       </div>
     </div>
   );
