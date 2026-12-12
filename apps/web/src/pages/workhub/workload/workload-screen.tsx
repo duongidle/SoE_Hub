@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/form";
+import { StatStrip } from "@/components/ui/v2";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -22,6 +23,7 @@ const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad", bu
 
 /** The 14 days: weekday, date, a bar of planned hours over the capacity and "+X" when overloaded. Click a day to open it. */
 export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDay[]; selected?: string; onSelect: (date: string) => void; compact?: boolean }) {
+  if (!compact) return <WorkloadColumns days={days} selected={selected} onSelect={onSelect} />;
   return (
     <ul className="grid grid-cols-7 gap-1.5 xl:grid-cols-[repeat(14,minmax(0,1fr))]" data-testid="workload-strip">
       {days.map((d) => {
@@ -43,13 +45,43 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
   );
 }
 
+/** The hours of each working day as a column; the dashed line is the capacity of the day (Saturday and Sunday are left out). */
+function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?: string; onSelect: (date: string) => void }) {
+  const work = days.filter((d) => d.working);
+  const cap = Math.max(1, ...work.map((d) => d.capacity_min));
+  const top = Math.max(cap * 1.25, ...work.map((d) => d.planned_min + d.meeting_min));
+  const H = 120;
+  return (
+    <div className="rounded-card border border-border-soft bg-card px-4 pb-3 pt-4" data-testid="workload-strip">
+      <ul className="relative flex items-end gap-2" style={{ height: H + 36 }}>
+        <li aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-faint" style={{ bottom: 36 + (cap / top) * H }}><span className="absolute -top-4 right-0 text-[11px] tabular-nums text-faint">{hoursText(cap)}</span></li>
+        {work.map((d) => {
+          const tone = dayTone(d);
+          const l = dayLabel(d.date);
+          const used = d.planned_min + d.meeting_min;
+          return (
+            <li key={d.date} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+              <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${fillText(d)}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
+                className={cn("group flex h-full w-full min-w-0 flex-col items-center justify-end gap-1 rounded-lg px-0.5 pb-1 transition-colors hover:bg-muted/60", selected === d.date && "bg-primary-soft")}>
+                <span className="text-[11px] tabular-nums text-muted-foreground" data-testid="workload-over">{d.overloaded ? overText(d) : ""}</span>
+                <span className="flex w-full max-w-9 items-end justify-center" style={{ height: H }}><span className={cn("block w-full rounded-t-md", TONE_BAR[tone], used === 0 && "opacity-0")} style={{ height: Math.max(2, (Math.min(used, top) / top) * H) }} /></span>
+                <span className="flex flex-col items-center text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday} {l.dm}</span><span className="text-muted-foreground">{fillText(d)}</span></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 const hm = (iso: string): string => vnTime(iso);
 
 /** One day opened: the meetings, the tasks in the order the server planned them with where each one's hours come from, and the free time. */
 export function DayDetail({ day, onOpen, showPrivate }: { day: WDay; onOpen?: (id: string) => void; /** The one line "Việc riêng: X giờ" (reading another person: their private tasks have no names). */ showPrivate?: boolean }) {
   const l = dayLabel(day.date);
   return (
-    <section className="rounded-card border border-border bg-card p-3 shadow-card" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
+    <section className="rounded-card border border-border-soft bg-card p-4" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
       <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
         <span>{l.weekday} {l.dm}</span>
         {day.working ? (
@@ -101,7 +133,7 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
     setBusy(null);
   };
   return (
-    <section className="rounded-card border border-border bg-card p-3 shadow-card" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
+    <section className="rounded-card border border-border-soft bg-card p-4" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
       <h3 className="text-sm font-semibold">Đề xuất dời Lịch làm</h3>
       <ul className="mt-1 flex flex-col divide-y divide-border-soft">
         {data.suggestions.map((s) => (
@@ -117,16 +149,14 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
 }
 
 function Counts({ data }: { data: WorkloadData }) {
-  const items: { label: string; n: number; bad?: boolean; hint: string }[] = [
-    { label: "Ngày quá tải", n: data.overloaded_days, bad: true, hint: "Giờ đã xếp vượt sức chứa" },
-    { label: "Chưa ước giờ", n: data.no_estimate, hint: "Việc đang tính theo giờ mặc định" },
-    { label: "Chưa có hạn", n: data.unscheduled, hint: "Việc mở có người nhận nhưng chưa có thời hạn, chưa xếp vào ngày nào" },
-    { label: "Quá hạn", n: data.overdue, bad: true, hint: "Việc mở đã quá thời hạn" },
-  ];
+  const num = (n: number, bad?: boolean) => <span className={cn(bad && n > 0 && "text-bad")}>{n}</span>;
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm" data-testid="workload-counts">
-      {items.map((i) => <li key={i.label} title={i.hint} className="flex items-baseline gap-1.5"><span className={cn("text-base font-semibold tabular-nums", i.bad && i.n > 0 && "text-bad")} data-testid={`workload-count-${i.label}`}>{i.n}</span><span className="text-muted-foreground">{i.label}</span></li>)}
-    </ul>
+    <StatStrip label="Tổng hợp Workload" testid="workload-counts" items={[
+      { label: "Ngày quá tải", value: num(data.overloaded_days, true), sub: "Giờ đã xếp vượt sức chứa", testid: "workload-count-Ngày quá tải" },
+      { label: "Chưa ước giờ", value: num(data.no_estimate), sub: "việc mở, tính theo giờ mặc định", testid: "workload-count-Chưa ước giờ" },
+      { label: "Chưa có hạn", value: num(data.unscheduled), sub: "việc mở, chưa xếp vào ngày nào", testid: "workload-count-Chưa có hạn" },
+      { label: "Quá hạn", value: num(data.overdue, true), sub: "việc mở quá thời hạn", testid: "workload-count-Quá hạn" },
+    ]} />
   );
 }
 

@@ -66,7 +66,7 @@ export function StaffWorkloadTab({ onOpen }: { onOpen: (id: string) => void }) {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-workload">
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card">
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card">
         {q.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
           : (data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
