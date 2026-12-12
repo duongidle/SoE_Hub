@@ -432,8 +432,15 @@ export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrenc
   let timer: NodeJS.Timeout | null = null;
   let lastResume = 0;
   const active = new Set<Promise<void>>();
+  let ticking = false;
+  let again = false;
   const tick = async (): Promise<void> => {
     if (stopped) return;
+    if (ticking) {
+      again = true;
+      return;
+    }
+    ticking = true;
     try {
       if (Date.now() - lastResume > 60_000) {
         lastResume = Date.now();
@@ -452,6 +459,11 @@ export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrenc
       }
     } catch (e) {
       deps.logger.error({ err: e }, "automation loop failed");
+    }
+    ticking = false;
+    if (again && !stopped) {
+      again = false;
+      return tick();
     }
     if (!stopped) {
       if (timer) clearTimeout(timer);

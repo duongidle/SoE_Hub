@@ -49,14 +49,7 @@ async function settle(): Promise<number> {
       if ((await processQueuedRuns(deps)) === 0) break;
     }
   }
-  await whyFailed();
   return ran;
-}
-
-async function whyFailed(): Promise<void> {
-  if (!process.env.DEBUG_RUNS) return;
-  const r = await t.c.db.db.execute(sql`SELECT r.reason, s.node_id, s.error FROM automation_runs r LEFT JOIN automation_run_steps s ON s.run_id = r.id AND s.status = 'failed' WHERE /*scope:system*/ r.status = 'failed' ORDER BY r.created_at DESC LIMIT 5`);
-  console.log(JSON.stringify(r.rows));
 }
 
 async function table(who: Who, columns: { name: string; type: string; config?: unknown; unique?: boolean }[] = [{ name: "Tên", type: "text" }, { name: "Trạng thái", type: "text" }, { name: "Ghi chú", type: "text" }, { name: "Giá", type: "number" }]) {
@@ -459,6 +452,30 @@ describe("schedule and manual triggers", () => {
   });
 });
 
+describe("tree automation", () => {
+  it("runs as the tree manager: writes what the manager may write, is refused for what the manager cannot", async () => {
+    const mine = await table(mgrA);
+    const theirs = await table(userA2);
+    const src = await table(mgrA);
+    const id = await publish(mgrA, {
+      nodes: [
+        node("t1", "trigger.row.created", { table_id: src.tableId }),
+        node("n1", "data.row.create", { table_id: mine.tableId, values: { [key(mine, "Tên")]: fixed("từ cây") } }),
+        node("n2", "data.row.create", { table_id: theirs.tableId, values: { [key(theirs, "Tên")]: fixed("không được") } }),
+      ],
+      edges: [edge("t1", "n1"), edge("n1", "n2")],
+    }, { kind: "tree", tree_manager_id: org.mgrA.id });
+    await mgrA("datahub.row.create", { table_id: src.tableId, data: {} });
+    await settle();
+    const runs = await runsOf(mgrA, id);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.status).toBe("failed");
+    const d = await detail(mgrA, runs[0]!.id);
+    expect(d.steps.map((s) => [s.node_id, s.status])).toEqual([["t1", "succeeded"], ["n1", "succeeded"], ["n2", "failed"]]);
+    expect(((await mgrA("datahub.row.list", { table_id: mine.tableId })).items as unknown[]).length).toBe(1);
+  });
+});
+
 describe("handling runs", () => {
   it("list, get, retry, cancel and who sees what", async () => {
     const m = await table(userA1);
@@ -493,7 +510,7 @@ describe("clean-up", () => {
   it("deletes old runs in batches, keeps what must be kept", async () => {
     const m = await table(userA1);
     const id = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId }), node("n1", "logic.stop", {})], edges: [edge("t1", "n1")] });
-    const [{ version_id }] = (await t.c.db.db.execute(sql`SELECT published_version_id AS version_id FROM automations WHERE /*scope:system*/ id = ${id}::uuid`)).rows as { version_id: string }[];
+    const version_id = ((await t.c.db.db.execute(sql`SELECT published_version_id AS version_id FROM automations WHERE /*scope:system*/ id = ${id}::uuid`)).rows as { version_id: string }[])[0]!.version_id;
     const mk = async (label: string, status: string, ageDays: number, extra = "") => {
       const rid = randomUUID();
       await t.c.db.db.execute(sql`INSERT INTO automation_runs (id, automation_id, version_id, trigger_key, status, reason, created_at, finished_at ${sql.raw(extra ? ", dismissed_at" : "")})

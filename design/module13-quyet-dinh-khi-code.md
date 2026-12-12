@@ -31,3 +31,25 @@ Tự quyết (chi tiết, không đổi quy định đã chốt). Chỗ nào Opu
 4. `publish_check` không kiểm `input` của `operation.call`; executor kiểm lúc chạy: giữ.
 5. `automation.changed_by_admin` bắt buộc, lưu nháp gom 1 lần/giờ/Admin: giữ.
 6. Lỗ `human_only`: 13A-2 thêm hàm `isHumanOnlyBlockedActor(actor)` (đúng cho kết nối AI **và** `via = automation`) và dùng ở mọi chỗ kiểm `human_only` / nhóm cấm cứng (`workspace/tasks.ts`, `form-complete.ts`, `onboarding/shared.ts`, grep thêm). **Không** đưa automation vào nhánh menu/mức của kết nối trong `checkAccess`; quyền automation đi theo actor nó chạy (chủ cây / chủ) + `isOperationAllowedForAutomation`.
+
+
+## 13A-2 (12/12/2026)
+
+Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; Opus duyệt.
+
+1. **[xem lại] Hàng đợi là bảng `automation_runs`, không phải pg-boss.** Vòng đọc `FOR UPDATE SKIP LOCKED`; "tuần tự theo automation và bản ghi" làm bằng NOT EXISTS trong câu claim. Lý do: không có khoảng mất job, test không cần boss, khôi phục tự nhiên. Tối đa chạy cùng lúc: cài đặt `automation.max_concurrent` (mặc định 4, 1..16).
+2. **[xem lại] Không thêm làn outbox riêng `automation`.** Bộ khớp chạy trong các làn có sẵn, O(1) trong bộ nhớ khi không ai nghe; nó chỉ INSERT.
+3. **[xem lại] Cờ `bulk` trên Actor/ActorRef** (`jobActor` ở `datahub/jobs.ts` đặt) để bộ khớp bỏ qua nhập hàng loạt.
+4. **[xem lại] Lượt "không khớp điều kiện trigger"** là `skipped` với lý do `NO_MATCH_REASON`; ẩn khỏi `run.list` mặc định (`include_no_match`), không tính vào trần giờ, dọn sau 1 ngày.
+5. Khôi phục: `state.out["<node>#<lần>"]` lưu sau mỗi bước (bỏ qua nếu quá 200 KB); lượt dở được đi lại cây, dùng lại kết quả đã lưu, ghi lại bằng cùng Idempotency-Key nên executor trả kết quả cũ.
+6. Đọc/ghi qua executor dùng `labels: "true"`; `changes` của trigger gắn nhãn bằng `columnTypeDef().toLabel`. Ra của trigger dòng: `{row_id, row, changes:{cột:{old,new}}}`.
+7. **[xem lại] Node tìm dòng:** luật `left` = khoá hoặc tên cột, `right` = giá trị; chế độ công thức chưa hỗ trợ (`not_supported`). `find_many` trả `rows:[{row_id,row}]`.
+8. **[xem lại] Lịch:** thứ 0 = Chủ nhật; ngày 31 trúng ở tháng ngắn là ngày cuối tháng; bù tối đa 10 phút trễ.
+9. **[xem lại] Thông báo `notify.send`:** hiển thị giá trị dòng theo quyền người nhận, thiếu thì "—"; `rows` của `find_many` ẩn với người khác chủ chạy. Ba loại mới `automation.message`, `automation.run_failed` (1 lần/giờ/automation), `automation.paused` (bắt buộc).
+10. **[xem lại] Trần giờ:** vượt thì tự tạm dừng, báo chủ, huỷ lượt còn xếp.
+11. **[xem lại] `publish-check` cho phép điều kiện của trigger tham chiếu chính node trigger** (`{t1.changes...}`).
+12. **[xem lại] `task.create` không có mô tả** (`workspace.task.create` chưa có trường); `task.apply_template` bỏ qua `assignee_id` trong cấu hình, gửi một thông báo gom cho mỗi người nhận; `task.set_status` chỉ `todo/doing/done`. Việc do automation tạo có `source_module="automation"`, đặt trong handler lệnh khi `via=automation`.
+13. `isHumanOnlyBlockedActor` KHÔNG nằm trong `isConnectionActor` để luật menu/cấp của `checkAccess` không áp cho automation. Đã dùng ở `workspace/tasks.ts`, `form-complete.ts`, `onboarding/shared.ts`, `form/fill.ts`.
+14. **[xem lại] Số migration `0067` có thể trùng với `dev` khi gộp:** đổi số khi merge.
+15. Chạy thử (`draft.test`): một transaction lồng bằng `withDb(tx)` (savepoint) rồi ném `Rollback`; HTTP không gọi (trả `response_sample`), Trì hoãn bỏ qua, không ghi `automation_runs`. Test chứng minh số dòng, thông báo, lượt chạy không đổi.
+16. Chưa kiểm: nhánh Deal của automation cây (khoá kỳ, không đặt Won) chưa có test riêng; 13B thêm khi có `deal.upsert`. Bài kiểm tra qua automation chỉ có test hàm `isHumanOnlyBlockedActor` và nhánh việc `human_only`.

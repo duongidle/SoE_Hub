@@ -200,7 +200,7 @@ async function visibleTo(env: StepEnv, recipient: string, tableId: string, rowId
     const ctx = { db: env.db, actor: { ...env.actor, userId: recipient, via: "web" as const, automationId: null, runId: null } };
     const acc: TableAccess = await loadTableAccess(ctx as never, tableId, "view");
     const schema = await TableSchema.load(env.db, acc);
-    return (await getRow(env.db, acc, schema, rowId, { labels: "true" })).data;
+    return (await getRow(env.db, acc, schema, rowId, { labels: true })).data;
   } catch (e) {
     if (e instanceof AppError) return null;
     throw e;
