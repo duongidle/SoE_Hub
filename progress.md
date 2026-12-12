@@ -32,7 +32,7 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-F (đến f262b4e): Onboarding Tổng quan (Nhắc Leader), Sửa lộ trình theo tuần (`?che=danh-sach` về form cũ), Knowledge cây + đếm + góp ý, đọc bài 720px; sửa gốc bảng markdown (`publish/tiptap.ts` đọc bảng GFM; bài cũ đã lưu vẫn là chữ), `/knowledge/viet`; AI Hub; rỗng Góp ý/Bài làm. Opus quyết: giữ trang "Lộ trình" (có Nhân bản, Gắn, Xoá mockup không vẽ). Vitest `publish-tiptap` 4, `plan-board-move` 5 pass.
 - [x] V1-G (84e9e95): Thông báo (Cần xử lý mặc định, Xong/Hoàn tác, Nhắc lại sau, cột Sắp tới = Nhắc hẹn, `/nhac-hen` chuyển hướng), Cài đặt menu trái nhóm Quản trị khoá, Tài khoản, Giao diện, Cài đặt thông báo theo module, Sơ đồ tổ chức Cây/Danh sách, nhãn "Nhân viên", Tìm nhanh Ctrl K gộp `home.search`. Vitest `notify-model`, `palette` 13 pass.
 - [ ] V1-T1 (đang chạy): typecheck, lint toàn repo, bản đồ code, Bruno, vitest cả bộ một lần.
-- [ ] V1-T2: sửa spec e2e theo danh sách đổi (scratchpad `v1-selectors.md`, nguồn: báo cáo các agent), chạy e2e desktop một lượt, sửa lỗi thật.
+- [ ] V1-T2: sửa spec e2e theo danh sách đổi (`design/SoE HUB_giao dien v1/e2e-doi.md`), chạy e2e desktop một lượt, sửa lỗi thật.
 
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 
