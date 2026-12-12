@@ -34,6 +34,8 @@ const ENUM_LABELS: Record<string, string> = {
   rules: "Bộ lọc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người trong cột Người dùng", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
   deal_leader: "Leader của deal", leader: "Leader của người chạy", manager: "Manager",
 };
+/** Fields that hold a name or a fixed format, never a variable. */
+const NO_VARS = new Set(["idempotency_field", "at_time", "time"]);
 const WEEKDAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 const labelOf = (type: string, key: string): string => LABELS[`${type}.${key}`] ?? LABELS[key] ?? key;
 
@@ -108,7 +110,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   if (k === "operation" && ctx.type === "operation.call") return <OperationPicker value={str} onChange={onChange} />;
   if (k === "code") return <VarInput value={str} onChange={onChange} multiline rows={10} mono noVars label={label} placeholder="return { ket_qua: input.so_tien * 2 };" />;
   const long = ["body", "description", "message", "reason"].includes(k);
-  return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={k === "formula" ? false : undefined} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
+  return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={NO_VARS.has(k)} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
 }
 
 /** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). */

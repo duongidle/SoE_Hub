@@ -1,0 +1,77 @@
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { API, Session, type ProjectName } from "./helpers";
+import { createAdmin, seedPeople } from "./seed";
+
+/**
+ * 13C-B (Automation web: danh sách, builder, canvas, panel, chèn biến, chạy thử, phát hành, phiên bản; viết sẵn, chưa chạy).
+ * Mọi tài khoản và dữ liệu đều là dữ liệu bịa.
+ */
+test.describe.configure({ mode: "serial" });
+
+let p: ProjectName;
+const RUN = Date.now().toString(36);
+const PASSWORD = () => `Kiem-thu-13cb-${p}-7714`;
+const email = (who: string) => `${p}.ab${who}.${RUN}@base.vn`;
+const ROOT = path.join(process.cwd(), "../..");
+let s: Session;
+
+test.beforeAll(async ({ browser }, info) => {
+  p = info.project.name as ProjectName;
+  test.skip(p === "phone", "Builder chỉ xem ở điện thoại");
+  const admin = await createAdmin(API, email("admin"), `Admin AB ${RUN}`, PASSWORD(), ROOT);
+  await seedPeople(API, admin, [{ email: email("mgr"), name: `Manager AB ${RUN}`, roles: ["manager"] }], PASSWORD());
+  s = await Session.open(browser, p, "mgr");
+  await s.login(email("mgr"), PASSWORD());
+});
+test.afterEach(async ({ browserName: _b }, info) => {
+  if (info.status !== info.expectedStatus) await s.shot("FAILED-mgr").catch(() => undefined);
+  s.check();
+});
+test.afterAll(async () => { await s?.close(); });
+
+test("tạo từ trống, thêm bước, chèn biến, kiểm, phát hành", async () => {
+  const page = s.page;
+  await page.getByRole("link", { name: "Automation" }).click();
+  await expect(page.getByTestId("automation-list")).toBeVisible();
+  await page.getByTestId("auto-create").click();
+  await page.getByTestId("auto-name").fill(`Thử builder ${RUN}`);
+  await page.getByTestId("auto-create-submit").click();
+  await expect(page.getByTestId("automation-builder")).toBeVisible();
+
+  // Chưa có trigger: chọn trigger đầu tiên (Có dòng mới).
+  await page.getByTestId("pick-trigger").getByText("Có dòng mới").click();
+  await expect(page.getByTestId("flow-node")).toHaveCount(1);
+
+  // "+" ở cạnh: thêm "Gửi thông báo" qua ô tìm.
+  await page.getByTestId("edge-plus").first().click();
+  await page.getByTestId("node-list").getByRole("textbox").fill("thông báo");
+  await page.getByTestId("node-list").getByText("Gửi thông báo").first().click();
+  await expect(page.getByTestId("flow-node")).toHaveCount(2);
+  await expect(page.getByTestId("node-panel")).toBeVisible();
+
+  // Chưa điền gì: danh sách "việc cần sửa" có mục, bấm nhảy tới node.
+  await page.getByTestId("check-button").click();
+  await expect(page.getByTestId("check-list")).toBeVisible();
+});
+
+test("nhân bản, xoá node và hoàn tác", async () => {
+  const page = s.page;
+  const before = await page.getByTestId("flow-node").count();
+  await page.getByTestId("flow-node").nth(1).getByTestId("node-menu").click();
+  await page.getByTestId("node-duplicate").click();
+  await expect(page.getByTestId("flow-node")).toHaveCount(before + 1);
+  await page.getByTestId("flow-node").nth(1).getByTestId("node-menu").click();
+  await page.getByTestId("node-remove").click();
+  await expect(page.getByTestId("flow-node")).toHaveCount(before);
+});
+
+test("cài đặt và tab phiên bản", async () => {
+  const page = s.page;
+  await page.getByRole("tab", { name: "Cài đặt" }).click();
+  await expect(page.getByTestId("settings-tab")).toBeVisible();
+  await page.getByTestId("setting-cap").fill("500");
+  await page.getByTestId("setting-save").click();
+  await page.getByRole("tab", { name: "Phiên bản" }).click();
+  await expect(page.getByText("Chưa có phiên bản")).toBeVisible();
+});

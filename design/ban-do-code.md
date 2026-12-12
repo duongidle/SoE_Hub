@@ -750,6 +750,13 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Đầu ra `trigger.date_offset` có `date_vn` (ngày của cột dạng dd/mm/yyyy, như nhắc cũ); đầu ra ba trigger Deal có `deal_name`. `runner.ts` `dateVn`, `richTriggerOutput`.
 - Test: `automation-reminder-parity.test.ts` (mẫu và nhắc cũ chạy trên cùng dữ liệu, so người nhận, số thông báo, chữ, nút, gộp; mẫu "Deal đóng" chạy đủ luồng).
 
+**Web Automation (13C-B)** (thư mục `apps/web/src/pages/automation/`; menu và route ở `apps/web/src/pages/shell.tsx`, `apps/web/src/router.tsx`)
+- Danh sách: `apps/web/src/pages/automation/list.tsx` `AutomationListPage`. Builder và tab: `apps/web/src/pages/automation/builder.tsx` `AutomationPage` (lưu nháp tự động có etag, kiểm, phát hành, chạy thử); phiên bản, đã phát hành, lượt chạy: `apps/web/src/pages/automation/version-tabs.tsx` `VersionsTab`; cài đặt: `apps/web/src/pages/automation/settings-tab.tsx` `SettingsTab`.
+- Phép thuần trên luồng (chèn, xoá, đổi loại, nhân bản, bố cục cây, tóm tắt): `apps/web/src/pages/automation/model.ts` `layoutFlow`. Canvas `@xyflow/react` (không kéo thả tự do; "+" ở cạnh, menu ⋯): `apps/web/src/pages/automation/canvas.tsx` `FlowCanvas`.
+- Panel 360px sinh form từ JSON Schema của danh mục node: `apps/web/src/pages/automation/node-panel.tsx` `NodePanel`, `apps/web/src/pages/automation/schema-form.tsx` `ConfigForm` (widget chọn theo tên khoá, schema không có gợi ý giao diện); chọn bảng, cột, list, form, kết nối: `apps/web/src/pages/automation/pickers.tsx`; chèn biến (`{id.đường_dẫn}` hoặc `[id.đường_dẫn]` ở công thức): `apps/web/src/pages/automation/variables.tsx` `VarInput`.
+- Chạy thử: `apps/web/src/pages/automation/test-dialog.tsx` `TestDialog`. Gọi server và kiểu dữ liệu: `apps/web/src/pages/automation/api.ts`.
+- Luật cấm: không viết lại luật quyền ở web (nút ẩn theo `can` và vai trò chỉ để gọn; server quyết); không thêm cách tính biến riêng (danh sách biến lấy từ `output_fields` của danh mục).
+
 **Mẫu làm theo**
 - Thêm loại node: khai trong `packages/shared/src/automation.ts` (`TRIGGER_TYPES`/`STEP_TYPES`) rồi `def(...)` ở `node-catalog.ts`; thiếu một trong hai thì khởi động báo lỗi.
 - Test: `apps/api/test/automation-model.test.ts` (quyền, nháp, kiểm, phiên bản), `apps/api/test/automation-expressions.test.ts`.

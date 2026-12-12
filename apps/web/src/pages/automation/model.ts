@@ -133,6 +133,7 @@ export const NODE_H = 76;
 export const COL_GAP = 48;
 export const ROW_GAP = 76;
 export const END_H = 32;
+const TOP = 16;
 
 export interface Placed {
   id: string;
@@ -200,7 +201,7 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined): { placed: Plac
       at += cw;
     }
   };
-  put(trigger.id, 0, 0);
+  put(trigger.id, 0, TOP);
   return { placed, links };
 }
 

@@ -135,3 +135,19 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 1. Mẫu "Deal đóng" đổi việc sang `cancelled` (lý do "Deal đã đóng."): **giữ**.
 2. Nhắc cũ `deal.due` bắt buộc → để bằng nhắc cũ: `notify.send` có tuỳ chọn `mandatory`, **chỉ dùng được trong automation cây** (publish_check chặn ở automation cá nhân); hai mẫu nhắc hạn bật `mandatory`. Automation cá nhân vẫn tắt được trong Cài đặt.
 3. Gộp chỉ tính người nhận suy ra từ đầu ra trigger: **giữ**, ghi giới hạn vào bản đồ.
+
+## 13C-B (12/12/2026)
+
+Web Automation: menu, danh sách, builder. Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói.
+
+1. Thư viện `@xyflow/react` 13.1.0 (ghim chính xác). Chọn node qua `onNodeClick` của ReactFlow (node có `pointer-events: none` nếu không có), không dùng `onClick` của thẻ.
+2. Form sinh từ JSON Schema: schema không mang gợi ý giao diện nên widget chọn theo tên khoá (`table_id`, `list_id`, `column`...) và theo `oneOf` có khoá phân biệt (`mode`, `kind`). Khoá mới của server cần thêm vào `schema-form.tsx` nếu muốn ô chọn riêng; không thêm thì rơi về ô chữ.
+3. "Chèn biến": chip là hàng xem trước dưới ô chữ, ô vẫn giữ mã `{id.path}`; không làm trình soạn chip trong dòng. Trigger thấy đầu ra của chính nó (điều kiện của trigger dùng được).
+4. **[xem lại]** "Khôi phục thành bản nháp" ở tab Phiên bản làm ở web bằng `automation.draft.save` (chưa có lệnh riêng ở server), có hộp xác nhận.
+5. **[xem lại]** "Lần chạy gần nhất" và "Lỗi 24 giờ" ở danh sách tính từ `automation.run.list` (200 lượt gần nhất) khi server chưa trả `last_run_at`, `failed_24h` trong `automation.automation.list`. Nên thêm hai trường vào danh sách ở server (số đúng khi nhiều lượt).
+6. **[xem lại]** Xoá gửi `?version=` ở query của DELETE; chưa kiểm với lớp REST (không chạy server ở bước này).
+7. Chỉ xem (không sửa) với người không có quyền sửa và với màn hẹp (điện thoại 375px: danh sách và canvas xem được, panel ẩn).
+8. Nhân bản node đồng thời chép vào bộ nhớ tạm và chèn ngay sau node; "Dán sau" dán bản chép gần nhất. Admin tạo automation của cây phải chọn Manager.
+9. Tab "Lượt chạy" chỉ liệt kê 30 lượt gần nhất; chi tiết lượt là 13D.
+10. `CONNECTION_MENUS` (`account.tsx`) có menu `automation` nhưng không tick sẵn; nhãn thông báo `automation` ở `notify/inbox.tsx`, `notify/settings.tsx`.
+11. Kiểm giao diện bằng ảnh chụp Playwright với API giả (không DB thật); spec `apps/web/e2e/automation-builder.spec.ts` viết sẵn, chưa chạy.

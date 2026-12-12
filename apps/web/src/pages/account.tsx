@@ -188,6 +188,8 @@ export const CONNECTION_MENUS = [
   { key: "deal", label: "Quản lý Deal", def: "write" },
   { key: "datahub", label: "Datahub", def: "write" },
   { key: "notify", label: "Thông báo và nhắc hẹn", def: "write" },
+  // Opt-in: a new connection does not have it ticked (module13 13A-1).
+  { key: "automation", label: "Automation", def: "write" },
 ] as const;
 export const LEVELS = [
   { key: "read", label: "Xem" },
@@ -195,7 +197,7 @@ export const LEVELS = [
   { key: "full", label: "Toàn quyền" },
 ] as const;
 type Level = (typeof LEVELS)[number]["key"];
-const MENU_NAME: Record<string, string> = { deal: "Quản lý Deal", datahub: "Datahub", notify: "Thông báo", form: "Form", knowledge: "Knowledge", aihub: "AI Hub", workspace: "Workspace", onboarding: "Onboarding", feedback: "Feedback", admin: "Quản trị" };
+const MENU_NAME: Record<string, string> = { deal: "Quản lý Deal", datahub: "Datahub", notify: "Thông báo", form: "Form", knowledge: "Knowledge", aihub: "AI Hub", workspace: "Workspace", onboarding: "Onboarding", feedback: "Feedback", automation: "Automation", admin: "Quản trị" };
 const LEVEL_NAME: Record<string, string> = { read: "Xem", write: "Sửa", full: "Toàn quyền" };
 export const menusText = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([k, v]) => `${MENU_NAME[k] ?? k}: ${LEVEL_NAME[v] ?? v}`).join(", ");
 
@@ -235,7 +237,7 @@ export function TokensPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["tokens"], queryFn: () => api<TokenRow[]>("GET", "/auth/tokens") });
   const [name, setName] = useState("");
-  const [menus, setMenus] = useState<Record<string, Level>>(() => Object.fromEntries(CONNECTION_MENUS.map((m) => [m.key, m.def])));
+  const [menus, setMenus] = useState<Record<string, Level>>(() => Object.fromEntries(CONNECTION_MENUS.filter((m) => m.key !== "automation").map((m) => [m.key, m.def])));
   const [days, setDays] = useState(90);
   const create = useMutation({
     mutationFn: () => api<{ token: string }>("POST", "/auth/tokens", { name, menus, expires_in_days: days }),

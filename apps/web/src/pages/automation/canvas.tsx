@@ -99,7 +99,6 @@ function StepCard({ id }: NodeProps) {
       data-type={node.type}
       data-mark={mark}
       style={{ width: NODE_W, minHeight: NODE_H }}
-      onClick={() => c.onSelect(id)}
       className={cn(
         "group relative flex cursor-pointer flex-col justify-center gap-0.5 rounded-[14px] border bg-card px-3 py-2.5 shadow-card transition-[border-color,box-shadow]",
         c.selected === id ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary-border",
@@ -186,12 +185,14 @@ function Inner({ api, className, focus }: { api: CanvasApi; className?: string; 
   const nodes: Node[] = useMemo(() => placed.map((p) => ({ id: p.id, type: p.kind, position: { x: p.x, y: p.y }, data: {}, draggable: false, selectable: false, connectable: false, ...(p.kind === "step" ? { style: { width: NODE_W } } : {}) })), [placed]);
   const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null } })), [links]);
   const count = api.flow.nodes.length;
+  // The panel opens and closes beside the picture: fit again so the whole flow stays in view.
+  const panel = api.selected !== null;
   const first = useRef(true);
   useEffect(() => {
     const t = setTimeout(() => void rf.fitView({ duration: first.current ? 0 : 200, maxZoom: 1, padding: 0.2 }), 30);
     first.current = false;
     return () => clearTimeout(t);
-  }, [count, rf]);
+  }, [count, panel, rf]);
   useEffect(() => {
     if (focus) void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1, padding: 1.4 });
   }, [focus, rf]);
@@ -210,6 +211,7 @@ function Inner({ api, className, focus }: { api: CanvasApi; className?: string; 
         maxZoom={1.5}
         panOnScroll
         zoomOnDoubleClick={false}
+        onNodeClick={(_, n) => { if (n.type === "step") api.onSelect(n.id); }}
         onPaneClick={() => api.onSelect(null)}
         proOptions={{ hideAttribution: true }}
         className={className}

@@ -85,7 +85,9 @@ function expand(fields: OutputField[], config: Record<string, unknown>, look: Lo
 
 /** The steps above a node with the fields each one hands on (the columns of a table and the output of an operation are fetched). */
 export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
-  const ids = scope ? ancestorsOf(scope.flow, scope.nodeId) : [];
+  // A trigger has nothing above it, but its own condition may use its own fields (publish_check allows it).
+  const self = scope?.flow.nodes.find((n) => n.id === scope.nodeId);
+  const ids = scope ? (self?.type.startsWith("trigger.") ? [scope.nodeId] : ancestorsOf(scope.flow, scope.nodeId)) : [];
   const nodes = ids.map((id) => scope!.flow.nodes.find((n) => n.id === id)).filter((n): n is FlowNode => !!n);
   const tableIds = [...new Set(nodes.map((n) => (typeof n.config.table_id === "string" ? n.config.table_id : null)).filter((x): x is string => !!x))];
   const opNames = [...new Set(nodes.map((n) => (n.type === "operation.call" && typeof n.config.operation === "string" ? n.config.operation : null)).filter((x): x is string => !!x))];
