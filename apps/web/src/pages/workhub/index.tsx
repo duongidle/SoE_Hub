@@ -1,5 +1,5 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, StickyNote, Timer, Users } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, StickyNote, Timer, Users, Video } from "lucide-react";
 import { useCommands, VIEW_SHORTCUTS } from "@/components/command-palette";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, PageTitle, Select } from "@/components/ui/form";
@@ -8,7 +8,7 @@ import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { OpenTaskCtx, shownTaskOrder } from "./actions-context";
-import { useInboxCount, useSavedViews, useTags } from "./api";
+import { useInboxCount, useInboxPrefs, useSavedViews, useTags } from "./api";
 import { useDocked, useWideNav } from "./docked";
 import { SideViews } from "./saved-views";
 import { SideTags } from "./side-tags";
@@ -27,8 +27,8 @@ import { SummaryScreen } from "./summary";
 import { MiniStrip, WorkloadScreen } from "./workload/workload-screen";
 import { TaskPanel } from "./task-panel";
 
-type View = "inbox" | "today" | "week" | "mine" | "assigned" | "lists" | "deal" | "staff" | "focus" | "sticky" | "summary" | "workload";
-const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "workload", "lists", "deal", "focus", "sticky", "summary", "staff"];
+type View = "inbox" | "today" | "week" | "mine" | "assigned" | "meetings" | "lists" | "deal" | "staff" | "focus" | "sticky" | "summary" | "workload";
+const VIEWS: View[] = ["inbox", "today", "week", "mine", "assigned", "meetings", "workload", "lists", "deal", "focus", "sticky", "summary", "staff"];
 /** Screens that are not one task query. */
 type Own = "staff" | "lists" | "deal" | "focus" | "sticky" | "summary" | "workload";
 const OWN: View[] = ["staff", "lists", "deal", "focus", "sticky", "summary", "workload"];
@@ -36,8 +36,8 @@ const URL_DEFAULTS = { v: "today", viec: "", list: "", tab: "", xem: "", sv: "",
 /** Leaving a screen clears what the others keep in the address. */
 const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "", td: "" };
 
-const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", lists: "Các list", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
-const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, lists: LayoutList, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
+const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", meetings: "Họp", lists: "Các list", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
+const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, meetings: Video, lists: LayoutList, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
 
 /** The screens fed by one task query; `me` is the signed-in person. */
 function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpec {
@@ -50,13 +50,15 @@ function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpe
       return { id: "week", title: TITLE.week, path: "/workspace/tasks", params: { assignee_id: me, due_from: today, due_to: addDays(today, 7) }, grouping: "due", defaults: { assigneeId: me }, emptyTitle: "7 ngày tới không có việc" };
     case "mine":
       return { id: "mine", title: TITLE.mine, path: "/workspace/tasks", params: { assignee_id: me }, grouping: "due", defaults: { assigneeId: me }, pendingApproval: true, emptyTitle: "Chưa có việc nào giao cho bạn" };
+    case "meetings":
+      return { id: "meetings", title: TITLE.meetings, path: "/workspace/tasks", params: { assignee_id: me, kind: "meeting" }, grouping: "due", defaults: { assigneeId: me }, emptyTitle: "Bạn chưa có cuộc họp nào" };
     case "assigned":
       return { id: "assigned", title: TITLE.assigned, path: "/workspace/tasks", params: { assigner_id: me }, grouping: "assignee", showAssignee: true, defaults: {}, emptyTitle: "Bạn chưa giao việc nào" };
   }
 }
 
 const TOOLS: View[] = ["workload", "focus", "sticky", "summary", "staff"];
-const SMART: View[] = ["inbox", "today", "week", "mine", "assigned", "deal"];
+const SMART: View[] = ["inbox", "today", "week", "mine", "assigned", "meetings", "deal"];
 
 function SideItem({ active, onClick, icon: Icon, label, count, testid }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>; label: string; count?: number; testid?: string }) {
   return (
@@ -91,6 +93,7 @@ export function WorkhubPage() {
   const [adding, setAdding] = useState(false);
   const [treeFields, setTreeFields] = useState(false);
   const inbox = useInboxCount();
+  const inboxPrefs = useInboxPrefs();
   const docked = useDocked();
   const wideNav = useWideNav();
   const listId = u.list ? idFromPath(u.list) : null;
@@ -162,7 +165,7 @@ export function WorkhubPage() {
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5">
         {wideNav && <ToolIcons items={tools} view={view} onGo={go} />}
-        {SMART.map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
+        {SMART.map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
         {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
         <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
         <div className="hidden lg:block"><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>

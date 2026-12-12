@@ -975,3 +975,19 @@ Server cho các màn mới: số liệu danh sách Form, chia sẻ Form, nhắc 
 
 - **Nhắc mentor:** hệ thống chưa có khái niệm mentor; người nhận là Leader trực tiếp của người mới, không có thì Manager của cây (cùng người nhận `onboarding.overdue`). Nút trên giao diện ghi "Nhắc Leader" (tooltip tên người nhận), không ghi "mentor" để khỏi gây hiểu lầm. Muốn mentor riêng thì cần thiết kế mới.
 - Tác giả không góp ý bài của chính mình (`own_article`): giữ.
+
+### V1-C
+
+Web Workhub vẽ lại theo mockup (khái niệm, không chép nguyên). Chức năng, quyền, số liệu giữ nguyên.
+
+- Bảng task: giữ lưới canvas của Datahub (có dán, chọn, sắp xếp), không dựng lại bảng HTML nhóm theo mockup; chỉ đổi nhãn "Cột hiển thị N". Dời.
+- Lịch: khay giữ nghĩa cũ (không có Lịch làm và không có hạn), tên "Chưa có ngày"; ô tháng hiện tối đa 2 việc kèm "+n việc".
+- Kanban cột Xong: chỉ gợi ý hình ảnh khi việc có approval=required; web không tính duyệt, server quyết ở complete. Thả vẫn đi qua complete.
+- Workload nhân viên: chưa có bản đồ nhiệt theo ngày từng người (server chưa trả theo ngày); giữ thanh đầy từng người.
+- Tài liệu: DocDialog giữ là hộp thoại, không phải ngăn phải. Các list: bỏ lựa chọn "mọi trạng thái" (thay bằng Segmented).
+- Việc theo deal: đầu khối không có giai đoạn, giá trị, Leading, việc tiếp theo (không có trong dữ liệu nhóm).
+- Chọn hạn: thêm "Cuối tuần" và lịch tháng (`MonthPick`, tuần bắt đầu thứ Hai). Việc Họp hiện "Việc Họp không cần duyệt".
+- Bảng phím tắt hai cột. Sticky: "Cửa sổ nổi", "n / 30 note".
+- Họp: mục sidebar (`meetings`): `/workspace/tasks` với `assignee_id=me&kind=meeting`, nhóm theo hạn.
+- Inbox: tên hiển thị và tiêu chí thêm qua `workspace.inbox.get|set` (`inbox-prefs.tsx`, nút "Đổi tên và tiêu chí").
+- Chưa làm: điện thoại (thanh dưới 4 mục, bottom sheet xử lý Inbox, nút Báo xong ghim đáy, tap target 44px), các trạng thái TrangThai.dc.html (khung xương dạng dòng việc), giờ Focus trên dòng việc (server đã có `focus_minutes`), dialog quản lý tag theo mockup.
