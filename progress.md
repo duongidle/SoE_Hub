@@ -20,7 +20,8 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 
 - [ ] V1-S1 server: thông báo Cần xử lý (Xong, Nhắc lại sau, tự xong khi việc gốc xử lý xong); "Cần bạn xử lý" ở Tổng quan đọc cùng nguồn; Tìm nhanh xuyên module (deal, việc, bài, datahub/bảng, form, dashboard, người; lọc quyền).
 - [ ] V1-S2 server: chỉ số Form (theo loại form); Nhắc người chưa điền, Tắt link form; Nhắc mentor; góp ý bài Có/Chưa + đếm danh mục Knowledge; Inbox đổi tên + tiêu chí thêm (`ws_inbox_prefs`, Module 10 mục 2.1).
-- [ ] V1-A web khuôn chung (BAN-GIAO A, A2 ý 5–6, D).
+- [x] V1-A web khuôn chung (d6bb4a1): `PageTitle items` tự tràn ⋯, thành phần v2 `components/ui/v2.tsx`, `formatWhen`, wording. Typecheck, eslint, vitest phần mới pass. Các màn cũ chưa dùng thành phần v2 (V1-B…G làm). Chi tiết mục `### V1-A`.
+- [ ] (đang chạy) V1-B.
 - [ ] V1-B Workhub lõi (B chung, B1: Hôm nay, chi tiết việc, Inbox, Xử lý Inbox, Thêm việc, menu, hộp thoại, bộ lọc) + bảng phím tắt.
 - [ ] V1-C Workhub dạng xem (trang list, Kanban, Bảng, Lịch, Gantt, Ma trận, Các list, mẫu, Việc theo deal, Nhân viên, Workload, Focus, Summary, Sticky, trạng thái) + B2 web.
 - [ ] V1-D Tổng quan (Cần bạn xử lý), Deal và thanh trái Bảng/Dashboard chung với Datahub, Thanh toán (chỉ giao diện), Chốt kỳ + xử lý lần lượt.
