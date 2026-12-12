@@ -1,0 +1,67 @@
+import { useQuery } from "@tanstack/react-query";
+import { Play } from "lucide-react";
+import { useState } from "react";
+import type { Flow } from "@soe/shared";
+import { Button, ErrorText, Field, Input, Modal, Textarea } from "@/components/ui/form";
+import { fetchRows } from "@/lib/datahub/api";
+import { cn } from "@/lib/utils";
+import { useTableColumns } from "./api";
+
+/** What the trial run needs from the person, by the trigger: a row of the table, a pasted JSON, or nothing. */
+export type SampleKind = { kind: "row"; tableId: string } | { kind: "payload"; sample: unknown } | { kind: "none" };
+export function sampleKindOf(flow: Flow): SampleKind {
+  const t = flow.nodes.find((n) => n.type.startsWith("trigger."));
+  if (!t) return { kind: "none" };
+  if (t.type === "trigger.webhook") return { kind: "payload", sample: t.config.sample };
+  if (typeof t.config.table_id === "string" && t.config.table_id) return { kind: "row", tableId: t.config.table_id };
+  return { kind: "none" };
+}
+
+/** Pick a row of a table: a search box and the first rows; the label is the first text cell. */
+export function RowPicker({ tableId, value, onChange }: { tableId: string; value: string; onChange: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const cols = useTableColumns(tableId);
+  const rows = useQuery({ queryKey: ["automation", "sample-rows", tableId, q], queryFn: () => fetchRows(tableId, { search: q || undefined, limit: 30 }).then((p) => p.data), placeholderData: (p) => p });
+  const label = (r: { row_no?: number; data: Record<string, unknown> }): string => {
+    const first = (cols.data ?? []).find((c) => ["text", "long_text", "email", "phone"].includes(c.type) && typeof r.data[c.key] === "string" && r.data[c.key]);
+    return `#${r.row_no ?? "?"}${first ? ` · ${String(r.data[first.key]).slice(0, 60)}` : ""}`;
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm dòng…" aria-label="Tìm dòng mẫu" />
+      <div role="listbox" aria-label="Dòng mẫu" className="max-h-56 overflow-y-auto rounded-[10px] border border-border-soft">
+        {(rows.data ?? []).map((r) => (
+          <button key={r.id} type="button" role="option" aria-selected={value === r.id} onClick={() => onChange(r.id)} data-testid="sample-row" className={cn("flex w-full items-center px-3 py-2 text-left text-[13px] hover:bg-primary-soft", value === r.id && "bg-primary-soft font-medium text-primary")}>
+            <span className="truncate">{label(r)}</span>
+          </button>
+        ))}
+        {rows.data?.length === 0 && <p className="px-3 py-4 text-xs text-muted-foreground">Bảng chưa có dòng nào.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** The trial run box: the sample, then "Chạy thử". Reads and writes run for real inside one transaction that is rolled back; HTTP is not called. */
+export function TestDialog({ flow, onClose, onRun, busy, error }: { flow: Flow; onClose: () => void; onRun: (sample: { row_id?: string; payload?: unknown }) => void; busy: boolean; error: unknown }) {
+  const kind = sampleKindOf(flow);
+  const [rowId, setRowId] = useState("");
+  const [json, setJson] = useState(kind.kind === "payload" && kind.sample ? JSON.stringify(kind.sample, null, 2) : "");
+  const bad = kind.kind === "payload" && json.trim() !== "" && (() => { try { JSON.parse(json); return false; } catch { return true; } })();
+  const ready = kind.kind === "none" || (kind.kind === "row" ? !!rowId : !bad);
+  return (
+    <Modal title="Chạy thử automation" open onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ready) onRun(kind.kind === "row" ? { row_id: rowId } : kind.kind === "payload" ? { payload: json.trim() ? JSON.parse(json) : {} } : {}); }}>
+        <p className="text-sm text-muted-foreground">Chạy thật trên dữ liệu mẫu rồi huỷ hết: không ghi dòng, không gửi thông báo thật. HTTP không được gọi, Trì hoãn bỏ qua.</p>
+        {kind.kind === "row" && <Field label="Dòng mẫu" required><RowPicker tableId={kind.tableId} value={rowId} onChange={setRowId} /></Field>}
+        {kind.kind === "payload" && (
+          <Field label="Nội dung webhook (JSON)" error={bad ? "Không phải JSON hợp lệ." : null}>
+            <Textarea value={json} rows={8} onChange={(e) => setJson(e.target.value)} className="font-mono !text-[12px]" aria-label="Nội dung webhook" placeholder='{"ma": "A001"}' />
+          </Field>
+        )}
+        {kind.kind === "none" && <p className="text-sm">Trigger này không cần dòng mẫu.</p>}
+        <ErrorText error={error} />
+        <div><Button type="submit" loading={busy} disabled={!ready} data-testid="test-run"><Play size={14} aria-hidden /> Chạy thử</Button></div>
+      </form>
+    </Modal>
+  );
+}

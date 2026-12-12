@@ -1,0 +1,374 @@
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Button, Field, Select, Textarea } from "@/components/ui/form";
+import { Input } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/switch";
+import { useCatalog, useOperationDetail, useTableColumns, type JsonSchema } from "./api";
+import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, TablePicker, TemplatePicker } from "./pickers";
+import { useScope, VarInput } from "./variables";
+
+type Obj = Record<string, unknown>;
+
+/** Names of the fields, by key; `type.key` wins over `key` where the same key means something else in one step. */
+const LABELS: Record<string, string> = {
+  table_id: "Bảng", row_table_id: "Bảng của dòng gắn", condition: "Điều kiện", only_when_becomes_match: "Chỉ khi chuyển từ không khớp sang khớp", columns: "Chỉ khi các cột này đổi",
+  to: "Chuyển sang", from: "Từ trạng thái", form_id: "Form", list_id: "List", to_status: "Trạng thái mới", decision: "Quyết định", column: "Cột ngày", direction: "Trước hay sau", amount: "Số lượng",
+  unit: "Đơn vị", at_time: "Giờ chạy (hh:mm)", more: "Mốc thêm (tối đa 4)", frequency: "Tần suất", minute: "Phút", time: "Giờ (hh:mm)", weekday: "Thứ", day_of_month: "Ngày trong tháng",
+  sample: "JSON mẫu (dán để chọn biến)", sync: "Chạy đồng bộ", idempotency_field: "Trường chống chạy trùng", match: "Khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
+  formula: "Công thức", source: "Lặp theo", list: "Danh sách", count: "Số lần", mode: "Kiểu", until: "Chạy tiếp lúc", variables: "Biến", name: "Tên", value: "Giá trị", status: "Trạng thái",
+  message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Mã dòng", key_column: "Cột khoá", external_id: "Mã ngoài", participants: "Người tham gia",
+  email: "Email", role: "Vai trò", revenue_percent: "% doanh thu", com_percent: "% com", reference: "Nội dung chuyển khoản", payer_name: "Tên người chuyển", account_no: "Số tài khoản",
+  tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Mã đợt", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
+  due_at: "Hạn", template_id: "Mẫu list", task_id: "Mã việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
+  method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC (cần chọn Kết nối)",
+  response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Giới hạn thời gian (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
+  "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
+  "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
+};
+const ENUM_LABELS: Record<string, string> = {
+  eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng",
+  empty: "để trống", not_empty: "không trống", in: "nằm trong", all: "Tất cả điều kiện", any: "Một trong các điều kiện", before: "Trước", after: "Sau", minute: "Phút", hour: "Giờ", day: "Ngày", week: "Tuần", month: "Tháng",
+  hourly: "Mỗi giờ", daily: "Mỗi ngày", weekly: "Mỗi tuần", monthly: "Mỗi tháng", list: "Một danh sách", count: "Số lần cố định", duration: "Chờ một khoảng", until: "Chờ tới một giờ", succeeded: "Thành công",
+  failed: "Thất bại", open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "Được duyệt", returned: "Bị trả lại", none: "Không có", json: "JSON", form: "Form",
+  rules: "Bộ lọc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người trong cột Người dùng", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
+  deal_leader: "Leader của deal", leader: "Leader của người chạy", manager: "Manager",
+};
+const WEEKDAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+const labelOf = (type: string, key: string): string => LABELS[`${type}.${key}`] ?? LABELS[key] ?? key;
+
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const asObj = (v: unknown): Obj => (isObj(v) ? v : {});
+const text = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : typeof v === "number" || typeof v === "boolean" ? String(v) : JSON.stringify(v));
+
+/** The key of the discriminator of a union: the property that is a constant in every variant (`mode`, `kind`). */
+function discriminator(variants: JsonSchema[]): string | null {
+  const first = variants[0]?.properties;
+  if (!first) return null;
+  return Object.keys(first).find((k) => variants.every((v) => v.properties?.[k]?.const !== undefined)) ?? null;
+}
+const NEW_FOR: Record<string, Obj> = { formula: { formula: "" }, rules: { match: "all", rules: [{ left: "", op: "eq", right: "" }] }, fixed: { value: "" } };
+
+interface Ctx {
+  type: string;
+  root: Obj;
+  /** The object the field sits in (for sibling keys such as `table_id`). */
+  parent: Obj;
+}
+
+/** One field, by its schema and its key. The pickers of the app (table, column, list, person…) are chosen by the key. */
+function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; schema: JsonSchema; value: unknown; onChange: (v: unknown) => void; ctx: Ctx; required: boolean }) {
+  const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const label = labelOf(ctx.type, k);
+  const str = text(value);
+  const variants = schema.oneOf ?? schema.anyOf;
+  if (variants && discriminator(variants)) return <UnionInput schema={schema} variants={variants} value={value} onChange={onChange} ctx={ctx} label={label} />;
+  if (schema.type === "boolean") return <Switch checked={value === undefined ? schema.default === true : value === true} onChange={onChange} label={label} disabled={ro} />;
+  if (schema.type === "array") return <ArrayInput k={k} schema={schema} value={value} onChange={onChange} ctx={ctx} label={label} />;
+  if (schema.type === "object" && schema.properties) return <ObjectFields schema={schema} value={asObj(value)} onChange={onChange} ctx={{ ...ctx, parent: asObj(value) }} />;
+  if (schema.type === "object" || (schema.type === undefined && !schema.enum)) {
+    if (k === "values") return <ValuesInput value={asObj(value)} onChange={onChange} tableId={text(ctx.parent.table_id)} />;
+    if (k === "input" && ctx.type === "operation.call") return <OperationInput value={asObj(value)} onChange={onChange} operation={text(ctx.parent.operation)} />;
+    if (schema.type === "object") return <KeyValueInput value={asObj(value)} onChange={onChange} />;
+    return <JsonInput value={value} onChange={onChange} label={label} />;
+  }
+  if (schema.enum) {
+    const v = value === undefined ? text(schema.default ?? "") : str;
+    return (
+      <Select value={v} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)} aria-label={label} disabled={ro}>
+        {!required && schema.default === undefined && <option value="">— Không chọn —</option>}
+        {required && v === "" && <option value="">— Chọn —</option>}
+        {schema.enum.map((e) => <option key={e} value={e}>{ENUM_LABELS[e] ?? e}</option>)}
+      </Select>
+    );
+  }
+  if (schema.type === "integer" || schema.type === "number") {
+    if (k === "weekday") {
+      return (
+        <Select value={value === undefined ? "" : str} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} aria-label={label} disabled={ro}>
+          <option value="">— Chọn —</option>
+          {WEEKDAYS.map((w, i) => <option key={w} value={i}>{w}</option>)}
+        </Select>
+      );
+    }
+    return (
+      <Input type="number" inputMode="decimal" value={value === undefined ? (schema.default !== undefined && k !== "amount" ? text(schema.default) : "") : str} min={schema.minimum} max={schema.maximum} aria-label={label} disabled={ro} className="!min-h-9 !text-[13px]" onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} />
+    );
+  }
+  // strings: the key tells which picker to use
+  if (k === "table_id" || k === "row_table_id") return <TablePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  if (k === "list_id") return <ListPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  if (k === "template_id") return <TemplatePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  if (k === "form_id") return <FormPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  if (k === "connection_id") return <ConnectionPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  if (k === "column" || k === "key_column") return <ColumnPicker tableId={text(ctx.parent.table_id)} value={str} onChange={(v) => onChange(v || undefined)} label={label} dates={ctx.type === "trigger.date_offset"} disabled={ro} />;
+  if (k === "user_id") return <PersonPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} />;
+  if (k === "assignee_id") return <PersonOrVariable value={str} onChange={onChange} label={label} />;
+  if (k === "operation" && ctx.type === "operation.call") return <OperationPicker value={str} onChange={onChange} />;
+  if (k === "code") return <VarInput value={str} onChange={onChange} multiline rows={10} mono noVars label={label} placeholder="return { ket_qua: input.so_tien * 2 };" />;
+  const long = ["body", "description", "message", "reason"].includes(k);
+  return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={k === "formula" ? false : undefined} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
+}
+
+/** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). */
+export function ObjectFields({ schema, value, onChange, ctx, skip }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string }) {
+  const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip);
+  const req = new Set(schema.required ?? []);
+  const set = (k: string, v: unknown) => {
+    const next = { ...value };
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+    onChange(next);
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      {props.map(([k, s]) => {
+        const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
+        const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
+        return bare && s.type === "boolean" ? <div key={k}>{input}</div> : (
+          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)}>
+            {input}
+          </Field>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A choice between shapes by a constant key (`mode`: bộ lọc / công thức; `kind`: kind of recipient). */
+function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema: JsonSchema; variants: JsonSchema[]; value: unknown; onChange: (v: unknown) => void; ctx: Ctx; label: string }) {
+  void schema;
+  const disc = discriminator(variants)!;
+  const cur = asObj(value);
+  const consts = variants.map((v) => v.properties![disc]!.const!);
+  const picked = text(cur[disc]) || (consts[0] ?? "");
+  const variant = variants[consts.indexOf(picked)] ?? variants[0]!;
+  const choose = (c: string) => onChange({ [disc]: c, ...(disc === "mode" ? NEW_FOR[c] : {}) });
+  const scope = useScope();
+  return (
+    <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
+      {consts.length <= 3 ? (
+        <Segmented role="radio" label={label} size="sm" fill value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: ENUM_LABELS[c] ?? c, disabled: !!scope?.readOnly }))} />
+      ) : (
+        <Select value={picked} onChange={(e) => choose(e.target.value)} aria-label={label} disabled={!!scope?.readOnly}>
+          {consts.map((c) => <option key={c} value={c}>{ENUM_LABELS[c] ?? c}</option>)}
+        </Select>
+      )}
+      <RulesOrFields variant={variant} disc={disc} value={{ ...cur, [disc]: picked }} onChange={onChange} ctx={ctx} />
+    </div>
+  );
+}
+
+function RulesOrFields({ variant, disc, value, onChange, ctx }: { variant: JsonSchema; disc: string; value: Obj; onChange: (v: Obj) => void; ctx: Ctx }) {
+  const props = variant.properties ?? {};
+  if (disc === "mode" && "rules" in props) return <RulesInput value={value} onChange={onChange} />;
+  return <ObjectFields schema={variant} value={value} onChange={onChange} ctx={ctx} skip={disc} />;
+}
+
+const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", "starts_with", "ends_with", "empty", "not_empty", "in"];
+/** The rule list of a condition: left, comparison, right; "all" or "any". */
+function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => void }) {
+  const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const rules = (Array.isArray(value.rules) ? value.rules : []) as Obj[];
+  const setRules = (r: Obj[]) => onChange({ ...value, rules: r });
+  return (
+    <div className="flex flex-col gap-2">
+      <Select value={text(value.match) || "all"} onChange={(e) => onChange({ ...value, match: e.target.value })} aria-label="Cách khớp" disabled={ro}>
+        <option value="all">{ENUM_LABELS.all}</option>
+        <option value="any">{ENUM_LABELS.any}</option>
+      </Select>
+      {rules.map((r, i) => (
+        <div key={i} className="flex flex-col gap-1.5 rounded-[10px] border border-border-soft bg-muted/40 p-2" data-testid="rule">
+          <VarInput value={text(r.left)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, left: v } : x)))} label={`Giá trị của quy tắc ${i + 1}`} placeholder="Chèn biến hoặc nhập giá trị" />
+          <div className="flex items-center gap-2">
+            <Select value={text(r.op) || "eq"} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)))} aria-label={`So sánh của quy tắc ${i + 1}`} className="flex-1" disabled={ro}>
+              {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
+            </Select>
+            {!ro && <Button variant="ghost" className="!px-2" aria-label={`Xoá quy tắc ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
+          </div>
+          {r.op !== "empty" && r.op !== "not_empty" && <VarInput value={text(r.right)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, right: v } : x)))} label={`Giá trị so sánh của quy tắc ${i + 1}`} placeholder="Giá trị so sánh" />}
+        </div>
+      ))}
+      {!ro && <div><Button variant="secondary" onClick={() => setRules([...rules, { left: "", op: "eq", right: "" }])}><Plus size={14} aria-hidden /> Thêm quy tắc</Button></div>}
+    </div>
+  );
+}
+
+const ITEM_DEFAULT = (k: string): unknown => (k === "rules" ? { left: "", op: "eq", right: "" } : k === "variables" ? { name: "", value: { mode: "fixed", value: "" } } : k === "recipients" ? { kind: "manager" } : k === "more" ? { direction: "before", amount: 1, unit: "day" } : {});
+/** A list: strings from a fixed set are ticked, objects are rows with add and remove. */
+function ArrayInput({ k, schema, value, onChange, ctx, label }: { k: string; schema: JsonSchema; value: unknown; onChange: (v: unknown) => void; ctx: Ctx; label: string }) {
+  const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const items = Array.isArray(value) ? (value as unknown[]) : [];
+  const item = schema.items ?? {};
+  if (item.enum) {
+    const cur = new Set(items.map(String));
+    return (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+        {item.enum.map((e) => (
+          <label key={e} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs has-[:checked]:border-primary-border has-[:checked]:bg-primary-soft has-[:checked]:text-primary">
+            <input type="checkbox" className="sr-only" checked={cur.has(e)} disabled={ro} onChange={() => { const n = new Set(cur); if (n.has(e)) n.delete(e); else n.add(e); onChange([...n]); }} />
+            {ENUM_LABELS[e] ?? e}
+          </label>
+        ))}
+      </div>
+    );
+  }
+  if (k === "columns") return <ColumnsInput tableId={text(ctx.parent.table_id)} value={items.map(String)} onChange={(v) => onChange(v.length ? v : undefined)} />;
+  const set = (i: number, v: unknown) => onChange(items.map((x, j) => (j === i ? v : x)));
+  const onlyPair = item.type === "object" && Object.keys(item.properties ?? {}).length === 2 && Object.values(item.properties ?? {}).every((p) => p.type === "string");
+  return (
+    <div className="flex flex-col gap-2" data-testid={`list-${k}`}>
+      {items.map((it, i) => (
+        <div key={i} className="flex items-start gap-2 rounded-[10px] border border-border-soft bg-muted/40 p-2">
+          <div className={onlyPair ? "min-w-0 flex-1" : "min-w-0 flex-1"}>
+            {item.type === "object" || item.oneOf ? (
+              <FieldInput k={`${k}[]`} schema={item} value={it} onChange={(v) => set(i, v)} ctx={{ ...ctx, parent: asObj(it) }} required />
+            ) : (
+              <VarInput value={text(it)} onChange={(v) => set(i, v)} label={`${label} ${i + 1}`} />
+            )}
+          </div>
+          {!ro && <Button variant="ghost" className="!px-2" aria-label={`Xoá ${label} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
+        </div>
+      ))}
+      {!ro && (schema.maxItems === undefined || items.length < schema.maxItems) && (
+        <div><Button variant="secondary" onClick={() => onChange([...items, ITEM_DEFAULT(k)])} data-testid={`add-${k}`}><Plus size={14} aria-hidden /> Thêm</Button></div>
+      )}
+    </div>
+  );
+}
+
+/** The columns a trigger watches: ticks from the columns of its table. */
+function ColumnsInput({ tableId, value, onChange }: { tableId: string; value: string[]; onChange: (v: string[]) => void }) {
+  const cols = useColumnsOf(tableId);
+  const scope = useScope();
+  if (!tableId) return <p className="text-xs text-muted-foreground">Chọn bảng trước.</p>;
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cột phải đổi">
+      {cols.map((c) => (
+        <label key={c.key} className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-card px-2.5 text-xs has-[:checked]:border-primary-border has-[:checked]:bg-primary-soft has-[:checked]:text-primary">
+          <input type="checkbox" className="sr-only" checked={value.includes(c.key)} disabled={!!scope?.readOnly} onChange={() => onChange(value.includes(c.key) ? value.filter((x) => x !== c.key) : [...value, c.key])} />
+          {c.name}
+        </label>
+      ))}
+      {value.length === 0 && <span className="self-center text-xs text-muted-foreground">Không chọn: mọi cột.</span>}
+    </div>
+  );
+}
+const useColumnsOf = (tableId: string) => (useTableColumns(tableId || null).data ?? []);
+
+/** Values of the columns of a row: one line per column, the value takes variables. */
+function ValuesInput({ value, onChange, tableId }: { value: Obj; onChange: (v: Obj) => void; tableId: string }) {
+  const cols = useColumnsOf(tableId);
+  const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const entries = Object.entries(value);
+  const [adding, setAdding] = useState("");
+  const free = cols.filter((c) => !(c.key in value));
+  return (
+    <div className="flex flex-col gap-2" data-testid="values">
+      {!tableId && <p className="text-xs text-muted-foreground">Chọn bảng trước để chọn cột.</p>}
+      {entries.map(([k, v]) => (
+        <div key={k} className="flex flex-col gap-1.5 rounded-[10px] border border-border-soft bg-muted/40 p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate text-xs font-semibold">{cols.find((c) => c.key === k)?.name ?? k}</span>
+            {!ro && <Button variant="ghost" className="!px-2" aria-label={`Bỏ cột ${cols.find((c) => c.key === k)?.name ?? k}`} onClick={() => { const n = { ...value }; delete n[k]; onChange(n); }}><Trash2 size={14} aria-hidden /></Button>}
+          </div>
+          <VarInput value={text(v)} onChange={(x) => onChange({ ...value, [k]: x })} label={`Giá trị cột ${cols.find((c) => c.key === k)?.name ?? k}`} />
+        </div>
+      ))}
+      {!ro && tableId && (
+        <Select value={adding} onChange={(e) => { if (e.target.value) { onChange({ ...value, [e.target.value]: "" }); setAdding(""); } }} aria-label="Thêm cột">
+          <option value="">+ Thêm cột…</option>
+          {free.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+        </Select>
+      )}
+    </div>
+  );
+}
+
+/** A free object (key and value rows) for a field that has no fixed keys. */
+function KeyValueInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => void }) {
+  const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const entries = Object.entries(value);
+  return (
+    <div className="flex flex-col gap-2">
+      {entries.map(([k, v], i) => (
+        <div key={i} className="flex flex-col gap-1.5 rounded-[10px] border border-border-soft bg-muted/40 p-2">
+          <Input value={k} disabled={ro} aria-label="Tên trường" placeholder="Tên trường" className="!min-h-9 !text-[13px]" onChange={(e) => { const n: Obj = {}; entries.forEach(([kk, vv], j) => { n[j === i ? e.target.value : kk] = vv; }); onChange(n); }} />
+          <VarInput value={text(v)} onChange={(x) => onChange({ ...value, [k]: x })} label={`Giá trị của ${k || "trường"}`} />
+        </div>
+      ))}
+      {!ro && <div><Button variant="secondary" onClick={() => onChange({ ...value, [`truong_${entries.length + 1}`]: "" })}><Plus size={14} aria-hidden /> Thêm trường</Button></div>}
+    </div>
+  );
+}
+
+/** A value of any JSON shape: text that is JSON is saved as JSON; other text is kept as text (it may hold variables). */
+function JsonInput({ value, onChange, label }: { value: unknown; onChange: (v: unknown) => void; label: string }) {
+  const scope = useScope();
+  const shown = typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value, null, 2);
+  const [draft, setDraft] = useState<string | null>(null);
+  const cur = draft ?? shown;
+  return (
+    <div className="flex flex-col gap-1">
+      <Textarea value={cur} rows={5} disabled={!!scope?.readOnly} aria-label={label} className="!text-[12px] font-mono" placeholder='{"ten": "giá trị"}' onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (draft === null) return;
+          const t = draft.trim();
+          if (!t) onChange(undefined);
+          else { try { onChange(JSON.parse(t)); } catch { onChange(draft); } }
+          setDraft(null);
+        }} />
+    </div>
+  );
+}
+
+/** A person: picked from the list, or a variable (the person of a column) typed or inserted. */
+function PersonOrVariable({ value, onChange, label }: { value: string; onChange: (v: unknown) => void; label: string }) {
+  const isVar = value.includes("{");
+  const [mode, setMode] = useState<"pick" | "var">(isVar ? "var" : "pick");
+  return (
+    <div className="flex flex-col gap-2">
+      <Segmented role="radio" label={`${label}: cách chọn`} size="sm" fill value={mode} onChange={(m) => { setMode(m); if (m === "pick" && isVar) onChange(undefined); }} items={[{ value: "pick", label: "Chọn người" }, { value: "var", label: "Dùng biến" }]} />
+      {mode === "pick" ? <PersonPicker value={isVar ? "" : value} onChange={(v) => onChange(v || undefined)} label={label} /> : <VarInput value={value} onChange={(v) => onChange(v || undefined)} label={label} />}
+    </div>
+  );
+}
+
+function OperationPicker({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
+  const cat = useCatalog();
+  const scope = useScope();
+  const [q, setQ] = useState("");
+  const ops = (cat.data?.operations ?? []).filter((o) => !q.trim() || (o.name + o.summary).toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = ops.slice(0, 80);
+  const cur = cat.data?.operations.find((o) => o.name === value);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thao tác…" aria-label="Tìm thao tác" className="!min-h-9 !text-[13px]" />
+      <Select value={value} onChange={(e) => onChange(e.target.value || undefined)} aria-label="Thao tác" disabled={!!scope?.readOnly}>
+        <option value="">— Chọn —</option>
+        {value && !shown.some((o) => o.name === value) && <option value={value}>{value}</option>}
+        {shown.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
+      </Select>
+      {cur && <p className="text-xs text-muted-foreground">{cur.summary}</p>}
+      {ops.length > shown.length && <p className="text-xs text-muted-foreground">Còn {ops.length - shown.length} thao tác nữa, gõ để lọc.</p>}
+    </div>
+  );
+}
+function OperationInput({ value, onChange, operation }: { value: Obj; onChange: (v: Obj) => void; operation: string }) {
+  const d = useOperationDetail(operation || null);
+  if (!operation) return <p className="text-xs text-muted-foreground">Chọn thao tác trước.</p>;
+  const schema = d.data?.input_schema;
+  if (!schema?.properties) return <JsonInput value={value} onChange={(v) => onChange(asObj(v))} label="Dữ liệu vào (JSON)" />;
+  return <ObjectFields schema={schema} value={value} onChange={onChange} ctx={{ type: "operation.input", root: value, parent: value }} />;
+}
+
+/** The form of a node, built from the JSON Schema of its config: the fields in the order the schema lists them. */
+export function ConfigForm({ type, schema, config, onChange }: { type: string; schema: JsonSchema | null; config: Obj; onChange: (c: Obj) => void }) {
+  if (!schema?.properties || Object.keys(schema.properties).length === 0) return <p className="text-sm text-muted-foreground">Bước này không có gì để cấu hình.</p>;
+  return <ObjectFields schema={schema} value={config} onChange={onChange} ctx={{ type, root: config, parent: config }} />;
+}

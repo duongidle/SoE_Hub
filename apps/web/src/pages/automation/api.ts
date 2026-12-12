@@ -1,0 +1,190 @@
+import { useQuery } from "@tanstack/react-query";
+import type { AutomationKind, AutomationSettings, AutomationStatus, EdgeHandle, Flow, NodeType, RunStatus } from "@soe/shared";
+import { api, apiList, qs } from "@/lib/api";
+import { getTable, listDatahubs } from "@/lib/datahub/api";
+import { listForms } from "../form/model";
+import { useMyLists, useTemplates } from "../workhub/api";
+
+/** Every automation query key starts with this, so one invalidate refreshes the screen. */
+export const AU = "automation";
+
+export interface AutoSummary {
+  id: string;
+  kind: AutomationKind;
+  name: string;
+  description: string | null;
+  status: AutomationStatus;
+  paused_reason: string | null;
+  owner_user_id: string | null;
+  tree_manager_id: string | null;
+  owner_name: string | null;
+  node_count: number;
+  published_version: number | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  /** Optional: filled when the server sends them (13D); the list falls back to the run list. */
+  last_run_at?: string | null;
+  failed_24h?: number;
+}
+export interface AutoDetail extends AutoSummary {
+  settings: AutomationSettings;
+  draft: Flow;
+  draft_etag: string;
+}
+export interface OutputField {
+  path: string;
+  label: string;
+  type: string;
+  children?: OutputField[];
+  dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
+}
+export interface JsonSchema {
+  type?: string;
+  format?: string;
+  enum?: string[];
+  const?: string;
+  default?: unknown;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  oneOf?: JsonSchema[];
+  anyOf?: JsonSchema[];
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+  description?: string;
+  propertyNames?: unknown;
+}
+export interface CatalogNode {
+  type: NodeType;
+  group: string;
+  label: string;
+  description: string;
+  handles: EdgeHandle[];
+  on_error: boolean;
+  retryable: boolean;
+  config_schema: JsonSchema | null;
+  output_fields: OutputField[];
+}
+export interface Catalog {
+  groups: { key: string; label: string }[];
+  limits: { max_nodes: number };
+  nodes: CatalogNode[];
+  operations: { name: string; summary: string; kind: string }[];
+  operation_detail?: { name: string; summary: string; input_schema: JsonSchema | null; output_schema: JsonSchema | null } | null;
+  output_fields?: OutputField[] | null;
+}
+export interface FlowIssue {
+  node_id: string | null;
+  path: string;
+  code: string;
+  message: string;
+}
+export interface RunBrief {
+  id: string;
+  automation_id: string;
+  status: RunStatus;
+  created_at: string;
+  finished_at: string | null;
+}
+export interface TestStep {
+  node_id: string;
+  type: string;
+  label: string;
+  iteration: number;
+  status: string;
+  input: unknown;
+  output: unknown;
+  error: unknown;
+  attempts: number;
+  started_at: string;
+  finished_at: string;
+}
+export interface TestResult {
+  status: "succeeded" | "failed" | "skipped";
+  reason: string | null;
+  rolled_back: true;
+  steps: TestStep[];
+}
+export interface PublishResult {
+  id: string;
+  version: number;
+  version_id: string;
+  status: AutomationStatus;
+  webhooks: { node_id: string; path: string; secret: string }[];
+}
+export interface VersionBrief {
+  id: string;
+  version: number;
+  published_by: string | null;
+  published_by_name: string | null;
+  published_at: string;
+  is_current: boolean;
+}
+export interface TemplateInfo {
+  key: string;
+  name: string;
+  description: string;
+  to_fill: string[];
+  node_count: number;
+}
+export interface ConnectionBrief {
+  id: string;
+  kind: AutomationKind;
+  name: string;
+  auth_kind: string;
+}
+export interface WebhookInfo {
+  node_id: string;
+  label: string;
+  path: string;
+  url: string;
+}
+
+export const auKeys = {
+  list: (scope: string) => [AU, "list", scope] as const,
+  one: (id: string) => [AU, "one", id] as const,
+  catalog: [AU, "catalog"] as const,
+  operation: (name: string) => [AU, "operation", name] as const,
+  versions: (id: string) => [AU, "versions", id] as const,
+  version: (id: string) => [AU, "version", id] as const,
+  templates: [AU, "templates"] as const,
+  runs: [AU, "runs"] as const,
+  connections: [AU, "connections"] as const,
+  webhooks: (id: string) => [AU, "webhooks", id] as const,
+  check: (id: string) => [AU, "check", id] as const,
+};
+
+export const listAutomations = (scope: "all" | "mine" | "tree" = "all") => apiList<AutoSummary>(`/automations${qs({ scope })}`).then((p) => p.data);
+export const getAutomation = (id: string) => api<AutoDetail>("GET", `/automations/${id}`);
+export const useCatalog = () => useQuery({ queryKey: auKeys.catalog, queryFn: () => api<Catalog>("GET", "/automation-node-catalog"), staleTime: 5 * 60_000 });
+export const useOperationDetail = (name: string | null) =>
+  useQuery({ queryKey: auKeys.operation(name ?? ""), enabled: !!name, staleTime: 5 * 60_000, queryFn: () => api<Catalog>("GET", `/automation-node-catalog${qs({ operation: name })}`).then((c) => c.operation_detail ?? null) });
+export const useTemplateList = (enabled = true) => useQuery({ queryKey: auKeys.templates, enabled, staleTime: 5 * 60_000, queryFn: () => api<{ items: TemplateInfo[] }>("GET", "/automation-templates").then((r) => r.items) });
+export const useConnections = () => useQuery({ queryKey: auKeys.connections, queryFn: () => apiList<ConnectionBrief>("/automation-connections").then((p) => p.data), staleTime: 30_000 });
+/** The runs of the last days of every automation I manage (the list page counts the failures of 24 hours and the latest run from it). */
+export const useRecentRuns = () =>
+  useQuery({
+    queryKey: auKeys.runs,
+    staleTime: 30_000,
+    queryFn: () => apiList<RunBrief>(`/automation-runs${qs({ limit: 200 })}`).then((p) => p.data),
+  });
+
+/** One datahub list with its tables (names for the pickers and the node summaries). */
+export const useDatahubTables = () =>
+  useQuery({
+    queryKey: [AU, "tables"],
+    staleTime: 60_000,
+    queryFn: async () => (await listDatahubs("all")).flatMap((d) => d.tables.map((t) => ({ id: t.id, name: t.name, datahub: d.name }))),
+  });
+export const useTableColumns = (tableId: string | null | undefined) => useQuery({ queryKey: [AU, "columns", tableId], enabled: !!tableId, staleTime: 60_000, queryFn: () => getTable(tableId!).then((t) => t.columns) });
+export const useFormList = () => useQuery({ queryKey: [AU, "forms"], staleTime: 60_000, queryFn: () => listForms(false) });
+export { useMyLists, useTemplates };
+
+export const saveDraft = (id: string, etag: string, flow: Flow) => api<{ id: string; etag: string; node_count: number; saved_at: string }>("PUT", `/automations/${id}/draft`, { etag, flow });
+export const checkPublish = (id: string) => api<{ ok: boolean; issues: FlowIssue[] }>("GET", `/automations/${id}/publish-check`);
+export const publish = (id: string, etag: string) => api<PublishResult>("POST", `/automations/${id}/publish`, { etag });
+export const setStatus = (id: string, status: "active" | "paused") => api<{ id: string; status: AutomationStatus }>("POST", `/automations/${id}/status`, { status });
+export const testDraft = (id: string, body: { sample: { row_id?: string; payload?: unknown }; node_id?: string }) => api<TestResult>("POST", `/automations/${id}/test`, body);

@@ -1,0 +1,227 @@
+import type { EdgeHandle, Flow, FlowEdge, FlowNode, NodeType } from "@soe/shared";
+import { isTriggerType } from "@soe/shared";
+import type { Catalog, CatalogNode, FlowIssue } from "./api";
+
+/** The pure part of the builder: the flow is a tree (one trigger, a node has one next step or one per branch). Every edit returns a new flow. */
+export const NO_HANDLE = "";
+export const key = (h: EdgeHandle | null | undefined): string => h ?? NO_HANDLE;
+export const handleOf = (k: string): EdgeHandle | null => (k === NO_HANDLE ? null : (k as EdgeHandle));
+export const HANDLE_LABEL: Record<string, string> = { true: "Đúng", false: "Sai", body: "Mỗi phần tử", done: "Xong" };
+
+export type Kids = Map<string, Map<string, string>>;
+/** parent id -> branch key -> child id. */
+export function kidsOf(flow: Flow): Kids {
+  const m: Kids = new Map();
+  for (const e of flow.edges) {
+    const slot = m.get(e.source) ?? new Map<string, string>();
+    slot.set(key(e.handle), e.target);
+    m.set(e.source, slot);
+  }
+  return m;
+}
+export const nodeMap = (flow: Flow): Map<string, FlowNode> => new Map(flow.nodes.map((n) => [n.id, n]));
+export const triggerOf = (flow: Flow): FlowNode | undefined => flow.nodes.find((n) => isTriggerType(n.type));
+
+/** The branch keys a node has: its handles, or the single plain slot. */
+export const slotsOf = (cat: Catalog | undefined, type: NodeType): string[] => {
+  const h = cat?.nodes.find((n) => n.type === type)?.handles ?? [];
+  return h.length ? [...h] : [NO_HANDLE];
+};
+export const defOf = (cat: Catalog | undefined, type: string): CatalogNode | undefined => cat?.nodes.find((n) => n.type === type);
+
+/** The parent of a node and the branch it hangs on. */
+export function parentOf(flow: Flow, id: string): { parent: string; slot: string } | null {
+  const e = flow.edges.find((x) => x.target === id);
+  return e ? { parent: e.source, slot: key(e.handle) } : null;
+}
+
+/** Ids above a node (nearest first): what its variables may point at. */
+export function ancestorsOf(flow: Flow, id: string): string[] {
+  const out: string[] = [];
+  let cur = parentOf(flow, id);
+  while (cur) {
+    out.push(cur.parent);
+    cur = parentOf(flow, cur.parent);
+  }
+  return out;
+}
+
+/** The node and everything under it. */
+export function subtreeOf(flow: Flow, id: string): Set<string> {
+  const kids = kidsOf(flow);
+  const out = new Set<string>();
+  const stack = [id];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (out.has(cur)) continue;
+    out.add(cur);
+    for (const c of kids.get(cur)?.values() ?? []) stack.push(c);
+  }
+  return out;
+}
+
+export function newNodeId(flow: Flow, hint = "n"): string {
+  const used = new Set(flow.nodes.map((n) => n.id));
+  for (let i = flow.nodes.length + 1; i < 10_000; i++) if (!used.has(`${hint}${i}`)) return `${hint}${i}`;
+  return `${hint}${Date.now().toString(36)}`;
+}
+
+const setEdge = (edges: FlowEdge[], source: string, slot: string, target: string | null): FlowEdge[] => {
+  const rest = edges.filter((e) => !(e.source === source && key(e.handle) === slot));
+  return target ? [...rest, { source, target, handle: handleOf(slot) }] : rest;
+};
+const withoutNodes = (flow: Flow, ids: Set<string>): Flow => ({ nodes: flow.nodes.filter((n) => !ids.has(n.id)), edges: flow.edges.filter((e) => !ids.has(e.source) && !ids.has(e.target)) });
+
+/** The first slot of a node: where a step pushed down by an insert is hung again. */
+const firstSlot = (cat: Catalog | undefined, type: NodeType): string => slotsOf(cat, type)[0]!;
+
+/** Inserts a node into the slot of a parent: whatever hung there moves under the new node (its first branch). */
+export function insertAt(flow: Flow, cat: Catalog | undefined, parent: string, slot: string, node: FlowNode): Flow {
+  const old = kidsOf(flow).get(parent)?.get(slot) ?? null;
+  let edges = setEdge(flow.edges, parent, slot, node.id);
+  if (old) edges = setEdge(edges, node.id, firstSlot(cat, node.type), old);
+  return { nodes: [...flow.nodes, node], edges };
+}
+
+/** A fresh flow with one trigger. */
+export const flowWithTrigger = (node: FlowNode): Flow => ({ nodes: [node], edges: [] });
+
+/** Removes one plain step (its next step takes its place), or a node with its branches when `branches` is true. */
+export function removeNode(flow: Flow, id: string, branches: boolean): Flow {
+  const up = parentOf(flow, id);
+  if (branches) {
+    const gone = subtreeOf(flow, id);
+    return withoutNodes(flow, gone);
+  }
+  const kids = kidsOf(flow).get(id);
+  const next = kids?.size === 1 ? [...kids.values()][0]! : null;
+  const rest = withoutNodes(flow, new Set([id]));
+  if (!up) return rest;
+  return { nodes: rest.nodes, edges: setEdge(rest.edges, up.parent, up.slot, next) };
+}
+export const hasBranches = (flow: Flow, id: string): boolean => (kidsOf(flow).get(id)?.size ?? 0) > 1;
+
+/** Changes the type of a node: the config starts empty; branches that no longer exist are cut with what hung under them. */
+export function changeType(flow: Flow, cat: Catalog | undefined, id: string, type: NodeType): Flow {
+  const slots = new Set(slotsOf(cat, type));
+  const kids = kidsOf(flow).get(id) ?? new Map<string, string>();
+  let next: Flow = { nodes: flow.nodes.map((n) => (n.id === id ? { ...n, type, config: {}, on_error: undefined } : n)), edges: flow.edges };
+  const first = [...slots][0]!;
+  const lone = kids.size === 1 && !slots.has([...kids.keys()][0]!) ? [...kids.entries()][0]! : null;
+  for (const [slot, child] of kids) {
+    if (slots.has(slot)) continue;
+    if (lone && lone[1] === child) {
+      next = { ...next, edges: setEdge(next.edges, id, slot, null) };
+      next = { ...next, edges: setEdge(next.edges, id, first, child) };
+    } else next = withoutNodes({ ...next, edges: setEdge(next.edges, id, slot, null) }, subtreeOf(flow, child));
+  }
+  return next;
+}
+
+export const patchNode = (flow: Flow, id: string, patch: Partial<FlowNode>): Flow => ({ ...flow, nodes: flow.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) });
+
+/** A copy of a node with a new id (the config is copied as it is; the node is alone, without branches). */
+export const cloneNode = (flow: Flow, id: string): FlowNode | null => {
+  const n = flow.nodes.find((x) => x.id === id);
+  return n ? { ...n, id: newNodeId(flow), config: structuredClone(n.config), ...(n.on_error ? { on_error: { ...n.on_error } } : {}) } : null;
+};
+
+// ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
+
+export const NODE_W = 280;
+export const NODE_H = 76;
+export const COL_GAP = 48;
+export const ROW_GAP = 76;
+export const END_H = 32;
+
+export interface Placed {
+  id: string;
+  kind: "step" | "end";
+  x: number;
+  y: number;
+  /** For an end marker: the slot it closes. */
+  parent?: string;
+  slot?: string;
+}
+export interface Link {
+  id: string;
+  source: string;
+  target: string;
+  parent: string;
+  slot: string;
+}
+
+/** The width of a subtree in columns: a branching node is as wide as its branches side by side. */
+function widthOf(flow: Flow, cat: Catalog | undefined, kids: Kids, byId: Map<string, FlowNode>, id: string): number {
+  const n = byId.get(id);
+  if (!n) return 1;
+  const slots = slotsOf(cat, n.type);
+  if (slots.length === 1 && slots[0] === NO_HANDLE) {
+    const c = kids.get(id)?.get(NO_HANDLE);
+    return c ? widthOf(flow, cat, kids, byId, c) : 1;
+  }
+  return slots.reduce((sum, s) => {
+    const c = kids.get(id)?.get(s);
+    return sum + (c ? widthOf(flow, cat, kids, byId, c) : 1);
+  }, 0);
+}
+
+/** A simple tree layout: the trigger on top, plain steps one under the other, the branches of a node in side-by-side columns. */
+export function layoutFlow(flow: Flow, cat: Catalog | undefined): { placed: Placed[]; links: Link[] } {
+  const placed: Placed[] = [];
+  const links: Link[] = [];
+  const trigger = triggerOf(flow);
+  if (!trigger) return { placed, links };
+  const kids = kidsOf(flow);
+  const byId = nodeMap(flow);
+  const COL = NODE_W + COL_GAP;
+  const seen = new Set<string>();
+  const put = (id: string, left: number, top: number): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const n = byId.get(id);
+    if (!n) return;
+    const w = widthOf(flow, cat, kids, byId, id);
+    placed.push({ id, kind: "step", x: (left + w / 2 - 0.5) * COL, y: top });
+    const slots = slotsOf(cat, n.type);
+    let at = left;
+    for (const s of slots) {
+      const c = kids.get(id)?.get(s);
+      const cw = c ? widthOf(flow, cat, kids, byId, c) : 1;
+      const childTop = top + NODE_H + ROW_GAP;
+      if (c && byId.has(c)) {
+        links.push({ id: `${id}:${s}`, source: id, target: c, parent: id, slot: s });
+        put(c, at, childTop);
+      } else {
+        const endId = `end:${id}:${s}`;
+        placed.push({ id: endId, kind: "end", x: (at + cw / 2 - 0.5) * COL + (NODE_W - 132) / 2, y: childTop, parent: id, slot: s });
+        links.push({ id: `${id}:${s}`, source: id, target: endId, parent: id, slot: s });
+      }
+      at += cw;
+    }
+  };
+  put(trigger.id, 0, 0);
+  return { placed, links };
+}
+
+// ---- reading the config: one short line for the card --------------------------------------------------------------------------------------
+
+export const issuesOf = (issues: FlowIssue[], id: string): FlowIssue[] => issues.filter((i) => i.node_id === id);
+
+/** A short line that tells what a step does, from its config (names of tables come from `names`). */
+export function summarize(type: string, config: Record<string, unknown>, names: (id: string) => string | null): string {
+  const s = (k: string): string | null => (typeof config[k] === "string" && config[k] ? (config[k] as string) : null);
+  const tbl = s("table_id") ? names(s("table_id")!) : null;
+  const pick = [s("title"), s("operation"), s("url") && `${s("method") ?? "GET"} ${s("url")}`, tbl && `Bảng ${tbl}`, s("frequency"), s("name"), s("formula")].find((x) => x);
+  if (type === "logic.condition" || type === "logic.filter") {
+    const c = config.condition as { mode?: string; rules?: { left: string; op: string; right?: string }[]; formula?: string } | undefined;
+    if (c?.mode === "rules" && c.rules?.[0]) return `${c.rules[0].left} ${c.rules[0].op} ${c.rules[0].right ?? ""}${c.rules.length > 1 ? ` +${c.rules.length - 1}` : ""}`.trim();
+    if (c?.mode === "formula") return c.formula ?? "";
+    return "";
+  }
+  if (type === "logic.delay") return config.mode === "until" ? "Tới một giờ cụ thể" : config.amount ? `${config.amount} ${({ minute: "phút", hour: "giờ", day: "ngày", week: "tuần", month: "tháng" } as Record<string, string>)[String(config.unit)] ?? ""}` : "";
+  if (type === "logic.loop") return config.source === "count" ? `${config.count ?? "?"} lần` : (s("list") ?? "");
+  if (type === "notify.send") return s("title") ?? "";
+  if (type === "code.js") return (s("code") ?? "").split("\n")[0]!.slice(0, 60);
+  return pick ?? "";
+}

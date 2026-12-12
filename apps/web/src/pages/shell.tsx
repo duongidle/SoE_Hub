@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, Workflow, ShieldPlus, Search, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
@@ -38,6 +38,7 @@ const NAV: NavItem[] = [
   { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
   { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
   { to: "/form", label: "Dynamic Form", lines: ["Dynamic", "Form"], icon: FileText, permission: "form:form:create" },
+  { to: "/automation", label: "Automation", icon: Workflow, permission: "automation:automation:use", noGuest: true },
   { to: "/knowledge", label: "Knowledge", icon: BookOpen, permission: "knowledge:article:read" },
   { to: "/ai-hub", label: "AI Hub", icon: Sparkles, permission: "aihub:skill:read" },
 ];
@@ -74,6 +75,7 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: "/form/bai-lam", permission: "form:response:submit" },
   { prefix: "/form", permission: "form:form:create" },
   { prefix: "/onboarding", permission: "onboarding:path:read" },
+  { prefix: "/automation", permission: "automation:automation:use" },
   { prefix: "/knowledge/soan", permission: "knowledge:article:post" },
   { prefix: "/knowledge", permission: "knowledge:article:read" },
   { prefix: "/ai-hub/tai-len", permission: "aihub:skill:post" },
@@ -278,7 +280,7 @@ export function Shell() {
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
   // The pages with the left bar of tables and dashboards (a datahub, Quản lý Deal) run edge to edge: the bar has its own padding.
   const sideBar = (shown.startsWith("/datahub/") && shown !== "/datahub/thung-rac") || /^\/quan-ly-deal(\/(?!template|thanh-toan|chot-ky)[^/]+)?$/.test(shown);
-  const wide = shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal");
+  const wide = shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal") || /^\/automation\/[^/]+$/.test(shown);
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
   const settingsPage = isSettingsPath(shown);
   const formEdit = /^\/form\/[^/]+$/.test(shown) && shown !== "/form/cham-bai" && shown !== "/form/bai-lam";
