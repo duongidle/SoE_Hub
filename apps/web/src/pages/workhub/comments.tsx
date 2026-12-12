@@ -129,10 +129,11 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
 
   return (
     <div className="flex flex-col gap-2" data-testid="comment-box">
-      <div className="relative">
+      <div className="relative flex items-end gap-1 rounded-[10px] bg-muted px-3 py-1">
         <Textarea
           ref={area}
-          rows={2}
+          rows={1}
+          className="!min-h-7 max-h-32 min-w-0 flex-1 resize-none !border-0 !bg-transparent !px-0 !py-1 !shadow-none !ring-0 [field-sizing:content]"
           value={text}
           autoFocus={autoFocus}
           maxLength={4000}
@@ -157,6 +158,10 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
             ))}
           </ul>
         )}
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files)} data-testid="comment-file-input" />
+        {files.length < MAX_FILES && <button type="button" className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground disabled:opacity-50" disabled={uploading} onClick={() => fileInput.current?.click()} aria-label="Đính file vào bình luận" title="Đính file"><Paperclip size={15} aria-hidden /></button>}
+        {onCancel && <Button variant="ghost" className="!h-7 !min-h-7 !px-2 text-xs" onClick={onCancel}>Huỷ</Button>}
+        {(text.trim() || !!onCancel) && <Button loading={busy} disabled={!text.trim()} className="!h-7 !min-h-7 !px-3 text-xs" onClick={() => void submit()} data-testid="comment-send">{submitLabel}</Button>}
       </div>
       {error && <p role="alert" className="text-xs text-bad" data-testid="comment-error">{error}</p>}
       {files.length > 0 && (
@@ -169,12 +174,6 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
           ))}
         </ul>
       )}
-      <div className="flex justify-end gap-2">
-        <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files)} data-testid="comment-file-input" />
-        {files.length < MAX_FILES && <Button variant="ghost" className="mr-auto" loading={uploading} onClick={() => fileInput.current?.click()} aria-label="Đính file vào bình luận"><Paperclip size={14} className="mr-1" aria-hidden />Đính file</Button>}
-        {onCancel && <Button variant="ghost" onClick={onCancel}>Huỷ</Button>}
-        <Button loading={busy} disabled={!text.trim()} onClick={() => void submit()} data-testid="comment-send">{submitLabel}</Button>
-      </div>
     </div>
   );
 }

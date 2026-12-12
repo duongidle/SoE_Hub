@@ -253,6 +253,17 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
 
 
 /** "Chọn": the way to select several tasks without Shift or Ctrl (a phone has neither). */
+/** "Chọn nhiều" as an item of the menu of the screen header (the mockup has no button for it). */
+export function SelectMenuItem() {
+  const a = useTaskActions();
+  if (!a) return null;
+  return (
+    <MenuItem data-testid="select-toggle" onSelect={() => { if (a.on) a.clear(); a.setOn(!a.on); }}>
+      <CheckSquare size={14} aria-hidden />{a.on ? "Thôi chọn nhiều" : "Chọn nhiều"}
+    </MenuItem>
+  );
+}
+
 export function SelectToggle() {
   const a = useTaskActions();
   if (!a) return null;

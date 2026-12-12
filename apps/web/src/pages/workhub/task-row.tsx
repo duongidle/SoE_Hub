@@ -1,13 +1,13 @@
-import { Check, ListChecks, Lock, Repeat, Timer, Users } from "lucide-react";
-import { Avatar } from "@/components/ui/person";
+import { Check, ListChecks, Lock, Repeat, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useOpenTaskId, useTaskActions } from "./actions-context";
 import { dragTasks } from "./drag-tasks";
 import { dueText, estimateText, isOpenStatus, isOverdue, missingParts, PRIORITY_LABEL, STATUS_LABEL } from "./model";
+import { PersonDot } from "./person-dot";
 import type { Task } from "./types";
 
-const RING: Record<string, string> = { high: "border-bad", medium: "border-warn", low: "border-info" };
+const RING: Record<string, string> = { high: "border-bad-dot bg-bad-dot/[.08]", medium: "border-warn-dot bg-warn-dot/[.08]", low: "border-info-dot bg-info-dot/[.08]" };
 
 /** The round tick of a task: the ring takes the colour of the priority; done is filled. Hit area 44px on a phone. */
 export function TickButton({ task, mine, onTick }: { task: Pick<Task, "status" | "priority" | "name" | "kind">; mine: boolean; onTick: () => void }) {
@@ -24,21 +24,25 @@ export function TickButton({ task, mine, onTick }: { task: Pick<Task, "status" |
       title={waiting ? "Đang chờ duyệt" : !done && !mine ? "Chỉ người nhận đánh dấu xong" : undefined}
       disabled={off}
       onClick={(e) => { e.stopPropagation(); onTick(); }}
-      className="grid size-11 shrink-0 place-items-center rounded-full disabled:cursor-not-allowed sm:size-8"
+      className="grid size-11 shrink-0 place-items-center rounded-full disabled:cursor-not-allowed sm:size-7"
     >
-      <span className={cn("grid size-[18px] place-items-center rounded-full border-2 text-white transition-colors", done ? "border-ok bg-ok" : (task.priority && RING[task.priority]) || "border-faint", waiting && "border-warn", off && !done && "opacity-60", !off && !done && "hover:bg-primary-soft")}>
-        {done && <Check size={12} strokeWidth={3} aria-hidden />}
+      <span className={cn("grid size-4 place-items-center rounded-full border-[1.8px] text-white transition-colors", done ? "border-ok-dot bg-ok-dot" : (task.priority && RING[task.priority]) || "border-faint", waiting && "border-warn-dot", off && !done && "opacity-60", !off && !done && "hover:bg-primary-soft")}>
+        {done && <Check size={10} strokeWidth={4} aria-hidden />}
       </span>
     </button>
   );
 }
 
 /** The deadline as plain text: red when it is late (a card of the board adds `icon`). */
-export function DueChip({ task, today }: { task: Pick<Task, "due_date" | "due_at" | "status">; today: string }) {
+export function DueChip({ task, today, className }: { task: Pick<Task, "due_date" | "due_at" | "status">; today: string; className?: string }) {
   if (!task.due_date) return null;
-  const late = isOpenStatus(task.status) && isOverdue(task);
-  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-xs tabular-nums", late ? "font-medium text-bad" : "text-muted-foreground")}>{dueText(task.due_date, task.due_at, today)}</span>;
+  const open = isOpenStatus(task.status);
+  const late = open && isOverdue(task);
+  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-xs tabular-nums", late ? "font-medium text-bad" : open && task.due_date === today ? "text-primary" : "text-muted-foreground", className)}>{dueText(task.due_date, task.due_at, today)}</span>;
 }
+
+/** The small pill after the name of a row (flags: Họp, Đang làm, Chờ duyệt). */
+const PILL = "border-transparent px-[7px] py-px text-[11px]";
 
 export interface RowProps {
   task: Task;
@@ -65,9 +69,11 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
   const act = useTaskActions();
   const current = useOpenTaskId() === task.id;
   const picked = !!act?.selected.has(task.id);
-  const who = task.assignee_name && (showAssignee || task.assignee_id !== me) ? task.assignee_name : null;
+  const who = task.assignee_name ?? null;
+  const focus = task.focus_minutes ? estimateText(task.focus_minutes) : "";
+  const est = task.estimate_min ? estimateText(task.estimate_min) : "";
   return (
-    <li ref={box?.ref} style={box?.style} data-testid="task-row" data-task-id={task.id} aria-current={current ? "true" : undefined} className={cn("group flex items-center gap-1 rounded-lg border-b border-transparent bg-card px-1 hover:bg-muted/60", current && "bg-primary-soft hover:bg-primary-soft", picked && "bg-primary-soft", box?.className)} {...act?.menuProps(task)}>
+    <li ref={box?.ref} style={box?.style} data-testid="task-row" data-task-id={task.id} aria-current={current ? "true" : undefined} className={cn("group flex items-center gap-1 rounded-lg bg-card pl-1 pr-2 hover:bg-workspace", missing && "rounded-none border-b border-border-soft", current && "bg-primary-soft hover:bg-primary-soft", picked && "bg-primary-soft", box?.className)} {...act?.menuProps(task)}>
       {grip}
       {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
@@ -86,19 +92,18 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
             </span>
           ) : null}
         </span>
-        {task.kind === "meeting" && <Badge tone="info">Họp</Badge>}
-        {task.status === "review" && <Badge tone="warn">Chờ duyệt</Badge>}
-        {task.status === "doing" && <Badge tone="info">Đang làm</Badge>}
-        {!open && task.status !== "done" && <Badge>{STATUS_LABEL[task.status]}</Badge>}
+        {task.kind === "meeting" && <Badge tone="ai" className={PILL}>Họp</Badge>}
+        {task.status === "review" && <Badge tone="warn" className={PILL}>Chờ duyệt</Badge>}
+        {task.status === "doing" && <Badge tone="info" className={PILL}>Đang làm</Badge>}
+        {!open && task.status !== "done" && <Badge className={PILL}>{STATUS_LABEL[task.status]}</Badge>}
         {!!task.child_total && <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground"><ListChecks size={12} aria-hidden />{task.child_done ?? 0}/{task.child_total}</span>}
         {task.recurrence_id && <Repeat size={12} className="shrink-0 text-muted-foreground" aria-label="Việc lặp" />}
         <span className="flex-1" />
-        {!missing && !!task.focus_minutes && <span className="hidden shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground sm:inline-flex" title="Giờ Focus của bạn" data-testid="row-focus"><Timer size={12} aria-hidden />{estimateText(task.focus_minutes)}</span>}
-        {!missing && task.estimate_min ? <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline" title="Giờ ước">{estimateText(task.estimate_min)}</span> : null}
+        {!missing && (focus || est) ? <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline" title={focus ? "Giờ Focus của bạn / giờ ước" : "Giờ ước"} data-testid={focus ? "row-focus" : undefined}>{focus ? (est ? `${focus}/${est}` : focus) : est}</span> : null}
         {!missing && task.priority && <span className="sr-only">Ưu tiên {PRIORITY_LABEL[task.priority]}</span>}
         {!missing && listName && <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground sm:inline">{listName}</span>}
-        {!missing && <span className="hidden sm:inline-flex"><DueChip task={task} today={today} /></span>}
-        {!missing && who && <span title={who} className="shrink-0"><Avatar name={who} /></span>}
+        {!missing && <span className="hidden min-w-[70px] justify-end sm:inline-flex"><DueChip task={task} today={today} /></span>}
+        {!missing && who && <PersonDot name={who} />}
         {!missing && showAssignee && !task.assignee_name && <Users size={14} className="shrink-0 text-faint" aria-label="Chưa có người nhận" />}
       </button>
       {trailing}

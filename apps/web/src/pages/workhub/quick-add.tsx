@@ -27,7 +27,7 @@ export interface QuickDefaults {
 const TOKEN_TONE: Record<QuickToken["kind"], string> = { date: "bg-primary-soft", time: "bg-primary-soft", range: "bg-primary-soft", estimate: "bg-primary-soft", recurrence: "bg-primary-soft", priority: "bg-bad-bg", assignee: "bg-ok-bg", list: "bg-info-bg", deal: "bg-info-bg", tag: "bg-warn-bg" };
 
 /** The text box: a mirror under it paints the words the server recognised (date, priority, @, ~, $, #) while the person types. */
-function MarkedInput({ value, tokens, inputRef, ...rest }: { value: string; tokens: QuickToken[]; inputRef: React.Ref<HTMLInputElement> } & Omit<React.ComponentProps<"input">, "value" | "ref">) {
+function MarkedInput({ value, tokens, inputRef, bare, ...rest }: { value: string; tokens: QuickToken[]; inputRef: React.Ref<HTMLInputElement>; /** No box of its own: it sits in the bar of the screen (40px, grey, one line). */ bare?: boolean } & Omit<React.ComponentProps<"input">, "value" | "ref">) {
   const parts: React.ReactNode[] = [];
   let at = 0;
   for (const t of [...tokens].sort((a, b) => a.start - b.start)) {
@@ -37,9 +37,9 @@ function MarkedInput({ value, tokens, inputRef, ...rest }: { value: string; toke
   }
   parts.push(<span key="rest">{value.slice(at)}</span>);
   return (
-    <div className="relative min-w-0 flex-1">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre rounded-[11px] border border-transparent px-3 py-[7px] text-[13px] leading-[22px] text-transparent" data-testid="quick-mirror">{parts}</div>
-      <Input ref={inputRef} value={value} {...rest} className="relative !bg-transparent text-[13px] leading-[22px]" />
+    <div className={cn("relative min-w-0 flex-1", bare && "h-full")}>
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-[13px] leading-[22px] text-transparent", bare ? "flex items-center" : "rounded-[11px] border border-transparent px-3 py-[7px]")} data-testid="quick-mirror"><span>{parts}</span></div>
+      <Input ref={inputRef} value={value} {...rest} className={cn("relative !bg-transparent text-[13px] leading-[22px]", bare && "!h-full !min-h-0 !border-0 !p-0 !shadow-none !ring-0 focus:!ring-0")} />
     </div>
   );
 }
@@ -240,16 +240,18 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
   const today = p?.today ?? "";
   const marks = p && text === debounced && p.text === text.normalize("NFC") ? p.tokens : [];
   const field = (
-    <MarkedInput inputRef={input} value={text} tokens={marks} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
+    <MarkedInput bare={!extended} inputRef={input} value={text} tokens={marks} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
   );
 
   if (!extended) {
     return (
       <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
-        <div className="flex items-center gap-2">
+        <div className="flex h-10 items-center gap-2.5 rounded-[10px] border border-transparent bg-muted px-3 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]">
+          <Plus size={18} aria-hidden className="shrink-0 text-primary" />
           {field}
-          <Button type="button" variant={meeting ? "primary" : "secondary"} aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className="shrink-0">Họp</Button>
-          <Button type="submit" loading={busy} disabled={!text.trim()} className="shrink-0" aria-label="Thêm"><Plus size={16} aria-hidden /><span className="hidden sm:inline">Thêm</span></Button>
+          {!text && <span className="hidden shrink-0 whitespace-nowrap text-[11px] text-muted-foreground sm:inline">~ list · @ người · $ deal</span>}
+          <button type="button" aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className={cn("h-6 shrink-0 rounded-md px-2 text-[11px] font-medium", meeting ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card")}>Họp</button>
+          {text.trim() && <Button type="submit" loading={busy} className="!h-7 !min-h-7 shrink-0 !px-3 text-xs" aria-label="Thêm">Thêm</Button>}
         </div>
         {chips}
       </form>

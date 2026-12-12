@@ -81,10 +81,11 @@ function approvalSourceText(src: string, listName?: string): string {
 }
 
 /** The frame of the detail: a fixed column (from 1280px) or the drawer. `foot` is the box to write a comment, pinned at the bottom. */
-function PanelFrame({ docked, title, onClose, tabs, foot, pinned, children }: { docked?: boolean; title: string; onClose: () => void; tabs?: React.ReactNode; foot?: React.ReactNode; /** Pinned to the bottom on a phone (Báo xong). */ pinned?: React.ReactNode; children: React.ReactNode }) {
+function PanelFrame({ docked, title, onClose, head, tabs, foot, pinned, children }: { docked?: boolean; title: string; onClose: () => void; /** The row of the tick, the deadline and the priority: the top of the fixed column (inside the scroll of a drawer). */ head?: React.ReactNode; tabs?: React.ReactNode; foot?: React.ReactNode; /** Pinned to the bottom on a phone (Báo xong). */ pinned?: React.ReactNode; children: React.ReactNode }) {
   if (!docked) return <Drawer title={title} open onClose={onClose} wide subHeader={tabs} footer={foot || pinned ? <>{foot}{pinned}</> : undefined}>{children}</Drawer>;
   return (
     <aside aria-label="Chi tiết việc" data-testid="task-dock" className="flex min-h-0 w-full flex-col border-t border-border-soft bg-card lg:w-[400px] lg:shrink-0 lg:border-l lg:border-t-0">
+      {head && <div className="border-b border-border-soft px-5 py-3.5">{head}</div>}
       {tabs}
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
       {foot && <div className="border-t border-border-soft px-5 py-3">{foot}</div>}
@@ -180,12 +181,12 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
       ))}
     </div>
   );
-  const priorityTone = t.priority === "high" ? "text-bad" : t.priority === "medium" ? "text-warn" : "text-info";
+  const late = open && isOverdue(t);
   const head = (
-    <div className="flex items-center gap-1" data-testid="task-head">
+    <div className="flex items-center gap-2" data-testid="task-head">
       <TickButton task={t} mine={t.assignee_id === me} onTick={() => void writes.current.then(() => tick(t))} />
-      {t.due_date && <span className={`text-xs tabular-nums ${open && isOverdue(t) ? "font-medium text-bad" : "text-muted-foreground"}`}>{dueText(t.due_date, t.due_at, today)}</span>}
-      {t.priority && <span className={`ml-2 inline-flex items-center gap-1 text-xs ${priorityTone}`}><Flag size={12} aria-hidden />{PRIORITY_LABEL[t.priority]}</span>}
+      {t.due_date && <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-medium tabular-nums ${late ? "bg-bad-bg text-bad" : "bg-primary-soft text-primary"}`}>{dueText(t.due_date, t.due_at, today)}</span>}
+      <span className="inline-flex h-7 min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-lg bg-muted px-2.5 text-xs text-foreground"><Flag size={12} aria-hidden className="shrink-0 text-muted-foreground" /><span className="truncate">{t.priority ? `Ưu tiên ${PRIORITY_LABEL[t.priority]}` : "Ưu tiên: —"}</span></span>
       <span className="flex-1" />
       <TaskFocus compact taskId={t.id} open={open} focus={t.focus} onSticky={docked ? undefined : onClose} />
       {menu}
@@ -194,18 +195,20 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   );
 
   return (
-    <PanelFrame docked={docked} title={t.name} onClose={onClose} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined} pinned={open && t.assignee_id === me && t.status !== "review" ? (
+    <PanelFrame docked={docked} title={t.name} onClose={onClose} head={docked ? head : undefined} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined} pinned={open && t.assignee_id === me && t.status !== "review" ? (
       <Button className="mt-2 !h-12 w-full text-[15px] sm:hidden" onClick={() => void writes.current.then(() => tick(t))} data-testid="task-done-pinned"><Check size={18} aria-hidden />{t.kind === "meeting" ? "Báo đã họp" : "Báo xong"}</Button>
     ) : undefined}>
       {tab === "history" ? (
         history.isLoading ? <Skeleton className="h-24 w-full" /> : <HistoryList items={history.data?.items ?? []} />
       ) : (
         <div className="flex flex-col gap-4" data-testid="task-panel">
-          {head}
-          <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!h-auto !border-transparent !bg-transparent !px-0 text-[17px] font-semibold leading-snug" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-          {(t.kind === "meeting" || t.is_private || t.cancel_reason || t.parent_id) && (
+          {!docked && head}
+          <div className="flex items-start gap-2">
+            <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!h-auto !min-h-0 min-w-0 flex-1 !border-transparent !bg-transparent !px-0 !py-0 text-[17px] font-semibold leading-snug" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+            {t.kind === "meeting" && <Badge tone="ai" className="mt-0.5 shrink-0 border-transparent px-2 text-[11px]">Họp</Badge>}
+          </div>
+          {(t.is_private || t.cancel_reason || t.parent_id) && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {t.kind === "meeting" && <Badge tone="info">Họp</Badge>}
               {t.is_private && <Badge><Lock size={11} className="mr-1" aria-hidden />Riêng tư</Badge>}
               {t.cancel_reason && <span className="text-muted-foreground">Lý do huỷ: {t.cancel_reason}</span>}
               {t.parent_id && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onOpenTask(t.parent_id!)}>Việc con của một việc khác: mở việc cha</Button>}
