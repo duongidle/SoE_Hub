@@ -171,3 +171,9 @@ Web: lượt chạy, chi tiết lượt, Cần xử lý, Kết nối, Mẫu, T�
 7. **[xem lại]** Link "Hướng dẫn Google Sheet" ở hộp webhook trỏ tới bản `main` trên GitHub (`docs/automation-google-sheet.md`); chỉ chạy được sau khi nhánh `automation` gộp vào `main` (repo public). Không nhúng nội dung vào app cho đơn giản.
 8. Số đếm trên menu dùng một query nhỏ ở `shell.tsx` (cùng khoá `["automation","attention"]`, `limit=200`), tải khi có quyền Automation và không phải Guest; làm mới 60 giây.
 9. Ảnh chụp kiểm bằng API giả (không DB, không migration). Spec `apps/web/e2e/automation-runs.spec.ts` viết sẵn, chưa chạy.
+
+### Opus quyết 13D (12/12)
+
+1. "Lượt chạy 24 giờ" ở Tổng quan phải là số đếm của server (một nơi tính): 13E thêm `runs_24h` (cùng truy vấn `runStats`) và web dùng tổng; bỏ "200+".
+2. Link Google Sheet trỏ `main` trên GitHub: **giữ** (chạy sau khi đóng v1).
+3. Các điểm chưa kiểm với server thật: 13E chạy e2e thật và sửa.
