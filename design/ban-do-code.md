@@ -757,6 +757,12 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Chạy thử: `apps/web/src/pages/automation/test-dialog.tsx` `TestDialog`. Gọi server và kiểu dữ liệu: `apps/web/src/pages/automation/api.ts`.
 - Luật cấm: không viết lại luật quyền ở web (nút ẩn theo `can` và vai trò chỉ để gọn; server quyết); không thêm cách tính biến riêng (danh sách biến lấy từ `output_fields` của danh mục).
 
+**Web Automation (13D)** (cùng thư mục; route `/automation/tong-quan|can-xu-ly|luot-chay|luot-chay/$runId|mau|ket-noi` ở `router.tsx`)
+- Dải mục chung (một dòng link trên mọi trang chỉ mục, số đếm Cần xử lý): `nav.tsx` `AutomationNav`. Số đếm trên menu trái: `shell.tsx` (`attn`, `NavItem.badge`), cùng query key `["automation","attention"]` với `api.ts` `useAttention` (một nơi tính ở `automation.attention.list`).
+- Lượt chạy: `run-list.tsx` `RunsList` (lọc thời gian/trạng thái/automation, keyset bằng `useInfiniteQuery`; dùng cho trang `runs.tsx` và tab Lượt chạy của builder), `RunBadge`, `triggerLabel`. Chi tiết: `run-detail.tsx` `RunDetailPage` (canvas của phiên bản đã chạy bằng `FlowCanvas` chỉ xem, `marksOfRun` tô node, `StepsPanel`, Chạy lại/Huỷ/Đã xử lý). Nhãn trạng thái lượt: `status.ts` `RUN_LABEL`, `RUN_TONE`.
+- `attention.tsx` (Cần xử lý), `connections.tsx` (Kết nối: khoá chỉ gửi đi, không bao giờ hiện lại), `templates.tsx` (Mẫu), `overview.tsx` (Tổng quan; lượt 24 giờ đếm tối đa 200 rồi ghi "200+").
+- Luật cấm: không tự cộng số liệu ở web khi server đã trả (lỗi 24 giờ = tổng `failed_24h` của danh sách); không lưu hay in lại khoá của Kết nối.
+
 **Mẫu làm theo**
 - Thêm loại node: khai trong `packages/shared/src/automation.ts` (`TRIGGER_TYPES`/`STEP_TYPES`) rồi `def(...)` ở `node-catalog.ts`; thiếu một trong hai thì khởi động báo lỗi.
 - Test: `apps/api/test/automation-model.test.ts` (quyền, nháp, kiểm, phiên bản), `apps/api/test/automation-expressions.test.ts`.

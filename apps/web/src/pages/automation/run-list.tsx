@@ -35,7 +35,7 @@ export function RunBadge({ run }: { run: Pick<RunOut, "status" | "dismissed"> })
   return (
     <span className="inline-flex items-center gap-1.5">
       <Badge tone={RUN_TONE[run.status] ?? "muted"}>{RUN_LABEL[run.status] ?? run.status}</Badge>
-      {run.status === "failed" && run.dismissed && <Badge tone="muted">Đã xử lý</Badge>}
+      {run.status === "failed" && run.dismissed && <Badge tone="muted" className="max-md:hidden">Đã xử lý</Badge>}
     </span>
   );
 }
@@ -73,7 +73,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
   });
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   const filtered = url.status !== "all" || url.range !== "all" || !!url.auto || url.nomatch === "1";
-  const cols = "grid-cols-[110px_minmax(0,1fr)_150px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1fr)_70px_150px]";
+  const cols = "grid-cols-[84px_minmax(0,1fr)_92px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1fr)_70px_150px]";
   return (
     <div className="flex flex-col gap-3" data-testid="runs-list">
       <FilterCard>
@@ -89,7 +89,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
             {(autos.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>
         )}
-        <Switch checked={url.nomatch === "1"} onChange={(v) => setUrl({ nomatch: v ? "1" : "0" })} label="Hiện lượt không khớp" testid="runs-nomatch" className="!min-h-0 !py-0" />
+        <Switch checked={url.nomatch === "1"} onChange={(v) => setUrl({ nomatch: v ? "1" : "0" })} label="Hiện lượt không khớp" testid="runs-nomatch" className="!min-h-0 !py-0 !gap-3" />
       </FilterCard>
       {q.isLoading ? (
         <div className="flex flex-col gap-2" aria-busy="true" aria-label="Đang tải lượt chạy">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-11" />)}</div>

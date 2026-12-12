@@ -148,7 +148,7 @@ Web Automation: menu, danh sách, builder. Các mục **[xem lại]** là chỗ 
 6. **[xem lại]** Xoá gửi `?version=` ở query của DELETE; chưa kiểm với lớp REST (không chạy server ở bước này).
 7. Chỉ xem (không sửa) với người không có quyền sửa và với màn hẹp (điện thoại 375px: danh sách và canvas xem được, panel ẩn).
 8. Nhân bản node đồng thời chép vào bộ nhớ tạm và chèn ngay sau node; "Dán sau" dán bản chép gần nhất. Admin tạo automation của cây phải chọn Manager.
-9. Tab "Lượt chạy" chỉ liệt kê 30 lượt gần nhất; chi tiết lượt là 13D.
+9. Tab "Lượt chạy" chỉ liệt kê 30 lượt gần nhất; chi tiết lượt là 13D (đã làm: tab dùng `RunsList`, xem 13D).
 10. `CONNECTION_MENUS` (`account.tsx`) có menu `automation` nhưng không tick sẵn; nhãn thông báo `automation` ở `notify/inbox.tsx`, `notify/settings.tsx`.
 11. Kiểm giao diện bằng ảnh chụp Playwright với API giả (không DB thật); spec `apps/web/e2e/automation-builder.spec.ts` viết sẵn, chưa chạy.
 
@@ -157,3 +157,17 @@ Web Automation: menu, danh sách, builder. Các mục **[xem lại]** là chỗ 
 1. `last_run_at`, `failed_24h` tính ở server trong `automation.automation.list` (một nơi tính); web bỏ cách tự tính từ 200 lượt. Giao agent 13C-A.
 2. DELETE có `?version=`: kiểm ở 13E bằng e2e thật.
 3. Khôi phục phiên bản thành nháp qua `automation.draft.save`: **giữ**, không thêm lệnh.
+
+## 13D (12/12/2026)
+
+Web: lượt chạy, chi tiết lượt, Cần xử lý, Kết nối, Mẫu, Tổng quan. Mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói.
+
+1. **[xem lại]** Menu trái là cột icon một cấp, nên các mục con (Tổng quan · Cần xử lý · Lượt chạy · Automation · Mẫu · Kết nối) là một dải link trên đầu mỗi trang chỉ mục (`AutomationNav`). Giữ `/automation` là Automation (danh sách), các mục khác ở `/automation/<tên>`. Số đếm Cần xử lý hiện cả ở dải và trên icon Automation của menu (badge, cùng query).
+2. Chi tiết lượt ở trang riêng `/automation/luot-chay/$runId`: canvas chỉ xem của phiên bản đã chạy (`run.get.flow`), node tô theo bước (lỗi thắng; nhiều vòng lặp thì gom về một node, panel liệt kê từng vòng). Panel bước là `StepsPanel` riêng, không dùng `NodePanel` (không cần form cấu hình).
+3. "Chạy lại" tạo lượt mới rồi chuyển sang lượt đó; "Huỷ" có hộp xác nhận. Nút hiện theo trạng thái (Chạy lại: lỗi, huỷ, bỏ qua; Huỷ: xếp hàng, chờ, chạy; Đã xử lý: lỗi chưa xử lý); quyền do server quyết.
+4. **[xem lại]** Tổng quan: "Lượt chạy 24 giờ" lấy 200 lượt đầu của `run.list` rồi ghi "200+" nếu còn trang sau (không có lệnh đếm). "Lỗi 24 giờ" là tổng `failed_24h` của `automation.list`. Nếu muốn số lượt 24 giờ chính xác khi trên 200 thì cần thêm số đếm ở server.
+5. Kết nối: sửa chỉ đổi tên, tên header (kiểu API key) và khoá (để trống = giữ); kiểu xác thực không đổi được (server không cho). Xoá gửi `?version=` ở query (như automation; kiểm thật ở 13E).
+6. Mẫu: nút "Dùng mẫu" gọi `automation-templates/<key>/use` không tên (dùng tên mẫu), rồi mở builder. Automation mẫu của cây nằm ở danh sách, lọc Quản lý Deal (không làm trang riêng).
+7. **[xem lại]** Link "Hướng dẫn Google Sheet" ở hộp webhook trỏ tới bản `main` trên GitHub (`docs/automation-google-sheet.md`); chỉ chạy được sau khi nhánh `automation` gộp vào `main` (repo public). Không nhúng nội dung vào app cho đơn giản.
+8. Số đếm trên menu dùng một query nhỏ ở `shell.tsx` (cùng khoá `["automation","attention"]`, `limit=200`), tải khi có quyền Automation và không phải Guest; làm mới 60 giây.
+9. Ảnh chụp kiểm bằng API giả (không DB, không migration). Spec `apps/web/e2e/automation-runs.spec.ts` viết sẵn, chưa chạy.
