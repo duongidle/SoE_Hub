@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, moreAction } from "./helpers";
+import { API, Session, type ProjectName, moreAction, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -80,7 +80,7 @@ async function setPeriod(page: Page, choice: { unit: string; year: number; index
 
 async function openTab(page: Page, name: string) {
   await page.goto("/quan-ly-deal");
-  await page.getByRole("tab", { name, exact: true }).click();
+  await (await sideLink(page, name, { exact: true })).click();
 }
 
 test.beforeAll(async ({ browser }, info) => {
@@ -162,7 +162,7 @@ test.afterAll(async () => {
 test("User và Leader không thấy màn chốt kỳ", async () => {
   for (const s of [u1S, leadS]) {
     await s.page.goto("/quan-ly-deal");
-    await s.page.getByRole("tab", { name: "Deals", exact: true }).click();
+    await (await sideLink(s.page, "Deals", { exact: true })).click();
     await expect(s.page.getByTestId("period-button"), s.name).toBeVisible(); // the period button is for everyone
     await expect(s.page.getByTestId("open-period-page"), s.name).toHaveCount(0);
     await s.page.goto("/quan-ly-deal/chot-ky");
@@ -181,6 +181,9 @@ test("chốt kỳ tháng 10 còn mục tồn: xem com theo người, xác nhận
   await expect(page.getByTestId("period-state")).toHaveText("Đang mở");
   // The transfer nobody matched is listed, with a link to its row.
   await expect(page.getByTestId("period-review").getByText("Tiền về chưa ghép vào đợt nào")).toBeVisible();
+  // V1-D: the items of a group show once the group is opened.
+  await expect(page.getByTestId("review-item")).toHaveCount(0);
+  await page.getByTestId("period-review").getByRole("button", { name: "Tiền về chưa ghép vào đợt nào" }).click();
   await expect(page.getByTestId("review-item").first()).toBeVisible();
   await expect(page.getByTestId("review-link").first()).toBeVisible();
   // Commission by person: 100tr x 20% x 15% = 3tr and x 5% = 1tr; click a person for the ledger lines.

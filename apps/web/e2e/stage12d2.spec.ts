@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { API, Session, type ProjectName } from "./helpers";
+import { API, Session, type ProjectName, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -83,7 +83,9 @@ for (const [name, url, ready] of [
     for (const s of sessions) {
       await s.page.goto(url);
       await s.page.waitForLoadState("networkidle");
-      if (ready) await expect(s.page.getByText(ready).first()).toBeVisible();
+      // The tables of Quản lý Deal are links of the left bar (V1-D): the strip of a phone opens first.
+      if (ready && name === "home") await expect((await sideLink(s.page, ready)).first()).toBeVisible();
+      else if (ready) await expect(s.page.getByText(ready).first()).toBeVisible();
       await s.page.waitForTimeout(800);
       await s.expectNoHorizontalOverflow();
       await shot(s, name);
@@ -94,7 +96,7 @@ for (const [name, url, ready] of [
 test("nút kỳ trên thanh công cụ: bảng nhỏ nói lọc theo cột nào, Toàn bộ thời gian, đổi cách hiểu thì đổi dòng nói", async () => {
   const pg = mgr.page;
   await pg.goto("/quan-ly-deal");
-  await pg.getByRole("tab", { name: "Deals", exact: true }).click();
+  await (await sideLink(pg, "Deals", { exact: true })).click();
   // One button on the toolbar; the panel is closed until it is pressed.
   await expect(pg.getByTestId("shared-period")).toHaveCount(0);
   await expect(pg.getByTestId("period-name")).toHaveText(/^Quý [1-4]\/\d{4}$/);

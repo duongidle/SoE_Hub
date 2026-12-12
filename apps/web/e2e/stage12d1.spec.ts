@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { toShort } from "@soe/shared";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { API, Session, type ProjectName } from "./helpers";
+import { API, Session, type ProjectName, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -159,7 +159,7 @@ test("Mở gần đây: ghi khi mở datahub và dashboard, mục bị xoá thì
   const pg = owner.page;
   // the server notes what the person opens when the page reads it (the datahub, then a dashboard of it)
   await pg.goto(`/datahub/${hubId}`);
-  await expect(pg.getByRole("tab", { name: "Deals" }).first()).toBeVisible();
+  await expect((await sideLink(pg, "Deals")).first()).toBeVisible();
   await pg.goto(`/datahub/${hubId}/dashboard/${dashB}`);
   await expect(pg.getByText(`Tổng của ${NAME_B}`)).toBeVisible();
   await expect.poll(async () => (await ownerApi.call<{ id: string }[]>("GET", "/me/recent")).map((x) => x.id)).toEqual(expect.arrayContaining([hubId, dashB]));
