@@ -22,3 +22,12 @@ Tự quyết (chi tiết, không đổi quy định đã chốt). Chỗ nào Opu
 - **`automation.node_catalog.list`:** trả JSON Schema của cấu hình từng node (`z.toJSONSchema`), `operations` (tên, tóm tắt, loại) đã lọc bằng `isOperationAllowedForAutomation`; `operation=<tên>` trả thêm schema vào/ra; `output_for={type, config}` trả trường đầu ra theo cấu hình (bộ chọn biến). Trường phụ thuộc lựa chọn (cột của bảng, đầu ra thao tác) đánh dấu `dynamic` để web lấy thêm.
 - **`automation.automation.import`** gọi lại handler của `create` (một nơi giữ luật quyền, hạn mức, chủ cây); xuất và nhập bỏ `connection_id` của node HTTP (Kết nối thuộc một phạm vi).
 - **Chưa làm (13A-2/13B):** bảng `automation_runs`, `automation_run_steps`, `automation_connections`, `automation_webhooks` có schema nhưng chưa có lệnh nào ghi vào; `secret_enc` sẽ dùng `auth/crypto.ts` khi có Kết nối/webhook.
+
+### Opus quyết 13A-1 (12/12)
+
+1. Menu AI `automation` riêng, không có sẵn trong kết nối mới: giữ.
+2. Phát hành lần đầu chuyển `draft` → `active`; đang `paused` thì phát hành vẫn `paused`: giữ.
+3. `isOperationAllowedForAutomation` cấm cả nhóm Admin bật được cho AI (org, guest_grant, transfer, settings, audit_log) và `automation.*`: giữ (an toàn hơn; mở khi có nhu cầu thật).
+4. `publish_check` không kiểm `input` của `operation.call`; executor kiểm lúc chạy: giữ.
+5. `automation.changed_by_admin` bắt buộc, lưu nháp gom 1 lần/giờ/Admin: giữ.
+6. Lỗ `human_only`: 13A-2 thêm hàm `isHumanOnlyBlockedActor(actor)` (đúng cho kết nối AI **và** `via = automation`) và dùng ở mọi chỗ kiểm `human_only` / nhóm cấm cứng (`workspace/tasks.ts`, `form-complete.ts`, `onboarding/shared.ts`, grep thêm). **Không** đưa automation vào nhánh menu/mức của kết nối trong `checkAccess`; quyền automation đi theo actor nó chạy (chủ cây / chủ) + `isOperationAllowedForAutomation`.
