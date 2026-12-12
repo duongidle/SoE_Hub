@@ -18,7 +18,7 @@ Nguồn: `design/SoE HUB_giao dien v1/BAN-GIAO.md` + `mockups/`. Quyết định
 
 Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không e2e. Cuối: một lượt e2e (V1-T), sửa spec theo chữ và bố cục mới; dự kiến đỏ nhiều vì đổi bố cục, không phải lỗi code. Agent chạy song song cùng cây: chỉ `git add` file của mình; không hai lượt vitest server hay e2e cùng lúc. Opus ghi `progress.md`.
 
-- [ ] V1-S1 server: thông báo Cần xử lý (Xong, Nhắc lại sau, tự xong khi việc gốc xử lý xong); "Cần bạn xử lý" ở Tổng quan đọc cùng nguồn; Tìm nhanh xuyên module (deal, việc, bài, datahub/bảng, form, dashboard, người; lọc quyền).
+- [x] V1-S1 server (b6e4b6a, 1a8c3d6): thông báo Cần xử lý (`tab=action|done`, `/notifications/action/done|snooze|reopen`, tự Xong qua `resolveOn`), `home.search` (`GET /search`). Test mới `notify-actions` 8, `home-search` 9 + 12 file liên quan pass. Bruno còn thiếu (V1-T). Chi tiết `### V1-S1`.
 - [ ] V1-S2 server: chỉ số Form (theo loại form); Nhắc người chưa điền, Tắt link form; Nhắc mentor; góp ý bài Có/Chưa + đếm danh mục Knowledge; Inbox đổi tên + tiêu chí thêm (`ws_inbox_prefs`, Module 10 mục 2.1).
 - [x] V1-A web khuôn chung (d6bb4a1): `PageTitle items` tự tràn ⋯, thành phần v2 `components/ui/v2.tsx`, `formatWhen`, wording. Typecheck, eslint, vitest phần mới pass. Các màn cũ chưa dùng thành phần v2 (V1-B…G làm). Chi tiết mục `### V1-A`.
 - [ ] (đang chạy) V1-B.
