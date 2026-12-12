@@ -314,7 +314,7 @@ Bàn giao khi hệ thống xong:
 Automation là module lõi sẽ làm sau. Module 0 chuẩn bị sẵn:
 
 - **Trigger:** mọi sự kiện trong outbox (mục 13) và lịch của pg-boss (mục 14).
-- **Action:** mọi command trong registry (mục 3.3), gọi theo tên với input có schema.
+- **Action:** mọi command trong registry (mục 3.3), gọi theo tên với input có schema. **Đổi bởi Module 13 (12/12/2026):** trừ thao tác `aiAllowed: false`, thao tác lớn, nhóm cấm AI, việc `human_only`.
 - **Actor:** `via = automation`, kèm id của automation, để audit và phân quyền như mọi kênh khác.
 - **Điều kiện:** dùng chung engine công thức (`packages/formula`) và cú pháp lọc (mục 6.3).
 - **Thay đổi do công thức:** nghe sự kiện tính lại kèm `dòng, cột, cũ → mới` (Module 2 mục 6.7), không bao giờ thiếu danh sách dòng.

@@ -236,7 +236,7 @@ Không dựa vào Closing date: cột này là công thức, deal mở để tr�
 
 - **Nhắc hạn Deal** (module này): nhắc lõi của hệ thống, chỉ trên bảng template Deal, đặt ở Cài đặt → Thông báo, chỉ tạo thông báo.
 - **Automation** (sau): chiến dịch tạo nhắc/thông báo trên **bảng datahub bất kỳ**, có component Thông báo cho chọn datahub, người nhận, nội dung; component này gọi `notify.send` (mục 0).
-- Hai bên dùng chung engine chạy lịch, chống gửi trùng, chạy bù. Nhắc hạn Deal không chuyển thành Automation.
+- Hai bên dùng chung engine chạy lịch, chống gửi trùng, chạy bù. ~~Nhắc hạn Deal không chuyển thành Automation.~~ **Đổi bởi Module 13 (Dương 12/12/2026):** nhắc hạn Deal thành hai automation mẫu của cây (Module 13 mục 9).
 
 ## 7. Thông báo chung
 

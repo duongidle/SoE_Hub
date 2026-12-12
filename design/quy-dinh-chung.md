@@ -15,7 +15,7 @@ Tách từ `CLAUDE.md` ngày 20/11/2026 để `CLAUDE.md` nhẹ hơn. **Khi nào
 ## Tài khoản và phân quyền
 
 - Vai trò: Admin, Manager, Leader, User, Guest. Một người có thể có nhiều vai trò.
-- **Admin là quản trị hệ thống**: cài đặt, giới hạn, nhật ký, duyệt kết nối AI/token, chuyển giao dữ liệu. Admin **không** có quyền nghiệp vụ: không tạo/phân deal, không sửa chính sách com, không khoá kỳ, không snapshot, không đẩy cột, không tạo lộ trình onboard, không tạo datahub/form, không đăng bài/skill. Muốn có thì phải mang thêm vai trò khác.
+- **Admin là quản trị hệ thống**: cài đặt, giới hạn, nhật ký, duyệt kết nối AI/token, chuyển giao dữ liệu. Admin **không** có quyền nghiệp vụ: không tạo/phân deal, không sửa chính sách com, không khoá kỳ, không snapshot, không đẩy cột, không tạo lộ trình onboard, không tạo datahub/form, không đăng bài/skill. Muốn có thì phải mang thêm vai trò khác. Ngoại lệ (Dương 12/12/2026, Module 13): Admin sửa được automation của Quản lý Deal của mọi cây; mọi lần sửa có audit và báo chủ cây.
 - Cây tổ chức: mỗi User có đúng một Leader (hoặc thuộc thẳng Manager); trên Leader là Manager; một Manager có nhiều Leader. **Hai Manager không thấy dữ liệu của nhau.** Đổi team có lưu lịch sử: quyền xem theo cây hiện tại, báo cáo theo kỳ theo cây tại thời điểm đó.
 - **Datahub là của riêng từng người**, Leader/Manager không xem được, trừ khi chủ chia sẻ. **Một cơ chế chia sẻ cho mọi bảng** (Dương chốt 19/11/2026, Module 2 mục 10): thành viên Xem/Sửa; **khoá phân chia** bật/tắt (bật thì thành viên chỉ thấy dòng có tên mình **hoặc người mình quản lý** ở 1–5 cột khoá kiểu Người dùng); cho phép sửa theo từng cột; ô Người dùng chỉ nhận thành viên của bảng; tuỳ chọn "Thành viên được thêm dòng hàng loạt" (import, dán sinh dòng mới, API/MCP nhiều dòng; chủ luôn được; mặc định bật với bảng thường, tắt với bảng template). Deals, Probation KPI là bảng template chung, thành viên tự sinh theo cây/team, khoá phân chia bật sẵn: nên Leader xem deal của team, Manager xem cả cây. Manager tắt được khoá phân chia của Deals.
 - Sửa deal: Manager luôn sửa được deal trong cây. Leader mặc định chỉ đọc; User bật tuỳ chọn "cho phép leader sửa" trong Quản lý Deal thì Leader sửa được.
@@ -78,3 +78,10 @@ Tách từ `CLAUDE.md` ngày 20/11/2026 để `CLAUDE.md` nhẹ hơn. **Khi nào
 ## Phạm vi
 
 - Workhub (Module 10, đổi 09/12/2026, Dương chốt): nơi làm việc hằng ngày toàn năng kiểu TickTick, mạnh nhất ở việc theo deal; thay quy định cũ "Workspace làm gọn, không thay thế công cụ cá nhân". Việc riêng tư và list cá nhân chỉ chủ thấy (Leader, Manager, Admin không thấy); Admin không xem Workhub.
+
+## Automation (Module 13, chốt 12/12/2026)
+
+- **Engine giữ luật, automation giữ quy trình:** luật com, Won chỉ khi tiền về, trần % com, khoá kỳ, chốt kỳ, Sổ com ở engine; automation chỉ là lớp "khi thêm mới / thay đổi / tới lịch thì làm gì".
+- Hai loại: của Quản lý Deal (mỗi cây một bộ, thuộc cây, chỉ Admin hoặc chủ cây sửa, chạy bằng quyền Manager của cây) và cá nhân (chạy bằng quyền chủ). Không có automation theo team.
+- Mọi bước qua executor với `via = automation`; không gọi được thao tác `aiAllowed: false`, thao tác lớn, nhóm cấm AI, việc `human_only`; không bao giờ ghi kiểu hệ thống.
+- Có node JavaScript (QuickJS/WASM cách ly); không có node AI. Nhắc hạn Deal là automation mẫu của cây.

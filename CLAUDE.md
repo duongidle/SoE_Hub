@@ -81,7 +81,7 @@ Module sau chỉ dựa vào module trước nên code lần lượt; thiết k�
 | 10 | M10 `module10-workspace.md` | 0, 1, 2, 3, 4, 5, 6, 7, 9 | Workhub: giao việc, task list, việc theo deal, Web Push; Onboarding thành lớp hiển thị. **Thuộc v1**, ba đợt (mục 16) | Đã chốt | Chức năng ba đợt xong (12/12); chờ giao diện mới của Dương, rồi e2e Workhub một lượt |
 | 11 | M11 `module11-cai-dat-feedback.md` | 0, 1, 5, 6, 12 | Feedback (nút "?", hộp Admin), trang Phân quyền bổ sung. **Code trước Stage 10** (Dương 28/11) | Đã chốt | Đã xong |
 | 12 | M12 `module12-giao-dien.md` | tất cả | Làm lại giao diện theo concept Luminous Bento, rà toàn bộ chuẩn giao diện | Đã chốt | Đã xong |
-| — | Automation | 0, 2, 6 | Module lõi, hoãn; kiến trúc để sẵn chỗ (Module 0 mục 19) | Hoãn | |
+| 13 | M13 `module13-automation.md` | 0, 1, 2, 4, 5, 6, 7, 10 | Automation: trigger, canvas, node (gồm JavaScript), webhook vào, HTTP ra, automation của Quản lý Deal (Admin hoặc chủ cây sửa) và cá nhân; nhắc hạn Deal thành automation mẫu. Làm trên nhánh `automation` | Đã chốt | Chưa |
 
 **Bước con:** stage lớn chia bước con để giao việc. **Chia bước con to** (Dương chốt 20/11/2026): mỗi bước con là một khối chức năng trọn vẹn, làm bằng hai agent Sonnet (mục "Phân vai khi code"), không chia nhỏ theo từng màn hay từng lệnh; mỗi lần giao là một lần Sonnet đọc lại từ đầu. danh sách và trạng thái ở `progress.md` mục "Đang làm", cột "Code" ở bảng trên ghi bước đang làm. Xong một bước con thì cập nhật cả hai chỗ. **Mọi stage có giao diện kết thúc bằng một bước con kiểm thử riêng** (như 2E), không gộp với bước có code.
 

@@ -99,3 +99,9 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 | OCR file ảnh; xem trước DOCX/XLSX giữ định dạng cho người bị chặn tải | Module 10 mục 2.5 | Cần công cụ nặng trên VPS |
 | Nguồn Ctrl+K của datahub, form, dashboard | Module 10 mục 9.7 | Câu hỏi ⌘K trong `progress.md` |
 
+## Module 13 (Automation)
+
+| Việc | Mục | Lý do / khi nào |
+|---|---|---|
+| Node Google Sheet (đọc/thêm/sửa dòng, trigger dòng mới) | Module 13 mục 12 | Bản đầu đi qua Apps Script ↔ webhook/HTTP; làm khi có Google Cloud project của công ty |
+| Node AI | Module 13 mục 13 | Dương 12/12: sau này |
