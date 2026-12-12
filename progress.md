@@ -23,7 +23,8 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-A web khuôn chung (d6bb4a1): `PageTitle items` tự tràn ⋯, thành phần v2 `components/ui/v2.tsx`, `formatWhen`, wording. Typecheck, eslint, vitest phần mới pass. Các màn cũ chưa dùng thành phần v2 (V1-B…G làm). Chi tiết mục `### V1-A`.
 
 - [x] V1-B Workhub lõi (0978c41, ca3fad0, 32b9bc3): 3 cột (`task-dock` ≥1280px), thanh mới, dòng 40px, chi tiết, Inbox, Xử lý Inbox, Thêm việc, menu, hộp thoại `TaskDialog`, cài đặt list, List mới. Typecheck, eslint sạch. Phần còn lại giao V1-C. Chi tiết `### V1-B`.
-- [ ] V1-C Workhub dạng xem (trang list, Kanban, Bảng, Lịch, Gantt, Ma trận, Các list, mẫu, Việc theo deal, Nhân viên, Workload, Focus, Summary, Sticky, trạng thái) + B2 web.
+- [x] V1-C Workhub dạng xem (đến 64cec5a): Kanban, Lịch, Gantt, Ma trận, trang list, Tài liệu, Các list, mẫu/Áp mẫu, Việc theo deal, Nhân viên, Workload, Focus, Summary, Sticky, Họp, Inbox tên + tiêu chí, phím tắt. Bảng việc giữ lưới Datahub (Opus đồng ý). Typecheck, eslint sạch.
+- [ ] (đang chạy) V1-C2: giờ Focus trên dòng, trạng thái, quản lý tag cây, bảng nhiệt Workload (thêm `days` ở `workspace.workload.staff`), điện thoại.
 - [ ] V1-D Tổng quan (Cần bạn xử lý), Deal và thanh trái Bảng/Dashboard chung với Datahub, Thanh toán (chỉ giao diện), Chốt kỳ + xử lý lần lượt.
 - [ ] V1-E Datahub (danh sách, nhập, chia sẻ), Form (danh sách, phản hồi, chia sẻ).
 - [ ] V1-F Onboarding (tổng quan, sửa lộ trình theo tuần), Knowledge, AI Hub.
