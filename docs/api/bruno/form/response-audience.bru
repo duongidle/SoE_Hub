@@ -1,0 +1,20 @@
+meta {
+  name: form.response.audience
+  type: http
+  seq: 37
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/responses/audience
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Ai đã điền: danh sách người được giao (Ai điền được) kèm đã hay chưa điền, số đã điền, số chưa điền.
+  Quyền: `form:form:create`.
+}

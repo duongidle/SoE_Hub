@@ -1,0 +1,20 @@
+meta {
+  name: workspace.inbox.get
+  type: http
+  seq: 169
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/inbox/prefs
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Inbox của tôi: tên hiển thị và tiêu chí thêm.
+  Quyền: `workspace:task:read`.
+}

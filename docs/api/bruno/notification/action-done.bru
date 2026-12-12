@@ -1,0 +1,30 @@
+meta {
+  name: notification.action.done
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/v1/notifications/action/done
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Đánh dấu Xong cho một hoặc nhiều thông báo Cần xử lý của mình (cũng đánh dấu đã đọc).
+  Quyền: `notification:read`.
+}

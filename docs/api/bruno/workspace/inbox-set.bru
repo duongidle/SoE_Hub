@@ -1,0 +1,31 @@
+meta {
+  name: workspace.inbox.set
+  type: http
+  seq: 170
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workspace/inbox/prefs
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name",
+    "filter": null,
+    "filter_expr": "filter_expr",
+    "version": -9007199254740991
+  }
+}
+
+docs {
+  Đổi tên Inbox và/hoặc tiêu chí thêm của tôi. Chỉ gửi trường cần đổi; `name` null (hoặc rỗng) về tên mặc định, `filter` null xoá tiêu chí thêm.
+  Quyền: `workspace:task:write`.
+}

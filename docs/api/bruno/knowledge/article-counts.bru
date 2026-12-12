@@ -1,0 +1,20 @@
+meta {
+  name: knowledge.article.counts
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/knowledge/counts
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Số bài cho cây danh mục: bài đã xuất bản theo danh mục và loại (đúng phạm vi bài người gọi đọc được như `knowledge.article.search`), và Bài viết của tôi theo trạng thái.
+  Quyền: `knowledge:article:read`.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: onboarding.plan.nudge_mentor
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/onboarding/plans/{{plan_id}}/nudge-mentor
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Nhắc mentor của một người mới đang trễ: gửi thông báo SoE Hub cho mentor kèm các việc đang trễ (tên và hạn).
+  Quyền: `onboarding:path:read`.
+}

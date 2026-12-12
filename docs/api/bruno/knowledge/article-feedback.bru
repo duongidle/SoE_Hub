@@ -1,0 +1,29 @@
+meta {
+  name: knowledge.article.feedback
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/knowledge/articles/{{id}}/feedback
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "helpful": false,
+    "reason": "reason"
+  }
+}
+
+docs {
+  Góp ý một bài đã xuất bản: "Có" (bài giúp ích) hoặc "Chưa" kèm lý do một dòng. Mỗi người một phiếu mỗi bài, gửi lại thì đổi phiếu.
+  Quyền: `knowledge:article:read`.
+}
