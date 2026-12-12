@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
-import { formatCount } from "@soe/shared";
+import { formatCount, formatNumber } from "@soe/shared";
 import { Check, Flame, GitCompare, RefreshCw, ChevronsDownUp, ChevronsUpDown, Columns3, Copy, Download, Maximize2, Trash, Pencil, Plus, Redo2, Trash2, Undo2, Upload, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { createView, dhKeys, fetchRowsByIds, getDatahub, getTable, lookupPeople, listViews, rememberView, updateView } from "@/lib/datahub/api";
+import { createView, dhKeys, fetchRows, fetchRowsByIds, getDatahub, getTable, lookupPeople, listViews, rememberView, updateView } from "@/lib/datahub/api";
 import { nameKey, optionsOf, parseCellText, readOnlyReason, type Parsed } from "@/lib/datahub/cells";
 import { TableSession } from "@/lib/datahub/session";
 import type { Column, Level, TableDetail } from "@/lib/datahub/types";
@@ -20,7 +20,7 @@ import { buildQuery, DEFAULT_ROW_HEIGHT, fullOrder, layoutColumns, moveColumn, n
 import { cn } from "@/lib/utils";
 import { can, liveBus, useMe, type LiveSignal } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
-import { followsPeriod, overlayQuery, QUICK_LABEL, quickAvailable, TableMenuExtraContext, useSharedPeriod, useSharedPeriodControl, type QuickView } from "@/lib/datahub/deal-view";
+import { followsPeriod, overlayQuery, QUICK_LABEL, quickAvailable, quickPatch, TableMenuExtraContext, useSharedPeriod, useSharedPeriodControl, type QuickView } from "@/lib/datahub/deal-view";
 import { PeriodButton, type PeriodScope } from "@/pages/deal/period-bar";import { PolicyDiffDialog } from "@/pages/deal/policy-diff";
 import { canAddColumnHere, canEditColumnHere, isTemplateTable, layerLabel, templatePageUrl } from "@/lib/datahub/template-ui";
 import { TableGrid, type GridApi } from "./grid";
@@ -245,6 +245,15 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
     { key: "add", label: "Thêm cột", icon: <Plus size={16} aria-hidden />, run: () => setColUI({ kind: "add" }), disabled: table.columns.length >= table.max_columns, show: canAddColumnHere(table) },
     { key: "policy", label: "So sánh phiên bản", icon: <GitCompare size={16} aria-hidden />, run: () => setPolicyOpen(true), disabled: false, show: table.role_set === "com_policy" && can(me, "deal:policy:write") },
   ].filter((a) => a.show);
+  // "Lưu vào view": the ready-made filter becomes part of the view's own filter and order, and the overlay is lifted.
+  const saveQuick = () => {
+    if (!quick) return;
+    const patch = quickPatch(table, quick, config);
+    if (!patch) return;
+    change(patch);
+    setQuick(null);
+    notify.ok("Đã lưu bộ lọc vào view");
+  };
   const sig = `${table.id}:${columnsSignature(table)}:${querySignature(query)}:${reloadKey}`;
   useReportSave("table-view", auto.status === "saving" ? "saving" : auto.status === "error" ? "error" : "idle", { note: view.shared && table.access !== "owner" ? "Thay đổi của view chỉ lưu cho bạn." : undefined });
 
@@ -305,6 +314,13 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
           </>
         }
       />
+      {quick && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-border-soft px-4 py-1.5 lg:px-5" role="group" aria-label="Lọc nhanh đang bật" data-testid="quick-chip">
+          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warn-bg px-2.5 text-xs font-medium text-warn">{quick === "priority" ? <Flame size={12} aria-hidden /> : <RefreshCw size={12} aria-hidden />}{QUICK_LABEL[quick]}</span>
+          <Button variant="ghost" className={TOOL_BTN} onClick={() => setQuick(null)} data-testid="quick-clear">Xoá</Button>
+          <Button variant="ghost" className={cn(TOOL_BTN, "!text-primary")} onClick={saveQuick} data-testid="quick-save">Lưu vào view</Button>
+        </div>
+      )}
       {view.shared && table.access !== "owner" && view.has_override && (
         <p className="border-b border-border-soft px-4 py-1.5 text-xs text-muted-foreground lg:px-5">Bạn đang xem bản riêng của view này; thay đổi của bạn không ảnh hưởng người khác. Chọn "Về mặc định" trong menu view để bỏ.</p>
       )}
@@ -473,6 +489,9 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
   const canWrite = level !== "view";
   const total = store.count;
   const columnsEmpty = table.columns.length === 0;
+  // The whole table, with no filter: one more count while the view narrows it (the server's `total`, like the matching count).
+  const wholeQ = useQuery({ queryKey: ["dh-table-whole", table.id, total], enabled: filtered && !columnsEmpty && store.known, staleTime: 15_000, queryFn: async () => (await fetchRows(table.id, { limit: 1, includeTotal: true })).total ?? null });
+  const whole = wholeQ.data ?? null;
   const empty = store.known && total === 0 && store.status === "ready";
 
   let body: React.ReactNode;
@@ -505,7 +524,6 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
         // The grouped grid has no line at its foot to add a row in, so the button stays here.
         <Button onClick={() => void addRow()} disabled={columnsEmpty} className={TOOL_BTN}><Plus size={14} aria-hidden /> Thêm dòng</Button>
       )}
-      {!columnsEmpty && store.known && <span className="px-1 text-xs tabular-nums text-muted-foreground" data-testid="row-count">{formatCount(total, "dòng")}</span>}
       {session.grouped && (
         <>
           <Button variant="ghost" className={TOOL_BTN} title="Thu gọn tất cả nhóm" aria-label="Thu gọn tất cả" onClick={() => session.setAllCollapsed(true)} data-testid="groups-collapse-all"><ChevronsDownUp size={14} aria-hidden /><span aria-hidden>Thu gọn</span></Button>
@@ -539,6 +557,12 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
           </div>
         )}
       </div>
+      {!columnsEmpty && store.known && (
+        <div className="flex h-8 shrink-0 items-center border-t border-border-soft bg-card px-4 text-xs tabular-nums text-muted-foreground lg:px-5">
+          {/* "607 / 5.339 dòng" while a view, a filter or a search narrows the table: matching rows over every row the person may see. */}
+          <span data-testid="row-count">{filtered && whole != null && whole !== total ? `${formatNumber(total)} / ${formatCount(whole, "dòng")}` : formatCount(total, "dòng")}</span>
+        </div>
+      )}
       {openRow && <RowPanel session={session} rowId={openRow} level={level} onClose={() => setOpenRow(null)} onNavigate={setOpenRow} />}
       {bulk && <BulkEdit session={session} level={level} ids={sel.ids} onClose={() => setBulk(false)} />}
     </div>

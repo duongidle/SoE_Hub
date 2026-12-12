@@ -120,6 +120,14 @@ function quickParts(table: TableDetail, which: QuickView): { filter: FilterNode;
   return { filter: { field: status.key, op: "in", value: open }, sort };
 }
 
+/** What "Lưu vào view" writes into the view for a ready-made filter: its condition added to the view's own filter and its order put first (the same as what `overlayQuery` lays over the query). Null: the table lacks the columns. */
+export function quickPatch(table: TableDetail, which: QuickView, config: ViewConfig): { filter: FilterNode; sort: SortItem[] } | null {
+  const parts = quickParts(table, which);
+  if (!parts) return null;
+  const own = config.sort ?? [];
+  return { filter: config.filter ? { and: [config.filter, parts.filter] } : parts.filter, sort: [...parts.sort, ...own.filter((s) => !parts.sort.some((x) => x.field === s.field))].slice(0, 5) };
+}
+
 /** The query of a view with the shared period and a ready-made filter laid over it. Nothing here is saved to the view. */
 export function overlayQuery(base: SessionQuery, table: TableDetail, config: ViewConfig, shared: SharedPeriod | null, quick: QuickView | null): SessionQuery {
   let q = base;
