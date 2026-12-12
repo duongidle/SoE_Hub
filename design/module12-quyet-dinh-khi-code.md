@@ -991,3 +991,18 @@ Web Workhub vẽ lại theo mockup (khái niệm, không chép nguyên). Chức 
 - Họp: mục sidebar (`meetings`): `/workspace/tasks` với `assignee_id=me&kind=meeting`, nhóm theo hạn.
 - Inbox: tên hiển thị và tiêu chí thêm qua `workspace.inbox.get|set` (`inbox-prefs.tsx`, nút "Đổi tên và tiêu chí").
 - Chưa làm: điện thoại (thanh dưới 4 mục, bottom sheet xử lý Inbox, nút Báo xong ghim đáy, tap target 44px), các trạng thái TrangThai.dc.html (khung xương dạng dòng việc), giờ Focus trên dòng việc (server đã có `focus_minutes`), dialog quản lý tag theo mockup.
+
+### V1-D
+
+Tổng quan, Quản lý Deal, thanh trái chung Datahub/Deal, lưới, dashboard, Thanh toán và com, Chốt kỳ (chỉ web, không đổi chức năng, quyền, số liệu).
+
+- Tổng quan: khối "Cần bạn xử lý" (`home-action.tsx`, `notification.list tab=action`, tối đa 5 dòng, ẩn khi rỗng, "Xem tất cả" tới `/thong-bao?tab=action`). Hàng KPI vẽ trên một mặt chung có đường kẻ mảnh (`kpi-band` trong `dashboard/grid.tsx`), áp cho Tổng quan, dashboard Deal và Datahub. Hộp Ghim dashboard có ô tìm, nhóm Của tôi / Được chia sẻ, Ghim / Đã ghim.
+- Thanh trái "Bảng/Dashboard" là một thành phần (`datahub/side-nav.tsx`), dùng cho Datahub và Deal; thu về dải 52px, trạng thái ở localStorage `soe.sidenav.collapsed`; dưới 768px mặc định thu gọn. Shell cho các trang này tràn khung (`sideBar` trong `shell.tsx`).
+- Deal chỉ có một dashboard "Deals" (hệ thống đọc theo tên), nên mục này không có "+", không đổi tên, không xoá.
+- Nút trên thanh tiêu đề Deal: Thanh toán và com, Chốt kỳ; "Template" đổi tên "Mẫu" (theo V1-A) và nằm trong ⋯. Đổi thứ tự bảng/dashboard: "Chuyển lên/xuống" thay cho "sang trái/phải".
+- Dải view: tên bảng đậm, tab view, ⋯ trên tab đang mở. View mặc định "Dạng bảng" chỉ hiện là "Tất cả", tên lưu không đổi. Ẩn cột, Tô màu, Thời gian, Mật độ chỉ còn icon (tooltip và aria-label giữ tên đầy đủ). Cột Template có chấm tím nhạt thay chữ "Mẫu"; cột có icon theo kiểu.
+- Số dòng chuyển xuống chân bảng; khi đang lọc hiện "607 / 5.339 dòng" (thêm một lần gọi `rows` `limit=1, include_total` không lọc). Chip lọc nhanh có Xoá và "Lưu vào view" (`quickPatch` trong `deal-view.tsx`, AND với lọc của view).
+- Dashboard: thanh tiêu đề có tên và ⋯ (Đổi tên, Nhân bản, Chia sẻ…, Xuất JSON, Chuyển lên/xuống, Xoá); bên phải: thời gian, Lọc, Thêm biểu đồ, ⋯ (Nhập JSON, Thùng rác). Forecast bỏ các huy hiệu trùng.
+- Thanh toán và com: ba tab gạch chân; trạng thái chấm + chữ; hạn quá ngày (chưa về tiền) màu đỏ; xem "Chờ tiền về" xếp Quá hạn lên đầu rồi theo hạn; nút phụ "Xác nhận tiền về" ở cột cuối dòng chưa về, mở tab Ghép tiền về (xác nhận vẫn qua công cụ ghép). Dương hoãn: cột tick, thanh chọn nhiều, dải 4 chỉ số, nên không làm.
+- Chốt kỳ: danh sách theo 7 loại từ `period.review` (đếm, mở xem 4 dòng + "Xem thêm", mặc định đóng), cột phải có vòng tiến độ (loại đã sạch / 7) và nút "Chốt kỳ" mờ khi còn mục, kèm lý do; vẫn chốt được qua hộp xác nhận cũ. Nút "Chốt kỳ" chuyển từ thanh công cụ sang cột phải.
+- Màn xử lý lần lượt (`period-process.tsx`) chỉ cho ba loại có thao tác trực tiếp: đợt quá hạn, đợt đã về chưa xác nhận, tiền về chưa ghép. Phím X xác nhận, D dời hạn (chỉ đợt quá hạn, `payment.schedule` một đợt), J bỏ qua, ↑↓, Esc. Tự nhảy sang dòng chưa xong. Ngày và số tiền do người dùng nhập (mặc định lấy từ dòng, số tiền chưa VAT, thiếu hụt "keep"); tiền về chưa ghép lấy gợi ý từ `payment.match_candidates`, mặc định gợi ý đầu, tiền ghép `amount_received` = số tiền của khoản. Bốn loại còn lại (com lệch mức trần, com trống, nguồn chưa kiểm, Processing quá hạn) chỉ có "Mở dòng". Quyền vẫn Manager, server quyết mọi từ chối.
