@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { FilterCard, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterSearch } from "@/components/ui/filter-bar";
+import { Popover } from "@/components/ui/popover";
 import { Button, Field, Input, Modal, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
+import { StatusDot } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -16,7 +18,7 @@ import { ListsKanban } from "./lists-kanban";
 import { GROUP_LABEL, groupLists, pageCount, PLAIN_SORTS, rangeText, SORT_LABEL, type GroupKey, type SortKey } from "./lists-overview-model";
 import type { OverviewItem } from "./types";
 
-const STATUS_TONE: Record<string, "ok" | "info" | "warn" | "muted"> = { active: "info", paused: "warn", done: "ok", archived: "muted" };
+const STATUS_DOT: Record<string, "ok" | "primary" | "warn" | "muted"> = { active: "primary", paused: "warn", done: "ok", archived: "muted" };
 const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictographic}/u.test(s);
 const PAGE_SIZE = 20;
 
@@ -39,7 +41,7 @@ function Row({ l, today, onOpen }: { l: OverviewItem; today: string; onOpen: (id
         <span className="flex min-w-0 items-center gap-2">
           {hasEmoji(l.icon) ? <span aria-hidden>{l.icon}</span> : l.color ? <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: l.color }} /> : null}
           <span className="min-w-0 truncate text-sm font-medium" data-testid="row-name">{l.name}</span>
-          <Badge tone={STATUS_TONE[l.status] ?? "muted"} className="shrink-0">{LIST_STATUS_LABEL[l.status as keyof typeof LIST_STATUS_LABEL] ?? l.status}</Badge>
+          <StatusDot tone={STATUS_DOT[l.status] ?? "muted"} className="shrink-0 text-xs text-muted-foreground">{LIST_STATUS_LABEL[l.status as keyof typeof LIST_STATUS_LABEL] ?? l.status}</StatusDot>
           {l.kind === "personal" && <Badge className="shrink-0">Cá nhân</Badge>}
         </span>
         <span className="min-w-0 truncate text-xs text-muted-foreground" data-testid="row-managers">
@@ -113,57 +115,52 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
   const groups = groupLists(d?.items ?? [], group, folderName);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-lists">
-      <FilterCard>
+      <div className="flex flex-wrap items-center gap-2">
+        {!kanban && <Segmented label="Trạng thái list" role="radio" size="sm" value={status} onChange={(v) => reset(setStatus)(v)} testid="lists-status" items={[{ value: "not_archived", label: "Tất cả" }, { value: "active", label: "Đang chạy" }, { value: "paused", label: "Tạm dừng" }, { value: "done", label: "Xong" }, { value: "archived", label: "Lưu trữ" }]} />}
         <FilterSearch value={text} onChange={(v) => { setText(v); setPage(1); }} placeholder="Tìm list" label="Tìm list" testid="lists-search" />
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-          {!kanban && <div className="sm:w-44"><Select value={status} onChange={(e) => reset(setStatus)(e.target.value)} aria-label="Lọc theo trạng thái list" data-testid="lists-status">
-            <option value="not_archived">Trừ đã lưu trữ</option>
-            <option value="active">Đang chạy</option>
-            <option value="paused">Tạm dừng</option>
-            <option value="done">Xong</option>
-            <option value="archived">Lưu trữ</option>
-            <option value="all">Tất cả trạng thái</option>
-          </Select></div>}
-          <div className="sm:w-44"><Select value={kind} onChange={(e) => reset(setKind)(e.target.value)} aria-label="Lọc theo loại list">
-            <option value="">Mọi loại list</option>
-            <option value="team">List của team</option>
-            <option value="personal">List cá nhân</option>
-          </Select></div>
-          <div className="sm:w-44"><Select value={role} onChange={(e) => reset(setRole)(e.target.value)} aria-label="Lọc theo vai trò của tôi">
-            <option value="">Mọi vai trò</option>
-            <option value="manager">Tôi quản lý</option>
-            <option value="member">Tôi là thành viên</option>
-            <option value="follower">Tôi theo dõi</option>
-          </Select></div>
-          <div className="sm:w-44"><Select value={flag} onChange={(e) => reset(setFlag)(e.target.value)} aria-label="Lọc theo cờ" data-testid="lists-flag">
-            <option value="">Có cờ hay không</option>
-            <option value="any">Đang có cờ</option>
-            <option value="no_next">Thiếu việc tiếp theo</option>
-            <option value="cold">Nguội</option>
-            <option value="late_group">Nhóm trễ</option>
-          </Select></div>
-          {!kanban && <div className="sm:w-44"><Select value={group} onChange={(e) => reset(setGroup)(e.target.value as GroupKey)} aria-label="Nhóm list" data-testid="lists-group">
-            {(Object.keys(GROUP_LABEL) as GroupKey[]).map((k) => <option key={k} value={k}>{GROUP_LABEL[k]}</option>)}
-          </Select></div>}
-          {!kanban && <div className="sm:w-44"><Select value={sort} disabled={grouped} onChange={(e) => reset(setSort)(e.target.value as SortKey)} aria-label="Sắp xếp theo" data-testid="lists-sort">
-            {PLAIN_SORTS.map((k) => <option key={k} value={k}>{`Sắp theo ${SORT_LABEL[k].toLowerCase()}`}</option>)}
-          </Select></div>}
-          {!kanban && <div className="sm:w-44"><Select value={dir} onChange={(e) => reset(setDir)(e.target.value as "asc" | "desc")} aria-label="Thứ tự sắp xếp">
-            <option value="asc">Tăng dần</option>
-            <option value="desc">Giảm dần</option>
-          </Select></div>}
-        </div>
-        <Segmented className="shrink-0" label="Dạng xem" value={view} onChange={(v) => setView(v)} testid="lists-view" items={[{ value: "rows", label: "Bảng", testid: "lists-view-rows" }, { value: "kanban", label: "Kanban", testid: "lists-view-kanban" }]} />
-        {health.data?.can_edit && <Button variant="ghost" className="ml-auto !px-2" aria-label="Cài đặt list của cây" title="Số ngày để list bị cờ Nguội" data-testid="lists-settings" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button>}
-      </FilterCard>
+        <Popover label="Lọc list" width="w-64" trigger={<Button variant="secondary" data-testid="lists-filter"><SlidersHorizontal size={15} aria-hidden />Lọc{kind || role || flag ? " (đang lọc)" : ""}</Button>}>
+          <div className="flex flex-col gap-2">
+            <Select value={kind} onChange={(e) => reset(setKind)(e.target.value)} aria-label="Lọc theo loại list">
+              <option value="">Mọi loại list</option>
+              <option value="team">List của team</option>
+              <option value="personal">List cá nhân</option>
+            </Select>
+            <Select value={role} onChange={(e) => reset(setRole)(e.target.value)} aria-label="Lọc theo vai trò của tôi">
+              <option value="">Mọi vai trò</option>
+              <option value="manager">Tôi quản lý</option>
+              <option value="member">Tôi là thành viên</option>
+              <option value="follower">Tôi theo dõi</option>
+            </Select>
+            <Select value={flag} onChange={(e) => reset(setFlag)(e.target.value)} aria-label="Lọc theo cờ" data-testid="lists-flag">
+              <option value="">Có cờ hay không</option>
+              <option value="any">Đang có cờ</option>
+              <option value="no_next">Thiếu việc tiếp theo</option>
+              <option value="cold">Nguội</option>
+              <option value="late_group">Nhóm trễ</option>
+            </Select>
+          </div>
+        </Popover>
+        {!kanban && <Select value={group} onChange={(e) => reset(setGroup)(e.target.value as GroupKey)} aria-label="Nhóm list" data-testid="lists-group" className="!w-auto min-w-40">
+          {(Object.keys(GROUP_LABEL) as GroupKey[]).map((k) => <option key={k} value={k}>{k === "none" ? "Không nhóm" : `Nhóm: ${GROUP_LABEL[k]}`}</option>)}
+        </Select>}
+        {!kanban && <Select value={sort} disabled={grouped} onChange={(e) => reset(setSort)(e.target.value as SortKey)} aria-label="Sắp xếp theo" data-testid="lists-sort" className="!w-auto min-w-40">
+          {PLAIN_SORTS.map((k) => <option key={k} value={k}>{`Sắp theo ${SORT_LABEL[k].toLowerCase()}`}</option>)}
+        </Select>}
+        {!kanban && <Select value={dir} onChange={(e) => reset(setDir)(e.target.value as "asc" | "desc")} aria-label="Thứ tự sắp xếp" className="!w-auto">
+          <option value="asc">Tăng dần</option>
+          <option value="desc">Giảm dần</option>
+        </Select>}
+        <Segmented className="ml-auto shrink-0" label="Dạng xem" value={view} onChange={(v) => setView(v)} testid="lists-view" items={[{ value: "rows", label: "Bảng", testid: "lists-view-rows" }, { value: "kanban", label: "Kanban", testid: "lists-view-kanban" }]} />
+        {health.data?.can_edit && <Button variant="ghost" className="!px-2" aria-label="Cài đặt list của cây" title="Số ngày để list bị cờ Nguội" data-testid="lists-settings" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button>}
+      </div>
       {kanban ? <ListsKanban filters={{ q: q || undefined, kind: kind || undefined, my_role: role || undefined, flag: flag || undefined }} onOpen={onOpen} /> : <>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card">
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card">
         {res.isLoading || (grouped && res.isPlaceholderData) ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
           : res.isError ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
           : (d?.items ?? []).length === 0 ? <EmptyState title={filtered ? "Không có list nào khớp bộ lọc" : "Chưa có list nào"} />
           : <div data-testid="lists-table">{groups.map((g, at) => (
             <section key={`${g.key}-${at}`} aria-label={g.label || undefined} data-testid={grouped ? "lists-group-block" : undefined}>
-              {grouped && <h3 className="sticky top-0 z-[1] border-b border-border-soft bg-muted/70 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur">{g.label} <span className="font-normal tabular-nums">· {g.items.length}</span></h3>}
+              {grouped && <h3 className="sticky top-0 z-[1] flex items-baseline gap-2 border-b border-border-soft bg-card/95 px-4 py-2 text-[15px] font-semibold text-foreground backdrop-blur">{g.label} <span className="text-xs font-normal tabular-nums text-faint">{g.items.length}</span></h3>}
               <ul>{g.items.map((l) => <Row key={l.id} l={l} today={today} onOpen={onOpen} />)}</ul>
             </section>
           ))}</div>}

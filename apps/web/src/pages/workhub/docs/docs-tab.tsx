@@ -3,7 +3,8 @@ import { ExternalLink, FileText, HardDrive, SlidersHorizontal, Image as ImageIco
 import { useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input, Select } from "@/components/ui/form";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterSearch } from "@/components/ui/filter-bar";
+import { Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -33,7 +34,6 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
   const [busy, setBusy] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
   // On a narrow screen the filters fold behind one button so the list stays in view.
-  const [more, setMore] = useState(false);
   const open = list.status === "active" || list.status === "paused";
 
   const options = useMemo(() => {
@@ -84,20 +84,20 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
         {drive.available && open && <Button variant="secondary" loading={drive.busy} onClick={() => void chooseDrive()} data-testid="docs-drive-pick"><HardDrive size={15} aria-hidden />Chọn từ Google Drive</Button>}
         {busy.map((n) => <span key={n} className="text-xs text-muted-foreground">Đang tải lên {n}…</span>)}
       </div>
-      <FilterCard>
+      <div className="flex flex-wrap items-center gap-2">
         <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên, ghi chú, việc, nội dung file" label="Tìm tài liệu" testid="docs-search" />
-        <Button variant="secondary" className="lg:hidden" aria-expanded={more} onClick={() => setMore((x) => !x)} data-testid="docs-filters-toggle"><SlidersHorizontal size={15} aria-hidden />Bộ lọc{isFiltered(f) ? " (đang lọc)" : ""}</Button>
-        <FilterDivider />
-        <div className={cn("min-w-0 flex-wrap gap-2 lg:flex", more ? "flex" : "hidden")}>
-          <Select value={f.kind} onChange={(e) => set("kind")(e.target.value)} aria-label="Lọc theo loại" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi loại</option><option value="file">File</option><option value="drive">Link Drive</option></Select>
-          <Select value={f.source} onChange={(e) => set("source")(e.target.value)} aria-label="Lọc theo nguồn" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi nguồn</option><option value="task">Đính kèm ở việc</option><option value="upload">Tải riêng</option></Select>
-          <Select value={f.uploader} onChange={(e) => set("uploader")(e.target.value)} aria-label="Lọc theo người tải" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi người tải</option>{options.people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
-          <Select value={f.task} onChange={(e) => set("task")(e.target.value)} aria-label="Lọc theo việc" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi việc</option>{options.tasks.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
-          {list.sections.length > 0 && <Select value={f.section} onChange={(e) => set("section")(e.target.value)} aria-label="Lọc theo nhóm công việc" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi nhóm</option>{list.sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
-          <Input type="date" value={f.from} onChange={(e) => set("from")(e.target.value)} aria-label="Cập nhật từ ngày" disabled={searching} className="!w-auto" />
-          <Input type="date" value={f.to} onChange={(e) => set("to")(e.target.value)} aria-label="Cập nhật đến ngày" disabled={searching} className="!w-auto" />
-        </div>
-      </FilterCard>
+        <Select value={f.kind} onChange={(e) => set("kind")(e.target.value)} aria-label="Lọc theo loại" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi loại</option><option value="file">File</option><option value="drive">Link Drive</option></Select>
+        <Select value={f.uploader} onChange={(e) => set("uploader")(e.target.value)} aria-label="Lọc theo người tải" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi người tải</option>{options.people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
+        <Popover label="Lọc tài liệu" width="w-72" trigger={<Button variant="secondary" data-testid="docs-filters-toggle"><SlidersHorizontal size={15} aria-hidden />Lọc{isFiltered(f) ? " (đang lọc)" : ""}</Button>}>
+          <div className="flex flex-col gap-2" data-testid="docs-filters">
+            <Select value={f.source} onChange={(e) => set("source")(e.target.value)} aria-label="Lọc theo nguồn" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi nguồn</option><option value="task">Đính kèm ở việc</option><option value="upload">Tải riêng</option></Select>
+            <Select value={f.task} onChange={(e) => set("task")(e.target.value)} aria-label="Lọc theo việc" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi việc</option>{options.tasks.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
+            {list.sections.length > 0 && <Select value={f.section} onChange={(e) => set("section")(e.target.value)} aria-label="Lọc theo nhóm công việc" disabled={searching} className="!w-auto min-w-36"><option value="">Mọi nhóm</option>{list.sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">Cập nhật từ ngày<Input type="date" value={f.from} onChange={(e) => set("from")(e.target.value)} aria-label="Cập nhật từ ngày" disabled={searching} className="!w-auto" /></label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">Cập nhật đến ngày<Input type="date" value={f.to} onChange={(e) => set("to")(e.target.value)} aria-label="Cập nhật đến ngày" disabled={searching} className="!w-auto" /></label>
+          </div>
+        </Popover>
+      </div>
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được tài liệu" />
       ) : q.isLoading ? (
@@ -105,7 +105,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
       ) : items.length === 0 ? (
         searching || isFiltered(f) ? <FilteredEmptyState onClear={clear} /> : <EmptyState title="List này chưa có tài liệu" hint={open ? "Tải file lên hoặc kéo thả vào đây; file đính kèm ở việc tự vào đây." : undefined} />
       ) : (
-        <ul className="shrink-0 divide-y divide-border-soft rounded-card border border-border bg-card shadow-card" data-testid="docs-list">
+        <ul className="shrink-0 divide-y divide-border-soft rounded-card border border-border-soft bg-card" data-testid="docs-list">
           {items.map((d) => <DocRow key={d.id} d={d} searching={searching} onOpen={() => onDoc(d.id)} onTask={onOpenTask} />)}
         </ul>
       )}
