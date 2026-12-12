@@ -31,8 +31,9 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-E2 (8f51dda): `form.form.list` trả `stats` (mọi form trong phạm vi, Điểm TB gộp theo phiếu thang 100); web chỉ đọc. Vitest `v1-s2 form form-quiz home` 79 pass.
 - [x] V1-F (đến f262b4e): Onboarding Tổng quan (Nhắc Leader), Sửa lộ trình theo tuần (`?che=danh-sach` về form cũ), Knowledge cây + đếm + góp ý, đọc bài 720px; sửa gốc bảng markdown (`publish/tiptap.ts` đọc bảng GFM; bài cũ đã lưu vẫn là chữ), `/knowledge/viet`; AI Hub; rỗng Góp ý/Bài làm. Opus quyết: giữ trang "Lộ trình" (có Nhân bản, Gắn, Xoá mockup không vẽ). Vitest `publish-tiptap` 4, `plan-board-move` 5 pass.
 - [x] V1-G (84e9e95): Thông báo (Cần xử lý mặc định, Xong/Hoàn tác, Nhắc lại sau, cột Sắp tới = Nhắc hẹn, `/nhac-hen` chuyển hướng), Cài đặt menu trái nhóm Quản trị khoá, Tài khoản, Giao diện, Cài đặt thông báo theo module, Sơ đồ tổ chức Cây/Danh sách, nhãn "Nhân viên", Tìm nhanh Ctrl K gộp `home.search`. Vitest `notify-model`, `palette` 13 pass.
-- [ ] V1-T1 (đang chạy): typecheck, lint toàn repo, bản đồ code, Bruno, vitest cả bộ một lần.
-- [ ] V1-T2: sửa spec e2e theo danh sách đổi (`design/SoE HUB_giao dien v1/e2e-doi.md`), chạy e2e desktop một lượt, sửa lỗi thật.
+- [x] V1-T1 (0204909, 5b15ee3): typecheck, lint sạch; bản đồ code, Bruno 13 lệnh. Vitest cả bộ `DH_EQUIV_EDITS=2500 pnpm test` ở 0204909: 2081 pass / 2 fail / 10 skip (~22 phút); 2 fail là test cũ (`datahub-names` câu bỏ "Hãy"; `metrics-share-3c2` đọc audit_log lẫn dòng của `home-search`), đã sửa, chạy lại 2 file 31 pass.
+- [ ] V1-T2a/b (đang chạy): sửa spec `workhub-*` / `stage*` + helpers theo `design/SoE HUB_giao dien v1/e2e-doi.md`, chưa chạy.
+- [ ] V1-T2c: chạy e2e desktop một lượt, sửa lỗi thật.
 
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 
