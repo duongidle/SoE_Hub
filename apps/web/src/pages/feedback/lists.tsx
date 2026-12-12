@@ -5,6 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { apiList, qs } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
+import { useState } from "react";
+import { SendFeedbackModal } from "./send";
 import { FeedbackDrawer, FeedbackRow, KIND_LABEL, STATUS_LABEL, type FeedbackSummary } from "./common";
 
 const PAGE = 20;
@@ -18,11 +20,11 @@ function useFeedbackList(path: string, params: Record<string, string>) {
   });
 }
 
-function ListBody({ q, onOpen, showAuthor, filtered, onClear, emptyHint }: { q: ReturnType<typeof useFeedbackList>; onOpen: (id: string) => void; showAuthor?: boolean; filtered: boolean; onClear: () => void; emptyHint: string }) {
+function ListBody({ q, onOpen, showAuthor, filtered, onClear, emptyHint, emptyCta }: { emptyCta?: { label: string; onClick: () => void }; q: ReturnType<typeof useFeedbackList>; onOpen: (id: string) => void; showAuthor?: boolean; filtered: boolean; onClear: () => void; emptyHint: string }) {
   const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
   if (q.isLoading) return <Skeleton className="h-40 w-full" />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (rows.length === 0) return filtered ? <FilteredEmptyState onClear={onClear} /> : <EmptyState title="Chưa có góp ý nào" hint={emptyHint} />;
+  if (rows.length === 0) return filtered ? <FilteredEmptyState onClear={onClear} /> : <EmptyState title="Chưa có góp ý nào" hint={emptyHint} cta={emptyCta} />;
   return (
     <>
       <Card>
@@ -40,11 +42,13 @@ export function MyFeedbackPage() {
   const [s, set] = useUrlState({ kind: "", status: "", id: "" });
   const q = useFeedbackList("/feedback/mine", { kind: s.kind, status: s.status });
   const filtered = !!(s.kind || s.status);
+  const [sending, setSending] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       <PageTitle>Góp ý của tôi</PageTitle>
       <Filters kind={s.kind} status={s.status} statusAll="" onChange={(p) => set(p)} />
-      <ListBody q={q} onOpen={(id) => set({ id })} filtered={filtered} onClear={() => set({ kind: "", status: "" })} emptyHint="Bấm nút ? trên thanh trên cùng, chọn Gửi góp ý." />
+      <ListBody q={q} onOpen={(id) => set({ id })} filtered={filtered} onClear={() => set({ kind: "", status: "" })} emptyHint="Góp ý bạn gửi và trạng thái xử lý sẽ hiện ở đây." emptyCta={{ label: "Gửi góp ý", onClick: () => setSending(true) }} />
+      {sending && <SendFeedbackModal onClose={() => setSending(false)} />}
       {s.id && <FeedbackDrawer id={s.id} onClose={() => set({ id: "" })} />}
     </div>
   );

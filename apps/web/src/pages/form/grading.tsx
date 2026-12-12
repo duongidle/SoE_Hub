@@ -322,7 +322,7 @@ export function MyQuizPage() {
           <a href="/form/bai-lam" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={14} aria-hidden />Tất cả bài làm</a>
           <MyAttempts code={code} />
         </>
-      ) : q.error ? <ErrorState error={q.error} /> : !q.data ? <p className="text-muted-foreground">Đang tải…</p> : q.data.length === 0 ? <EmptyState title="Chưa có bài làm" /> : <MineList items={q.data} />}
+      ) : q.error ? <ErrorState error={q.error} /> : !q.data ? <p className="text-muted-foreground">Đang tải…</p> : q.data.length === 0 ? <EmptyState title="Chưa có bài làm nào" action={<Link to="/form" className={buttonClass()}>Mở Dynamic Form</Link>} /> : <MineList items={q.data} />}
     </div>
   );
 }
