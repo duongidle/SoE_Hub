@@ -289,9 +289,11 @@ describe("Workhub steps", () => {
       return { task, status };
     };
     const cases = await Promise.all(["doing", "done", "cancelled", "wont_do"].map(mk));
+    // one table for each automation: a row made for one must not fire the others (they would change the same tasks again)
     for (const c of cases) {
-      const f = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: trg.tableId }), node("s1", "task.set_status", { task_id: c.task.id, status: c.status, ...(c.status === "cancelled" ? { reason: "Khách huỷ" } : {}) })], edges: [edge("t1", "s1")] });
-      await userA1("datahub.row.create", { table_id: trg.tableId, data: {} });
+      const own = await makeTable(userA1, { columns: [{ name: "Kích", type: "text" }] });
+      const f = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: own.tableId }), node("s1", "task.set_status", { task_id: c.task.id, status: c.status, ...(c.status === "cancelled" ? { reason: "Khách huỷ" } : {}) })], edges: [edge("t1", "s1")] });
+      await userA1("datahub.row.create", { table_id: own.tableId, data: {} });
       await settle();
       expect((await detail(userA1, (await runsOf(userA1, f.id))[0].id)).status, c.status).toBe("succeeded");
       const now = (await userA1("workspace.task.get", { id: c.task.id })) as Any;
@@ -299,10 +301,15 @@ describe("Workhub steps", () => {
     }
     // reopen brings the done one back; a name that does not exist fails with the list of the ones that do
     const done = cases.find((c) => c.status === "done")!;
-    await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: trg.tableId }), node("s1", "task.set_status", { task_id: done.task.id, status: "reopen" })], edges: [edge("t1", "s1")] });
-    const bad = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: trg.tableId }), node("s1", "task.set_status", { task_id: done.task.id, status: "xyz" })], edges: [edge("t1", "s1")] });
-    await userA1("datahub.row.create", { table_id: trg.tableId, data: {} });
+    const tbRe = await makeTable(userA1, { columns: [{ name: "Kích", type: "text" }] });
+    const tbBad = await makeTable(userA1, { columns: [{ name: "Kích", type: "text" }] });
+    const reA = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: tbRe.tableId }), node("s1", "task.set_status", { task_id: done.task.id, status: "reopen" })], edges: [edge("t1", "s1")] });
+    const bad = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: tbBad.tableId }), node("s1", "task.set_status", { task_id: done.task.id, status: "xyz" })], edges: [edge("t1", "s1")] });
+    await userA1("datahub.row.create", { table_id: tbRe.tableId, data: {} });
+    await userA1("datahub.row.create", { table_id: tbBad.tableId, data: {} });
     await settle();
+    const reRun = (await runsOf(userA1, reA.id))[0];
+    expect(reRun?.status, JSON.stringify(reRun && (await detail(userA1, reRun.id)).steps)).toBe("succeeded");
     expect(((await userA1("workspace.task.get", { id: done.task.id })) as Any).status).toBe("doing");
     const dBad = await detail(userA1, (await runsOf(userA1, bad.id))[0].id);
     expect(dBad.steps.find((s: Any) => s.node_id === "s1").error.message).toContain("wont_do");
