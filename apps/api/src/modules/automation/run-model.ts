@@ -47,6 +47,8 @@ export interface RunTrigger {
   data?: Record<string, unknown>;
   /** Date offset: the moment the offset made (ISO), the output `due_at`. */
   due_at?: string;
+  /** Date offset: which of the moments of the trigger (0 is the first, 1..4 are `more`). */
+  offset_index?: number;
   /** A run made again from this one. */
   retry_of?: string;
 }

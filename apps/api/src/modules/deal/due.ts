@@ -57,6 +57,23 @@ export const DEFAULT_RULES: DueRule[] = [
 const MilestoneSchema = milestoneSchema(WHO);
 export const RuleSchema = z.strictObject({ key: z.enum(RULE_KEYS), enabled: z.boolean(), milestones: z.array(MilestoneSchema).max(MAX_MILESTONES) });
 
+/** The marker the sample automations of a tree leave (module13 9): which sample ids were made. */
+export const samplesMarkerKey = (managerId: string): string => `automation.tree_samples:${managerId}`;
+/** The sample automation that takes over each rule. */
+export const SAMPLE_OF_RULE: Record<RuleKey, string> = { deal_expected_close: "expected_close", payment_due: "payment_due" };
+
+/** The rules a tree no longer sends itself: their sample automation exists and is not deleted (a deleted one gives the rule back, so no reminder is lost). The saved settings are not touched. */
+async function takenOver(db: Db, managerId: string): Promise<Set<RuleKey>> {
+  const out = new Set<RuleKey>();
+  const marker = await readSetting<{ ids?: Record<string, string> }>(db, samplesMarkerKey(managerId));
+  if (!marker?.ids) return out;
+  for (const rule of RULE_KEYS) {
+    const id = marker.ids[SAMPLE_OF_RULE[rule]];
+    if (id && (await db.execute(sql`SELECT 1 FROM automations WHERE /*scope:system*/ id = ${id}::uuid AND deleted_at IS NULL`)).rows.length) out.add(rule);
+  }
+  return out;
+}
+
 const settingKey = (managerId: string) => `deal.due_rules:${managerId}`;
 const lastRunKey = (managerId: string) => `deal.due_rules.last_run:${managerId}`;
 
@@ -136,6 +153,16 @@ export async function leadingOfRow(db: Db, managerId: string, tableId: string, r
   const tree = await loadTree(db, managerId);
   if (!tree || tree.deals.tableId !== tableId) return [];
   return (await dealsByIds(db, tree, [rowId])).get(rowId)?.leading ?? [];
+}
+
+/** The people of one deal row of the tree's Deals table: who is Leading, everyone on it, and the Leader of each Leading (the recipients of a deal reminder, as the rules of this file read them). */
+export async function peopleOfRow(db: Db, managerId: string, tableId: string, rowId: string): Promise<{ leading: string[]; people: string[]; leaders: string[] }> {
+  const tree = await loadTree(db, managerId);
+  if (!tree || tree.deals.tableId !== tableId) return { leading: [], people: [], leaders: [] };
+  const deal = (await dealsByIds(db, tree, [rowId])).get(rowId);
+  if (!deal) return { leading: [], people: [], leaders: [] };
+  const org = await orgOf(db, deal.leading);
+  return { leading: deal.leading, people: deal.people, leaders: [...new Set(deal.leading.map((u) => org.get(u)?.leader).filter((x): x is string => !!x))] };
 }
 
 async function dealsByIds(db: Db, tree: Tree, ids: string[]): Promise<Map<string, Dealt>> {
@@ -268,7 +295,9 @@ export async function runDueRules(db: Db, now = new Date()): Promise<number> {
   for (const managerId of await treeManagers(db)) {
     const tree = await loadTree(db, managerId);
     if (!tree) continue;
-    const rules = await rulesOf(db, managerId);
+    // A rule whose sample automation exists is sent by that automation (module13 9): the settings stay, the rule here is switched off for this tree.
+    const taken = await takenOver(db, managerId);
+    const rules = (await rulesOf(db, managerId)).filter((r) => !taken.has(r.key));
     n += await runCaughtUp(db, lastRunKey(managerId), now, (day) => runTreeDay(db, tree, rules, day));
   }
   return n;

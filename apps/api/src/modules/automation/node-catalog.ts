@@ -69,6 +69,8 @@ const Recipient = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("user"), user_id: Id }),
   z.object({ kind: z.literal("column"), table_id: Id, column: Text, row_id: Var }),
   z.object({ kind: z.literal("deal_leading"), row_id: Var }),
+  z.object({ kind: z.literal("deal_participants"), row_id: Var }),
+  z.object({ kind: z.literal("deal_leader"), row_id: Var }),
   z.object({ kind: z.literal("leader") }),
   z.object({ kind: z.literal("manager") }),
 ]);
@@ -179,9 +181,11 @@ def("trigger.date_offset", "trigger", {
     amount: z.number().int().min(0).max(3650),
     unit: z.enum(["minute", "hour", "day"]).default("day"),
     at_time: Time.optional(),
+    /** More moments of the same column (a reminder of 3 days before and 1 day after): up to 4, each with its own `offset_index` (1..4) in the output; the first is 0. */
+    more: z.array(z.object({ direction: z.enum(["before", "after"]), amount: z.number().int().min(0).max(3650), unit: z.enum(["minute", "hour", "day"]).default("day") })).max(4).default([]),
     condition: RowCondition,
   }),
-  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime")],
+  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime"), f("offset_index", "Mốc thứ mấy (từ 0)", "number"), f("deal_id", "Mã deal (bảng Deals hoặc Đợt thanh toán)", "text"), f("deal_name", "Tên công ty của deal", "text")],
 });
 def("trigger.schedule", "trigger", {
   label: "Lịch định kỳ",

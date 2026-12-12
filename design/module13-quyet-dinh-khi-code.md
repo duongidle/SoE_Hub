@@ -89,3 +89,24 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 3. QuickJS bản singlefile để `tsup` đóng gói: **giữ**.
 4. `apply_template` giao việc chưa có người nhận cho người được chọn: **giữ**.
 5. "Unhandled error: Không tìm thấy form" không tái hiện sau 4 lượt chạy lặp: ghi vào `design/chua-ro-nguyen-nhan.md`, không đào tiếp.
+
+## 13B-2 (12/12/2026)
+
+Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; Opus duyệt.
+
+1. **Một cột "Mã ngoài" giữ `nguồn:mã`** (vai trò `ma_ngoai`, ẩn). Lý do: một chỗ tìm, một lần so; `deal.upsert` nhận `source` và `external_id` riêng rồi ghép. Cây có sẵn được thêm cột bằng vòng (như `ensureNextTaskForAllTrees`), một lần mỗi cây.
+2. **Lệnh tên `deal.upsert`, quyền `deal:payment:write`** (Manager chủ cây), `aiAllowed: true`. Ghi qua `write()` không `system`: Won chỉ do `payment.confirm`, Huỷ chỉ chủ cây, `period_locked` chặn. Cây cũ chưa có lựa chọn nguồn "Automation" thì ghi "API" (cùng loại "không phải Tay", chốt kỳ vẫn đòi "Đã kiểm").
+3. **`deal.status.changed` phát ở `applyRowOps`** (một chỗ), mỗi dòng đổi trạng thái hoặc mới tạo (từ `null`); `from/to_meaning` theo nghĩa, `from/to_option` là id lựa chọn.
+4. **Trigger `deal.participants_changed`** là `row.updated` của bảng Deals lọc theo các cột `nguoi_tham_gia`, cộng dòng mới tạo có người.
+5. **Trigger `deal.payment_confirmed`**: một lượt mỗi đợt (khoá = `payment_id`); đầu ra thêm `payment_id`, `amount` (số nhận, gồm VAT nếu có).
+6. **`payment.confirm` node**: nhận số tiền gồm VAT và số chưa VAT (nếu khác thì ghi `amount_received`); nguồn "Automation", vẫn "Tạm tính". `payment.match` chỉ đưa `strong_payment_id` khi **đúng một** ứng viên mạnh, ngược lại để trống cho nhánh Sai.
+7. **Việc riêng tư không bao giờ khởi chạy automation**; việc ở list của cây: automation cây nghe; việc không thuộc list: người giao hoặc người làm thuộc cây. Automation cá nhân nghe việc chủ liên quan.
+8. **`trigger.task.decided`** = `ws.task.status_changed` từ `review` sang `done` (duyệt) hoặc `doing` (trả lại).
+9. **[xem lại] `trigger.date_offset` có thêm `more`** (tối đa 4 mốc nữa, mỗi mốc trước/sau, số, đơn vị) và đầu ra `offset_index`, `deal_id`, `deal_name`. Lý do: một automation chỉ có một trigger (`publish_check`), mà mỗi quy tắc nhắc hạn có tới 5 mốc; thiết kế nói "hai automation mẫu". Cách khác (một automation mỗi mốc) cho 6 automation bật sẵn thay vì 2. Mốc có chỉ số riêng trong khoá chạy.
+10. **[xem lại] `trigger.date_offset` không dùng `runCaughtUp` của `due-engine`**: dấu của nó theo ngày, không diễn tả được giờ/phút/`at_time`. Dùng cùng ý (cửa sổ 24 giờ, khoá duy nhất → không gửi hai lần) nhưng bằng một tick mỗi phút trong job `automation-schedule`. Cũng nằm ở `maintenance.ts` `runDateOffsetTick`.
+11. **[xem lại] Người nhận thông báo thêm `deal_participants` và `deal_leader`** (Leader của từng Leading). Lý do: hai quy tắc cũ có người nhận "người tham gia" và "Leader"; `leader` cũ là Leader của người chạy automation (với automation cây là Manager), không phải của Leading. `deal_*` dùng cây của automation (`treeManagerId`) khi có.
+12. **Mẫu của cây** sinh một lần mỗi cây có bảng Deals (vòng worker, sau `dealDefaultsBeat`): 8 automation, 2 bật (chạy với phiên bản 1), 6 nháp. Mẫu nháp bỏ trống đúng chỗ chủ cây điền (list, mẫu list, địa chỉ HTTP, cột điều kiện); `publish_check` nêu rõ ô trống và qua khi điền (test).
+13. **Chuyển nhắc hạn không mất, không gửi đôi:** mẫu nhắc có `updated_at` = đầu ngày sau lần chạy cuối của quy tắc cũ (`deal.due_rules.last_run`), nên mốc nào quy tắc cũ chưa gửi thì mẫu gửi bù (tối đa 24 giờ), mốc quy tắc cũ đã gửi thì không. `at_time` 08:30 như job cũ. Mẫu bị xoá thì quy tắc cũ chạy lại (`takenOver` ở `deal/due.ts`); cài đặt cũ không xoá. Mẫu **không** có "Cần xử lý" gắn đợt thanh toán của thông báo cũ (`actionOf`) và không có gộp khi quá 50 dòng một người; thông báo vẫn đến từng dòng. Ghi lại để Opus biết, chưa làm.
+14. **Mẫu nhắc "chưa chia com"**: không có cột "tổng % com" nào có vai trò, nên điều kiện để trống cho chủ cây chọn cột (đã nêu trong mô tả).
+15. **Thư viện mẫu cá nhân**: `automation.template.list` (4 mẫu, kèm `to_fill`), `automation.template.create` tạo Nháp cá nhân qua lệnh `automation.automation.create` (cùng hạn mức).
+16. **Bước đọc `workspace.row.tasks` ở mẫu "Deal đóng"**: đọc `status: "open"` rồi vòng `{o1.result.items}`; chưa chạy thật (chỉ qua `publish_check`), 13C/13E thử khi có giao diện.

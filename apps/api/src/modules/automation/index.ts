@@ -16,6 +16,7 @@ import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-cat
 import { isOperationAllowedForAutomation } from "./policy";
 import { checkFlow, FlowIssueSchema, parseFlowStructure, type FlowIssue } from "./publish-check";
 import { ensureWebhooks } from "./webhooks";
+import { AUTOMATION_TEMPLATES, TEMPLATE_KEYS } from "./templates";
 import type { Config } from "../../config";
 
 /** Module 13 (13A-1): automation as data: the model, who may edit it, the draft, publishing and versions. Running it is 13A-2. Design `module13-automation.md` 3, 8.1, 8.6, 10. */
@@ -26,6 +27,7 @@ export { canManage };
 export { automationMatcher } from "./matcher";
 export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
 export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type RunnerDeps } from "./runner";
+export { ensureTreeSamples, ensureTreeSamplesForAllTrees } from "./samples";
 export { purgeRuns, runScheduleTick, runDateOffsetTick } from "./maintenance";
 export { automationConnectionOperations } from "./connections";
 export { automationWebhookOperations, registerHookRoutes } from "./webhooks";
@@ -432,6 +434,33 @@ export const automationOperations = (registry: () => Registry, config: Config) =
         const create = registry().get("automation.automation.create");
         // The same rules as creating by hand (who, quota, tree owner): reuse the command handler instead of copying its checks.
         return (await create!.handler(ctx as never, { kind: i.kind, name: i.name ?? d.data.name, description: d.data.description ?? null, tree_manager_id: i.tree_manager_id, flow: stripConnections(structureOrThrow(d.data.flow)), settings: settings.success ? settings.data : undefined })) as never;
+      },
+    }),
+
+    defineQuery({
+      name: "automation.template.list",
+      summary: "Thư viện mẫu cho automation cá nhân (bốn mẫu): tên, mô tả, việc cần điền sau khi dùng.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({}),
+      output: z.object({ items: z.array(z.object({ key: z.enum(TEMPLATE_KEYS), name: z.string(), description: z.string(), to_fill: z.array(z.string()), node_count: z.number().int() })) }),
+      http: { method: "GET", path: "/automation-templates" },
+      handler: async (ctx) => ({ items: AUTOMATION_TEMPLATES.map((x) => ({ key: x.key, name: x.name, description: x.description, to_fill: x.to_fill, node_count: x.build(ctx.actor.userId ?? "").nodes.length })) }),
+    }),
+
+    defineCommand({
+      name: "automation.template.create",
+      summary: "Dùng một mẫu: tạo automation cá nhân mới ở trạng thái Nháp từ mẫu, các ô còn trống để người dùng điền.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ key: z.enum(TEMPLATE_KEYS), name: Name.optional() }),
+      output: Detail,
+      http: { method: "POST", path: "/automation-templates/:key/use", status: 201 },
+      handler: async (ctx, i) => {
+        const tpl = AUTOMATION_TEMPLATES.find((x) => x.key === i.key)!;
+        const create = registry().get("automation.automation.create");
+        // The same rules as creating by hand (quota, who): reuse the command handler.
+        return (await create!.handler(ctx as never, { kind: "personal", name: i.name ?? tpl.name, description: tpl.description, flow: tpl.build(ctx.actor.userId ?? "") })) as never;
       },
     }),
 

@@ -4,9 +4,9 @@ import { startOutboxDispatcher } from "./core/outbox-dispatcher";
 import { defaultSubscribers } from "./core/subscribers";
 import { jobs } from "./jobs";
 import { registerTrashTables } from "./modules";
-import { ensureAllTrees, startDealDefaultsLoop } from "./modules/deal";
+import { dealDefaultsBeat, ensureAllTrees, startDealDefaultsLoop } from "./modules/deal";
 import { startSamplePlanLoop } from "./modules/onboarding";
-import { closeJsPool, startAutomationLoop } from "./modules/automation";
+import { closeJsPool, ensureTreeSamplesForAllTrees, startAutomationLoop } from "./modules/automation";
 import { readSetting } from "./modules/system/settings-catalog";
 import { AUTOMATION_SETTINGS } from "./modules/automation";
 import { startTextExtractLoop } from "./modules/system/file-docs";
@@ -44,7 +44,11 @@ await resetRunningColumns(c.db.db);
 await markVolatilePending(c.db.db);
 const recalc = startRecalcLoop(c.db.db, c.logger, c.config.WORKER_OUTBOX_POLL_MS);
 
-const dealDefaults = startDealDefaultsLoop(c.db.db, c.logger, c.config.WORKER_OUTBOX_POLL_MS);
+// After the tables of a tree exist, its sample automations (Module 13 mục 9: they take over the two due-date rules of the tree).
+const dealDefaults = startDealDefaultsLoop(c.db.db, c.logger, c.config.WORKER_OUTBOX_POLL_MS, async (d) => {
+  await dealDefaultsBeat(d);
+  await ensureTreeSamplesForAllTrees(d);
+});
 // Every Manager and Leader gets the sample onboarding plan with forms of their own (Module 9 mục 1).
 const samplePlans = startSamplePlanLoop(c.db.db, c.executor, c.logger, 30_000);
 

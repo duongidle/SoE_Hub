@@ -350,8 +350,30 @@ async function statusOf(db: Executor, tableId: string, rowId: string, optionId?:
 }
 
 /** What the trigger nodes of the deals and the forms add to the row they read (the fields the catalog promises: `outputSchema`). */
+/** The deal a row belongs to: the row itself in a Deals table, the deal of an instalment (column with the role `deal`) in the Đợt thanh toán table; null in another table. */
+async function dealOfRow(env: StepEnv, tableId: string, out: { row_id: string; row: Record<string, unknown> }): Promise<{ deal_id: string | null; deal_name: string | null }> {
+  const cols = (await env.db.execute(sql`SELECT c.key, c.role FROM dh_columns c WHERE /*scope:system*/ c.table_id = ${tableId}::uuid AND c.role IN ('ten_cong_ty', 'deal') AND c.deleted_at IS NULL`)).rows as { key: string; role: string }[];
+  const name = cols.find((c) => c.role === "ten_cong_ty");
+  const link = cols.find((c) => c.role === "deal");
+  let dealId: string | null = null;
+  let nameOf: unknown = null;
+  if (name) {
+    dealId = out.row_id;
+    nameOf = out.row[name.key];
+  } else if (link) {
+    const v = out.row[link.key];
+    const first = Array.isArray(v) ? v[0] : v;
+    dealId = typeof first === "string" ? first : typeof first === "object" && first !== null ? ((first as { id?: string }).id ?? null) : null;
+    if (dealId) {
+      const r = (await env.db.execute(sql`SELECT r.data ->> n.key AS name FROM dh_rows r JOIN dh_columns n ON n.table_id = r.table_id AND n.role = 'ten_cong_ty' AND n.deleted_at IS NULL WHERE /*scope:system*/ r.id = ${dealId}::uuid LIMIT 1`)).rows[0] as { name: string | null } | undefined;
+      nameOf = r?.name ?? null;
+    }
+  }
+  return { deal_id: dealId, deal_name: typeof nameOf === "string" && nameOf ? nameOf : null };
+}
+
 async function richTriggerOutput(env: StepEnv, t: RunTrigger, D: Record<string, unknown>, tableId: string, out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> }): Promise<unknown> {
-  if (t.kind === "date_offset") return { ...out, due_at: t.due_at ?? null };
+  if (t.kind === "date_offset") return { ...out, due_at: t.due_at ?? null, offset_index: t.offset_index ?? 0, ...(await dealOfRow(env, tableId, out)) };
   if (t.kind.startsWith("deal.")) {
     const base = { ...out, deal_id: out.row_id, deal: out.row };
     if (t.kind === "deal.status_changed") {

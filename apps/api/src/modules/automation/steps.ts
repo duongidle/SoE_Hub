@@ -8,7 +8,7 @@ import { loadTableAccess, type TableAccess } from "../datahub/access";
 import { getRow } from "../datahub/rows-read";
 import { TableSchema } from "../datahub/table-schema";
 import { userIdsOf } from "../datahub/user-values";
-import { leadingOfRow } from "../deal/due";
+import { peopleOfRow } from "../deal/due";
 import { evaluateCondition, getPath, resolveDeep, resolveTemplate, resolveValue, type ConditionSpec, type StepData, type ValueSpec } from "./expressions";
 import { nodeDef } from "./node-catalog";
 import { runAsUser, type FlowTree, type RunTrigger } from "./run-model";
@@ -186,7 +186,7 @@ const remove: StepFn = async (env, node, cfg, iteration) => {
 
 // ---- notify ------------------------------------------------------------------------------------------------------------------------------------
 
-type Recipient = { kind: "user"; user_id: string } | { kind: "column"; table_id: string; column: string; row_id: string } | { kind: "deal_leading"; row_id: string } | { kind: "leader" } | { kind: "manager" };
+type Recipient = { kind: "user"; user_id: string } | { kind: "column"; table_id: string; column: string; row_id: string } | { kind: "deal_leading" | "deal_participants" | "deal_leader"; row_id: string } | { kind: "leader" } | { kind: "manager" };
 
 async function recipientsOf(env: StepEnv, node: FlowNode, list: Recipient[], iteration: number): Promise<string[]> {
   const ids = new Set<string>();
@@ -206,7 +206,12 @@ async function recipientsOf(env: StepEnv, node: FlowNode, list: Recipient[], ite
     } else {
       const rowId = need(r.row_id, env, "Mã deal của người nhận");
       const t = (await env.db.execute(sql`/*scope:system*/ SELECT table_id FROM dh_rows WHERE id = ${rowId}::uuid`)).rows[0] as { table_id: string } | undefined;
-      if (t && p?.managerId) for (const id of await leadingOfRow(env.db as Db, p.managerId, t.table_id, rowId)) ids.add(id);
+      // The tree the deal is in: the one of a tree automation, else the Manager of the owner.
+      const tree = env.auto.treeManagerId ?? p?.managerId;
+      if (t && tree) {
+        const who = await peopleOfRow(env.db as Db, tree, t.table_id, rowId);
+        for (const id of r.kind === "deal_leading" ? who.leading : r.kind === "deal_participants" ? who.people : who.leaders) ids.add(id);
+      }
     }
   }
   return [...ids];

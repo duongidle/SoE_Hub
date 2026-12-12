@@ -274,12 +274,14 @@ export async function ensureExternalIdForAllTrees(db: Db, only?: string): Promis
  * a build inside it delayed every later event (the activation code notification among them). A loop of its own picks up the Managers without a tree
  * (the query is the queue, so a crash loses nothing) and `ensureAllTrees` emits `org.member.changed` for each, so the template sync shares the new tables with the members.
  */
-export function startDealDefaultsLoop(db: Db, log: Logger, intervalMs: number, run: (db: Db) => Promise<unknown> = async (d) => {
-    await ensureAllTrees(d);
-    await ensureMissingTables(d);
-    await ensureNextTaskForAllTrees(d);
-    await ensureExternalIdForAllTrees(d);
-  }): { stop(): Promise<void> } {
+export async function dealDefaultsBeat(d: Db): Promise<void> {
+  await ensureAllTrees(d);
+  await ensureMissingTables(d);
+  await ensureNextTaskForAllTrees(d);
+  await ensureExternalIdForAllTrees(d);
+}
+
+export function startDealDefaultsLoop(db: Db, log: Logger, intervalMs: number, run: (db: Db) => Promise<unknown> = dealDefaultsBeat): { stop(): Promise<void> } {
   let stopped = false;
   let current: Promise<void> | null = null;
   const timer = setInterval(() => {
