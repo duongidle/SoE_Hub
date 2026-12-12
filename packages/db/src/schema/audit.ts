@@ -16,6 +16,8 @@ export const auditLog = pgTable(
     via: text("via"),
     connectionId: uuid("connection_id"),
     automationId: uuid("automation_id"),
+    /** The automation run behind the call (module13), null otherwise. */
+    runId: uuid("run_id"),
     ip: text("ip"),
     userAgent: text("user_agent"),
     /** Command/query name, e.g. `datahub.row.update`. */

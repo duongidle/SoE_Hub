@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import type { Actor } from "@soe/shared";
 import { newId, restoreRow, softDelete, versionedUpdate, wsLists, wsListMembers, wsTasks, type Executor } from "@soe/db";
 import { systemScope, type Principal } from "../../auth/access";
@@ -140,7 +140,7 @@ async function assertSharedFolder(db: Executor, treeId: string, folderId: string
 }
 
 const rowOf = async (ctx: Ctx, id: string): Promise<ListRow> => (await ctx.db.select().from(wsLists).where(and(systemScope(), eq(wsLists.id, id))).limit(1))[0]!;
-const actorRef = (ctx: Ctx) => ({ userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId });
+const actorRef = (ctx: Ctx) => (toActorRef(ctx.actor));
 
 // ---- create / update --------------------------------------------------------------------------------------------------------------------------
 

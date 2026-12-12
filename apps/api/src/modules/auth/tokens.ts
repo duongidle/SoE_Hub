@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, SERVICE_ACCOUNT_PERMISSIONS, type Actor, type Permission } from "@soe/shared";
+import { AppError, SERVICE_ACCOUNT_PERMISSIONS, type Actor, type Permission, toActorRef } from "@soe/shared";
 import { apiTokens, serviceAccounts, users, type Executor } from "@soe/db";
 import { activeUsersWithRole, loadPrincipal } from "../../auth/access";
 import { randomToken, sha256 } from "../../auth/crypto";
@@ -133,7 +133,7 @@ function assertServiceScopes(scopes: string[]) {
   if (bad.length) throw new AppError("validation_error", "Tài khoản hệ thống không được mang các quyền này.", { not_allowed: bad, allowed: SERVICE_ACCOUNT_PERMISSIONS });
 }
 
-const actorRefOf = (a: Actor) => ({ userId: a.userId, via: a.via, connectionId: a.connectionId, automationId: a.automationId });
+const actorRefOf = (a: Actor) => (toActorRef(a));
 
 export function tokenOperations() {
   return [

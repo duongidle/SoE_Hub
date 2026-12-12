@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { assertFileDownload } from "../system/file-gate";
 import { z } from "zod";
-import { AppError, listParamsShape, type ActorRef } from "@soe/shared";
+import { AppError, listParamsShape, type ActorRef, toActorRef } from "@soe/shared";
 import { feedback, feedbackMessages, listPage, newId, softDelete, versionedUpdate, type Executor, type FieldMap } from "@soe/db";
 import { ownedBy, systemScope } from "../../auth/access";
 import type { Config } from "../../config";
@@ -28,7 +28,7 @@ type Ctx = HandlerCtx<Actor>;
 type Row = typeof feedback.$inferSelect;
 const Id = z.uuid();
 const iso = (d: Date | string | null): string | null => (d ? new Date(d).toISOString() : null);
-const actorRef = (a: Actor): ActorRef => ({ userId: a.userId, via: a.via, connectionId: a.connectionId, automationId: a.automationId });
+const actorRef = (a: Actor): ActorRef => (toActorRef(a));
 const BodyField = z.string().trim().min(1, "Nội dung không được để trống.").max(FEEDBACK_BODY_MAX);
 
 /** The handlers of the inbox: every active person who holds `feedback:inbox:manage` by role (Admin) or by a supplementary grant. */

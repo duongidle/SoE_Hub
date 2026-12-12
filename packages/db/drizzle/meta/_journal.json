@@ -463,6 +463,13 @@
       "when": 1798322800000,
       "tag": "0065_v1_s2_form_knowledge_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798409200000,
+      "tag": "0066_automation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, ROLES, ROLE_PERMISSIONS, SUPPLEMENTARY_PERMISSIONS, listParamsShape, type Role } from "@soe/shared";
+import { AppError, ROLES, ROLE_PERMISSIONS, SUPPLEMENTARY_PERMISSIONS, listParamsShape, type Role, toActorRef } from "@soe/shared";
 import { diffRows, listPage, orgMemberships, recordRowHistory, userPermissions, users, type FieldMap } from "@soe/db";
 import { scopeIncludes, scopeSql, type Scope } from "../../auth/access";
 import { revokeUserSessions, revokeUserTokens } from "../../auth/sessions";
@@ -40,7 +40,7 @@ async function requirePlacementAllowed(ctx: Ctx, managerId: string | null) {
   if (managerId !== me.userId) throw new AppError("forbidden", "Manager chỉ thêm và sắp xếp người trong cây của mình.");
 }
 
-const actorRefOf = (a: Actor) => ({ userId: a.userId, via: a.via, connectionId: a.connectionId, automationId: a.automationId });
+const actorRefOf = (a: Actor) => (toActorRef(a));
 
 const memberFields: FieldMap = {
   id: { type: "uuid", expr: sql`u.id` },

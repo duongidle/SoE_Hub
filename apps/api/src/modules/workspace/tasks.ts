@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import { newId, versionedUpdate, wsSections, wsTaskContents, wsTaskHistory, wsTasks, wsTaskWatchers, type Executor } from "@soe/db";
 import type { Actor } from "@soe/shared";
 import { scopeIncludes, systemScope } from "../../auth/access";
@@ -515,7 +515,7 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
   if (Object.keys(set).length === 0) return t;
   // The optimistic update; the where narrows it to the tasks the caller sees (point lookup).
   const upd = (await versionedUpdate(ctx.db, wsTasks, {
-    id: t.id, expectedVersion: version, set, actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+    id: t.id, expectedVersion: version, set, actor: toActorRef(ctx.actor),
     where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
   })) as unknown as TaskRow;
 
@@ -560,7 +560,7 @@ async function loadParent(ctx: Ctx, id: string): Promise<TaskRow | null> {
 
 // ---- status -------------------------------------------------------------------------------------------------------------------------------------
 
-const hist = (ctx: Ctx) => ({ userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId });
+const hist = (ctx: Ctx) => (toActorRef(ctx.actor));
 
 export async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: number | undefined, set: Record<string, unknown>, o: { reason?: string } = {}): Promise<TaskRow> {
   const upd = (await versionedUpdate(ctx.db, wsTasks, {

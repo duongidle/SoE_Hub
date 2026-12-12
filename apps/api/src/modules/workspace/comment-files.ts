@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import { files, softDelete, type Executor } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import type { Config } from "../../config";
@@ -37,7 +37,7 @@ async function trash(ctx: Ctx, ids: string[]): Promise<void> {
     if (!f) continue;
     await softDelete(ctx.db, files, {
       id, expectedVersion: f.version, historyTableId: "files", where: systemScope(),
-      actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+      actor: toActorRef(ctx.actor),
     });
   }
 }

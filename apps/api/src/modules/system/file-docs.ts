@@ -23,6 +23,8 @@ export interface FileActorRef {
   via?: string;
   connectionId?: string | null;
   automationId?: string | null;
+  runId?: string | null;
+  chainDepth?: number;
 }
 
 const invalid = (reason: string, message: string, details: Record<string, unknown> = {}): AppError => new AppError("validation_error", message, { reason, ...details });
@@ -132,7 +134,7 @@ export async function trashFile(db: Executor, fileId: string, actor: FileActorRe
   if (!cur) return;
   await softDelete(db, files, {
     id: fileId, expectedVersion: cur.version, historyTableId: "files", where: systemScope(),
-    actor: { userId: actor.userId, via: actor.via as never, connectionId: actor.connectionId ?? null, automationId: actor.automationId ?? null },
+    actor: { userId: actor.userId, via: actor.via as never, connectionId: actor.connectionId ?? null, automationId: actor.automationId ?? null, runId: actor.runId ?? null, chainDepth: actor.chainDepth ?? 0 },
   });
 }
 

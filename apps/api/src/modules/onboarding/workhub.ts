@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Actor } from "@soe/shared";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import { enqueueOutbox } from "@soe/db";
 import type { Db, Executor } from "@soe/db";
 import { AccessContext, PrincipalLoader } from "../../auth/access";
@@ -204,5 +204,5 @@ onTaskStatus(async (ctx, t, from) => {
   if (t.sourceModule !== SOURCE || t.status !== "done" || from === "done") return;
   const [o] = (await ctx.db.execute(sql`/*scope:system*/ SELECT plan_id FROM onb_occurrences WHERE task_id = ${t.id}::uuid`)).rows as { plan_id: string }[];
   if (!o || !t.assigneeId) return;
-  await enqueueOutbox(ctx.db, { event: "onboarding.item.ticked", eventVersion: 1, aggregateType: "onboarding_plan", aggregateId: o.plan_id, payload: { plan_id: o.plan_id, staff_id: t.assigneeId, notify_id: t.assignerId }, actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId }, requestId: ctx.requestId });
+  await enqueueOutbox(ctx.db, { event: "onboarding.item.ticked", eventVersion: 1, aggregateType: "onboarding_plan", aggregateId: o.plan_id, payload: { plan_id: o.plan_id, staff_id: t.assigneeId, notify_id: t.assignerId }, actor: toActorRef(ctx.actor), requestId: ctx.requestId });
 });

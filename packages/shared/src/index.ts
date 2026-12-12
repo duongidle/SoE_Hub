@@ -27,3 +27,4 @@ export * from "./format";
 export * from "./time-filter";
 export * from "./appearance";
 export * from "./short-id";
+export * from "./automation";

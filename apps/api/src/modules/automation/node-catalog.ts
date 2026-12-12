@@ -1,0 +1,399 @@
+import { z } from "zod";
+import { isTriggerType, NODE_TYPES, type EdgeHandle, type NodeType } from "@soe/shared";
+
+/**
+ * The catalog of automation nodes (design module13 5-6): for each type its group, Vietnamese name, the schema of its configuration, the branches
+ * it has and the shape of its output. 13A-1 declares and validates; running a node is the work of the runner (13A-2/13B).
+ * The web builder reads this through `automation.node_catalog.list` (configuration as JSON Schema), so a new node type needs no web table.
+ */
+export const NODE_GROUPS = ["trigger", "logic", "data", "deal", "workhub", "notify", "operation", "external", "code"] as const;
+export type NodeGroup = (typeof NODE_GROUPS)[number];
+export const NODE_GROUP_LABELS: Record<NodeGroup, string> = {
+  trigger: "Khởi chạy",
+  logic: "Logic",
+  data: "Dữ liệu",
+  deal: "Quản lý Deal",
+  workhub: "Workhub",
+  notify: "Thông báo",
+  operation: "Gọi thao tác",
+  external: "Bên ngoài",
+  code: "JavaScript",
+};
+
+export type OutputType = "text" | "number" | "boolean" | "date" | "datetime" | "json" | "list" | "person";
+/** One field of what a step returns, for the variable picker. `dynamic`: the fields depend on a choice made in the config (the columns of a table, the output of an operation) and are fetched from the server. */
+export interface OutputField {
+  path: string;
+  label: string;
+  type: OutputType;
+  children?: OutputField[];
+  dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
+}
+
+export interface NodeTypeDef {
+  type: NodeType;
+  group: NodeGroup;
+  label: string;
+  description: string;
+  config: z.ZodType;
+  /** Branches that leave the node. Empty = one plain next step. */
+  handles: EdgeHandle[];
+  /** "Khi lỗi" applies (every step; a trigger has none). */
+  onError: boolean;
+  /** "Thử lại" is allowed: reading steps, HTTP and JS. A writing step only retries with an idempotency key (module13 6.7). */
+  retryable: boolean;
+  outputSchema(config: Record<string, unknown>): OutputField[];
+}
+
+// ---- shared pieces of configuration ------------------------------------------------------------------------------------------------
+
+const Id = z.uuid("Chọn một mục từ danh sách.");
+const Text = z.string().trim().min(1, "Ô này không được để trống.");
+const Var = z.string().trim().min(1, "Ô này không được để trống.");
+/** A cell: a fixed value (text may hold variables) or a formula. */
+export const ValueSpecSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("fixed"), value: z.unknown() }),
+  z.object({ mode: z.literal("formula"), formula: Text }),
+]);
+export const ConditionOpSchema = z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", "starts_with", "ends_with", "empty", "not_empty", "in"]);
+export const ConditionSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("rules"),
+    match: z.enum(["all", "any"]).default("all"),
+    rules: z.array(z.object({ left: Var, op: ConditionOpSchema, right: z.string().optional() })).min(1, "Cần ít nhất một điều kiện."),
+  }),
+  z.object({ mode: z.literal("formula"), formula: Text }),
+]);
+const Values = z.record(z.string().min(1), ValueSpecSchema).refine((v) => Object.keys(v).length > 0, "Chọn ít nhất một cột để ghi.");
+const Recipient = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("user"), user_id: Id }),
+  z.object({ kind: z.literal("column"), table_id: Id, column: Text, row_id: Var }),
+  z.object({ kind: z.literal("deal_leading"), row_id: Var }),
+  z.object({ kind: z.literal("leader") }),
+  z.object({ kind: z.literal("manager") }),
+]);
+const RowCondition = ConditionSchema.optional();
+const ColumnCodes = z.array(Text).optional();
+const MEANINGS = ["open", "won", "lost", "disqualified", "converted", "cancelled"] as const;
+const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ dạng HH:mm.");
+const JsonSample = z.unknown().optional();
+
+// ---- output helpers ------------------------------------------------------------------------------------------------------------------
+
+const f = (path: string, label: string, type: OutputType, extra: Partial<OutputField> = {}): OutputField => ({ path, label, type, ...extra });
+const tableId = (c: Record<string, unknown>): string | null => (typeof c.table_id === "string" ? c.table_id : null);
+const rowFields = (c: Record<string, unknown>): OutputField[] => [
+  f("row_id", "Mã dòng", "text"),
+  f("row", "Dòng", "json", { dynamic: { kind: "table_columns", table_id: tableId(c) } }),
+];
+const changeFields = (c: Record<string, unknown>): OutputField[] => [
+  ...rowFields(c),
+  f("changes", "Thay đổi (cũ → mới)", "json", { dynamic: { kind: "table_columns", table_id: tableId(c) } }),
+];
+
+// ---- the definitions ---------------------------------------------------------------------------------------------------------------
+
+type Def = Omit<NodeTypeDef, "type" | "group" | "onError" | "retryable" | "handles"> & Partial<Pick<NodeTypeDef, "handles" | "retryable">>;
+const defs = new Map<NodeType, NodeTypeDef>();
+function def(type: NodeType, group: NodeGroup, d: Def): void {
+  defs.set(type, { type, group, handles: [], retryable: false, onError: group !== "trigger", ...d });
+}
+
+const rowTrigger = (label: string, description: string, cfg: z.ZodRawShape = {}) => ({
+  label,
+  description,
+  config: z.object({ table_id: Id, condition: RowCondition, only_when_becomes_match: z.boolean().default(false), ...cfg }),
+  outputSchema: changeFields,
+});
+def("trigger.row.created", "trigger", { ...rowTrigger("Có dòng mới", "Chạy khi một dòng được thêm vào bảng."), outputSchema: rowFields });
+def("trigger.row.updated", "trigger", rowTrigger("Dòng thay đổi", "Chạy khi một dòng đổi (chọn cột phải đổi).", { columns: ColumnCodes }));
+def("trigger.row.changed", "trigger", rowTrigger("Dòng mới hoặc thay đổi", "Chạy khi một dòng được thêm hoặc đổi.", { columns: ColumnCodes }));
+def("trigger.row.deleted", "trigger", { ...rowTrigger("Dòng bị xoá", "Chạy khi một dòng bị xoá (vào thùng rác)."), outputSchema: rowFields });
+
+const dealFields = (): OutputField[] => [
+  f("deal_id", "Mã deal", "text"),
+  f("deal", "Deal", "json", { dynamic: { kind: "table_columns", table_id: null } }),
+  f("status", "Trạng thái (nghĩa)", "text"),
+  f("status_name", "Trạng thái (tên)", "text"),
+];
+def("trigger.deal.status_changed", "trigger", {
+  label: "Deal đổi trạng thái",
+  description: "Chạy khi một deal chuyển sang trạng thái có nghĩa đã chọn (theo nghĩa, không theo tên).",
+  config: z.object({ to: z.array(z.enum(MEANINGS)).default([]), from: z.array(z.enum(MEANINGS)).default([]) }),
+  outputSchema: () => [...dealFields(), f("previous_status", "Trạng thái trước (nghĩa)", "text")],
+});
+def("trigger.deal.payment_confirmed", "trigger", {
+  label: "Tiền về một đợt",
+  description: "Chạy khi một đợt thanh toán được xác nhận.",
+  config: z.object({}),
+  outputSchema: () => [...dealFields(), f("payment_id", "Mã đợt", "text"), f("amount", "Số tiền", "number")],
+});
+def("trigger.deal.participants_changed", "trigger", {
+  label: "Người tham gia deal đổi",
+  description: "Chạy khi danh sách người tham gia hoặc tỉ lệ của một deal đổi.",
+  config: z.object({}),
+  outputSchema: () => [...dealFields(), f("participants", "Người tham gia", "list")],
+});
+def("trigger.form.submitted", "trigger", {
+  label: "Có phiếu nộp",
+  description: "Chạy khi có người nộp một form.",
+  config: z.object({ form_id: Id }),
+  outputSchema: () => [f("response_id", "Mã phiếu", "text"), f("answers", "Câu trả lời", "json"), f("score", "Điểm", "number"), f("submitter_id", "Người nộp", "person")],
+});
+const taskFields = (): OutputField[] => [
+  f("task_id", "Mã việc", "text"),
+  f("title", "Tiêu đề", "text"),
+  f("status", "Trạng thái", "text"),
+  f("assignee_id", "Người làm", "person"),
+  f("assigner_id", "Người giao", "person"),
+  f("list_id", "List", "text"),
+  f("due_at", "Hạn", "datetime"),
+  f("row_table_id", "Bảng của dòng gắn", "text"),
+  f("row_id", "Dòng gắn", "text"),
+];
+def("trigger.task.created", "trigger", {
+  label: "Việc được tạo",
+  description: "Chạy khi một việc mới được tạo (bỏ qua việc riêng tư).",
+  config: z.object({ list_id: Id.optional() }),
+  outputSchema: taskFields,
+});
+def("trigger.task.status_changed", "trigger", {
+  label: "Việc đổi trạng thái",
+  description: "Chạy khi một việc đổi trạng thái (bỏ qua việc riêng tư).",
+  config: z.object({ list_id: Id.optional(), to_status: z.string().trim().min(1).optional() }),
+  outputSchema: () => [...taskFields(), f("previous_status", "Trạng thái trước", "text")],
+});
+def("trigger.task.decided", "trigger", {
+  label: "Việc được duyệt hoặc trả lại",
+  description: "Chạy khi người duyệt quyết định một việc cần duyệt.",
+  config: z.object({ list_id: Id.optional(), decision: z.enum(["approved", "returned", "any"]).default("any") }),
+  outputSchema: () => [...taskFields(), f("decision", "Quyết định", "text"), f("decided_by", "Người quyết định", "person")],
+});
+def("trigger.date_offset", "trigger", {
+  label: "Tới mốc theo cột ngày",
+  description: "Chạy trước hoặc sau một cột ngày của dòng N phút, giờ hoặc ngày.",
+  config: z.object({
+    table_id: Id,
+    column: Text,
+    direction: z.enum(["before", "after"]).default("before"),
+    amount: z.number().int().min(0).max(3650),
+    unit: z.enum(["minute", "hour", "day"]).default("day"),
+    at_time: Time.optional(),
+    condition: RowCondition,
+  }),
+  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime")],
+});
+def("trigger.schedule", "trigger", {
+  label: "Lịch định kỳ",
+  description: "Chạy theo giờ, ngày, tuần hoặc tháng (giờ Việt Nam).",
+  config: z
+    .object({
+      frequency: z.enum(["hourly", "daily", "weekly", "monthly"]),
+      minute: z.number().int().min(0).max(59).default(0),
+      time: Time.optional(),
+      weekday: z.number().int().min(0).max(6).optional(),
+      day_of_month: z.number().int().min(1).max(31).optional(),
+    })
+    .superRefine((c, ctx) => {
+      if (c.frequency !== "hourly" && !c.time) ctx.addIssue({ code: "custom", path: ["time"], message: "Chọn giờ chạy." });
+      if (c.frequency === "weekly" && c.weekday === undefined) ctx.addIssue({ code: "custom", path: ["weekday"], message: "Chọn thứ trong tuần." });
+      if (c.frequency === "monthly" && c.day_of_month === undefined) ctx.addIssue({ code: "custom", path: ["day_of_month"], message: "Chọn ngày trong tháng." });
+    }),
+  outputSchema: () => [f("scheduled_at", "Giờ theo lịch", "datetime")],
+});
+def("trigger.webhook", "trigger", {
+  label: "Webhook vào",
+  description: "Chạy khi có hệ thống ngoài gọi vào địa chỉ riêng của automation này.",
+  config: z.object({ sample: JsonSample, sync: z.boolean().default(false), idempotency_field: z.string().trim().min(1).optional() }),
+  outputSchema: (c) => [f("body", "Nội dung gửi tới", "json", { dynamic: { kind: "json_sample", sample: c.sample ?? null } }), f("headers", "Header", "json")],
+});
+def("trigger.manual", "trigger", {
+  label: "Chạy tay",
+  description: "Chạy khi người dùng bấm nút trên một dòng, hoặc chạy hàng loạt trên các dòng khớp bộ lọc (tối đa 1.000).",
+  config: z.object({ table_id: Id.optional() }),
+  outputSchema: rowFields,
+});
+
+// logic
+def("logic.condition", "logic", {
+  label: "Điều kiện",
+  description: "Rẽ hai nhánh Đúng / Sai.",
+  config: z.object({ condition: ConditionSchema }),
+  handles: ["true", "false"],
+  outputSchema: () => [f("result", "Kết quả", "boolean")],
+});
+def("logic.filter", "logic", {
+  label: "Chỉ đi tiếp nếu",
+  description: "Dừng lượt chạy (không lỗi) khi điều kiện không đúng.",
+  config: z.object({ condition: ConditionSchema }),
+  outputSchema: () => [f("result", "Kết quả", "boolean")],
+});
+def("logic.loop", "logic", {
+  label: "Lặp",
+  description: "Lặp qua một danh sách hoặc một số lần (tối đa 500). Nhánh Mỗi phần tử chạy cho từng phần tử, nhánh Xong chạy sau cùng.",
+  config: z
+    .object({ source: z.enum(["list", "count"]), list: Var.optional(), count: z.number().int().min(1).max(500).optional() })
+    .superRefine((c, ctx) => {
+      if (c.source === "list" && !c.list) ctx.addIssue({ code: "custom", path: ["list"], message: "Chọn danh sách để lặp." });
+      if (c.source === "count" && c.count === undefined) ctx.addIssue({ code: "custom", path: ["count"], message: "Nhập số lần lặp." });
+    }),
+  handles: ["body", "done"],
+  outputSchema: () => [f("item", "Phần tử hiện tại", "json"), f("index", "Thứ tự (từ 0)", "number"), f("total", "Tổng số", "number")],
+});
+def("logic.delay", "logic", {
+  label: "Trì hoãn",
+  description: "Chờ một khoảng (phút tới tháng) hoặc tới một giờ cụ thể. Tổng trì hoãn một lượt tối đa 30 ngày.",
+  config: z
+    .object({ mode: z.enum(["duration", "until"]), amount: z.number().int().min(1).max(100000).optional(), unit: z.enum(["minute", "hour", "day", "week", "month"]).optional(), until: Var.optional() })
+    .superRefine((c, ctx) => {
+      if (c.mode === "duration" && (c.amount === undefined || !c.unit)) ctx.addIssue({ code: "custom", path: ["amount"], message: "Nhập khoảng chờ." });
+      if (c.mode === "until" && !c.until) ctx.addIssue({ code: "custom", path: ["until"], message: "Chọn thời điểm chạy tiếp." });
+    }),
+  outputSchema: () => [f("resumed_at", "Giờ chạy tiếp", "datetime")],
+});
+def("logic.set_variable", "logic", {
+  label: "Đặt biến",
+  description: "Tính một hay nhiều giá trị để các bước sau dùng.",
+  config: z.object({ variables: z.array(z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,40}$/, "Tên biến gồm chữ, số, gạch dưới."), value: ValueSpecSchema })).min(1, "Cần ít nhất một biến.") }),
+  outputSchema: (c) => (Array.isArray(c.variables) ? (c.variables as { name?: unknown }[]).filter((v) => typeof v.name === "string").map((v) => f(v.name as string, v.name as string, "json")) : []),
+});
+def("logic.stop", "logic", {
+  label: "Dừng",
+  description: "Kết thúc lượt chạy ở đây.",
+  config: z.object({ status: z.enum(["succeeded", "failed"]).default("succeeded"), message: z.string().optional() }),
+  outputSchema: () => [],
+});
+
+// data
+const dataFind = (many: boolean): Def => ({
+  label: many ? "Tìm nhiều dòng" : "Tìm một dòng",
+  description: many ? "Tìm các dòng khớp điều kiện (tối đa 500)." : "Tìm dòng đầu tiên khớp điều kiện.",
+  config: z.object({ table_id: Id, filter: RowCondition, limit: z.number().int().min(1).max(500).default(many ? 100 : 1) }),
+  retryable: true,
+  outputSchema: (c) =>
+    many
+      ? [f("rows", "Các dòng", "list", { dynamic: { kind: "table_columns", table_id: tableId(c) } }), f("count", "Số dòng", "number")]
+      : [f("found", "Có tìm thấy", "boolean"), ...rowFields(c)],
+});
+def("data.row.find_one", "data", dataFind(false));
+def("data.row.find_many", "data", dataFind(true));
+def("data.row.create", "data", { label: "Thêm dòng", description: "Thêm một dòng vào bảng.", config: z.object({ table_id: Id, values: Values }), outputSchema: rowFields });
+def("data.row.update", "data", { label: "Sửa dòng", description: "Sửa các cột của một dòng.", config: z.object({ table_id: Id, row_id: Var, values: Values }), outputSchema: rowFields });
+def("data.row.upsert", "data", {
+  label: "Thêm hoặc sửa dòng",
+  description: "Tìm dòng theo cột Duy nhất: có thì sửa, chưa có thì thêm.",
+  config: z.object({ table_id: Id, key_column: Text, values: Values }),
+  outputSchema: (c) => [...rowFields(c), f("created", "Là dòng mới", "boolean")],
+});
+def("data.row.delete", "data", { label: "Xoá dòng", description: "Xoá mềm một dòng (vào thùng rác).", config: z.object({ table_id: Id, row_id: Var }), outputSchema: () => [f("row_id", "Mã dòng", "text")] });
+
+// deal
+def("deal.upsert", "deal", {
+  label: "Thêm hoặc sửa deal theo mã ngoài",
+  description: "Tìm deal theo nguồn và mã ngoài: có thì sửa, chưa có thì thêm; gán người tham gia theo email. Không đặt Won.",
+  config: z.object({
+    source: Text,
+    external_id: Var,
+    values: Values,
+    participants: z.array(z.object({ email: Var, share_percent: z.number().min(0).max(100).optional() })).default([]),
+  }),
+  outputSchema: () => [f("deal_id", "Mã deal", "text"), f("created", "Là deal mới", "boolean")],
+});
+def("payment.match", "deal", {
+  label: "Gợi ý ghép tiền về",
+  description: "Tìm đợt thanh toán khớp một khoản tiền về.",
+  config: z.object({ amount: Var, reference: Var.optional(), received_on: Var.optional() }),
+  retryable: true,
+  outputSchema: () => [f("candidates", "Các đợt gợi ý", "list"), f("count", "Số đợt gợi ý", "number"), f("strong_payment_id", "Đợt khớp mạnh duy nhất", "text")],
+});
+def("payment.confirm", "deal", {
+  label: "Xác nhận tiền về",
+  description: "Xác nhận một đợt thanh toán đã nhận tiền (vẫn Tạm tính, phải Đã kiểm khi chốt kỳ).",
+  config: z.object({ payment_id: Var, amount: Var.optional(), received_on: Var.optional() }),
+  outputSchema: () => [f("payment_id", "Mã đợt", "text"), f("confirmed", "Đã xác nhận", "boolean")],
+});
+
+// workhub
+def("task.create", "workhub", {
+  label: "Tạo việc",
+  description: "Tạo một việc trong một list.",
+  config: z.object({
+    list_id: Id,
+    title: Text,
+    description: z.string().optional(),
+    assignee_id: z.string().trim().min(1).optional(),
+    due_at: ValueSpecSchema.optional(),
+    row_table_id: Id.optional(),
+    row_id: Var.optional(),
+  }),
+  outputSchema: () => [f("task_id", "Mã việc", "text")],
+});
+def("task.apply_template", "workhub", {
+  label: "Áp mẫu list vào dòng",
+  description: "Tạo các việc của một mẫu list cho một dòng (gom thành một thông báo).",
+  config: z.object({ template_id: Id, row_table_id: Id, row_id: Var, assignee_id: z.string().trim().min(1).optional() }),
+  outputSchema: () => [f("task_ids", "Các việc đã tạo", "list"), f("count", "Số việc", "number")],
+});
+def("task.set_status", "workhub", { label: "Đổi trạng thái việc", description: "Đổi trạng thái một việc.", config: z.object({ task_id: Var, status: Text }), outputSchema: () => [f("task_id", "Mã việc", "text"), f("status", "Trạng thái", "text")] });
+def("comment.create", "workhub", { label: "Bình luận", description: "Thêm một bình luận vào việc.", config: z.object({ task_id: Var, body: Text }), outputSchema: () => [f("comment_id", "Mã bình luận", "text")] });
+
+// notify, operation
+def("notify.send", "notify", {
+  label: "Gửi thông báo",
+  description: "Gửi thông báo trong ứng dụng; người không xem được cột thì phần đó hiện là —.",
+  config: z.object({ recipients: z.array(Recipient).min(1, "Chọn ít nhất một người nhận."), title: Text, body: Text, link: z.string().trim().optional() }),
+  outputSchema: () => [f("sent", "Số người nhận", "number")],
+});
+def("operation.call", "operation", {
+  label: "Gọi thao tác",
+  description: "Gọi một thao tác của hệ thống (trừ thao tác bị cấm với automation). Form sinh từ schema của thao tác.",
+  config: z.object({ operation: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,3}$/, "Chọn một thao tác."), input: z.record(z.string(), z.unknown()).default({}) }),
+  outputSchema: (c) => [f("result", "Kết quả", "json", { dynamic: { kind: "operation_output", operation: typeof c.operation === "string" ? c.operation : null } })],
+});
+
+// external, code
+const Header = z.object({ name: Text, value: z.string() });
+def("http.request", "external", {
+  label: "HTTP",
+  description: "Gọi một địa chỉ ngoài (timeout 10 giây, phản hồi tối đa 1 MB, không gọi địa chỉ nội bộ).",
+  config: z.object({
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
+    url: z.string().trim().regex(/^https?:\/\//i, "Địa chỉ phải bắt đầu bằng http:// hoặc https://."),
+    headers: z.array(Header).default([]),
+    query: z.array(Header).default([]),
+    body_mode: z.enum(["none", "json", "form"]).default("none"),
+    body: z.unknown().optional(),
+    connection_id: Id.optional(),
+    sign_hmac: z.boolean().default(false),
+    response_sample: JsonSample,
+  }),
+  retryable: true,
+  outputSchema: (c) => [f("status", "Mã trạng thái", "number"), f("headers", "Header", "json"), f("body", "Nội dung trả về", "json", { dynamic: { kind: "json_sample", sample: c.response_sample ?? null } })],
+});
+def("webhook.respond", "external", {
+  label: "Trả lời webhook",
+  description: "Đặt mã và nội dung trả về cho lượt webhook đồng bộ.",
+  config: z.object({ status: z.number().int().min(100).max(599).default(200), body: z.unknown().optional() }),
+  outputSchema: () => [],
+});
+def("code.js", "code", {
+  label: "JavaScript",
+  description: "Hàm thuần nhận input và trả JSON; không mạng, không file, không hẹn giờ (1 giây mặc định, tối đa 5; bộ nhớ 32 MB; đầu ra tối đa 256 KB).",
+  config: z.object({
+    code: z.string().min(1, "Chưa có mã."),
+    inputs: z.array(z.object({ name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/, "Tên input gồm chữ, số, gạch dưới."), value: z.string() })).default([]),
+    timeout_ms: z.number().int().min(100).max(5000).default(1000),
+    output_sample: JsonSample,
+  }),
+  retryable: true,
+  outputSchema: (c) => [f("result", "Kết quả", "json", { dynamic: { kind: "json_sample", sample: c.output_sample ?? null } })],
+});
+
+for (const t of NODE_TYPES) if (!defs.has(t)) throw new Error(`Danh mục node thiếu ${t}.`);
+
+export const nodeDef = (type: string): NodeTypeDef | undefined => defs.get(type as NodeType);
+export const allNodeDefs = (): NodeTypeDef[] => NODE_TYPES.map((t) => defs.get(t)!);
+export { isTriggerType };
+
+/** Keys whose text is not scanned for variables (code, samples): a `{a.b}` there is just text. */
+export const NO_VARIABLE_KEYS: ReadonlySet<string> = new Set(["code", "sample", "response_sample", "output_sample"]);

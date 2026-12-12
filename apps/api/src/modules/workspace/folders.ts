@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import type { Actor } from "@soe/shared";
 import { newId, versionedUpdate, wsFolders, wsSections, wsTasks, type Executor } from "@soe/db";
 import { systemScope, type Principal } from "../../auth/access";
@@ -14,7 +14,7 @@ import type { Viewer } from "./visibility";
 type Ctx = HandlerCtx<Actor>;
 const Id = z.uuid();
 const invalid = (reason: string, message: string, details: Record<string, unknown> = {}): AppError => new AppError("validation_error", message, { reason, ...details });
-const actorRef = (ctx: Ctx) => ({ userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId });
+const actorRef = (ctx: Ctx) => (toActorRef(ctx.actor));
 
 /** Folders may nest, but not without limit (a tree of this depth is already hard to read). */
 export const MAX_FOLDER_DEPTH = 5;

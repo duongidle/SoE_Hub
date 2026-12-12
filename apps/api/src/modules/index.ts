@@ -19,6 +19,7 @@ import { onboardingEvents, onboardingOperations } from "./onboarding";
 import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
 import { feedbackOperations } from "./feedback";
+import { automationEvents, automationOperations } from "./automation";
 import { workspaceCommentOperations, workspaceDueOperations, workspaceEvents, workspaceFieldOperations, inboxPrefsOperations, workspaceFlowOperations, workspaceListOperations, workspaceOperations, workspaceTemplateOperations, workspaceVersionOperations, workspaceViewOperations, workspaceFilterOperations, workspacePersonalOperations, workspaceWorkloadOperations, workspaceHealthOperations, workspaceDepartedOperations, workspaceMetricSourceOperations, workspaceDocOperations, workspaceGoogleOperations, registerWorkspaceTrash } from "./workspace";
 import { publishOperations } from "./publish/ops";
 import { guestEvents, guestOperations } from "./guest";
@@ -38,7 +39,7 @@ export interface ModuleDeps {
 
 /** Every module registers its commands/queries and events here. */
 export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: EventRegistry } {
-  const events = new EventRegistry().register(...systemEvents, ...authEvents, ...notificationEvents, ...guestEvents, ...transferEvents, ...datahubEvents, ...metricsEvents, ...onboardingEvents, ...workspaceEvents);
+  const events = new EventRegistry().register(...systemEvents, ...authEvents, ...notificationEvents, ...guestEvents, ...transferEvents, ...datahubEvents, ...metricsEvents, ...onboardingEvents, ...workspaceEvents, ...automationEvents);
   const registry = new Registry().register(
     ...systemOperations,
     ...fileOperations(deps.config, deps.storage),
@@ -55,6 +56,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...knowledgeOperations,
     ...aihubOperations,
     ...feedbackOperations(deps.config, deps.storage),
+    ...automationOperations(() => registry),
     ...workspaceOperations,
     ...workspaceListOperations,
     ...workspaceCommentOperations(deps.config, deps.storage),

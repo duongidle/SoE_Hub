@@ -3,11 +3,11 @@ import pg from "pg";
 import { runMigrations } from "../packages/db/src/migrate";
 
 /**
- * Creates a fresh `soe_hub_test` database, runs the real migrations, and exposes connection strings to the tests.
+ * Creates a fresh test database (`TEST_DB_NAME`, default `soe_hub_test`; another name lets two checkouts run vitest side by side), runs the real migrations, and exposes connection strings to the tests.
  * Needs a local Postgres where the current OS user is a superuser (Homebrew default).
  * Override with TEST_ADMIN_URL (superuser, database `postgres`).
  */
-const DB_NAME = "soe_hub_test";
+const DB_NAME = process.env.TEST_DB_NAME ?? "soe_hub_test";
 
 export default async function setup() {
   const adminUrl = process.env.TEST_ADMIN_URL ?? `postgres://${os.userInfo().username}@localhost:5432/postgres`;

@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import { newId, versionedUpdate, wsDueRequests, wsTasks } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import { emitDueRequest, emitTaskUpdated } from "./events";
@@ -87,7 +87,7 @@ export async function decideDueRequest(ctx: Ctx, i: z.output<typeof DecideDueInp
     }
     task = (await versionedUpdate(ctx.db, wsTasks, {
       id: t.id, expectedVersion: i.version ?? t.version, set: { dueDate: req.newDueDate, dueAt: req.newDueAt, dueChangeCount: t.dueChangeCount + 1 },
-      actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+      actor: toActorRef(ctx.actor),
       where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
     })) as unknown as TaskRow;
   }

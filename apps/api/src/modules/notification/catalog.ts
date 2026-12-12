@@ -47,6 +47,7 @@ export const NOTIFICATION_TYPES = {
   postReturned: "post.returned",
   feedbackNew: "feedback.new",
   feedbackUpdate: "feedback.update",
+  automationChangedByAdmin: "automation.changed_by_admin",
   onboardingDaily: "onboarding.daily",
   onboardingDue: "onboarding.due",
   onboardingOverdue: "onboarding.overdue",
@@ -551,6 +552,8 @@ defineNotification({ type: NOTIFICATION_TYPES.postReturned, category: "library",
 
 /** Feedback (design module11 2): to the handlers of the inbox (new feedback, the sender wrote again); to the sender (a reply, a new status). Sent by `modules/feedback`. */
 defineNotification({ type: NOTIFICATION_TYPES.feedbackNew, category: "feedback", label: "Feedback mới hoặc người gửi nhắn lại", description: "Có góp ý mới, hoặc người gửi nhắn lại, cho người xử lý feedback.", listed: true, render: () => null });
+/** Automation (design module13 3): Admin edited an automation of the tree; sent to the owner of the tree by `modules/automation`. */
+defineNotification({ type: NOTIFICATION_TYPES.automationChangedByAdmin, category: "automation", label: "Admin sửa automation của cây bạn", description: "Admin tạo, sửa, phát hành, bật hoặc tắt một automation của Quản lý Deal trong cây của bạn.", listed: true, mandatory: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.feedbackUpdate, category: "feedback", label: "Góp ý của bạn có cập nhật", description: "Góp ý bạn gửi có trả lời mới hoặc đổi trạng thái.", listed: true, render: () => null });
 
 /** A column a question writes to was deleted: the question is switched off and the owner must know (design module7 1.3, mandatory). */

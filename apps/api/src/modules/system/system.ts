@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, listParamsShape } from "@soe/shared";
+import { AppError, listParamsShape, toActorRef } from "@soe/shared";
 import { auditLog, listPage, recordRowHistory, diffRows, systemSettings, versionedUpdate, type FieldMap } from "@soe/db";
 import { maskAuditDetails } from "../../core/audit-privacy";
 import { defineCommand, defineQuery } from "../../core/registry";
@@ -127,7 +127,7 @@ export const systemOperations = [
         if (!r.success) throw new AppError("validation_error", `Giá trị không hợp lệ cho "${def.label}".`, { issues: r.error.issues.map((x) => ({ path: x.path.join("."), message: x.message })) });
         i.value = r.data as typeof i.value;
       }
-      const actorRef = { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId };
+      const actorRef = toActorRef(ctx.actor);
       const [existing] = await ctx.db.select().from(systemSettings).where(eq(systemSettings.key, i.key)).limit(1);
       let row: typeof systemSettings.$inferSelect;
       let changes;

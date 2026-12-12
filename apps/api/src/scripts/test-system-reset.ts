@@ -21,7 +21,7 @@ export async function resetTestSystem(yes: boolean): Promise<void> {
   const url = process.env.DATABASE_MIGRATE_URL;
   if (!url) throw new Error("Thiếu DATABASE_MIGRATE_URL.");
   const dbName = new URL(url).pathname.slice(1);
-  if (dbName === "soe_hub_test" || dbName === "soe_hub_e2e") throw new Error(`Từ chối: ${dbName} là DB của vitest/e2e.`);
+  if (dbName.startsWith("soe_hub_test") || dbName === "soe_hub_e2e") throw new Error(`Từ chối: ${dbName} là DB của vitest/e2e.`);
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {

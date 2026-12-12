@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, COOKIES, type Actor } from "@soe/shared";
+import { AppError, COOKIES, type Actor, toActorRef } from "@soe/shared";
 import { authCodes, enqueueOutbox, recordRowHistory, sessions, users, type Executor, type UserRow } from "@soe/db";
 import { effectivePermissions } from "../../auth/access";
 import { safeEqual } from "../../auth/crypto";
@@ -42,7 +42,7 @@ function requireSession(actor: Actor): string {
   return actor.sessionId;
 }
 
-const actorRefOf = (a: Actor | null) => (a ? { userId: a.userId, via: a.via, connectionId: a.connectionId, automationId: a.automationId } : null);
+const actorRefOf = (a: Actor | null) => (a ? toActorRef(a) : null);
 
 export function authOperations(cfg: Config) {
   const respondSession = sessionCookies(cfg);

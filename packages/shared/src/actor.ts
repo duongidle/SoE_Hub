@@ -15,6 +15,10 @@ export const ActorSchema = z.object({
   via: z.enum(VIA_VALUES),
   connectionId: z.uuid().nullable().default(null),
   automationId: z.uuid().nullable().default(null),
+  /** Automation run behind the call (module13), null otherwise. */
+  runId: z.uuid().nullable().optional(),
+  /** How many automation hops led here: absent or 0 for a person, +1 for a change an automation made that starts another run (max 3, module13 8.3). */
+  chainDepth: z.number().int().min(0).optional(),
   /** Login session behind a web request (null for tokens, the worker and server commands). */
   sessionId: z.uuid().nullable().default(null),
   /** Kind of the bearer token behind this call (null for sessions, the worker and dev actors). Personal tokens carry menus, not scopes. */
@@ -34,6 +38,9 @@ export interface ActorRef {
   via: Via;
   connectionId: string | null;
   automationId: string | null;
+  /** Absent in older outbox rows: read as null / 0. */
+  runId?: string | null;
+  chainDepth?: number;
 }
 
 export function toActorRef(actor: Actor): ActorRef {
@@ -42,5 +49,7 @@ export function toActorRef(actor: Actor): ActorRef {
     via: actor.via,
     connectionId: actor.connectionId,
     automationId: actor.automationId,
+    runId: actor.runId,
+    chainDepth: actor.chainDepth,
   };
 }

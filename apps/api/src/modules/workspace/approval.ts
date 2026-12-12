@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import { newId, versionedUpdate, wsApprovalSteps, wsTasks, wsTaskWatchers, type Executor } from "@soe/db";
 import { emitTaskUpdated } from "./events";
 import { assertRequiredFilled, setTaskFields } from "./fields";
@@ -79,7 +79,7 @@ export async function setApproval(ctx: Ctx, i: z.output<typeof SetApprovalInput>
   if (t.approval === i.approval) return t;
   const upd = (await versionedUpdate(ctx.db, wsTasks, {
     id: t.id, expectedVersion: i.version ?? t.version, set: { approval: i.approval },
-    actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+    actor: toActorRef(ctx.actor),
     where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
   })) as unknown as TaskRow;
   const changes = diff(t, upd, TRACKED);
@@ -170,7 +170,7 @@ async function forwardTo(ctx: Ctx, v: Awaited<ReturnType<typeof viewerOf>>, t: T
   const flipped = await recomputePrivacy(ctx.db, { ids: [t.id] });
   const upd = (await versionedUpdate(ctx.db, wsTasks, {
     id: t.id, expectedVersion: version ?? t.version, set: { currentApproverId: to },
-    actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+    actor: toActorRef(ctx.actor),
     where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
   })) as unknown as TaskRow;
   const changes = [

@@ -1,0 +1,495 @@
+import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AUTOMATION_MAX_PERSONAL_DEFAULT, AutomationSettingsSchema, EMPTY_FLOW, toActorRef, type Actor, type Flow } from "@soe/shared";
+import { automations, automationVersions, newId, softDelete, versionedUpdate, type AutomationRow, type Executor } from "@soe/db";
+import { loadPrincipal, systemScope, type Principal } from "../../auth/access";
+import { registerOwnedTable } from "../../auth/query-guard";
+import { defineCommand, defineQuery, type Registry } from "../../core/registry";
+import type { EventDef } from "../../core/events";
+import type { HandlerCtx, ListOutput } from "../../core/types";
+import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
+import { namesOf } from "../org/view";
+import { readSetting, registerSettings, type SettingDef } from "../system/settings-catalog";
+import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-catalog";
+import { isOperationAllowedForAutomation } from "./policy";
+import { checkFlow, FlowIssueSchema, parseFlowStructure, type FlowIssue } from "./publish-check";
+
+/** Module 13 (13A-1): automation as data: the model, who may edit it, the draft, publishing and versions. Running it is 13A-2. Design `module13-automation.md` 3, 8.1, 8.6, 10. */
+for (const t of ["automations", "automation_versions", "automation_runs", "automation_run_steps", "automation_connections", "automation_webhooks"]) registerOwnedTable(t);
+
+export const AUTOMATION_SETTINGS = {
+  maxPersonal: {
+    key: "automation.max_personal",
+    label: "Automation cá nhân tối đa mỗi người",
+    description: "Số automation cá nhân (không tính đã xoá) một người được tạo.",
+    schema: z.number().int().min(1).max(200),
+    default: AUTOMATION_MAX_PERSONAL_DEFAULT,
+  } satisfies SettingDef<number>,
+};
+registerSettings(AUTOMATION_SETTINGS.maxPersonal);
+
+const PERM = "automation:automation:use" as const;
+type Ctx = HandlerCtx<Actor>;
+const Id = z.uuid();
+const iso = (d: Date | string | null): string | null => (d ? new Date(d).toISOString() : null);
+const Name = z.string().trim().min(1, "Tên automation không được để trống.").max(120);
+
+// ---- events (the matcher of 13A-2 reloads on them) -----------------------------------------------------------------------------------------
+
+const lifecycle = z.object({ automation_id: Id, kind: z.enum(AUTOMATION_KINDS), owner_user_id: Id.nullable(), tree_manager_id: Id.nullable(), version_id: Id.nullable().optional(), status: z.string().optional() });
+const owners = (p: z.infer<typeof lifecycle>): { users: string[] } => ({ users: [p.owner_user_id ?? p.tree_manager_id].filter((x): x is string => !!x) });
+export const automationEvents: EventDef[] = [
+  { name: "automation.automation.published", version: 1, schema: lifecycle, description: "Một automation được phát hành (có phiên bản mới).", audience: owners },
+  { name: "automation.automation.status_changed", version: 1, schema: lifecycle, description: "Automation được bật, tạm dừng.", audience: owners },
+  { name: "automation.automation.deleted", version: 1, schema: lifecycle, description: "Automation bị xoá.", audience: owners },
+];
+const lifecyclePayload = (a: AutomationRow, extra: { version_id?: string | null; status?: string } = {}) => ({ automation_id: a.id, kind: a.kind as "tree" | "personal", owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, ...extra });
+
+// ---- who may touch what --------------------------------------------------------------------------------------------------------------------
+
+interface Who {
+  userId: string;
+  admin: boolean;
+  /** The Manager at the root of a tree: the owner of the automations of that tree. */
+  treeOwner: boolean;
+}
+async function who(ctx: Ctx): Promise<Who> {
+  const p = await ctx.access.requirePrincipal();
+  return { userId: p.userId, admin: p.roles.includes("admin"), treeOwner: p.roles.includes("manager") && p.managerId === p.userId };
+}
+/** Tree automation: Admin or the owner of that tree. Personal: only its owner (Admin included: no business access). */
+export function canManage(w: Who, a: Pick<AutomationRow, "kind" | "ownerUserId" | "treeManagerId">): boolean {
+  return a.kind === "personal" ? a.ownerUserId === w.userId : w.admin || (w.treeOwner && a.treeManagerId === w.userId);
+}
+/** SQL of the rows a person may see (the same rule as `canManage`). */
+function visibleSql(w: Who): SQL {
+  const mine = and(eq(automations.kind, "personal"), eq(automations.ownerUserId, w.userId))!;
+  if (w.admin) return or(mine, eq(automations.kind, "tree"))!;
+  if (w.treeOwner) return or(mine, and(eq(automations.kind, "tree"), eq(automations.treeManagerId, w.userId)))!;
+  return mine;
+}
+async function load(ctx: Ctx, id: string, w?: Who): Promise<{ row: AutomationRow; who: Who }> {
+  const me = w ?? (await who(ctx));
+  const [row] = await ctx.db.select().from(automations).where(and(systemScope(), eq(automations.id, id), isNull(automations.deletedAt))).limit(1);
+  // The same answer for "not there" and "not yours": no hint that it exists.
+  if (!row || !canManage(me, row)) throw new AppError("not_found", "Không tìm thấy automation này.");
+  return { row, who: me };
+}
+
+/** The Manager a tree automation belongs to: must be an active Manager at the root of a tree. */
+async function assertTreeManager(db: Executor, id: string): Promise<Principal> {
+  const p = await loadPrincipal(db, id);
+  if (!p || p.status !== "active" || !p.roles.includes("manager") || p.managerId !== p.userId) throw new AppError("validation_error", "Chọn một Manager đang hoạt động làm chủ cây.", { reason: "tree_manager_invalid" });
+  return p;
+}
+
+async function assertPersonalQuota(ctx: Ctx, ownerId: string): Promise<void> {
+  const max = await readSetting(ctx.db, AUTOMATION_SETTINGS.maxPersonal);
+  const r = await ctx.db.execute(sql`SELECT count(*)::int AS n FROM automations WHERE /*scope:system*/ kind = 'personal' AND owner_user_id = ${ownerId}::uuid AND deleted_at IS NULL`);
+  if ((r.rows[0] as { n: number }).n >= max) throw new AppError("quota_exceeded", `Mỗi người tối đa ${max} automation cá nhân. Xoá bớt hoặc liên hệ Admin.`, { limit: max });
+}
+
+const registryEnv = (reg: () => Registry) => ({ operation: (name: string) => reg().get(name) });
+
+/** Admin edits an automation of a tree: the owner of the tree is told (design 3). The audit row is written by the executor. */
+async function tellTreeOwner(ctx: Ctx, w: Who, a: AutomationRow, action: string, key: string): Promise<void> {
+  if (!w.admin || a.kind !== "tree" || !a.treeManagerId || a.treeManagerId === w.userId) return;
+  const [me] = [...(await namesOf(ctx.db, [w.userId])).values()];
+  await notify.send(ctx.db as never, {
+    type: NOTIFICATION_TYPES.automationChangedByAdmin,
+    recipients: [a.treeManagerId],
+    actor: toActorRef(ctx.actor),
+    object: { type: "automation", id: a.id },
+    sourceEventId: stableId("automation.changed_by_admin", a.id, key),
+    render: () => ({ title: "Admin đã sửa automation của cây bạn", body: `${me?.full_name ?? "Admin"} ${action} automation "${a.name}".`, link: `/automation/${a.id}`, data: { automation_id: a.id, action } }),
+  });
+}
+
+// ---- output --------------------------------------------------------------------------------------------------------------------------------------
+
+const Summary = z.object({
+  id: Id,
+  kind: z.enum(AUTOMATION_KINDS),
+  name: z.string(),
+  description: z.string().nullable(),
+  status: z.enum(["draft", "active", "paused"]),
+  paused_reason: z.string().nullable(),
+  owner_user_id: Id.nullable(),
+  tree_manager_id: Id.nullable(),
+  owner_name: z.string().nullable(),
+  node_count: z.number().int(),
+  published_version: z.number().int().nullable(),
+  version: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
+
+async function publishedNumbers(db: Executor, rows: AutomationRow[]): Promise<Map<string, number>> {
+  const ids = rows.map((r) => r.publishedVersionId).filter((x): x is string => !!x);
+  if (!ids.length) return new Map();
+  const r = await db.execute(sql`SELECT id, version FROM automation_versions WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
+  return new Map((r.rows as { id: string; version: number }[]).map((x) => [x.id, x.version]));
+}
+const nodeCount = (a: AutomationRow): number => ((a.draft as Flow | null)?.nodes?.length ?? 0);
+async function summaries(db: Executor, rows: AutomationRow[]) {
+  const nums = await publishedNumbers(db, rows);
+  const names = await namesOf(db, [...new Set(rows.flatMap((r) => [r.ownerUserId ?? r.treeManagerId]).filter((x): x is string => !!x))]);
+  return rows.map((a) => ({
+    id: a.id, kind: a.kind as "tree" | "personal", name: a.name, description: a.description, status: a.status as "draft" | "active" | "paused", paused_reason: a.pausedReason,
+    owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, owner_name: names.get((a.ownerUserId ?? a.treeManagerId)!)?.full_name ?? null,
+    node_count: nodeCount(a), published_version: a.publishedVersionId ? (nums.get(a.publishedVersionId) ?? null) : null, version: a.version,
+    created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
+  }));
+}
+async function detail(db: Executor, a: AutomationRow) {
+  const [s] = await summaries(db, [a]);
+  return { ...s!, settings: AutomationSettingsSchema.parse(a.settings ?? {}), draft: a.draft, draft_etag: a.draftEtag };
+}
+
+/** Writes a draft of a flow that the structure check accepted; connections never travel in an export or an import (they belong to a scope). */
+function stripConnections(flow: Flow): Flow {
+  return { ...flow, nodes: flow.nodes.map((n) => (n.type === "http.request" && n.config.connection_id !== undefined ? { ...n, config: { ...n.config, connection_id: undefined } } : n)) };
+}
+function structureOrThrow(raw: unknown): Flow {
+  const r = parseFlowStructure(raw);
+  if (!r.ok) throw new AppError("validation_error", r.issues[0]?.message ?? "Luồng không hợp lệ.", { reason: "flow_invalid", issues: r.issues });
+  return r.flow;
+}
+
+const ExportDoc = z.object({ format: z.literal(AUTOMATION_FORMAT), name: Name, description: z.string().nullable().optional(), settings: z.unknown().optional(), flow: z.unknown() });
+const Etag = z.string().min(1).max(64);
+const newEtag = (): string => newId();
+
+// ---- operations ----------------------------------------------------------------------------------------------------------------------------------
+
+export const automationOperations = (registry: () => Registry) => {
+  const env = registryEnv(registry);
+  return [
+    defineQuery({
+      name: "automation.automation.list",
+      summary: "Danh sách automation của tôi và của cây tôi (Admin: mọi cây), mới sửa trước.",
+      description: "`scope`: `mine` (cá nhân của tôi), `tree` (automation của Quản lý Deal), `all` (mặc định).",
+      permission: PERM,
+      aiAllowed: true,
+      list: true,
+      input: z.object({ scope: z.enum(["mine", "tree", "all"]).default("all"), status: z.enum(["draft", "active", "paused"]).optional(), limit: z.coerce.number().int().min(1).max(500).optional() }),
+      output: Summary,
+      http: { method: "GET", path: "/automations" },
+      handler: async (ctx, i): Promise<ListOutput> => {
+        const w = await who(ctx);
+        const cond = [systemScope(), isNull(automations.deletedAt), visibleSql(w)];
+        if (i.scope === "mine") cond.push(eq(automations.kind, "personal"));
+        if (i.scope === "tree") cond.push(eq(automations.kind, "tree"));
+        if (i.status) cond.push(eq(automations.status, i.status));
+        const rows = await ctx.db.select().from(automations).where(and(...cond)).orderBy(desc(automations.updatedAt), desc(automations.id)).limit(i.limit ?? 200);
+        return { items: await summaries(ctx.db, rows), nextCursor: null, total: rows.length };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.automation.get",
+      summary: "Chi tiết một automation: bản nháp (luồng), mã etag của nháp, cài đặt, bản đang chạy.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ id: Id }),
+      output: Detail,
+      http: { method: "GET", path: "/automations/:id" },
+      handler: async (ctx, i) => detail(ctx.db, (await load(ctx, i.id)).row),
+    }),
+
+    defineCommand({
+      name: "automation.automation.create",
+      summary: "Tạo automation (bản nháp). Cá nhân: của tôi. Quản lý Deal: Admin hoặc Manager chủ cây.",
+      description: "`tree_manager_id`: chỉ Admin cần chọn (Manager chủ cây); Manager chủ cây tự là chính mình. `flow` không bắt buộc, tối đa 60 bước.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ kind: z.enum(AUTOMATION_KINDS), name: Name, description: z.string().trim().max(500).nullable().optional(), tree_manager_id: Id.optional(), flow: z.unknown().optional(), settings: AutomationSettingsSchema.partial().optional() }),
+      output: Detail,
+      http: { method: "POST", path: "/automations", status: 201 },
+      handler: async (ctx, i) => {
+        const w = await who(ctx);
+        let treeManagerId: string | null = null;
+        let ownerId: string | null = null;
+        if (i.kind === "personal") {
+          if (i.tree_manager_id) throw new AppError("validation_error", "Automation cá nhân không thuộc cây nào.", { reason: "tree_manager_not_allowed" });
+          ownerId = w.userId;
+          await assertPersonalQuota(ctx, w.userId);
+        } else {
+          if (!w.admin && !w.treeOwner) throw new AppError("forbidden", "Chỉ Manager chủ cây hoặc Admin tạo automation của Quản lý Deal.");
+          treeManagerId = i.tree_manager_id ?? (w.treeOwner ? w.userId : null);
+          if (!treeManagerId) throw new AppError("validation_error", "Chọn Manager chủ cây.", { reason: "tree_manager_required" });
+          if (!w.admin && treeManagerId !== w.userId) throw new AppError("forbidden", "Chỉ tạo automation cho cây của chính bạn.");
+          await assertTreeManager(ctx.db, treeManagerId);
+        }
+        const flow = i.flow === undefined ? EMPTY_FLOW : stripConnections(structureOrThrow(i.flow));
+        const [row] = await ctx.db
+          .insert(automations)
+          .values({ kind: i.kind, ownerUserId: ownerId, treeManagerId, name: i.name, description: i.description ?? null, settings: AutomationSettingsSchema.parse(i.settings ?? {}), draft: flow, draftEtag: newEtag(), createdBy: w.userId, updatedBy: w.userId })
+          .returning();
+        ctx.audit({ type: "automation", id: row!.id, details: { kind: i.kind, name: i.name, tree_manager_id: treeManagerId } });
+        await tellTreeOwner(ctx, w, row!, "tạo", stableId("create", row!.id));
+        return detail(ctx.db, row!);
+      },
+    }),
+
+    defineCommand({
+      name: "automation.automation.update",
+      summary: "Đổi tên, mô tả, cài đặt của automation (không đổi luồng: dùng bản nháp).",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ id: Id, version: z.coerce.number().int().min(1), name: Name.optional(), description: z.string().trim().max(500).nullable().optional(), settings: AutomationSettingsSchema.partial().optional() }),
+      output: Detail,
+      http: { method: "PATCH", path: "/automations/:id" },
+      handler: async (ctx, i) => {
+        const { row, who: w } = await load(ctx, i.id);
+        const set: Partial<AutomationRow> = {};
+        if (i.name !== undefined) set.name = i.name;
+        if (i.description !== undefined) set.description = i.description;
+        if (i.settings) set.settings = AutomationSettingsSchema.parse({ ...(row.settings as object), ...i.settings });
+        const next = await versionedUpdate(ctx.db, automations, { id: row.id, expectedVersion: i.version, set, actor: toActorRef(ctx.actor), where: systemScope() });
+        ctx.audit({ type: "automation", id: row.id, details: { name: row.name, fields: Object.keys(set) } });
+        await tellTreeOwner(ctx, w, row, "sửa thông tin", stableId("update", row.id, ctx.requestId));
+        return detail(ctx.db, next as AutomationRow);
+      },
+    }),
+
+    defineCommand({
+      name: "automation.automation.delete",
+      summary: "Xoá automation (xoá mềm). Các lượt chạy cũ còn trong lịch sử.",
+      permission: PERM,
+      aiAllowed: false,
+      emits: ["automation.automation.deleted"],
+      input: z.object({ id: Id, version: z.coerce.number().int().min(1) }),
+      output: z.object({ id: Id, deleted: z.literal(true) }),
+      http: { method: "DELETE", path: "/automations/:id" },
+      handler: async (ctx, i) => {
+        const { row, who: w } = await load(ctx, i.id);
+        await softDelete(ctx.db, automations, { id: row.id, expectedVersion: i.version, actor: toActorRef(ctx.actor), where: systemScope() });
+        await ctx.emit("automation.automation.deleted", { aggregateType: "automation", aggregateId: row.id, payload: lifecyclePayload(row) });
+        ctx.audit({ type: "automation", id: row.id, details: { name: row.name, kind: row.kind } });
+        await tellTreeOwner(ctx, w, row, "xoá", stableId("delete", row.id));
+        return { id: row.id, deleted: true as const };
+      },
+    }),
+
+    defineCommand({
+      name: "automation.automation.duplicate",
+      summary: "Nhân bản automation: sao chép bản nháp và cài đặt thành một automation mới ở trạng thái Nháp.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ id: Id, name: Name.optional() }),
+      output: Detail,
+      http: { method: "POST", path: "/automations/:id/duplicate", status: 201 },
+      handler: async (ctx, i) => {
+        const { row, who: w } = await load(ctx, i.id);
+        if (row.kind === "personal") await assertPersonalQuota(ctx, w.userId);
+        const [copy] = await ctx.db
+          .insert(automations)
+          .values({ kind: row.kind, ownerUserId: row.ownerUserId, treeManagerId: row.treeManagerId, name: i.name ?? `${row.name} (bản sao)`.slice(0, 120), description: row.description, settings: row.settings, draft: stripConnections(row.draft as Flow), draftEtag: newEtag(), createdBy: w.userId, updatedBy: w.userId })
+          .returning();
+        ctx.audit({ type: "automation", id: copy!.id, details: { from: row.id, name: copy!.name } });
+        await tellTreeOwner(ctx, w, copy!, "nhân bản", stableId("duplicate", copy!.id));
+        return detail(ctx.db, copy!);
+      },
+    }),
+
+    defineCommand({
+      name: "automation.draft.save",
+      summary: "Lưu luồng của bản nháp. `etag` là mã nháp lúc đọc: nháp đã đổi thì báo xung đột (không ghi đè).",
+      description: "Chỉ kiểm cấu trúc (loại bước, mã, tối đa 60 bước) để lưu được khi bước còn dở; cấu hình đầy đủ kiểm ở `publish_check`.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ id: Id, etag: Etag, flow: z.unknown() }),
+      output: z.object({ id: Id, etag: z.string(), node_count: z.number().int(), saved_at: z.string() }),
+      http: { method: "PUT", path: "/automations/:id/draft" },
+      handler: async (ctx, i) => {
+        const { row, who: w } = await load(ctx, i.id);
+        const flow = stripConnections(structureOrThrow(i.flow));
+        const etag = newEtag();
+        const upd = await ctx.db
+          .update(automations)
+          .set({ draft: flow, draftEtag: etag, version: sql`${automations.version} + 1`, updatedAt: sql`now()`, updatedBy: w.userId })
+          .where(and(systemScope(), eq(automations.id, row.id), eq(automations.draftEtag, i.etag), isNull(automations.deletedAt)))
+          .returning({ updatedAt: automations.updatedAt });
+        if (!upd[0]) throw new AppError("conflict", "Bản nháp đã được sửa ở nơi khác. Tải lại rồi sửa tiếp.", { reason: "draft_etag", current_etag: row.draftEtag });
+        ctx.audit({ type: "automation", id: row.id, details: { name: row.name, nodes: flow.nodes.length } });
+        // one notice per hour per Admin while editing, not one per save
+        await tellTreeOwner(ctx, w, row, "sửa luồng của", stableId("draft", row.id, w.userId, new Date().toISOString().slice(0, 13)));
+        return { id: row.id, etag, node_count: flow.nodes.length, saved_at: iso(upd[0].updatedAt)! };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.automation.publish_check",
+      summary: "Kiểm bản nháp trước khi phát hành: một trigger, luồng hình cây, đủ ô bắt buộc, biến trỏ lên trên, không thao tác bị cấm. Trả danh sách lỗi theo bước.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ id: Id }),
+      output: z.object({ ok: z.boolean(), issues: z.array(FlowIssueSchema) }),
+      http: { method: "GET", path: "/automations/:id/publish-check" },
+      handler: async (ctx, i) => {
+        const { row } = await load(ctx, i.id);
+        const issues = checkFlow(row.draft, env);
+        return { ok: issues.length === 0, issues };
+      },
+    }),
+
+    defineCommand({
+      name: "automation.automation.publish",
+      summary: "Phát hành bản nháp thành phiên bản mới. Lần đầu thì automation chuyển sang Đang chạy; đang Tạm dừng thì vẫn Tạm dừng.",
+      description: "`etag`: mã của nháp người dùng vừa kiểm; nháp đã đổi thì báo xung đột. Lượt đang chờ (Trì hoãn) chạy tiếp theo phiên bản cũ.",
+      permission: PERM,
+      aiAllowed: false,
+      emits: ["automation.automation.published"],
+      input: z.object({ id: Id, etag: Etag }),
+      output: z.object({ id: Id, version: z.number().int(), version_id: Id, status: z.enum(["draft", "active", "paused"]) }),
+      http: { method: "POST", path: "/automations/:id/publish" },
+      handler: async (ctx, i) => {
+        const { row, who: w } = await load(ctx, i.id);
+        if (row.draftEtag !== i.etag) throw new AppError("conflict", "Bản nháp đã đổi sau lần kiểm. Tải lại rồi phát hành.", { reason: "draft_etag", current_etag: row.draftEtag });
+        const issues = checkFlow(row.draft, env);
+        if (issues.length) throw new AppError("validation_error", `Chưa phát hành được: ${issues[0]!.message}`, { reason: "publish_check", issues: issues.slice(0, 50) as FlowIssue[], issue_count: issues.length });
+        const [last] = (await ctx.db.execute(sql`SELECT coalesce(max(version), 0)::int AS v FROM automation_versions WHERE /*scope:system*/ automation_id = ${row.id}::uuid`)).rows as { v: number }[];
+        const number = (last?.v ?? 0) + 1;
+        const [ver] = await ctx.db.insert(automationVersions).values({ automationId: row.id, version: number, flow: row.draft, publishedBy: w.userId }).returning();
+        const status = row.status === "draft" ? "active" : row.status;
+        await ctx.db.update(automations).set({ publishedVersionId: ver!.id, status, pausedReason: status === "active" ? null : row.pausedReason, version: sql`${automations.version} + 1`, updatedAt: sql`now()`, updatedBy: w.userId }).where(and(systemScope(), eq(automations.id, row.id)));
+        await ctx.emit("automation.automation.published", { aggregateType: "automation", aggregateId: row.id, payload: lifecyclePayload(row, { version_id: ver!.id, status }) });
+        ctx.audit({ type: "automation", id: row.id, details: { name: row.name, version: number } });
+        await tellTreeOwner(ctx, w, row, `phát hành phiên bản ${number} của`, stableId("publish", row.id, String(number)));
+        return { id: row.id, version: number, version_id: ver!.id, status: status as "draft" | "active" | "paused" };
+      },
+    }),
+
+    defineCommand({
+      name: "automation.automation.set_status",
+      summary: "Bật (Đang chạy) hoặc Tạm dừng automation đã phát hành.",
+      permission: PERM,
+      aiAllowed: false,
+      emits: ["automation.automation.status_changed"],
+      input: z.object({ id: Id, status: z.enum(["active", "paused"]), reason: z.string().trim().max(300).optional() }),
+      output: z.object({ id: Id, status: z.enum(["draft", "active", "paused"]) }),
+      http: { method: "POST", path: "/automations/:id/status" },
+      handler: async (ctx, i) => {
+        const { row, who: w } = await load(ctx, i.id);
+        if (i.status === "active" && !row.publishedVersionId) throw new AppError("validation_error", "Phát hành ít nhất một phiên bản rồi mới bật được.", { reason: "not_published" });
+        await ctx.db.update(automations).set({ status: i.status, pausedReason: i.status === "paused" ? (i.reason ?? "Tạm dừng thủ công") : null, version: sql`${automations.version} + 1`, updatedAt: sql`now()`, updatedBy: w.userId }).where(and(systemScope(), eq(automations.id, row.id)));
+        await ctx.emit("automation.automation.status_changed", { aggregateType: "automation", aggregateId: row.id, payload: lifecyclePayload(row, { status: i.status }) });
+        ctx.audit({ type: "automation", id: row.id, details: { name: row.name, status: i.status } });
+        await tellTreeOwner(ctx, w, row, i.status === "active" ? "bật" : "tạm dừng", stableId("status", row.id, ctx.requestId));
+        return { id: row.id, status: i.status };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.version.list",
+      summary: "Các phiên bản đã phát hành của một automation, mới nhất trước.",
+      permission: PERM,
+      aiAllowed: true,
+      list: true,
+      input: z.object({ automation_id: Id }),
+      output: z.object({ id: Id, version: z.number().int(), published_by: Id.nullable(), published_by_name: z.string().nullable(), published_at: z.string(), is_current: z.boolean() }),
+      http: { method: "GET", path: "/automations/:automation_id/versions" },
+      handler: async (ctx, i): Promise<ListOutput> => {
+        const { row } = await load(ctx, i.automation_id);
+        const r = await ctx.db.select().from(automationVersions).where(and(systemScope(), eq(automationVersions.automationId, row.id))).orderBy(desc(automationVersions.version));
+        const names = await namesOf(ctx.db, r.map((v) => v.publishedBy).filter((x): x is string => !!x));
+        return {
+          items: r.map((v) => ({ id: v.id, version: v.version, published_by: v.publishedBy, published_by_name: v.publishedBy ? (names.get(v.publishedBy)?.full_name ?? null) : null, published_at: iso(v.publishedAt)!, is_current: v.id === row.publishedVersionId })),
+          nextCursor: null,
+          total: r.length,
+        };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.version.get",
+      summary: "Một phiên bản đã phát hành, kèm luồng của nó.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ id: Id }),
+      output: z.object({ id: Id, automation_id: Id, version: z.number().int(), flow: z.unknown(), published_by: Id.nullable(), published_at: z.string(), is_current: z.boolean() }),
+      http: { method: "GET", path: "/automation-versions/:id" },
+      handler: async (ctx, i) => {
+        const [v] = await ctx.db.select().from(automationVersions).where(and(systemScope(), eq(automationVersions.id, i.id))).limit(1);
+        if (!v) throw new AppError("not_found", "Không tìm thấy phiên bản này.");
+        const { row } = await load(ctx, v.automationId);
+        return { id: v.id, automation_id: v.automationId, version: v.version, flow: v.flow, published_by: v.publishedBy, published_at: iso(v.publishedAt)!, is_current: v.id === row.publishedVersionId };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.automation.export",
+      summary: "Xuất automation ra JSON `soe-automation/1` (luồng và cài đặt, không kèm khoá hay Kết nối).",
+      description: "`source`: `draft` (mặc định) hoặc `published` (bản đang chạy).",
+      permission: PERM,
+      aiAllowed: true,
+      audit: "always",
+      input: z.object({ id: Id, source: z.enum(["draft", "published"]).default("draft") }),
+      output: ExportDoc,
+      http: { method: "GET", path: "/automations/:id/export" },
+      handler: async (ctx, i) => {
+        const { row } = await load(ctx, i.id);
+        let flow = row.draft as Flow;
+        if (i.source === "published") {
+          if (!row.publishedVersionId) throw new AppError("validation_error", "Automation chưa phát hành.", { reason: "not_published" });
+          const [v] = await ctx.db.select().from(automationVersions).where(and(systemScope(), eq(automationVersions.id, row.publishedVersionId))).limit(1);
+          flow = v!.flow as Flow;
+        }
+        ctx.audit({ type: "automation", id: row.id, details: { name: row.name, source: i.source } });
+        return { format: AUTOMATION_FORMAT, name: row.name, description: row.description, settings: row.settings, flow: stripConnections(flow) };
+      },
+    }),
+
+    defineCommand({
+      name: "automation.automation.import",
+      summary: "Nhập automation từ JSON `soe-automation/1` thành một automation mới ở trạng thái Nháp.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ kind: z.enum(AUTOMATION_KINDS), tree_manager_id: Id.optional(), name: Name.optional(), document: z.unknown() }),
+      output: Detail,
+      http: { method: "POST", path: "/automations/import", status: 201 },
+      handler: async (ctx, i) => {
+        const d = ExportDoc.safeParse(i.document);
+        if (!d.success) throw new AppError("validation_error", `Tệp không phải ${AUTOMATION_FORMAT}: ${d.error.issues[0]?.message ?? "sai định dạng"}.`, { reason: "import_format" });
+        const settings = AutomationSettingsSchema.partial().safeParse(d.data.settings ?? {});
+        const create = registry().get("automation.automation.create");
+        // The same rules as creating by hand (who, quota, tree owner): reuse the command handler instead of copying its checks.
+        return (await create!.handler(ctx as never, { kind: i.kind, name: i.name ?? d.data.name, description: d.data.description ?? null, tree_manager_id: i.tree_manager_id, flow: d.data.flow, settings: settings.success ? settings.data : undefined })) as never;
+      },
+    }),
+
+    defineQuery({
+      name: "automation.node_catalog.list",
+      summary: "Danh mục bước (node) của automation: nhóm, tên, schema cấu hình (JSON Schema), nhánh, và các thao tác mà bước Gọi thao tác được chọn.",
+      description: "`operation`: trả thêm schema vào/ra của một thao tác. `output_for`: trả các trường đầu ra của một bước theo cấu hình hiện tại (cho bộ chọn biến).",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ operation: z.string().optional(), output_for: z.object({ type: z.string(), config: z.record(z.string(), z.unknown()).default({}) }).optional() }),
+      http: { method: "GET", path: "/automation-node-catalog" },
+      handler: async (ctx, i) => {
+        void ctx;
+        const schema = (s: z.ZodType | undefined, io: "input" | "output") => {
+          if (!s) return null;
+          try {
+            return z.toJSONSchema(s, { unrepresentable: "any", io, reused: "inline" });
+          } catch {
+            return null;
+          }
+        };
+        const ops = registry().list().filter((o) => isOperationAllowedForAutomation(o).allowed);
+        const picked = i.operation ? registry().get(i.operation) : undefined;
+        const outFor = i.output_for ? nodeDef(i.output_for.type)?.outputSchema(i.output_for.config) : undefined;
+        return {
+          groups: NODE_GROUPS.map((g) => ({ key: g, label: NODE_GROUP_LABELS[g] })),
+          limits: { max_nodes: AUTOMATION_MAX_NODES },
+          nodes: allNodeDefs().map((d) => ({ type: d.type, group: d.group, label: d.label, description: d.description, handles: d.handles, on_error: d.onError, retryable: d.retryable, config_schema: schema(d.config, "input"), output_fields: d.outputSchema({}) })),
+          operations: ops.map((o) => ({ name: o.name, summary: o.summary, kind: o.kind })),
+          operation_detail: picked && isOperationAllowedForAutomation(picked).allowed ? { name: picked.name, summary: picked.summary, description: picked.description ?? null, kind: picked.kind, input_schema: schema(picked.input, "input"), output_schema: schema(picked.output, "output") } : null,
+          output_fields: outFor ?? null,
+        };
+      },
+    }),
+  ];
+};

@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { assertFileDownload } from "./file-gate";
 import { z } from "zod";
-import { AppError } from "@soe/shared";
+import { AppError, toActorRef } from "@soe/shared";
 import { files, newId, softDelete, type Executor } from "@soe/db";
 import type { Config } from "../../config";
 import { ownedBy } from "../../auth/access";
@@ -146,7 +146,7 @@ export function fileOperations(cfg: Config, storage: StorageDriver) {
         await softDelete(ctx.db, files, {
           id: i.id,
           expectedVersion: i.version,
-          actor: { userId: ctx.actor.userId, via: ctx.actor.via, connectionId: ctx.actor.connectionId, automationId: ctx.actor.automationId },
+          actor: toActorRef(ctx.actor),
           historyTableId: "files",
           where: ownedBy(files.ownerId, ctx.actor.userId),
         });

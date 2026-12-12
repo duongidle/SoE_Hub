@@ -26,6 +26,7 @@ export async function writeAudit(ex: Executor, e: AuditEntry): Promise<void> {
     via: e.actor?.via ?? e.client?.via ?? null,
     connectionId: e.actor?.connectionId ?? null,
     automationId: e.actor?.automationId ?? null,
+    runId: e.actor?.runId ?? null,
     ip: e.actor?.ip ?? e.client?.ip ?? null,
     userAgent: (e.actor?.userAgent ?? e.client?.userAgent)?.slice(0, 500) ?? null,
     errorCode: e.errorCode ?? null,
