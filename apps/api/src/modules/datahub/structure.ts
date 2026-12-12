@@ -172,7 +172,7 @@ export async function createTableIn(ctx: Pick<HandlerCtx, "db" | "actor" | "emit
   if (dh.systemKey) {
     const clash = await ctx.db.execute(sql`SELECT 1 FROM dh_tables t JOIN dh_datahubs d ON d.id = t.datahub_id
       WHERE /*scope*/ t.template_id IS NOT NULL AND t.deleted_at IS NULL AND t.name_norm = lower(btrim(${name})) AND (t.datahub_id = ${dh.id}::uuid OR EXISTS (SELECT 1 FROM dh_shares s WHERE s.grantee_id = ${ctx.actor.userId}::uuid AND s.datahub_id = t.datahub_id AND (s.table_id IS NULL OR s.table_id = t.id)))`);
-    if (clash.rows.length) throw new AppError("conflict", "Đã có một bảng template tên này. Hãy đặt tên khác.", { reason: "duplicate_name" });
+    if (clash.rows.length) throw new AppError("conflict", "Đã có một bảng template tên này. Đặt tên khác.", { reason: "duplicate_name" });
   }
   const id = newId();
   try {

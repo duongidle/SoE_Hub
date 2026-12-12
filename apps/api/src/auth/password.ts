@@ -18,7 +18,7 @@ export function assertPasswordPolicy(pw: string, ctx: { email?: string | null } 
   const len = [...pw].length;
   if (len < PASSWORD_MIN) throw new AppError("password_rejected", `Mật khẩu cần tối thiểu ${PASSWORD_MIN} ký tự.`, { reason: "too_short" });
   if (len > PASSWORD_MAX) throw new AppError("password_rejected", `Mật khẩu tối đa ${PASSWORD_MAX} ký tự.`, { reason: "too_long" });
-  if (isCommonPassword(pw)) throw new AppError("password_rejected", "Mật khẩu này quá phổ biến, dễ bị đoán. Hãy chọn mật khẩu khác.", { reason: "common" });
+  if (isCommonPassword(pw)) throw new AppError("password_rejected", "Mật khẩu này quá phổ biến, dễ bị đoán. Chọn mật khẩu khác.", { reason: "common" });
   const local = ctx.email?.split("@")[0]?.toLowerCase();
   if (local && local.length >= 3 && pw.toLowerCase() === local) {
     throw new AppError("password_rejected", "Mật khẩu không được trùng với tên email.", { reason: "same_as_email" });

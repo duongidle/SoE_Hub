@@ -54,7 +54,7 @@ export function ErrorState({ error, onRetry, title = "Không tải được dữ
   );
 }
 
-export function NoAccessState({ title = "Không có quyền", hint = "Bạn không được mở mục này. Nếu cần, hãy nhờ chủ datahub chia sẻ." }: { title?: string; hint?: string }) {
+export function NoAccessState({ title = "Không có quyền", hint = "Bạn không được mở mục này. Nếu cần, nhờ chủ datahub chia sẻ." }: { title?: string; hint?: string }) {
   return (
     <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-2 px-4 py-12 text-center">
       <span aria-hidden className="mb-1 inline-flex size-10 items-center justify-center rounded-full bg-warn-bg text-warn">

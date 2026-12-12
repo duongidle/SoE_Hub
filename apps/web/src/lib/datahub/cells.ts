@@ -29,7 +29,7 @@ export function readOnlyReason(col: Column, level: Level, row?: Pick<Row, "can_e
   const lock = row?.locked?.["*"] ?? row?.locked?.[col.key];
   if (lock) return lock;
   if (row?.can_edit === false) return "Bạn xem được dòng này nhưng không sửa được. Người tham gia deal cần bật \"Cho phép leader sửa deal của tôi\".";
-  if (col.autofill) return "Cột này do hệ thống điền từ cột Người tham gia, hãy sửa ở đó.";
+  if (col.autofill) return "Cột này do hệ thống điền từ cột Người tham gia. Sửa ở đó.";
   if (COMPUTED_TYPES.has(col.type)) return "Cột này do công thức tính, không sửa trực tiếp.";
   if (col.type === "auto_number") return "Số tự tăng do hệ thống điền.";
   if (SYSTEM_TYPES.has(col.type)) return "Cột hệ thống, không sửa được.";

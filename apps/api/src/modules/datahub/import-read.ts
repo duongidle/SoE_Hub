@@ -172,7 +172,7 @@ export class XlsxBook implements SourceBook {
     try {
       zip = await JSZip.loadAsync(bytes);
     } catch {
-      throw new AppError("validation_error", "File không phải .xlsx hợp lệ (không mở được). Hãy lưu lại bằng Excel hoặc Google Sheets rồi thử lại.");
+      throw new AppError("validation_error", "File không phải .xlsx hợp lệ (không mở được). Lưu lại bằng Excel hoặc Google Sheets rồi thử lại.");
     }
     const book = new XlsxBook(zip);
     await book.load();
@@ -449,7 +449,7 @@ export type SourceKind = "xlsx" | "csv";
 export async function openBook(bytes: Buffer, filename: string): Promise<SourceBook & { prepare?(i: number): Promise<void> }> {
   const isZip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b;
   if (isZip) return XlsxBook.open(bytes);
-  if (/\.xlsx?$/i.test(filename) && !isZip) throw new AppError("validation_error", "File Excel cũ (.xls) hoặc bị hỏng. Hãy lưu lại thành .xlsx rồi thử lại.");
+  if (/\.xlsx?$/i.test(filename) && !isZip) throw new AppError("validation_error", "File Excel cũ (.xls) hoặc bị hỏng. Lưu lại thành .xlsx rồi thử lại.");
   const text = new TextDecoder("utf-8").decode(bytes);
   if (text.includes("\u0000")) throw new AppError("validation_error", "File không phải văn bản CSV hay .xlsx.");
   const base = filename.replace(/\.[^.]+$/, "") || "Sheet1";
@@ -499,7 +499,7 @@ export async function fetchGoogleSheet(link: string, maxBytes: number, fetchImpl
     if (!/(^|\.)(google\.com|googleusercontent\.com)$/.test(host)) throw new AppError("validation_error", "Google trả về địa chỉ lạ, đã dừng.");
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || /text\/html/i.test(type)) {
-      throw new AppError("validation_error", "Không tải được Google Sheet. Hãy đặt chia sẻ là \"Bất kỳ ai có đường liên kết đều có thể xem\", hoặc tải về .xlsx rồi nhập file.", { status: res.status });
+      throw new AppError("validation_error", "Không tải được Google Sheet. Đặt chia sẻ là \"Bất kỳ ai có đường liên kết đều có thể xem\", hoặc tải về .xlsx rồi nhập file.", { status: res.status });
     }
     const len = Number(res.headers.get("content-length") ?? 0);
     if (len > maxBytes) throw new AppError("payload_too_large", `Google Sheet quá lớn (tối đa ${Math.floor(maxBytes / 1024 / 1024)} MB).`);

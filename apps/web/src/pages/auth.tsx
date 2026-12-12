@@ -117,7 +117,7 @@ export function CodeFlowPage({ purpose }: { purpose: "activate" | "reset" }) {
           }}
         >
           <p className="text-sm text-muted-foreground">
-            Hệ thống không gửi email. Sau khi bấm nút, mã 6 số được gửi qua thông báo trong ứng dụng cho leader, manager hoặc Admin của bạn. Hãy liên hệ họ để xin mã.
+            Hệ thống không gửi email. Sau khi bấm nút, mã 6 số được gửi qua thông báo trong ứng dụng cho leader, manager hoặc Admin của bạn. Liên hệ họ để xin mã.
           </p>
           <Field label="Email công ty">
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />

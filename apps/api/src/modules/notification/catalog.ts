@@ -219,7 +219,7 @@ defineNotification({
   mandatory: true,
   priority: "important",
   recipients: (ev) => [(ev.payload as { user_id: string }).user_id],
-  render: (ev) => ({ title: "Tài khoản bị khoá tạm thời", body: `Có người nhập sai mật khẩu quá nhiều lần, tài khoản của bạn bị khoá ${(ev.payload as { minutes: number }).minutes} phút. Nếu không phải bạn, hãy đổi mật khẩu sau khi mở khoá.` }),
+  render: (ev) => ({ title: "Tài khoản bị khoá tạm thời", body: `Có người nhập sai mật khẩu quá nhiều lần, tài khoản của bạn bị khoá ${(ev.payload as { minutes: number }).minutes} phút. Nếu không phải bạn, đổi mật khẩu sau khi mở khoá.` }),
 });
 
 // ---- Rows: participants of a deal, Probation KPI ---------------------------------------------------------------------------------------------

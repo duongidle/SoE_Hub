@@ -219,27 +219,27 @@ export function authOperations(cfg: Config) {
         ctx.audit({ type: "auth_code", details: { email: i.email, purpose: i.purpose } });
         assertPasswordPolicy(i.password, { email: i.email });
         const row = await pendingCode(ctx.db, i.email, i.purpose);
-        if (!row || row.expiresAt.getTime() <= Date.now()) throw new AppError("code_invalid", "Không có mã đang chờ hoặc mã đã hết hạn. Hãy xin mã mới.");
+        if (!row || row.expiresAt.getTime() <= Date.now()) throw new AppError("code_invalid", "Không có mã đang chờ hoặc mã đã hết hạn. Xin mã mới.");
         ctx.audit({ type: "auth_code", id: row.id, details: { email: i.email, purpose: i.purpose } });
         if (!safeEqual(codeHash(cfg.AUTH_SECRET, row.id, i.code), row.codeHash)) {
           const attempts = row.attempts + 1;
           const dead = attempts >= CODE_MAX_ATTEMPTS;
           await ctx.outside.update(authCodes).set({ attempts, status: dead ? "dead" : "pending" }).where(eq(authCodes.id, row.id));
-          throw new AppError("code_invalid", dead ? "Nhập sai mã quá 5 lần, mã đã bị huỷ. Hãy xin mã mới." : "Mã không đúng.", { attempts_left: CODE_MAX_ATTEMPTS - attempts });
+          throw new AppError("code_invalid", dead ? "Nhập sai mã quá 5 lần, mã đã bị huỷ. Xin mã mới." : "Mã không đúng.", { attempts_left: CODE_MAX_ATTEMPTS - attempts });
         }
         const used = await ctx.db
           .update(authCodes)
           .set({ status: "used", usedAt: sql`now()` })
           .where(and(eq(authCodes.id, row.id), eq(authCodes.status, "pending")))
           .returning({ id: authCodes.id });
-        if (used.length === 0) throw new AppError("code_invalid", "Mã vừa được dùng hoặc bị huỷ. Hãy xin mã mới.");
+        if (used.length === 0) throw new AppError("code_invalid", "Mã vừa được dùng hoặc bị huỷ. Xin mã mới.");
         const hash = await hashPassword(i.password);
         let u = row.userId ? ((await ctx.db.select().from(users).where(eq(users.id, row.userId)).limit(1).for("update"))[0] ?? null) : null;
         if (u?.status === "locked") throw new AppError("account_locked", "Tài khoản đã bị khoá. Liên hệ quản lý của bạn.");
         if (!u) {
           // Self-registering guest (auth.auto_guest_sale): the account is created now, when the email is proven.
           if (i.purpose !== "activate" || !(await readSetting(ctx.db, SETTINGS.autoGuestSale))) throw new AppError("code_invalid");
-          if (await findPersonByEmail(ctx.db, i.email)) throw new AppError("code_invalid", "Email này vừa được thêm vào org chart. Hãy xin mã mới.");
+          if (await findPersonByEmail(ctx.db, i.email)) throw new AppError("code_invalid", "Email này vừa được thêm vào org chart. Xin mã mới.");
           const [created] = await ctx.db
             .insert(users)
             .values({ email: i.email, fullName: i.email.split("@")[0]!, roles: ["guest"], guestPreset: "sale", status: "active", passwordHash: hash, passwordChangedAt: new Date(), activatedAt: new Date() })

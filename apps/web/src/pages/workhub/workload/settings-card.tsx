@@ -89,7 +89,7 @@ export function WorkloadSettings({ catalog, rows, loaded }: { catalog: CatalogEn
       <CardHeader><CardTitle>Workload</CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
         <p className="text-muted-foreground">Một bộ số cho cả hệ thống, có hiệu lực ngay. Leader và Manager chỉ gán ca cho từng người.</p>
-        <Group<WorkloadParams> {...common} title="Sức chứa và ngưỡng" settingKey={KEYS.params} check={(v) => (PARAM_FIELDS.some((f) => !Number.isFinite(v[f.key])) ? "Hãy nhập số cho mọi ô." : null)}>
+        <Group<WorkloadParams> {...common} title="Sức chứa và ngưỡng" settingKey={KEYS.params} check={(v) => (PARAM_FIELDS.some((f) => !Number.isFinite(v[f.key])) ? "Nhập số cho mọi ô." : null)}>
           {(v, set) => (
             <div className="grid gap-2 sm:grid-cols-2">
               {PARAM_FIELDS.map((f) => <Field key={f.key} label={`${f.label} (${f.unit})`}><Input type="number" step={f.step ?? 1} value={v[f.key]} onChange={(e) => set({ ...v, [f.key]: Number(e.target.value) })} aria-label={f.label} /></Field>)}

@@ -114,7 +114,7 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
           const names = ids.map((id) => picks.find((p) => p.id === id)?.name).filter(Boolean);
           setError(`${names.length ? names.join(", ") : "Có người được nhắc"} không xem được ${NOUN[target.type]} này. Bỏ nhắc tên hoặc chọn người khác.`);
         } else if (e instanceof ApiError && e.code === "conflict") {
-          setError("Nội dung vừa được người khác sửa. Đã tải lại, hãy chọn lại đoạn rồi bình luận.");
+          setError("Nội dung vừa được người khác sửa. Đã tải lại. Chọn lại đoạn rồi bình luận.");
           onConflict?.();
         } else setError(e instanceof Error ? e.message : "Không gửi được bình luận.");
         failed = true;

@@ -297,7 +297,7 @@ export function validateName(name: string, columns: Pick<Column, "id" | "name">[
   const r = DhNameSchema.safeParse(name);
   if (!r.success) return r.error.issues[0]?.message ?? "Tên không hợp lệ.";
   const key = nameKey(r.data);
-  if (columns.some((c) => c.id !== selfId && nameKey(c.name) === key)) return "Bảng này đã có một cột tên này. Hãy đặt tên khác.";
+  if (columns.some((c) => c.id !== selfId && nameKey(c.name) === key)) return "Tên cột đã có trong bảng. Đặt tên khác.";
   return null;
 }
 

@@ -9,15 +9,15 @@ export function pgError(e: unknown): { code?: string; constraint?: string; messa
 }
 
 const UNIQUE_MESSAGES: Record<string, string> = {
-  dh_datahubs_owner_name_uq: "Bạn đã có một datahub tên này. Hãy đặt tên khác.",
-  dh_tables_name_uq: "Datahub này đã có một bảng tên này. Hãy đặt tên khác.",
-  dh_columns_name_uq: "Bảng này đã có một cột tên này. Hãy đặt tên khác.",
-  dh_columns_custom_name_uq: "Bạn đã có một cột riêng tên này trong bảng. Hãy đặt tên khác.",
+  dh_datahubs_owner_name_uq: "Bạn đã có một datahub tên này. Đặt tên khác.",
+  dh_tables_name_uq: "Datahub này đã có một bảng tên này. Đặt tên khác.",
+  dh_columns_name_uq: "Tên cột đã có trong bảng. Đặt tên khác.",
+  dh_columns_custom_name_uq: "Bạn đã có một cột riêng tên này trong bảng. Đặt tên khác.",
   dh_columns_role_uq: "Đã có một cột khác giữ vai trò này.",
-  dh_templates_name_uq: "Cây này đã có một bảng template tên này. Hãy đặt tên khác.",
-  mt_sources_name_uq: "Datahub này đã có một nguồn dữ liệu tên này. Hãy đặt tên khác.",
-  mt_metrics_name_uq: "Datahub này đã có một chỉ số tên này. Hãy đặt tên khác.",
-  mt_dashboards_name_uq: "Datahub này đã có một dashboard tên này. Hãy đặt tên khác.",
+  dh_templates_name_uq: "Cây này đã có một bảng template tên này. Đặt tên khác.",
+  mt_sources_name_uq: "Datahub này đã có một nguồn dữ liệu tên này. Đặt tên khác.",
+  mt_metrics_name_uq: "Datahub này đã có một chỉ số tên này. Đặt tên khác.",
+  mt_dashboards_name_uq: "Datahub này đã có một dashboard tên này. Đặt tên khác.",
 };
 
 /** Turns a unique violation on a name index into a Vietnamese `conflict`; rethrows everything else. */
@@ -51,7 +51,7 @@ export const rowNotEditable = (rowId: string): never => {
 };
 
 export const bulkCreateOff = (): never => {
-  throw new AppError("forbidden", "Chủ bảng không cho thành viên thêm nhiều dòng một lúc (nhập file, dán, API hàng loạt). Hãy thêm từng dòng.", { reason: DH_REASON.bulkCreateOff });
+  throw new AppError("forbidden", "Chủ bảng không cho thành viên thêm nhiều dòng một lúc (nhập file, dán, API hàng loạt). Thêm từng dòng.", { reason: DH_REASON.bulkCreateOff });
 };
 
 export const rowOutsideScope = (): never => {

@@ -239,7 +239,7 @@ export function Shell() {
   // The page of a person filling a form stands alone, with or without a login.
   if (path.startsWith("/f/") && shown.startsWith("/f/")) return <div className="min-h-dvh"><Outlet /></div>;
   if (meQ.isLoading) return <p className="p-6 text-sm text-muted-foreground">Đang tải...</p>;
-  if (meQ.error) return <p className="p-6 text-sm text-bad" role="alert">Không kết nối được máy chủ. Hãy tải lại trang sau ít phút.</p>;
+  if (meQ.error) return <p className="p-6 text-sm text-bad" role="alert">Không kết nối được máy chủ. Tải lại trang sau ít phút.</p>;
 
   // Signed out: only the public pages render. Everything else waits for the redirect above.
   if (!me || closing) {
@@ -402,7 +402,7 @@ export function Forbidden() {
   return (
     <div className="mx-auto mt-10 max-w-md text-center" role="alert">
       <h1 className="text-xl font-semibold">Không có quyền</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Tài khoản của bạn không được mở trang này. Nếu cần, hãy liên hệ quản lý hoặc Admin.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Tài khoản của bạn không được mở trang này. Nếu cần, liên hệ quản lý hoặc Admin.</p>
       <Link to="/" className="mt-4 inline-block text-sm text-primary underline">
         Về trang chủ
       </Link>

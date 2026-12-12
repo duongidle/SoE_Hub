@@ -106,7 +106,7 @@ async function markDependents(ctx: Ctx, tableId: string, keys: string[]): Promis
 /** A column name another live column of the table already uses (a custom column also may not take the name of a template column: module4 3.1). */
 async function assertNameFree(db: Executor, acc: TableAccess, name: string): Promise<void> {
   const res = await db.execute(sql`SELECT 1 FROM dh_columns WHERE ${acc.scope()} AND deleted_at IS NULL AND layer IS DISTINCT FROM 'custom' AND name_norm = lower(btrim(${name}))`);
-  if (res.rows.length) throw new AppError("conflict", "Bảng này đã có một cột mẫu tên này. Hãy đặt tên khác cho cột riêng.", { reason: "duplicate_name" });
+  if (res.rows.length) throw new AppError("conflict", "Bảng này đã có một cột mẫu tên này. Đặt tên khác cho cột riêng.", { reason: "duplicate_name" });
 }
 
 export interface ColumnExtra {

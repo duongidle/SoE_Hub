@@ -101,7 +101,7 @@ export function ImportDialog({ target, onClose, onImported }: { target: ImportTa
         if (!file) throw new Error("Chọn một file .xlsx hoặc .csv.");
         const lower = file.name.toLowerCase();
         const type = lower.endsWith(".xlsx") ? XLSX_TYPE : lower.endsWith(".csv") || lower.endsWith(".tsv") || lower.endsWith(".txt") ? "text/csv" : null;
-        if (!type) throw new Error("Chỉ nhận file .xlsx, .csv, .tsv. File Excel cũ (.xls) hãy lưu lại thành .xlsx.");
+        if (!type) throw new Error("Chỉ nhận file .xlsx, .csv, .tsv. File Excel cũ (.xls) cần lưu lại thành .xlsx.");
         const f = await uploadFile(file, type);
         return analyzeImport({ file_id: f.id });
       }

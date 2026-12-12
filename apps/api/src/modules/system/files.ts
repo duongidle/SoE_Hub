@@ -98,7 +98,7 @@ export function fileOperations(cfg: Config, storage: StorageDriver) {
         const row = await loadOwned(ctx, i.id);
         if (row.status === "ready") return toOut(row);
         const st = await storage.stat(row.storageKey);
-        if (!st) throw new AppError("validation_error", "Chưa thấy file trên kho lưu trữ. Hãy tải lên trước.");
+        if (!st) throw new AppError("validation_error", "Chưa thấy file trên kho lưu trữ. Tải lên trước.");
         if (st.sizeBytes !== row.sizeBytes) {
           throw new AppError("validation_error", "Dung lượng file tải lên không khớp với khai báo.", { declared: row.sizeBytes, actual: st.sizeBytes });
         }

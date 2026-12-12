@@ -25,7 +25,7 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 
 /** Asks permission, subscribes this browser and registers it with the server. Throws a Vietnamese message the page shows. */
 export async function enablePush(publicKey: string): Promise<void> {
-  if (!pushSupported()) throw new Error("Trình duyệt này không hỗ trợ thông báo đẩy. Trên iPhone, hãy thêm SoE Hub vào màn hình chính trước.");
+  if (!pushSupported()) throw new Error("Trình duyệt này không hỗ trợ thông báo đẩy. Trên iPhone, thêm SoE Hub vào màn hình chính trước.");
   const perm = await Notification.requestPermission();
   if (perm !== "granted") throw new Error("Trình duyệt chưa cho phép thông báo. Bật quyền thông báo cho trang này rồi thử lại.");
   const reg = await registration();

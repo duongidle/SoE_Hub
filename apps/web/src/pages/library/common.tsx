@@ -208,7 +208,7 @@ export function CopyButton({ getText, children, className, variant = "secondary"
       setDone(true);
       setTimeout(() => setDone(false), 1500);
     } catch {
-      notify.error("Không sao chép được, hãy chọn và chép tay");
+      notify.error("Không sao chép được, chọn và chép tay");
     }
   };
   return (

@@ -247,7 +247,7 @@ export function ServiceAccountsPage() {
       <p className="text-sm text-muted-foreground">Dùng cho hệ thống ngoài đẩy dữ liệu vào. Không đăng nhập web. Mỗi thao tác ghi tên tài khoản trong nhật ký. Token tiền tố <code>soe_svc_</code>, không cần duyệt.</p>
       {shown && (
         <Notice>
-          Token mới (chỉ hiện một lần, hãy lưu lại ngay): <code className="break-all font-mono" data-testid="new-token">{shown}</code>
+          Token mới (chỉ hiện một lần, lưu lại ngay): <code className="break-all font-mono" data-testid="new-token">{shown}</code>
         </Notice>
       )}
       <ErrorText error={q.error ?? toggle.error ?? revoke.error} />
@@ -758,7 +758,7 @@ export function TransferPage() {
             <CardTitle>Sẽ chuyển</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">
-            {stale && <p className="text-bad">Bạn đã đổi tài khoản sau khi xem trước. Hãy bấm Xem trước lại.</p>}
+            {stale && <p className="text-bad">Bạn đã đổi tài khoản sau khi xem trước. Bấm Xem trước lại.</p>}
             <GroupList groups={preview.data.groups} />
             <ErrorText error={run.error} />
             <div>
@@ -899,7 +899,7 @@ function SettingEditor({ def, row, loaded }: { def: CatalogItem; row: SettingRow
     const value = parse();
     if (typeof value === "number") {
       const { minimum, maximum } = def.schema ?? {};
-      if (!Number.isFinite(value)) return setLocalError("Hãy nhập một số.");
+      if (!Number.isFinite(value)) return setLocalError("Nhập một số.");
       if (minimum !== undefined && value < minimum) return setLocalError(`Giá trị tối thiểu là ${minimum}.`);
       if (maximum !== undefined && value > maximum) return setLocalError(`Giá trị tối đa là ${maximum}.`);
     }
@@ -976,7 +976,7 @@ export function DatahubLimitsPage() {
   });
   const submit = () => {
     setLocalError(null);
-    if (!userId) return setLocalError("Hãy chọn một người.");
+    if (!userId) return setLocalError("Chọn một người.");
     const body = {} as Record<LimitKey, number | null>;
     for (const f of LIMIT_FIELDS) {
       const t = vals[f.key].trim();

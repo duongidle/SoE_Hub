@@ -62,7 +62,7 @@ export function ExportDialog({ table, query, visible, filtered, onClose }: { tab
   const running = !!jobId && (!d || d.status === "pending" || d.status === "running");
   const retry = () => {
     setDlError(null);
-    if (d) void jobDownload(d.id).then((r) => saveFromUrl(r.url, r.filename)).catch(() => setDlError("File đã hết hạn (giữ 24 giờ). Hãy xuất lại."));
+    if (d) void jobDownload(d.id).then((r) => saveFromUrl(r.url, r.filename)).catch(() => setDlError("File đã hết hạn sau 24 giờ. Xuất lại để tải."));
   };
 
   return (

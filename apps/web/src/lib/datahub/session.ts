@@ -210,7 +210,7 @@ export class TableSession {
         if (ids.length) this.store.patch(await fetchRowsByIds(this.table.id, ids.slice(0, 100)).catch(() => []));
         const first = d.conflicts?.[0];
         const rowNo = first ? this.store.rowAt(this.store.indexOf(first.row_id))?.row_no : undefined;
-        return first ? `Ô "${first.name}"${rowNo ? ` ở dòng #${rowNo}` : ""} vừa được người khác sửa. Đã tải giá trị mới, hãy sửa lại.` : "Dòng vừa được người khác sửa. Đã tải giá trị mới, hãy sửa lại.";
+        return first ? `Ô "${first.name}"${rowNo ? ` ở dòng #${rowNo}` : ""} vừa được người khác sửa. Đã tải giá trị mới. Sửa lại.` : "Dòng vừa được người khác sửa. Đã tải giá trị mới. Sửa lại.";
       }
       if (e.code === "validation_error" && d?.issues?.length) {
         const i = d.issues[0]!;

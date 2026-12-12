@@ -32,7 +32,7 @@ async function readAll(storage: StorageDriver, key: string): Promise<Buffer> {
 }
 
 async function openJobBook(storage: StorageDriver, job: Pick<JobRow, "sourceKey" | "sourceName">): Promise<SourceBook & { prepare?(i: number): Promise<void> }> {
-  if (!job.sourceKey) throw new AppError("not_found", "File nguồn đã hết hạn (giữ 24 giờ). Hãy tải lên lại.");
+  if (!job.sourceKey) throw new AppError("not_found", "File nguồn đã hết hạn sau 24 giờ. Tải lên lại.");
   return openBook(await readAll(storage, job.sourceKey), job.sourceName ?? "import.csv");
 }
 
@@ -248,7 +248,7 @@ async function prepare(ctx: Ctx, storage: StorageDriver, job: Pick<JobRow, "sour
     }
     const rs = resolveSheet(book, m, analysis, existing, mapping.import_formulas);
     const newCols = rs.columns.filter((c) => !c.existing).length;
-    if (newCols > 0 && existingTable && existingTable.level !== "owner") blocking.push(`Sheet "${m.sheet}": chỉ chủ datahub mới tạo được cột mới; hãy ghép mọi cột vào cột có sẵn.`);
+    if (newCols > 0 && existingTable && existingTable.level !== "owner") blocking.push(`Sheet "${m.sheet}": chỉ chủ datahub mới tạo được cột mới. Ghép mọi cột vào cột có sẵn.`);
     if (m.write === "replace" && existingTable && existingTable.level === "view") blocking.push(`Sheet "${m.sheet}": bạn chỉ có quyền xem bảng này.`);
     if (existing.length + newCols > limits.columns) {
       blocking.push(`Sheet "${m.sheet}": bảng sẽ có ${existing.length + newCols} cột, vượt giới hạn ${limits.columns} cột mỗi bảng. Bỏ bớt cột ở bước ghép cột.`);
@@ -533,7 +533,7 @@ const MAX_TEXT = 5_000_000;
 async function loadSourceJob(ctx: Ctx, id: string, status: "draft"): Promise<JobRow> {
   const job = await loadJob(ctx.db, id, ctx.actor.userId);
   if (job.kind !== "import") throw new AppError("not_found", "Không tìm thấy việc nhập.");
-  if (job.status !== status) throw new AppError("conflict", job.status === "pending" || job.status === "running" ? "Việc nhập này đã bắt đầu." : "Việc nhập này đã xong. Hãy tải file lên lại để nhập lần nữa.");
+  if (job.status !== status) throw new AppError("conflict", job.status === "pending" || job.status === "running" ? "Việc nhập này đã bắt đầu." : "Việc nhập này đã xong. Tải file lên lại để nhập lần nữa.");
   return job;
 }
 

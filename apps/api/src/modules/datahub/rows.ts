@@ -26,7 +26,7 @@ import { autofillColumns, dependentsOf, pushDownRows } from "./pushdown";
 
 /** A merged table is read-only for everyone, its owner included: its rows are written only by the worker (design module3 section 4.3). */
 export function assertWritable(access: TableAccess): void {
-  if (access.table.kind === "merged") throw new AppError("forbidden", "Bảng gộp chỉ đọc. Muốn sửa dữ liệu, hãy sửa ở bảng nguồn (mở dòng gốc từ cột \"Mã dòng gốc\").", { reason: "merged_table_read_only" });
+  if (access.table.kind === "merged") throw new AppError("forbidden", "Bảng gộp chỉ đọc. Sửa dữ liệu ở bảng nguồn (mở dòng gốc từ cột \"Mã dòng gốc\").", { reason: "merged_table_read_only" });
 }
 
 /** One operation of a row write (single calls are batches of one). */

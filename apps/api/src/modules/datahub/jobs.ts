@@ -135,7 +135,7 @@ async function runOne(env: JobEnv, job: JobRow): Promise<void> {
       return;
     }
     env.logger.error({ err: e, job: job.id, kind: job.kind }, "datahub job failed");
-    const msg = e instanceof AppError ? e.message : "Việc bị lỗi ngoài dự kiến. Thử lại; nếu vẫn lỗi hãy báo quản trị.";
+    const msg = e instanceof AppError ? e.message : "Việc bị lỗi ngoài dự kiến. Thử lại; nếu vẫn lỗi, báo quản trị.";
     await patchJob(env.db, job.id, { status: "failed", error: msg, finishedAt: new Date() });
     await tellJobEnd(env, job.id);
   }
@@ -259,7 +259,7 @@ export function jobOperations(cfg: Config, storage: StorageDriver) {
       http: { method: "GET", path: "/datahub/jobs/:job_id/download-url" },
       handler: async (ctx, i) => {
         const job = await loadJob(ctx.db, i.job_id, ctx.actor.userId);
-        if (job.status !== "done" || !job.resultKey || !job.resultName) throw new AppError("not_found", "File chưa sẵn sàng hoặc đã hết hạn (giữ 24 giờ). Hãy xuất lại.");
+        if (job.status !== "done" || !job.resultKey || !job.resultName) throw new AppError("not_found", "File chưa sẵn sàng hoặc đã hết hạn sau 24 giờ. Xuất lại để tải.");
         const d = await storage.createDownloadUrl({ key: job.resultKey, filename: job.resultName, contentType: job.resultType ?? "application/octet-stream", ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
         ctx.audit({ type: "datahub_job", id: job.id, details: { filename: job.resultName } });
         return { url: d.url, expires_at: d.expiresAt.toISOString(), filename: job.resultName };

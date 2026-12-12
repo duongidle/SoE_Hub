@@ -314,7 +314,7 @@ export function TokensPage() {
               <div className="rounded-md border bg-muted/40 p-3 text-sm" role="status">
                 <div className="flex flex-col gap-2" data-testid="new-connection">
                   <div>
-                    Token mới (chỉ hiện một lần, hãy lưu lại ngay): <code className="break-all font-mono">{create.data.token}</code>. Kết nối đang chờ Admin duyệt; dán lệnh dưới đây vào máy của bạn.
+                    Token mới (chỉ hiện một lần, lưu lại ngay): <code className="break-all font-mono">{create.data.token}</code>. Kết nối đang chờ Admin duyệt; dán lệnh dưới đây vào máy của bạn.
                   </div>
                   {Object.entries(installCommands(window.location.origin, create.data.token)).map(([k, v]) => (
                     <CopyBlock key={k} label={k} text={v} />

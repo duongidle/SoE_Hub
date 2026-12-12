@@ -75,7 +75,7 @@ function Review({ id, version, onDone }: { id: string; version: number; onDone: 
   });
   const d = q.data;
   const err = decide.error instanceof ApiError && decide.error.details?.reason === "skill_name_taken"
-    ? "Đã có skill xuất bản trùng tên. Hãy Trả lại để tác giả đổi tên, hoặc đánh dấu đây là phiên bản mới của skill đó."
+    ? "Đã có skill xuất bản trùng tên. Trả lại để tác giả đổi tên, hoặc đánh dấu đây là phiên bản mới của skill đó."
     : decide.error;
   return (
     <div className="rounded-card border border-border bg-card shadow-sm" data-testid="review-detail">

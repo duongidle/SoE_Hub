@@ -35,7 +35,7 @@ describe("column name", () => {
     expect(validateName("x".repeat(101), cols)).toBe("Tên tối đa 100 ký tự.");
   });
   it("refuses a name another column has, ignoring case and extra spaces, but not the column's own", () => {
-    expect(validateName("doanh THU", cols)).toBe("Bảng này đã có một cột tên này. Hãy đặt tên khác.");
+    expect(validateName("doanh THU", cols)).toBe("Tên cột đã có trong bảng. Đặt tên khác.");
     expect(validateName("doanh thu", cols, "a")).toBeNull();
     expect(validateName("Ngày chốt", cols)).toBeNull();
   });
@@ -101,7 +101,7 @@ describe("validateDraft", () => {
 describe("server errors under the right field", () => {
   const err = (status: number, code: string, message: string, details?: object) => new ApiError(status, { error: { code, message, details } } as never);
   it("puts a repeated name under the name", () => {
-    expect(columnError(err(409, "conflict", "Bảng này đã có một cột tên này. Hãy đặt tên khác.", { reason: "duplicate_name" }))).toEqual({ field: "name", message: "Bảng này đã có một cột tên này. Hãy đặt tên khác." });
+    expect(columnError(err(409, "conflict", "Tên cột đã có trong bảng. Đặt tên khác.", { reason: "duplicate_name" }))).toEqual({ field: "name", message: "Tên cột đã có trong bảng. Đặt tên khác." });
   });
   it("puts formula problems under the formula and link problems under the target table", () => {
     expect(columnError(err(400, "validation_error", "Không có cột \"X\" trong bảng này (công thức).", { position: { start: 1, end: 2 } })).field).toBe("formula");
