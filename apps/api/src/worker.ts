@@ -6,7 +6,7 @@ import { jobs } from "./jobs";
 import { registerTrashTables } from "./modules";
 import { ensureAllTrees, startDealDefaultsLoop } from "./modules/deal";
 import { startSamplePlanLoop } from "./modules/onboarding";
-import { startAutomationLoop } from "./modules/automation";
+import { closeJsPool, startAutomationLoop } from "./modules/automation";
 import { readSetting } from "./modules/system/settings-catalog";
 import { AUTOMATION_SETTINGS } from "./modules/automation";
 import { startTextExtractLoop } from "./modules/system/file-docs";
@@ -62,7 +62,7 @@ const jobLoop = startJobLoop({ db: c.db.db, executor: c.executor, storage: c.sto
 const texts = startTextExtractLoop(c.db.db, c.storage, c.logger, c.config.WORKER_OUTBOX_POLL_MS);
 
 // Automation (Module 13): the runs the matcher queued, up to the setting "số lượt chạy cùng lúc" at once; a run a dead worker left running is queued again.
-const automationRuns = startAutomationLoop({ db: c.db.db, executor: c.executor, registry: c.registry, logger: c.logger }, c.config.WORKER_OUTBOX_POLL_MS, () => readSetting(c.db.db, AUTOMATION_SETTINGS.maxConcurrent));
+const automationRuns = startAutomationLoop({ db: c.db.db, executor: c.executor, registry: c.registry, logger: c.logger, authSecret: c.config.AUTH_SECRET }, c.config.WORKER_OUTBOX_POLL_MS, () => readSetting(c.db.db, AUTOMATION_SETTINGS.maxConcurrent));
 
 const dispatcher = startOutboxDispatcher(c.db.db, defaultSubscribers(c.events, c.config.AUTH_SECRET, c.config), c.logger, c.config.WORKER_OUTBOX_POLL_MS);
 c.logger.info("worker started");
@@ -78,6 +78,7 @@ const shutdown = async (signal: string) => {
   await jobLoop.stop();
   await texts.stop();
   await automationRuns.stop();
+  await closeJsPool();
   await boss.stop({ graceful: true, timeout: 10_000 });
   await c.db.close();
   process.exit(0);

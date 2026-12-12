@@ -19,7 +19,7 @@ export const STEP_IO_MAX_CHARS = 16 * 1024;
 /** Outputs kept in `state.out` for a resume; a bigger one is not kept and its step runs again after a crash. */
 export const STATE_OUT_MAX_CHARS = 200 * 1024;
 
-export type TriggerKind = "row.created" | "row.updated" | "row.changed" | "row.deleted" | "schedule" | "manual";
+export type TriggerKind = "row.created" | "row.updated" | "row.changed" | "row.deleted" | "schedule" | "manual" | "webhook";
 
 /** The trigger of one run, as stored in `automation_runs.trigger`. */
 export interface RunTrigger {
@@ -38,6 +38,9 @@ export interface RunTrigger {
   /** Key of the schedule slot (`2026-12-12T08:30`, Vietnam time) or the person who ran it by hand. */
   scheduled_at?: string;
   by?: string;
+  /** Webhook: what the sender posted and the headers it set (credentials left out). */
+  body?: unknown;
+  headers?: Record<string, string>;
   /** A run made again from this one. */
   retry_of?: string;
 }

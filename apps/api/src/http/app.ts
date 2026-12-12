@@ -23,6 +23,7 @@ import { registerLocalStorageRoutes } from "./local-storage";
 import { AccessContext, scopeIncludes } from "../auth/access";
 import type { HttpResponder } from "../core/types";
 import { registerGoogleRoutes } from "../modules/auth/google";
+import { registerHookRoutes } from "../modules/automation";
 import { registerGoogleLinkRoutes } from "../modules/workspace/google/ops";
 import type { SseHub, SseSignal } from "./sse";
 import { invalidateMetricCache } from "../modules/metrics";
@@ -323,6 +324,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // ---- Google login (optional) ----------------------------------------------------------------------
   await registerGoogleRoutes(app as unknown as FastifyInstance, { config, db: deps.db.db });
+  // Incoming webhooks of Automation (Module 13 mục 7): outside `/api`, no session, the secret of the webhook is the credential.
+  await registerHookRoutes(app as unknown as FastifyInstance, { config, db: deps.db.db });
   await registerGoogleLinkRoutes(app as unknown as FastifyInstance, { config, db: deps.db.db });
 
   // ---- local storage driver (dev) -------------------------------------------------------------------

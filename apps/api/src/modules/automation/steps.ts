@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { AppError, businessDate, toActorRef, type Actor, type EdgeHandle, type FilterNode, type FlowNode } from "@soe/shared";
+import { AppError, businessDate, isAppError, toActorRef, type Actor, type EdgeHandle, type FilterNode, type FlowNode } from "@soe/shared";
 import type { AutomationRow, Db, Executor } from "@soe/db";
 import { loadPrincipal } from "../../auth/access";
 import type { Registry } from "../../core/registry";
@@ -13,6 +13,12 @@ import { evaluateCondition, getPath, resolveDeep, resolveTemplate, resolveValue,
 import { nodeDef } from "./node-catalog";
 import { runAsUser, type FlowTree, type RunTrigger } from "./run-model";
 import { findVariables } from "@soe/shared";
+import { SafeFetchError, safeFetch } from "../../core/safe-fetch";
+import { readSetting } from "../system/settings-catalog";
+import { connectionSecret } from "./connections";
+import { jsPool } from "./js-pool";
+import { AUTOMATION_SETTINGS } from "./settings";
+import { signBody } from "./signature";
 
 /**
  * What each step type does when the runner reaches it (design module13 6). A step gets the environment of the run (`StepEnv`), its validated configuration and
@@ -35,6 +41,18 @@ export interface StepOutcome {
   handle?: EdgeHandle | null;
   /** End the run here. */
   stop?: { status: "succeeded" | "failed"; reason: string };
+  /** Loop: the elements to walk (not stored; a loop taken up again after a wait reads the list again from the saved outputs above it). */
+  items?: unknown[];
+  /** Delay: leave the run `waiting` until this time; the steps above are kept and the run goes on from here. */
+  wait?: { until: Date };
+}
+
+/** What the process running the steps provides besides the database (the worker sets it; a test run has none of it and needs none). */
+export interface StepRuntime {
+  /** Key that opens the saved Connections (`AUTH_SECRET`). */
+  authSecret?: string;
+  /** Tests only: the HTTP node may call a local server. */
+  allowLocalHttp?: boolean;
 }
 
 export interface StepEnv {
@@ -50,6 +68,9 @@ export interface StepEnv {
   /** `test`: a trial run, everything is rolled back, nothing leaves the system. */
   mode: "real" | "test";
   now: Date;
+  runtime: StepRuntime;
+  /** Waiting already done by the Delay steps of this run (ms). */
+  delayedMs(): number;
   /** Runs an operation as the automation (checks that an automation may call it; an `Idempotency-Key` built from the run, the node, the iteration and `tag`). */
   call(op: string, input: Record<string, unknown>, at: { node: string; iteration: number; tag?: string }): Promise<unknown>;
 }
@@ -286,12 +307,25 @@ const taskCreate: StepFn = async (env, node, cfg, iteration) => {
     ...(cfg.row_table_id && cfg.row_id ? { row_table_id: cfg.row_table_id as string, row_id: need(cfg.row_id as string, env, "Mã dòng gắn") } : {}),
   };
   const t = (await env.call("workspace.task.create", input, at(node, iteration))) as { id: string };
-  return { input, output: { task_id: t.id } };
+  // The description is its own region of the task (`workspace.task.content.set`): written right after the task is made, with a key of its own.
+  const description = cfg.description ? str(cfg.description as string, env) : null;
+  if (description) await env.call("workspace.task.content.set", { id: t.id, region: "description", text: description }, at(node, iteration, "description"));
+  return { input: { ...input, ...(description ? { description } : {}) }, output: { task_id: t.id } };
 };
 
 const taskApplyTemplate: StepFn = async (env, node, cfg, iteration) => {
   const input = { id: cfg.template_id as string, table_id: cfg.row_table_id as string, row_id: need(cfg.row_id as string, env, "Mã dòng") };
   const r = (await env.call("workspace.template.apply_row", input, at(node, iteration))) as { tasks: { id: string; assignee_id: string | null }[] };
+  // "Người nhận" of the node: the tasks the template left without a person (no Leading found: they would sit in the Inbox of the automation) go to this person.
+  const assignee = cfg.assignee_id ? str(cfg.assignee_id as string, env) : null;
+  if (assignee) {
+    for (const t of r.tasks) {
+      if (t.assignee_id) continue;
+      const cur = (await env.call("workspace.task.get", { id: t.id }, at(node, iteration, `get:${t.id}`))) as { version: number };
+      await env.call("workspace.task.update", { id: t.id, version: cur.version, assignee_id: assignee }, at(node, iteration, `assign:${t.id}`));
+      t.assignee_id = assignee;
+    }
+  }
   // One notice for the batch to each person who got tasks (design 6.3): the tasks themselves are marked as made by an automation and send none.
   const per = new Map<string, number>();
   for (const t of r.tasks) if (t.assignee_id) per.set(t.assignee_id, (per.get(t.assignee_id) ?? 0) + 1);
@@ -307,12 +341,18 @@ const taskApplyTemplate: StepFn = async (env, node, cfg, iteration) => {
   return { input, output: { task_ids: r.tasks.map((t) => t.id), count: r.tasks.length } };
 };
 
+/** The states the Workhub commands can move a task to (design module13 6.3): one command each. */
+export const TASK_STATUS_CHOICES = ["todo", "doing", "done", "cancelled", "wont_do", "reopen"] as const;
 const taskSetStatus: StepFn = async (env, node, cfg, iteration) => {
   const id = need(cfg.task_id as string, env, "Mã việc");
-  const status = need(cfg.status as string, env, "Trạng thái").toLowerCase();
-  if (status === "todo" || status === "doing") await env.call("workspace.task.status.set", { id, status }, at(node, iteration));
-  else if (status === "done" || status === "complete") await env.call("workspace.task.complete", { id }, at(node, iteration));
-  else throw new StepError("not_supported", `Trạng thái "${status}" chưa đổi được bằng automation (dùng todo, doing hoặc done).`);
+  const status = need(cfg.status as string, env, "Trạng thái").toLowerCase().replace(/[\s-]+/g, "_");
+  const where = at(node, iteration);
+  if (status === "todo" || status === "doing") await env.call("workspace.task.status.set", { id, status }, where);
+  else if (status === "done" || status === "complete") await env.call("workspace.task.complete", { id, children: "keep" }, where);
+  else if (status === "cancelled" || status === "cancel") await env.call("workspace.task.cancel", { id, reason: str(cfg.reason as string | undefined, env) ?? `Huỷ bởi automation "${env.auto.name}".`.slice(0, 500), recurrence: "stop" }, where);
+  else if (status === "wont_do") await env.call("workspace.task.wont_do", { id }, where);
+  else if (status === "reopen") await env.call("workspace.task.reopen", { id }, where);
+  else throw new StepError("not_supported", `Trạng thái "${status}" không có. Dùng một trong: ${TASK_STATUS_CHOICES.join(", ")}.`);
   return { input: { id, status }, output: { task_id: id, status } };
 };
 
@@ -320,6 +360,132 @@ const commentCreate: StepFn = async (env, node, cfg, iteration) => {
   const input = { object_type: "task", object_id: need(cfg.task_id as string, env, "Mã việc"), body: need(cfg.body as string, env, "Nội dung bình luận") };
   const c = (await env.call("workspace.comment.create", input, at(node, iteration))) as { id: string };
   return { input, output: { comment_id: c.id } };
+};
+
+// ---- external, code, logic with time ---------------------------------------------------------------------------------------------------
+
+const MS = { minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
+/** Total waiting of one run (design 6.1). */
+export const MAX_DELAY_MS = 30 * MS.day;
+/** Elements of one loop (design 6.1). */
+export const MAX_LOOP_ITEMS = 500;
+/** A loop inside a loop numbers its iterations `outer * 1000 + inner + 1`; this is as deep as a number of 32 bits goes. */
+export const MAX_ITERATION = 2_000_000_000;
+
+/** A date or a date-time from a variable: a date alone means the start of that day in Vietnam time. */
+function parseWhen(v: unknown): Date {
+  const s = String(v ?? "").trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00+07:00`) : new Date(s);
+  if (!s || Number.isNaN(d.getTime())) throw new StepError("invalid_date", `"${s}" không phải ngày giờ.`);
+  return d;
+}
+
+const logicDelay: StepFn = async (env, _n, cfg) => {
+  let waitMs: number;
+  if (cfg.mode === "until") waitMs = Math.max(0, parseWhen(text(cfg.until as string, env)).getTime() - env.now.getTime());
+  else waitMs = Number(cfg.amount) * MS[cfg.unit as keyof typeof MS];
+  // What the earlier delays of this run already took (their outputs were kept) counts too.
+  const before = env.delayedMs();
+  if (before + waitMs > MAX_DELAY_MS) throw new StepError("delay_too_long", "Tổng thời gian trì hoãn của một lượt tối đa 30 ngày.", { waited_ms: before, asked_ms: waitMs });
+  const until = new Date(env.now.getTime() + waitMs);
+  return { input: { wait_ms: waitMs }, output: { resumed_at: until.toISOString(), waited_ms: waitMs }, ...(waitMs > 0 ? { wait: { until } } : {}) };
+};
+
+const logicLoop: StepFn = async (env, _n, cfg) => {
+  let items: unknown[];
+  if (cfg.source === "count") items = Array.from({ length: Number(cfg.count) }, (_, i) => i);
+  else {
+    const v = text(cfg.list as string, env);
+    if (v === null || v === undefined || v === "") items = [];
+    else if (Array.isArray(v)) items = v;
+    else throw new StepError("invalid_list", "Giá trị để lặp không phải là một danh sách.", { type: typeof v });
+  }
+  if (items.length > MAX_LOOP_ITEMS) throw new StepError("too_many_items", `Danh sách có ${items.length} phần tử, một vòng lặp tối đa ${MAX_LOOP_ITEMS}.`, { total: items.length });
+  return { input: { source: cfg.source }, output: { item: null, index: -1, total: items.length }, items };
+};
+
+const REPLY_HEADERS = ["content-type", "location", "retry-after", "etag"];
+const httpRequest: StepFn = async (env, node, cfg) => {
+  if (!(await readSetting(env.db, AUTOMATION_SETTINGS.httpEnabled))) throw new StepError("http_disabled", "Admin đã tắt việc gọi HTTP ra ngoài.");
+  const method = String(cfg.method ?? "GET").toUpperCase();
+  let url: URL;
+  try {
+    url = new URL(need(cfg.url as string, env, "Địa chỉ"));
+  } catch (e) {
+    if (e instanceof StepError) throw e;
+    throw new StepError("invalid_url", "Địa chỉ không hợp lệ (sau khi thay biến).");
+  }
+  for (const q of cfg.query as { name: string; value: string }[]) url.searchParams.append(q.name, str(q.value, env) ?? "");
+  const headers: Record<string, string> = {};
+  for (const h of cfg.headers as { name: string; value: string }[]) headers[h.name.trim()] = str(h.value, env) ?? "";
+
+  let payload: string | undefined;
+  if (cfg.body_mode !== "none" && cfg.body !== undefined && method !== "GET") {
+    const raw = typeof cfg.body === "string" ? text(cfg.body, env) : resolveDeep(cfg.body, env.data);
+    if (cfg.body_mode === "form") {
+      payload = typeof raw === "string" ? raw : new URLSearchParams(Object.entries((raw ?? {}) as Record<string, unknown>).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v ?? "")])).toString();
+      if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) headers["Content-Type"] = "application/x-www-form-urlencoded";
+    } else {
+      payload = typeof raw === "string" ? raw : JSON.stringify(raw ?? null);
+      if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) headers["Content-Type"] = "application/json";
+    }
+  }
+  const input = { method, url: url.origin + url.pathname, query: Object.fromEntries(url.searchParams), headers, body: payload === undefined ? undefined : payload.slice(0, 2000) };
+
+  const sent = { ...headers };
+  let secret: string | null = null;
+  if (cfg.connection_id) {
+    if (!env.runtime.authSecret) throw new StepError("not_configured", "Bộ chạy chưa có khoá để mở Kết nối.");
+    const c = await connectionSecret(env.db, env.runtime.authSecret, env.auto, cfg.connection_id as string).catch((e) => {
+      throw new StepError(isAppError(e) ? e.code : "internal_error", isAppError(e) ? e.message : "Không đọc được Kết nối.");
+    });
+    secret = c.secret;
+    if (c.authKind === "api_key_header") sent[c.headerName] = c.secret;
+    else if (c.authKind === "bearer") sent.Authorization = `Bearer ${c.secret}`;
+    else sent.Authorization = `Basic ${Buffer.from(c.secret).toString("base64")}`;
+  }
+  if (cfg.sign_hmac) {
+    if (!secret) throw new StepError("invalid_config", "Ký HMAC cần chọn một Kết nối (khoá của Kết nối dùng để ký).");
+    const ts = String(Math.floor(Date.now() / 1000));
+    sent["X-SoE-Timestamp"] = ts;
+    sent["X-SoE-Signature"] = signBody(secret, payload ?? "", ts);
+  }
+
+  let res;
+  try {
+    res = await safeFetch(url.toString(), { method, headers: sent, body: payload, allowAddresses: env.runtime.allowLocalHttp ? ["127.0.0.1", "::1"] : [] });
+  } catch (e) {
+    if (e instanceof SafeFetchError) throw new StepError(e.code === "blocked_address" ? "http_blocked" : e.code === "invalid_url" ? "invalid_url" : e.code === "too_large" ? "http_too_large" : e.code === "too_many_redirects" ? "http_redirects" : "http_network", e.message, undefined, e.code === "timeout" || e.code === "network");
+    throw e;
+  }
+  const textBody = res.body.toString("utf8");
+  let body: unknown = textBody;
+  if (/json/i.test(res.headers["content-type"] ?? "") || /^\s*[[{]/.test(textBody)) {
+    try {
+      body = JSON.parse(textBody);
+    } catch {
+      body = textBody;
+    }
+  }
+  const headersOut = Object.fromEntries(REPLY_HEADERS.filter((k) => res.headers[k] !== undefined).map((k) => [k, res.headers[k]!]));
+  // The server failed or asked us to slow down: a failure of the step (so "Thử lại" has a meaning). Any other status is an answer the flow can read (`{id.status}`).
+  if (res.status >= 500 || res.status === 429 || res.status === 408) throw new StepError("http_status", `Máy chủ trả mã ${res.status}.`, { status: res.status, body: typeof body === "string" ? body.slice(0, 500) : body }, true);
+  void node;
+  return { input, output: { status: res.status, ok: res.status >= 200 && res.status < 300, headers: headersOut, body } };
+};
+
+const webhookRespond: StepFn = async (env, _n, cfg) => {
+  const status = Number(cfg.status ?? 200);
+  const body = cfg.body === undefined ? null : typeof cfg.body === "string" ? text(cfg.body, env) : resolveDeep(cfg.body, env.data);
+  return { input: { status }, output: { status, body } };
+};
+
+const codeJs: StepFn = async (env, _n, cfg) => {
+  const input: Record<string, unknown> = {};
+  for (const i of cfg.inputs as { name: string; value: string }[]) input[i.name] = text(i.value, env) ?? null;
+  const r = await jsPool().run(cfg.code as string, input, Number(cfg.timeout_ms ?? 1000));
+  if (!r.ok) throw new StepError(r.code, r.message);
+  return { input: { inputs: input }, output: { result: JSON.parse(r.json) as unknown } };
 };
 
 export const STEP_FUNCTIONS: Partial<Record<string, StepFn>> = {
@@ -339,6 +505,11 @@ export const STEP_FUNCTIONS: Partial<Record<string, StepFn>> = {
   "task.apply_template": taskApplyTemplate,
   "task.set_status": taskSetStatus,
   "comment.create": commentCreate,
+  "logic.delay": logicDelay,
+  "logic.loop": logicLoop,
+  "http.request": httpRequest,
+  "webhook.respond": webhookRespond,
+  "code.js": codeJs,
 };
 
 /** Validates the configuration of a step with the schema of the catalog; a failure is a step error, not a crash. */

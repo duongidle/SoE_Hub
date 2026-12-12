@@ -7,6 +7,8 @@ export default defineConfig({
     worker: "src/worker.ts",
     // Server commands: admin:create, auth:reset-code.
     cli: "src/cli.ts",
+    // The thread of the JavaScript node of Automation (js-pool.ts starts it by file name).
+    "js-worker": "src/modules/automation/js-worker.mjs",
     // Migration runner (schema owner). Reads SQL files from MIGRATIONS_DIR.
     migrate: "../../packages/db/src/migrate-cli.ts",
   },

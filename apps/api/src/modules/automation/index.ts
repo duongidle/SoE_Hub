@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AUTOMATION_MAX_PERSONAL_DEFAULT, AutomationSettingsSchema, EMPTY_FLOW, toActorRef, type Flow } from "@soe/shared";
+import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AutomationSettingsSchema, EMPTY_FLOW, toActorRef, type Flow } from "@soe/shared";
 import { automations, automationVersions, newId, softDelete, versionedUpdate, type AutomationRow, type Executor } from "@soe/db";
 import { loadPrincipal, systemScope, type Principal } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
@@ -9,38 +9,27 @@ import type { EventDef } from "../../core/events";
 import type { ListOutput } from "../../core/types";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { namesOf } from "../org/view";
-import { readSetting, registerSettings, type SettingDef } from "../system/settings-catalog";
+import { readSetting } from "../system/settings-catalog";
+import { AUTOMATION_SETTINGS } from "./settings";
 import { canManage, load, visibleSql, who, type Ctx, type Who } from "./access";
 import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-catalog";
 import { isOperationAllowedForAutomation } from "./policy";
 import { checkFlow, FlowIssueSchema, parseFlowStructure, type FlowIssue } from "./publish-check";
+import { ensureWebhooks } from "./webhooks";
+import type { Config } from "../../config";
 
 /** Module 13 (13A-1): automation as data: the model, who may edit it, the draft, publishing and versions. Running it is 13A-2. Design `module13-automation.md` 3, 8.1, 8.6, 10. */
 for (const t of ["automations", "automation_versions", "automation_runs", "automation_run_steps", "automation_connections", "automation_webhooks"]) registerOwnedTable(t);
 
-export const AUTOMATION_SETTINGS = {
-  maxPersonal: {
-    key: "automation.max_personal",
-    label: "Automation cá nhân tối đa mỗi người",
-    description: "Số automation cá nhân (không tính đã xoá) một người được tạo.",
-    schema: z.number().int().min(1).max(200),
-    default: AUTOMATION_MAX_PERSONAL_DEFAULT,
-  } satisfies SettingDef<number>,
-  maxConcurrent: {
-    key: "automation.max_concurrent",
-    label: "Số lượt automation chạy cùng lúc",
-    description: "Số lượt chạy automation tối đa chạy đồng thời trên toàn hệ thống; các lượt khác xếp hàng.",
-    schema: z.number().int().min(1).max(16),
-    default: 4,
-  } satisfies SettingDef<number>,
-};
-registerSettings(AUTOMATION_SETTINGS.maxPersonal);
-registerSettings(AUTOMATION_SETTINGS.maxConcurrent);
+export { AUTOMATION_SETTINGS };
 export { canManage };
 export { automationMatcher } from "./matcher";
 export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
 export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type RunnerDeps } from "./runner";
 export { purgeRuns, runScheduleTick } from "./maintenance";
+export { automationConnectionOperations } from "./connections";
+export { automationWebhookOperations, registerHookRoutes } from "./webhooks";
+export { closeJsPool } from "./js-pool";
 
 const PERM = "automation:automation:use" as const;
 const Id = z.uuid();
@@ -131,7 +120,7 @@ async function detail(db: Executor, a: AutomationRow) {
   return { ...s!, settings: AutomationSettingsSchema.parse(a.settings ?? {}), draft: a.draft, draft_etag: a.draftEtag };
 }
 
-/** Writes a draft of a flow that the structure check accepted; connections never travel in an export or an import (they belong to a scope). */
+/** Connections never travel in an export or an import (they belong to a scope); a draft keeps its own. */
 function stripConnections(flow: Flow): Flow {
   return { ...flow, nodes: flow.nodes.map((n) => (n.type === "http.request" && n.config.connection_id !== undefined ? { ...n, config: { ...n.config, connection_id: undefined } } : n)) };
 }
@@ -147,7 +136,7 @@ const newEtag = (): string => newId();
 
 // ---- operations ----------------------------------------------------------------------------------------------------------------------------------
 
-export const automationOperations = (registry: () => Registry) => {
+export const automationOperations = (registry: () => Registry, config: Config) => {
   const env = registryEnv(registry);
   return [
     defineQuery({
@@ -206,7 +195,7 @@ export const automationOperations = (registry: () => Registry) => {
           if (!w.admin && treeManagerId !== w.userId) throw new AppError("forbidden", "Chỉ tạo automation cho cây của chính bạn.");
           await assertTreeManager(ctx.db, treeManagerId);
         }
-        const flow = i.flow === undefined ? EMPTY_FLOW : stripConnections(structureOrThrow(i.flow));
+        const flow = i.flow === undefined ? EMPTY_FLOW : structureOrThrow(i.flow);
         const [row] = await ctx.db
           .insert(automations)
           .values({ kind: i.kind, ownerUserId: ownerId, treeManagerId, name: i.name, description: i.description ?? null, settings: AutomationSettingsSchema.parse(i.settings ?? {}), draft: flow, draftEtag: newEtag(), createdBy: w.userId, updatedBy: w.userId })
@@ -270,7 +259,7 @@ export const automationOperations = (registry: () => Registry) => {
         if (row.kind === "personal") await assertPersonalQuota(ctx, w.userId);
         const [copy] = await ctx.db
           .insert(automations)
-          .values({ kind: row.kind, ownerUserId: row.ownerUserId, treeManagerId: row.treeManagerId, name: i.name ?? `${row.name} (bản sao)`.slice(0, 120), description: row.description, settings: row.settings, draft: stripConnections(row.draft as Flow), draftEtag: newEtag(), createdBy: w.userId, updatedBy: w.userId })
+          .values({ kind: row.kind, ownerUserId: row.ownerUserId, treeManagerId: row.treeManagerId, name: i.name ?? `${row.name} (bản sao)`.slice(0, 120), description: row.description, settings: row.settings, draft: row.draft as Flow, draftEtag: newEtag(), createdBy: w.userId, updatedBy: w.userId })
           .returning();
         ctx.audit({ type: "automation", id: copy!.id, details: { from: row.id, name: copy!.name } });
         await tellTreeOwner(ctx, w, copy!, "nhân bản", stableId("duplicate", copy!.id));
@@ -289,7 +278,7 @@ export const automationOperations = (registry: () => Registry) => {
       http: { method: "PUT", path: "/automations/:id/draft" },
       handler: async (ctx, i) => {
         const { row, who: w } = await load(ctx, i.id);
-        const flow = stripConnections(structureOrThrow(i.flow));
+        const flow = structureOrThrow(i.flow);
         const etag = newEtag();
         const upd = await ctx.db
           .update(automations)
@@ -327,7 +316,7 @@ export const automationOperations = (registry: () => Registry) => {
       aiAllowed: false,
       emits: ["automation.automation.published"],
       input: z.object({ id: Id, etag: Etag }),
-      output: z.object({ id: Id, version: z.number().int(), version_id: Id, status: z.enum(["draft", "active", "paused"]) }),
+      output: z.object({ id: Id, version: z.number().int(), version_id: Id, status: z.enum(["draft", "active", "paused"]), webhooks: z.array(z.object({ node_id: z.string(), path: z.string(), secret: z.string() })) }),
       http: { method: "POST", path: "/automations/:id/publish" },
       handler: async (ctx, i) => {
         const { row, who: w } = await load(ctx, i.id);
@@ -342,7 +331,9 @@ export const automationOperations = (registry: () => Registry) => {
         await ctx.emit("automation.automation.published", { aggregateType: "automation", aggregateId: row.id, payload: lifecyclePayload(row, { version_id: ver!.id, status }) });
         ctx.audit({ type: "automation", id: row.id, details: { name: row.name, version: number } });
         await tellTreeOwner(ctx, w, row, `phát hành phiên bản ${number} của`, stableId("publish", row.id, String(number)));
-        return { id: row.id, version: number, version_id: ver!.id, status: status as "draft" | "active" | "paused" };
+        // A webhook node gets its address and secret the first time it is published; the secret is shown here, once (`automation.webhook.rotate_secret` makes a new one).
+        const webhooks = await ensureWebhooks(ctx.db, config.AUTH_SECRET, row.id, row.draft as Flow);
+        return { id: row.id, version: number, version_id: ver!.id, status: status as "draft" | "active" | "paused", webhooks };
       },
     }),
 
@@ -440,7 +431,7 @@ export const automationOperations = (registry: () => Registry) => {
         const settings = AutomationSettingsSchema.partial().safeParse(d.data.settings ?? {});
         const create = registry().get("automation.automation.create");
         // The same rules as creating by hand (who, quota, tree owner): reuse the command handler instead of copying its checks.
-        return (await create!.handler(ctx as never, { kind: i.kind, name: i.name ?? d.data.name, description: d.data.description ?? null, tree_manager_id: i.tree_manager_id, flow: d.data.flow, settings: settings.success ? settings.data : undefined })) as never;
+        return (await create!.handler(ctx as never, { kind: i.kind, name: i.name ?? d.data.name, description: d.data.description ?? null, tree_manager_id: i.tree_manager_id, flow: stripConnections(structureOrThrow(d.data.flow)), settings: settings.success ? settings.data : undefined })) as never;
       },
     }),
 

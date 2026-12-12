@@ -334,7 +334,7 @@ def("task.apply_template", "workhub", {
   config: z.object({ template_id: Id, row_table_id: Id, row_id: Var, assignee_id: z.string().trim().min(1).optional() }),
   outputSchema: () => [f("task_ids", "Các việc đã tạo", "list"), f("count", "Số việc", "number")],
 });
-def("task.set_status", "workhub", { label: "Đổi trạng thái việc", description: "Đổi trạng thái một việc.", config: z.object({ task_id: Var, status: Text }), outputSchema: () => [f("task_id", "Mã việc", "text"), f("status", "Trạng thái", "text")] });
+def("task.set_status", "workhub", { label: "Đổi trạng thái việc", description: "Đổi trạng thái một việc: todo, doing, done, cancelled (kèm lý do), wont_do hoặc reopen.", config: z.object({ task_id: Var, status: Text, reason: z.string().optional() }), outputSchema: () => [f("task_id", "Mã việc", "text"), f("status", "Trạng thái", "text")] });
 def("comment.create", "workhub", { label: "Bình luận", description: "Thêm một bình luận vào việc.", config: z.object({ task_id: Var, body: Text }), outputSchema: () => [f("comment_id", "Mã bình luận", "text")] });
 
 // notify, operation

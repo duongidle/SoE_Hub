@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import { isAppError, toActorRef, type Actor, type EdgeHandle, type Flow, type FlowNode } from "@soe/shared";
-import { enqueueOutbox, writeAudit, type AutomationRow, type Db, type Executor } from "@soe/db";
+import { enqueueOutbox, newId, writeAudit, type AutomationRow, type Db, type Executor } from "@soe/db";
 import type { OperationExecutor } from "../../core/executor";
 import type { Registry } from "../../core/registry";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
@@ -13,7 +13,7 @@ import { type StepData } from "./expressions";
 import { isOperationAllowedForAutomation } from "./policy";
 import { markIndexDirty } from "./matcher";
 import { nodeDef } from "./node-catalog";
-import { STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
+import { MAX_ITERATION, STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
 import { evaluateCondition, type ConditionSpec } from "./expressions";
 import { MAX_STEPS_PER_RUN, STALE_RUN_MS, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
 
@@ -35,6 +35,10 @@ export interface RunnerDeps {
   logger: Logger;
   /** Base of the wait between two tries of a step (ms); tests use a small one. */
   retryBaseMs?: number;
+  /** Key that opens the saved Connections of the HTTP node (`AUTH_SECRET`). */
+  authSecret?: string;
+  /** Tests only: the HTTP node may call a local server. */
+  allowLocalHttp?: boolean;
 }
 
 // ---- storing a step ----------------------------------------------------------------------------------------------------------------------
@@ -74,18 +78,20 @@ function toStepError(e: unknown, logger?: Logger): StepError {
   return new StepError("internal_error", "Lỗi hệ thống khi chạy bước.", undefined, true);
 }
 /** Codes a second try cannot change. */
-const NO_RETRY = new Set(["forbidden", "not_found", "validation_error", "period_locked", "conflict", "invalid_config", "missing_value", "formula_error", "not_supported", "automation_forbidden", "ai_not_allowed", "quota_exceeded"]);
+const NO_RETRY = new Set(["js_error", "js_timeout", "js_memory", "js_output_too_large", "http_blocked", "http_disabled", "http_too_large", "http_redirects", "invalid_url", "invalid_list", "too_many_items", "delay_too_long", "invalid_date", "not_configured", "forbidden", "not_found", "validation_error", "period_locked", "conflict", "invalid_config", "missing_value", "formula_error", "not_supported", "automation_forbidden", "ai_not_allowed", "quota_exceeded"]);
 
 // ---- the walk -----------------------------------------------------------------------------------------------------------------------------
 
 export interface FlowResult {
-  status: "succeeded" | "failed" | "skipped";
+  /** `waiting`: a Delay step was reached; the run sleeps until `resumeAt` and then goes on (the steps above are kept). */
+  status: "succeeded" | "failed" | "skipped" | "waiting";
   reason: string | null;
   steps: StepRecord[];
+  resumeAt?: Date;
 }
 
 export interface FlowRun {
-  deps: Pick<RunnerDeps, "registry" | "logger" | "retryBaseMs"> & { executor: OperationExecutor };
+  deps: Pick<RunnerDeps, "registry" | "logger" | "retryBaseMs" | "authSecret" | "allowLocalHttp"> & { executor: OperationExecutor };
   db: Executor;
   auto: AutomationRow;
   run: { id: string; chainDepth: number; trigger: RunTrigger };
@@ -114,8 +120,18 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
   const steps: StepRecord[] = [];
   const registry = f.deps.registry;
   const actor: Actor = automationActor(f.auto, f.run);
+  /** What the delays that already ran took (their saved outputs): the 30 days of a run count all of them. */
+  const delayedMs = (): number => {
+    let sum = 0;
+    for (const [key, v] of Object.entries(f.saved ?? {})) {
+      const node = f.tree.nodes.get(key.slice(0, key.lastIndexOf("#")));
+      if (node?.type === "logic.delay") sum += Number((v.output as { waited_ms?: number } | null)?.waited_ms) || 0;
+    }
+    return sum;
+  };
   const env: StepEnv = {
     db: f.db, registry, auto: f.auto, run: f.run, tree: f.tree, data, actor, mode: f.mode, now: new Date(),
+    runtime: { authSecret: f.deps.authSecret, allowLocalHttp: f.deps.allowLocalHttp }, delayedMs,
     async call(op, input, at) {
       const o = registry.get(op);
       const allowed = isOperationAllowedForAutomation(o);
@@ -154,6 +170,8 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
     if (prior) {
       data[nodeId] = prior.output;
       outcome = { output: prior.output, handle: prior.handle };
+      // The list of a loop is not kept: read it again (the same steps above gave the same outputs).
+      if (node.type === "logic.loop") outcome.items = (await STEP_FUNCTIONS["logic.loop"]!(env, node, stepConfig(node), iteration)).items;
     } else {
       const def = nodeDef(node.type);
       const policy = node.on_error ?? { mode: "stop" as const, retries: 3 };
@@ -210,8 +228,31 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
       end = { status: outcome.stop.status, reason: outcome.stop.reason, steps };
       return false;
     }
+    if (outcome.wait && !prior) {
+      end = { status: "waiting", reason: null, steps, resumeAt: outcome.wait.until };
+      return false;
+    }
     if (f.until === nodeId) return true;
+    if (node.type === "logic.loop") return walkLoop(node, iteration, outcome.items ?? []);
     return walkChildren(node, iteration, outcome.handle);
+  };
+
+  /** The body once per element (its steps carry the iteration number: it is part of their Idempotency-Key and of the stored step), then "Xong". */
+  const walkLoop = async (node: FlowNode, iteration: number, items: unknown[]): Promise<boolean> => {
+    const total = items.length;
+    const edgesOf = (handle: EdgeHandle) => (f.tree.children.get(node.id) ?? []).filter((e) => e.handle === handle);
+    for (let i = 0; i < total; i++) {
+      const inner = iteration * 1000 + i + 1;
+      if (inner > MAX_ITERATION) {
+        end = { status: "failed", reason: `Vòng lặp "${node.label || node.id}" lồng quá sâu.`, steps };
+        return false;
+      }
+      data[node.id] = { item: items[i], index: i, total };
+      for (const e of edgesOf("body")) if (!(await walk(e.target, inner))) return false;
+    }
+    data[node.id] = { item: null, index: total - 1, total };
+    for (const e of edgesOf("done")) if (!(await walk(e.target, iteration))) return false;
+    return true;
   };
 
   const walkChildren = async (node: FlowNode, iteration: number, handle: EdgeHandle | null | undefined): Promise<boolean> => {
@@ -256,7 +297,7 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
     const node = f.tree.nodes.get(f.tree.triggerId)!;
     const cfg = stepConfig(node) as { table_id?: string; condition?: ConditionSpec; only_when_becomes_match?: boolean };
     if (t.kind === "schedule") return { scheduled_at: t.scheduled_at ?? new Date().toISOString() };
-    if (node.type === "trigger.webhook") return { body: sample?.payload ?? null, headers: {} };
+    if (node.type === "trigger.webhook") return f.mode === "test" ? { body: sample?.payload ?? null, headers: {} } : { body: t.body ?? null, headers: t.headers ?? {} };
     const tableId = t.table_id ?? cfg.table_id;
     const rowId = sample?.row_id ?? t.row_id;
     if (!tableId || !rowId) return {};
@@ -299,9 +340,10 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
 /** Takes the oldest queued run that may start: due, and with no earlier run of the same automation and record still queued or running. */
 export async function claimRun(db: Db): Promise<Run | null> {
   return db.transaction(async (tx) => {
-    const r = await tx.execute(sql`SELECT q.id FROM automation_runs q WHERE /*scope:system*/ q.status = 'queued' AND q.available_at <= now()
+    // A `waiting` run (a Delay step) is taken up like a queued one once its time has come.
+    const r = await tx.execute(sql`SELECT q.id FROM automation_runs q WHERE /*scope:system*/ q.status IN ('queued', 'waiting') AND q.available_at <= now()
       AND NOT EXISTS (SELECT 1 FROM automation_runs o WHERE o.automation_id = q.automation_id AND q.record_key IS NOT NULL AND o.record_key = q.record_key AND o.id <> q.id
-        AND (o.status = 'running' OR (o.status = 'queued' AND o.available_at <= now() AND (o.created_at, o.id) < (q.created_at, q.id))))
+        AND (o.status = 'running' OR (o.status IN ('queued', 'waiting') AND o.available_at <= now() AND (o.created_at, o.id) < (q.created_at, q.id))))
       ORDER BY q.created_at, q.id LIMIT 1 FOR UPDATE OF q SKIP LOCKED`);
     const id = (r.rows[0] as { id: string } | undefined)?.id;
     if (!id) return null;
@@ -391,13 +433,18 @@ export async function executeRun(deps: RunnerDeps, run: Run): Promise<void> {
       start: triggerStart(base),
       async onStep(rec, saved) {
         await deps.db.execute(sql`INSERT INTO automation_run_steps (id, run_id, node_id, iteration, status, input, output, error, attempts, started_at, finished_at)
-          VALUES (gen_random_uuid(), ${run.id}::uuid, ${rec.node_id}, ${rec.iteration}, ${rec.status}, ${JSON.stringify(rec.input)}::jsonb, ${JSON.stringify(rec.output)}::jsonb, ${rec.error ? JSON.stringify(rec.error) : null}::jsonb, ${rec.attempts}, ${rec.started_at}::timestamptz, ${rec.finished_at}::timestamptz)`);
+          VALUES (${newId()}::uuid, ${run.id}::uuid, ${rec.node_id}, ${rec.iteration}, ${rec.status}, ${JSON.stringify(rec.input)}::jsonb, ${JSON.stringify(rec.output)}::jsonb, ${rec.error ? JSON.stringify(rec.error) : null}::jsonb, ${rec.attempts}, ${rec.started_at}::timestamptz, ${rec.finished_at}::timestamptz)`);
         const patch = saved ? JSON.stringify({ [saved.key]: { output: saved.output, handle: saved.handle ?? null } }) : "{}";
         const u = await deps.db.execute(sql`UPDATE automation_runs SET heartbeat_at = now(), state = jsonb_set(state, '{out}', coalesce(state -> 'out', '{}'::jsonb) || ${patch}::jsonb) WHERE /*scope:system*/ id = ${run.id}::uuid RETURNING status`);
         return (u.rows[0] as { status: string } | undefined)?.status === "running";
       },
     });
     if (out.status === "skipped" && out.reason === "Đã huỷ.") return;
+    if (out.status === "waiting") {
+      // A Delay step: the run sleeps until its time (`available_at`); the steps above are in `state.out` and are not run again.
+      await deps.db.execute(sql`UPDATE automation_runs SET status = 'waiting', available_at = ${out.resumeAt!.toISOString()}::timestamptz, heartbeat_at = now() WHERE /*scope:system*/ id = ${run.id}::uuid AND status = 'running'`);
+      return;
+    }
     await setRun(deps.db, run.id, out.status, out.reason);
     if (out.status === "failed") await tellFailure(deps, auto, run, out.reason ?? "Lỗi.");
   } catch (e) {

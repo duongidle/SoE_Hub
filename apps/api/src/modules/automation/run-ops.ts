@@ -312,7 +312,7 @@ export const automationRunOperations = (registry: () => Registry) => [
       } catch (e) {
         if (e instanceof Rollback) {
           ctx.audit({ type: "automation", id: a.id, details: { test: true, status: e.result.status, steps: e.result.steps.length } });
-          return { status: e.result.status, reason: e.result.reason, rolled_back: true as const, steps: e.result.steps };
+          return { status: e.result.status === "waiting" ? ("succeeded" as const) : e.result.status, reason: e.result.reason, rolled_back: true as const, steps: e.result.steps };
         }
         throw e;
       }
