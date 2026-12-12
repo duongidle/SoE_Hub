@@ -124,19 +124,26 @@ export function FocusScreen({ me }: { me: string }) {
     for (const s of list.data ?? []) { const d = vnDateOf(s.started_at); g.set(d, [...(g.get(d) ?? []), s]); }
     return [...g.entries()].sort((x, y) => (x[0] < y[0] ? 1 : -1));
   }, [list.data]);
+  const ended = (list.data ?? []).filter((s) => s.state === "ended");
+  const todayRows = ended.filter((s) => vnDateOf(s.started_at) === today);
+  const sum = (rows: FocusSession[]) => rows.reduce((n, r) => n + r.focus_sec, 0);
   return (
-    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="screen-focus">
-      <section className="rounded-card border border-border bg-card p-4 shadow-card">
+    <div className="contain-scroll-y grid min-h-0 flex-1 content-start items-start gap-4 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_380px]" data-testid="screen-focus">
+      <section className="rounded-card border border-border-soft bg-card p-6">
         {session || brk ? (
           <div className="mx-auto flex max-w-md flex-col gap-3">
             <FocusPanel variant="page" />
-            {canFloat() && <Button variant="ghost" className="self-center" data-testid="focus-float" onClick={() => openFloat({ key: "focus", kind: "focus" })}>Tách thành cửa sổ nổi</Button>}
+            {canFloat() && <Button variant="ghost" className="self-center" data-testid="focus-float" onClick={() => openFloat({ key: "focus", kind: "focus" })}>Cửa sổ nổi</Button>}
           </div>
         ) : <div className="mx-auto w-full max-w-md"><StartForm me={me} /></div>}
+        <div className="mt-6 flex justify-center border-t border-border-soft pt-4"><PomodoroSettings /></div>
       </section>
-      <section className="rounded-card border border-border bg-card p-4 shadow-card"><PomodoroSettings /></section>
-      <section className="rounded-card border border-border bg-card shadow-card">
-        <div className="flex items-center gap-2 px-3 py-2"><h3 className="flex-1 text-sm font-semibold">Phiên của tôi (14 ngày)</h3><Button variant="secondary" onClick={() => setManual(true)} data-testid="focus-manual-open"><Plus size={14} aria-hidden /> Phiên bù</Button></div>
+      <section className="rounded-card border border-border-soft bg-card">
+        <div className="flex items-center gap-2 px-4 py-3"><h3 className="flex-1 text-[15px] font-semibold">Phiên của tôi <span className="text-xs font-normal text-faint">14 ngày</span></h3><Button variant="secondary" onClick={() => setManual(true)} data-testid="focus-manual-open"><Plus size={14} aria-hidden /> Thêm phiên bù</Button></div>
+        <div className="grid grid-cols-2 divide-x divide-border-soft border-y border-border-soft text-center" data-testid="focus-summary">
+          <div className="px-3 py-2"><div className="text-xs text-muted-foreground">Hôm nay</div><div className="num text-lg font-semibold tabular-nums">{hoursText(sum(todayRows))}</div><div className="text-xs text-faint">{todayRows.length} phiên</div></div>
+          <div className="px-3 py-2"><div className="text-xs text-muted-foreground">14 ngày</div><div className="num text-lg font-semibold tabular-nums">{hoursText(sum(ended))}</div><div className="text-xs text-faint">{ended.length} phiên</div></div>
+        </div>
         {list.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           : days.length === 0 ? <EmptyState title="Chưa có phiên Focus nào" />
@@ -144,7 +151,7 @@ export function FocusScreen({ me }: { me: string }) {
             const total = rows.filter((r) => r.state === "ended").reduce((n, r) => n + r.focus_sec, 0);
             return (
               <div key={d} data-testid="focus-day">
-                <div className={cn("flex items-center justify-between bg-muted px-3 py-1 text-xs font-medium text-muted-foreground")}><span>{d === today ? `Hôm nay · ${d}` : d}</span><span className="tabular-nums" data-testid="focus-day-total">{hoursText(total)}</span></div>
+                <div className={cn("flex items-center justify-between bg-muted px-4 py-1 text-xs font-medium text-muted-foreground")}><span>{d === today ? `Hôm nay · ${d}` : d}</span><span className="tabular-nums" data-testid="focus-day-total">{hoursText(total)}</span></div>
                 <ul>{rows.map((s) => <SessionRow key={s.id} s={s} />)}</ul>
               </div>
             );
