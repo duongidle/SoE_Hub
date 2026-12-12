@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { formatCurrency, formatDate } from "@soe/shared";
 import { ArrowLeft, Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Button, ErrorText, Field, Input } from "@/components/ui/form";
+import { Button, ErrorText, Field, Input, Select } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { confirmPayments, matchCandidates, schedulePayments } from "@/lib/datahub/payment-api";
 import type { ReviewItem, ReviewKind } from "@/lib/datahub/period-api";
@@ -30,7 +30,7 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
   const [idx, setIdx] = useState(0);
   const [done, setDone] = useState<Set<string>>(new Set());
   // Edits per item (the defaults come from the item itself), so moving between items needs no effect.
-  const [ed, setEd] = useState<Record<string, { date?: string; amount?: string; later?: string; pick?: string }>>({});
+  const [ed, setEd] = useState<Record<string, { date?: string; amount?: string; later?: string; pick?: string; short?: "split" | "keep" }>>({});
   const cur: ReviewItem | undefined = items[idx];
   const d = cur?.detail ?? {};
   const e0 = (cur && ed[cur.row_id]) || {};
@@ -39,7 +39,9 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
   const amount = e0.amount ?? (defAmount === null ? "" : String(defAmount));
   const later = e0.later ?? plusDays(7);
   const pick = e0.pick ?? null;
-  const upd = (patch: { date?: string; amount?: string; later?: string; pick?: string }) => cur && setEd((m) => ({ ...m, [cur.row_id]: { ...m[cur.row_id], ...patch } }));
+  const short = e0.short ?? "split";
+  const setShort = (v: "split" | "keep") => upd({ short: v });
+  const upd = (patch: { date?: string; amount?: string; later?: string; pick?: string; short?: "split" | "keep" }) => cur && setEd((m) => ({ ...m, [cur.row_id]: { ...m[cur.row_id], ...patch } }));
   const setDate = (v: string) => upd({ date: v });
   const setAmount = (v: string) => upd({ amount: v });
   const setLater = (v: string) => upd({ later: v });
@@ -50,7 +52,12 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
     enabled: kind === "unmatched_receipt" && !!cur,
     queryFn: () => matchCandidates({ amount: num(d.amount) ?? undefined, payer_name: str(d.payer) || undefined, received_on: str(d.received_on) || undefined, limit: 5 }),
   });
-  const chosen = cands.data?.find((c) => c.payment_id === (pick ?? cands.data?.[0]?.payment_id));
+  // Pre-selected only when exactly one candidate exists; with several the person must choose.
+  const chosen = cands.data?.find((c) => c.payment_id === (pick ?? (cands.data.length === 1 ? cands.data[0]!.payment_id : undefined)));
+  const receiptAmount = num(d.amount);
+  const planned = kind === "unmatched_receipt" ? (chosen?.planned ?? null) : num(d.planned);
+  const paidNow = kind === "unmatched_receipt" ? receiptAmount : amountNum;
+  const showShort = planned !== null && paidNow !== null && Number.isFinite(paidNow) && paidNow > 0 && paidNow < planned;
   const next = () => {
     const from = idx;
     const after = items.findIndex((it, i) => i > from && !done.has(keyOf(it)));
@@ -70,10 +77,10 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
       if (!cur) return null;
       if (kind === "unmatched_receipt") {
         if (!chosen) throw new Error("Chưa có đợt gợi ý để ghép. Mở dòng tiền về và ghép ở tab Ghép tiền về.");
-        return confirmPayments({ received_on: str(d.received_on) || date, receipt: { id: cur.row_id }, allocations: [{ payment_id: chosen.payment_id, amount: chosen.planned, amount_received: num(d.amount) ?? undefined, shortfall: "keep" }] });
+        return confirmPayments({ received_on: str(d.received_on) || date, receipt: { id: cur.row_id }, allocations: [{ payment_id: chosen.payment_id, amount: chosen.planned, amount_received: num(d.amount) ?? undefined, shortfall: short }] });
       }
       if (amountNum === null || !Number.isFinite(amountNum) || amountNum <= 0) throw new Error("Nhập số tiền về (chưa VAT).");
-      return confirmPayments({ received_on: date, receipt: { amount: amountNum }, allocations: [{ payment_id: cur.row_id, amount: amountNum, shortfall: "keep" }] });
+      return confirmPayments({ received_on: date, receipt: { amount: amountNum }, allocations: [{ payment_id: cur.row_id, amount: amountNum, shortfall: short }] });
     },
     onSuccess: () => finish("Đã xác nhận tiền về"),
   });
@@ -96,7 +103,7 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "x" && !busy && cur && !done.has(keyOf(cur))) { e.preventDefault(); confirm.mutate(); }
+      if (k === "x" && !busy && cur && !done.has(keyOf(cur)) && !(kind === "unmatched_receipt" && !chosen)) { e.preventDefault(); confirm.mutate(); }
       else if (k === "d" && canPostpone && !busy && cur && !done.has(keyOf(cur))) { e.preventDefault(); postpone.mutate(); }
       else if (k === "j") { e.preventDefault(); next(); }
       else if (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.min(items.length - 1, i + 1)); }
@@ -111,6 +118,8 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
     return id ? <Link to="/quan-ly-deal/$tableId" params={{ tableId: id }} search={{ row: it.row_id } as never} className="text-sm text-primary underline">Mở dòng</Link> : null;
   };
   const isDone = !!cur && done.has(keyOf(cur));
+  const needPick = kind === "unmatched_receipt" && !chosen;
+  const canConfirm = !busy && !isDone && !needPick;
   return (
     <section aria-label={`Xử lý: ${label}`} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="period-process">
       <div className="flex flex-wrap items-center gap-3">
@@ -158,9 +167,16 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
                 {canPostpone && <Field label="Dời hạn đến"><Input type="date" value={later} onChange={(e) => setLater(e.target.value)} data-testid="process-later" /></Field>}
               </div>
             )}
+            {showShort && (
+              <Field label="Nếu về thiếu"><Select aria-label="Về thiếu" data-testid="process-shortfall" value={short} onChange={(e) => setShort(e.target.value as "split" | "keep")}><option value="split">Tách phần còn thiếu thành đợt mới</option><option value="keep">Giữ đợt, chờ phần còn lại</option></Select></Field>
+            )}
+            <p className="rounded-control bg-muted px-3 py-2 text-sm" data-testid="process-summary">
+              Sắp xác nhận: ngày về <strong>{formatDate(kind === "unmatched_receipt" ? str(d.received_on) : date)}</strong>, số tiền <strong>{formatCurrency(kind === "unmatched_receipt" ? receiptAmount : amountNum)}</strong>
+              {kind === "unmatched_receipt" ? <>, ghép vào {chosen ? <strong>{chosen.deal_name} · đợt {chosen.seq ?? "—"}</strong> : <span className="text-bad">chưa chọn đợt</span>}</> : <>, vào đợt {cur.deal_name ?? "không gắn deal"}</>}.
+            </p>
             <ErrorText error={confirm.error ?? postpone.error} />
             <div className="flex flex-wrap items-center gap-2">
-              <Button data-testid="process-confirm" loading={confirm.isPending} disabled={busy || isDone} onClick={() => confirm.mutate()}>Xác nhận tiền về <kbd className="ml-1 rounded border border-border-soft px-1 text-[11px]">X</kbd></Button>
+              <Button data-testid="process-confirm" loading={confirm.isPending} disabled={!canConfirm} disabledReason={needPick ? "Chọn đợt khớp trước" : undefined} onClick={() => confirm.mutate()}>Xác nhận tiền về <kbd className="ml-1 rounded border border-border-soft px-1 text-[11px]">X</kbd></Button>
               {canPostpone && <Button variant="secondary" data-testid="process-postpone" loading={postpone.isPending} disabled={busy || isDone} onClick={() => postpone.mutate()}>Dời hạn <kbd className="ml-1 rounded border border-border-soft px-1 text-[11px]">D</kbd></Button>}
               <Button variant="ghost" data-testid="process-skip" onClick={next}>Bỏ qua <kbd className="ml-1 rounded border border-border-soft px-1 text-[11px]">J</kbd></Button>
               <span className="ml-auto text-xs text-muted-foreground">↑ ↓ chuyển dòng · Esc quay lại</span>
