@@ -34463,6 +34463,17 @@
                           },
                           "updated_at": {
                             "type": "string"
+                          },
+                          "last_run_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "failed_24h": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -34479,7 +34490,9 @@
                           "published_version",
                           "version",
                           "created_at",
-                          "updated_at"
+                          "updated_at",
+                          "last_run_at",
+                          "failed_24h"
                         ],
                         "additionalProperties": false
                       }
@@ -34765,6 +34778,17 @@
                         "updated_at": {
                           "type": "string"
                         },
+                        "last_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -34824,6 +34848,8 @@
                         "version",
                         "created_at",
                         "updated_at",
+                        "last_run_at",
+                        "failed_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35046,6 +35072,17 @@
                         "updated_at": {
                           "type": "string"
                         },
+                        "last_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35105,6 +35142,8 @@
                         "version",
                         "created_at",
                         "updated_at",
+                        "last_run_at",
+                        "failed_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35393,6 +35432,17 @@
                         "updated_at": {
                           "type": "string"
                         },
+                        "last_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35452,6 +35502,8 @@
                         "version",
                         "created_at",
                         "updated_at",
+                        "last_run_at",
+                        "failed_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35880,6 +35932,17 @@
                         "updated_at": {
                           "type": "string"
                         },
+                        "last_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35939,6 +36002,8 @@
                         "version",
                         "created_at",
                         "updated_at",
+                        "last_run_at",
+                        "failed_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -37444,6 +37509,17 @@
                         "updated_at": {
                           "type": "string"
                         },
+                        "last_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -37503,6 +37579,8 @@
                         "version",
                         "created_at",
                         "updated_at",
+                        "last_run_at",
+                        "failed_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -37896,6 +37974,17 @@
                         "updated_at": {
                           "type": "string"
                         },
+                        "last_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -37955,6 +38044,8 @@
                         "version",
                         "created_at",
                         "updated_at",
+                        "last_run_at",
+                        "failed_24h",
                         "settings",
                         "draft",
                         "draft_etag"

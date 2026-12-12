@@ -192,3 +192,28 @@ describe("the reminders of a tree cannot be switched off", () => {
     expect(test.steps.find((x: any) => x.node_id === "n1").error.code).toBe("mandatory_tree_only");
   });
 });
+
+describe("the list says when each automation last ran and how many runs failed", () => {
+  it("last_run_at and failed_24h come with the list, hidden no-match runs left out", async () => {
+    const mine = as(t, org.userA1.id);
+    const flow = { nodes: [{ id: "t1", type: "trigger.manual", label: "t1", config: {} }], edges: [] };
+    const a = await mine("automation.automation.create", { kind: "personal", name: "Có lượt chạy", flow });
+    const b = await mine("automation.automation.create", { kind: "personal", name: "Chưa chạy", flow });
+    const run = (id: string, key: string, status: string, ago: string, reason: string | null = null) =>
+      t.c.db.db.execute(sql`INSERT INTO automation_runs (id, automation_id, trigger_key, status, reason, created_at) VALUES (gen_random_uuid(), ${id}::uuid, ${key}, ${status}, ${reason}, now() - ${ago}::interval)`);
+    await run(a.id, "k1", "failed", "1 hour");
+    await run(a.id, "k2", "failed", "3 hours");
+    await run(a.id, "k3", "failed", "2 days");
+    await run(a.id, "k4", "succeeded", "30 minutes");
+    await run(a.id, "k5", "skipped", "1 minute", "Không khớp điều kiện của trigger.");
+    const items = (await mine("automation.automation.list", { scope: "mine" })).items as any[];
+    const ra = items.find((x) => x.id === a.id);
+    const rb = items.find((x) => x.id === b.id);
+    expect(ra.failed_24h).toBe(2);
+    // the latest visible run is the succeeded one of 30 minutes ago, not the hidden no-match one of a minute ago
+    expect(Date.now() - new Date(ra.last_run_at).getTime()).toBeGreaterThan(29 * 60_000);
+    expect(Date.now() - new Date(ra.last_run_at).getTime()).toBeLessThan(40 * 60_000);
+    expect(rb).toMatchObject({ last_run_at: null, failed_24h: 0 });
+    expect((await mine("automation.automation.get", { id: a.id })).failed_24h).toBe(2);
+  });
+});

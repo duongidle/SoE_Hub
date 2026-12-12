@@ -26,6 +26,7 @@ export { AUTOMATION_SETTINGS };
 export { canManage };
 export { automationMatcher } from "./matcher";
 export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
+import { NO_MATCH_REASON } from "./runner";
 export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type RunnerDeps } from "./runner";
 export { ensureTreeSamples, ensureTreeSamplesForAllTrees } from "./samples";
 export { purgeRuns, runScheduleTick, runDateOffsetTick } from "./maintenance";
@@ -97,6 +98,10 @@ const Summary = z.object({
   version: z.number().int(),
   created_at: z.string(),
   updated_at: z.string(),
+  /** The latest run that is not a hidden "no match" one (null: never ran). */
+  last_run_at: z.string().nullable(),
+  /** Failed runs of the last 24 hours (hidden "no match" runs are not counted). */
+  failed_24h: z.number().int(),
 });
 const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
 
@@ -109,13 +114,22 @@ async function publishedNumbers(db: Executor, rows: AutomationRow[]): Promise<Ma
 const nodeCount = (a: AutomationRow): number => ((a.draft as Flow | null)?.nodes?.length ?? 0);
 async function summaries(db: Executor, rows: AutomationRow[]) {
   const nums = await publishedNumbers(db, rows);
+  const stats = await runStats(db, rows.map((r) => r.id));
   const names = await namesOf(db, [...new Set(rows.flatMap((r) => [r.ownerUserId ?? r.treeManagerId]).filter((x): x is string => !!x))]);
   return rows.map((a) => ({
     id: a.id, kind: a.kind as "tree" | "personal", name: a.name, description: a.description, status: a.status as "draft" | "active" | "paused", paused_reason: a.pausedReason,
     owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, owner_name: names.get((a.ownerUserId ?? a.treeManagerId)!)?.full_name ?? null,
     node_count: nodeCount(a), published_version: a.publishedVersionId ? (nums.get(a.publishedVersionId) ?? null) : null, version: a.version,
     created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
+    last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0,
   }));
+}
+/** The latest run and the failures of 24 hours of many automations, in one grouped query (no query per automation). A "no match" run (a trigger that looked at a row and let it go) is not a run people see. */
+async function runStats(db: Executor, ids: string[]): Promise<Map<string, { last: string | null; failed: number }>> {
+  if (!ids.length) return new Map();
+  const r = await db.execute(sql`SELECT automation_id, max(created_at) AS last, count(*) FILTER (WHERE status = 'failed' AND created_at > now() - interval '24 hours')::int AS failed
+    FROM automation_runs WHERE /*scope:system*/ automation_id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND NOT (status = 'skipped' AND reason = ${NO_MATCH_REASON}) GROUP BY automation_id`);
+  return new Map((r.rows as { automation_id: string; last: Date | string | null; failed: number }[]).map((x) => [x.automation_id, { last: x.last ? new Date(x.last).toISOString() : null, failed: x.failed }]));
 }
 async function detail(db: Executor, a: AutomationRow) {
   const [s] = await summaries(db, [a]);

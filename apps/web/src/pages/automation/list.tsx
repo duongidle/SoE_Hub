@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Copy, Download, FilePlus2, MoreHorizontal, Pause, Play, Trash2, Upload, Workflow } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { AutomationKind } from "@soe/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle } from "@/components/ui/form";
@@ -17,7 +17,7 @@ import { formatWhen } from "@/lib/format-date";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
-import { AU, auKeys, getAutomation, listAutomations, setStatus, useRecentRuns, useTemplateList, type AutoDetail, type AutoSummary } from "./api";
+import { AU, auKeys, getAutomation, listAutomations, setStatus, useTemplateList, type AutoDetail, type AutoSummary } from "./api";
 import { PersonPicker } from "./pickers";
 import { STATUS_LABEL, STATUS_TONE } from "./status";
 import { downloadExport, importFile } from "./transfer";
@@ -104,7 +104,6 @@ export function AutomationListPage() {
   const [del, setDel] = useState<AutoSummary | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const list = useQuery({ queryKey: auKeys.list("all"), queryFn: () => listAutomations("all") });
-  const runs = useRecentRuns();
   const refresh = () => void qc.invalidateQueries({ queryKey: [AU, "list"] });
   const toggle = useMutation({ mutationFn: (a: AutoSummary) => setStatus(a.id, a.status === "active" ? "paused" : "active"), onSuccess: refresh, onError: (e) => notify.error(errorMessage(e)) });
   const dup = useMutation({ mutationFn: (a: AutoSummary) => api<AutoDetail>("POST", `/automations/${a.id}/duplicate`, {}), onSuccess: (d) => { notify.ok("Đã nhân bản"); void nav({ to: "/automation/$id", params: { id: d.id } }); }, onError: (e) => notify.error(errorMessage(e)) });
@@ -121,18 +120,6 @@ export function AutomationListPage() {
 
   const all = list.data ?? [];
   const hasTree = tree || all.some((a) => a.kind === "tree");
-  const [since] = useState(() => Date.now() - 24 * 3600_000);
-  const stats = useMemo(() => {
-    const day = since;
-    const m = new Map<string, { last: string | null; failed: number }>();
-    for (const r of runs.data ?? []) {
-      const s = m.get(r.automation_id) ?? { last: null, failed: 0 };
-      s.last ??= r.created_at;
-      if (r.status === "failed" && new Date(r.created_at).getTime() >= day) s.failed++;
-      m.set(r.automation_id, s);
-    }
-    return m;
-  }, [runs.data, since]);
   const needle = fold(url.q.trim());
   const shown = all.filter((a) => (url.scope === "all" || (url.scope === "tree" ? a.kind === "tree" : a.kind === "personal")) && (url.status === "all" || a.status === url.status) && (!needle || fold(a.name).includes(needle)));
   const cnt = (n: number) => (list.data ? n : undefined);
@@ -172,9 +159,8 @@ export function AutomationListPage() {
             <span role="columnheader">Tên</span><span role="columnheader" className="max-md:hidden">Loại</span><span role="columnheader">Trạng thái</span><span role="columnheader" className="max-md:hidden">Lần chạy gần nhất</span><span role="columnheader" className="max-md:hidden">Lỗi 24 giờ</span><span />
           </div>
           {shown.map((a) => {
-            const st = stats.get(a.id);
-            const last = a.last_run_at ?? st?.last ?? null;
-            const failed = a.failed_24h ?? st?.failed ?? 0;
+            const last = a.last_run_at;
+            const failed = a.failed_24h;
             return (
               <div key={a.id} role="row" data-testid="automation-row" className={cn("relative grid items-center gap-3 border-b border-border-soft px-4 py-2.5 last:border-b-0 hover:bg-primary-soft/40", cols)}>
                 <Link to="/automation/$id" params={{ id: a.id }} role="cell" aria-label={`Mở ${a.name}`} className="min-w-0 after:absolute after:inset-0">
