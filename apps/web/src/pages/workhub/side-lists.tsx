@@ -45,7 +45,7 @@ function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: List
  * The side bar of lists (design 9.1, 2.2): pinned lists on top, then the shared and personal folders as a tree (fold and unfold, remembered on this
  * device), then the lists that are in no folder. The server decides which lists and folders the person sees; a folder is never a permission.
  */
-export function SideLists({ listId, onPick, canShared }: { listId: string | null; onPick: (id: string) => void; canShared: boolean }) {
+export function SideLists({ listId, onPick, canShared, onOverview, overviewActive, onTreeFields }: { listId: string | null; onPick: (id: string) => void; canShared: boolean; /** "Các list" (the table of every list) lives in the "..." menu of the block. */ onOverview: () => void; overviewActive?: boolean; /** The manager of the tree edits the default custom fields here. */ onTreeFields?: () => void }) {
   const act = useAct();
   const drops = useSideDrops();
   const [overFolder, setOverFolder] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
   const roots = (folders.data ?? []).filter((f) => f.parent_id === null || !folderIds.has(f.parent_id));
   const shared = roots.filter((f) => f.scope === "shared");
   const personal = roots.filter((f) => f.scope === "personal");
-  const head = (t: string) => <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t}</div>;
+  const head = (t: string) => <div className="px-2.5 pb-1 pt-2 text-xs text-faint">{t}</div>;
   const newMenu = (
     <Menu align="start" trigger={<button type="button" aria-label="Tạo list hoặc thư mục" data-testid="side-new" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Plus size={14} aria-hidden /></button>}>
       <MenuItem onSelect={() => setNewList(true)}>List mới</MenuItem>
@@ -123,8 +123,17 @@ export function SideLists({ listId, onPick, canShared }: { listId: string | null
     </Menu>
   );
   return (
-    <div className="mt-3 hidden min-h-0 lg:flex lg:flex-col" data-testid="side-lists">
-      <div className="flex items-center justify-between pl-3 pr-1 pt-1"><span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">List</span>{newMenu}</div>
+    <div className="mt-2 hidden min-h-0 border-t border-border-soft pt-2 lg:flex lg:flex-col" data-testid="side-lists">
+      <div className="flex items-center justify-between pl-2.5 pr-1"><span className="text-xs font-medium text-muted-foreground">Task list</span>
+        <span className="flex items-center">
+          <Menu align="start" trigger={<button type="button" aria-label="Thêm cho Task list" data-testid="side-more" className={cn("grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", overviewActive && "text-primary")}><MoreHorizontal size={14} aria-hidden /></button>}>
+            <MenuItem onSelect={onOverview} data-testid="nav-lists">Các list</MenuItem>
+            <MenuItem onSelect={() => setTemplates(true)}>Tạo list từ mẫu…</MenuItem>
+            {onTreeFields && <MenuItem onSelect={onTreeFields} data-testid="nav-tree-fields">Trường tuỳ chỉnh mặc định…</MenuItem>}
+          </Menu>
+          {newMenu}
+        </span>
+      </div>
       {!pinned.length && !folders.data?.length && !loose.length && <p className="px-3 py-1 text-xs text-faint">Chưa có list nào.</p>}
       <div className="contain-scroll-y flex max-h-[50dvh] flex-col gap-0.5 overflow-y-auto">
         {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} onDuplicate={setDup} />)}</>}

@@ -38,9 +38,22 @@ export function withMenu(listeners: Record<string, unknown> | undefined, menu: R
   return { ...listeners, ...menu, onTouchStart: (e: React.TouchEvent) => { drag?.(e); menu.onTouchStart(e); } };
 }
 
+/** The task open in the detail column: its row is drawn as the current one. */
+export const OpenTaskCtx = createContext<string | null>(null);
+export const useOpenTaskId = (): string | null => useContext(OpenTaskCtx);
+
+let shownOrder: string[] = [];
+/** The ids the screen shows now, top to bottom (the arrows of the detail column step through them). */
+export const shownTaskOrder = (): readonly string[] => shownOrder;
+
 /** Tells the selection the ids in the order a view shows them (a Shift-click takes everything between). */
 export function useRegisterOrder(ids: readonly string[]): void {
   const a = useTaskActions();
   const key = ids.join(",");
-  useEffect(() => { a?.setOrder(key ? key.split(",") : []); }, [a, key]);
+  useEffect(() => {
+    const list = key ? key.split(",") : [];
+    a?.setOrder(list);
+    shownOrder = list;
+    return () => { if (shownOrder === list) shownOrder = []; };
+  }, [a, key]);
 }

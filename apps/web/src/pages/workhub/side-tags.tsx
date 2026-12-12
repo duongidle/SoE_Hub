@@ -56,7 +56,7 @@ function ParentDialog({ tag, tags, onClose, onPick }: { tag: TagNode; tags: TagN
 /** The title of the block is where a tag is dropped to take it to the top of the tree. */
 function RootZone() {
   const { setNodeRef, isOver } = useDroppable({ id: "root" });
-  return <div ref={setNodeRef} className={cn("px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground", isOver && "text-primary")}>Tag</div>;
+  return <div ref={setNodeRef} className={cn("px-2.5 pb-1 text-xs font-medium text-muted-foreground", isOver && "text-primary")}>Tag</div>;
 }
 
 /**

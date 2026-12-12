@@ -212,7 +212,7 @@ export function TaskActions({ me, tasks, moves, onOpen, canDep, children }: { me
     <Ctx.Provider value={api}>
       {children}
       {selected.size > 0 && (
-        <div className="fixed inset-x-2 bottom-20 z-40 mx-auto flex max-w-4xl items-center gap-1.5 rounded-card border border-border bg-card p-1.5 shadow-xl sm:bottom-4 sm:flex-wrap sm:gap-2 sm:p-2" role="toolbar" aria-label="Sửa nhiều việc" data-testid="bulk-bar">
+        <div className="fixed inset-x-2 bottom-20 z-40 mx-auto flex max-w-4xl items-center gap-1.5 rounded-card border border-transparent bg-[#1e1b3a] p-1.5 text-white shadow-xl sm:bottom-4 sm:flex-wrap sm:gap-2 sm:p-2 [&_button]:!border-transparent [&_button]:!bg-transparent [&_button]:!text-white [&_button:hover]:!bg-white/15" role="toolbar" aria-label="Sửa nhiều việc" data-testid="bulk-bar">
           <span className="whitespace-nowrap px-1 text-xs font-medium tabular-nums sm:px-2 sm:text-sm" data-testid="bulk-count">{selected.size} việc đã chọn</span>
           <Menu align="start" trigger={<Button variant="secondary" className="max-sm:!px-2.5 max-sm:whitespace-nowrap" data-testid="bulk-status">Trạng thái</Button>}>
             {BULK_STATUS.map((s) => <MenuItem key={s.value} onSelect={() => void run(ids, { status: s.value })}>{s.label}</MenuItem>)}
@@ -258,7 +258,7 @@ export function SelectToggle() {
   if (!a) return null;
   return (
     <Button variant={a.on ? "primary" : "secondary"} aria-pressed={a.on} data-testid="select-toggle" onClick={() => { if (a.on) a.clear(); a.setOn(!a.on); }}>
-      <CheckSquare size={15} aria-hidden /> {a.on ? "Xong chọn" : "Chọn"}
+      <CheckSquare size={15} aria-hidden /> {a.on ? "Thôi chọn" : "Chọn nhiều"}
     </Button>
   );
 }

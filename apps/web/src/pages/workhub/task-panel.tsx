@@ -1,5 +1,5 @@
 import { useCommands } from "@/components/command-palette";
-import { CalendarClock, Eye, EyeOff, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
+import { CalendarClock, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input, Modal, Select } from "@/components/ui/form";
@@ -17,7 +17,7 @@ import { missingFromError } from "./field-model";
 import { idToPath } from "@soe/shared";
 import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, usePeopleByIds, useTask, useTaskHistory } from "./api";
 import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
-import { dueText, estimateText, isOpenStatus, isOverdue, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
+import { dueText, estimateText, isOpenStatus, isOverdue, PRIORITY_LABEL, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
 import { Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor } from "./panel-parts";
 import { Comments } from "./comments";
 import { ApprovalChain, ForwardDialog, type ForwardKind } from "./approval-actions";
@@ -28,13 +28,14 @@ import { useTick } from "./use-tick";
 import { TaskFocus } from "./focus/task-focus";
 import { GcalBlock, useCanGcal } from "./gcal";
 import { lastKind, useFocusActions } from "./focus/use-focus";
+import { FocusTotal } from "./focus/task-focus";
 
 const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 
 function Row({ label, children, testid }: { label: string; children: React.ReactNode; testid?: string }) {
   return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-1.5 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]" data-testid={testid}>
-      <div className="flex min-h-8 items-center text-xs font-medium text-muted-foreground">{label}</div>
+    <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start gap-x-3 py-0.5 text-[13px]" data-testid={testid}>
+      <div className="flex min-h-8 items-center text-muted-foreground">{label}</div>
       <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{children}</div>
     </div>
   );
@@ -79,8 +80,20 @@ function approvalSourceText(src: string, listName?: string): string {
   }
 }
 
+/** The frame of the detail: a fixed column (from 1280px) or the drawer. `foot` is the box to write a comment, pinned at the bottom. */
+function PanelFrame({ docked, title, onClose, tabs, foot, children }: { docked?: boolean; title: string; onClose: () => void; tabs?: React.ReactNode; foot?: React.ReactNode; children: React.ReactNode }) {
+  if (!docked) return <Drawer title={title} open onClose={onClose} wide subHeader={tabs} footer={foot}>{children}</Drawer>;
+  return (
+    <aside aria-label="Chi tiết việc" data-testid="task-dock" className="flex min-h-0 w-full flex-col border-t border-border-soft bg-card lg:w-[400px] lg:shrink-0 lg:border-l lg:border-t-0">
+      {tabs}
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+      {foot && <div className="border-t border-border-soft px-5 py-3">{foot}</div>}
+    </aside>
+  );
+}
+
 /** The detail of one task (design 3.1–3.7, 3.10–3.12), a drawer on the right; the full screen on a phone. */
-export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; me: string; /** Opened from this Datahub row. */ rowId?: string; onClose: () => void; onOpenTask: (id: string) => void }) {
+export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: string; me: string; /** Opened from this Datahub row. */ rowId?: string; /** A fixed column of the Workhub page instead of a drawer. */ docked?: boolean; onClose: () => void; onOpenTask: (id: string) => void }) {
   const q = useTask(id, rowId);
   const t = q.data;
   const act = useAct();
@@ -95,6 +108,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
   const [slipFlag, setSlipFlag] = useState<ReadonlySet<string>>(new Set());
   const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | ForwardKind | null>(null);
   const [newChild, setNewChild] = useState("");
+  const [composer, setComposer] = useState<HTMLElement | null>(null);
   const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by, ...(t?.approval_info.steps.map((s) => s.approver_id) ?? [])]);
 
   const gcalOk = useCanGcal(t);
@@ -104,12 +118,12 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
 
   if (q.isError) {
     return (
-      <Drawer title="Việc" open onClose={onClose}>
+      <PanelFrame docked={docked} title="Việc" onClose={onClose}>
         <ErrorState error={q.error} onRetry={() => void q.refetch()} title={q.error instanceof ApiError && q.error.status === 404 ? "Việc không còn hoặc bạn không có quyền xem" : "Không tải được việc"} />
-      </Drawer>
+      </PanelFrame>
     );
   }
-  if (!t) return <Drawer title="Việc" open onClose={onClose}><div className="flex flex-col gap-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-40 w-full" /></div></Drawer>;
+  if (!t) return <PanelFrame docked={docked} title="Việc" onClose={onClose}><div className="flex flex-col gap-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-40 w-full" /></div></PanelFrame>;
 
   const open = isOpenStatus(t.status);
   const can = t.can;
@@ -158,47 +172,48 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
   };
   const resultFlag = flag && flag.taskId === t.id ? flag.ids : undefined;
 
+  const tabs = (
+    <div role="tablist" aria-label="Chi tiết việc" className="flex gap-4 border-b border-border-soft px-5">
+      {(["detail", "history"] as const).map((k) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 py-2.5 text-[13px] ${tab === k ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground"}`}>{k === "detail" ? "Chi tiết" : "Lịch sử"}</button>
+      ))}
+    </div>
+  );
+  const priorityTone = t.priority === "high" ? "text-bad" : t.priority === "medium" ? "text-warn" : "text-info";
+  const head = (
+    <div className="flex items-center gap-1" data-testid="task-head">
+      <TickButton task={t} mine={t.assignee_id === me} onTick={() => void writes.current.then(() => tick(t))} />
+      {t.due_date && <span className={`text-xs tabular-nums ${open && isOverdue(t) ? "font-medium text-bad" : "text-muted-foreground"}`}>{dueText(t.due_date, t.due_at, today)}</span>}
+      {t.priority && <span className={`ml-2 inline-flex items-center gap-1 text-xs ${priorityTone}`}><Flag size={12} aria-hidden />{PRIORITY_LABEL[t.priority]}</span>}
+      <span className="flex-1" />
+      <TaskFocus compact taskId={t.id} open={open} focus={t.focus} onSticky={docked ? undefined : onClose} />
+      {menu}
+      {docked && <Button variant="ghost" onClick={onClose} aria-label="Đóng" className="shrink-0 !px-2"><X size={18} aria-hidden /></Button>}
+    </div>
+  );
+
   return (
-    <Drawer
-      title={t.name}
-      open
-      onClose={onClose}
-      wide
-      headerExtra={menu}
-      subHeader={
-        <div role="tablist" aria-label="Chi tiết việc" className="flex gap-1 border-b border-border-soft px-5">
-          {(["detail", "history"] as const).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-3 text-sm sm:py-2 ${tab === k ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground"}`}>{k === "detail" ? "Chi tiết" : "Lịch sử"}</button>
-          ))}
-        </div>
-      }
-    >
+    <PanelFrame docked={docked} title={t.name} onClose={onClose} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined}>
       {tab === "history" ? (
         history.isLoading ? <Skeleton className="h-24 w-full" /> : <HistoryList items={history.data?.items ?? []} />
       ) : (
         <div className="flex flex-col gap-4" data-testid="task-panel">
-          <div className="flex items-start gap-1">
-            <TickButton task={t} mine={t.assignee_id === me} onTick={() => void writes.current.then(() => tick(t))} />
-            <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!border-transparent !bg-transparent text-base font-semibold" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {open && t.status !== "review" && (can.edit_assignee_fields || ownEdit) ? (
-              <Segmented label="Trạng thái" role="radio" size="sm" value={t.status as "todo" | "doing"} onChange={(v) => void act(() => put(taskPath(t.id, "/status"), { status: v, version: t.version }))} items={[{ value: "todo", label: STATUS_LABEL.todo! }, { value: "doing", label: STATUS_LABEL.doing! }]} />
-            ) : (
-              <Badge tone={t.status === "done" ? "ok" : t.status === "review" ? "warn" : t.status === "cancelled" || t.status === "wont_do" ? "muted" : "info"} data-testid="status-badge">{STATUS_LABEL[t.status] ?? t.status}</Badge>
-            )}
-            {t.kind === "meeting" && <Badge tone="info">Họp</Badge>}
-            {t.is_private && <Badge><Lock size={11} className="mr-1" aria-hidden />Riêng tư</Badge>}
-            {t.cancel_reason && <span className="text-xs text-muted-foreground">Lý do huỷ: {t.cancel_reason}</span>}
-            {t.parent_id && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onOpenTask(t.parent_id!)}>Việc con của một việc khác: mở việc cha</Button>}
-          </div>
-          <TaskFocus taskId={t.id} open={open} focus={t.focus} onSticky={onClose} />
+          {head}
+          <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!h-auto !border-transparent !bg-transparent !px-0 text-[17px] font-semibold leading-snug" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+          {(t.kind === "meeting" || t.is_private || t.cancel_reason || t.parent_id) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {t.kind === "meeting" && <Badge tone="info">Họp</Badge>}
+              {t.is_private && <Badge><Lock size={11} className="mr-1" aria-hidden />Riêng tư</Badge>}
+              {t.cancel_reason && <span className="text-muted-foreground">Lý do huỷ: {t.cancel_reason}</span>}
+              {t.parent_id && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onOpenTask(t.parent_id!)}>Việc con của một việc khác: mở việc cha</Button>}
+            </div>
+          )}
           {gcalOk && <GcalBlock taskId={t.id} />}
 
           {t.status === "review" && (
-            <section className="rounded-[10px] border border-warn-border bg-warn-bg p-3 text-sm" aria-label="Duyệt" data-testid="approval-block">
+            <section className="flex flex-col gap-2 rounded-[10px] border border-warn-border bg-warn-bg p-3 text-[13px]" aria-label="Duyệt" data-testid="approval-block">
               <p>Đang chờ duyệt{approverName ? <>: <strong>{approverName}</strong></> : ""}.</p>
+              {info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
               {slipVisible(t.fields) && (
                 <div className="mt-3 flex flex-col gap-2" data-testid="review-slip">
                   <h3 className="text-sm font-semibold">Phiếu duyệt</h3>
@@ -206,13 +221,15 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
                 </div>
               )}
               {(info.can_decide || (ownEdit && t.assignee_id !== me)) && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {info.can_decide && (
                     <>
                       <Button onClick={() => void decide("approve")}>Duyệt</Button>
-                      <Button variant="secondary" onClick={() => setDlg("forward")}>Chuyển tiếp</Button>
-                      <Button variant="secondary" onClick={() => setDlg("approve_forward")}>Duyệt và chuyển tiếp</Button>
                       <Button variant="secondary" onClick={() => setDlg("return")}>Trả lại</Button>
+                      <Menu align="start" trigger={<Button variant="secondary">Chuyển tiếp <ChevronDown size={13} aria-hidden /></Button>}>
+                        <MenuItem onSelect={() => setDlg("forward")}>Chuyển tiếp</MenuItem>
+                        <MenuItem onSelect={() => setDlg("approve_forward")}>Duyệt và chuyển tiếp</MenuItem>
+                      </Menu>
                     </>
                   )}
                   {ownEdit && t.assignee_id !== me && <Button variant={info.can_decide ? "ghost" : "secondary"} data-testid="reassign-approver" onClick={() => setDlg("reassign")}>Đổi người duyệt</Button>}
@@ -226,7 +243,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
               <RegionFields taskId={t.id} fields={t.fields} region="review" rowId={rowId} />
             </section>
           )}
-          {info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
+          {t.status !== "review" && info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
 
           {t.due_request && (
             <section className="rounded-[10px] border border-info-border bg-info-bg p-3 text-sm" aria-label="Xin dời hạn" data-testid="due-request">
@@ -244,7 +261,15 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
             </section>
           )}
 
-          <div className="divide-y divide-border-soft rounded-[10px] border border-border-soft px-3" data-testid="fields">
+          <div className="flex flex-col" data-testid="fields">
+            <Row label="Trạng thái">
+              {open && t.status !== "review" && (can.edit_assignee_fields || ownEdit) ? (
+                <Segmented label="Trạng thái" role="radio" size="sm" value={t.status as "todo" | "doing"} onChange={(v) => void act(() => put(taskPath(t.id, "/status"), { status: v, version: t.version }))} items={[{ value: "todo", label: STATUS_LABEL.todo! }, { value: "doing", label: STATUS_LABEL.doing! }]} />
+              ) : (
+                <Badge tone={t.status === "done" ? "ok" : t.status === "review" ? "warn" : t.status === "cancelled" || t.status === "wont_do" ? "muted" : "info"} data-testid="status-badge">{STATUS_LABEL[t.status] ?? t.status}</Badge>
+              )}
+            </Row>
+            <Row label="Ưu tiên"><PriorityPicker value={t.priority} disabled={!(ownEdit || asgEdit)} onChange={(v) => void upd({ priority: v })} /></Row>
             <Row label="Người nhận">
               {ownEdit ? (
                 <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue plain id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />
@@ -263,7 +288,6 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
               {can.request_due && <Button variant="secondary" className="!min-h-8 text-xs" onClick={() => setDlg("due")}>Xin dời hạn</Button>}
             </Row>
             <Row label="Lịch làm"><PlanPicker t={t} disabled={!(ownEdit || asgEdit)} onApply={(a, b) => void upd({ plan_start: a, plan_end: b })} /></Row>
-            <Row label="Ưu tiên"><PriorityPicker value={t.priority} disabled={!(ownEdit || asgEdit)} onChange={(v) => void upd({ priority: v })} /></Row>
             <Row label="List">
               {listEditable ? (
                 <Select value={t.list_id ?? ""} onChange={(e) => void upd({ list_id: e.target.value || null, section_id: null })} aria-label="List">
@@ -276,17 +300,6 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
             {(t.row_id || rowEditable) && (
               <Row label="Dòng gắn" testid="field-row">
                 <RowField tableId={t.row_table_id} rowId={t.row_id} editable={rowEditable} onChange={(r) => void upd({ row_table_id: r ? r.table_id : null, row_id: r ? r.row_id : null })} />
-              </Row>
-            )}
-            {t.kind !== "meeting" && (
-              <Row label="Giờ ước lượng">
-                {ownEdit || asgEdit ? (
-                  <Select value={t.estimate_min ? String(t.estimate_min) : ""} onChange={(e) => void upd({ estimate_min: e.target.value ? Number(e.target.value) : null })} aria-label="Giờ ước lượng">
-                    <option value="">Chưa ước</option>
-                    {t.estimate_min && !ESTIMATES.includes(t.estimate_min) && <option value={t.estimate_min}>{estimateText(t.estimate_min)}</option>}
-                    {ESTIMATES.map((m) => <option key={m} value={m}>{estimateText(m)}</option>)}
-                  </Select>
-                ) : <span>{t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"}</span>}
               </Row>
             )}
             {t.kind !== "meeting" && <Row label="Lặp"><RecurrenceEditor task={t} editable={ownEdit && open} /></Row>}
@@ -312,6 +325,18 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
               {open && ownEdit && <PersonSelect label="Thêm người theo dõi" excludeIds={t.watchers.map((w) => w.user_id)} trigger={<Button variant="ghost" className="!min-h-8 text-xs"><Plus size={13} className="mr-1" aria-hidden />Thêm</Button>} onPick={(p) => p && void act(() => post(taskPath(t.id, "/watchers"), { user_id: p.id }))} />}
               {t.watchers.length === 0 && !open && <span className="text-muted-foreground">Chưa có</span>}
             </Row>
+            {t.kind !== "meeting" && (
+              <Row label="Giờ ước lượng">
+                {ownEdit || asgEdit ? (
+                  <Select value={t.estimate_min ? String(t.estimate_min) : ""} onChange={(e) => void upd({ estimate_min: e.target.value ? Number(e.target.value) : null })} aria-label="Giờ ước lượng">
+                    <option value="">Chưa ước</option>
+                    {t.estimate_min && !ESTIMATES.includes(t.estimate_min) && <option value={t.estimate_min}>{estimateText(t.estimate_min)}</option>}
+                    {ESTIMATES.map((m) => <option key={m} value={m}>{estimateText(m)}</option>)}
+                  </Select>
+                ) : <span>{t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"}</span>}
+                <FocusTotal focus={t.focus} />
+              </Row>
+            )}
             {t.kind === "meeting" && (
               <>
                 <Row label="Khách"><Input defaultValue={t.meeting?.guest ?? ""} key={`g${t.version}`} disabled={!ownEdit} aria-label="Khách" maxLength={200} onBlur={(e) => meetingEdit("guest", e.target.value.trim())} /></Row>
@@ -322,21 +347,19 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
           </div>
 
           <section aria-label="Mô tả" className="flex flex-col gap-1.5">
-            <h3 className="text-sm font-semibold">Mô tả</h3>
-            <RichField taskId={t.id} region="description" label="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} />
+            <RichField taskId={t.id} region="description" label="Mô tả" title="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} />
             <RegionFields taskId={t.id} fields={t.fields} region="description" track={track} rowId={rowId} />
             <Attachments taskId={t.id} drive={t.drive} region="description" items={t.attachments} editable={ownEdit} />
           </section>
           <section aria-label="Kết quả" className="flex flex-col gap-1.5">
-            <h3 className="text-sm font-semibold">{t.kind === "meeting" ? "Biên bản" : "Kết quả"}</h3>
-            <RichField taskId={t.id} region="result" label="Kết quả" content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
+            <RichField taskId={t.id} region="result" label="Kết quả" title={t.kind === "meeting" ? "Biên bản" : "Kết quả"} content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
             <RegionFields taskId={t.id} fields={t.fields} region="result" flag={resultFlag} track={track} rowId={rowId} />
             <Attachments taskId={t.id} drive={t.drive} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
           </section>
 
           {!t.parent_id && (
             <section aria-label="Việc con" className="flex flex-col gap-1.5" data-testid="children">
-              <h3 className="text-sm font-semibold">Việc con {t.children.length > 0 && <span className="font-normal text-muted-foreground">{t.children.filter((c) => c.status === "done").length}/{t.children.length}</span>}</h3>
+              <h3 className="text-sm font-semibold">Việc con {t.children.length > 0 && <span className="font-normal tabular-nums text-muted-foreground">{t.children.filter((c) => c.status === "done").length}/{t.children.length}</span>}</h3>
               <ul className="rounded-[10px] border border-border-soft">
                 {t.children.map((c) => (
                   <li key={c.id} className="flex items-center gap-1 border-b border-border-soft last:border-b-0" data-testid="child-row">
@@ -357,7 +380,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
           )}
           <section aria-label="Bình luận" className="flex flex-col gap-1.5" data-testid="task-comments">
             <h3 className="text-sm font-semibold">Bình luận</h3>
-            <Comments target={{ type: "task", id: t.id, rowId }} />
+            <Comments target={{ type: "task", id: t.id, rowId }} composer={composer} />
           </section>
         </div>
       )}
@@ -372,7 +395,7 @@ export function TaskPanel({ id, me, rowId, onClose, onOpenTask }: { id: string; 
       {dlg === "return" && <ReasonDialog title="Trả lại việc" label="Lý do trả lại" required confirmLabel="Trả lại" onClose={() => setDlg(null)} onConfirm={(n) => decide("return", n)} />}
       {dlg === "reject" && <ReasonDialog title="Không đồng ý dời hạn" label="Bình luận" required confirmLabel="Không đồng ý" onClose={() => setDlg(null)} onConfirm={async (n) => { const r = await act(() => put(taskPath(t.id, "/due-requests/open"), { decision: "reject", note: n, version: t.version })); if (r) setDlg(null); }} />}
       {dlg === "due" && <DueRequestDialog current={t.due_date!} onClose={() => setDlg(null)} onSend={async (b) => { const r = await act(() => post(taskPath(t.id, "/due-requests"), b)); if (r) setDlg(null); }} />}
-    </Drawer>
+    </PanelFrame>
   );
 }
 

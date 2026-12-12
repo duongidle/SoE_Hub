@@ -1,10 +1,11 @@
 import type { FilterNode } from "@soe/shared";
-import { ChevronDown, ListChecks } from "lucide-react";
+import { Check, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, ErrorText, Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterSearch } from "@/components/ui/filter-bar";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { useListNames, useSavedViews, useTaskPages } from "./api";
 import { useRegisterOrder } from "./actions-context";
@@ -17,7 +18,7 @@ import { quickFilter } from "./filter-model";
 import { groupByDue, vnToday, type Group } from "./model";
 import { QuickAdd, type QuickDefaults } from "./quick-add";
 import { TaskRow } from "./task-row";
-import { TriageButton } from "./triage";
+import { InboxCells } from "./inbox-cells";
 import type { Task } from "./types";
 import { useTick } from "./use-tick";
 
@@ -70,15 +71,14 @@ function useFilters(inbox?: boolean) {
   return { status: inbox ? "open" : status, setStatus, priority, setPriority, q, setQ };
 }
 
-function GroupBlock({ g, children }: { g: Group<Task>; children: React.ReactNode }) {
-  const [shut, setShut] = useState(false);
+function GroupBlock({ g, shut, onToggle, children }: { g: Group<Task>; shut: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
-    <section aria-label={g.label || undefined} data-testid={`group-${g.key}`}>
+    <section aria-label={g.label || undefined} data-testid={`group-${g.key}`} className="mt-2 first:mt-0">
       {g.label && (
-        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-9">
-          <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", shut && "-rotate-90")} />
-          <span className={cn("text-xs font-semibold uppercase tracking-wide", g.tone === "bad" ? "text-bad" : g.tone === "warn" ? "text-warn" : "text-muted-foreground")}>{g.label}</span>
-          <span className="text-xs tabular-nums text-faint">{g.rows.length}</span>
+        <button type="button" onClick={onToggle} aria-expanded={!shut} className={cn("flex min-h-11 items-center gap-1.5 px-3 text-left text-xs font-semibold sm:h-8 sm:min-h-8", g.tone === "bad" ? "text-bad" : g.tone === "warn" ? "text-warn" : "text-foreground")}>
+          <ChevronDown size={12} aria-hidden className={cn("transition-transform", shut && "-rotate-90")} />
+          {g.label}
+          <span className="font-medium tabular-nums text-faint">{g.rows.length}</span>
         </button>
       )}
       {!shut && <ul>{children}</ul>}
@@ -96,6 +96,9 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const views = useViewActions();
   const [saveAs, setSaveAs] = useState<FilterNode | null>(null);
   const [opened, setOpened] = useState(false);
+  const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
+  const toggleGroup = (k: string) => setShut((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const processing = opened || (!!autoProcess && !!spec.inbox);
   const adv = spec.saved ? ((view?.filter as FilterNode | null | undefined) ?? undefined) : advLocal;
   const setAdv = (n: FilterNode | undefined) => (spec.saved ? void views.update(spec.saved, { filter: n ?? null }) : setAdvLocal(n));
@@ -108,42 +111,50 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const rows = q.rows;
   const waitingRows = waiting.rows.filter((r) => r.status === "review");
   const names = useListNames([...rows, ...waitingRows].map((r) => r.list_id));
-  const groups = useMemo(() => groupRows(rows, spec.grouping, now), [rows, spec.grouping]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => groupRows(rows, grouping, now), [rows, grouping]); // eslint-disable-line react-hooks/exhaustive-deps
   const filtered = !!(f.q || f.priority || (!spec.inbox && f.status !== "open") || (!spec.saved && adv));
   const clear = () => { f.setQ(""); f.setPriority(""); f.setStatus("open"); if (!spec.saved) setAdvLocal(undefined); };
-  const order = [...waitingRows, ...groups.flatMap((g) => g.rows)].map((r) => r.id);
-  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={onOpen} onTick={(x) => void tick(x)} trailing={spec.inbox ? <TriageButton task={t} /> : undefined} />;
+  const approveKey = "approve";
+  const order = [...(shut.has(approveKey) ? [] : waitingRows), ...groups.filter((g) => !shut.has(g.key)).flatMap((g) => g.rows)].map((r) => r.id);
+  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={onOpen} onTick={(x) => void tick(x)} trailing={spec.inbox ? <InboxCells task={t} me={me} /> : undefined} />;
+  const total = rows.length + waitingRows.length;
   return (
     <TaskActions me={me} tasks={[...rows, ...waitingRows]} moves={moves} onOpen={onOpen}>
     <Order ids={order} />
-    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid={`screen-${spec.id}`}>
-      {!spec.noAdd && <QuickAdd defaults={spec.defaults} />}
-      <FilterCard>
+    <div className="flex min-h-0 flex-1 flex-col" data-testid={`screen-${spec.id}`}>
+      <header className="flex flex-wrap items-center gap-2.5 px-4 pb-2.5 pt-4 sm:px-6">
+        <h2 className="min-w-0 truncate text-lg font-semibold tracking-tight" data-testid="screen-title">{spec.title}</h2>
+        {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{total}{q.hasNextPage ? "+" : ""} việc</span>}
+        <span className="flex-1" />
+        <Menu align="end" trigger={<Button variant="ghost" className="!px-2" aria-label="Sắp xếp và nhóm" title="Sắp xếp và nhóm"><SlidersHorizontal size={16} aria-hidden /></Button>}>
+          {([["due", "Nhóm theo hạn"], ["assignee", "Nhóm theo người nhận"], ["flat", "Không nhóm"]] as const).map(([k, label]) => (
+            <MenuItem key={k} onSelect={() => setGrouping(k)}>{grouping === k ? <Check size={14} aria-hidden /> : <span className="size-3.5" aria-hidden />}{label}</MenuItem>
+          ))}
+        </Menu>
+      </header>
+      {!spec.noAdd && <div className="px-4 pb-2 sm:px-6"><QuickAdd defaults={spec.defaults} /></div>}
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-2 sm:px-6" data-testid="screen-tools">
         <FilterSearch value={f.q} onChange={f.setQ} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
-        <FilterDivider />
-        <div className="flex min-w-0 gap-2">
-          <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
-            <option value="">Mọi ưu tiên</option>
-            <option value="high">Ưu tiên cao</option>
-            <option value="medium">Ưu tiên trung bình</option>
-            <option value="low">Ưu tiên thấp</option>
+        <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
+          <option value="">Mọi ưu tiên</option>
+          <option value="high">Ưu tiên cao</option>
+          <option value="medium">Ưu tiên trung bình</option>
+          <option value="low">Ưu tiên thấp</option>
+        </Select>
+        {!spec.inbox && (
+          <Select value={f.status} onChange={(e) => f.setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
+            <option value="open">Đang mở</option>
+            <option value="closed">Đã đóng</option>
+            <option value="all">Tất cả</option>
           </Select>
-          {!spec.inbox && (
-            <Select value={f.status} onChange={(e) => f.setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
-              <option value="open">Đang mở</option>
-              <option value="closed">Đã đóng</option>
-              <option value="all">Tất cả</option>
-            </Select>
-          )}
-        </div>
-      </FilterCard>
-      <div className="flex flex-wrap items-center gap-2" data-testid="screen-tools">
+        )}
         {!spec.noAdv && <AdvancedFilter value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs} />}
         {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
-        <SelectToggle />
+        <span className="flex-1" />
         {spec.inbox && <Button variant="secondary" onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
+        <SelectToggle />
       </div>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-2 pb-6 sm:px-4" data-testid="task-scroll">
         {q.isLoading ? (
           <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isError ? (
@@ -151,9 +162,9 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         ) : (
           <>
             {waitingRows.length > 0 && (
-              <GroupBlock g={{ key: "approve", label: "Chờ tôi duyệt", rows: waitingRows, tone: "warn" }}>{waitingRows.map(renderRow)}</GroupBlock>
+              <GroupBlock g={{ key: approveKey, label: "Chờ tôi duyệt", rows: waitingRows, tone: "warn" }} shut={shut.has(approveKey)} onToggle={() => toggleGroup(approveKey)}>{waitingRows.map(renderRow)}</GroupBlock>
             )}
-            {groups.map((g) => <GroupBlock key={g.key} g={g}>{g.rows.map(renderRow)}</GroupBlock>)}
+            {groups.map((g) => <GroupBlock key={g.key} g={g} shut={shut.has(g.key)} onToggle={() => toggleGroup(g.key)}>{g.rows.map(renderRow)}</GroupBlock>)}
             {rows.length === 0 && waitingRows.length === 0 && (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title={spec.emptyTitle} />)}
             {q.hasNextPage && (
               <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>

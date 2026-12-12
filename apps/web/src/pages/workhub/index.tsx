@@ -1,14 +1,15 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, SlidersHorizontal, StickyNote, Timer, Users } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, StickyNote, Timer, Users } from "lucide-react";
 import { useCommands, VIEW_SHORTCUTS } from "@/components/command-palette";
-import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, PageTitle, Select } from "@/components/ui/form";
 import { NoAccessState } from "@/components/ui/states";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
+import { OpenTaskCtx, shownTaskOrder } from "./actions-context";
 import { useInboxCount, useSavedViews, useTags } from "./api";
+import { useDocked, useWideNav } from "./docked";
 import { SideViews } from "./saved-views";
 import { SideTags } from "./side-tags";
 import { DealTasksScreen } from "./deal-screen";
@@ -54,23 +55,44 @@ function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpe
   }
 }
 
+const TOOLS: View[] = ["workload", "focus", "sticky", "summary", "staff"];
+const SMART: View[] = ["inbox", "today", "week", "mine", "assigned", "deal"];
+
 function SideItem({ active, onClick, icon: Icon, label, count, testid }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>; label: string; count?: number; testid?: string }) {
   return (
-    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} data-testid={testid} className={cn("flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-left text-sm transition-colors lg:w-full sm:min-h-9", active ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-      <Icon size={16} aria-hidden />
+    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} data-testid={testid} className={cn("flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] transition-colors lg:w-full sm:min-h-9", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
+      <Icon size={16} aria-hidden className={active ? "" : "text-muted-foreground"} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {!!count && <Badge tone={active ? "primary" : "muted"} className="tabular-nums" data-testid={`${testid}-count`}>{count}</Badge>}
+      {!!count && <span className="text-xs tabular-nums text-faint" data-testid={`${testid}-count`}>{count}</span>}
     </button>
   );
 }
 
-/** Workhub (module 10): side bar of the screens, the screen in the middle, the detail of a task on the right. */
+/** The row of icons over the smart lists: Workload, Focus, Sticky note, Summary, Nhân viên của tôi. */
+function ToolIcons({ items, view, onGo }: { items: View[]; view: string; onGo: (v: View) => void }) {
+  return (
+    <div role="toolbar" aria-label="Công cụ" className="mb-2 flex gap-0.5 border-b border-border-soft px-1 pb-2.5">
+      {items.map((v) => {
+        const Icon = ICON[v];
+        return (
+          <button key={v} type="button" onClick={() => onGo(v)} aria-label={TITLE[v]} title={TITLE[v]} aria-current={view === v ? "page" : undefined} data-testid={`nav-${v}`} className={cn("grid h-8 flex-1 place-items-center rounded-lg", view === v ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+            <Icon size={17} aria-hidden />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Workhub (module 10): three columns (Module 12 V1-B): the side bar, the screen, the detail of a task (a fixed column from 1280px, a drawer below). */
 export function WorkhubPage() {
   const me = useMe().data;
   const [u, setU] = useUrlState(URL_DEFAULTS);
   const [adding, setAdding] = useState(false);
   const [treeFields, setTreeFields] = useState(false);
   const inbox = useInboxCount();
+  const docked = useDocked();
+  const wideNav = useWideNav();
   const listId = u.list ? idFromPath(u.list) : null;
   const svId = !listId && u.sv ? idFromPath(u.sv) : null;
   const tagId = !listId && !svId && u.tag ? idFromPath(u.tag) : null;
@@ -95,6 +117,28 @@ export function WorkhubPage() {
     ...(listId ? VIEW_SHORTCUTS.map((v) => ({ id: v.id, label: `Đổi dạng xem: ${v.label}`, run: () => setU({ tab: "", xem: v.id.slice("workhub.view.".length) }) })) : []),
   ]);
 
+  // The detail column: the arrows step through the rows on the screen, Esc closes it (a drawer closes itself). Typing, menus and dialogs keep their keys.
+  useEffect(() => {
+    if (!taskId || !docked) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector("[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]")) return;
+      if (e.key === "Escape") { e.preventDefault(); setU({ viec: "" }); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const order = shownTaskOrder();
+      const i = order.indexOf(taskId);
+      const next = i < 0 ? order[0] : order[i + (e.key === "ArrowDown" ? 1 : -1)];
+      if (!next) return;
+      e.preventDefault();
+      setU({ viec: idToPath(next) });
+      requestAnimationFrame(() => document.querySelector(`[data-task-id="${next}"]`)?.scrollIntoView({ block: "nearest" }));
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [taskId, docked]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const savedName = (savedViews.data ?? []).find((v) => v.id === svId)?.name;
   const tagPath = (tags.data ?? []).find((t) => t.id === tagId)?.path;
   const spec = useMemo((): ScreenSpec | null => {
@@ -108,37 +152,41 @@ export function WorkhubPage() {
   const roleOk = !!me && (me.permissions.includes("workspace:task:read"));
   if (me && !roleOk) return <NoAccessState hint="Workhub dành cho Manager, Leader và nhân viên. Tài khoản của bạn không dùng mục này." />;
   const active = view === "list" ? "" : svId ? (savedName ?? "Bộ lọc") : tagId ? (tagPath ? `#${tagPath}` : "Tag") : TITLE[view];
-  const items = (VIEWS.filter((v) => v !== "staff" || canStaff)).map((v) => ({ v, Icon: ICON[v] }));
+  const tools = TOOLS.filter((v) => v !== "staff" || canStaff);
+  const plain = !svId && !tagId;
+  const padded = "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-4" data-testid="workhub">
+    <OpenTaskCtx.Provider value={taskId}>
+    <div className="flex min-h-0 flex-1 flex-col bg-card lg:flex-row" data-testid="workhub">
       <PageTitle>Workhub</PageTitle>
-      <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
-        {items.map(({ v, Icon }) => <SideItem key={v} testid={`nav-${v}`} active={view === v && !svId && !tagId} icon={Icon} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
-        {isManager && <SideItem testid="nav-tree-fields" active={false} icon={SlidersHorizontal} label="Trường tuỳ chỉnh mặc định" onClick={() => setTreeFields(true)} />}
-        <div className="hidden lg:block"><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
-        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} />
+      <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5">
+        {wideNav && <ToolIcons items={tools} view={view} onGo={go} />}
+        {SMART.map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
+        {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
+        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
+        <div className="hidden lg:block"><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>
       </nav>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} />
-        <MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} />
-        {!listId && <h2 className="text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2>}
-        {me && !spec && !listId && view === "staff" && <StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && !spec && !listId && view === "lists" && <ListsOverviewScreen onOpen={(id) => setU({ ...CLEAR, list: idToPath(id) })} />}
-        {me && !spec && !listId && view === "deal" && <DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && !spec && !listId && view === "focus" && <FocusScreen me={uid} />}
-        {me && !spec && !listId && view === "sticky" && <StickyScreen />}
-        {me && !spec && !listId && view === "summary" && <SummaryScreen />}
-        {me && !spec && !listId && view === "workload" && <WorkloadScreen onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && view === "mine" && !listId && !svId && !tagId && <MiniStrip onGo={() => go("workload")} />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-[420px]">
+        <div className="px-4 pt-2 sm:px-6 lg:hidden"><MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} /></div>
+        <div className="px-4 pt-2 sm:px-6 lg:hidden"><MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
+        {me && !spec && !listId && view === "staff" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
+        {me && !spec && !listId && view === "lists" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><ListsOverviewScreen onOpen={(id) => setU({ ...CLEAR, list: idToPath(id) })} /></div>}
+        {me && !spec && !listId && view === "deal" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
+        {me && !spec && !listId && view === "focus" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><FocusScreen me={uid} /></div>}
+        {me && !spec && !listId && view === "sticky" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><StickyScreen /></div>}
+        {me && !spec && !listId && view === "summary" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><SummaryScreen /></div>}
+        {me && !spec && !listId && view === "workload" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><WorkloadScreen onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
+        {me && view === "mine" && !listId && !svId && !tagId && <div className="px-4 pt-3 sm:px-6"><MiniStrip onGo={() => go("workload")} /></div>}
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} />}
-        {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} />}
+        {me && listId && <div className={padded}><ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>}
       </div>
+      {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} docked={docked} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       {treeFields && <Modal title="Trường tuỳ chỉnh mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
       <QuickAddModal open={addOpen} onClose={() => { setAdding(false); setU({ them: "" }); }} defaults={quickDefaults} />
-      {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
     </div>
+    </OpenTaskCtx.Provider>
   );
 }
 

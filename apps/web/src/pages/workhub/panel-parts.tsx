@@ -6,6 +6,7 @@ import { Button, Field, Input, Modal, Notice, Select, Textarea } from "@/compone
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { uploadFile } from "@/lib/datahub/api";
 import { isDriveLink, resolveDriveLink } from "@/lib/google";
 import { useDrivePick } from "@/lib/use-drive-pick";
@@ -37,7 +38,7 @@ export function ReasonDialog({ title, label, confirmLabel, required, danger, onC
 const HINTS = ["Xong thì có gì?", "Việc từ đâu, ai yêu cầu? (dán link)", "Cần file nào?", "Đã làm tới đâu?"];
 
 /** The editor of one region of a task (Mô tả, Kết quả): the shared Notion-style editor (`RegionEditor`), files kept on the task. */
-export function RichField({ taskId, region, label, content, editable }: { taskId: string; region: "description" | "result"; label: string; content: TaskContent | undefined; editable: boolean }) {
+export function RichField({ taskId, region, label, title, content, editable }: { taskId: string; region: "description" | "result"; label: string; /** The heading shown above the text (the format bar sits at its right). */ title?: string; content: TaskContent | undefined; editable: boolean }) {
   const qc = useQueryClient();
   const attach = {
     upload: async (file: File) => {
@@ -60,6 +61,7 @@ export function RichField({ taskId, region, label, content, editable }: { taskId
       object={{ type: "task", id: taskId }}
       region={region}
       label={label}
+      title={title}
       testid={`editor-${region}`}
       content={content?.content ?? null}
       version={content?.version ?? 0}
@@ -354,18 +356,21 @@ export function HistoryList({ items }: { items: HistoryItem[] }) {
   const ids = items.flatMap((h) => [h.actor_id, ...[h.old, h.new].flatMap((x) => (x && typeof x === "object" ? [(x as { user_id?: string }).user_id] : typeof x === "string" && (h.field === "assignee_id" || h.field === "assigner_id") ? [x] : []))]);
   const people = usePeopleByIds(ids);
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Chưa có thay đổi nào.</p>;
+  const list = [...items].reverse();
   return (
-    <ol className="flex flex-col gap-2" data-testid="history">
-      {[...items].reverse().map((h) => {
+    <ol className="flex flex-col" data-testid="history">
+      {list.map((h, i) => {
         const who = h.actor_name ?? "Hệ thống";
         const label = FIELD_LABEL[h.field] ?? h.field;
         const from = valueText(h.field, h.old, people);
         const to = valueText(h.field, h.new, people);
         const via = h.via && h.via !== "web" ? (h.connection_name ? ` qua ${h.connection_name}` : ` qua ${h.via === "mcp" ? "AI" : h.via}`) : "";
         return (
-          <li key={h.id} className="rounded-lg border border-border-soft bg-card px-3 py-2 text-sm [overflow-wrap:anywhere]">
-            <span className="font-medium">{who}{via}</span> · {label}{h.old !== null && h.old !== undefined ? <>: {from} → {to}</> : <>: {to}</>}
-            <span className="ml-2 text-xs tabular-nums text-muted-foreground">{vnStamp(h.at)}</span>
+          <li key={h.id} className="relative pb-4 pl-5 text-[13px] [overflow-wrap:anywhere]">
+            <span aria-hidden className="absolute left-0 top-[7px] size-2 rounded-full bg-border" />
+            {i < list.length - 1 && <span aria-hidden className="absolute bottom-0 left-[3.5px] top-[17px] w-px bg-border-soft" />}
+            <div><span className="font-medium">{who}{via}</span> · {label}{h.old !== null && h.old !== undefined ? <>: {from} → {to}</> : <>: {to}</>}</div>
+            <time dateTime={h.at} title={vnStamp(h.at)} className="text-xs tabular-nums text-muted-foreground">{formatWhen(h.at)}</time>
           </li>
         );
       })}

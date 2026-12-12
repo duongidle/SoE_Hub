@@ -13,7 +13,7 @@ import { mentionable, WS } from "./api";
 import type { AnchorRegion, CommentTarget, Task } from "./types";
 import { VersionHistoryButton } from "./version-history";
 
-const toolBtn = "grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary sm:size-7";
+const toolBtn = "grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary sm:size-6";
 
 export interface RegionEditorProps {
   object: { type: "task" | "list"; id: string };
@@ -35,6 +35,8 @@ export interface RegionEditorProps {
   followVersion?: boolean;
   onSaved?: () => void;
   minHeight?: string;
+  /** A heading for the region: the small format bar then sits at its right (Module 12 V1-B) instead of on top of the text. */
+  title?: string;
 }
 
 /**
@@ -130,11 +132,8 @@ export function RegionEditor(p: RegionEditorProps) {
     setState("idle");
   };
 
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className={cn("rounded-[10px] border border-border bg-card", !p.editable && "bg-muted/40")}>
-        {p.editable && editor && (
-          <div className="flex flex-wrap items-center gap-0.5 border-b border-border-soft px-1.5 py-1" role="toolbar" aria-label={`Định dạng ${p.label}`}>
+  const bar = (extra: string) => p.editable && editor && (
+          <div className={cn("flex flex-wrap items-center gap-0.5", extra)} role="toolbar" aria-label={`Định dạng ${p.label}`}>
             <button type="button" className={toolBtn} aria-pressed={editor.isActive("bold")} aria-label="In đậm" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={14} aria-hidden /></button>
             <button type="button" className={toolBtn} aria-pressed={editor.isActive("italic")} aria-label="In nghiêng" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={14} aria-hidden /></button>
             <button type="button" className={toolBtn} aria-pressed={editor.isActive("bulletList")} aria-label="Danh sách chấm" onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={14} aria-hidden /></button>
@@ -142,7 +141,13 @@ export function RegionEditor(p: RegionEditorProps) {
             <button type="button" className={toolBtn} aria-pressed={editor.isActive("taskList")} aria-label="Checklist" onClick={() => editor.chain().focus().toggleTaskList().run()}><CheckSquare size={14} aria-hidden /></button>
             <span className="ml-auto flex items-center gap-0.5"><MarkdownButtons editor={editor} name={p.label} className={toolBtn} /></span>
           </div>
-        )}
+  );
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {p.title && <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{p.title}</h3>{bar("")}</div>}
+      <div className={cn("rounded-[10px] border border-border bg-card", !p.editable && "bg-muted/40")}>
+        {!p.title && bar("border-b border-border-soft px-1.5 py-1")}
         <NotionEditorView editor={editor} view={view} hints={p.editable ? p.hints : undefined} />
         {conflict !== null && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-t border-warn-border bg-warn-bg p-3 text-sm">

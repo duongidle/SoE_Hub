@@ -94,7 +94,7 @@ export function SideViews({ activeId, onPick, onGone }: { activeId: string | nul
   const ids = items.map((v) => v.id);
   return (
     <div className="mt-3 flex min-h-0 flex-col" data-testid="side-views">
-      <div className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bộ lọc</div>
+      <div className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">Bộ lọc</div>
       {items.map((v) => (
         <div key={v.id} className="group flex items-center" data-testid="side-view-row">
           <button type="button" onClick={() => onPick(v.id)} aria-current={activeId === v.id ? "page" : undefined} title={v.name} data-testid="side-view"

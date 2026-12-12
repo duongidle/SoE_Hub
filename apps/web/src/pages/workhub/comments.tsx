@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatDateTime, formatRelative } from "@soe/shared";
 import { CornerDownRight, Download, Paperclip, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Textarea } from "@/components/ui/form";
 import { PersonChip, PersonOption } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -282,7 +283,7 @@ export function splitAnchored(items: CommentItem[]): { general: CommentItem[]; a
  * Who sees them is decided by the server from who sees the object; the screen refreshes on the signal `ws.comment.changed`.
  * Comments on a piece of text are not here: they sit under the region they belong to (`RegionThreads`).
  */
-export function Comments({ target }: { target: CommentTarget }) {
+export function Comments({ target, composer }: { target: CommentTarget; /** Where the box to write goes (pinned at the foot of the detail column); undefined: under the list. null: the place is not ready yet. */ composer?: HTMLElement | null }) {
   const meQ = useMe().data;
   const me = meQ?.user.id ?? "";
   const canWrite = !!meQ?.permissions.includes("workspace:task:write");
@@ -291,6 +292,8 @@ export function Comments({ target }: { target: CommentTarget }) {
   const people = usePeopleByIds(useMemo(() => items.flatMap((c) => c.mentions), [items]));
   const threads = useMemo(() => threadsOf(items), [items]);
   const [replyTo, setReplyTo] = useState<string | null>(null);
+  const box = <CommentBox target={target} submitLabel="Gửi" placeholder="Viết bình luận, @ để nhắc người" onDone={() => undefined} />;
+  const readOnly = <p className="text-xs text-muted-foreground">Bạn chỉ xem được bình luận.</p>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bình luận" />;
   if (q.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>;
   return (
@@ -303,7 +306,7 @@ export function Comments({ target }: { target: CommentTarget }) {
           </li>
         ))}
       </ul>
-      {canWrite ? <CommentBox target={target} submitLabel="Gửi" placeholder="Viết bình luận, @ để nhắc người" onDone={() => undefined} /> : <p className="text-xs text-muted-foreground">Bạn chỉ xem được bình luận.</p>}
+      {composer === undefined ? (canWrite ? box : readOnly) : composer ? createPortal(canWrite ? box : readOnly, composer) : null}
     </div>
   );
 }
