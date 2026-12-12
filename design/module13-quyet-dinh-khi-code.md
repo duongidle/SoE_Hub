@@ -129,3 +129,9 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 3. **Ngày trong chữ nhắc**: nhắc cũ viết `20/07/2027`, mà `{t1.row.<cột>}` ra `2027-07-20`. Thêm đầu ra `date_vn` cho `trigger.date_offset` thay vì thêm bộ định dạng biến (chưa có trong thiết kế). Thêm `deal_name` cho ba trigger Deal (mẫu "Deal đóng" ra `"—"` vì trigger đó không có tên deal: lỗi thật của mẫu 13B-2).
 4. **[xem lại] Mẫu "Deal đóng" đổi `wont_do` thành `cancelled` (lý do "Deal đã đóng.")**: `wont_do` chỉ cho việc tự giao (`workspace/tasks.ts`), mà việc gắn deal thường do người khác giao, nên mẫu cũ lỗi `forbidden` ngay lần chạy đầu. Chủ cây là người giao hoặc quản lý nên được huỷ. Thiết kế (mục 1) chỉ nói "đóng các việc đang mở". Mẫu đã sinh sẵn cho cây đang có không tự sửa (mới có trên nhánh, chưa lên `dev`).
 5. Mẫu bật sẵn khác nhắc cũ ở một điểm còn lại: thông báo là loại `automation.message` (người nhận có thể tắt trong Cài đặt thông báo), nhắc cũ là `deal.due` bắt buộc. Chưa đổi; Opus quyết nếu cần `mandatory` cho thông báo của automation cây.
+
+### Opus quyết 13C-A (12/12)
+
+1. Mẫu "Deal đóng" đổi việc sang `cancelled` (lý do "Deal đã đóng."): **giữ**.
+2. Nhắc cũ `deal.due` bắt buộc → để bằng nhắc cũ: `notify.send` có tuỳ chọn `mandatory`, **chỉ dùng được trong automation cây** (publish_check chặn ở automation cá nhân); hai mẫu nhắc hạn bật `mandatory`. Automation cá nhân vẫn tắt được trong Cài đặt.
+3. Gộp chỉ tính người nhận suy ra từ đầu ra trigger: **giữ**, ghi giới hạn vào bản đồ.
