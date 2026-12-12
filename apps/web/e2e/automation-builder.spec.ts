@@ -33,7 +33,7 @@ test.afterAll(async () => { await s?.close(); });
 test("tạo từ trống, thêm bước, chèn biến, kiểm, phát hành", async () => {
   const page = s.page;
   await page.getByRole("link", { name: "Automation" }).click();
-  await expect(page.getByTestId("automation-list")).toBeVisible();
+  await expect(page.getByTestId("auto-create")).toBeVisible(); // a person with no automation sees the empty state, not the table
   await page.getByTestId("auto-create").click();
   await page.getByTestId("auto-name").fill(`Thử builder ${RUN}`);
   await page.getByTestId("auto-create-submit").click();

@@ -24,7 +24,7 @@ const pretty = (v: unknown): string => {
 /** The address and the secret of a webhook trigger: the address once published; the secret shows only right after publishing or changing it. */
 function WebhookBox({ automationId, nodeId, published, secret, onSecret, readOnly }: { automationId: string; nodeId: string; published: boolean; secret: string | null; onSecret: (s: string) => void; readOnly: boolean }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: auKeys.webhooks(automationId), enabled: published, queryFn: () => api<{ items: WebhookInfo[] }>("GET", `/automations/${automationId}/webhooks`).then((r) => r.items) });
+  const q = useQuery({ queryKey: auKeys.webhooks(automationId), enabled: published, queryFn: () => api<WebhookInfo[]>("GET", `/automations/${automationId}/webhooks`) });
   const hook = q.data?.find((w) => w.node_id === nodeId);
   const [asking, setAsking] = useState(false);
   const rotate = useMutation({

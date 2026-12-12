@@ -189,8 +189,8 @@ function Builder({ detail }: { detail: AutoDetail }) {
     queryKey: [...auKeys.version("current"), id, detail.published_version],
     enabled: !!detail.published_version,
     queryFn: async () => {
-      const list = await api<{ items: { id: string; is_current: boolean }[] }>("GET", `/automations/${id}/versions`);
-      const cur = list.items.find((v) => v.is_current);
+      const list = await api<{ id: string; is_current: boolean }[]>("GET", `/automations/${id}/versions`);
+      const cur = list.find((v) => v.is_current);
       return cur ? api<{ flow: Flow }>("GET", `/automation-versions/${cur.id}`) : null;
     },
   });

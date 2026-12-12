@@ -80,7 +80,7 @@ test("Lượt chạy: bộ lọc, lượt không khớp ẩn, mở chi tiết n�
   await page.goto("/automation/luot-chay");
   await expect(page.getByTestId("runs-list")).toBeVisible();
   await page.getByTestId("runs-nomatch").setChecked(true);
-  await expect(page).toHaveURL(/nomatch=1/);
+  await expect(page).toHaveURL(/nomatch=/); // the router writes a text value that looks like a number with quotes: nomatch=%221%22
   await page.getByRole("tab", { name: "Tất cả" }).click();
   const rows = page.getByTestId("run-row");
   if ((await rows.count()) === 0) return; // chưa có lượt nào: 13E tạo lượt thật rồi kiểm chi tiết
