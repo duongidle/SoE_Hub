@@ -154,6 +154,9 @@ const DOT_LINK = "Đợt thanh toán";
 const COM_DU_KIEN = (pct: string): string => `=IF([Tỉ lệ com sale]="",0,IF([Giá trị hợp đồng]>0,[Giá trị hợp đồng],[Doanh thu])*[Tỉ lệ com sale]*[${pct}])`;
 /** `Com chờ nhận` = the part of the contract not yet paid × commission rate × the person's share. */
 const COM_CHO_NHAN = (pct: string): string => `=IF([Tỉ lệ com sale]="",0,MAX(0,[Giá trị hợp đồng]-[Đã thu])*[Tỉ lệ com sale]*[${pct}])`;
+/** The code a deal has in the system it came from (`nguồn:mã`, like the instalments): `deal.upsert` finds the deal by it, so a call twice never makes a second deal (module13 11). */
+export const EXTERNAL_ID_COLUMN = { name: "Mã ngoài", type: "text", role: "ma_ngoai", hidden: true, description: "Mã deal do hệ thống ngoài đặt (`nguồn:mã`). Hệ thống ghi khi Automation hay API gọi `deal.upsert`; dùng để gọi lại không sinh deal trùng." } as const;
+
 const DEALS: DefaultTable = {
   name: "Deals",
   kind: "shared",
@@ -190,6 +193,7 @@ const DEALS: DefaultTable = {
     { name: "Nhóm dịch vụ", type: "formula", config: { formula: '=IF(LEFT([Loại deal],3)="POD","POD",IF(LEFT([Loại deal],2)="PS","PS","Khác"))', result_type: "text" }, hidden: true },
     { name: "Trần % com", type: "formula", config: { formula: TRAN_COM, result_type: "percent" }, role: COM_CAP_ROLE, hidden: true, description: "Mức trần tổng % com của người tham gia deal: deal PS lấy `Trần chia PS`, deal khác lấy `Tỉ lệ SoE` (Tham số com, bản hiệu lực theo ngày chốt). Trống khi chưa có tham số: không chặn. Manager sửa công thức khi đổi luật." },
     { name: "Mã deal", type: "formula", config: { formula: '="D-"&TEXT(ROW_NO(),"000000")', result_type: "text" }, role: "ma_deal" },
+    EXTERNAL_ID_COLUMN,
     { name: "Tỉ lệ com sale", type: "formula", config: { formula: TI_LE_COM_SALE, result_type: "percent" } },
     ...BANT_COLUMNS,
     {
@@ -364,7 +368,7 @@ const KPI: DefaultTable = {
 // Tiền về, Đợt thanh toán, Sổ com (module4 7): payments and commission by instalment. Rows are written by the payment commands (module4 7.4).
 // ------------------------------------------------------------------------------------------------
 
-const SOURCE = opts(["Tay", "AI", "API"]);
+const SOURCE = opts(["Tay", "AI", "API", "Automation"]);
 // The instalment tables carry no cap on the cell: they have no service group of their own, and only the commands write them, after `assertComCap` / `assertComTotal`
 // (participants.ts) chose the cap by the deal group (module4 mục 9, PS has `Trần chia PS`, not `Tỉ lệ SoE`).
 const withoutCap = (attrs: Record<string, unknown>[]) => attrs.map(({ cap_param: _p, cap_role: _b, ...a }) => a);

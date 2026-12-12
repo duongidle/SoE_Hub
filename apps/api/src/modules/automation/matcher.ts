@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { loadPrincipal } from "../../auth/access";
 import type { ActorRef } from "@soe/shared";
 import { automationRuns, newId, type AutomationRow, type Db, type OutboxRow } from "@soe/db";
 import type { Subscriber } from "../../core/outbox-dispatcher";
@@ -19,15 +20,31 @@ interface Entry {
   settings: AutomationSettings;
   node: FlowNode;
   kind: TriggerKind;
+  /** The table the trigger watches (a row trigger: the one the user chose; a deal trigger: the Deals table of the tree; others: empty). */
   tableId: string;
   /** Trigger columns (keys) of an "updated" trigger; empty = any column. */
   columns: string[];
   needsMatch: boolean;
+  /** The configuration of the trigger node (filters of an event trigger: meanings, form, list...). */
+  cfg: Record<string, unknown>;
 }
 interface Index {
   byTable: Map<string, Entry[]>;
+  /** Triggers that listen to an event of another module, by event name (design module13 5). */
+  byEvent: Map<string, Entry[]>;
   count: number;
 }
+
+/** Trigger types that start from an event other than a row write. */
+const EVENT_KINDS: Record<string, { kind: TriggerKind; event: string }> = {
+  "trigger.deal.status_changed": { kind: "deal.status_changed", event: "deal.status.changed" },
+  "trigger.deal.payment_confirmed": { kind: "deal.payment_confirmed", event: "deal.payment.confirmed" },
+  "trigger.form.submitted": { kind: "form.submitted", event: "form.response.submitted" },
+  "trigger.task.created": { kind: "task.created", event: "ws.task.created" },
+  "trigger.task.status_changed": { kind: "task.status_changed", event: "ws.task.status_changed" },
+  "trigger.task.decided": { kind: "task.decided", event: "ws.task.status_changed" },
+};
+const DEAL_KINDS = new Set<string>(["deal.status_changed", "deal.payment_confirmed", "deal.participants_changed"]);
 
 const ROW_KINDS: Record<string, TriggerKind> = {
   "trigger.row.created": "row.created",
@@ -45,24 +62,63 @@ export function markIndexDirty(): void {
   dirty = true;
 }
 
+/**
+ * The Deals table a deal trigger of this automation watches: the master table of the Deals template of the tree (a tree automation: its Manager; a personal one: the Manager
+ * of its owner). The rows the automation may read are checked when it runs, as for any trigger. Null = the tree has no Deals table (the trigger hears nothing).
+ */
+async function dealsTableOf(db: Db, a: AutomationRow, cache: Map<string, { table: string; people: string[] } | null>): Promise<{ table: string; people: string[] } | null> {
+  const manager = a.kind === "tree" ? a.treeManagerId : a.ownerUserId ? (await loadPrincipal(db, a.ownerUserId))?.managerId ?? null : null;
+  if (!manager) return null;
+  if (cache.has(manager)) return cache.get(manager)!;
+  const r = await db.execute(sql`SELECT master_table_id FROM dh_templates WHERE /*scope:system*/ manager_id = ${manager}::uuid AND scope = 'tree' AND role_set = 'deals' AND deleted_at IS NULL AND master_table_id IS NOT NULL ORDER BY created_at LIMIT 1`);
+  const table = (r.rows[0] as { master_table_id: string } | undefined)?.master_table_id;
+  let out: { table: string; people: string[] } | null = null;
+  if (table) {
+    const cols = await db.execute(sql`SELECT key FROM dh_columns WHERE /*scope:system*/ table_id = ${table}::uuid AND role = 'nguoi_tham_gia' AND deleted_at IS NULL`);
+    out = { table, people: (cols.rows as { key: string }[]).map((c) => c.key) };
+  }
+  cache.set(manager, out);
+  return out;
+}
+
 async function buildIndex(db: Db): Promise<Index> {
   const byTable = new Map<string, Entry[]>();
+  const byEvent = new Map<string, Entry[]>();
+  const dealCache = new Map<string, { table: string; people: string[] } | null>();
   let count = 0;
   for (const a of await loadActive(db)) {
     const node = a.flow.nodes.find((n) => n.type.startsWith("trigger."));
-    const kind = node ? ROW_KINDS[node.type] : undefined;
-    if (!node || !kind) continue;
-    const cfg = nodeDef(node.type)?.config.safeParse(node.config);
-    if (!cfg?.success) continue;
-    const c = cfg.data as { table_id: string; columns?: string[]; condition?: unknown; only_when_becomes_match?: boolean };
-    const entry: Entry = {
-      auto: a.automation, versionId: a.versionId, settings: settingsOf(a.automation), node, kind, tableId: c.table_id,
-      columns: c.columns ?? [], needsMatch: !!c.condition || !!c.only_when_becomes_match,
-    };
-    byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), entry]);
+    if (!node) continue;
+    const parsed = nodeDef(node.type)?.config.safeParse(node.config);
+    if (!parsed?.success) continue;
+    const base = { auto: a.automation, versionId: a.versionId, settings: settingsOf(a.automation), node, cfg: parsed.data as Record<string, unknown> };
+    const rowKind = ROW_KINDS[node.type];
+    if (rowKind) {
+      const c = base.cfg as { table_id: string; columns?: string[]; condition?: unknown; only_when_becomes_match?: boolean };
+      byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), { ...base, kind: rowKind, tableId: c.table_id, columns: c.columns ?? [], needsMatch: !!c.condition || !!c.only_when_becomes_match }]);
+      count++;
+      continue;
+    }
+    if (node.type === "trigger.deal.participants_changed") {
+      // A change of the people of a deal is a write to the people columns of the Deals table: it listens to the row events of that table, for those columns only.
+      const d = await dealsTableOf(db, a.automation, dealCache);
+      if (!d || d.people.length === 0) continue;
+      byTable.set(d.table, [...(byTable.get(d.table) ?? []), { ...base, kind: "deal.participants_changed", tableId: d.table, columns: d.people, needsMatch: false }]);
+      count++;
+      continue;
+    }
+    const ev = EVENT_KINDS[node.type];
+    if (!ev) continue;
+    let tableId = "";
+    if (DEAL_KINDS.has(ev.kind)) {
+      const d = await dealsTableOf(db, a.automation, dealCache);
+      if (!d) continue;
+      tableId = d.table;
+    }
+    byEvent.set(ev.event, [...(byEvent.get(ev.event) ?? []), { ...base, kind: ev.kind, tableId, columns: [], needsMatch: false }]);
     count++;
   }
-  return { byTable, count };
+  return { byTable, byEvent, count };
 }
 
 export async function getIndex(db: Db): Promise<Index> {
@@ -95,9 +151,15 @@ async function historyOf(ev: OutboxRow, db: Db, tableId: string, rowIds: string[
 }
 
 interface Candidate {
+  /** The record the run is about (a row, a deal, a task): serialises the runs of one automation on it. */
   rowId: string;
+  /** The table of the row, when it is not the one of the trigger. */
+  tableId?: string;
+  /** What tells this candidate apart inside one event (default: the row id). */
+  key?: string;
   seq?: number;
   changes?: RunTrigger["changes"];
+  data?: Record<string, unknown>;
 }
 
 const depthReason = (d: number) => `Chuỗi automation quá sâu (${d} lần, tối đa ${MAX_CHAIN_DEPTH}).`;
@@ -116,8 +178,8 @@ async function makeRuns(db: Db, ev: OutboxRow, e: Entry, cands: Candidate[], dep
     id: newId(),
     automationId: e.auto.id,
     versionId: e.versionId,
-    triggerKey: `${ev.id}:${r.rowId}`,
-    trigger: { kind: e.kind, node_id: e.node.id, event_id: ev.id, table_id: e.tableId, row_id: r.rowId, seq: r.seq, changes: r.changes, needs_match: e.needsMatch } satisfies RunTrigger,
+    triggerKey: `${ev.id}:${r.key ?? r.rowId}`,
+    trigger: { kind: e.kind, node_id: e.node.id, event_id: ev.id, table_id: r.tableId ?? (e.tableId || undefined), row_id: r.rowId, seq: r.seq, changes: r.changes, needs_match: e.needsMatch, ...(r.data ? { data: r.data } : {}) } satisfies RunTrigger,
     status: tooDeep ? "skipped" : "queued",
     reason: tooDeep ? depthReason(depth) : null,
     chainDepth: depth,
@@ -132,10 +194,70 @@ async function makeRuns(db: Db, ev: OutboxRow, e: Entry, cands: Candidate[], dep
   return made;
 }
 
+type Payload = Record<string, unknown>;
+
+/** The ids of a task the automation may hear of: private tasks never (design 3); a tree automation: tasks of a list of its tree or of people of its tree; a personal one: tasks it concerns its owner. */
+async function taskInScope(db: Db, e: Entry, p: { task_id: string; list_id: string | null; assigner_id: string; assignee_id: string | null; watcher_ids: string[]; current_approver_id: string | null }): Promise<boolean> {
+  if (e.auto.kind === "personal") {
+    const me = e.auto.ownerUserId;
+    return !!me && (p.assigner_id === me || p.assignee_id === me || p.current_approver_id === me || p.watcher_ids.includes(me));
+  }
+  const mgr = e.auto.treeManagerId;
+  if (!mgr) return false;
+  const people = [p.assigner_id, p.assignee_id].filter((x): x is string => !!x);
+  const r = await db.execute(sql`SELECT 1 FROM ws_lists l WHERE /*scope:system*/ ${p.list_id}::uuid IS NOT NULL AND l.id = ${p.list_id}::uuid AND l.tree_id = ${mgr}::uuid
+    UNION ALL SELECT 1 FROM org_memberships m WHERE m.user_id = ANY(${`{${people.join(",")}}`}::uuid[]) AND m.manager_id = ${mgr}::uuid AND m.valid_to IS NULL LIMIT 1`);
+  return r.rows.length > 0;
+}
+
+const MEANINGS_OK = (wanted: unknown, got: string | null): boolean => !Array.isArray(wanted) || wanted.length === 0 || (got !== null && wanted.includes(got));
+
+/** The candidates an event gives one event-trigger entry (the filters of the trigger config applied). */
+async function candidatesOf(db: Db, ev: OutboxRow, e: Entry): Promise<Candidate[]> {
+  const p = ev.payload as Payload;
+  if (e.kind === "deal.status_changed") {
+    const q = p as { table_id: string; row_id: string; from_meaning: string | null; to_meaning: string | null; from_option: string | null; to_option: string | null };
+    if (q.table_id !== e.tableId || !MEANINGS_OK(e.cfg.to, q.to_meaning) || !MEANINGS_OK(e.cfg.from, q.from_meaning)) return [];
+    return [{ rowId: q.row_id, data: { from_meaning: q.from_meaning, to_meaning: q.to_meaning, from_option: q.from_option, to_option: q.to_option } }];
+  }
+  if (e.kind === "deal.payment_confirmed") {
+    const q = p as { table_id: string; deals: { deal_id: string; payment_ids?: string[]; items?: { payment_id: string; amount: number }[] }[] };
+    if (q.table_id !== e.tableId) return [];
+    return q.deals.flatMap((d): Candidate[] => {
+      const items = d.items ?? (d.payment_ids ?? []).map((id) => ({ payment_id: id, amount: null as number | null }));
+      return items.length === 0 ? [{ rowId: d.deal_id, data: { payment_id: null, amount: null } }] : items.map((it) => ({ rowId: d.deal_id, key: it.payment_id, data: { payment_id: it.payment_id, amount: it.amount } }));
+    });
+  }
+  if (e.kind === "form.submitted") {
+    const q = p as { form_id: string; user_id: string | null; response_id?: string; table_id?: string | null; row_id?: string | null };
+    if (q.form_id !== e.cfg.form_id || !q.response_id) return [];
+    return [{ rowId: q.row_id ?? q.response_id, tableId: q.table_id ?? undefined, key: q.response_id, data: { form_id: q.form_id, response_id: q.response_id, user_id: q.user_id } }];
+  }
+  // Workhub tasks (`ws.task.*`): carry the whole picture of the task after the change.
+  const t = p as { task_id: string; name: string; status: string; list_id: string | null; assigner_id: string; assignee_id: string | null; current_approver_id: string | null; watcher_ids: string[]; due_at: string | null; row_table_id: string | null; row_id: string | null; is_private: boolean; actor_id: string | null; from?: string; to?: string; reason?: string | null };
+  if (t.is_private) return [];
+  if (e.cfg.list_id && e.cfg.list_id !== t.list_id) return [];
+  let extra: Record<string, unknown> = {};
+  if (e.kind === "task.status_changed") {
+    if (e.cfg.to_status && e.cfg.to_status !== t.to) return [];
+    extra = { previous_status: t.from ?? null };
+  } else if (e.kind === "task.decided") {
+    // An approval ends in "done" (approved) or goes back to "doing" (returned), from the status "review" (module10 3.5).
+    if (t.from !== "review" || (t.to !== "done" && t.to !== "doing")) return [];
+    const decision = t.to === "done" ? "approved" : "returned";
+    if (e.cfg.decision && e.cfg.decision !== "any" && e.cfg.decision !== decision) return [];
+    extra = { decision, decided_by: t.actor_id };
+  }
+  if (!(await taskInScope(db, e, t))) return [];
+  return [{ rowId: t.task_id, data: { task_id: t.task_id, title: t.name, status: t.status, assignee_id: t.assignee_id, assigner_id: t.assigner_id, list_id: t.list_id, due_at: t.due_at, row_table_id: t.row_table_id, row_id: t.row_id, ...extra } }];
+}
+
+const WATCHED_EVENTS = new Set(["datahub.row.created", "datahub.row.updated", "datahub.row.deleted", "datahub.formula.recalculated", "deal.status.changed", "deal.payment.confirmed", "form.response.submitted", "ws.task.created", "ws.task.status_changed"]);
+
 /** The subscriber (name `automation.match`, in `defaultSubscribers`). */
 export const automationMatcher: Subscriber = {
   name: "automation.match",
-  match: (event) => event.startsWith("automation.automation.") || event === "datahub.row.created" || event === "datahub.row.updated" || event === "datahub.row.deleted" || event === "datahub.formula.recalculated",
+  match: (event) => event.startsWith("automation.automation.") || WATCHED_EVENTS.has(event),
   async handle(ev, db) {
     if (ev.event.startsWith("automation.automation.")) {
       markIndexDirty();
@@ -143,11 +265,22 @@ export const automationMatcher: Subscriber = {
     }
     const idx = await getIndex(db);
     if (idx.count === 0) return;
+    const actor = (ev.actor ?? null) as ActorRef | null;
+    const depth = actor?.chainDepth ?? 0;
+
+    // An event of another module: the triggers that listen to it by name.
+    if (!ev.event.startsWith("datahub.")) {
+      for (const e of idx.byEvent.get(ev.event) ?? []) {
+        // What the automation did itself, or an import, only when its settings ask (design 8.3).
+        if (actor?.automationId === e.auto.id && e.settings.ignore_own_changes) continue;
+        if (actor?.bulk && !e.settings.include_bulk_import) continue;
+        await makeRuns(db, ev, e, await candidatesOf(db, ev, e), depth);
+      }
+      return;
+    }
     const p = ev.payload as { table_id: string; row_ids?: string[]; columns?: string[]; seq?: number; state?: string; reader?: string; changes?: { row_id: string; column: string; old: unknown; new: unknown }[] };
     const entries = idx.byTable.get(p.table_id);
     if (!entries?.length) return;
-    const actor = (ev.actor ?? null) as ActorRef | null;
-    const depth = actor?.chainDepth ?? 0;
 
     // A computed column changed (design 5): only an "updated/changed" trigger that names that column hears it.
     if (ev.event === "datahub.formula.recalculated") {
@@ -162,19 +295,21 @@ export const automationMatcher: Subscriber = {
     }
 
     const wanted = (e: Entry): boolean =>
-      ev.event === "datahub.row.created" ? e.kind === "row.created" || e.kind === "row.changed" : ev.event === "datahub.row.updated" ? e.kind === "row.updated" || e.kind === "row.changed" : e.kind === "row.deleted";
+      ev.event === "datahub.row.created" ? e.kind === "row.created" || e.kind === "row.changed" || e.kind === "deal.participants_changed" : ev.event === "datahub.row.updated" ? e.kind === "row.updated" || e.kind === "row.changed" || e.kind === "deal.participants_changed" : e.kind === "row.deleted";
     const rowIds = p.row_ids ?? [];
     let history: History | null = null;
     for (const e of entries.filter(wanted)) {
       // What the automation did itself, or an import, only when its settings ask (design 8.3).
       if (actor?.automationId === e.auto.id && e.settings.ignore_own_changes) continue;
       if (actor?.bulk && !e.settings.include_bulk_import) continue;
-      if (ev.event === "datahub.row.updated" && e.columns.length > 0 && !(p.columns ?? []).some((c) => e.columns.includes(c))) continue;
+      // "updated" and the people of a deal (a deal made with people counts: they were set) listen to their columns only.
+      const byColumns = e.columns.length > 0 && (ev.event === "datahub.row.updated" || e.kind === "deal.participants_changed");
+      if (byColumns && !(p.columns ?? []).some((c) => e.columns.includes(c))) continue;
       history ??= await historyOf(ev, db, p.table_id, rowIds);
       const cands: Candidate[] = [];
       for (const rowId of rowIds) {
         const h = history.get(rowId);
-        if (ev.event === "datahub.row.updated" && e.columns.length > 0 && !e.columns.some((c) => h?.changes[c])) continue;
+        if (byColumns && !e.columns.some((c) => h?.changes[c])) continue;
         cands.push({ rowId, seq: p.seq, changes: ev.event === "datahub.row.created" ? undefined : h?.changes });
       }
       await makeRuns(db, ev, e, cands, depth);

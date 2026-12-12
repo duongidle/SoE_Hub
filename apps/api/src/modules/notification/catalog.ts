@@ -534,7 +534,7 @@ defineNotification({ type: NOTIFICATION_TYPES.formGradePending, category: "form"
   render: () => null });
 /** The owner reminds the people who have not filled a form (V1-S2, `form.form.nudge`). Cần xử lý: settled when that person hands in a response (`form.response.submitted`). One notification per person: the object is "this person's fill of this form". */
 defineNotification({ type: NOTIFICATION_TYPES.formNudge, category: "form", label: "Nhắc điền form", description: "Chủ form nhắc bạn điền một form bạn chưa gửi.", priority: "important",
-  action: { resolveOn: [{ event: "form.response.submitted", objects: (ev) => { const p = ev.payload as { form_id: string; user_id: string }; return [{ type: "form_fill", id: `${p.form_id}:${p.user_id}` }]; } }] },
+  action: { resolveOn: [{ event: "form.response.submitted", objects: (ev) => { const p = ev.payload as { form_id: string; user_id: string | null }; return p.user_id ? [{ type: "form_fill", id: `${p.form_id}:${p.user_id}` }] : []; } }] },
   render: () => null });
 /** A quiz was graded and the person may see the score (design module7 7). */
 defineNotification({ type: NOTIFICATION_TYPES.formGraded, category: "form", label: "Bài của bạn đã được chấm", description: "Bài làm của bạn đã có điểm.", render: () => null });

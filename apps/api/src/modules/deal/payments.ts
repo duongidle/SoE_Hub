@@ -61,6 +61,13 @@ async function loadT(ctx: Ctx, managerId: string, roleSet: string, label: string
   return { tpl, acc, schema, name: tpl.name };
 }
 
+/** The Deals table of the Manager's tree alone (`deal.upsert` writes nothing else): same rule as `loadTree`, only the Manager of the tree. */
+export async function loadDeals(ctx: Ctx): Promise<{ managerId: string; deals: T }> {
+  const p = await ctx.access.requirePrincipal();
+  if (!p.roles.includes("manager")) throw new AppError("forbidden", "Chỉ Manager của cây ghi deal.", { reason: "manager_only" });
+  return { managerId: p.userId, deals: await loadT(ctx, p.userId, ROLE_OF_TABLE.deals, "Deals") };
+}
+
 export async function loadTree(ctx: Ctx): Promise<Tree> {
   const p = await ctx.access.requirePrincipal();
   if (!p.roles.includes("manager")) throw new AppError("forbidden", "Chỉ Manager của cây ghi thanh toán và com.", { reason: "manager_only" });
@@ -132,14 +139,15 @@ export async function write(ctx: Ctx, t: T, ops: RowOp[], system = false) {
 }
 
 /** The Manager's reason of the source column (module4 7.2): typed by hand, by an AI connection or by the API. */
-export const sourceName = (ctx: Ctx): string => (ctx.actor.via === "web" ? "Tay" : ctx.actor.via === "mcp" ? "AI" : "API");
+export const sourceName = (ctx: Ctx): string => (ctx.actor.via === "web" ? "Tay" : ctx.actor.via === "mcp" ? "AI" : ctx.actor.via === "automation" ? "Automation" : "API");
 export function sourceValue(t: T, ctx: Ctx): Stored | undefined {
   const c = roleCol(t, "nguon_nhap", false);
   if (!c) return undefined;
   const name = sourceName(ctx);
   const opts = (c.config.options as SelectOption[] | undefined) ?? [];
   // A select holds only the fixed options (Tay / AI / API); a text column also says which connection typed it: `AI (tên kết nối)`, `API (tên kết nối)` (module5 5).
-  if (c.type === "single_select") return opts.find((o) => o.name === name)?.id ?? undefined;
+  // A tree built before the option "Automation" existed has only Tay / AI / API: an automation's entry is then filed as "API".
+  if (c.type === "single_select") return (opts.find((o) => o.name === name) ?? (name === "Automation" ? opts.find((o) => o.name === "API") : undefined))?.id ?? undefined;
   return name !== "Tay" && ctx.actor.connectionName ? `${name} (${ctx.actor.connectionName})` : name;
 }
 
@@ -604,7 +612,7 @@ export const paymentOperations = [
       const late = (await lockedMonth(ctx, tree, i.received_on)) ? await openMonthFrom(ctx, tree, businessDate(new Date())) : null;
       if (late) roleCol(tree.dots, "ky_ghi_nhan");
       const dealNew = new Map<string, string[]>();
-      const confirmedDeals = new Map<string, { deal_id: string; deal: string; user_ids: string[]; payments: number; payment_ids: string[] }>();
+      const confirmedDeals = new Map<string, { deal_id: string; deal: string; user_ids: string[]; payments: number; payment_ids: string[]; items: { payment_id: string; amount: number }[] }>();
       const dotSrc = sourceValue(tree.dots, ctx);
       for (const a of i.allocations) {
         const row = dots.get(a.payment_id)!;
@@ -661,10 +669,13 @@ export const paymentOperations = [
         }
         firstOf.add(dealId);
         const mark = confirmedDeals.get(dealId);
+        // The amount is what arrived for the instalment, VAT included (the same figure the receipt is made of): what the trigger "Tiền về một đợt" hands to the automation.
+        const item = { payment_id: a.payment_id, amount: a.amount_received ?? a.amount };
         if (mark) {
           mark.payments++;
           mark.payment_ids.push(a.payment_id);
-        } else confirmedDeals.set(dealId, { deal_id: dealId, deal: String(cellOf(tree.deals, deal, "ten_cong_ty") ?? ""), user_ids: peopleIds(tree.deals, deal), payments: 1, payment_ids: [a.payment_id] });
+          mark.items.push(item);
+        } else confirmedDeals.set(dealId, { deal_id: dealId, deal: String(cellOf(tree.deals, deal, "ten_cong_ty") ?? ""), user_ids: peopleIds(tree.deals, deal), payments: 1, payment_ids: [a.payment_id], items: [item] });
         // commission lines (Tạm tính): one per person with a share
         const ops: RowOp[] = split
           .filter((e) => Number(e.attrs?.[COM_ATTR] ?? 0) > 0)

@@ -19,7 +19,9 @@ export const STEP_IO_MAX_CHARS = 16 * 1024;
 /** Outputs kept in `state.out` for a resume; a bigger one is not kept and its step runs again after a crash. */
 export const STATE_OUT_MAX_CHARS = 200 * 1024;
 
-export type TriggerKind = "row.created" | "row.updated" | "row.changed" | "row.deleted" | "schedule" | "manual" | "webhook";
+export type TriggerKind =
+  | "row.created" | "row.updated" | "row.changed" | "row.deleted" | "schedule" | "manual" | "webhook"
+  | "deal.status_changed" | "deal.payment_confirmed" | "deal.participants_changed" | "form.submitted" | "task.created" | "task.status_changed" | "task.decided" | "date_offset";
 
 /** The trigger of one run, as stored in `automation_runs.trigger`. */
 export interface RunTrigger {
@@ -41,6 +43,10 @@ export interface RunTrigger {
   /** Webhook: what the sender posted and the headers it set (credentials left out). */
   body?: unknown;
   headers?: Record<string, string>;
+  /** What the event of the trigger carried (a status change, the instalment and amount, the form response, the task): the trigger node's output is built from it. */
+  data?: Record<string, unknown>;
+  /** Date offset: the moment the offset made (ISO), the output `due_at`. */
+  due_at?: string;
   /** A run made again from this one. */
   retry_of?: string;
 }

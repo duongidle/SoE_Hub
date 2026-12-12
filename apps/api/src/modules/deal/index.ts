@@ -5,8 +5,10 @@ registerSettings(DEAL_SETTINGS.defaultTemplates);
 
 export { addIndexMonths } from "./index-months";
 export { BUILTIN_DEFAULT_SET } from "./default-templates";
-export { DEAL_SETTINGS, startDealDefaultsLoop, ensureAllTrees, ensureMissingTables, ensureNextTaskForAllTrees, ensureTreeTemplates, NEXT_TASK_VIEW } from "./tree-templates";
+export { DEAL_SETTINGS, startDealDefaultsLoop, ensureAllTrees, ensureMissingTables, ensureNextTaskForAllTrees, ensureExternalIdForAllTrees, ensureTreeTemplates, NEXT_TASK_VIEW } from "./tree-templates";
 export { paymentOperations } from "./payments";
+export { dealUpsertOperations } from "./upsert";
+export { dealEvents } from "./events";
 export { periodOperations } from "./period";
 export { forecastOperations, snapshotAllTrees, snapshotTree, quarterOf } from "./forecast";
 export { cycleOperations } from "./cycle";

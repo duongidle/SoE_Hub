@@ -11,7 +11,7 @@ import { datahubEvents, datahubOperations, exportOperations, importOperations, j
 import { attachmentOperations } from "./datahub/attachment-ops";
 // Registers the Admin setting `deal.default_templates` in the API process too (the settings page and `system.setting.set` read the catalog here).
 import "./deal";
-import { dueRuleOperations, cycleOperations, dealDashboardOperations, policyDiffOperations, forecastOperations, paymentOperations, periodOperations } from "./deal";
+import { dueRuleOperations, cycleOperations, dealDashboardOperations, policyDiffOperations, forecastOperations, paymentOperations, periodOperations, dealUpsertOperations, dealEvents } from "./deal";
 import { authOperations } from "./auth/operations";
 import { tokenOperations } from "./auth/tokens";
 import { formOperations } from "./form";
@@ -39,7 +39,7 @@ export interface ModuleDeps {
 
 /** Every module registers its commands/queries and events here. */
 export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: EventRegistry } {
-  const events = new EventRegistry().register(...systemEvents, ...authEvents, ...notificationEvents, ...guestEvents, ...transferEvents, ...datahubEvents, ...metricsEvents, ...onboardingEvents, ...workspaceEvents, ...automationEvents);
+  const events = new EventRegistry().register(...systemEvents, ...authEvents, ...notificationEvents, ...guestEvents, ...transferEvents, ...datahubEvents, ...metricsEvents, ...onboardingEvents, ...workspaceEvents, ...automationEvents, ...dealEvents);
   const registry = new Registry().register(
     ...systemOperations,
     ...fileOperations(deps.config, deps.storage),
@@ -87,6 +87,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...importOperations(deps.config, deps.storage),
     ...metricOperations,
     ...paymentOperations,
+    ...dealUpsertOperations,
     ...periodOperations,
     ...dueRuleOperations,
     ...forecastOperations,

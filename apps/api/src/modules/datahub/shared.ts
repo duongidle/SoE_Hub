@@ -7,7 +7,7 @@ export const Id = z.uuid();
 /** Raw SQL returns timestamps as strings; code paths that build a Date give a Date. Both serialise to ISO text. */
 export const Ts = z.union([z.date(), z.string()]);
 
-export const ROW_EVENTS = ["datahub.row.created", "datahub.row.updated", "datahub.row.deleted", "datahub.row.restored"];
+export const ROW_EVENTS = ["datahub.row.created", "datahub.row.updated", "datahub.row.deleted", "datahub.row.restored", "deal.status.changed"];
 export const STRUCTURE_EVENT = "datahub.structure.changed";
 
 type StructureChange = "datahub_created" | "datahub_updated" | "datahub_deleted" | "datahub_restored" | "owner_changed" | "table_created" | "table_updated" | "table_deleted" | "table_restored" | "column_created" | "column_updated" | "column_deleted" | "column_restored" | "column_type_changed";

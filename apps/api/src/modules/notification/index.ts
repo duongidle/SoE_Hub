@@ -79,8 +79,8 @@ export const notificationEvents: EventDef[] = [
   {
     name: "form.response.submitted",
     version: 1,
-    description: "Một người đăng nhập đã gửi phiếu của form nội bộ. Chỉ để chuyển Xong thông báo Nhắc điền form của chính người đó.",
-    schema: z.object({ form_id: z.uuid(), user_id: z.uuid() }),
+    description: "Một phiếu của form được gửi (form nội bộ hay công khai). `user_id` là người đăng nhập đã gửi (rỗng với form công khai); `table_id` và `row_id` là dòng của phiếu ở bảng đích. Chuyển Xong thông báo Nhắc điền form của chính người đó, và là trigger Có phiếu nộp của Automation.",
+    schema: z.object({ form_id: z.uuid(), user_id: z.uuid().nullable(), response_id: z.uuid().optional(), table_id: z.uuid().nullable().optional(), row_id: z.uuid().nullable().optional() }),
     audience: () => null,
   },
   {
@@ -101,8 +101,8 @@ export const notificationEvents: EventDef[] = [
   {
     name: "deal.payment.confirmed",
     version: 1,
-    description: "Tiền về được xác nhận cho đợt thanh toán của các deal. Mang sẵn danh sách người tham gia và tên deal, không mang số tiền.",
-    schema: z.object({ table_id: z.uuid(), deals: z.array(z.object({ deal_id: z.uuid(), deal: z.string(), user_ids: z.array(z.uuid()), payments: z.number().int(), payment_ids: z.array(z.uuid()).optional() })) }),
+    description: "Tiền về được xác nhận cho đợt thanh toán của các deal. Mang sẵn danh sách người tham gia và tên deal; `items` cho Automation: số tiền nhận (gồm VAT) của từng đợt.",
+    schema: z.object({ table_id: z.uuid(), deals: z.array(z.object({ deal_id: z.uuid(), deal: z.string(), user_ids: z.array(z.uuid()), payments: z.number().int(), payment_ids: z.array(z.uuid()).optional(), items: z.array(z.object({ payment_id: z.uuid(), amount: z.number() })).optional() })) }),
     audience: () => null,
   },
   {

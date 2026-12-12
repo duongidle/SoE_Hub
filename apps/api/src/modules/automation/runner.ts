@@ -298,8 +298,12 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
     const cfg = stepConfig(node) as { table_id?: string; condition?: ConditionSpec; only_when_becomes_match?: boolean };
     if (t.kind === "schedule") return { scheduled_at: t.scheduled_at ?? new Date().toISOString() };
     if (node.type === "trigger.webhook") return f.mode === "test" ? { body: sample?.payload ?? null, headers: {} } : { body: t.body ?? null, headers: t.headers ?? {} };
-    const tableId = t.table_id ?? cfg.table_id;
+    const D: Record<string, unknown> = t.data ?? (sample?.payload && typeof sample.payload === "object" ? (sample.payload as Record<string, unknown>) : {});
+    // A Workhub task event carries the whole picture of the task: nothing to read (design module13 5).
+    if (t.kind.startsWith("task.")) return D;
     const rowId = sample?.row_id ?? t.row_id;
+    let tableId = t.table_id ?? cfg.table_id;
+    if (!tableId && rowId) tableId = ((await env.db.execute(sql`SELECT table_id FROM dh_rows WHERE /*scope:system*/ id = ${rowId}::uuid`)).rows[0] as { table_id: string } | undefined)?.table_id;
     if (!tableId || !rowId) return {};
     const call = (op: string, input: Record<string, unknown>) => env.call(op, input, { node: node.id, iteration: 0, tag: op });
     let out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> };
@@ -331,8 +335,39 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
         if (was.ok && was.value) return NO_MATCH_REASON;
       }
     }
-    return out;
+    return richTriggerOutput(env, t, D, tableId, out);
   };
+}
+
+/** The status of a deal as the trigger tells it: the meaning and the name of the option of the column with the role `trang_thai` (the option id given, or the one the row holds now). */
+async function statusOf(db: Executor, tableId: string, rowId: string, optionId?: string | null): Promise<{ meaning: string | null; name: string | null }> {
+  const col = (await db.execute(sql`SELECT key, config FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND role = 'trang_thai' AND deleted_at IS NULL LIMIT 1`)).rows[0] as { key: string; config: { options?: { id: string; name: string; meaning?: string }[] } } | undefined;
+  if (!col) return { meaning: null, name: null };
+  let id = optionId;
+  if (id === undefined) id = ((await db.execute(sql`SELECT data ->> ${col.key} AS v FROM dh_rows WHERE /*scope:system*/ id = ${rowId}::uuid`)).rows[0] as { v: string | null } | undefined)?.v ?? null;
+  const o = (col.config.options ?? []).find((x) => x.id === id);
+  return { meaning: o?.meaning ?? null, name: o?.name ?? null };
+}
+
+/** What the trigger nodes of the deals and the forms add to the row they read (the fields the catalog promises: `outputSchema`). */
+async function richTriggerOutput(env: StepEnv, t: RunTrigger, D: Record<string, unknown>, tableId: string, out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> }): Promise<unknown> {
+  if (t.kind === "date_offset") return { ...out, due_at: t.due_at ?? null };
+  if (t.kind.startsWith("deal.")) {
+    const base = { ...out, deal_id: out.row_id, deal: out.row };
+    if (t.kind === "deal.status_changed") {
+      const to = await statusOf(env.db, tableId, out.row_id, (D.to_option as string | null | undefined) ?? null);
+      return { ...base, status: (D.to_meaning as string | null | undefined) ?? to.meaning, status_name: to.name, previous_status: (D.from_meaning as string | null | undefined) ?? null };
+    }
+    const now = await statusOf(env.db, tableId, out.row_id);
+    if (t.kind === "deal.payment_confirmed") return { ...base, status: now.meaning, status_name: now.name, payment_id: D.payment_id ?? null, amount: D.amount ?? null };
+    const people = (await env.db.execute(sql`SELECT c.key FROM dh_columns c WHERE /*scope:system*/ c.table_id = ${tableId}::uuid AND c.role = 'nguoi_tham_gia' AND c.deleted_at IS NULL ORDER BY c.position`)).rows as { key: string }[];
+    return { ...base, status: now.meaning, status_name: now.name, participants: people.flatMap((c) => { const v = out.row[c.key]; return Array.isArray(v) ? v : v ? [v] : []; }) };
+  }
+  if (t.kind === "form.submitted") {
+    const score = D.response_id ? ((await env.db.execute(sql`SELECT score FROM form_scores WHERE /*scope:system*/ response_id = ${D.response_id as string}::uuid ORDER BY attempt_no DESC LIMIT 1`)).rows[0] as { score: number | null } | undefined)?.score ?? null : null;
+    return { ...out, form_id: D.form_id ?? null, response_id: D.response_id ?? null, table_id: tableId, answers: out.row, score, submitter_id: D.user_id ?? null };
+  }
+  return out;
 }
 
 // ---- queue --------------------------------------------------------------------------------------------------------------------------------

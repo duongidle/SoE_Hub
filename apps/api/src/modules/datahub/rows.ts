@@ -21,6 +21,7 @@ import { CellError, type DhColumn, type Stored } from "./types";
 import { hasAttrs, userIdsOf } from "./user-values";
 import { checkPeopleCaps, type PeopleCell } from "./people-caps";
 import { guardCommitted, guardStatusMeaning } from "./status-guard";
+import { emitStatusChanges, statusChangesOf } from "./status-events";
 import { guardPeriod } from "./period-guard";
 import { autofillColumns, dependentsOf, pushDownRows } from "./pushdown";
 
@@ -632,6 +633,8 @@ export async function applyRowOps(ctx: Ctx, access: TableAccess, schema: TableSc
   await emit("datahub.row.created", created);
   await emit("datahub.row.updated", updated);
   await emit("datahub.row.deleted", deleted);
+  // The one place that says a deal changed status (module13 5, 11): every write of rows ends here.
+  await emitStatusChanges(ctx.emit, access.tableId, statusChangesOf(schema, created, updated, loaded, newData));
 
   // What the actor gets back is their row as they see it: their own values of the person-stored columns on top of the row.
   const ownNow = new Map<string, Record<string, Stored>>();

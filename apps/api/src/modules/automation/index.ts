@@ -26,7 +26,7 @@ export { canManage };
 export { automationMatcher } from "./matcher";
 export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
 export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type RunnerDeps } from "./runner";
-export { purgeRuns, runScheduleTick } from "./maintenance";
+export { purgeRuns, runScheduleTick, runDateOffsetTick } from "./maintenance";
 export { automationConnectionOperations } from "./connections";
 export { automationWebhookOperations, registerHookRoutes } from "./webhooks";
 export { closeJsPool } from "./js-pool";

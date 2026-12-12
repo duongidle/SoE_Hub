@@ -13,7 +13,7 @@ import { runWorkloadWarnings } from "../modules/workspace/workload-warn";
 import { syncAllCalendars } from "../modules/workspace/google/calendar";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
-import { purgeRuns, runScheduleTick } from "../modules/automation";
+import { purgeRuns, runDateOffsetTick, runScheduleTick } from "../modules/automation";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
 
 /** The internal system account (a row of `users`, kind `system`, created by migration 0003). */
@@ -274,9 +274,9 @@ export const jobs: JobDef[] = [
   {
     name: "automation-schedule",
     cron: "* * * * *",
-    description: "Mỗi phút xếp lượt chạy cho các automation có trigger Lịch định kỳ tới giờ (giờ Việt Nam; chạy bù 10 phút; mỗi giờ dự kiến một lượt).",
+    description: "Mỗi phút xếp lượt chạy cho các automation có trigger Lịch định kỳ tới giờ (giờ Việt Nam; chạy bù 10 phút) và trigger Tới mốc theo cột ngày (chạy bù 24 giờ, không trùng).",
     async run({ db, logger }) {
-      const n = await runScheduleTick(db);
+      const n = (await runScheduleTick(db)) + (await runDateOffsetTick(db));
       if (n > 0) logger.info({ job: "automation-schedule", queued: n }, "scheduled automation runs queued");
     },
   },

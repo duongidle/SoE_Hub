@@ -10,7 +10,7 @@ import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/templ
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { writeSetting } from "../notification/due-engine";
 import { ensureDealDashboardForTree } from "./default-dashboard";
-import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, type DefaultTable, type DefaultTableSchema } from "./default-templates";
+import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, type DefaultTable, type DefaultTableSchema } from "./default-templates";
 import type { z } from "zod";
 
 type Table = z.output<typeof DefaultTableSchema>;
@@ -230,6 +230,44 @@ export async function ensureNextTaskForAllTrees(db: Db, only?: string): Promise<
   return n;
 }
 
+// ------------------------------------------------------------------------------------------------
+// "Mã ngoài" of a deal for trees that exist (design module13 11): the column that `deal.upsert` finds a deal by
+// ------------------------------------------------------------------------------------------------
+
+/** Adds the column with the role `ma_ngoai` to the Deals template of a tree that lacks it (a column that holds the role is never doubled). Returns true when it added one. */
+export async function ensureExternalIdForTree(ctx: Ctx, managerId: string): Promise<boolean> {
+  const r = await ctx.db.execute(sql`SELECT id, master_table_id FROM dh_templates WHERE /*scope:system*/ manager_id = ${managerId}::uuid AND scope = 'tree' AND role_set = 'deals' AND deleted_at IS NULL LIMIT 1`);
+  const tpl0 = r.rows[0] as { id: string; master_table_id: string | null } | undefined;
+  if (!tpl0?.master_table_id) return false;
+  const have = await ctx.db.execute(sql`SELECT role, lower(btrim(name)) AS n FROM dh_columns /*scope:system*/ WHERE table_id = ${tpl0.master_table_id}::uuid AND deleted_at IS NULL`);
+  const rows = have.rows as { role: string | null; n: string }[];
+  if (rows.some((x) => x.role === EXTERNAL_ID_COLUMN.role)) return false;
+  const tpl = (await loadTemplate(ctx.db, tpl0.id))!;
+  const acc = await masterAccess(ctx, tpl);
+  const c = DefaultColumnSchema.parse(EXTERNAL_ID_COLUMN);
+  await addColumnOf(ctx, managerId, tpl, acc, "deals", { ...c, name: rows.some((x) => x.n === c.name.toLowerCase()) ? `${c.name} (hệ thống)` : c.name });
+  await hideColumns(ctx, tpl0.master_table_id, [c]);
+  return true;
+}
+
+const externalFilledKey = (tableId: string): string => `deal.ma_ngoai_filled:${tableId}`;
+
+/** Every Deals template not caught up yet gets the column once, then the marker is set (a column the Manager removed later does not come back). Returns the trees touched. */
+export async function ensureExternalIdForAllTrees(db: Db, only?: string): Promise<number> {
+  const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.ma_ngoai_filled:' || t.master_table_id::text)`);
+  let n = 0;
+  for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
+    await columnTx(db, async (tx) => {
+      const ctx = systemCtx(tx, workerEmit(tx), r.manager_id);
+      if (await ensureExternalIdForTree(ctx, r.manager_id)) await workerEmit(tx)("org.member.changed", { aggregateType: "user", aggregateId: r.manager_id, payload: { user_id: r.manager_id, change: "default_templates" } });
+      await writeSetting(tx as Db, externalFilledKey(r.master_table_id), { at: new Date().toISOString() });
+    }, { bulk: true });
+    n++;
+  }
+  return n;
+}
+
 /**
  * A new Manager in the org chart gets the default set (module4 3.1); an existing tree keeps what it has.
  * Building the set is heavy (several tables in one transaction), so it is NOT an outbox subscriber: the dispatcher handles events one after another, and
@@ -240,6 +278,7 @@ export function startDealDefaultsLoop(db: Db, log: Logger, intervalMs: number, r
     await ensureAllTrees(d);
     await ensureMissingTables(d);
     await ensureNextTaskForAllTrees(d);
+    await ensureExternalIdForAllTrees(d);
   }): { stop(): Promise<void> } {
   let stopped = false;
   let current: Promise<void> | null = null;

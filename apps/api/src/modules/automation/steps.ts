@@ -488,7 +488,74 @@ const codeJs: StepFn = async (env, _n, cfg) => {
   return { input: { inputs: input }, output: { result: JSON.parse(r.json) as unknown } };
 };
 
+// ---- Quản lý Deal ----------------------------------------------------------------------------------------------------------------------------
+
+/** Money from a cell or a variable: a number, or text such as "100,000,000" (commas and spaces are dropped). */
+function money(raw: string | undefined, env: StepEnv, what: string): number {
+  const v = text(raw, env);
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/[,\s]/g, ""));
+  if (v === null || v === undefined || v === "" || !Number.isFinite(n)) throw new StepError("invalid_amount", `${what} không phải số tiền hợp lệ.`);
+  return n;
+}
+
+const dealUpsert: StepFn = async (env, node, cfg, iteration) => {
+  const people = (cfg.participants as { email: string; role?: string; revenue_percent?: number; com_percent?: number }[] | undefined) ?? [];
+  const input = {
+    source: need(cfg.source as string, env, "Nguồn"),
+    external_id: need(cfg.external_id as string, env, "Mã ngoài"),
+    data: valuesOf(cfg.values as Record<string, ValueSpec>, env),
+    ...(people.length
+      ? { participants: people.map((p) => ({ email: need(p.email, env, "Email người tham gia"), ...(p.role ? { role: p.role } : {}), ...(p.revenue_percent !== undefined ? { revenue_pct: p.revenue_percent / 100 } : {}), ...(p.com_percent !== undefined ? { com_pct: p.com_percent / 100 } : {}) })) }
+      : {}),
+  };
+  const r = (await env.call("deal.upsert", input, at(node, iteration))) as { deal_id: string; created: boolean };
+  return { input, output: { deal_id: r.deal_id, created: r.created } };
+};
+
+interface Candidate {
+  payment_id: string;
+  strong: boolean;
+}
+const paymentMatch: StepFn = async (env, node, cfg, iteration) => {
+  const optional = (s: string | undefined) => (s === undefined ? undefined : (str(s, env) ?? undefined));
+  const received = dayOf(text(cfg.received_on as string | undefined, env));
+  const input = {
+    amount: money(cfg.amount as string, env, "Số tiền"),
+    ...(optional(cfg.reference as string | undefined) ? { content: optional(cfg.reference as string | undefined) } : {}),
+    ...(optional(cfg.payer_name as string | undefined) ? { payer_name: optional(cfg.payer_name as string | undefined) } : {}),
+    ...(optional(cfg.account_no as string | undefined) ? { account_no: optional(cfg.account_no as string | undefined) } : {}),
+    ...(optional(cfg.tax_code as string | undefined) ? { tax_code: optional(cfg.tax_code as string | undefined) } : {}),
+    ...(received ? { received_on: received } : {}),
+  };
+  const found = (await env.call("payment.match_candidates", input, at(node, iteration))) as Candidate[];
+  // "Exactly one strong match" is the only case a flow may confirm by itself (design 2: the rest goes to a person).
+  const strong = found.filter((c) => c.strong);
+  return { input, output: { candidates: found, count: found.length, strong_payment_id: strong.length === 1 ? strong[0]!.payment_id : null } };
+};
+
+const paymentConfirm: StepFn = async (env, node, cfg, iteration) => {
+  const optional = (s: string | undefined) => (s === undefined ? undefined : (str(s, env) ?? undefined));
+  const paymentId = need(cfg.payment_id as string, env, "Mã đợt");
+  const gross = money(cfg.amount as string, env, "Số tiền");
+  const net = cfg.amount_ex_vat ? money(cfg.amount_ex_vat as string, env, "Số tiền chưa VAT") : gross;
+  const input = {
+    received_on: dayOf(text(cfg.received_on as string | undefined, env)) ?? businessDate(env.now),
+    receipt: {
+      amount: gross,
+      ...(optional(cfg.payer_name as string | undefined) ? { payer_name: optional(cfg.payer_name as string | undefined) } : {}),
+      ...(optional(cfg.account_no as string | undefined) ? { account_no: optional(cfg.account_no as string | undefined) } : {}),
+      ...(optional(cfg.reference as string | undefined) ? { content: optional(cfg.reference as string | undefined) } : {}),
+    },
+    allocations: [{ payment_id: paymentId, amount: net, ...(net !== gross ? { amount_received: gross } : {}) }],
+  };
+  const r = (await env.call("payment.confirm", input, at(node, iteration))) as { receipt_id: string; won_deal_ids: string[] };
+  return { input, output: { payment_id: paymentId, confirmed: true, receipt_id: r.receipt_id, won: r.won_deal_ids.length > 0 } };
+};
+
 export const STEP_FUNCTIONS: Partial<Record<string, StepFn>> = {
+  "deal.upsert": dealUpsert,
+  "payment.match": paymentMatch,
+  "payment.confirm": paymentConfirm,
   "logic.condition": condition,
   "logic.filter": filter,
   "logic.set_variable": setVariable,

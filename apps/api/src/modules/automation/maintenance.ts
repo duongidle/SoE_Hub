@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { BUSINESS_TIMEZONE } from "@soe/shared";
 import { automationRuns, newId, type Db } from "@soe/db";
 import { nodeDef } from "./node-catalog";
-import { loadActive, type RunTrigger } from "./run-model";
+import { loadActive, settingsOf, type RunTrigger } from "./run-model";
 import { NO_MATCH_REASON } from "./runner";
 
 /** The jobs around the runner (design module13 5, 8.7): schedule triggers and the nightly clean-up. */
@@ -72,6 +72,70 @@ export async function runScheduleTick(db: Db, now = new Date()): Promise<number>
       const trigger: RunTrigger = { kind: "schedule", node_id: node.id, scheduled_at: t.slot };
       const res = await db.insert(automationRuns).values({ id: newId(), automationId: a.automation.id, versionId: a.versionId, triggerKey: `schedule:${t.slot}`, trigger, status: "queued", recordKey: null }).onConflictDoNothing().returning({ id: automationRuns.id });
       made += res.length;
+    }
+  }
+  return made;
+}
+
+// ---- date offset -------------------------------------------------------------------------------------------------------------------------------
+
+/** How far back a missed moment is made up: the 24-hour catch-up of the shared due-date engine (`notification/due-engine.ts`, module6 6.4). */
+const DATE_CATCH_UP_MS = 24 * 3600_000;
+const UNIT_MS = { minute: 60_000, hour: 3_600_000, day: 86_400_000 } as const;
+/** A date column has no time: a "day" offset fires at this hour (the hour of the due-date reminders), a minute or hour offset counts from midnight, unless the trigger sets one. */
+const DEFAULT_DAY_TIME = "08:00";
+const MAX_DATE_ROWS = 5000;
+
+export interface DateOffsetConfig {
+  table_id: string;
+  column: string;
+  direction: "before" | "after";
+  amount: number;
+  unit: "minute" | "hour" | "day";
+  at_time?: string;
+}
+
+/**
+ * The trigger "Tới mốc theo cột ngày" (design module13 5). The source of the shared due-date engine for automations: every minute, the rows of the table whose date column,
+ * moved by the offset, fell in the last 24 hours (never before the automation was last published or switched on) get a run. The key `offset:<row>:<moment>` is unique per
+ * automation, so a tick, a retried job or the catch-up never makes the same moment twice (the engine's "no double send"); a date edited later is a new moment. Returns the runs made.
+ */
+export async function runDateOffsetTick(db: Db, now = new Date()): Promise<number> {
+  const offsets = (await loadActive(db)).filter((a) => a.flow.nodes.some((n) => n.type === "trigger.date_offset"));
+  let made = 0;
+  for (const a of offsets) {
+    const node = a.flow.nodes.find((n) => n.type === "trigger.date_offset")!;
+    const parsed = nodeDef(node.type)!.config.safeParse(node.config);
+    if (!parsed.success) continue;
+    const c = parsed.data as DateOffsetConfig & { condition?: unknown };
+    const ref = c.column.trim();
+    const col = (await db.execute(sql`SELECT key, type, config FROM dh_columns WHERE /*scope:system*/ table_id = ${c.table_id}::uuid AND deleted_at IS NULL AND (key = ${ref} OR lower(btrim(name)) = lower(${ref})) ORDER BY (key = ${ref}) DESC LIMIT 1`)).rows[0] as { key: string; type: string; config: { result_type?: string } } | undefined;
+    const kind = !col ? null : col.type === "datetime" || (col.type === "formula" && col.config.result_type === "datetime") ? "datetime" : col.type === "date" || (col.type === "formula" && col.config.result_type === "date") ? "date" : null;
+    if (!col || !kind) continue;
+    const offset = (c.direction === "before" ? -1 : 1) * c.amount * UNIT_MS[c.unit];
+    const lo = new Date(Math.max(now.getTime() - DATE_CATCH_UP_MS, a.automation.updatedAt.getTime()));
+    if (lo >= now) continue;
+    const time = c.at_time ?? (c.unit === "day" ? DEFAULT_DAY_TIME : "00:00");
+    // The moment the date column gives: a date at the hour of the day in Vietnam time, a date and time as it is; then the offset.
+    const base = kind === "date" ? sql`((substring(data ->> ${col.key} from 1 for 10)::date + ${time}::time) AT TIME ZONE ${BUSINESS_TIMEZONE})` : sql`(data ->> ${col.key})::timestamptz`;
+    const rows = (await db.execute(sql`SELECT id, due FROM (
+        SELECT id, (${base}) + make_interval(secs => ${offset / 1000}) AS due FROM dh_rows
+        WHERE /*scope:system*/ table_id = ${c.table_id}::uuid AND deleted_at IS NULL AND (data ->> ${col.key}) ~ '^\\d{4}-\\d{2}-\\d{2}') x
+      WHERE due > ${lo.toISOString()}::timestamptz AND due <= ${now.toISOString()}::timestamptz ORDER BY due, id LIMIT ${MAX_DATE_ROWS}`)).rows as { id: string; due: Date }[];
+    if (rows.length === 0) continue;
+    const settings = settingsOf(a.automation);
+    let todo = rows;
+    if (!settings.rerun_same_record) {
+      const seen = new Set(((await db.execute(sql`SELECT record_key FROM automation_runs WHERE /*scope:system*/ automation_id = ${a.automation.id}::uuid AND record_key = ANY(${`{${rows.map((r) => r.id).join(",")}}`}::text[]) AND status NOT IN ('skipped', 'cancelled')`)).rows as { record_key: string }[]).map((r) => r.record_key));
+      todo = rows.filter((r) => !seen.has(r.id));
+    }
+    for (let i = 0; i < todo.length; i += 200) {
+      const values = todo.slice(i, i + 200).map((r) => {
+        const dueAt = new Date(r.due).toISOString();
+        const trigger: RunTrigger = { kind: "date_offset", node_id: node.id, table_id: c.table_id, row_id: r.id, due_at: dueAt, needs_match: !!c.condition };
+        return { id: newId(), automationId: a.automation.id, versionId: a.versionId, triggerKey: `offset:${r.id}:${dueAt}`, trigger, status: "queued", recordKey: r.id };
+      });
+      made += (await db.insert(automationRuns).values(values).onConflictDoNothing().returning({ id: automationRuns.id })).length;
     }
   }
   return made;

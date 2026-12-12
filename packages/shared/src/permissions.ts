@@ -69,7 +69,7 @@ export const PERMISSIONS = {
   "deal:deal:assign": "Tạo và phân deal",
   "deal:policy:write": "Sửa chính sách com",
   "deal:period:lock": "Khoá kỳ",
-  "deal:payment:write": "Lập lịch thanh toán, xác nhận tiền về, điều chỉnh com (Manager của cây)",
+  "deal:payment:write": "Lập lịch thanh toán, xác nhận tiền về, điều chỉnh com, thêm hoặc sửa deal theo mã ngoài (Manager của cây)",
   "deal:snapshot:create": "Chụp snapshot",
   "deal:forecast:read": "Xem forecast (Manager của cây, Leader của team)",
   "deal:column:push": "Đẩy cột chung xuống Deals",

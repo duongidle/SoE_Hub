@@ -41,6 +41,7 @@ export const ROLE_SETS: Record<string, { label: string; roles: RoleDef[] }> = {
       { key: "pct_com_cua_toi", label: "% com của tôi", types: ["percent", "number"], required: false, usedBy: ["Lệnh thanh toán (Sổ com)", "Ràng buộc tổng % com"] },
       { key: "tinh_deal_cua_toi", label: "Tính vào số deal của tôi", types: ["checkbox"], required: false, usedBy: ["Lệnh thanh toán", "Chỉ số số deal"] },
       { key: "ma_deal", label: "Mã deal", types: ["text"], required: true, usedBy: ["API ngoài", "Liên kết"] },
+      { key: "ma_ngoai", label: "Mã ngoài của deal", types: ["text"], required: false, usedBy: ["Lệnh deal.upsert (hệ thống ngoài và Automation gọi theo mã ngoài)"] },
       { key: "ten_cong_ty", label: "Tên công ty", types: ["text"], required: false, usedBy: ["Ghép tiền về"] },
       { key: "ngay_du_kien_chot", label: "Ngày dự kiến chốt", types: ["date", "datetime"], required: false, usedBy: ["Forecast", "Snapshot"] },
       { key: "doanh_thu_duoc_tinh", label: "Doanh thu được tính", types: MONEY, required: false, usedBy: ["Dashboard hệ thống", "Index", "KPI"] },

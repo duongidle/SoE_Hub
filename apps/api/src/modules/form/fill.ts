@@ -259,6 +259,8 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
   }
   if (!publicMode && filler) await ctx.db.execute(sql`/*scope:system*/ DELETE FROM form_drafts WHERE form_id = ${f.id}::uuid AND user_id = ${filler.userId}::uuid`);
   if (f.options.max_responses && (await responseCount(ctx.db, f.id)) >= f.options.max_responses) await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET status = 'closed', updated_at = now() WHERE id = ${f.id}::uuid AND status = 'open'`);
+  // The one place that says a response came in: the reminder of the person (internal) and the automations that listen to the form (module13 5). Not on a replay (the first try said it).
+  await ctx.emit("form.response.submitted", { aggregateType: "form", aggregateId: f.id, payload: { form_id: f.id, user_id: publicMode ? null : filler!.userId, response_id: id, table_id: f.tableId, row_id: rowId } });
   ctx.audit({ type: "form", id: f.id, details: { code: f.code, form_version: f.publishedVersion, ...(publicMode ? { public: true, ip: ctx.client?.ip ?? null } : {}) } });
   return { id, row_id: rowId, form_version: f.publishedVersion, replayed: false, thank_you: thankYou, quiz: quiz ? await quizView(ctx.db, f, id) : null };
 }
@@ -389,10 +391,8 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       http: { method: "POST", path: "/fill/:code/submit", status: 201 },
       handler: async (ctx, i) => {
         const f = await internalForm(ctx, i.code);
-        const out = await submitResponse(ctx, f, i, false);
-        // Settles the reminder of THIS person (`form.nudge`); a replay of the same attempt emits again, which is harmless (nothing open is left to settle).
-        await ctx.emit("form.response.submitted", { aggregateType: "form", aggregateId: f.id, payload: { form_id: f.id, user_id: ctx.actor.userId } });
-        return out;
+        // `submitResponse` emits `form.response.submitted` (the one place, public and internal): it settles the reminder of THIS person (`form.nudge`) and starts the automations that listen to the form.
+        return submitResponse(ctx, f, i, false);
       },
     }),
 
@@ -458,7 +458,7 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       description: "`fill_token` lấy từ `form.public.get`. `website` là ô bẫy: người thật để trống. Vượt ngưỡng trả `rate_limited` \"Bạn gửi quá nhanh, thử lại sau ít phút\".",
       permission: null,
       aiAllowed: false,
-      emits: ROW_EVENTS,
+      emits: [...ROW_EVENTS, "form.response.submitted"],
       input: z.object({ code: z.string().min(4).max(40), answers: AnswersIn, attempt_id: AttemptId, fill_token: z.string().max(200), website: z.string().max(500).optional() }),
       output: SubmitOut,
       http: { method: "POST", path: "/public/forms/:code/submit", status: 201 },

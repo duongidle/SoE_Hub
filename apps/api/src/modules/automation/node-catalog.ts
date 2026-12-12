@@ -295,22 +295,33 @@ def("deal.upsert", "deal", {
     source: Text,
     external_id: Var,
     values: Values,
-    participants: z.array(z.object({ email: Var, share_percent: z.number().min(0).max(100).optional() })).default([]),
+    /** Replaces the people of the deal when not empty (by email); the cap of the % com still holds. Percent as people write it, 0-100. */
+    participants: z.array(z.object({ email: Var, role: z.string().trim().min(1).max(40).optional(), revenue_percent: z.number().min(0).max(100).optional(), com_percent: z.number().min(0).max(100).optional() })).default([]),
   }),
   outputSchema: () => [f("deal_id", "Mã deal", "text"), f("created", "Là deal mới", "boolean")],
 });
 def("payment.match", "deal", {
   label: "Gợi ý ghép tiền về",
   description: "Tìm đợt thanh toán khớp một khoản tiền về.",
-  config: z.object({ amount: Var, reference: Var.optional(), received_on: Var.optional() }),
+  config: z.object({ amount: Var, reference: Var.optional(), payer_name: Var.optional(), account_no: Var.optional(), tax_code: Var.optional(), received_on: Var.optional() }),
   retryable: true,
   outputSchema: () => [f("candidates", "Các đợt gợi ý", "list"), f("count", "Số đợt gợi ý", "number"), f("strong_payment_id", "Đợt khớp mạnh duy nhất", "text")],
 });
 def("payment.confirm", "deal", {
   label: "Xác nhận tiền về",
   description: "Xác nhận một đợt thanh toán đã nhận tiền (vẫn Tạm tính, phải Đã kiểm khi chốt kỳ).",
-  config: z.object({ payment_id: Var, amount: Var.optional(), received_on: Var.optional() }),
-  outputSchema: () => [f("payment_id", "Mã đợt", "text"), f("confirmed", "Đã xác nhận", "boolean")],
+  config: z.object({
+    payment_id: Var,
+    /** What arrived, VAT included (the figure of the transfer). */
+    amount: Var,
+    /** The part without VAT; empty = the same as `amount` (no VAT). */
+    amount_ex_vat: Var.optional(),
+    received_on: Var.optional(),
+    payer_name: Var.optional(),
+    account_no: Var.optional(),
+    reference: Var.optional(),
+  }),
+  outputSchema: () => [f("payment_id", "Mã đợt", "text"), f("confirmed", "Đã xác nhận", "boolean"), f("receipt_id", "Mã dòng Tiền về", "text"), f("won", "Deal thành Won", "boolean")],
 });
 
 // workhub
