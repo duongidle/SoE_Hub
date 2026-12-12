@@ -27,7 +27,7 @@ import { openPalette } from "@/components/command-palette";
 
 const PUBLIC_PATHS = ["/dang-nhap", "/dang-ky", "/quen-mat-khau"];
 
-type NavItem = { to: string; label: string; icon: LucideIcon; permission: string | null; dealOnly?: boolean; guestOnly?: boolean; /** Not for the Guest. */ noGuest?: boolean; onboarding?: boolean; /** Where the label breaks in the narrow icon column; none = one line. */ lines?: [string, string] };
+type NavItem = { to: string; label: string; icon: LucideIcon; permission: string | null; dealOnly?: boolean; guestOnly?: boolean; /** Not for the Guest. */ noGuest?: boolean; onboarding?: boolean; /** Where the label breaks in the narrow icon column; none = one line. */ lines?: [string, string]; /** A count over the icon (Automation: what needs handling). */ badge?: number };
 
 /** Menu items. A user sees an item only when the permission list returned by the API contains its permission. */
 const NAV: NavItem[] = [
@@ -137,15 +137,16 @@ const railActive = "[&.active]:font-semibold [&.active]:text-primary [&.active]:
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
 function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
   const rail = variant === "rail";
-  const entry = (Icon: LucideIcon, text: string, iconOnly = false, lines?: [string, string]) =>
+  const entry = (Icon: LucideIcon, text: string, iconOnly = false, lines?: [string, string], badge?: number) =>
     rail && iconOnly ? (
       <span className={railDisc}>
         <Icon size={18} strokeWidth={2} aria-hidden className="shrink-0" />
       </span>
     ) : rail ? (
       <>
-        <span className={railDisc}>
+        <span className={cn(railDisc, "relative")}>
           <Icon size={18} strokeWidth={2} aria-hidden className="shrink-0" />
+          {!!badge && <span data-testid="nav-badge" aria-label={`${badge} việc cần xử lý`} className="absolute -right-1 -top-1 min-w-4 rounded-full bg-bad-dot px-1 text-center text-[10px] font-semibold leading-4 text-white">{badge > 99 ? "99+" : badge}</span>}
         </span>
         <span className="max-w-[68px] text-center">
           {lines ? (
@@ -161,6 +162,7 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
       <>
         <Icon size={16} aria-hidden className="shrink-0" />
         <span className="truncate">{text}</span>
+        {!!badge && <Badge tone="bad" className="ml-auto" data-testid="nav-badge">{badge > 99 ? "99+" : badge}</Badge>}
       </>
     );
   const cls = (...x: Parameters<typeof cn>) => cn(rail ? [railBase, railActive] : [linkBase, linkActive], ...x);
@@ -169,7 +171,7 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
       <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-3 px-1.5" : "gap-1.5")}>
         {items.map((n) => (
           <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
-            {entry(n.icon, n.label, false, n.lines)}
+            {entry(n.icon, n.label, false, n.lines, n.badge)}
           </Link>
         ))}
       </div>
@@ -205,6 +207,14 @@ export function Shell() {
         // Both requests leave together: a logout in between must not let the second one go out with a dead session (a stray 401).
     queryFn: async () => (await Promise.all([api<unknown[]>("GET", "/onboarding/plans?scope=mine"), api<unknown[]>("GET", "/onboarding/plans?scope=following")])).reduce((n, l) => n + l.length, 0),
   });
+  // The count on "Automation": failed runs not yet handled plus paused automations (the same query and key as the "Cần xử lý" page, so one cache serves both).
+  const attn = useQuery({
+    queryKey: ["automation", "attention"],
+    enabled: !!me && !closing && canAny(me, "automation:automation:use") && !me.user.roles.includes("guest"),
+    staleTime: 60_000,
+    queryFn: () => api<{ runs: unknown[]; paused: unknown[] }>("GET", "/automation-attention?limit=200"),
+  });
+  const attnCount = attn.data ? attn.data.runs.length + attn.data.paused.length : 0;
   // The narrow-screen menu closes by itself when the page changes: it is "open" only for the path it was opened on.
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = openPath === path;
@@ -253,7 +263,7 @@ export function Shell() {
 
   // "Quản lý Deal" is for people who have the datahub (Manager, Leader, User); Admin and Guest have none (Module 4 mục 1.1).
   const hasDeal = me.user.roles.some((r) => ["manager", "leader", "user"].includes(r));
-  const items = NAV.filter((n) => (!n.permission || canAny(me, n.permission)) && (!n.dealOnly || hasDeal) && (!n.guestOnly || me.user.roles.includes("guest")) && (!n.noGuest || !me.user.roles.includes("guest")) && (!n.onboarding || can(me, "onboarding:path:create") || (onb.data ?? 0) > 0));
+  const items = NAV.filter((n) => (!n.permission || canAny(me, n.permission)) && (!n.dealOnly || hasDeal) && (!n.guestOnly || me.user.roles.includes("guest")) && (!n.noGuest || !me.user.roles.includes("guest")) && (!n.onboarding || can(me, "onboarding:path:create") || (onb.data ?? 0) > 0)).map((n) => (n.to === "/automation" && attnCount > 0 ? { ...n, badge: attnCount } : n));
   const pages: PageEntry[] = [
     ...items.map((n) => ({ to: n.to, label: n.label, icon: n.icon, detail: "Trang" })),
     { to: "/cai-dat", label: "Cài đặt", icon: Settings, detail: "Trang" },
@@ -280,7 +290,7 @@ export function Shell() {
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
   // The pages with the left bar of tables and dashboards (a datahub, Quản lý Deal) run edge to edge: the bar has its own padding.
   const sideBar = (shown.startsWith("/datahub/") && shown !== "/datahub/thung-rac") || /^\/quan-ly-deal(\/(?!template|thanh-toan|chot-ky)[^/]+)?$/.test(shown);
-  const wide = shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal") || /^\/automation\/[^/]+$/.test(shown);
+  const wide = shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal") || /^\/automation\/(?!(?:tong-quan|can-xu-ly|luot-chay|mau|ket-noi)$)[^/]+$|^\/automation\/luot-chay\/[^/]+$/.test(shown);
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
   const settingsPage = isSettingsPath(shown);
   const formEdit = /^\/form\/[^/]+$/.test(shown) && shown !== "/form/cham-bai" && shown !== "/form/bai-lam";

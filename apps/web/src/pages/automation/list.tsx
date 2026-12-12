@@ -18,6 +18,7 @@ import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { AU, auKeys, getAutomation, listAutomations, setStatus, useTemplateList, type AutoDetail, type AutoSummary } from "./api";
+import { AutomationNav } from "./nav";
 import { PersonPicker } from "./pickers";
 import { STATUS_LABEL, STATUS_TONE } from "./status";
 import { downloadExport, importFile } from "./transfer";
@@ -135,6 +136,7 @@ export function AutomationListPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle actions={create}>Automation</PageTitle>
+      <AutomationNav />
       <FilterCard>
         <Segmented role="tab" label="Lọc automation" value={url.scope} onChange={(scope) => setUrl({ scope })} items={[
           { value: "all", label: "Tất cả", count: cnt(all.length) },

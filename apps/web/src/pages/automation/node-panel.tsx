@@ -51,6 +51,7 @@ function WebhookBox({ automationId, nodeId, published, secret, onSecret, readOnl
       ) : (
         <p className="text-xs text-muted-foreground">Secret đã ẩn. Quên secret thì đổi cái mới.</p>
       )}
+      <a href="https://github.com/duongidle/SoE_Hub/blob/main/docs/automation-google-sheet.md" target="_blank" rel="noreferrer" className="text-xs font-medium text-primary hover:underline" data-testid="webhook-sheet-guide">Hướng dẫn Google Sheet</a>
       {!readOnly && <div><Button variant="secondary" onClick={() => setAsking(true)} data-testid="webhook-rotate"><KeyRound size={14} aria-hidden /> Đổi secret</Button></div>}
       {asking && <ConfirmDialog title="Đổi secret" message="Hệ thống đang gọi vào webhook này sẽ bị từ chối cho tới khi dùng secret mới." confirmLabel="Đổi secret" busy={rotate.isPending} onConfirm={() => rotate.mutate()} onClose={() => setAsking(false)} />}
     </div>

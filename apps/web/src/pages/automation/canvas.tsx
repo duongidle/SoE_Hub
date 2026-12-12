@@ -118,7 +118,7 @@ function StepCard({ id }: NodeProps) {
             <CircleAlert size={13} aria-hidden /> {bad.length > 1 ? `${bad.length} lỗi` : "Lỗi"}
           </span>
         )}
-        {mark && <span className={cn("ml-auto text-[11px] font-medium", mark === "succeeded" ? "text-ok" : mark === "failed" ? "text-bad" : "text-muted-foreground")}>{mark === "succeeded" ? "Xong" : mark === "failed" ? "Lỗi" : mark === "skipped" ? "Bỏ qua" : mark}</span>}
+        {mark && <span className={cn("ml-auto text-[11px] font-medium", mark === "succeeded" ? "text-ok" : mark === "failed" ? "text-bad" : "text-muted-foreground")}>{mark === "succeeded" ? "Xong" : mark === "failed" ? "Lỗi" : mark === "skipped" ? "Bỏ qua" : mark === "running" ? "Đang chạy" : mark === "waiting" ? "Đang chờ" : mark}</span>}
         {!c.readOnly && !mark && (
           <span className="nodrag nopan ml-auto" onClick={(e) => e.stopPropagation()}>
             <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${node.label || def?.label || id}`} data-testid="node-menu" className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>

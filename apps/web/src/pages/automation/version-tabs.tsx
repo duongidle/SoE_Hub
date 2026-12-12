@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, apiList, qs } from "@/lib/api";
+import { api, apiList } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
-import { auKeys, type Catalog, type RunBrief, type VersionBrief } from "./api";
+import { auKeys, type Catalog, type VersionBrief } from "./api";
+import { RunsList } from "./run-list";
 import { FlowCanvas, type CanvasApi } from "./canvas";
 import { NodePanel } from "./node-panel";
 import { triggerOf } from "./model";
@@ -87,23 +88,7 @@ export function VersionsTab({ automationId, catalog, tableName, canEdit, onResto
   );
 }
 
-const RUN_LABEL: Record<string, string> = { queued: "Đang xếp hàng", running: "Đang chạy", waiting: "Đang chờ", succeeded: "Xong", failed: "Lỗi", skipped: "Bỏ qua", cancelled: "Đã huỷ" };
-const RUN_TONE: Record<string, "ok" | "info" | "warn" | "bad" | "muted"> = { queued: "muted", running: "info", waiting: "warn", succeeded: "ok", failed: "bad", skipped: "muted", cancelled: "muted" };
-
-/** "Lượt chạy": the last runs of this automation. The detail of a run (steps, input and output, run again) is Module 13D. */
+/** "Lượt chạy" of an automation: its runs with the filters; a row opens the detail of the run. */
 export function RunsTab({ automationId }: { automationId: string }) {
-  const q = useQuery({ queryKey: [...auKeys.runs, automationId], queryFn: () => apiList<RunBrief>(`/automation-runs${qs({ automation_id: automationId, limit: 30 })}`).then((p) => p.data) });
-  if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (!q.data) return <Skeleton className="h-40" />;
-  if (q.data.length === 0) return <EmptyState title="Chưa có lượt chạy" hint="Lượt chạy xuất hiện khi automation được kích hoạt." />;
-  return (
-    <ul className="flex flex-col overflow-hidden rounded-card border border-border bg-card" data-testid="runs-tab" aria-label="Lượt chạy gần đây">
-      {q.data.map((r) => (
-        <li key={r.id} className="flex items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0">
-          <Badge tone={RUN_TONE[r.status] ?? "muted"}>{RUN_LABEL[r.status] ?? r.status}</Badge>
-          <span className="text-muted-foreground">{formatWhen(r.created_at)}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  return <RunsList automationId={automationId} />;
 }

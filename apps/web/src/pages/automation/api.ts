@@ -134,7 +134,56 @@ export interface ConnectionBrief {
   id: string;
   kind: AutomationKind;
   name: string;
-  auth_kind: string;
+  auth_kind: "api_key_header" | "bearer" | "basic";
+  header_name: string | null;
+  owner_user_id: string | null;
+  tree_manager_id: string | null;
+  owner_name: string | null;
+  /** The value of the key is never sent back: this is always true. */
+  has_secret: true;
+  version: number;
+}
+export interface RunOut {
+  id: string;
+  automation_id: string;
+  automation_name: string;
+  kind: AutomationKind;
+  status: RunStatus;
+  reason: string | null;
+  trigger: unknown;
+  chain_depth: number;
+  version: number | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  dismissed: boolean;
+}
+export interface RunStepOut {
+  node_id: string;
+  iteration: number;
+  status: string;
+  input: unknown;
+  output: unknown;
+  error: unknown;
+  attempts: number;
+  started_at: string | null;
+  finished_at: string | null;
+}
+export interface RunDetail extends RunOut {
+  steps: RunStepOut[];
+  /** The flow of the version that ran (null when the version is gone). */
+  flow: Flow | null;
+}
+export interface PausedBrief {
+  id: string;
+  name: string;
+  kind: AutomationKind;
+  paused_reason: string | null;
+  updated_at: string;
+}
+export interface Attention {
+  runs: RunOut[];
+  paused: PausedBrief[];
 }
 export interface WebhookInfo {
   node_id: string;
@@ -152,6 +201,9 @@ export const auKeys = {
   version: (id: string) => [AU, "version", id] as const,
   templates: [AU, "templates"] as const,
   runs: [AU, "runs"] as const,
+  runList: (p: Record<string, string | number | boolean | undefined>) => [AU, "runs", "list", p] as const,
+  run: (id: string) => [AU, "runs", "one", id] as const,
+  attention: [AU, "attention"] as const,
   connections: [AU, "connections"] as const,
   webhooks: (id: string) => [AU, "webhooks", id] as const,
   check: (id: string) => [AU, "check", id] as const,
@@ -164,13 +216,10 @@ export const useOperationDetail = (name: string | null) =>
   useQuery({ queryKey: auKeys.operation(name ?? ""), enabled: !!name, staleTime: 5 * 60_000, queryFn: () => api<Catalog>("GET", `/automation-node-catalog${qs({ operation: name })}`).then((c) => c.operation_detail ?? null) });
 export const useTemplateList = (enabled = true) => useQuery({ queryKey: auKeys.templates, enabled, staleTime: 5 * 60_000, queryFn: () => api<{ items: TemplateInfo[] }>("GET", "/automation-templates").then((r) => r.items) });
 export const useConnections = () => useQuery({ queryKey: auKeys.connections, queryFn: () => apiList<ConnectionBrief>("/automation-connections").then((p) => p.data), staleTime: 30_000 });
-/** The runs of the last days of every automation I manage (the list page counts the failures of 24 hours and the latest run from it). */
-export const useRecentRuns = () =>
-  useQuery({
-    queryKey: auKeys.runs,
-    staleTime: 30_000,
-    queryFn: () => apiList<RunBrief>(`/automation-runs${qs({ limit: 200 })}`).then((p) => p.data),
-  });
+/** "Cần xử lý": failed runs not yet dismissed and automations that were paused. The count on the menu is both lists together. */
+export const useAttention = (enabled = true) =>
+  useQuery({ queryKey: auKeys.attention, enabled, staleTime: 60_000, queryFn: () => api<Attention>("GET", `/automation-attention${qs({ limit: 200 })}`) });
+export const attentionCount = (a: Attention | undefined): number => (a ? a.runs.length + a.paused.length : 0);
 
 /** One datahub list with its tables (names for the pickers and the node summaries). */
 export const useDatahubTables = () =>

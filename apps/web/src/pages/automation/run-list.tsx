@@ -1,0 +1,130 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/form";
+import { FilterCard, FilterDivider } from "@/components/ui/filter-bar";
+import { Select } from "@/components/ui/select";
+import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Switch } from "@/components/ui/switch";
+import { apiList, qs } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
+import { useUrlState } from "@/lib/use-url-state";
+import { cn } from "@/lib/utils";
+import { auKeys, listAutomations, type RunOut } from "./api";
+import { RUN_LABEL, RUN_TONE } from "./status";
+
+const TRIGGER_LABEL: Record<string, string> = {
+  "row.created": "Có dòng mới",
+  "row.updated": "Dòng được sửa",
+  "row.changed": "Dòng thay đổi",
+  "row.deleted": "Dòng bị xoá",
+  schedule: "Theo lịch",
+  manual: "Chạy tay",
+  webhook: "Webhook",
+  date_offset: "Mốc theo ngày",
+};
+/** What started a run, in words (the raw kind when it is a newer one this list does not know). */
+export const triggerLabel = (t: unknown): string => {
+  const k = t && typeof t === "object" ? (t as { kind?: unknown }).kind : null;
+  return typeof k === "string" ? (TRIGGER_LABEL[k] ?? k) : "—";
+};
+
+export function RunBadge({ run }: { run: Pick<RunOut, "status" | "dismissed"> }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Badge tone={RUN_TONE[run.status] ?? "muted"}>{RUN_LABEL[run.status] ?? run.status}</Badge>
+      {run.status === "failed" && run.dismissed && <Badge tone="muted">Đã xử lý</Badge>}
+    </span>
+  );
+}
+
+const RANGES = [
+  { value: "1d", label: "24 giờ", ms: 24 * 3600_000 },
+  { value: "7d", label: "7 ngày", ms: 7 * 24 * 3600_000 },
+  { value: "30d", label: "30 ngày", ms: 30 * 24 * 3600_000 },
+  { value: "all", label: "Tất cả", ms: 0 },
+] as const;
+const STATUSES = ["queued", "running", "waiting", "succeeded", "failed", "skipped", "cancelled"] as const;
+const URL_DEFAULT = { status: "all", range: "7d", auto: "", nomatch: "0" };
+const PAGE = 30;
+
+/**
+ * The runs, newest first, with the filters of the design (state, time, automation) and keyset paging (a button loads the next page).
+ * "Không khớp điều kiện" runs stay hidden until the switch is on. `automationId` fixes the automation (the tab of the builder).
+ */
+export function RunsList({ automationId }: { automationId?: string }) {
+  const [url, setUrl] = useUrlState(URL_DEFAULT);
+  const autos = useQuery({ queryKey: auKeys.list("all"), enabled: !automationId, queryFn: () => listAutomations("all") });
+  const range = RANGES.find((r) => r.value === url.range) ?? RANGES[1];
+  const auto = automationId ?? (url.auto || undefined);
+  const params = { automation_id: auto, status: url.status === "all" ? undefined : url.status, range: range.value, include_no_match: url.nomatch === "1" ? true : undefined, limit: PAGE };
+  const q = useInfiniteQuery({
+    queryKey: auKeys.runList(params),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => {
+      // The start of the window is read when the request goes out, so a list left open keeps its "24 giờ" true.
+      const { range: _r, ...rest } = params;
+      return apiList<RunOut>(`/automation-runs${qs({ ...rest, from: range.ms ? new Date(Date.now() - range.ms).toISOString() : undefined, cursor: pageParam || undefined })}`);
+    },
+    getNextPageParam: (p) => p.next_cursor ?? undefined,
+    refetchInterval: 30_000,
+  });
+  const items = q.data?.pages.flatMap((p) => p.data) ?? [];
+  const filtered = url.status !== "all" || url.range !== "all" || !!url.auto || url.nomatch === "1";
+  const cols = "grid-cols-[110px_minmax(0,1fr)_150px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1fr)_70px_150px]";
+  return (
+    <div className="flex flex-col gap-3" data-testid="runs-list">
+      <FilterCard>
+        <Segmented role="tab" label="Thời gian" value={range.value} onChange={(r) => setUrl({ range: r })} items={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
+        <FilterDivider />
+        <Select value={url.status} onChange={(e) => setUrl({ status: e.target.value })} aria-label="Lọc theo trạng thái" className="!w-44">
+          <option value="all">Mọi trạng thái</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{RUN_LABEL[s]}</option>)}
+        </Select>
+        {!automationId && (
+          <Select value={url.auto} onChange={(e) => setUrl({ auto: e.target.value })} aria-label="Lọc theo automation" className="!w-56">
+            <option value="">Mọi automation</option>
+            {(autos.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </Select>
+        )}
+        <Switch checked={url.nomatch === "1"} onChange={(v) => setUrl({ nomatch: v ? "1" : "0" })} label="Hiện lượt không khớp" testid="runs-nomatch" className="!min-h-0 !py-0" />
+      </FilterCard>
+      {q.isLoading ? (
+        <div className="flex flex-col gap-2" aria-busy="true" aria-label="Đang tải lượt chạy">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-11" />)}</div>
+      ) : q.error ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : items.length === 0 ? (
+        filtered ? (
+          <div className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-6 text-sm text-muted-foreground">Không có lượt chạy khớp.<Button variant="secondary" onClick={() => setUrl({ ...URL_DEFAULT, range: "all" })}>Xoá lọc</Button></div>
+        ) : (
+          <EmptyState title="Chưa có lượt chạy" hint="Lượt chạy xuất hiện khi automation được kích hoạt." />
+        )
+      ) : (
+        <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+          <div role="row" className={cn("grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-xs font-semibold text-muted-foreground", cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
+            <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Bản</span><span role="columnheader">Lúc</span>
+          </div>
+          {items.map((r) => (
+            <Link key={r.id} to="/automation/luot-chay/$runId" params={{ runId: r.id }} role="row" data-testid="run-row" data-status={r.status} className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0 hover:bg-primary-soft/40", cols)}>
+              <span role="cell"><RunBadge run={r} /></span>
+              <span role="cell" className="min-w-0">
+                <span className="block truncate font-semibold">{automationId ? triggerLabel(r.trigger) : r.automation_name}</span>
+                {!automationId && <span className="block truncate text-xs text-muted-foreground">{triggerLabel(r.trigger)}</span>}
+              </span>
+              <span role="cell" className="min-w-0 truncate text-xs text-muted-foreground max-md:hidden" title={r.reason ?? undefined}>{r.reason ?? ""}</span>
+              <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden">{r.version ? `v${r.version}` : "—"}</span>
+              <span role="cell" className="text-xs text-muted-foreground">{formatWhen(r.created_at)}</span>
+            </Link>
+          ))}
+          {q.hasNextPage && (
+            <div className="flex justify-center border-t border-border-soft p-2">
+              <Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} data-testid="runs-more">Tải thêm</Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
