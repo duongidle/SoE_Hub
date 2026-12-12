@@ -1,13 +1,13 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { useMemo, useState } from "react";
-import { Select } from "@/components/ui/form";
-import { Avatar } from "@/components/ui/person";
-import { Segmented } from "@/components/ui/segmented";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { useRegisterOrder, useTaskActions, withMenu } from "../actions-context";
 import { fieldBoardColumns } from "../field-model";
-import { isOpenStatus, PRIORITY_LABEL, STATUS_LABEL, vnToday } from "../model";
-import { DueChip, TickButton } from "../task-row";
+import { isOpenStatus, STATUS_LABEL, vnToday } from "../model";
+import { DueChip } from "../task-row";
+import { PersonChip, PriorityRing } from "./chips";
 import type { FieldOut, ListDetail, Task } from "../types";
 import { columnOf, STATUS_COLUMNS, type StatusColumn } from "./drag-rules";
 import type { TaskMoves } from "./moves";
@@ -39,18 +39,25 @@ function Card({ task, me, today, onOpen, onTick, move }: { task: Task; me: strin
   const open = isOpenStatus(task.status);
   const act = useTaskActions();
   const picked = !!act?.selected.has(task.id);
+  const waiting = task.status === "review";
+  const mine = task.assignee_id === me;
+  const off = waiting || (open && !mine);
+  const label = !open ? `Mở lại: ${task.name}` : task.kind === "meeting" ? `Đã họp: ${task.name}` : `Xong: ${task.name}`;
   return (
-    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuProps(task))} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-xl border border-border-soft bg-card p-1 shadow-sm", picked && "border-primary bg-primary-soft", isDragging && "opacity-40", !open && "opacity-70")}>
-      {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 mt-3.5 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
-      <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
-      <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} aria-label={`Mở việc ${task.name}`} className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 py-1 pr-1 text-left sm:min-h-9">
-        <span className={cn("text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>{task.name}</span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <DueChip task={task} today={today} />
-          {task.priority && <span className="text-xs text-muted-foreground">{PRIORITY_LABEL[task.priority]}</span>}
-          {task.assignee_name && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Avatar name={task.assignee_name} /><span className="max-w-[7rem] truncate">{task.assignee_name}</span></span>}
-        </span>
-      </button>
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuProps(task))} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation flex-col gap-1.5 rounded-xl border border-border-soft bg-card px-2.5 pb-2 pt-2.5 shadow-[0_1px_3px_rgba(30,27,58,.04)]", picked && "border-primary bg-primary-soft", isDragging && "opacity-40", !open && "opacity-70")}>
+      <div className="flex items-start gap-2">
+        {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" />}
+        <button type="button" role="checkbox" aria-checked={!open} aria-label={label} disabled={off} title={waiting ? "Đang chờ duyệt" : open && !mine ? "Chỉ người nhận đánh dấu xong" : undefined} onClick={(e) => { e.stopPropagation(); onTick(task); }} onPointerDown={(e) => e.stopPropagation()} className="-m-1.5 grid size-[26px] shrink-0 place-items-center rounded-full disabled:cursor-not-allowed">
+          <PriorityRing priority={task.priority} done={!open} waiting={waiting} className={cn(off && open && "opacity-70")} />
+        </button>
+        <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} aria-label={`Mở việc ${task.name}`} className="min-w-0 flex-1 text-left text-[13px] leading-[1.4] [overflow-wrap:anywhere]"><span className={cn(!open && "text-muted-foreground")}>{task.name}</span></button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pl-[22px]">
+        <DueChip task={task} today={today} />
+        {!!task.child_total && <span className="text-[11px] text-muted-foreground">☐ {task.child_done ?? 0}/{task.child_total}</span>}
+        <span className="flex-1" />
+        {task.assignee_name && <PersonChip name={task.assignee_name} />}
+      </div>
     </div>
   );
 }
@@ -61,8 +68,8 @@ const COLUMN_DOT: Record<string, string> = { "st|todo": "bg-faint", "st|doing": 
 function Col({ col, hint, children }: { col: Column; hint?: string; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id, disabled: !col.drop });
   return (
-    <section ref={setNodeRef} aria-label={col.label} data-testid={`col-${col.id}`} className={cn("flex w-72 shrink-0 flex-col rounded-[14px] bg-muted px-2 py-2.5 sm:w-64", hint && "bg-bad-bg outline-dashed outline-[1.5px] -outline-offset-1 outline-bad-border", isOver && !hint && "bg-primary-soft/60 ring-1 ring-primary-border")}>
-      <h3 className="flex items-center gap-1.5 px-1 pb-2 text-[13px] font-semibold text-foreground"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", COLUMN_DOT[col.id] ?? "bg-border")} /><span className="truncate">{col.label}</span><span className="text-xs font-normal tabular-nums text-faint">{col.tasks.length}</span></h3>
+    <section ref={setNodeRef} aria-label={col.label} data-testid={`col-${col.id}`} className={cn("flex min-w-0 flex-col rounded-[14px] bg-lane px-2 py-2.5", hint && "bg-bad-bg outline-dashed outline-[1.5px] -outline-offset-1 outline-bad-border", isOver && !hint && "bg-primary-soft/60 ring-1 ring-primary-border")}>
+      <h3 className="flex items-center gap-1.5 px-1 pb-2 text-[13px] font-semibold text-foreground"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", COLUMN_DOT[col.id] ?? "bg-border")} /><span className="truncate">{col.label}</span><span className="text-xs font-normal tabular-nums text-faint">{col.tasks.length}</span><span className="flex-1" /><span aria-hidden className="text-base font-normal leading-none text-faint">+</span></h3>
       {hint && <p className="mb-2 rounded-[10px] border border-dashed border-bad-border bg-bad-bg px-2.5 py-2 text-xs text-bad" data-testid="board-block-hint">{hint}</p>}
       <div className="flex min-h-16 flex-col gap-2">{children}</div>
     </section>
@@ -91,13 +98,16 @@ export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fi
     else if (over.startsWith("fld|") && def) void moves.setField(task, def.id, over === "fld|none" ? null : over.slice(4), values?.get(task.id));
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="board">
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented label="Cột Kanban theo" role="radio" size="sm" value={by} onChange={onBy} items={[{ value: "section", label: "Theo nhóm" }, { value: "status", label: "Theo trạng thái" }, ...(fields.length > 0 ? [{ value: "field" as const, label: "Theo trường" }] : [])]} className="self-start" />
-        {by === "field" && fields.length > 0 && <Select value={fieldId} onChange={(e) => onField?.(e.target.value)} aria-label="Trường làm cột" className="!w-auto">{fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>}
+    <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-2xl bg-workspace px-3 py-2.5" data-testid="board">
+      <div className="flex items-center justify-end">
+        <Menu trigger={<button type="button" data-testid="board-by" aria-label="Cột Kanban theo" className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"><SlidersHorizontal size={14} aria-hidden />Cột: {by === "status" ? "Trạng thái" : by === "field" ? (def?.name ?? "Trường") : "Nhóm"}<ChevronDown size={12} aria-hidden /></button>}>
+          <MenuItem onSelect={() => onBy("section")}>Nhóm</MenuItem>
+          <MenuItem onSelect={() => onBy("status")}>Trạng thái</MenuItem>
+          {fields.map((f) => <MenuItem key={f.id} onSelect={() => { onField?.(f.id); onBy("field"); }}>Trường: {f.name}</MenuItem>)}
+        </Menu>
       </div>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setActive(rows.find((r) => r.id === e.active.id) ?? null)} onDragEnd={end} onDragCancel={() => setActive(null)}>
-        <div className="contain-scroll-y flex min-h-0 flex-1 items-start gap-3 overflow-x-auto pb-2">
+        <div className="contain-scroll-y grid min-h-0 flex-1 items-start gap-3 overflow-x-auto pb-2" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(15rem, 1fr))` }}>
           {cols.map((c) => (
             <Col key={c.id} col={c} hint={active?.approval === "required" && c.id === "st|done" && columnOf(active.status) !== "done" ? "Việc cần duyệt: thả vào đây sẽ báo xong và chuyển sang Chờ duyệt." : undefined}>
               {c.tasks.map((t) => <Card key={t.id} task={t} me={me} today={today} onOpen={onOpen} onTick={(x) => void moves.tick(x)} move={move} />)}
