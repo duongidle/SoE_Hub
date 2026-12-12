@@ -153,7 +153,7 @@ test("Leader: Theo dõi có dải lộ trình thu nhỏ mỗi người, mở tra
   await lp.goto("/onboarding/lo-trinh");
   await expect(lp.getByTestId("plan-row").first()).toBeVisible();
   await shot(sessions.find((s) => s.name === "lead")!, "danh-sach-lo-trinh");
-  await lp.goto(`/onboarding/lo-trinh/${planId}`);
+  await lp.goto(`/onboarding/lo-trinh/${planId}?che=danh-sach`); // V1-F: the week board has no "..." on an item; the list mode keeps it
   await expect(lp.getByTestId("onb-editor")).toBeVisible();
   await lp.getByTestId("ed-item-more").first().click();
   await shot(sessions.find((s) => s.name === "lead")!, "trinh-sua");

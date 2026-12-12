@@ -60,7 +60,7 @@ test("bài Knowledge: soạn, gửi duyệt, Manager duyệt, thành viên tìm 
   await up.getByTestId("check").click();
   await expect(up.getByText("Đạt kiểm tra").first()).toBeVisible();
   await up.getByTestId("submit").click();
-  await expect(up).toHaveURL(/\/knowledge\/cua-toi$/);
+  await expect(up).toHaveURL(/\/knowledge\?muc=cua-toi$/); // V1-F: "Bài của tôi" is a part of the Knowledge page
   await expect(up.getByTestId("mine-item").filter({ hasText: title })).toContainText("Chờ duyệt");
 
   const mp = mgrS.page;

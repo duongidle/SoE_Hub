@@ -73,12 +73,13 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   await up.goto("/knowledge");
   await expect(up.getByTestId("kn-search")).toBeVisible();
   await expect(up.getByTestId("popular-tags")).toContainText("#đối soát");
-  await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(2);
+  // V1-F: with no filter the newest article is the dark featured card, the others are cards.
+  await expect(up.locator('[data-testid="article-card"], [data-testid="kn-featured"]').filter({ hasText: TOKEN() })).toHaveCount(2);
   await shot(user(), "knowledge-home");
-  await up.getByRole("tab", { name: "Nghiệp vụ" }).click();
+  await up.getByRole("navigation", { name: "Danh mục" }).getByRole("button", { name: /^Nghiệp vụ/ }).click(); // V1-F: the categories are the tree on the left
   await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(1);
   await expect(up).toHaveURL(/category=business/);
-  await up.getByRole("tab", { name: "Tất cả" }).click();
+  await up.getByRole("navigation", { name: "Danh mục" }).getByRole("button", { name: /^Tất cả bài viết/ }).click();
   await up.getByTestId("popular-tags").getByRole("button", { name: "#đối soát" }).click();
   await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(2);
   await up.getByTestId("article-card").filter({ hasText: TITLE() }).getByRole("link", { name: TITLE() }).click();
@@ -133,9 +134,11 @@ test("Duyệt bài: hàng chờ gọn, mở một bài thấy lệnh Duyệt và
   await mp.keyboard.press("Escape");
 });
 
-test("Org chart và Tài khoản mở được, không tràn ngang", async () => {
+test("Sơ đồ tổ chức và Tài khoản mở được, không tràn ngang", async () => {
   const mp = mgr().page;
   await mp.goto("/to-chuc");
+  // V1-G: the page opens on the tree; the rows and their "Chi tiết" buttons are in the list.
+  await mp.getByRole("tab", { name: "Danh sách" }).click();
   if (p === "desktop") await expect(mp.getByRole("button", { name: "Thêm người" })).toBeVisible();
   else await expect(mp.getByRole("button", { name: "Thao tác của trang" })).toBeVisible(); // the page actions fold into "•••" under 640px
   await shot(mgr(), "org-table");
@@ -144,7 +147,7 @@ test("Org chart và Tài khoản mở được, không tràn ngang", async () =>
   await expect(detail).toBeVisible();
   const box = (await detail.boundingBox())!;
   expect(box.x + box.width, "Chi tiết nằm ngoài tầm nhìn").toBeLessThanOrEqual(mp.viewportSize()!.width);
-  await mp.getByRole("tab", { name: "Dạng cây" }).click();
+  await mp.getByRole("tab", { name: "Cây" }).click();
   await expect(mp.getByText("Cây của")).toBeVisible();
   await shot(mgr(), "org-tree");
   await mp.goto("/tai-khoan");
