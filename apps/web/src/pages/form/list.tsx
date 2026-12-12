@@ -18,7 +18,7 @@ import { api } from "@/lib/api";
 import { homeKeys, listPins, savePins, useRecent } from "@/lib/home";
 import { cn } from "@/lib/utils";
 import { can, useMe } from "@/lib/session";
-import { type FormBrief, formKeys, listForms } from "./model";
+import { type FormBrief, type FormListStats, formKeys, listForms } from "./model";
 
 export const STATUS_LABEL: Record<string, string> = { draft: "Nháp", open: "Đang nhận", paused: "Tạm dừng", closed: "Đã đóng", not_started: "Chưa mở" };
 /** Colors by meaning: green = receiving, amber = paused, blue = not open yet, grey = draft or closed. */
@@ -97,28 +97,21 @@ type Sort = "updated" | "latest" | "most";
 const SORT_LABEL: Record<Sort, string> = { updated: "Mới cập nhật", latest: "Phản hồi mới nhất", most: "Nhiều phản hồi nhất" };
 const sortForms = (list: FormBrief[], s: Sort) => (s === "updated" ? list : [...list].sort((a, b) => (s === "most" ? b.response_count - a.response_count : (b.last_response_at ?? "").localeCompare(a.last_response_at ?? ""))));
 
-/** The four figures on top. Đang nhận and Phản hồi 7 ngày count every form; Chờ chấm and Điểm TB only exist with a quiz form (without one they are replaced by Bản nháp and Tổng phản hồi). */
-function FormStats({ all }: { all: FormBrief[] }) {
-  const open = all.filter((f) => f.state === "open").length;
-  const week = all.reduce((n, f) => n + f.responses_7d, 0);
-  const quizzes = all.filter((f) => f.is_quiz);
+/** The four figures on top, only read from the server (`stats` of `form.form.list`, over all forms). Chờ chấm and Điểm TB only exist with a quiz form (without one they are replaced by Bản nháp and Tổng phản hồi). */
+function FormStats({ stats, total }: { stats: FormListStats; total: number }) {
   const items: StatItem[] = [
-    { label: "Đang nhận", value: open, sub: `trên ${all.length} form`, testid: "form-stat-open" },
-    { label: "Phản hồi 7 ngày", value: week, testid: "form-stat-week" },
+    { label: "Đang nhận", value: stats.open, sub: `trên ${total} form`, testid: "form-stat-open" },
+    { label: "Phản hồi 7 ngày", value: stats.responses_7d, testid: "form-stat-week" },
   ];
-  if (quizzes.length > 0) {
-    const pending = quizzes.reduce((n, f) => n + (f.pending_grade ?? 0), 0);
-    // One quiz: its own average and scale. Several: the mean of their averages on a 100 scale (each form keeps its own scale).
-    const scored = quizzes.filter((f) => f.avg_score !== null && f.avg_score_max);
-    const avg = scored.length === 1 ? { v: scored[0]!.avg_score!, max: scored[0]!.avg_score_max! } : scored.length > 1 ? { v: scored.reduce((n, f) => n + (f.avg_score! / f.avg_score_max!) * 100, 0) / scored.length, max: 100 } : null;
+  if (stats.quiz_forms > 0) {
     items.push(
-      { label: "Chờ chấm", value: pending, sub: `${quizzes.length} bài kiểm tra`, testid: "form-stat-pending" },
-      { label: "Điểm trung bình", value: avg ? <>{num(avg.v)}<span className="ml-0.5 text-sm font-medium text-muted-foreground">/{num(avg.max)}</span></> : "—", sub: scored.length > 1 ? "trung bình các bài, thang 100" : undefined, testid: "form-stat-avg" },
+      { label: "Chờ chấm", value: stats.pending_grade, sub: `${stats.quiz_forms} bài kiểm tra`, testid: "form-stat-pending" },
+      { label: "Điểm trung bình", value: stats.avg_score === null ? "—" : <>{num(stats.avg_score)}<span className="ml-0.5 text-sm font-medium text-muted-foreground">/100</span></>, testid: "form-stat-avg" },
     );
   } else {
     items.push(
-      { label: "Bản nháp", value: all.filter((f) => f.state === "draft").length, testid: "form-stat-draft" },
-      { label: "Tổng phản hồi", value: all.reduce((n, f) => n + f.response_count, 0), testid: "form-stat-total" },
+      { label: "Bản nháp", value: stats.drafts, testid: "form-stat-draft" },
+      { label: "Tổng phản hồi", value: stats.responses_total, testid: "form-stat-total" },
     );
   }
   return <StatStrip label="Số liệu form" items={items} testid="form-stats" />;
@@ -220,7 +213,7 @@ export function FormListPage() {
   const [view, setView] = useListView("soe.form.list-view");
   const [sort, setSort] = useState<Sort>("updated");
   const trashQ = useQuery({ queryKey: formKeys.list(true), queryFn: () => listForms(true) });
-  const trashN = trashQ.data?.length ?? 0;
+  const trashN = trashQ.data?.items.length ?? 0;
   const [creating, setCreating] = useState(false);
   const [del, setDel] = useState<FormBrief | null>(null);
   const q = useQuery({ queryKey: formKeys.list(mode === "trash"), queryFn: () => listForms(mode === "trash") });
@@ -232,7 +225,7 @@ export function FormListPage() {
   const rm = useMutation({ mutationFn: (f: FormBrief) => api("DELETE", `/forms/${f.id}`), onSuccess: () => { setDel(null); notify.ok("Đã chuyển vào thùng rác"); refresh(); } });
   const restore = useMutation({ mutationFn: (f: FormBrief) => api("POST", `/forms/${f.id}/restore`, {}), onSuccess: () => { notify.ok("Đã khôi phục form"); refresh(); } });
 
-  const all = liveQ.data ?? [];
+  const all = liveQ.data?.items ?? [];
   const pinned = new Set(pinsQ.data ?? []);
   const togglePin = useMutation({
     mutationFn: (f: FormBrief) => {
@@ -269,11 +262,11 @@ export function FormListPage() {
             <Button variant="ghost" onClick={() => setMode("live")}><ArrowLeft size={16} aria-hidden /> Quay lại</Button>
             <h2 className="text-[15px] font-semibold">Thùng rác</h2>
           </div>
-          {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data?.length === 0 ? <EmptyState title="Thùng rác trống" /> : q.data ? <FormTable items={q.data} restore={(f) => restore.mutate(f)} /> : null}
+          {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data?.items.length === 0 ? <EmptyState title="Thùng rác trống" /> : q.data ? <FormTable items={q.data.items} restore={(f) => restore.mutate(f)} /> : null}
         </section>
       ) : (
         <>
-          {all.length > 0 && <FormStats all={all} />}
+          {all.length > 0 && <FormStats stats={liveQ.data!.stats} total={all.length} />}
           {quick.length > 0 && (
             <section aria-label="Truy cập nhanh form gần đây" className="flex flex-col gap-3">
               <SectionTitle>Truy cập nhanh form gần đây</SectionTitle>

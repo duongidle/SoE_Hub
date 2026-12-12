@@ -16353,7 +16353,7 @@
       },
       "get": {
         "operationId": "form.form.list",
-        "summary": "Form của tôi: số phản hồi, phản hồi mới nhất, trạng thái. `trashed=true` xem thùng rác.",
+        "summary": "Form của tôi: số phản hồi, phản hồi mới nhất, trạng thái. `trashed=true` xem thùng rác. Kèm `stats`: số liệu dải đầu trang tính trên MỌI form của danh sách (đang nhận, phản hồi 7 ngày, tổng phản hồi, bản nháp, số bài kiểm tra, chờ chấm, điểm TB mọi phiếu đã chấm quy về thang 100; null khi chưa có phiếu chấm).",
         "tags": [
           "form"
         ],
@@ -16589,6 +16589,64 @@
                     },
                     "total": {
                       "type": "integer"
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Số form đang nhận phản hồi."
+                        },
+                        "responses_7d": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Phản hồi trong 7 ngày qua, mọi form trong danh sách."
+                        },
+                        "responses_total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tổng phản hồi của mọi form trong danh sách."
+                        },
+                        "drafts": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Số form còn là bản nháp."
+                        },
+                        "quiz_forms": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Số form bài kiểm tra."
+                        },
+                        "pending_grade": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tổng phiếu chờ chấm của các form bài kiểm tra."
+                        },
+                        "avg_score": {
+                          "description": "Điểm trung bình của mọi phiếu đã chấm xong của các form bài kiểm tra (bản đã xuất bản), quy về thang 100. null khi chưa có phiếu nào chấm xong.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "responses_7d",
+                        "responses_total",
+                        "drafts",
+                        "quiz_forms",
+                        "pending_grade",
+                        "avg_score"
+                      ],
+                      "additionalProperties": false
                     }
                   }
                 }

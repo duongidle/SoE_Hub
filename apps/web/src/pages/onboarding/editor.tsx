@@ -167,7 +167,7 @@ function Editor({ p }: { p: PlanFull }) {
   });
   const e = save.error;
   const reload = () => void forms.refetch();
-  const formList = forms.data ?? [];
+  const formList = forms.data?.items ?? [];
 
   const setStage = (si: number, f: (s: Stage) => Stage) => setStages((a) => a.map((s, i) => (i === si ? f(s) : s)));
   const setItem = (si: number, wi: number, ii: number, patch: Partial<Item>) => setStage(si, (s) => ({ ...s, weeks: s.weeks.map((w, j) => (j === wi ? { ...w, items: w.items.map((it, k) => (k === ii ? { ...it, ...patch } : it)) } : w)) }));

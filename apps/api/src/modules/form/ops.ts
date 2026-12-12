@@ -111,6 +111,38 @@ export async function formStats(db: Executor, forms: FormRow[]): Promise<Map<str
   return out;
 }
 
+export const ListStats = z.object({
+  open: z.number().int().describe("Số form đang nhận phản hồi."),
+  responses_7d: z.number().int().describe("Phản hồi trong 7 ngày qua, mọi form trong danh sách."),
+  responses_total: z.number().int().describe("Tổng phản hồi của mọi form trong danh sách."),
+  drafts: z.number().int().describe("Số form còn là bản nháp."),
+  quiz_forms: z.number().int().describe("Số form bài kiểm tra."),
+  pending_grade: z.number().int().describe("Tổng phiếu chờ chấm của các form bài kiểm tra."),
+  avg_score: z.number().nullable().describe("Điểm trung bình của mọi phiếu đã chấm xong của các form bài kiểm tra (bản đã xuất bản), quy về thang 100. null khi chưa có phiếu nào chấm xong."),
+});
+
+/** Figures over ALL forms of the list scope (not a page): the strip on top of the list. The average is pooled over the graded sheets, with the same formula (`avgScoreSql`) as the cards and the Phản hồi tab. */
+export async function listStats(db: Executor, items: { id: string; state: string; response_count: number; responses_7d: number; is_quiz: boolean; pending_grade: number | null }[]): Promise<z.infer<typeof ListStats>> {
+  let avg: number | null = null;
+  if (items.length > 0) {
+    const r = await db.execute(sql`/*scope:system*/ SELECT ${avgScoreSql(sql`true`)} AS avg_score
+      FROM forms f JOIN form_versions fv ON fv.form_id = f.id AND fv.version = f.published_version AND coalesce(fv.config->'quiz'->>'enabled', 'false') = 'true'
+      JOIN form_scores s ON s.form_id = f.id AND s.row_id IN (SELECT id FROM dh_rows WHERE table_id = f.table_id AND deleted_at IS NULL)
+      WHERE f.id = ANY(${`{${items.map((f) => f.id).join(",")}}`}::uuid[])`);
+    const v = (r.rows[0] as Raw | undefined)?.avg_score;
+    avg = v === null || v === undefined ? null : round(Number(v));
+  }
+  return {
+    open: items.filter((f) => f.state === "open").length,
+    responses_7d: items.reduce((n, f) => n + f.responses_7d, 0),
+    responses_total: items.reduce((n, f) => n + f.response_count, 0),
+    drafts: items.filter((f) => f.state === "draft").length,
+    quiz_forms: items.filter((f) => f.is_quiz).length,
+    pending_grade: items.reduce((n, f) => n + (f.pending_grade ?? 0), 0),
+    avg_score: avg,
+  };
+}
+
 export async function summary(db: Executor, f: FormRow, extra: { responses?: number; last?: string | null; tableName?: string | null; datahubId?: string | null; alive?: boolean; stats?: FormStats } = {}) {
   const responses = extra.responses ?? (await responseCount(db, f.id));
   let tableName = extra.tableName;
@@ -446,11 +478,12 @@ export const formManageOperations = [
 
   defineQuery({
     name: "form.form.list",
-    summary: "Form của tôi: số phản hồi, phản hồi mới nhất, trạng thái. `trashed=true` xem thùng rác.",
+    summary: "Form của tôi: số phản hồi, phản hồi mới nhất, trạng thái. `trashed=true` xem thùng rác. Kèm `stats`: số liệu dải đầu trang tính trên MỌI form của danh sách (đang nhận, phản hồi 7 ngày, tổng phản hồi, bản nháp, số bài kiểm tra, chờ chấm, điểm TB mọi phiếu đã chấm quy về thang 100; null khi chưa có phiếu chấm).",
     permission: "form:form:create",
     aiAllowed: true,
     menu: "form",
     list: true,
+    listExtra: z.object({ stats: ListStats }),
     input: z.object({ trashed: z.enum(["true", "false"]).optional() }),
     output: FormOut,
     http: { method: "GET", path: "/forms" },
@@ -468,7 +501,7 @@ export const formManageOperations = [
         const last = r.last_at ? new Date(r.last_at as string | Date).toISOString() : null;
         items.push(await summary(ctx.db, f, { responses: r.responses as number, last, tableName: (r.table_name as string | null) ?? null, datahubId: (r.table_datahub_id as string | null) ?? null, alive: r.table_alive === null ? true : !!r.table_alive, stats: stats.get(f.id)! }));
       }
-      return { items, nextCursor: null, total: items.length };
+      return { items, nextCursor: null, total: items.length, extra: { stats: await listStats(ctx.db, items) } };
     },
   }),
 
