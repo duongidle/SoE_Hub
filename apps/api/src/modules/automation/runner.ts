@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Logger } from "pino";
-import { isAppError, toActorRef, type Actor, type EdgeHandle, type Flow, type FlowNode } from "@soe/shared";
+import { businessDate, isAppError, toActorRef, type Actor, type EdgeHandle, type Flow, type FlowNode } from "@soe/shared";
 import { enqueueOutbox, newId, writeAudit, type AutomationRow, type Db, type Executor } from "@soe/db";
 import type { OperationExecutor } from "../../core/executor";
 import type { Registry } from "../../core/registry";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
+import { vnShow } from "../notification/due-engine";
 import { loadTableAccess } from "../datahub/access";
 import { TableSchema } from "../datahub/table-schema";
 import { columnTypeDef } from "../datahub/column-types";
@@ -372,10 +373,20 @@ async function dealOfRow(env: StepEnv, tableId: string, out: { row_id: string; r
   return { deal_id: dealId, deal_name: typeof nameOf === "string" && nameOf ? nameOf : null };
 }
 
+/** The date the trigger counts from (the cell of its column) as people write it in Vietnam, `20/07/2027`; null when the cell is empty. The same text the old due reminders showed. */
+async function dateVn(env: StepEnv, tableId: string, row: Record<string, unknown>): Promise<string | null> {
+  const ref = String((env.tree.nodes.get(env.tree.triggerId)?.config as { column?: string } | undefined)?.column ?? "").trim();
+  const col = (await env.db.execute(sql`SELECT key FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL AND (key = ${ref} OR lower(btrim(name)) = lower(${ref})) ORDER BY (key = ${ref}) DESC LIMIT 1`)).rows[0] as { key: string } | undefined;
+  const v = col ? row[col.key] : null;
+  if (typeof v !== "string" || !v) return null;
+  const day = v.length === 10 ? v : businessDate(new Date(v));
+  return vnShow(day);
+}
+
 async function richTriggerOutput(env: StepEnv, t: RunTrigger, D: Record<string, unknown>, tableId: string, out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> }): Promise<unknown> {
-  if (t.kind === "date_offset") return { ...out, due_at: t.due_at ?? null, offset_index: t.offset_index ?? 0, ...(await dealOfRow(env, tableId, out)) };
+  if (t.kind === "date_offset") return { ...out, due_at: t.due_at ?? null, offset_index: t.offset_index ?? 0, date_vn: await dateVn(env, tableId, out.row), ...(await dealOfRow(env, tableId, out)) };
   if (t.kind.startsWith("deal.")) {
-    const base = { ...out, deal_id: out.row_id, deal: out.row };
+    const base = { ...out, deal_id: out.row_id, deal_name: (await dealOfRow(env, tableId, out)).deal_name, deal: out.row };
     if (t.kind === "deal.status_changed") {
       const to = await statusOf(env.db, tableId, out.row_id, (D.to_option as string | null | undefined) ?? null);
       return { ...base, status: (D.to_meaning as string | null | undefined) ?? to.meaning, status_name: to.name, previous_status: (D.from_meaning as string | null | undefined) ?? null };

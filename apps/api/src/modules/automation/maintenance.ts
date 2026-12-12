@@ -136,7 +136,7 @@ export async function runDateOffsetTick(db: Db, now = new Date()): Promise<numbe
       for (let i = 0; i < todo.length; i += 200) {
         const values = todo.slice(i, i + 200).map((r) => {
           const dueAt = new Date(r.due).toISOString();
-          const trigger: RunTrigger = { kind: "date_offset", node_id: node.id, table_id: c.table_id, row_id: r.id, due_at: dueAt, offset_index: idx, needs_match: !!c.condition };
+          const trigger: RunTrigger = { kind: "date_offset", node_id: node.id, table_id: c.table_id, row_id: r.id, due_at: dueAt, offset_index: idx, batch: `${idx}:${dueAt}`, needs_match: !!c.condition };
           return { id: newId(), automationId: a.automation.id, versionId: a.versionId, triggerKey: `offset:${r.id}:${idx}:${dueAt}`, trigger, status: "queued", recordKey: r.id };
         });
         made += (await db.insert(automationRuns).values(values).onConflictDoNothing().returning({ id: automationRuns.id })).length;

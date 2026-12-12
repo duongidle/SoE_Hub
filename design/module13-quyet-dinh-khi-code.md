@@ -119,3 +119,13 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 4. Mẫu nhắc hạn bật sẵn **không được kém** nhắc cũ: làm ở 13C-A (server) — `notify.send` có tuỳ chọn nút hành động (như "Cần xử lý" gắn đợt) và gộp khi một người nhận nhiều dòng trong cùng tick (giữ ngưỡng 50 như cũ). Chưa xong thì chưa gộp nhánh.
 5. "Nhắc chưa chia com" để chủ cây chọn điều kiện: **giữ** (mẫu tắt sẵn). "Deal đóng": 13C-A thêm test chạy đủ luồng.
 6. `deal-period` BANT quá 20 giây khi chạy gộp: theo dõi ở kiểm thử cuối (13E); thấy lại thì ghi `chua-ro-nguyen-nhan.md`.
+
+## 13C-A (12/12/2026)
+
+Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; Opus duyệt.
+
+1. **Nút "Cần xử lý" dùng cơ chế Module 6**: `notify.send` có `action: { object_type, object_id }` (hiện chỉ `deal_payment`). Thông báo `automation.message` thành loại `perSend` có `resolveOn` cùng luật với `deal.due` (một hằng `PAYMENT_CONFIRMED_RULE`), nên tiền về thì nút Xong như nhắc cũ.
+2. **Gộp theo cùng tick và cùng mốc** (không theo ngày như nhắc cũ): các lượt của một lần `runDateOffsetTick` cho một mốc có `trigger.batch = <chỉ số mốc>:<giờ mốc>`. Một người nhận hơn `group.over` (50) lượt trong batch thì nhận **một** thông báo gộp thay các thông báo lẻ. Với cột ngày, mọi dòng cùng ngày cùng giờ mốc nên batch = (quy tắc cũ: mốc, ngày). **[xem lại]** Người nhận của lượt anh em chỉ tính từ đầu ra trigger (người nhận cần bước phía trên thì không đếm); lượt không còn khớp điều kiện trigger không đếm; số đếm nhớ 10 phút trong bộ nhớ tiến trình (mỗi tiến trình tính lại nếu mất, kết quả như nhau). Chạy thử không gộp.
+3. **Ngày trong chữ nhắc**: nhắc cũ viết `20/07/2027`, mà `{t1.row.<cột>}` ra `2027-07-20`. Thêm đầu ra `date_vn` cho `trigger.date_offset` thay vì thêm bộ định dạng biến (chưa có trong thiết kế). Thêm `deal_name` cho ba trigger Deal (mẫu "Deal đóng" ra `"—"` vì trigger đó không có tên deal: lỗi thật của mẫu 13B-2).
+4. **[xem lại] Mẫu "Deal đóng" đổi `wont_do` thành `cancelled` (lý do "Deal đã đóng.")**: `wont_do` chỉ cho việc tự giao (`workspace/tasks.ts`), mà việc gắn deal thường do người khác giao, nên mẫu cũ lỗi `forbidden` ngay lần chạy đầu. Chủ cây là người giao hoặc quản lý nên được huỷ. Thiết kế (mục 1) chỉ nói "đóng các việc đang mở". Mẫu đã sinh sẵn cho cây đang có không tự sửa (mới có trên nhánh, chưa lên `dev`).
+5. Mẫu bật sẵn khác nhắc cũ ở một điểm còn lại: thông báo là loại `automation.message` (người nhận có thể tắt trong Cài đặt thông báo), nhắc cũ là `deal.due` bắt buộc. Chưa đổi; Opus quyết nếu cần `mandatory` cho thông báo của automation cây.

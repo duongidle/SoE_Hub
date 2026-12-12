@@ -13,6 +13,7 @@ import { evaluateCondition, getPath, resolveDeep, resolveTemplate, resolveValue,
 import { nodeDef } from "./node-catalog";
 import { runAsUser, type FlowTree, type RunTrigger } from "./run-model";
 import { findVariables } from "@soe/shared";
+import { batchCounts } from "./group";
 import { SafeFetchError, safeFetch } from "../../core/safe-fetch";
 import { readSetting } from "../system/settings-catalog";
 import { connectionSecret } from "./connections";
@@ -269,17 +270,43 @@ const notifySend: StepFn = async (env, node, cfg, iteration) => {
   const link = (cfg.link as string | undefined)?.trim();
   const used = new Set([...findVariables(title), ...findVariables(body), ...findVariables(link ?? "")].map((v) => v.nodeId));
   const sourceEventId = stableId("automation.message", env.run.id, node.id, String(iteration));
-  const sent = await notify.send(env.db as Db, {
-    type: NOTIFICATION_TYPES.automationMessage,
-    recipients: recipients.map((userId) => ({ userId, key: node.id })),
-    actor: toActorRef(env.actor),
-    object: { type: "automation", id: env.auto.id },
-    sourceEventId,
-    render: async (recipient) => {
-      const d = await dataFor(env, recipient, used);
-      return { title: fill(title, d).slice(0, 200), body: fill(body, d).slice(0, 2000), link: link ? fill(link, env.data) : `/automation/${env.auto.id}`, data: { automation_id: env.auto.id, run_id: env.run.id } };
-    },
-  });
+  // "Cần xử lý" (an instalment to confirm): settled by the work itself, see `notification/catalog.ts`.
+  const action = cfg.action as { object_type: string; object_id: string } | undefined;
+  const actionObject = action ? { type: action.object_type, id: need(action.object_id, env, "Mã đối tượng của nút Cần xử lý") } : null;
+  // Grouping (the old due reminders: over N notices to one person in one tick, one notice with the count): only for the runs of a tick (`trigger.batch`), never in a trial run.
+  const group = cfg.group as { over: number; title: string; body: string } | undefined;
+  const batch = env.run.trigger.batch;
+  const counts = group && batch && env.mode === "real" ? await batchCounts(env, node.id, batch, group.over, (sib) => recipientsOf(sib, node, cfg.recipients as Recipient[], iteration)) : null;
+  const grouped = new Set(group && counts ? recipients.filter((u) => (counts.get(u) ?? 0) > group.over) : []);
+  const actor = toActorRef(env.actor);
+  const linkOf = (): string => (link ? fill(link, env.data) : `/automation/${env.auto.id}`);
+  let sent = 0;
+  const singles = recipients.filter((u) => !grouped.has(u));
+  if (singles.length)
+    sent += await notify.send(env.db as Db, {
+      type: NOTIFICATION_TYPES.automationMessage,
+      recipients: singles.map((userId) => ({ userId, key: node.id })),
+      actor,
+      object: actionObject ?? { type: "automation", id: env.auto.id },
+      ...(actionObject ? { action: true } : {}),
+      sourceEventId,
+      render: async (recipient) => {
+        const d = await dataFor(env, recipient, used);
+        return { title: fill(title, d).slice(0, 200), body: fill(body, d).slice(0, 2000), link: linkOf(), data: { automation_id: env.auto.id, run_id: env.run.id } };
+      },
+    });
+  if (group && grouped.size) {
+    // One notice per person for the whole batch: the same source and person make one notification, so the runs after the first add none.
+    const count = (u: string): string => String(counts?.get(u) ?? 0);
+    sent += await notify.send(env.db as Db, {
+      type: NOTIFICATION_TYPES.automationMessage,
+      recipients: [...grouped].map((userId) => ({ userId, key: "group" })),
+      actor,
+      object: { type: "automation", id: env.auto.id },
+      sourceEventId: stableId("automation.message.group", env.auto.id, node.id, batch ?? ""),
+      render: (u) => ({ title: fill(group.title.replaceAll("{count}", count(u)), env.data).slice(0, 200), body: fill(group.body.replaceAll("{count}", count(u)), env.data).slice(0, 2000), link: linkOf(), data: { automation_id: env.auto.id, count: Number(count(u)), user: u } }),
+    });
+  }
   return { input: { recipients, title, body }, output: { sent: recipients.length, delivered: sent } };
 };
 

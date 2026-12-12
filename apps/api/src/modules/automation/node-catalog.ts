@@ -114,6 +114,7 @@ def("trigger.row.deleted", "trigger", { ...rowTrigger("Dòng bị xoá", "Chạy
 
 const dealFields = (): OutputField[] => [
   f("deal_id", "Mã deal", "text"),
+  f("deal_name", "Tên công ty của deal", "text"),
   f("deal", "Deal", "json", { dynamic: { kind: "table_columns", table_id: null } }),
   f("status", "Trạng thái (nghĩa)", "text"),
   f("status_name", "Trạng thái (tên)", "text"),
@@ -185,7 +186,7 @@ def("trigger.date_offset", "trigger", {
     more: z.array(z.object({ direction: z.enum(["before", "after"]), amount: z.number().int().min(0).max(3650), unit: z.enum(["minute", "hour", "day"]).default("day") })).max(4).default([]),
     condition: RowCondition,
   }),
-  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime"), f("offset_index", "Mốc thứ mấy (từ 0)", "number"), f("deal_id", "Mã deal (bảng Deals hoặc Đợt thanh toán)", "text"), f("deal_name", "Tên công ty của deal", "text")],
+  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime"), f("date_vn", "Ngày của cột (dd/mm/yyyy)", "text"), f("offset_index", "Mốc thứ mấy (từ 0)", "number"), f("deal_id", "Mã deal (bảng Deals hoặc Đợt thanh toán)", "text"), f("deal_name", "Tên công ty của deal", "text")],
 });
 def("trigger.schedule", "trigger", {
   label: "Lịch định kỳ",
@@ -356,7 +357,16 @@ def("comment.create", "workhub", { label: "Bình luận", description: "Thêm m�
 def("notify.send", "notify", {
   label: "Gửi thông báo",
   description: "Gửi thông báo trong ứng dụng; người không xem được cột thì phần đó hiện là —.",
-  config: z.object({ recipients: z.array(Recipient).min(1, "Chọn ít nhất một người nhận."), title: Text, body: Text, link: z.string().trim().optional() }),
+  config: z.object({
+    recipients: z.array(Recipient).min(1, "Chọn ít nhất một người nhận."),
+    title: Text,
+    body: Text,
+    link: z.string().trim().optional(),
+    // "Cần xử lý": the notice is a thing to do about an object (an instalment); it is settled when the work is handled (Module 6 action, `notification/catalog.ts`).
+    action: z.object({ object_type: z.enum(["deal_payment"]), object_id: Var }).optional(),
+    // Grouping: when a person would get more than `over` notices of one tick (runs of the same moment of a date trigger), they get one notice with `{count}` instead.
+    group: z.object({ over: z.number().int().min(1).max(1000), title: Text, body: Text }).optional(),
+  }),
   outputSchema: () => [f("sent", "Số người nhận", "number")],
 });
 def("operation.call", "operation", {

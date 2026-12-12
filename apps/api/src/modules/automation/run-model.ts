@@ -49,6 +49,8 @@ export interface RunTrigger {
   due_at?: string;
   /** Date offset: which of the moments of the trigger (0 is the first, 1..4 are `more`). */
   offset_index?: number;
+  /** Date offset: the runs of one tick for one moment share this (`<offset_index>:<due_at>`); a "Gửi thông báo" with `group` counts them. */
+  batch?: string;
   /** A run made again from this one. */
   retry_of?: string;
 }

@@ -6,7 +6,7 @@ import { CODE_TTL_HOURS } from "../auth/codes";
 import { rowAudience } from "../datahub/access";
 import { notifyOptionsOf } from "../datahub/notify-option";
 import { entriesOf, userIdsOf } from "../datahub/user-values";
-import { adminIds, defineNotification, notify, stableId, type NotifyDeps } from "./notify";
+import { adminIds, defineNotification, notify, stableId, type NotifyDeps, type ResolveRule } from "./notify";
 
 /**
  * Every notification type of Stages 1-6 (design module6 3.2 and 14). Bodies are written per recipient: nothing here carries a cell value or another
@@ -519,9 +519,11 @@ export type { NotifyDeps };
 /** Morning digest (design module6 5.5): one per person per day, can be switched off with the digest flag (not with the type list). */
 defineNotification({ type: NOTIFICATION_TYPES.morningDigest, category: "digest", label: "Bản tin buổi sáng", description: "Tóm tắt việc cần làm hôm nay, gửi lúc 08:00.", render: () => null });
 /** A due-date reminder of the tree's rules (6.4): the Manager's rule, so the people it names cannot switch it off. */
+/** The money of instalments confirmed: settles the "Cần xử lý" notices about those instalments (the old due rule and the sample automations of a tree). */
+const PAYMENT_CONFIRMED_RULE: ResolveRule = { event: "deal.payment.confirmed", objects: (ev) => ((ev.payload as { deals: { payment_ids?: string[] }[] }).deals ?? []).flatMap((d) => (d.payment_ids ?? []).map((id) => ({ type: "deal_payment", id }))) };
 defineNotification({ type: NOTIFICATION_TYPES.dealDue, category: "deal", label: "Deal hoặc đợt thanh toán đến hạn", description: "Nhắc theo quy tắc hạn: deal quá ngày dự kiến chốt, đợt thanh toán đến hạn.", mandatory: true,
   // Cần xử lý only for an instalment row (`sendDueByPerson` passes `action` and the row as object): settled when its money is confirmed. A deal row, or a grouped one, is only to know.
-  action: { perSend: true, resolveOn: [{ event: "deal.payment.confirmed", objects: (ev) => ((ev.payload as { deals: { payment_ids?: string[] }[] }).deals ?? []).flatMap((d) => (d.payment_ids ?? []).map((id) => ({ type: "deal_payment", id }))) }] },
+  action: { perSend: true, resolveOn: [PAYMENT_CONFIRMED_RULE] },
   render: () => null });
 /** A general announcement sent by hand (7): cannot be switched off. */
 defineNotification({ type: NOTIFICATION_TYPES.announcement, category: "announcement", label: "Thông báo chung", description: "Thông báo từ Admin hoặc Manager gửi cho cả nhóm.", mandatory: true, render: () => null });
@@ -558,7 +560,9 @@ defineNotification({ type: NOTIFICATION_TYPES.feedbackNew, category: "feedback",
 /** Automation (design module13 3): Admin edited an automation of the tree; sent to the owner of the tree by `modules/automation`. */
 defineNotification({ type: NOTIFICATION_TYPES.automationChangedByAdmin, category: "automation", label: "Admin sửa automation của cây bạn", description: "Admin tạo, sửa, phát hành, bật hoặc tắt một automation của Quản lý Deal trong cây của bạn.", listed: true, mandatory: true, render: () => null });
 /** Automation (design module13 6.3, 8.3): a "Gửi thông báo" step; a run failed (one per hour per automation); an automation paused itself over its hourly cap. Sent by `modules/automation`. */
-defineNotification({ type: NOTIFICATION_TYPES.automationMessage, category: "automation", label: "Thông báo từ automation", description: "Thông báo do một bước \"Gửi thông báo\" của automation gửi cho bạn.", listed: true, selfNotify: true, render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.automationMessage, category: "automation", label: "Thông báo từ automation", description: "Thông báo do một bước \"Gửi thông báo\" của automation gửi cho bạn.", listed: true, selfNotify: true,
+  // A "Gửi thông báo" step with an `action` object (module13 13C-A) is "Cần xử lý" and is settled like the old due reminder of an instalment.
+  action: { perSend: true, resolveOn: [PAYMENT_CONFIRMED_RULE] }, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.automationRunFailed, category: "automation", label: "Automation chạy lỗi", description: "Một lượt chạy của automation của bạn bị lỗi (tối đa một thông báo mỗi giờ cho mỗi automation).", listed: true, selfNotify: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.automationPaused, category: "automation", label: "Automation tự tạm dừng", description: "Automation vượt trần số lượt chạy mỗi giờ nên tự tạm dừng.", listed: true, mandatory: true, priority: "important", selfNotify: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.feedbackUpdate, category: "feedback", label: "Góp ý của bạn có cập nhật", description: "Góp ý bạn gửi có trả lời mới hoặc đổi trạng thái.", listed: true, render: () => null });

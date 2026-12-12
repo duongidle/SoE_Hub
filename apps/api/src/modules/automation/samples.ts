@@ -3,7 +3,7 @@ import { AutomationSettingsSchema, idToPath, type Flow } from "@soe/shared";
 import { automations, automationVersions, newId, type Db } from "@soe/db";
 import { DEFAULT_RULES, rulesOf, samplesMarkerKey, type DueRule, type Milestone, type Who } from "../deal/due";
 import { roleTable, type RoleTable } from "../deal/forecast";
-import { addDays, readSetting, whenText, writeSetting } from "../notification/due-engine";
+import { addDays, GROUP_OVER, readSetting, whenText, writeSetting } from "../notification/due-engine";
 
 /**
  * The sample automations of a tree (design module13 9). Made once per tree, when it has a Deals table: two ON (they replace the two due-date rules of `deal/due.ts`, same
@@ -46,7 +46,7 @@ function recipientsOf(who: Who[], managerId: string, rowVar: string) {
 }
 
 /** The flow of a reminder: trigger on the date column with every milestone of the rule, then one message per milestone (a chain of conditions on `offset_index`). */
-function reminderFlow(o: { tableId: string; column: string; condition: unknown; milestones: Milestone[]; managerId: string; dealVar: string; what: string; verb: string; link: string; dateVar: string }): Flow {
+function reminderFlow(o: { tableId: string; column: string; condition: unknown; milestones: Milestone[]; managerId: string; dealVar: string; what: string; verb: string; link: string; noun: string; action?: { object_type: "deal_payment"; object_id: string } }): Flow {
   const ms = o.milestones;
   const [first, ...rest] = ms;
   const nodes: Node[] = [node("t1", "trigger.date_offset", { table_id: o.tableId, column: o.column, ...offsetOf(first!), at_time: SEND_AT, more: rest.map(offsetOf), condition: o.condition }, "Tới mốc")];
@@ -55,8 +55,11 @@ function reminderFlow(o: { tableId: string; column: string; condition: unknown; 
     node(`n${i}`, "notify.send", {
       recipients: recipientsOf(m.to, o.managerId, o.dealVar),
       title: `${o.what} "{t1.deal_name}" ${m.kind === "after" ? `${o.verb} ${whenText(m)}` : `${whenText(m)} ${o.verb}`}`,
-      body: `${o.what} "{t1.deal_name}" ${o.verb} ngày {t1.row.${o.dateVar}} (${whenText(m)}).`,
+      body: `${o.what} "{t1.deal_name}" ${o.verb} ngày {t1.date_vn} (${whenText(m)}).`,
       link: o.link,
+      // As the old rule: only an instalment is something to do ("Cần xử lý", settled when its money is confirmed); over `GROUP_OVER` rows to one person in a tick, one notice with the count.
+      ...(o.action ? { action: o.action } : {}),
+      group: { over: GROUP_OVER, title: `{count} ${o.noun} ${o.verb} ${whenText(m)}`, body: `Bạn có {count} ${o.noun} ${o.verb} ${whenText(m)}. Mở danh sách để xem.` },
     }, `Nhắc ${whenText(m)}`);
   let prev: { id: string; handle: Handle } = { id: "t1", handle: null };
   ms.forEach((m, i) => {
@@ -94,7 +97,7 @@ const SAMPLES: Sample[] = [
       const status = t.deals.key("trang_thai");
       if (!date || rule.milestones.length === 0) return null;
       return reminderFlow({
-        tableId: t.deals.tableId, column: date, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Deal", verb: "dự kiến chốt", dateVar: date,
+        tableId: t.deals.tableId, column: date, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Deal", noun: "deal", verb: "dự kiến chốt",
         link: `/quan-ly-deal/${idToPath(t.deals.tableId)}`,
         condition: status && open.length ? { mode: "rules", match: "all", rules: [{ left: `{t1.row.${status}}`, op: "in", right: open.join(",") }] } : undefined,
       });
@@ -111,7 +114,7 @@ const SAMPLES: Sample[] = [
       const paid = t.pay?.key("ngay_tien_ve");
       if (!t.pay || !due || rule.milestones.length === 0) return null;
       return reminderFlow({
-        tableId: t.pay.tableId, column: due, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Đợt thanh toán của deal", verb: "đến hạn", dateVar: due,
+        tableId: t.pay.tableId, column: due, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Đợt thanh toán của deal", noun: "đợt thanh toán", verb: "đến hạn", action: { object_type: "deal_payment", object_id: "{t1.row_id}" },
         link: `/quan-ly-deal/${idToPath(t.deals.tableId)}`,
         condition: paid ? { mode: "rules", match: "all", rules: [{ left: `{t1.row.${paid}}`, op: "empty" }] } : undefined,
       });
@@ -147,7 +150,7 @@ const SAMPLES: Sample[] = [
   {
     key: "deal_closed",
     name: "Deal đóng: đóng việc đang mở, báo Leader",
-    description: "Mẫu tắt sẵn. Deal thua, loại, huỷ: các việc đang mở của deal chuyển sang Không làm và Leader được báo.",
+    description: "Mẫu tắt sẵn. Deal thua, loại, huỷ: các việc đang mở của deal được huỷ (lý do \"Deal đã đóng.\") và Leader được báo.",
     on: false,
     build: (t) =>
       ({
@@ -155,7 +158,7 @@ const SAMPLES: Sample[] = [
           node("t1", "trigger.deal.status_changed", { to: ["lost", "disqualified", "cancelled"], from: [] }),
           node("o1", "operation.call", { operation: "workspace.row.tasks", input: { table_id: t.deals.tableId, row_id: "{t1.deal_id}", status: "open" } }, "Lấy việc đang mở của deal"),
           node("l1", "logic.loop", { source: "list", list: "{o1.result.items}" }),
-          node("s1", "task.set_status", { task_id: "{l1.item.id}", status: "wont_do", reason: "Deal đã đóng." }),
+          node("s1", "task.set_status", { task_id: "{l1.item.id}", status: "cancelled", reason: "Deal đã đóng." }),
           node("n1", "notify.send", { recipients: [{ kind: "deal_leader", row_id: "{t1.deal_id}" }], title: 'Deal "{t1.deal_name}" đã đóng', body: 'Deal "{t1.deal_name}" chuyển sang {t1.status_name}; các việc đang mở đã đóng.', link: `/quan-ly-deal/${idToPath(t.deals.tableId)}` }),
         ],
         edges: [edge("t1", "o1"), edge("o1", "l1"), edge("l1", "s1", "body"), edge("l1", "n1", "done")],
