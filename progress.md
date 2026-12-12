@@ -26,8 +26,9 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-C Workhub dạng xem (đến 64cec5a): Kanban, Lịch, Gantt, Ma trận, trang list, Tài liệu, Các list, mẫu/Áp mẫu, Việc theo deal, Nhân viên, Workload, Focus, Summary, Sticky, Họp, Inbox tên + tiêu chí, phím tắt. Bảng việc giữ lưới Datahub (Opus đồng ý). Typecheck, eslint sạch.
 - [x] V1-C2 (9412bd9 … 29f8a73): giờ Focus trên dòng, trạng thái Workhub, hộp quản lý tag cây (`tag-manager.tsx`), bảng nhiệt Workload (`workspace.workload.staff` trả `days`), điện thoại dưới 640px. Vitest `workspace-workload` 21, `workhub-workload` 13 pass.
 - [x] V1-D (1f19525, 2fa0de3, 51b1fbd): Tổng quan (Cần bạn xử lý, dải chỉ số, hộp ghim), thanh trái chung `datahub/side-nav.tsx`, toolbar lưới, dashboard, Thanh toán (chỉ giao diện), Chốt kỳ checklist + `period-process.tsx`. Sửa 339d322: màn xử lý lần lượt theo mặc định hộp Ghép tiền về (shortfall split, chỉ tự chọn khi một ứng viên, tóm tắt trước khi gửi).
-- [ ] (đang chạy) V1-E, V1-G.
-- [ ] V1-E Datahub (danh sách, nhập, chia sẻ), Form (danh sách, phản hồi, chia sẻ).
+- [ ] (đang chạy) V1-G.
+- [x] V1-E (e1e8821): danh sách Datahub, Nhập dữ liệu kéo thả, Chia sẻ (đếm, Xem thêm, đã có quyền), danh sách Form (dải chỉ số, thẻ), Phản hồi, Chia sẻ form (Ai đã điền, Nhắc, Tắt link, QR `qrcode-generator`). Typecheck, eslint phần mình sạch.
+- [ ] (đang chạy) V1-E2: dải chỉ số Form tính ở server (`stats` của `form.form.list`), bỏ phép tính ở web.
 - [x] V1-F (đến f262b4e): Onboarding Tổng quan (Nhắc Leader), Sửa lộ trình theo tuần (`?che=danh-sach` về form cũ), Knowledge cây + đếm + góp ý, đọc bài 720px; sửa gốc bảng markdown (`publish/tiptap.ts` đọc bảng GFM; bài cũ đã lưu vẫn là chữ), `/knowledge/viet`; AI Hub; rỗng Góp ý/Bài làm. Opus quyết: giữ trang "Lộ trình" (có Nhân bản, Gắn, Xoá mockup không vẽ). Vitest `publish-tiptap` 4, `plan-board-move` 5 pass.
 - [ ] V1-G Thông báo (gộp Nhắc hẹn), Cài đặt, Sơ đồ tổ chức, Tìm nhanh Ctrl K.
 - [ ] V1-T e2e một lượt, sửa spec.
