@@ -3,6 +3,7 @@ import { Button, Modal, Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { patch, taskPath, useAct, useMyLists, useTaskPages } from "./api";
 import { DuePicker, PersonSelect, PriorityPicker, quickDays } from "./fields";
+import { usePhone } from "./docked";
 import { dueText, missingParts, PRIORITY_LABEL, vnToday } from "./model";
 import type { Task } from "./types";
 
@@ -12,14 +13,19 @@ const KEYS: Record<string, "high" | "medium" | "low"> = { Digit1: "high", Digit2
  * Xử lý Inbox (design 2.1): one task at a time with what it lacks, a key or a click for each answer, then the next. A task with all it needs leaves the Inbox by itself
  * (the server decides), so the next one is always the top of the list; "Bỏ qua" puts it aside for this round. `Alt+1`, `Alt+2`, `Alt+3` set the priority, `Alt+→` skips.
  */
-export function InboxProcess({ me, onClose, onOpen }: { me: string; onClose: () => void; onOpen: (id: string) => void }) {
+export function InboxProcess({ me, onClose, onOpen, first }: { me: string; onClose: () => void; onOpen: (id: string) => void; /** A phone taps one row: that task is the first of the queue (the sheet slides up from the bottom, Modal does it under 640px). */ first?: string }) {
   const act = useAct();
+  const phone = usePhone();
   const q = useTaskPages("inbox-process", "/workspace/inbox", {});
   const lists = useMyLists();
   const [skipped, setSkipped] = useState<string[]>([]);
   const [handled, setHandled] = useState(0);
   const today = vnToday();
-  const queue = useMemo(() => q.rows.filter((t) => !skipped.includes(t.id)), [q.rows, skipped]);
+  const queue = useMemo(() => {
+    const rows = q.rows.filter((t) => !skipped.includes(t.id));
+    const at = first ? rows.findIndex((t) => t.id === first) : -1;
+    return at > 0 ? [rows[at]!, ...rows.slice(0, at), ...rows.slice(at + 1)] : rows;
+  }, [q.rows, skipped, first]);
   const cur: Task | undefined = queue[0];
   const missing = cur ? missingParts(cur) : [];
 
@@ -65,10 +71,10 @@ export function InboxProcess({ me, onClose, onOpen }: { me: string; onClose: () 
                 {cur.priority && <span>Ưu tiên {PRIORITY_LABEL[cur.priority]!.toLowerCase()}</span>}
               </p>
             </div>
-            <div className="flex flex-col gap-1 text-xs font-medium"><span>Ưu tiên <kbd className="ml-1 font-sans font-normal text-faint">Alt+1 · 2 · 3</kbd></span><PriorityPicker value={cur.priority} disabled={cur.kind === "meeting"} onChange={(v) => void upd({ priority: v })} /></div>
+            <div className="flex flex-col gap-1 text-xs font-medium"><span>Ưu tiên <kbd className="ml-1 font-sans font-normal text-faint">Alt+1 · 2 · 3</kbd></span><PriorityPicker size={phone ? "md" : "sm"} value={cur.priority} disabled={cur.kind === "meeting"} onChange={(v) => void upd({ priority: v })} /></div>
             <label className="flex flex-col gap-1 text-xs font-medium">
               List
-              <Select value={cur.list_id ?? ""} onChange={(e) => void upd({ list_id: e.target.value || null, section_id: null })} aria-label="List của việc" data-testid="inbox-process-list">
+              <Select className="min-h-11 sm:min-h-9" value={cur.list_id ?? ""} onChange={(e) => void upd({ list_id: e.target.value || null, section_id: null })} aria-label="List của việc" data-testid="inbox-process-list">
                 <option value="">Chưa chọn</option>
                 {(lists.data ?? []).filter((l) => l.status === "active" || l.status === "paused").map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </Select>
@@ -76,14 +82,14 @@ export function InboxProcess({ me, onClose, onOpen }: { me: string; onClose: () 
             <div className="flex flex-col gap-1 text-xs font-medium">
               Hạn
               <div className="flex flex-wrap gap-1.5">
-                {quickDays(today).map((d) => <Button key={d.label} variant={cur.due_date === d.date ? "primary" : "secondary"} className="!min-h-9 !px-2.5 text-xs" onClick={() => void upd({ due_date: d.date })}>{d.label}</Button>)}
-                <DuePicker label="Chọn hạn" date={cur.due_date} time={null} onApply={(d, t) => void upd({ due_date: d, due_time: t })} trigger={<Button variant="secondary" className="!min-h-9 !px-2.5 text-xs">Chọn ngày…</Button>} />
+                {quickDays(today).map((d) => <Button key={d.label} variant={cur.due_date === d.date ? "primary" : "secondary"} className="!min-h-11 !px-3 text-xs sm:!min-h-9 sm:!px-2.5" onClick={() => void upd({ due_date: d.date })}>{d.label}</Button>)}
+                <DuePicker label="Chọn hạn" date={cur.due_date} time={null} onApply={(d, t) => void upd({ due_date: d, due_time: t })} trigger={<Button variant="secondary" className="!min-h-11 !px-3 text-xs sm:!min-h-9 sm:!px-2.5">Chọn ngày…</Button>} />
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
               Người nhận
-              <Button variant={cur.assignee_id === me ? "primary" : "secondary"} className="!min-h-9 !px-2.5 text-xs" onClick={() => void upd({ assignee_id: me })}>Tôi</Button>
-              <PersonSelect label="Chọn người nhận" meId={me} onPick={(p) => p && void upd({ assignee_id: p.id })} trigger={<Button variant="secondary" className="!min-h-9 !px-2.5 text-xs">{cur.assignee_name && cur.assignee_id !== me ? cur.assignee_name : "Người khác…"}</Button>} />
+              <Button variant={cur.assignee_id === me ? "primary" : "secondary"} className="!min-h-11 !px-3 text-xs sm:!min-h-9 sm:!px-2.5" onClick={() => void upd({ assignee_id: me })}>Tôi</Button>
+              <PersonSelect label="Chọn người nhận" meId={me} onPick={(p) => p && void upd({ assignee_id: p.id })} trigger={<Button variant="secondary" className="!min-h-11 !px-3 text-xs sm:!min-h-9 sm:!px-2.5">{cur.assignee_name && cur.assignee_id !== me ? cur.assignee_name : "Người khác…"}</Button>} />
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-t border-border-soft pt-3">
               <Button variant="ghost" onClick={() => { onClose(); onOpen(cur.id); }}>Mở chi tiết</Button>

@@ -60,13 +60,33 @@ function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpe
 const TOOLS: View[] = ["workload", "focus", "sticky", "summary", "staff"];
 const SMART: View[] = ["inbox", "today", "week", "mine", "assigned", "meetings", "deal"];
 
-function SideItem({ active, onClick, icon: Icon, label, count, testid }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>; label: string; count?: number; testid?: string }) {
+function SideItem({ active, onClick, icon: Icon, label, count, testid, phoneHidden }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>; label: string; count?: number; testid?: string; /** Already in the bottom bar of a phone. */ phoneHidden?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} data-testid={testid} className={cn("flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] transition-colors lg:w-full sm:min-h-9", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
+    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} data-testid={testid} className={cn("flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] transition-colors lg:w-full sm:min-h-9", phoneHidden && "max-sm:hidden", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
       <Icon size={16} aria-hidden className={active ? "" : "text-muted-foreground"} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {!!count && <span className="text-xs tabular-nums text-faint" data-testid={`${testid}-count`}>{count}</span>}
     </button>
+  );
+}
+
+const PHONE_TABS: View[] = ["today", "inbox", "week", "focus"];
+
+/** The bottom bar of a phone: Hôm nay, Inbox (with its count), 7 ngày tới, Focus. Every tab is 48px tall; the rest of the screens stay in the strip above. */
+function PhoneTabs({ view, count, inboxName, onGo }: { view: View | "list"; count: number; inboxName: string; onGo: (v: View) => void }) {
+  return (
+    <nav aria-label="Workhub trên điện thoại" data-testid="phone-tabs" className="grid shrink-0 grid-cols-4 border-t border-border-soft bg-card px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 sm:hidden">
+      {PHONE_TABS.map((v) => {
+        const Icon = ICON[v];
+        const label = v === "inbox" ? inboxName : v === "week" ? "7 ngày" : TITLE[v];
+        return (
+          <button key={v} type="button" onClick={() => onGo(v)} aria-current={view === v ? "page" : undefined} data-testid={`tab-${v}`} className={cn("flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium", view === v ? "text-primary" : "text-muted-foreground")}>
+            <span className="relative"><Icon size={22} aria-hidden />{v === "inbox" && count > 0 && <span className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 text-primary-foreground tabular-nums">{count > 99 ? "99+" : count}</span>}</span>
+            {label}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -165,8 +185,8 @@ export function WorkhubPage() {
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5">
         {wideNav && <ToolIcons items={tools} view={view} onGo={go} />}
-        {SMART.map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
-        {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
+        {SMART.map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
+        {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
         <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
         <div className="hidden lg:block"><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>
       </nav>
@@ -185,7 +205,8 @@ export function WorkhubPage() {
         {me && listId && <div className={padded}><ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>}
       </div>
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} docked={docked} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
-      <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
+      <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
+      {me && <PhoneTabs view={listId || svId || tagId ? "list" : view} count={inbox.data ?? 0} inboxName={inboxPrefs.data?.name ?? TITLE.inbox} onGo={go} />}
       {treeFields && <Modal title="Trường tuỳ chỉnh mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
       <QuickAddModal open={addOpen} onClose={() => { setAdding(false); setU({ them: "" }); }} defaults={quickDefaults} />
     </div>

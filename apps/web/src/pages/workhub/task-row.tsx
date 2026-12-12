@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useOpenTaskId, useTaskActions } from "./actions-context";
 import { dragTasks } from "./drag-tasks";
-import { dueText, estimateText, isOpenStatus, isOverdue, PRIORITY_LABEL, STATUS_LABEL } from "./model";
+import { dueText, estimateText, isOpenStatus, isOverdue, missingParts, PRIORITY_LABEL, STATUS_LABEL } from "./model";
 import type { Task } from "./types";
 
 const RING: Record<string, string> = { high: "border-bad", medium: "border-warn", low: "border-info" };
@@ -71,10 +71,20 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
       {grip}
       {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="ml-1 size-5 shrink-0 accent-[var(--primary)] sm:size-4" />}
       <TickButton task={task} mine={task.assignee_id === me} onTick={() => onTick(task)} />
-      <button type="button" draggable={!!act && open} onDragStart={(e) => dragTasks(e, act && act.selected.has(task.id) ? [...act.selected] : [task.id])} onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left text-[13px] sm:h-10 sm:min-h-10" aria-label={`Mở việc ${task.name}`}>
-        <span className={cn("min-w-0 truncate", !open && "text-muted-foreground line-through")}>
-          {task.is_private && <Lock size={12} className="mr-1 inline text-faint" aria-label="Việc riêng tư" />}
-          {task.name}
+      <button type="button" draggable={!!act && open} onDragStart={(e) => dragTasks(e, act && act.selected.has(task.id) ? [...act.selected] : [task.id])} onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 text-left text-[15px] sm:h-10 sm:min-h-10 sm:text-[13px]" aria-label={`Mở việc ${task.name}`}>
+        <span className="flex min-w-0 flex-col">
+          <span className={cn("min-w-0 truncate", !open && "text-muted-foreground line-through")}>
+            {task.is_private && <Lock size={12} className="mr-1 inline text-faint" aria-label="Việc riêng tư" />}
+            {task.name}
+          </span>
+          {/* On a phone the line under the name carries what the desktop puts on the right: the deadline and the list, or what the Inbox still lacks. */}
+          {missing ? (
+            <span className="truncate text-xs text-warn sm:hidden" data-testid="row-missing">Thiếu {missingParts(task).join(", ")}</span>
+          ) : (task.due_date || listName) ? (
+            <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground sm:hidden">
+              <DueChip task={task} today={today} />{task.due_date && listName && <span aria-hidden>·</span>}{listName && <span className="truncate">{listName}</span>}
+            </span>
+          ) : null}
         </span>
         {task.kind === "meeting" && <Badge tone="info">Họp</Badge>}
         {task.status === "review" && <Badge tone="warn">Chờ duyệt</Badge>}
@@ -87,7 +97,7 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
         {!missing && task.estimate_min ? <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline" title="Giờ ước">{estimateText(task.estimate_min)}</span> : null}
         {!missing && task.priority && <span className="sr-only">Ưu tiên {PRIORITY_LABEL[task.priority]}</span>}
         {!missing && listName && <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground sm:inline">{listName}</span>}
-        {!missing && <DueChip task={task} today={today} />}
+        {!missing && <span className="hidden sm:inline-flex"><DueChip task={task} today={today} /></span>}
         {!missing && who && <span title={who} className="shrink-0"><Avatar name={who} /></span>}
         {!missing && showAssignee && !task.assignee_name && <Users size={14} className="shrink-0 text-faint" aria-label="Chưa có người nhận" />}
       </button>

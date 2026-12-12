@@ -25,7 +25,7 @@ export function InboxCells({ task, me }: { task: Task; me: string }) {
   const today = vnToday();
   const listName = (lists.data ?? []).find((l) => l.id === task.list_id)?.name;
   return (
-    <span className="flex shrink-0 items-center gap-1" data-testid="inbox-cells" onClick={(e) => e.stopPropagation()}>
+    <span className="flex shrink-0 items-center gap-1 max-sm:hidden" data-testid="inbox-cells" onClick={(e) => e.stopPropagation()}>
       <Popover label={`List của việc: ${task.name}`} open={listOpen} onOpenChange={setListOpen} width="w-[16rem]" align="end" trigger={<Cell label="List" text={listName} />}>
         <ul className="contain-scroll-y flex max-h-64 flex-col overflow-y-auto" data-testid="inbox-list-choice">
           {(lists.data ?? []).filter((l) => l.status === "active" || l.status === "paused").map((l) => (

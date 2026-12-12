@@ -1,5 +1,5 @@
 import { useCommands } from "@/components/command-palette";
-import { CalendarClock, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
+import { CalendarClock, Check, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input, Select } from "@/components/ui/form";
@@ -81,13 +81,14 @@ function approvalSourceText(src: string, listName?: string): string {
 }
 
 /** The frame of the detail: a fixed column (from 1280px) or the drawer. `foot` is the box to write a comment, pinned at the bottom. */
-function PanelFrame({ docked, title, onClose, tabs, foot, children }: { docked?: boolean; title: string; onClose: () => void; tabs?: React.ReactNode; foot?: React.ReactNode; children: React.ReactNode }) {
-  if (!docked) return <Drawer title={title} open onClose={onClose} wide subHeader={tabs} footer={foot}>{children}</Drawer>;
+function PanelFrame({ docked, title, onClose, tabs, foot, pinned, children }: { docked?: boolean; title: string; onClose: () => void; tabs?: React.ReactNode; foot?: React.ReactNode; /** Pinned to the bottom on a phone (Báo xong). */ pinned?: React.ReactNode; children: React.ReactNode }) {
+  if (!docked) return <Drawer title={title} open onClose={onClose} wide subHeader={tabs} footer={foot || pinned ? <>{foot}{pinned}</> : undefined}>{children}</Drawer>;
   return (
     <aside aria-label="Chi tiết việc" data-testid="task-dock" className="flex min-h-0 w-full flex-col border-t border-border-soft bg-card lg:w-[400px] lg:shrink-0 lg:border-l lg:border-t-0">
       {tabs}
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
       {foot && <div className="border-t border-border-soft px-5 py-3">{foot}</div>}
+      {pinned}
     </aside>
   );
 }
@@ -193,7 +194,9 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   );
 
   return (
-    <PanelFrame docked={docked} title={t.name} onClose={onClose} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined}>
+    <PanelFrame docked={docked} title={t.name} onClose={onClose} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined} pinned={open && t.assignee_id === me && t.status !== "review" ? (
+      <Button className="mt-2 !h-12 w-full text-[15px] sm:hidden" onClick={() => void writes.current.then(() => tick(t))} data-testid="task-done-pinned"><Check size={18} aria-hidden />{t.kind === "meeting" ? "Báo đã họp" : "Báo xong"}</Button>
+    ) : undefined}>
       {tab === "history" ? (
         history.isLoading ? <Skeleton className="h-24 w-full" /> : <HistoryList items={history.data?.items ?? []} />
       ) : (

@@ -16,6 +16,7 @@ import { SelectToggle, TaskActions } from "./task-actions";
 import { quickFilter } from "./filter-model";
 import { groupByDue, PRIORITY_LABEL, vnToday, type Group } from "./model";
 import { TaskRowsSkeleton } from "./row-skeleton";
+import { usePhone } from "./docked";
 import { QuickAdd, type QuickDefaults } from "./quick-add";
 import { TaskRow } from "./task-row";
 import { InboxCells } from "./inbox-cells";
@@ -110,6 +111,10 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const views = useViewActions();
   const [saveAs, setSaveAs] = useState<FilterNode | null>(null);
   const [opened, setOpened] = useState(false);
+  // On a phone a tap on an Inbox row opens the sheet that classifies it (Xử lý Inbox, that task first), not the detail.
+  const phone = usePhone();
+  const [sheetFirst, setSheetFirst] = useState<string | null>(null);
+  const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : onOpen;
   const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
   const inboxPrefs = useInboxPrefs();
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -132,7 +137,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const clear = () => { f.setQ(""); f.setPriority(""); f.setStatus("open"); if (!spec.saved) setAdvLocal(undefined); };
   const approveKey = "approve";
   const order = [...(shut.has(approveKey) ? [] : waitingRows), ...groups.filter((g) => !shut.has(g.key)).flatMap((g) => g.rows)].map((r) => r.id);
-  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={onOpen} onTick={(x) => void tick(x)} trailing={spec.inbox ? <InboxCells task={t} me={me} /> : undefined} />;
+  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={openRow} onTick={(x) => void tick(x)} trailing={spec.inbox ? <InboxCells task={t} me={me} /> : undefined} />;
   const total = rows.length + waitingRows.length;
   return (
     <TaskActions me={me} tasks={[...rows, ...waitingRows]} moves={moves} onOpen={onOpen}>
@@ -194,7 +199,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
       {moves.dialog}
       {saveAs && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveAs(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveAs, group_by: null, sort: null, columns: null })} />}
       {prefsOpen && <InboxPrefsDialog me={me} onClose={() => setPrefsOpen(false)} />}
-      {processing && <InboxProcess me={me} onClose={() => { setOpened(false); onAutoDone?.(); }} onOpen={onOpen} />}
+      {processing && <InboxProcess me={me} first={sheetFirst ?? undefined} onClose={() => { setOpened(false); setSheetFirst(null); onAutoDone?.(); }} onOpen={onOpen} />}
     </div>
     </TaskActions>
   );
