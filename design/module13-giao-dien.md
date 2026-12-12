@@ -47,10 +47,10 @@ Dải mục: **Tổng quan · Automation · Lượt chạy · Cần xử lý (s�
 - **Cài đặt:** khuôn trang cài đặt V1 (`CaiDatList`): nhóm "Chạy" (các công tắc), "Giới hạn", "Báo lỗi"; lưu tự động như trang cài đặt V1.
 - **Chỉ xem** (không có quyền sửa): ẩn "+", ⋯, Phát hành; panel chỉ đọc; dải "Chỉ Admin hoặc chủ cây sửa được".
 
-## 4. Điện thoại 375px
+## 4. Điện thoại
 
-Tổng quan, danh sách, lượt chạy, chi tiết lượt (danh sách bước thay canvas), Cần xử lý: dùng được. Builder: canvas chỉ xem + "Mở trên máy tính để sửa".
+Không ưu tiên (Dương 13/12/2026: không ai dùng Automation trên điện thoại). Chỉ cần mở được, không vỡ trang; không chụp, không kiểm, không e2e phone cho Automation.
 
 ## 5. Nghiệm thu
 
-Agent tự chạy app thật (DB e2e riêng của nhánh, dữ liệu tạo qua API: 1 automation đủ loại bước có nhánh và lặp, lượt thành công, lượt lỗi, automation mẫu của cây), chụp **mọi màn và mọi trạng thái** (rỗng, đang tải, lỗi, có dữ liệu, dữ liệu xấu nhất: tên 120 ký tự, 60 bước, 3 tầng nhánh, 500 lượt) ở 1440 và 375, tự soi từng ảnh theo mục 0–4. Opus xem bộ ảnh trước khi báo Dương. Spec e2e automation sửa theo chữ mới và chạy lại pass.
+Agent tự chạy app thật (DB e2e riêng của nhánh, dữ liệu tạo qua API: 1 automation đủ loại bước có nhánh và lặp, lượt thành công, lượt lỗi, automation mẫu của cây), chụp **mọi màn và mọi trạng thái** (rỗng, đang tải, lỗi, có dữ liệu, dữ liệu xấu nhất: tên 120 ký tự, 60 bước, 3 tầng nhánh, 500 lượt) ở 1440 (không chụp điện thoại), tự soi từng ảnh theo mục 0–4. Opus xem bộ ảnh trước khi báo Dương. Spec e2e automation sửa theo chữ mới và chạy lại pass.
