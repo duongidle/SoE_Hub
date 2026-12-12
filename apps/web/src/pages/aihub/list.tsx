@@ -1,15 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Bookmark, Download, Sparkles, Upload } from "lucide-react";
+import { ChevronDown, ListFilter, Plus, Sparkles, Tag } from "lucide-react";
 import { useMemo, useState } from "react";
-import { buttonClass, ErrorText, PageTitle, Select } from "@/components/ui/form";
+import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
+import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
+import { cn } from "@/lib/utils";
 import { ReviewLink } from "../review/review-link";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
-import { ChipTabs, CLIENT_LABEL, ColorChip, CopyButton, GROUP_LABEL, SearchBox, Snippet, TagStrip } from "../library/common";
-import { SkillDrawer, type SkillDetail } from "./detail";
+import { ChipTabs, CLIENT_LABEL, GROUP_LABEL, SearchBox, Snippet } from "../library/common";
+import { SkillDrawer } from "./detail";
 import { SkillUploadDialog } from "./upload";
 
 interface SkillCard {
@@ -24,6 +26,7 @@ interface SkillCard {
   download_count: number;
   snippet?: string;
 }
+const TONES = ["bg-primary-soft text-primary", "bg-ok-bg text-ok", "bg-ai-bg text-ai", "bg-warn-bg text-warn"];
 const DEFAULTS = { q: "", group: "", client: "", tag: "", sort: "relevance" };
 
 /** The library of skills. `openId` (the /ai-hub/$id route) opens the drawer of that skill over the same list, so the filters stay. */
@@ -31,7 +34,6 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
   const me = useMe().data;
   const [uploading, setUploading] = useState<{ id?: string } | null>(upload ?? null);
   const nav = useNavigate();
-  const qc = useQueryClient();
   const [f, set] = useUrlState(DEFAULTS);
   const [text, setText] = useState(f.tag ? `#${f.tag}` : f.q);
   const p = new URLSearchParams({ limit: "50", sort: f.q ? f.sort : f.sort === "relevance" ? "newest" : f.sort });
@@ -49,7 +51,12 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
     else set({ q: t, tag: "" });
   };
   const goto = (id: string | null) => void (nav as (o: unknown) => Promise<void>)(id ? { to: "/ai-hub/$id", params: { id }, search: (s: unknown) => s } : { to: "/ai-hub", search: (s: unknown) => s });
-  const installOf = async (id: string) => (await qc.fetchQuery({ queryKey: ["aihub", "skill", id], queryFn: () => api<SkillDetail>("GET", `/aihub/skills/${id}`) })).install.claude_code;
+  const tagMenu = popular.length > 0 && (
+    <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={f.tag ? `Thẻ: #${f.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {f.tag ? `#${f.tag}` : "Thẻ"}</Button>}>
+      {popular.map((x) => <MenuCheckItem key={x} checked={f.tag === x} onSelect={() => { const v = f.tag === x ? "" : x; setText(v ? `#${v}` : ""); set({ tag: v, q: "" }); }}>#{x}</MenuCheckItem>)}
+    </Menu>
+  );
+  const sortNow = !f.q && f.sort === "relevance" ? "newest" : f.sort;
   return (
     <div className="flex flex-col gap-4">
       <PageTitle
@@ -58,8 +65,8 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
             <ReviewLink kind="skill" />
             {can(me, "aihub:skill:post") && (
               <>
-                <Link to="/ai-hub/cua-toi" className={buttonClass({ variant: "secondary" })}><Bookmark size={14} aria-hidden className="text-muted-foreground" />Skill của tôi</Link>
-                <button type="button" className={buttonClass()} data-testid="upload-skill" onClick={() => setUploading({})}><Upload size={14} aria-hidden />Tải lên skill</button>
+                <Link to="/ai-hub/cua-toi" className={buttonClass({ variant: "ghost" })}>Skill của tôi</Link>
+                <button type="button" className={buttonClass()} data-testid="upload-skill" onClick={() => setUploading({})}><Plus size={14} aria-hidden />Tải lên skill</button>
               </>
             )}
           </>
@@ -68,41 +75,32 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
         AI Hub
       </PageTitle>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1 basis-72"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm skill hoặc gõ #thẻ" testid="ah-search" /></div>
-        <Select className="h-9 min-h-9 w-auto text-xs sm:min-h-9" aria-label="Nhóm" value={f.group} onChange={(e) => set({ group: e.target.value })}>
-          <option value="">Nhóm: tất cả</option>
-          {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </Select>
-        <Select className="h-9 min-h-9 w-auto text-xs sm:min-h-9" aria-label="Sắp xếp" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
-          <option value="relevance">Sắp xếp: Độ khớp</option>
-          <option value="downloads">Sắp xếp: Nhiều lượt tải</option>
-        </Select>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
         <ChipTabs label="Dùng với" value={f.client} onChange={(v) => set({ client: v })} items={[{ value: "", label: "Tất cả" }, ...Object.entries(CLIENT_LABEL).map(([value, label]) => ({ value, label }))]} />
-        <TagStrip tags={popular} active={f.tag} onPick={(t) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "" }); }} />
+        <div className="min-w-0 flex-1 basis-60 lg:max-w-[300px]"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm skill" testid="ah-search" /></div>
+        <div className="ml-auto flex items-center gap-1">
+          {tagMenu}
+          <Menu trigger={<Button variant="ghost" aria-label="Nhóm">{f.group ? GROUP_LABEL[f.group] : "Mọi nhóm"}<ChevronDown size={14} aria-hidden /></Button>}>
+            <MenuCheckItem checked={!f.group} onSelect={() => set({ group: "" })}>Nhóm: tất cả</MenuCheckItem>
+            {Object.entries(GROUP_LABEL).map(([k, v]) => <MenuCheckItem key={k} checked={f.group === k} onSelect={() => set({ group: k })}>{v}</MenuCheckItem>)}
+          </Menu>
+          <Menu trigger={<Button variant="ghost" aria-label="Sắp xếp"><ListFilter size={14} aria-hidden />{sortNow === "downloads" ? "Nhiều lượt tải" : sortNow === "relevance" ? "Độ khớp" : "Mới nhất"}</Button>}>
+            {(f.q ? [["relevance", "Độ khớp"]] : [["newest", "Mới nhất"]]).concat([["downloads", "Nhiều lượt tải"]]).map(([k, l]) => <MenuCheckItem key={k} checked={sortNow === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
+          </Menu>
+        </div>
       </div>
       <ErrorText error={q.error} />
       {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
-        {q.data?.map((s) => (
-          <li key={s.id} className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card transition-colors hover:border-primary-border" data-testid="skill-card">
-            <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-[9px] bg-muted text-muted-foreground"><Sparkles size={18} /></span>
-            <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="font-mono text-sm font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary">{s.name}</Link>
-            <div className="line-clamp-3 min-h-[3.75rem] text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {s.group && <span className="text-xs text-muted-foreground">{GROUP_LABEL[s.group] ?? s.group}</span>}
-              {s.clients.map((c, n) => <ColorChip key={c} index={n} color="blue">{CLIENT_LABEL[c] ?? c}</ColorChip>)}
-              {s.tags.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">#{t}</span>)}
+        {q.data?.map((s, n) => (
+          <li key={s.id} className="relative flex flex-col gap-2.5 rounded-card border border-border bg-card p-[18px] shadow-card transition-colors hover:border-primary-border" data-testid="skill-card">
+            <div className="flex items-center gap-3">
+              <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", TONES[n % TONES.length])}><Sparkles size={18} strokeWidth={1.8} /></span>
+              <div className="min-w-0">
+                <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-card hover:text-primary">{s.name}</Link>
+                <span className="text-xs text-muted-foreground">{s.download_count} lượt tải · v{s.version}{s.group ? ` · ${GROUP_LABEL[s.group] ?? s.group}` : ""}</span>
+              </div>
             </div>
-            <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
-              <span className="min-w-0 truncate">v{s.version} · {s.author.name}</span>
-              <span className="num flex shrink-0 items-center gap-1 whitespace-nowrap"><Download size={13} aria-hidden />{s.download_count}</span>
-            </div>
-            <div className="flex gap-2">
-              <CopyButton variant="secondary" className="flex-1" getText={() => installOf(s.id)}>Sao chép lệnh cài</CopyButton>
-              <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="inline-flex min-h-11 items-center rounded-[9px] border border-border bg-card px-3.5 text-sm font-medium hover:bg-primary-soft sm:min-h-8">Xem</Link>
-            </div>
+            <div className="line-clamp-2 min-h-10 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</div>
           </li>
         ))}
       </ul>
