@@ -99,7 +99,17 @@ function inlineNodes(s: string): Node[] {
 
 const para = (s: string): Node => ({ type: "paragraph", content: inlineNodes(s) });
 
-/** Markdown (headings, paragraphs, lists, quotes, fenced code, rules) to a Tiptap document. Tables and images stay text. */
+/** Cells of one GFM table row: split at "|" that is not escaped, outer pipes dropped. */
+function tableCells(line: string): string[] {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
+const isTableSep = (line: string | undefined): boolean => !!line && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.includes("|");
+const startsTable = (lines: string[], i: number): boolean => lines[i]!.includes("|") && isTableSep(lines[i + 1]) && tableCells(lines[i]!).length === tableCells(lines[i + 1]!).length;
+
+/** Markdown (headings, paragraphs, lists, quotes, fenced code, rules, GFM tables) to a Tiptap document. Images stay text. */
 export function fromMarkdown(md: string): Node {
   const lines = md.replace(/\r\n?/g, "\n").split("\n");
   const content: Node[] = [];
@@ -129,6 +139,14 @@ export function fromMarkdown(md: string): Node {
       i++;
       continue;
     }
+    if (startsTable(lines, i)) {
+      const head = tableCells(line);
+      const row = (cells: string[], type: "tableHeader" | "tableCell"): Node => ({ type: "tableRow", content: head.map((_, k) => ({ type, content: [para(cells[k] ?? "")] })) });
+      const rows: Node[] = [row(head, "tableHeader")];
+      for (i += 2; i < lines.length && lines[i]!.trim() && lines[i]!.includes("|"); i++) rows.push(row(tableCells(lines[i]!), "tableCell"));
+      content.push({ type: "table", content: rows });
+      continue;
+    }
     const li = /^(\s*)([-*]|\d+\.)\s+/.exec(line);
     if (li) {
       const ordered = /\d/.test(li[2]!);
@@ -148,7 +166,7 @@ export function fromMarkdown(md: string): Node {
       continue;
     }
     const p: string[] = [];
-    for (; i < lines.length && lines[i]!.trim() && !/^(#{1,6}\s|```|>|\s*([-*]|\d+\.)\s)/.test(lines[i]!); i++) p.push(lines[i]!.trim());
+    for (; i < lines.length && lines[i]!.trim() && !/^(#{1,6}\s|```|>|\s*([-*]|\d+\.)\s)/.test(lines[i]!) && !startsTable(lines, i); i++) p.push(lines[i]!.trim());
     content.push(para(p.join(" ")));
   }
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };

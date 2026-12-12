@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2, Wallet } from "lucide-react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { CalendarCheck, ChevronDown, ChevronUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Menu, MenuCheckItem, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
-import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, ErrorText, PageTitle } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
@@ -11,17 +10,14 @@ import { notify } from "@/components/ui/toast";
 import { createTable, deleteTable, updateTable } from "@/lib/datahub/api";
 import { dealKeys, getDealHome, getPrefs, reorderTemplates, setPrefs, type DealHome, type DealTable } from "@/lib/datahub/deal-api";
 import { can, useMe } from "@/lib/session";
-import { cn } from "@/lib/utils";
-import { Segmented } from "@/components/ui/segmented";
-import { ModeSwitch, ScrollStrip, StripList, type StripItem, STRIP_CLS, tabCls, TabBox, TableNameDialog, TabRun, TAB_MENU_BTN, TAB_MENU_PAD } from "../datahub/detail";
+import { TableNameDialog } from "../datahub/detail";
+import { SIDE_ADD_BTN, SideNav, type SideEntry } from "../datahub/side-nav";
+import type { PageAction } from "@/lib/page-actions";
 import { placeRun, splitRuns, useReorder } from "../datahub/sortable";
 import { TableView } from "../datahub/table-view";
 import { SharedPeriodContext, SharedPeriodControlContext, TableMenuExtraContext, useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { PeriodButton, type PeriodScope } from "./period-bar";
 import { DealDashboard } from "./dashboard";
-
-/** The three pages next to the tables, as quiet buttons in the top bar (the page has no main button of its own: the table brings "Thêm dòng"). */
-const LINK_BTN = "inline-flex min-h-8 items-center gap-1.5 rounded-control border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted";
 
 /** `/quan-ly-deal/:tableId`: the tables of the menu Quản lý Deal (template tables first, then your own) and the open one. Module 4 mục 1.1, 16. */
 export function DealHomePage({ dashboard = false }: { dashboard?: boolean } = {}) {
@@ -34,8 +30,8 @@ export function DealHomePage({ dashboard = false }: { dashboard?: boolean } = {}
     if (home && !dashboard && !tableId && home.tables[0]) void nav({ to: "/quan-ly-deal/$tableId", params: { tableId: home.tables[0].id }, replace: true });
   }, [home, tableId, nav, dashboard]);
 
-  if (q.isLoading) return <div className="flex flex-col gap-3" aria-busy="true" aria-label="Đang tải"><Skeleton className="h-8 w-64" /><Skeleton className="h-9 w-full max-w-xl" /><Skeleton className="h-64 w-full" /></div>;
-  if (q.error || !home) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được Quản lý Deal" />;
+  if (q.isLoading) return <div className="flex flex-col gap-3 p-6" aria-busy="true" aria-label="Đang tải"><Skeleton className="h-8 w-64" /><Skeleton className="h-9 w-full max-w-xl" /><Skeleton className="h-64 w-full" /></div>;
+  if (q.error || !home) return <div className="p-6"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được Quản lý Deal" /></div>;
   return <DealBody home={home} tableId={tableId} dashboard={dashboard} />;
 }
 
@@ -53,54 +49,34 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
   const isDealTable = (current?.template_kind ?? null) === "shared";
   const period = useSharedPeriodState();
   const role = current?.role_set;
+  const nav = useNavigate();
+  const go = (to: string) => () => void nav({ to });
+  const items: PageAction[] = [
+    ...(home.tables.some((t) => t.role_set === "payments") ? [{ key: "payments", label: "Thanh toán và com", icon: Wallet, priority: "secondary" as const, to: "/quan-ly-deal/thanh-toan", onClick: go("/quan-ly-deal/thanh-toan"), testid: "open-payments-page" }] : []),
+    ...(can(me, "deal:payment:write") ? [{ key: "period", label: "Chốt kỳ", icon: CalendarCheck, priority: "secondary" as const, to: "/quan-ly-deal/chot-ky", onClick: go("/quan-ly-deal/chot-ky"), testid: "open-period-page" }] : []),
+    ...(canTemplate ? [{ key: "template", label: "Mẫu", icon: Settings2, priority: "menu" as const, to: "/quan-ly-deal/template", onClick: go("/quan-ly-deal/template"), testid: "open-template-page" }] : []),
+  ];
   const scope: PeriodScope = dashboard ? "dashboard" : role === "deals" || role === "index" || role === "kpi" ? role : "other";
   return (
     <SharedPeriodContext.Provider value={period.value}>
     <SharedPeriodControlContext.Provider value={period}>
     <TableMenuExtraContext.Provider value={isDealTable && hasLeader && !roles.includes("manager") ? <LeaderEditMenuItem /> : null}>
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {home.tables.some((t) => t.role_set === "deals") && (
-        <ModeSwitch>
-          <Segmented role="nav" size="sm" label="Chế độ xem" value={dashboard ? "dashboard" : "data"} items={[
-            { value: "data", label: "Dữ liệu", icon: Table2, link: { to: "/quan-ly-deal" } },
-            { value: "dashboard", label: "Dashboard", icon: BarChart3, testid: "deal-dashboard-tab", link: { to: "/quan-ly-deal/dashboard" } },
-          ]} />
-        </ModeSwitch>
-      )}
-      <PageTitle
-        actions={
-          <>
-            {home.tables.some((t) => t.role_set === "payments") && (
-              <Link to="/quan-ly-deal/thanh-toan" data-testid="open-payments-page" className={LINK_BTN}>
-                <Wallet size={16} aria-hidden /> Thanh toán và com
-              </Link>
-            )}
-            {can(me, "deal:payment:write") && (
-              <Link to="/quan-ly-deal/chot-ky" data-testid="open-period-page" className={LINK_BTN}>
-                <CalendarCheck size={16} aria-hidden /> Chốt kỳ
-              </Link>
-            )}
-            {canTemplate && (
-              <Link to="/quan-ly-deal/template" data-testid="open-template-page" className={LINK_BTN}>
-                <Settings2 size={16} aria-hidden /> Template
-              </Link>
-            )}
-          </>
-        }
-      >
-        Quản lý Deal
-      </PageTitle>
-      <DealTabs home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} extra={null} />
-      {dashboard ? (
-        period.loading ? <Skeleton className="h-64 w-full" /> : <DealDashboard home={home} period={period} periodButton={<PeriodButton state={period} scope={scope} showRule={false} />} />
-      ) : home.tables.length === 0 ? (
-        <EmptyState title="Chưa có bảng nào" hint="Bảng mặc định (Deals, Index...) do Manager của cây dựng ở trang Template. Bạn vẫn tạo được bảng riêng của mình." />
-      ) : !current ? (
-        tableId ? <NoAccessState title="Không mở được bảng" hint="Bảng này không tồn tại, đã bị lưu trữ, hoặc không còn trong phạm vi của bạn." /> : <Skeleton className="h-64 w-full" />
-      ) : (
-        // Wait for the period so the table is read once, with the period already in its query.
-        period.loading ? <Skeleton className="h-64 w-full" /> : <TableView key={current.id} tableId={current.id} />
-      )}
+    <div className="flex min-h-0 flex-1" data-testid="deal-body">
+      {/* The three pages next to the tables: the first two are quiet buttons of the top bar, Template goes into the "..." menu (the page has no main button of its own: the table brings "Thêm dòng"). Bảng and Dashboard are in the left bar (V1-D). */}
+      <PageTitle items={items}>Quản lý Deal</PageTitle>
+      <DealSide home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6">
+        {dashboard ? (
+          period.loading ? <Skeleton className="h-64 w-full" /> : <DealDashboard home={home} period={period} periodButton={<PeriodButton state={period} scope={scope} showRule={false} />} />
+        ) : home.tables.length === 0 ? (
+          <EmptyState title="Chưa có bảng nào" hint="Bảng mặc định (Deals, Index...) do Manager của cây dựng ở trang Mẫu. Bạn vẫn tạo được bảng riêng của mình." />
+        ) : !current ? (
+          tableId ? <NoAccessState title="Không mở được bảng" hint="Bảng này không tồn tại, đã bị lưu trữ, hoặc không còn trong phạm vi của bạn." /> : <Skeleton className="h-64 w-full" />
+        ) : (
+          // Wait for the period so the table is read once, with the period already in its query.
+          period.loading ? <Skeleton className="h-64 w-full" /> : <TableView key={current.id} tableId={current.id} />
+        )}
+      </div>
     </div>
     </TableMenuExtraContext.Provider>
     </SharedPeriodControlContext.Provider>
@@ -127,7 +103,8 @@ function LeaderEditMenuItem() {
   );
 }
 
-function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: string | null; tables: DealTable[] }; currentId?: string; dashboard: boolean; extra?: React.ReactNode }) {
+/** The left bar of Quản lý Deal (V1-D, shared with Datahub): template tables first (ordered by their owner), then your own; the default Deals dashboard under "Dashboard". */
+function DealSide({ home, currentId, dashboard }: { home: { datahub_id: string | null; tables: DealTable[] }; currentId?: string; dashboard: boolean }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [dialog, setDialog] = useState<{ kind: "add" } | { kind: "rename"; t: DealTable } | { kind: "delete"; t: DealTable } | null>(null);
@@ -144,56 +121,56 @@ function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: s
   // Order (12H-66): template tables are ordered by their owner (one order for everyone who receives them); your own tables, after them, by you.
   // A run is a stretch of neighbours that move among themselves: the template tables you own, or your own tables.
   const dragOf = (t: DealTable) => (t.template_id !== null ? t.template_can_reorder : t.access === "owner");
-  const runs = splitRuns(home.tables, (t) => (t.template_id !== null ? "t" : "o") + (dragOf(t) ? "1" : "0"));
+  const keyOf = (t: DealTable) => (t.template_id !== null ? "t" : "o") + (dragOf(t) ? "1" : "0");
   const templateOf = new Map(home.tables.map((t) => [t.id, t.template_id]));
   const reorderTemplateRun = useReorder<DealHome>({ queryKey: dealKeys.home, apply: (data, ids) => ({ ...data, tables: placeRun(data.tables, ids) }), save: (ids) => reorderTemplates(ids.map((id) => templateOf.get(id)!)) });
   const reorderOwnRun = useReorder<DealHome>({ queryKey: dealKeys.home, apply: (data, ids) => ({ ...data, tables: placeRun(data.tables, ids) }), save: (ids) => Promise.all(ids.map((id, i) => updateTable(id, { position: i }))) });
   const reorder = (first: DealTable, ids: string[]) => (first.template_id !== null ? reorderTemplateRun : reorderOwnRun).mutate(ids);
-  const move = (run: DealTable[], from: number, to: number) => {
-    const ids = run.map((t) => t.id);
-    ids.splice(to, 0, ids.splice(from, 1)[0]!);
-    return ids;
+  const runOf = (t: DealTable) => splitRuns(home.tables, keyOf).find((r) => r.includes(t))!;
+  const step = (t: DealTable, by: -1 | 1) => {
+    const run = runOf(t);
+    const ids = run.map((x) => x.id);
+    const from = ids.indexOf(t.id);
+    ids.splice(from + by, 0, ids.splice(from, 1)[0]!);
+    reorder(run[0]!, ids);
   };
+  const tables: SideEntry[] = home.tables.map((t) => {
+    const on = t.id === currentId;
+    const mine = t.template_id === null;
+    const drag = dragOf(t);
+    const run = runOf(t);
+    const i = run.indexOf(t);
+    return {
+      id: t.id,
+      name: t.name,
+      to: "/quan-ly-deal/$tableId",
+      params: { tableId: t.id },
+      group: mine ? "o" : "t",
+      drag,
+      icon: <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />,
+      menu: on && (mine || drag) ? (
+        <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className="!min-h-6 !w-6 !px-0 sm:!min-h-6 sm:!min-w-6"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+          {mine && <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>}
+          {drag && <MenuItem disabled={i === 0} onSelect={() => step(t, -1)}><ChevronUp size={16} aria-hidden /> Chuyển lên</MenuItem>}
+          {drag && <MenuItem disabled={i === run.length - 1} onSelect={() => step(t, 1)}><ChevronDown size={16} aria-hidden /> Chuyển xuống</MenuItem>}
+          {mine && <MenuSeparator />}
+          {mine && <MenuItem danger onSelect={() => setDialog({ kind: "delete", t })}><Trash2 size={16} aria-hidden /> Xoá bảng</MenuItem>}
+        </Menu>
+      ) : undefined,
+    };
+  });
+  // Only the default "Deals" dashboard exists here (the page reads it by name), so the group has one row and no "+".
+  const dashboards: SideEntry[] | null = home.tables.some((t) => t.role_set === "deals") ? [{ id: "deals-dashboard", name: "Deals", to: "/quan-ly-deal/dashboard", icon: <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />, testid: "deal-dashboard-tab" }] : null;
   return (
     <>
-      {/* The same strip as a datahub (12C): the "Dữ liệu | Dashboard" switch, "Bảng ▾ (n)", "+", then the tables as tabs that scroll sideways. */}
-      <div className={cn(STRIP_CLS, "border-b-0")}>
-        {!dashboard && (
-          <div role="tablist" aria-label="Các bảng Quản lý Deal" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
-            <DealTableList home={home} currentId={currentId} onReorder={(ids, group) => (group === "t" ? reorderTemplateRun : reorderOwnRun).mutate(ids)} />
-            <ScrollStrip activeKey={currentId}>
-              {runs.map((run) => (
-                <TabRun key={run[0]!.id} ids={run.map((t) => t.id)} onReorder={dragOf(run[0]!) ? (ids) => reorder(run[0]!, ids) : undefined}>
-                  {run.map((t, i) => {
-                    const on = t.id === currentId;
-                    const mine = t.template_id === null;
-                    const drag = dragOf(t);
-                    const menu = mine || drag;
-                    return (
-                      <TabBox key={t.id} id={t.id} drag={drag}>
-                        <Link to="/quan-ly-deal/$tableId" params={{ tableId: t.id }} draggable={false} role="tab" aria-selected={on} title={t.name} className={cn(tabCls(on), "max-w-48 truncate", menu && TAB_MENU_PAD)}>
-                          <span className="truncate">{t.name}</span>
-                        </Link>
-                        {menu && on && (
-                          <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn bảng ${t.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
-                            {mine && <MenuItem onSelect={() => setDialog({ kind: "rename", t })}><Pencil size={16} aria-hidden /> Đổi tên bảng</MenuItem>}
-                            {drag && <MenuItem disabled={i === 0} onSelect={() => reorder(run[0]!, move(run, i, i - 1))}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>}
-                            {drag && <MenuItem disabled={i === run.length - 1} onSelect={() => reorder(run[0]!, move(run, i, i + 1))}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>}
-                            {mine && <MenuSeparator />}
-                            {mine && <MenuItem danger onSelect={() => setDialog({ kind: "delete", t })}><Trash2 size={16} aria-hidden /> Xoá bảng</MenuItem>}
-                          </Menu>
-                        )}
-                      </TabBox>
-                    );
-                  })}
-                </TabRun>
-              ))}
-              {home.datahub_id && <Button variant="ghost" aria-label="Thêm bảng" title="Thêm bảng" className="shrink-0 !px-2" onClick={() => setDialog({ kind: "add" })}><Plus size={16} aria-hidden /></Button>}
-            </ScrollStrip>
-          </div>
-        )}
-        {extra && <div className={cn("shrink-0", dashboard && "ml-auto")}>{extra}</div>}
-      </div>
+      <SideNav
+        tables={tables}
+        dashboards={dashboards}
+        tableId={currentId}
+        dashboardId={dashboard ? "deals-dashboard" : undefined}
+        onReorderTables={(ids) => { const first = home.tables.find((t) => t.id === ids[0]); if (first) reorder(first, ids); }}
+        tableAdd={home.datahub_id ? <button type="button" aria-label="Thêm bảng" title="Thêm bảng" className={SIDE_ADD_BTN} onClick={() => setDialog({ kind: "add" })}><Plus size={14} aria-hidden /></button> : undefined}
+      />
       {dialog?.kind === "add" && home.datahub_id && (
         <TableNameDialog
           title="Thêm bảng"
@@ -228,19 +205,4 @@ function DealTabs({ home, currentId, dashboard, extra }: { home: { datahub_id: s
       )}
     </>
   );
-}
-
-/** "Bảng ▾ (n)": every table of the tree in one list (search when there are many), the open one marked; template tables carry the "Chung" chip. The owner of a template drags it; you drag your own tables. */
-function DealTableList({ home, currentId, onReorder }: { home: { tables: DealTable[] }; currentId?: string; onReorder: (ids: string[], group: string) => void }) {
-  const items: StripItem[] = home.tables.map((t) => ({
-    id: t.id,
-    name: t.name,
-    to: "/quan-ly-deal/$tableId",
-    params: { tableId: t.id },
-    icon: <Table2 size={16} aria-hidden className="shrink-0 text-muted-foreground" />,
-    extra: <Badge tone={t.template_id === null ? "muted" : "ok"}>{t.template_id === null ? "Riêng" : "Chung"}</Badge>,
-    group: t.template_id === null ? "o" : "t",
-    drag: t.template_id !== null ? t.template_can_reorder : t.access === "owner",
-  }));
-  return <StripList items={items} currentId={currentId} label="Danh sách bảng" count={home.tables.length} searchLabel="Tìm bảng" onReorder={onReorder} />;
 }

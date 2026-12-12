@@ -42,6 +42,8 @@ export type Change = (patch: Partial<Record<keyof ViewConfig, unknown>>) => void
 type ToolMeta = { id: ToolId; icon: React.ReactNode; label: string; count?: number; active?: boolean; ariaLabel?: string };
 type ToolId = "filter" | "sort" | "group" | "columns" | "colors" | "time" | "density";
 /** The tools that move into the "..." menu when the line is too narrow, the least used first (design module12 12H-4). */
+/** Tools drawn as an icon alone, with their name in the tooltip and the accessible name. */
+const ICON_ONLY = new Set<ToolId>(["columns", "colors", "time", "density"]);
 const FOLD_ORDER: ToolId[] = ["density", "colors", "time", "columns", "group"];
 /** The width the line needs (without the period button) with the search open, then with it folded, then one more tool folded each step. */
 /** The look of a button of the toolbar line (mockup `.lark-tool`, design module12 12H-15): 28px, radius 7px, 12px text, 10px of side padding. */
@@ -112,8 +114,7 @@ export function ViewTools({ columns, config, dead, change, search, onSearch, onC
     <div data-slot="view-tools" className="flex shrink-0 flex-col">
       <FoldContext.Provider value={{ folded, host, openId, setOpenId }}>
         <div ref={barRef} role="toolbar" aria-label="Công cụ view" className="flex min-h-11 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border-soft bg-card px-4 py-1.5 lg:px-5">
-          {lead}
-          <Divider />
+          {lead && <>{lead}<Divider /></>}
           <span ref={setSlot} className="flex shrink-0 items-center gap-1" />
           <Divider />
           {period}
@@ -169,16 +170,18 @@ export function ViewTools({ columns, config, dead, change, search, onSearch, onC
 
 /** A tool of the toolbar: icon and name always (28px, 12px/500), the number of settings it holds, a soft tint while any applies. */
 function ToolButton({ meta, ...props }: React.ComponentProps<"button"> & { meta: ToolMeta }) {
+  // The four tools of the second group are an icon with a tooltip (V1-D); they show a number only while they hold settings. The menu "..." still names them.
+  const iconOnly = ICON_ONLY.has(meta.id);
   return (
     <Button
       variant="ghost"
       title={meta.label}
-      className={cn(TOOL_BTN, meta.active ? TOOL_ON : "text-foreground hover:!bg-muted")}
+      className={cn(iconOnly && !meta.count ? TOOL_ICON : TOOL_BTN, meta.active ? TOOL_ON : "text-foreground hover:!bg-muted")}
       aria-label={meta.ariaLabel ?? (meta.count ? `${meta.label} ${formatNumber(meta.count)}` : meta.label)}
       {...props}
     >
       <span aria-hidden className={cn("flex shrink-0", !meta.active && "text-faint")}>{meta.icon}</span>
-      <span>{meta.label}</span>
+      {!iconOnly && <span>{meta.label}</span>}
       {meta.count ? <span className="text-xs font-medium">{formatNumber(meta.count)}</span> : null}
     </Button>
   );

@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, LayoutGrid, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { FitTabs } from "@/components/ui/fit-tabs";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Button, ConfirmDialog, ErrorText, Field, Input, Modal } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
@@ -12,8 +13,16 @@ import { cn } from "@/lib/utils";
 
 type Views = { views: ViewDto[]; last_view_id: string | null };
 
-/** The view switcher at the left of the toolbar, ONE plain button "name ▾" (12H-42): its menu lists the views, adds one, then renames, copies, moves, resets to the shared setting, deletes. */
-export function ViewSwitcher({ tableId, views, currentId, access, onSelect, currentConfig }: { tableId: string; views: ViewDto[]; currentId: string; access: Level; onSelect: (id: string) => void; currentConfig: ViewConfig }) {
+/** The default view is named "Dạng bảng" on the server; the people see it as "Tất cả" (only the picture changes, not the name that is stored). */
+export const viewLabel = (v: Pick<ViewDto, "name">): string => (v.name === "Dạng bảng" ? "Tất cả" : v.name);
+
+const TAB = "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px]";
+
+/**
+ * The strip of views above the table (V1-D): the table name in bold, then the views as tabs ("Dạng bảng" shown as "Tất cả"), "+" to add one; the open tab is
+ * the colour of the card under it and carries its "..." menu (rename, copy, reset to the shared setting, move, delete). Views that do not fit go to "+N".
+ */
+export function ViewSwitcher({ tableId, tableName, views, currentId, access, onSelect, currentConfig }: { tableId: string; tableName: string; views: ViewDto[]; currentId: string; access: Level; onSelect: (id: string) => void; currentConfig: ViewConfig }) {
   const qc = useQueryClient();
   const owner = access === "owner";
   const [dialog, setDialog] = useState<{ kind: "add" } | { kind: "rename"; v: ViewDto } | { kind: "delete"; v: ViewDto } | { kind: "copy"; v: ViewDto } | null>(null);
@@ -48,50 +57,62 @@ export function ViewSwitcher({ tableId, views, currentId, access, onSelect, curr
     onError: () => notify.error("Không về mặc định được. Thử lại."),
   });
 
+  const menu = cur && (
+    <Menu
+      align="start"
+      trigger={<Button variant="ghost" aria-label={`Tuỳ chọn view ${viewLabel(cur)}`} className="!min-h-6 !w-6 shrink-0 !px-0 sm:!min-h-6 sm:!min-w-6"><MoreHorizontal size={14} aria-hidden /></Button>}
+    >
+      {(owner || !cur.shared) && <MenuItem onSelect={() => setDialog({ kind: "rename", v: cur })}><Pencil size={16} aria-hidden /> Đổi tên view</MenuItem>}
+      <MenuItem onSelect={() => setDialog({ kind: "copy", v: cur })}><Copy size={16} aria-hidden /> Sao chép view</MenuItem>
+      {cur.has_override && <MenuItem onSelect={() => reset.mutate(cur)}><RotateCcw size={16} aria-hidden /> Về mặc định</MenuItem>}
+      {canMove(cur) && (
+        <>
+          <MenuItem disabled={!neighbour(cur, -1)} onSelect={() => move.mutate({ v: cur, by: -1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
+          <MenuItem disabled={!neighbour(cur, 1)} onSelect={() => move.mutate({ v: cur, by: 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
+        </>
+      )}
+      {(owner || !cur.shared) && views.length > 1 && (
+        <>
+          <MenuSeparator />
+          <MenuItem danger onSelect={() => setDialog({ kind: "delete", v: cur })}><Trash2 size={16} aria-hidden /> Xoá view</MenuItem>
+        </>
+      )}
+    </Menu>
+  );
+
   return (
     <>
-      <div className="flex shrink-0 items-center gap-0.5" data-slot="view-switcher">
-        <Menu
-          align="start"
-          trigger={
-            <Button variant="ghost" aria-label={`Chọn view, đang ở ${cur?.name ?? ""}`} title={cur?.name} className="max-w-44 !gap-1.5 !rounded-[7px] !px-2.5 !text-xs !font-semibold hover:!bg-muted sm:!min-h-7 sm:!py-0 sm:max-w-52">
-              <LayoutGrid size={14} aria-hidden className="shrink-0 text-primary" />
-              <span className="truncate">{cur?.name}</span>
-              {cur && !cur.shared && <Badge tone="muted">Riêng</Badge>}
-              <ChevronDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-            </Button>
-          }
-        >
-          {views.map((v) => (
-            <MenuItem key={v.id} aria-current={v.id === currentId ? "true" : undefined} title={v.name} onSelect={() => onSelect(v.id)}>
-              <Check size={16} aria-hidden className={cn("shrink-0", v.id === currentId ? "text-primary" : "invisible")} />
-              <span className="min-w-0 flex-1 truncate">{v.name}</span>
-              {!v.shared && <Badge tone="muted">Riêng</Badge>}
-            </MenuItem>
-          ))}
-          <MenuSeparator />
-          <MenuItem onSelect={() => setDialog({ kind: "add" })}><Plus size={16} aria-hidden /> Thêm view</MenuItem>
-          {cur && (
-            <>
-              <MenuSeparator />
-                {(owner || !cur.shared) && <MenuItem onSelect={() => setDialog({ kind: "rename", v: cur })}><Pencil size={16} aria-hidden /> Đổi tên view</MenuItem>}
-                <MenuItem onSelect={() => setDialog({ kind: "copy", v: cur })}><Copy size={16} aria-hidden /> Sao chép view</MenuItem>
-                {cur.has_override && <MenuItem onSelect={() => reset.mutate(cur)}><RotateCcw size={16} aria-hidden /> Về mặc định</MenuItem>}
-                {canMove(cur) && (
-                  <>
-                    <MenuItem disabled={!neighbour(cur, -1)} onSelect={() => move.mutate({ v: cur, by: -1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
-                    <MenuItem disabled={!neighbour(cur, 1)} onSelect={() => move.mutate({ v: cur, by: 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
-                  </>
-                )}
-                {(owner || !cur.shared) && views.length > 1 && (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem danger onSelect={() => setDialog({ kind: "delete", v: cur })}><Trash2 size={16} aria-hidden /> Xoá view</MenuItem>
-                  </>
-                )}
-            </>
+      <div className="flex min-w-0 items-end" data-slot="view-switcher">
+        <span className="flex h-10 max-w-[40%] shrink-0 items-center truncate pl-1 pr-3.5 text-sm font-bold text-foreground" title={tableName} data-testid="view-table-name"><span className="truncate">{tableName}</span></span>
+        <span aria-hidden className="mb-3 h-5 w-px shrink-0 bg-border" />
+        <FitTabs
+          inline
+          items={views}
+          activeId={currentId}
+          label="Các view khác"
+          onSelect={(v) => onSelect(v.id)}
+          menuLabel={(v) => <><LayoutGrid size={16} aria-hidden /> <span className="truncate">{viewLabel(v)}</span>{!v.shared && <Badge tone="muted">Riêng</Badge>}</>}
+          renderMeasure={(v, on) => <span className={cn(TAB, on && "pr-2")}>{viewLabel(v)}{!v.shared && <Badge tone="muted">Riêng</Badge>}{on && <span className="inline-block w-6" />}</span>}
+          renderTab={(visible) => (
+            <div role="tablist" aria-label="Các view" className="flex items-end gap-0.5">
+              {visible.map((v) => {
+                const on = v.id === currentId;
+                return on ? (
+                  <div key={v.id} className={cn(TAB, "rounded-t-[12px] bg-card pr-2 font-semibold text-foreground")}>
+                    <button type="button" role="tab" aria-selected title={viewLabel(v)} aria-label={`Chọn view, đang ở ${viewLabel(v)}`} className="inline-flex max-w-48 items-center gap-1.5 truncate"><span className="truncate">{viewLabel(v)}</span>{!v.shared && <Badge tone="muted">Riêng</Badge>}</button>
+                    {menu}
+                  </div>
+                ) : (
+                  <button key={v.id} type="button" role="tab" aria-selected={false} title={viewLabel(v)} onClick={() => onSelect(v.id)} className={cn(TAB, "max-w-52 text-muted-foreground hover:text-foreground")}>
+                    <span className="truncate">{viewLabel(v)}</span>{!v.shared && <Badge tone="muted">Riêng</Badge>}
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </Menu>
+        >
+          <Button variant="ghost" aria-label="Thêm view" title="Thêm view" className="shrink-0 !px-2.5 text-muted-foreground" onClick={() => setDialog({ kind: "add" })}><Plus size={16} aria-hidden /></Button>
+        </FitTabs>
       </div>
       {dialog && (dialog.kind === "add" || dialog.kind === "copy") && (
         <NameDialog
@@ -112,7 +133,7 @@ export function ViewSwitcher({ tableId, views, currentId, access, onSelect, curr
         <NameDialog
           title="Đổi tên view"
           submit="Lưu"
-          initial={dialog.v.name}
+          initial={viewLabel(dialog.v)}
           onClose={() => setDialog(null)}
           save={async (name) => {
             put(await updateView(dialog.v.id, { name }));

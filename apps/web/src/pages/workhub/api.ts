@@ -85,6 +85,10 @@ export const useTaskHistory = (id: string, enabled: boolean, rowId?: string) => 
 /** Number of tasks left in the Inbox (the badge in the side bar). */
 export const useInboxCount = () => useQuery({ queryKey: [WS, "inbox-count"], queryFn: async () => (await apiList<Task>(`/workspace/inbox${qs({ limit: 1, include_total: true })}`)).total ?? 0, staleTime: 15_000 });
 
+/** The name of my Inbox and its extra criteria (`workspace.inbox.get|set`; the Inbox is always the minimum plus the extra criteria). */
+export interface InboxPrefs { name: string; default_name: string; filter: FilterNode | null; filter_expr: string | null; valid: boolean; version: number }
+export const useInboxPrefs = () => useQuery({ queryKey: [WS, "inbox-prefs"], queryFn: () => api<InboxPrefs>("GET", "/workspace/inbox/prefs"), staleTime: 60_000 });
+
 /** The custom fields of a list, or the default set of the tree when `listId` is null (design 3.3). `hidden`: the hidden ones too (the settings screen). */
 export const useFieldDefs = (listId: string | null, hidden = false, enabled = true) =>
   useQuery({ queryKey: [WS, "fields", listId ?? "tree", hidden], enabled, staleTime: 30_000, queryFn: () => api<{ list_id: string | null; items: FieldOut[] }>("GET", `/workspace/fields${qs({ list_id: listId ?? undefined, include_hidden: hidden || undefined })}`).then((r) => r.items) });

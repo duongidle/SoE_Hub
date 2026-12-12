@@ -251,8 +251,10 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {merged && <MergeBar table={table} />}
+      {/* The strip of views sits on the page; the open view is the colour of the card under it. */}
+      <ViewSwitcher tableId={table.id} tableName={table.name} views={views} currentId={view.id} access={table.access} onSelect={onSelect} currentConfig={config} />
       {/* ONE card (design module12 12H-15): the toolbar line is the first row of the same card as the grid, cut by one thin line. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border-soft bg-card">
+      <div className="-mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-card rounded-tl-none border border-border-soft bg-card">
       <ViewTools
         columns={table.columns}
         config={config}
@@ -262,7 +264,6 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
         onSearch={setSearch}
         onCleanDead={cleanDead}
         rowSlotRef={setRowSlot}
-        lead={<ViewSwitcher tableId={table.id} views={views} currentId={view.id} access={table.access} onSelect={onSelect} currentConfig={config} />}
         period={
           shared && periodControl && followsPeriod(table) ? (
             <PeriodButton state={periodControl} scope={table.role_set as PeriodScope} showRule={table.role_set === "deals"} follow={{ checked: !config.own_period, onChange: (v) => change({ own_period: v ? undefined : true }) }} />

@@ -276,6 +276,8 @@ export function Shell() {
   };
 
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
+  // The pages with the left bar of tables and dashboards (a datahub, Quản lý Deal) run edge to edge: the bar has its own padding.
+  const sideBar = (shown.startsWith("/datahub/") && shown !== "/datahub/thung-rac") || /^\/quan-ly-deal(\/(?!template|thanh-toan|chot-ky)[^/]+)?$/.test(shown);
   const wide = shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || shown.startsWith("/quan-ly-deal");
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
   const settingsPage = isSettingsPath(shown);
@@ -389,7 +391,7 @@ export function Shell() {
               </div>
             </header>
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
-              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? (shown.startsWith("/workhub") ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
+              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? (shown.startsWith("/workhub") || sideBar ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
           </div>
         </Dialog.Root>

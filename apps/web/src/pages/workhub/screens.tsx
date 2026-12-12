@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FilterSearch } from "@/components/ui/filter-bar";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
-import { useListNames, useSavedViews, useTaskPages } from "./api";
+import { useInboxPrefs, useListNames, useSavedViews, useTaskPages } from "./api";
 import { useRegisterOrder } from "./actions-context";
 import { AdvancedChip, AdvancedFilter } from "./filters";
 import { InboxProcess } from "./inbox-process";
@@ -19,6 +19,7 @@ import { groupByDue, vnToday, type Group } from "./model";
 import { QuickAdd, type QuickDefaults } from "./quick-add";
 import { TaskRow } from "./task-row";
 import { InboxCells } from "./inbox-cells";
+import { InboxPrefsDialog } from "./inbox-prefs";
 import type { Task } from "./types";
 import { useTick } from "./use-tick";
 
@@ -97,6 +98,8 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const [saveAs, setSaveAs] = useState<FilterNode | null>(null);
   const [opened, setOpened] = useState(false);
   const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
+  const inboxPrefs = useInboxPrefs();
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const toggleGroup = (k: string) => setShut((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const processing = opened || (!!autoProcess && !!spec.inbox);
@@ -123,7 +126,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
     <Order ids={order} />
     <div className="flex min-h-0 flex-1 flex-col" data-testid={`screen-${spec.id}`}>
       <header className="flex flex-wrap items-center gap-2.5 px-4 pb-2.5 pt-4 sm:px-6">
-        <h2 className="min-w-0 truncate text-lg font-semibold tracking-tight" data-testid="screen-title">{spec.title}</h2>
+        <h2 className="min-w-0 truncate text-lg font-semibold tracking-tight" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
         {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{total}{q.hasNextPage ? "+" : ""} việc</span>}
         <span className="flex-1" />
         <Menu align="end" trigger={<Button variant="ghost" className="!px-2" aria-label="Sắp xếp và nhóm" title="Sắp xếp và nhóm"><SlidersHorizontal size={16} aria-hidden /></Button>}>
@@ -151,6 +154,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         {!spec.noAdv && <AdvancedFilter value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs} />}
         {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
         <span className="flex-1" />
+        {spec.inbox && <Button variant="ghost" onClick={() => setPrefsOpen(true)} data-testid="inbox-prefs-btn">Đổi tên và tiêu chí</Button>}
         {spec.inbox && <Button variant="secondary" onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
         <SelectToggle />
       </div>
@@ -176,6 +180,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
       {dialog}
       {moves.dialog}
       {saveAs && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveAs(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveAs, group_by: null, sort: null, columns: null })} />}
+      {prefsOpen && <InboxPrefsDialog me={me} onClose={() => setPrefsOpen(false)} />}
       {processing && <InboxProcess me={me} onClose={() => { setOpened(false); onAutoDone?.(); }} onOpen={onOpen} />}
     </div>
     </TaskActions>

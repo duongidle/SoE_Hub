@@ -1,20 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Copy, FileDown, FileUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, RotateCcw, Share2, Trash, Trash2 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronDown, ChevronUp, Copy, FileDown, FileUp, MoreHorizontal, Pencil, Plus, RotateCcw, Share2, Trash, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, Textarea } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tip } from "@/components/ui/tooltip";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { createDashboard, dashKeys, deleteDashboard, duplicateDashboard, exportDashboard, importDashboard, listDashboardTrash, listDashboards, renameDashboard, reorderDashboards, restoreDashboard } from "@/lib/dashboard/api";
 import type { DashboardBrief } from "@/lib/dashboard/types";
 import type { DatahubBrief } from "@/lib/datahub/types";
-import { cn } from "@/lib/utils";
-import { FitTabs } from "@/components/ui/fit-tabs";
-import { StripList, STRIP_CLS, TAB_MENU_BTN, TAB_MENU_PAD, TabBox, TabRun, tabCls } from "../detail";
 import { placeRun, useReorder } from "../sortable";
 import { DashboardView } from "./dashboard-view";
 import { downloadText } from "./rows-dialog";
@@ -134,7 +130,22 @@ function ImportDialog({ dhId, onDone, onClose }: { dhId: string; onDone: (d: { i
   );
 }
 
-/** Dashboard tab of a datahub: the list of dashboards (tabs) and the open one. Owner only. */
+/** The new order of the dashboards of a datahub (the cache takes it at once; the left bar and the title menu both use it). */
+export function useDashboardReorder(dhId: string) {
+  return useReorder<DashboardBrief[]>({
+    queryKey: dashKeys.list(dhId),
+    apply: (data, next) => placeRun(data, next),
+    save: (next) => reorderDashboards(dhId, next),
+    errorText: "Không đổi được thứ tự dashboard. Thử lại.",
+  });
+}
+
+/** "Dashboard mới": asks for the name, makes it and hands it to `onCreated` (the left bar and the empty state both use it). */
+export function NewDashboardDialog({ dhId, onCreated, onClose }: { dhId: string; onCreated: (d: { id: string }) => void; onClose: () => void }) {
+  return <NameDialog title="Dashboard mới" submit="Tạo dashboard" save={async (name) => onCreated(await createDashboard(dhId, name))} onClose={onClose} />;
+}
+
+/** Dashboard area of a datahub: the list of dashboards (tabs) and the open one. Owner only. */
 export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboardId?: string }) {
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -163,12 +174,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
     } else if (q.data.length > 0 && !current) go(q.data[0]!.id, true);
   }, [q.data, trash.data, q.isFetching, trash.isFetching, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reorder = useReorder<DashboardBrief[]>({
-    queryKey: dashKeys.list(dh.id),
-    apply: (data, next) => placeRun(data, next),
-    save: (next) => reorderDashboards(dh.id, next),
-    errorText: "Không đổi được thứ tự dashboard. Thử lại.",
-  });
+  const reorder = useDashboardReorder(dh.id);
   const move = ({ d, to }: { d: DashboardBrief; to: number }) => {
     const next = list.filter((x) => x.id !== d.id).map((x) => x.id);
     next.splice(to, 0, d.id);
@@ -208,59 +214,30 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
   if (q.isLoading) return <Skeleton className="h-64 w-full" aria-busy="true" aria-label="Đang tải dashboard" />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách dashboard" />;
 
-  // A run (the tabs shown, or the whole dropdown list) goes back into the places it holds in the full list.
-  const onReorder = (next: string[]) => reorder.mutate(placeRun(list, next).map((d) => d.id));
+  const tabMenu = (d: DashboardBrief) => {
+    const i = list.indexOf(d);
+    return (
+      <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn dashboard ${d.name}`} className="shrink-0 !px-1.5 sm:!min-h-7"><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
+        <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>
+        <MenuItem onSelect={() => dup.mutate(d)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
+        <MenuItem onSelect={() => setDialog({ kind: "share", d })}><Share2 size={16} aria-hidden /> Chia sẻ…</MenuItem>
+        <MenuItem onSelect={() => exp.mutate(d)}><FileDown size={16} aria-hidden /> Xuất JSON</MenuItem>
+        <MenuItem disabled={i === 0} onSelect={() => move({ d, to: i - 1 })}><ChevronUp size={16} aria-hidden /> Chuyển lên</MenuItem>
+        <MenuItem disabled={i === list.length - 1} onSelect={() => move({ d, to: i + 1 })}><ChevronDown size={16} aria-hidden /> Chuyển xuống</MenuItem>
+        <MenuSeparator />
+        <MenuItem danger onSelect={() => setDialog({ kind: "delete", d })}><Trash2 size={16} aria-hidden /> Xoá dashboard</MenuItem>
+      </Menu>
+    );
+  };
+  // The title bar of the open dashboard (the list of dashboards is in the left bar): its name and menu at the left; at the right the one-line filters
+  // (time, Lọc, Thêm biểu đồ; drawn into `filterSlot`) and the menu of the page (Nhập JSON, Thùng rác).
   const strip = (
-    <div className={cn(STRIP_CLS, "border-b-0")}>
-      <div role="tablist" aria-label="Dashboard" className="flex min-w-0 basis-full items-center gap-1 sm:flex-1 sm:basis-0">
-        <StripList
-          items={list.map((d) => ({ id: d.id, name: d.name, to: "/datahub/dashboard/$dashboardId", params: { dashboardId: d.id }, icon: <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />, drag: true }))}
-          currentId={dashboardId}
-          label="Danh sách dashboard"
-          count={list.length}
-          searchLabel="Tìm dashboard"
-          onReorder={onReorder}
-        />
-        <FitTabs
-          inline
-          items={list}
-          activeId={dashboardId}
-          label="Các dashboard khác"
-          onSelect={(d) => go(d.id)}
-          menuLabel={(d) => <><LayoutDashboard size={16} aria-hidden /> <span className="truncate">{d.name}</span></>}
-          renderMeasure={(d) => (
-            <span className={cn(tabCls(false), "max-w-48 truncate", TAB_MENU_PAD)}><span className="truncate">{d.name}</span></span>
-          )}
-          renderTab={(visible) => (
-            <TabRun ids={visible.map((d) => d.id)} onReorder={onReorder}>
-              {visible.map((d) => {
-                const on = d.id === dashboardId;
-                const i = list.indexOf(d);
-                return (
-                  <TabBox key={d.id} id={d.id} drag>
-                    <Link to="/datahub/dashboard/$dashboardId" params={{ dashboardId: d.id }} draggable={false} role="tab" aria-selected={on} className={cn(tabCls(on), "max-w-48 truncate", TAB_MENU_PAD)} title={d.name}><span className="truncate">{d.name}</span></Link>
-                    {on && (
-                      <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn dashboard ${d.name}`} className={TAB_MENU_BTN}><MoreHorizontal size={16} aria-hidden /></Button>} align="start">
-                        <MenuItem onSelect={() => setDialog({ kind: "rename", d })}><Pencil size={16} aria-hidden /> Đổi tên</MenuItem>
-                        <MenuItem onSelect={() => dup.mutate(d)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
-                        <MenuItem onSelect={() => setDialog({ kind: "share", d })}><Share2 size={16} aria-hidden /> Chia sẻ…</MenuItem>
-                        <MenuItem onSelect={() => exp.mutate(d)}><FileDown size={16} aria-hidden /> Xuất JSON</MenuItem>
-                        <MenuItem disabled={i === 0} onSelect={() => move({ d, to: i - 1 })}><ChevronLeft size={16} aria-hidden /> Chuyển sang trái</MenuItem>
-                        <MenuItem disabled={i === list.length - 1} onSelect={() => move({ d, to: i + 1 })}><ChevronRight size={16} aria-hidden /> Chuyển sang phải</MenuItem>
-                        <MenuSeparator />
-                        <MenuItem danger onSelect={() => setDialog({ kind: "delete", d })}><Trash2 size={16} aria-hidden /> Xoá dashboard</MenuItem>
-                      </Menu>
-                    )}
-                  </TabBox>
-                );
-              })}
-            </TabRun>
-          )}
-        >
-          <Tip label="Dashboard mới"><Button variant="ghost" className="shrink-0 !px-2" aria-label="Dashboard mới" onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /></Button></Tip>
-        </FitTabs>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-soft pb-2">
+      <div className="flex min-w-0 items-center gap-1">
+        <h2 className="min-w-0 truncate text-sm font-bold text-foreground" data-testid="dashboard-title">{current?.name ?? "Dashboard"}</h2>
+        {current && tabMenu(current)}
       </div>
-      <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 max-sm:basis-full">
+      <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1 max-sm:basis-full">
       <div ref={setFilterSlot} className="flex min-w-0 justify-end empty:hidden" />
       <Menu trigger={<Button variant="ghost" aria-label="Thêm thao tác" title="Thêm thao tác" className="shrink-0 !px-2 sm:!min-h-7"><MoreHorizontal size={16} aria-hidden />{trash.data?.length ? <span className="num text-xs text-muted-foreground">{trash.data.length}</span> : null}</Button>} align="end">
         <MenuItem data-testid="import-json" onSelect={() => setDialog({ kind: "import" })}><FileUp size={16} aria-hidden /> Nhập JSON</MenuItem>
@@ -284,7 +261,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
       )}
 
       {dialog?.kind === "new" && (
-        <NameDialog title="Dashboard mới" submit="Tạo dashboard" save={async (name) => { const d = await createDashboard(dh.id, name); refresh(); go(d.id); }} onClose={() => setDialog(null)} />
+        <NewDashboardDialog dhId={dh.id} onCreated={(d) => { refresh(); go(d.id); }} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "rename" && (
         <NameDialog title="Đổi tên dashboard" submit="Lưu" initial={dialog.d.name} save={async (name) => { await renameDashboard(dialog.d.id, dialog.d.version, name); refresh(); void qc.invalidateQueries({ queryKey: dashKeys.one(dialog.d.id) }); notify.ok("Đã lưu"); }} onClose={() => setDialog(null)} />

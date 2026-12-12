@@ -48,6 +48,17 @@ function defaultWidth(col: Column): number {
   }
 }
 
+/** The type icon drawn at the left of a column header (the built-in icons of the grid). */
+const HEADER_ICON: Record<string, string> = {
+  text: "headerString", long_text: "headerMarkdown", number: "headerNumber", currency: "headerNumber", percent: "headerNumber", rating: "headerNumber",
+  date: "headerDate", datetime: "headerDate", created_time: "headerDate", modified_time: "headerDate", field_modified: "headerDate", next_task_due: "headerDate",
+  checkbox: "headerBoolean", single_select: "headerSingleValue", multi_select: "headerArray", user: "headerEmoji", created_by: "headerEmoji", modified_by: "headerEmoji",
+  email: "headerEmail", phone: "headerPhone", url: "headerUri", attachment: "headerImage", auto_number: "headerRowID", row_id: "headerRowID",
+  formula: "headerMath", relation: "headerReference", lookup: "headerLookup", rollup: "headerRollup", next_task: "headerString",
+};
+/** How far the icon pushes the name of a header to the right (icon size 18 plus its gap). */
+const HEADER_ICON_SHIFT = 24;
+
 function gridTheme(): Partial<Theme> {
   return {
     accentColor: token("--primary"),
@@ -129,7 +140,7 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
   // The "+ Thêm dòng" line at the foot: primary text and plus, primary-soft on hover (the theme override goes on every column: the line is drawn per column).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- themeVersion: see `theme`
   const addLine = useMemo(() => (ready ? { themeOverride: { textMedium: token("--primary"), bgIconHeader: token("--primary"), bgHeaderHovered: token("--primary-soft") } } : undefined), [ready, themeVersion]);
-  const gridColumns: GridColumn[] = useMemo(() => columns.map((c) => ({ id: c.id, title: c.name, width: widthOf(c), hasMenu: true, trailingRowOptions: addLine })), [columns, widthOf, addLine]);
+  const gridColumns: GridColumn[] = useMemo(() => columns.map((c) => ({ id: c.id, title: c.name, icon: HEADER_ICON[c.type] ?? "headerString", width: widthOf(c), hasMenu: true, trailingRowOptions: addLine })), [columns, widthOf, addLine]);
   const ROW_HEIGHT = view.rowHeight;
   const grouped = session.grouped;
   const groupCols = useMemo(() => (session.query.group ?? []).map((g) => session.table.columns.find((c) => c.key === g.field)), [session]);
@@ -576,9 +587,24 @@ export function TableGrid({ session, level, view, onOpenRow, onSelection, apiRef
       c.save();
       c.font = `${th.headerFontStyle} ${FONT_STACK}`;
       const nameW = c.measureText(col.name).width;
+      // The name starts after the type icon (icon and a small gap).
+      const textX = rect.x + th.cellHorizontalPadding + HEADER_ICON_SHIFT;
+      if (col.layer === "basic") {
+        // A column of the template: a pale purple dot after the name instead of the word "Mẫu" (V1-D); the layers with a name (role, team, "Riêng") keep their tag.
+        const dx = textX + nameW + 8;
+        if (dx < rect.x + rect.width - 30) {
+          c.globalAlpha = 0.5;
+          c.fillStyle = token("--primary");
+          c.beginPath();
+          c.arc(dx, rect.y + rect.height / 2, 2.5, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+        return;
+      }
       c.font = `12px ${FONT_STACK}`;
       const w = c.measureText(tag).width + 10;
-      const x = rect.x + th.cellHorizontalPadding + nameW + 8;
+      const x = textX + nameW + 8;
       if (x + w < rect.x + rect.width - 30) {
         c.fillStyle = token(col.layer === "custom" ? "--muted" : "--primary-soft");
         c.beginPath();

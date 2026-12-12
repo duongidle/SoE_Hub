@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -66,8 +65,14 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
   const c = cycle.data;
 
   return (
-    // The page itself does not scroll (the table pages fill the window), so the dashboard has its own vertical scroller.
-    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="deal-dashboard">
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="deal-dashboard">
+    {/* The title bar (V1-D): the name of the default dashboard (it is read by this name, so no rename or delete here); at the right the one-line filters drawn into `filterSlot` (time, Lọc, Thêm biểu đồ). */}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-soft pb-2">
+      <h2 className="min-w-0 truncate text-sm font-bold text-foreground" data-testid="dashboard-title">{DEALS_DASHBOARD}</h2>
+      <div ref={setFilterSlot} className="ml-auto flex min-w-0 justify-end empty:hidden" />
+    </div>
+    {/* The page itself does not scroll (the table pages fill the window), so the dashboard has its own vertical scroller. */}
+    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto pt-3.5">
     <div className="flex flex-col gap-3.5 pb-2">
       {can(me, "deal:forecast:read") && <ForecastPanel periodButton={periodButton} from={all ? "1900-01-01" : info.data.from} to={all ? "2200-12-31" : info.data.to} name={all ? "Toàn bộ thời gian" : rangeName(period.value!.range, info.data.fiscal_start_month)} />}
       <section aria-label="Mốc cohort chín" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-soft bg-card px-4 py-3 text-sm">
@@ -90,10 +95,7 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
             </>
           )}
         </p>
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {!can(me, "deal:forecast:read") && periodButton}
-          <div ref={setFilterSlot} className="flex min-w-0 empty:hidden" />
-        </div>
+        {!can(me, "deal:forecast:read") && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{periodButton}</div>}
       </section>
       {/* 12H-20: no frame around the cards; the head card of the dashboard and the chart cards sit straight on the page. */}
       <div data-testid="deal-dashboard-canvas">
@@ -107,6 +109,7 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
           filterSlot={filterSlot}
         />
       </div>
+    </div>
     </div>
     </div>
   );
@@ -123,26 +126,22 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
   return (
     <section aria-label="Forecast của team" className="rounded-card border border-border-soft bg-card p-4" data-testid="forecast-panel">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span aria-hidden className="size-2 rounded-full bg-primary" />
-          <h2 className="text-base font-semibold">Forecast của team trong kỳ</h2>
-          <Badge tone="muted">{name}</Badge>
-        </div>
+        <h2 className="text-[15px] font-semibold" title={name}>Forecast của team trong kỳ</h2>
         {periodButton}
       </div>
       {q.isLoading ? <Skeleton className="mt-3 h-20 w-full" /> : q.error || !f ? <p className="mt-2 text-sm text-bad">Không tải được forecast.</p> : (
         <>
           <dl className="mt-3 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-ok-border bg-ok-bg px-4 py-3">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Đã ký, chờ tiền về <Badge tone="ok">Đã ký</Badge></dt>
+              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Đã ký, chờ tiền về</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-ok" data-testid="forecast-signed">{money(f.signed)}</dd>
             </div>
             <div className="rounded-xl border border-warn-border bg-warn-bg px-4 py-3">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Chưa ký <Badge tone="warn">Pipeline</Badge></dt>
+              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Chưa ký</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-warn" data-testid="forecast-unsigned">{money(f.unsigned)}</dd>
             </div>
             <div className="rounded-xl border border-info-border bg-info-bg px-4 py-3">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Tổng <Badge tone="info">Tổng</Badge></dt>
+              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Tổng</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-info" data-testid="forecast-total">{money(f.signed + f.unsigned)}</dd>
             </div>
           </dl>
