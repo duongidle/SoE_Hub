@@ -23,6 +23,8 @@ export interface Occ { id: string; on_date: string; due_at: string | null; done_
 /** Opens the Workhub task of an occurrence in its detail drawer: the same task is ticked and edited here and in Workhub. */
 export const OpenTaskContext = createContext<((taskId: string) => void) | null>(null);
 export interface Item {
+  /** Client-only key of a card on the weekly board (never sent to the server). */
+  _k?: string;
   id?: string; name: string; description?: string | null; kind: string; weekday: number; repeat: string; until_week_no?: number | null; due_time?: string | null; remind_before_min?: number | null;
   form_id?: string | null; need_form?: boolean; share_table?: boolean; filler_column?: string | null; leader_columns?: string[] | null; link?: string | null;
   occurrences?: Occ[]; form_code?: string | null; form_name?: string | null; form_table_id?: string | null; form_datahub_id?: string | null;
