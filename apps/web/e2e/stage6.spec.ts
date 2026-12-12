@@ -59,7 +59,7 @@ test("nhắc hẹn giờ gần: chuông nhảy số và hiện toast khi worker 
   test.setTimeout(240_000);
   const page = userS.page;
   const content = `Gọi lại khách ${p}`;
-  await page.goto("/nhac-hen");
+  await page.goto("/thong-bao"); // V1-E: the reminders are the "Sắp tới" column of Thông báo (/nhac-hen redirects here)
   await page.getByTestId("new-reminder").click();
   const d = page.getByRole("dialog");
   await d.getByLabel("Nội dung").fill(content);
@@ -105,7 +105,7 @@ test("Leader gửi thông báo chung cho team: thành viên thấy, người g�
   await lp.reload();
   await expect(lp.getByTestId("ann-sent").filter({ hasText: title })).toContainText("Đã đọc 1/1");
   await lp.getByTestId("ann-sent").filter({ hasText: title }).getByRole("button", { name: "Thu hồi" }).click();
-  await lp.getByRole("dialog").getByRole("button", { name: "Thu hồi" }).click();
+  await lp.getByRole("dialog", { name: "Thu hồi thông báo?" }).getByRole("button", { name: "Thu hồi" }).click(); // the announcements box is a dialog too
   await expect(lp.getByTestId("ann-sent").filter({ hasText: title })).toContainText("Đã thu hồi");
 
   await up.reload();
@@ -132,7 +132,7 @@ test("Chuông có ba nhóm và nút +: tạo nhắc hẹn bằng hộp nhỏ; Le
   await d.getByRole("button", { name: "Lưu nhắc hẹn" }).click();
   await expect(lp.getByRole("dialog", { name: "Thông báo" }).getByRole("tab", { name: "Nhắc hẹn", exact: true })).toHaveAttribute("aria-selected", "true");
   await lp.keyboard.press("Escape");
-  await lp.goto("/nhac-hen");
+  await lp.goto("/thong-bao");
   await expect(lp.getByTestId("reminder-item").filter({ hasText: content })).toBeVisible();
 
   const up = userS.page;
@@ -146,6 +146,8 @@ test("Chuông có ba nhóm và nút +: tạo nhắc hẹn bằng hộp nhỏ; Le
 test("Cài đặt thông báo: tắt một loại không bắt buộc, loại bắt buộc bị khoá", async () => {
   const page = userS.page;
   await page.goto("/tai-khoan/thong-bao");
+  // V1-E: the types sit under a module line; open every module first.
+  for (const b of await page.getByRole("button", { name: /^Chi tiết / }).all()) await b.click();
   await expect(page.getByText("Luôn nhận:").first()).toBeVisible();
   const box = page.locator('input[type="checkbox"][data-testid^="type-"]:not([disabled])').first();
   await expect(box).toBeChecked();

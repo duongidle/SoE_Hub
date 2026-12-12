@@ -174,6 +174,7 @@ test("Phân quyền bổ sung: Admin cấp Xử lý feedback, người đó th�
 test("trang cài đặt thông báo có nhóm Góp ý", async () => {
   const page = guestS.page;
   await page.goto("/tai-khoan/thong-bao");
+  await page.getByTestId("group-feedback").getByRole("button", { name: /^Chi tiết / }).click(); // V1-E: the types show after the module line is opened
   await expect(page.getByTestId("type-feedback.update")).toBeVisible();
   await expect(page.getByTestId("group-feedback")).toContainText("Góp ý của bạn có cập nhật");
   await guestS.shot("11-notification-settings");

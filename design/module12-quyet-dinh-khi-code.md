@@ -1075,3 +1075,12 @@ Thông báo, Cài đặt, Sơ đồ tổ chức, Tìm nhanh theo mockup; chỉ w
 - Vitest cả bộ (DH_EQUIV_EDITS=2500, commit 0204909): 2 test đỏ, đều là test cũ, không do code V1 hỏng.
   - `datahub-names`: câu lỗi trùng tên cột đã đổi ở V1-A (bỏ chữ "Hãy", "Tên cột đã có trong bảng. Đặt tên khác."); sửa test khớp câu mới.
   - `metrics-share-3c2`: `audits()` đọc cả `audit_log` nên nhận thêm dòng chia sẻ dashboard do `home-search.test.ts` (mới ở V1-S1) tạo; test lọc theo `details.datahub_id` của chính nó (lỗi cách ly test, đã chạy riêng và đủ bộ cho thấy khác nhau).
+
+### V1-T2b
+
+Sửa spec e2e (chưa chạy e2e) theo giao diện v1; giữ nguyên assertion, chỉ đổi chọn phần tử và luồng.
+
+- Helper mới trong `apps/web/e2e/helpers.ts`: `sideNav`, `sideLink` (mở thanh trái nếu đang thu gọn, trả link), `sideLinkNow`, `rowCount(page, "1.234")` (đọc `row-count`, chịu cả "N / tổng dòng"). `openMore` loại `page-more` (cùng aria-label "Thêm thao tác"). `addMember` vào tab "Danh sách" của Sơ đồ tổ chức, bỏ chọn "Nhân viên".
+- Luồng đổi: bảng và dashboard là link ở thanh trái (`aria-current`) thay cho tab; "Chuyển lên/xuống" thay "Chuyển sang trái/phải"; "Thêm dashboard"; nút Mẫu Deal nằm trong `page-more`; Chốt kỳ phải mở nhóm trước khi thấy `review-item`; Knowledge: danh mục là cây bên trái, "Bài của tôi" ở `/knowledge?muc=cua-toi`, bài mới nhất là thẻ `kn-featured`; AI Hub tab "Dùng với" vẫn role tab; Thông báo: nhắc hẹn nằm cột "Sắp tới" của `/thong-bao`, hộp Thông báo chung là dialog (hộp xác nhận thu hồi chọn theo tên); cài đặt thông báo phải bấm "Chi tiết <module>" mới thấy `type-*`; onboarding sửa dạng danh sách dùng `?che=danh-sach`.
+- Nghi lỗi web cho bước chạy: (1) Datahub mới chưa có dashboard thì thanh trái không có link tới "Dashboard 1" tự tạo, spec phải vào bằng URL `/datahub/<id>/dashboard`; (2) dưới 768px thanh trái thu gọn mặc định, ảnh chụp và kiểm tràn ngang điện thoại có thể khác; (3) hộp thoại vẫn ghi "Tạo bảng template" dù `e2e-doi.md` nói đã đổi (spec theo code); (4) `openMore` trên trang dashboard có hai nút "Thêm thao tác".
+- Kiểm: `npx tsc -p e2e/tsconfig.json` sạch, eslint sạch trên `helpers.ts` và `stage*.spec.ts`. Không chạy e2e.
