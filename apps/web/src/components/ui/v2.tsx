@@ -141,3 +141,20 @@ export function ListRow({ lead, title, meta, trailing, action, menu, onClick, te
     </div>
   );
 }
+
+/** Tabs of a page body: plain text with a line under the open one (the page tabs of a list, of Nhân viên của tôi). */
+export function UnderlineTabs<T extends string>({ items, value, onChange, label, className }: { items: { value: T; label: ReactNode; count?: number | string; testid?: string }[]; value: T; onChange: (v: T) => void; label: string; className?: string }) {
+  return (
+    <div role="tablist" aria-label={label} className={cn("flex items-center gap-5 overflow-x-auto border-b border-border-soft", className)}>
+      {items.map((it) => {
+        const on = it.value === value;
+        return (
+          <button key={it.value} type="button" role="tab" aria-selected={on} data-testid={it.testid} onClick={() => onChange(it.value)}
+            className={cn("-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[13px] transition-colors sm:min-h-9", on ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {it.label}{it.count != null && <span className="text-xs tabular-nums text-faint">{it.count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

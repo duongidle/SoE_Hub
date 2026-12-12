@@ -105,12 +105,12 @@ function MonthCell({ day, month, today, tasks, events, onOpen, onGoogle, onDay: 
   const here = onDay(tasks, day);
   const meets = [...googleAllDay(events, day), ...googleDayBlocks(events, day).map((b) => b.event)];
   return (
-    <div ref={setNodeRef} data-testid={`cal-cell-${day}`} className={cn("flex min-h-24 min-w-0 flex-col gap-0.5 border-l border-t border-border-soft p-1", day.slice(0, 7) !== month && "bg-muted/40 text-faint", isOver && "bg-primary-soft")}>
+    <div ref={setNodeRef} data-testid={`cal-cell-${day}`} className={cn("flex min-h-[92px] min-w-0 flex-col gap-0.5 border-l border-t border-border-soft p-1", day.slice(0, 7) !== month && "bg-muted/40 text-faint", isOver && "bg-primary-soft")}>
       <button type="button" onClick={() => toDay(day)} aria-label={`Xem ngày ${dm(day)}`} className={cn("grid size-7 place-items-center self-start rounded-full text-xs tabular-nums hover:bg-primary-soft", day === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary")}>{Number(day.slice(8, 10))}</button>
-      {here.slice(0, 3).map((t) => <Chip key={t.id} task={t} onOpen={onOpen} className="px-1 py-0.5"><span className="block truncate">{t.plan_start ? `${vnTime(t.plan_start)} ` : ""}{t.name}</span></Chip>)}
+      {here.slice(0, 2).map((t) => <Chip key={t.id} task={t} onOpen={onOpen} className="px-1 py-0.5"><span className="block truncate">{t.plan_start ? `${vnTime(t.plan_start)} ` : ""}{t.name}</span></Chip>)}
       {meets.slice(0, 2).map((e) => <GoogleChip key={e.id} event={e} onOpen={onGoogle} className="px-1 py-0.5" />)}
       {meets.length > 2 && <span className="px-1 text-[11px] text-muted-foreground">+{meets.length - 2} họp</span>}
-      {here.length > 3 && <button type="button" onClick={() => toDay(day)} className="self-start px-1 text-[11px] text-muted-foreground hover:text-foreground">+{here.length - 3} việc</button>}
+      {here.length > 2 && <button type="button" onClick={() => toDay(day)} className="self-start px-1 text-[11px] text-muted-foreground hover:text-foreground">+{here.length - 2} việc</button>}
     </div>
   );
 }
@@ -180,7 +180,14 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
       </div>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setActive(rows.find((r) => r.id === e.active.id) ?? null)} onDragEnd={end} onDragCancel={() => setActive(null)}>
         <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
+          <aside aria-label="Việc chưa có ngày" data-testid="cal-tray" className="flex max-h-48 shrink-0 flex-col rounded-card border border-border-soft bg-card lg:max-h-none lg:w-56">
+            <h3 className="flex items-center gap-1.5 px-3 pb-1.5 pt-3 text-[13px] font-semibold text-foreground" title="Kéo việc vào lịch để đặt Lịch làm. Thời hạn giữ nguyên.">Chưa có ngày <span className="text-xs font-normal tabular-nums text-faint">{tray.length}</span></h3>
+            <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2">
+              {tray.map((t) => <Chip key={t.id} task={t} onOpen={onOpen} className="px-2 py-1.5 text-sm" />)}
+              {tray.length === 0 && <p className="px-1 py-2 text-xs text-faint">Mọi việc đã có ngày.</p>}
+            </div>
+          </aside>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border-soft bg-card">
             {mode === "month" ? (
               <div className="contain-scroll-y min-h-0 flex-1 overflow-auto">
                 <div className="min-w-[34rem]">
@@ -207,13 +214,6 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
               </>
             )}
           </div>
-          <aside aria-label="Việc chưa có ngày" data-testid="cal-tray" className="flex max-h-48 shrink-0 flex-col rounded-card border border-border bg-card shadow-card lg:max-h-none lg:w-60">
-            <h3 className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Chưa có ngày <span className="tabular-nums text-faint">{tray.length}</span></h3>
-            <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2">
-              {tray.map((t) => <Chip key={t.id} task={t} onOpen={onOpen} className="px-2 py-1.5 text-sm" />)}
-              {tray.length === 0 && <p className="px-1 py-2 text-xs text-faint">Mọi việc đã có ngày.</p>}
-            </div>
-          </aside>
         </div>
         {gDeal && <GoogleDealDialog event={gDeal} onClose={() => setGDeal(null)} />}
       <DragOverlay>{active ? <div className="w-44 truncate rounded-md border border-primary-border bg-primary-soft px-2 py-1 text-xs shadow-lg">{active.name}</div> : null}</DragOverlay>

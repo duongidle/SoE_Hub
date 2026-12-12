@@ -3,8 +3,9 @@ import { Pin, PinOff, Settings } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Select } from "@/components/ui/form";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterSearch } from "@/components/ui/filter-bar";
 import { Segmented } from "@/components/ui/segmented";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { Tip } from "@/components/ui/tooltip";
@@ -140,7 +141,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
         {list.priority && <span className="text-xs text-muted-foreground">Ưu tiên {PRIORITY_LABEL[list.priority]!.toLowerCase()}</span>}
         {list.due_date && <span className={cn("text-xs tabular-nums", open && list.due_date < today && p.done < p.total ? "font-medium text-bad" : "text-muted-foreground")}>Hạn {dueText(list.due_date, null, today)}</span>}
         <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground" data-testid="list-progress" title="Việc xong trên tổng số việc (không tính huỷ, không làm)">
-          <span className="h-1.5 w-20 overflow-hidden rounded-full bg-border"><span className="block h-full bg-primary" style={{ width: `${p.pct}%` }} /></span>
+          <span className="h-1 w-16 overflow-hidden rounded-full bg-border-soft"><span className="block h-full bg-primary" style={{ width: `${p.pct}%` }} /></span>
           {p.done}/{p.total} · {p.pct}%
         </span>
         <FlagChips flags={list.flags} idleDays={list.idle_days} />
@@ -149,7 +150,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
           <Tip label="Cài đặt list"><span><Button variant="ghost" className="!px-2" aria-label="Cài đặt list" data-testid="list-settings-btn" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button></span></Tip>
         </span>
       </header>
-      <Segmented label="Tab của list" role="tab" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} className="self-start" />
+      <UnderlineTabs label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
 
       {tab === "tq" ? (
         <ListOverview list={list} tasks={base.rows} />
@@ -164,33 +165,28 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
             <ListViewsMenu listId={list.id} snapshot={snapshot} activeId={activeView} onActive={setActiveView} onApply={applyView} />
             <SelectToggle />
           </div>
-          {cur !== "calendar" && (
-            <FilterCard>
-              <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
-              <FilterDivider />
-              <div className="flex min-w-0 gap-2">
-                <Select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
-                  <option value="">Mọi ưu tiên</option><option value="high">Ưu tiên cao</option><option value="medium">Ưu tiên trung bình</option><option value="low">Ưu tiên thấp</option>
-                </Select>
-                <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>
-              </div>
-            </FilterCard>
-          )}
           <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
-              <AdvancedFilter value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter} />
-              <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
-              {usable.length > 0 && cur === "list" && (
-                <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo" className="!w-auto min-w-44">
-                  <option value="">Nhóm theo nhóm công việc</option>
-                  {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
-                </Select>
-              )}
-              {usable.length > 0 && (cur === "list" || cur === "board") && (
-                <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
-                  <option value="">Sắp theo hạn</option>
-                  {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
-                </Select>
-              )}
+            {cur !== "calendar" && <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />}
+            {cur !== "calendar" && (
+              <Select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Lọc theo ưu tiên" className="!w-auto">
+                <option value="">Mọi ưu tiên</option><option value="high">Ưu tiên cao</option><option value="medium">Ưu tiên trung bình</option><option value="low">Ưu tiên thấp</option>
+              </Select>
+            )}
+            {cur !== "calendar" && <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái" className="!w-auto"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>}
+            <AdvancedFilter value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter} />
+            <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
+            {usable.length > 0 && cur === "list" && (
+              <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo" className="!w-auto min-w-44">
+                <option value="">Nhóm theo nhóm công việc</option>
+                {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
+              </Select>
+            )}
+            {usable.length > 0 && (cur === "list" || cur === "board") && (
+              <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
+                <option value="">Sắp theo hạn</option>
+                {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
+              </Select>
+            )}
           </div>
           {tasks.isLoading ? (
             <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>

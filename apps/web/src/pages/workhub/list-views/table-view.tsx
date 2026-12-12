@@ -246,7 +246,7 @@ export function TaskTable({ list, rows, me, moves, onOpen, fields, filtered, onC
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="task-table">
       <div className="flex flex-wrap items-center gap-2">
-        <Popover label="Chọn cột" width="w-72" trigger={<Button variant="secondary" data-testid="table-columns"><Columns3 size={15} aria-hidden /> Cột</Button>}>
+        <Popover label="Chọn cột" width="w-72" trigger={<Button variant="secondary" data-testid="table-columns"><Columns3 size={15} aria-hidden /> Cột hiển thị {cols.length}</Button>}>
           <div className="flex flex-col" data-testid="table-column-list">
             {all.map((c) => {
               const on = choice.cols.includes(c.key);

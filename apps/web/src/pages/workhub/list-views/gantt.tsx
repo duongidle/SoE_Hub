@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -121,10 +122,13 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="gantt">
-      <Segmented label="Mức thu phóng" role="radio" size="sm" value={zoom} onChange={setZoom} items={ZOOMS.map((z) => ({ value: z, label: ZOOM_LABEL[z], testid: `gantt-zoom-${z}` }))} className="self-start" />
-      <div ref={scroller} className="contain-scroll-y min-h-0 flex-1 overflow-auto rounded-card border border-border bg-card shadow-card" data-testid="gantt-scroll" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("[data-gantt-menu]")) setMenu(null); }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" data-testid="gantt-today-btn" onClick={() => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, todayX - 80); }}>Hôm nay</Button>
+        <Segmented label="Mức thu phóng" role="radio" size="sm" value={zoom} onChange={setZoom} items={ZOOMS.map((z) => ({ value: z, label: ZOOM_LABEL[z], testid: `gantt-zoom-${z}` }))} />
+      </div>
+      <div ref={scroller} className="contain-scroll-y min-h-0 flex-1 overflow-auto rounded-card border border-border-soft bg-card" data-testid="gantt-scroll" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("[data-gantt-menu]")) setMenu(null); }}>
         <div className="relative flex" style={{ width: `max-content` }}>
-          <div className="sticky left-0 z-30 w-36 shrink-0 border-r border-border bg-card sm:w-56" data-testid="gantt-names">
+          <div className="sticky left-0 z-30 w-36 shrink-0 border-r border-border bg-card sm:w-[260px]" data-testid="gantt-names">
             <div className="sticky top-0 z-30 border-b border-border bg-card" style={{ height: HEAD_H * 2 }} />
             {lines.map((l) =>
               l.type === "group" ? (

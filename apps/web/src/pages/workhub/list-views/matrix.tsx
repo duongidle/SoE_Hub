@@ -9,7 +9,7 @@ import { useMatrix } from "../api";
 import { useTaskActions, withMenu } from "../actions-context";
 import { dueText, isOpenStatus, PRIORITY_LABEL } from "../model";
 import type { MatrixTask, Task } from "../types";
-import { MATRIX_CELLS, MATRIX_LABEL, type MatrixCellId } from "./drag-rules";
+import { axesOf, MATRIX_CELLS, MATRIX_LABEL, type MatrixCellId } from "./drag-rules";
 import { matrixCells } from "./matrix-model";
 import type { TaskMoves } from "./moves";
 
@@ -18,7 +18,7 @@ function Card({ task, today, move, onOpen, onClear }: { task: MatrixTask; today:
   const open = isOpenStatus(task.status);
   const act = useTaskActions();
   return (
-    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} data-testid="matrix-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-lg border border-border bg-card p-1 shadow-sm", isDragging && "opacity-40")}>
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} data-testid="matrix-card" data-task-id={task.id} className={cn("flex touch-manipulation items-start gap-1 rounded-[9px] border border-transparent bg-card p-0.5 shadow-sm", isDragging && "opacity-40")}>
       <button type="button" onClick={() => onOpen(task.id)} aria-label={`Mở việc ${task.name}`} className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 px-2 py-1 text-left sm:min-h-9">
         <span className={cn("text-sm [overflow-wrap:anywhere]", !open && "text-muted-foreground line-through")}>{task.name}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -37,12 +37,36 @@ function Card({ task, today, move, onOpen, onClear }: { task: MatrixTask; today:
   );
 }
 
-function Cell({ id, count, children }: { id: MatrixCellId; count: number; children: React.ReactNode }) {
+/** Tint, number and the line of advice of each cell (the colour follows the meaning: red now, amber plan, blue quick, grey later). */
+const CELL_LOOK: Record<MatrixCellId, { no: string; hint: string; box: string; tag: string }> = {
+  q1: { no: "I", hint: "Làm ngay", box: "bg-bad-bg/60", tag: "text-bad" },
+  q2: { no: "II", hint: "Xếp lịch để làm", box: "bg-warn-bg/70", tag: "text-warn" },
+  q3: { no: "III", hint: "Làm nhanh hoặc nhờ người khác", box: "bg-info-bg/70", tag: "text-info" },
+  q4: { no: "IV", hint: "Để sau", box: "bg-muted", tag: "text-gray" },
+};
+
+/** What a drop here would change, in words (the axes follow `decideMatrixDrop`: Important = priority, Urgent = deadline or the person's own cell). */
+function dropHint(from: MatrixCellId, to: MatrixCellId): string {
+  const a = axesOf(from);
+  const b = axesOf(to);
+  const parts: string[] = [];
+  if (a.important !== b.important) parts.push(b.important ? "đổi ưu tiên thành Cao" : "hạ ưu tiên xuống Trung bình");
+  if (a.urgent !== b.urgent) parts.push(b.urgent ? "thành gấp (đổi hạn hoặc xếp riêng)" : "bỏ gấp (đổi hạn hoặc xếp riêng)");
+  return `Thả vào đây: ${parts.join(", ")}`;
+}
+
+function Cell({ id, count, from, children }: { id: MatrixCellId; count: number; /** The cell of the card being dragged, when one is. */ from: MatrixCellId | null; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const look = CELL_LOOK[id];
+  const target = from !== null && from !== id;
   return (
-    <section ref={setNodeRef} aria-label={MATRIX_LABEL[id]} data-testid={`matrix-${id}`} className={cn("flex min-h-40 flex-col rounded-card border border-border-soft bg-muted/60", isOver && "border-primary bg-primary-soft/50")}>
-      <h3 className="flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span className="truncate">{MATRIX_LABEL[id]}</span><span className="tabular-nums text-faint">{count}</span></h3>
-      <div className="flex min-h-16 flex-1 flex-col gap-2 px-2 pb-2">{children}</div>
+    <section ref={setNodeRef} aria-label={MATRIX_LABEL[id]} data-testid={`matrix-${id}`} className={cn("flex min-h-40 flex-col rounded-2xl p-3.5", look.box, target && "outline-dashed outline-[1.5px] -outline-offset-1 outline-primary-border", isOver && target && "bg-primary-soft")}>
+      <h3 className="flex items-center gap-2 pb-2.5">
+        <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-[7px] bg-card text-[11px] font-semibold", look.tag)}>{look.no}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-foreground">{MATRIX_LABEL[id]}</span><span className="block truncate text-xs font-normal text-muted-foreground">{look.hint}</span></span>
+        <span className="text-xs tabular-nums text-faint">{count}</span>
+      </h3>
+      <div className="flex min-h-16 flex-1 flex-col gap-1.5">{children}{target && <p className="grid h-9 place-items-center rounded-[9px] border-[1.5px] border-dashed border-primary bg-primary-soft px-2 text-center text-xs text-primary" data-testid="matrix-drop-hint">{dropHint(from, id)}</p>}</div>
     </section>
   );
 }
@@ -75,13 +99,13 @@ export function Matrix({ listId, status, rows, visible, moves, onOpen, canMove }
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setActive(data.tasks.find((x) => x.id === e.active.id) ?? null)} onDragEnd={end} onDragCancel={() => setActive(null)}>
         <div className="grid gap-3 sm:grid-cols-2">
           {MATRIX_CELLS.map((c) => (
-            <Cell key={c} id={c} count={cells[c].length}>
+            <Cell key={c} id={c} count={cells[c].length} from={active?.cell ?? null}>
               {cells[c].map((t) => <Card key={t.id} task={t} today={data.today} move={canMove && byId.has(t.id) && isOpenStatus(t.status)} onOpen={onOpen} onClear={(x) => void moves.clearMatrix(x)} />)}
-              {cells[c].length === 0 && <p className="px-1 py-3 text-center text-xs text-faint">Thả việc vào đây</p>}
+              {cells[c].length === 0 && active === null && <p className="px-1 py-3 text-center text-xs text-faint">Thả việc vào đây</p>}
             </Cell>
           ))}
         </div>
-        <DragOverlay>{active ? <div className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-lg">{active.name}</div> : null}</DragOverlay>
+        <DragOverlay>{active ? <div className="w-64 -rotate-1 rounded-xl border border-primary-border bg-card px-3 py-2 text-sm shadow-lg">{active.name}</div> : null}</DragOverlay>
       </DndContext>
     </div>
   );
