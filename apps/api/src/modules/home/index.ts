@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, DEFAULT_THEME, ThemePrefSchema } from "@soe/shared";
+import { AppError, DEFAULT_THEME, idToPath, ThemePrefSchema } from "@soe/shared";
 import type { Db } from "@soe/db";
 import { ownedBy } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
@@ -8,6 +8,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { DEFAULT_QUIET, QuietPref } from "../notification/quiet-hours";
 import { asRecent, RECENT_TABLES_KEY, RECENT_TYPES, type RecentType } from "./recent";
 import type { HandlerCtx } from "../../core/types";
+import { datahubPath, dashboardPath, KIND_LABELS, MIN_CHARS, SEARCH_KINDS, searchAll, SearchItem, type SearchItemT } from "./search";
 import { loadDatahubAccess, loadTableAccess } from "../datahub/access";
 import { Id, Ts } from "../datahub/shared";
 import { loadOwnForm } from "../form/shared";
@@ -104,7 +105,55 @@ const RecentOut = z.object({
   meta: z.record(z.string(), z.string().nullable()).describe("Gợi ý dựng link: datahub có `system_key` (`deal` = Quản lý Deal); dashboard có `datahub_id`, `role`."),
 });
 
+const SearchOut = z.object({
+  q: z.string(),
+  recent: z.boolean().describe("true: không có chữ để tìm, kết quả là \"Mở gần đây\" (nhóm duy nhất, tối đa 5 mục)."),
+  too_short: z.boolean().describe("true: chữ tìm ngắn hơn " + MIN_CHARS + " ký tự, chưa tìm gì."),
+  groups: z.array(z.object({ kind: z.string(), label: z.string(), items: z.array(SearchItem) })),
+});
+
+/** The recent items (`recent`) as search results, with the web path of each. */
+async function recentAsResults(ctx: HomeCtx, n: number): Promise<SearchItemT[]> {
+  const out: SearchItemT[] = [];
+  for (const e of asRecent(await readPref(ctx.db, ctx.actor.userId, "recent"))) {
+    if (out.length >= n) break;
+    const r = await tryResolve(ctx, e.type, e.id);
+    if (!r) continue;
+    const path = e.type === "datahub" ? datahubPath(e.id, r.meta.system_key ?? null) : e.type === "dashboard" ? dashboardPath(e.id, r.meta.role ?? "owner") : e.type === "form" ? `/form/${idToPath(e.id)}` : `/knowledge/${idToPath(e.id)}`;
+    out.push({ kind: e.type, id: e.id, title: r.name, subtitle: KIND_LABELS[e.type === "article" ? "article" : e.type], path });
+  }
+  return out;
+}
+
 export const homeOperations = [
+  defineQuery({
+    name: "home.search",
+    summary: "Tìm nhanh (Ctrl K) xuyên module: deal, việc, bài Knowledge, skill AI Hub, datahub, bảng, form, dashboard, người. Không dấu, nhóm theo loại, chỉ trả cái người gọi có quyền xem.",
+    description:
+      "Không có `q` thì trả \"Mở gần đây\" (5 mục, một nhóm `recent`). `q` ngắn hơn " + MIN_CHARS + " ký tự thì chưa tìm (`too_short`). `kinds` (cách nhau dấu phẩy) giới hạn loại: " + SEARCH_KINDS.join(", ") + ". Mỗi nhóm tối đa `limit` mục (mặc định 5), nhóm rỗng bị bỏ. " +
+      "Mỗi mục có `path` là đường dẫn web. Deal tìm theo tên công ty qua phạm vi dòng của bảng Deals người gọi đọc được. Dành cho giao diện web, kết nối AI không dùng được (mỗi loại thuộc một menu quyền riêng).",
+    permission: "system:whoami",
+    aiAllowed: false,
+    input: z.object({
+      q: z.string().trim().max(100).default(""),
+      kinds: z.string().max(200).optional().describe("Các loại cần tìm, cách nhau bằng dấu phẩy."),
+      limit: z.coerce.number().int().min(1).max(20).default(5),
+    }),
+    output: SearchOut,
+    http: { method: "GET", path: "/search" },
+    handler: async (ctx, i): Promise<z.output<typeof SearchOut>> => {
+      const kinds = i.kinds ? i.kinds.split(",").map((k) => k.trim()).filter(Boolean) : [];
+      for (const k of kinds) if (!(SEARCH_KINDS as readonly string[]).includes(k)) throw new AppError("validation_error", `Loại "${k}" không có.`, { reason: "bad_kind" });
+      if (!i.q) {
+        const items = await recentAsResults(ctx, 5);
+        return { q: "", recent: true, too_short: false, groups: items.length ? [{ kind: "recent", label: KIND_LABELS.recent, items }] : [] };
+      }
+      if (i.q.length < MIN_CHARS) return { q: i.q, recent: false, too_short: true, groups: [] };
+      const groups = await searchAll(ctx, { q: i.q, kinds: kinds as never, limit: i.limit });
+      return { q: i.q, recent: false, too_short: false, groups };
+    },
+  }),
+
   defineQuery({
     name: "home.prefs.get",
     summary: "Đọc một tuỳ chọn của chính mình (chưa đặt thì trả mặc định rỗng).",

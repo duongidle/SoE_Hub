@@ -37,7 +37,7 @@ const card = (x: Raw) => ({
   author: { id: x.author_id, name: x.author_name }, published_at: iso(x.first_published_at), updated_at: iso(x.live_at), view_count: x.view_count, download_count: x.download_count,
 });
 
-async function searchSkills(ctx: HandlerCtx<Actor>, i: { q?: string; group?: string; client?: string; tag?: string; author_id?: string; sort: string; limit: number; offset: number }) {
+export async function searchSkills(ctx: HandlerCtx<Actor>, i: { q?: string; group?: string; client?: string; tag?: string; author_id?: string; sort: string; limit: number; offset: number }) {
   const v = await viewerOf(ctx);
   const q = (i.q ?? "").trim();
   const tsq = tsQueryOf(q);
