@@ -45,7 +45,7 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
               {g.links.map((l) => {
                 const active = l.to === current;
                 const locked = !!l.permission && !canAny(me, l.permission);
-                const cls = cn("flex min-h-10 items-center gap-2.5 rounded-[10px] px-3 text-[13px] transition-colors md:h-9 md:min-h-0", active ? "bg-card font-semibold text-foreground shadow-card" : "font-medium text-muted-foreground");
+                const cls = cn("flex min-h-10 items-center gap-2.5 rounded-[10px] px-3 text-[13px] transition-colors md:h-9 md:min-h-0", active ? "bg-card font-semibold text-foreground shadow-surface" : "font-medium text-muted-foreground");
                 if (locked) {
                   return (
                     <span key={l.to} aria-disabled="true" title="Cần quyền quản trị" className={cn(cls, "cursor-not-allowed opacity-60")}>

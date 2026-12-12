@@ -3,6 +3,7 @@ import { Bot, CircleHelp, MessageSquarePlus, MessagesSquare } from "lucide-react
 import { useState } from "react";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { SendFeedbackModal } from "./send";
+import { iconButtonClass } from "@/components/ui/form";
 
 /** The "?" button of the top bar, next to the bell (design module11 1): send feedback, my feedback, the guide to connect AI. */
 export function HelpButton() {
@@ -12,8 +13,8 @@ export function HelpButton() {
     <>
       <Menu
         trigger={
-          <button type="button" aria-label="Trợ giúp và góp ý" className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-md hover:bg-muted">
-            <CircleHelp size={18} aria-hidden />
+          <button type="button" aria-label="Trợ giúp và góp ý" className={iconButtonClass}>
+            <CircleHelp size={16} aria-hidden />
           </button>
         }
       >

@@ -115,7 +115,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   return (
     <div ref={box} className="relative w-full" style={wide ? { height: tops[Math.min(rows, MAX_ROWS * 4)]! - GAP } : undefined} data-testid="dashboard-grid">
       {bandRects.map((b) => (
-        <div key={`band-${b.y}`} aria-hidden data-testid="kpi-band" className="absolute rounded-card border border-border bg-card shadow-card" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />
+        <div key={`band-${b.y}`} aria-hidden data-testid="kpi-band" className="absolute rounded-card bg-card shadow-surface" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />
       ))}
       {ordered.map((c) => {
         const it = shown.find((i) => i.id === c.id)!;

@@ -123,7 +123,7 @@ export function UpcomingReminders() {
   const nDone = doneQ.data?.length ?? 0;
   const row = (r: Reminder) => <ReminderItem key={r.id} r={r} onDone={() => act.mutate({ id: r.id, op: "done" })} onSnooze={(op) => act.mutate({ id: r.id, op })} onDelete={() => setDel(r)} />;
   return (
-    <section aria-label="Sắp tới" data-testid="reminders-panel" className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card">
+    <section aria-label="Sắp tới" data-testid="reminders-panel" className="flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface">
       <div className="flex items-center gap-2.5">
         <h2 className="whitespace-nowrap text-sm font-semibold">Sắp tới</h2>
         <span className="whitespace-nowrap text-xs text-muted-foreground">Nhắc hẹn</span>

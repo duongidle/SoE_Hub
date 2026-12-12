@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, Check, CheckCheck, ChevronDown, Pin, Plus, Search, Settings, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, ErrorText, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Button, ErrorText, iconButtonClass, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
@@ -197,10 +197,10 @@ export function BellButton({ me }: { me: Me }) {
 
   const rows = shown.data?.data ?? [];
   const trigger = (
-    <button type="button" aria-label={`Thông báo, ${n} chưa đọc`} className="relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-md hover:bg-muted">
-      <Bell size={18} />
+    <button type="button" aria-label={`Thông báo, ${n} chưa đọc`} className={iconButtonClass}>
+      <Bell size={16} />
       {n > 0 && (
-        <span data-testid="bell-count" className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-xs font-medium leading-4 text-card">
+        <span data-testid="bell-count" className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-bad-dot px-1 text-[9px] font-semibold leading-none text-white">
           {n > 99 ? "99+" : n}
         </span>
       )}
@@ -371,7 +371,7 @@ export function NotificationsPage() {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <PageTitle items={items}>Thông báo</PageTitle>
-      <section aria-label="Danh sách thông báo" className="min-w-0 overflow-hidden rounded-card border border-border bg-card shadow-card">
+      <section aria-label="Danh sách thông báo" className="min-w-0 overflow-hidden rounded-card bg-card shadow-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-border-soft px-4 py-3">
           <Segmented<PageTab> role="tab" label="Nhóm thông báo" value={tab} onChange={(v) => setU({ tab: v })} items={[
             { value: "action", label: "Cần xử lý", count: waiting > 0 ? waiting : undefined, testid: "tab-action" },

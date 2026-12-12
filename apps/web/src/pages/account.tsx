@@ -23,7 +23,7 @@ export function AccountPage() {
       <PageTitle>Tài khoản</PageTitle>
       {me && (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-[18px] shadow-card" data-testid="account-profile">
+          <div className="flex flex-wrap items-center gap-4 rounded-card bg-card p-[18px] shadow-surface" data-testid="account-profile">
             <Avatar name={me.user.full_name} size="md" className="!size-14 !text-xl" />
             <div className="min-w-0 flex-1 basis-60">
               <div className="text-[17px] font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>

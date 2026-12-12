@@ -15,13 +15,16 @@ export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 /** The one button look (32px, 13px/500, 14px icons). Use it for a Link that must look like a Button: `<Link className={buttonClass({ variant: "secondary" })}>`. */
 export function buttonClass({ variant = "primary", className }: { variant?: ButtonVariant; className?: string } = {}) {
   const styles = {
-    primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover",
-    secondary: "border border-border bg-card text-foreground hover:border-primary-border hover:bg-primary-soft",
+    primary: "bg-primary text-primary-foreground shadow-btn-primary hover:bg-primary-hover",
+    secondary: "bg-card text-foreground shadow-btn-secondary hover:bg-primary-soft",
     danger: "bg-bad text-card shadow-sm hover:opacity-90",
     ghost: "text-foreground hover:bg-primary-soft",
   }[variant];
   return cn("inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-[transform,background-color,border-color] duration-[130ms] ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 sm:min-h-8 sm:min-w-0", styles, className);
 }
+
+/** The 30px icon button of the top bar and toolbars (mockup: 16px icon, muted, radius 8). */
+export const iconButtonClass = "relative inline-grid size-[30px] min-h-[30px] min-w-[30px] shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Button({ className, variant = "primary", loading, disabled, disabledReason, children, ...props }: React.ComponentProps<"button"> & { variant?: ButtonVariant; loading?: boolean; /** Why the button is locked: shown beside it and as its tooltip while `disabled`. */ disabledReason?: string }) {
   const why = disabled && disabledReason ? disabledReason : null;
@@ -133,7 +136,7 @@ export function PageTitle({ children, actions, items }: { children: React.ReactN
 /** Horizontal scroll on small screens instead of squashing columns. */
 export function Table({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
+    <div className="overflow-x-auto rounded-card bg-card shadow-surface">
       <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-3 [&_td]:py-2 [&_th]:bg-grid-head [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_td.num]:text-right [&_td.num]:tabular-nums [&_th.num]:text-right [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
     </div>
   );

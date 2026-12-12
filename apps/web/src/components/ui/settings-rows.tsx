@@ -11,7 +11,7 @@ export function SettingsSection({ title, right, children, className, testid }: {
           {right}
         </div>
       )}
-      <div className="rounded-card border border-border bg-card shadow-card [&>*+*]:border-t [&>*+*]:border-border-soft">{children}</div>
+      <div className="rounded-card bg-card shadow-surface [&>*+*]:border-t [&>*+*]:border-border-soft">{children}</div>
     </section>
   );
 }

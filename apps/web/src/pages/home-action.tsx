@@ -36,7 +36,7 @@ export function NeedsActionSide() {
   if (!allowed || rows.length === 0) return null;
   const total = Math.max(count.data?.action ?? 0, rows.length);
   return (
-    <section className="min-w-0 rounded-card border border-border-soft bg-card px-4 pb-1 pt-4 shadow-card" aria-label="Cần bạn xử lý" data-testid="home-needs-action">
+    <section className="min-w-0 rounded-card bg-card px-4 pb-1 pt-4 shadow-surface" aria-label="Cần bạn xử lý" data-testid="home-needs-action">
       <SectionTitle count={total} right={<Link to="/thong-bao" search={{ tab: "action" } as never} className={linkCls} data-testid="home-action-all">Xem tất cả</Link>}>Cần bạn xử lý</SectionTitle>
       <div className="-mx-4 mt-2">
         {rows.map((n) => (

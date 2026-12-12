@@ -233,7 +233,7 @@ function DatahubCard({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions
   const rows = dh.tables.reduce((n, t) => n + t.row_count, 0);
   const updated = updatedText(dh.updated_at);
   return (
-    <div className="relative flex h-full flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md">
+    <div className="relative flex h-full flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-[border-color,box-shadow] duration-150 hover:shadow-surface-hover hover:shadow-surface-hover">
       <Link to="/datahub/$datahubId" params={{ datahubId: dh.id }} className="flex min-w-0 flex-1 flex-col gap-2 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở datahub ${dh.name}`}>
         <span className="flex items-start gap-3">
           <DhIcon icon={dh.icon} />
@@ -268,7 +268,7 @@ function DatahubCard({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions
 function DatahubTable({ items, actions }: { items: DatahubBrief[]; actions: (d: DatahubBrief) => RowActions }) {
   const cols = "grid-cols-[minmax(0,1fr)_56px_72px_40px] md:grid-cols-[minmax(0,1fr)_64px_80px_minmax(0,160px)_150px_40px]";
   return (
-    <div role="table" aria-label="Danh sách datahub" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+    <div role="table" aria-label="Danh sách datahub" className="overflow-hidden rounded-card bg-card shadow-surface">
       <div role="row" className={cn(LIST_HEAD_CLS, cols)}>
         <span role="columnheader">Datahub</span>
         <span role="columnheader" className="text-right">Bảng</span>

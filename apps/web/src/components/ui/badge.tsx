@@ -3,16 +3,16 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 /** Colors by meaning: ok = done, info = in progress, warn = waiting / due soon, bad = overdue / error, ai = special group / AI. */
-const badgeVariants = cva("inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium", {
+const badgeVariants = cva("inline-flex items-center gap-[5px] rounded-full px-2 py-0.5 text-[11px] font-medium leading-[1.5]", {
   variants: {
     tone: {
-      ok: "border-ok-border bg-ok-bg text-ok",
-      info: "border-info-border bg-info-bg text-info",
-      warn: "border-warn-border bg-warn-bg text-warn",
-      bad: "border-bad-border bg-bad-bg text-bad",
-      ai: "border-ai-border bg-ai-bg text-ai",
-      primary: "border-primary-border bg-primary-soft text-primary",
-      muted: "border-border-soft bg-muted text-muted-foreground",
+      ok: "bg-ok-bg text-ok",
+      info: "bg-info-bg text-info",
+      warn: "bg-warn-bg text-warn",
+      bad: "bg-bad-bg text-bad",
+      ai: "bg-ai-bg text-ai",
+      primary: "bg-primary-soft text-primary",
+      muted: "bg-muted text-muted-foreground",
     },
   },
   defaultVariants: { tone: "muted" },

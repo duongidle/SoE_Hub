@@ -119,7 +119,7 @@ function ClosePanel() {
   const errorOf = (e: unknown): unknown => (e instanceof ApiError && e.details?.reason === "period_already_closed" ? new Error(`Kỳ ${monthLabel(month)} đã được chốt rồi. Tải lại trang để xem kết quả, hoặc mở lại kỳ nếu cần sửa.`) : e);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card" data-testid="period-toolbar">
+      <div className="flex flex-wrap items-end gap-3 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="period-toolbar">
         <Field label="Tháng">
           <Input type="month" aria-label="Tháng chốt kỳ" data-testid="period-month" value={month} onChange={(e) => { setMonth(e.target.value); setPerson(null); close.reset(); confirmClose.reset(); setDone(null); }} className="!w-44" />
         </Field>
@@ -425,7 +425,7 @@ function SnapshotPanel() {
   if (!allowed) return <NoAccessState title="Chỉ Manager chụp snapshot" />;
   return (
     <div className="flex flex-col gap-4" data-testid="snapshot-panel">
-      <div className="flex flex-wrap items-end gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card">
+      <div className="flex flex-wrap items-end gap-3 rounded-card bg-card px-4 py-3 shadow-surface">
         <Field label="Ghi chú (không bắt buộc)"><Input aria-label="Ghi chú snapshot" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="!w-72" /></Field>
         <Button data-testid="snapshot-create" loading={create.isPending} onClick={() => create.mutate()}>Chụp snapshot dự báo</Button>
       </div>

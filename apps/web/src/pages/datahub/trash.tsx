@@ -177,7 +177,7 @@ function TrashBody({ data, onDone }: { data: TrashList; onDone: () => void }) {
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center rounded-card border border-border bg-card px-6 py-14 text-center shadow-card" data-testid="trash-empty">
+      <div className="flex flex-col items-center rounded-card bg-card px-6 py-14 text-center shadow-surface" data-testid="trash-empty">
         <span className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-ok-border bg-ok-bg text-ok" aria-hidden><Check size={22} /></span>
         <h2 className="text-[15px] font-bold text-foreground">Thùng rác datahub đang trống</h2>
       </div>

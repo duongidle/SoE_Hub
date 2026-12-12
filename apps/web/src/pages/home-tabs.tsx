@@ -246,7 +246,7 @@ export function DashboardTabs() {
   );
 
   return (
-    <section className="w-full min-w-0 overflow-hidden rounded-card border border-border-soft bg-card shadow-card" aria-label="Dashboard" data-testid="home-dashboards">
+    <section className="w-full min-w-0 overflow-hidden rounded-card bg-card shadow-surface" aria-label="Dashboard" data-testid="home-dashboards">
       <div className="flex flex-wrap items-center gap-1 border-b border-border-soft px-3 pt-3 sm:flex-nowrap">
       <div role="tablist" aria-label="Dashboard" className="flex min-w-0 flex-1 items-center gap-1">
         {/* "Được chia sẻ" stays outside the scrolling part, so a long row of pinned tabs can never push it out of sight. */}

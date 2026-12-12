@@ -42,7 +42,7 @@ export function agoLabel(iso: string, now = new Date()): string {
 
 function Side({ title, action, children, testid, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; testid: string; className?: string }) {
   return (
-    <section className={cn("min-w-0 rounded-card border border-border-soft bg-card p-4 shadow-card", className)} data-testid={testid}>
+    <section className={cn("min-w-0 rounded-card bg-card p-4 shadow-surface", className)} data-testid={testid}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         {action}
@@ -70,7 +70,7 @@ export function OnboardingSide() {
   const total = mine.occurrences_total ?? 0;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
-    <section className="flex min-w-0 items-center gap-4 rounded-card border border-border-soft bg-card px-4 py-3 shadow-card" data-testid="home-onboarding">
+    <section className="flex min-w-0 items-center gap-4 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="home-onboarding">
       <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
         <Route size={18} />
       </span>
