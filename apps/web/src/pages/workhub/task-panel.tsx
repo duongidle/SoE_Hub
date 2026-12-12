@@ -309,7 +309,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
                   <option value="">Theo cấp trên</option><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option>
                 </Select>
               ) : null}
-              <span className="text-xs text-muted-foreground">{info.effective === "required" ? "Cần duyệt" : "Không cần duyệt"}, {approvalSourceText(info.source, listName)}</span>
+              <span className="text-xs text-muted-foreground">{info.source === "meeting" ? "Việc Họp không cần duyệt" : `${info.effective === "required" ? "Cần duyệt" : "Không cần duyệt"}, ${approvalSourceText(info.source, listName)}`}</span>
             </Row>
             <Row label="Tag"><TagEditor taskId={t.id} tags={t.tags} editable={open} /></Row>
             <Row label="Người theo dõi" testid="field-watchers">

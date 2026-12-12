@@ -129,7 +129,7 @@ export function StickyCard({ note, floating, onFloat, onUnfloat }: { note: Stick
             <StickyTools note={note} extra={<span className="ml-auto flex items-center gap-1">
               {floating
                 ? <button type="button" onClick={onUnfloat} data-testid="sticky-unfloat" className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10">Đưa về</button>
-                : onFloat && <button type="button" onClick={onFloat} data-testid="sticky-float" className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10">Nổi</button>}
+                : onFloat && <button type="button" onClick={onFloat} data-testid="sticky-float" className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10">Cửa sổ nổi</button>}
               {sure
                 ? <><button type="button" onClick={() => { setSure(false); void a.remove(note.id); }} data-testid="sticky-delete-ok" className="rounded-md px-2 py-1 text-xs font-medium text-bad hover:bg-foreground/10">Xoá hẳn</button><button type="button" onClick={() => setSure(false)} className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10">Giữ</button></>
                 : <button type="button" aria-label="Xoá note" data-testid="sticky-delete" onClick={() => setSure(true)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/10"><Trash2 size={14} aria-hidden /></button>}

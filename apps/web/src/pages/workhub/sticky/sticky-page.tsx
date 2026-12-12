@@ -19,7 +19,7 @@ export function StickyScreen() {
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-sticky">
       <div className="flex items-center gap-2">
         <Button onClick={() => void a.create({ content: "" })} disabled={notes.length >= MAX} data-testid="sticky-new"><Plus size={15} aria-hidden /> Note trống</Button>
-        <span className="text-xs tabular-nums text-muted-foreground">{notes.length}/{MAX}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">{notes.length} / {MAX} note</span>
       </div>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto">
         {q.isLoading ? <Skeleton className="h-40 w-full" />
