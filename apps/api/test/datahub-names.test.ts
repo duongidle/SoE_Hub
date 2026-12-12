@@ -37,7 +37,7 @@ describe("names (design module2 section 2)", () => {
     const a = as(t, org.userA1.id);
     const x = await makeTable(a, { columns: [{ name: "Doanh thu", type: "currency" }] });
     expect((await fails(a("datahub.table.create", { datahub_id: x.dhId, name: " bảng 1" }))).code).toBe("conflict");
-    expect((await fails(a("datahub.column.create", { table_id: x.tableId, name: "doanh THU", type: "text" }))).message).toContain("cột tên này");
+    expect((await fails(a("datahub.column.create", { table_id: x.tableId, name: "doanh THU", type: "text" }))).message).toContain("Tên cột đã có");
     const t2 = await a("datahub.table.create", { datahub_id: x.dhId, name: "Bảng 2" });
     await a("datahub.column.create", { table_id: t2.id, name: "Doanh thu", type: "text" });
     // Renaming into a taken name is refused too.

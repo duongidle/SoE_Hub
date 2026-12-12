@@ -1067,3 +1067,11 @@ Thông báo, Cài đặt, Sơ đồ tổ chức, Tìm nhanh theo mockup; chỉ w
 - **Sơ đồ tổ chức:** Cây (mặc định) và Danh sách; thẻ người 200px, người đăng nhập viền tím, số người dưới nhánh ở góc, thao tác trong ⋯ (Chi tiết, Sửa). Tìm trong cây làm mờ người không khớp. `?nguoi=<id>` mở chi tiết người (link từ Tìm nhanh). Nhãn "User" thành "Nhân viên" chỉ ở chữ hiển thị (cả bộ chọn đối tượng Form "Mọi nhân viên"); mã vai trò, API, tài liệu giữ nguyên.
 - **Tìm nhanh:** MỘT hộp: nguồn `home.search` (deal, việc, bài, skill, Datahub, bảng, form, dashboard, người) cùng nguồn Trang, Lệnh và Workhub. Nút lọc Tất cả/Deal/Việc/Bài viết/Datahub/Form/Người, Tab đổi nhóm. Khi lọc, chỉ nguồn server của loại đó trả; nguồn Workhub chỉ trả ở "Tất cả". Một việc đến từ hai nguồn hiện một lần (khoá `dedupe`). Hộp trống: 5 mục gần đây (server trước, rồi danh sách trong máy). Lệnh theo ngữ cảnh: "Tạo việc cho deal đang mở" (khi đang ở `/quan-ly-deal/<bảng>?row=<dòng>`; tên deal không nhúng vào nhãn, chi tiết ghi "Gắn sẵn deal này") và "Xác nhận tiền về" (có quyền); chỉ lệnh đã có sẵn.
 - **Chữ/selector đổi:** xem báo cáo của bước.
+
+### V1-T1
+
+- Bản đồ code: thêm tiền tố `apps/web/src/...` cho các đường dẫn ở mục V1-C, C2, D, E, G, F; `ViewSwitcher({tableName})` ghi lại thành `ViewSwitcher`.
+- Bruno: `pnpm docs:bruno` thêm 13 request cho lệnh V1-S1/S2; `openapi.json` không lệch.
+- Vitest cả bộ (DH_EQUIV_EDITS=2500, commit 0204909): 2 test đỏ, đều là test cũ, không do code V1 hỏng.
+  - `datahub-names`: câu lỗi trùng tên cột đã đổi ở V1-A (bỏ chữ "Hãy", "Tên cột đã có trong bảng. Đặt tên khác."); sửa test khớp câu mới.
+  - `metrics-share-3c2`: `audits()` đọc cả `audit_log` nên nhận thêm dòng chia sẻ dashboard do `home-search.test.ts` (mới ở V1-S1) tạo; test lọc theo `details.datahub_id` của chính nó (lỗi cách ly test, đã chạy riêng và đủ bộ cho thấy khác nhau).
