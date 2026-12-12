@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, ErrorText, PageTitle, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, ApiError, fmtTime } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { can, useMe } from "@/lib/session";
 import { CATEGORY_LABEL, ChipTabs, GROUP_LABEL, RichView, TagChips, TYPE_LABEL, type Issue } from "../library/common";
 
@@ -156,7 +157,7 @@ export function ReviewQueuePage() {
   const kinds = [{ value: "", label: "Tất cả" }, ...(can(me, "knowledge:article:review") ? [{ value: "article", label: "Bài Knowledge" }] : []), ...(can(me, "aihub:skill:review") ? [{ value: "skill", label: "Skill AI Hub" }] : [])];
   const detail = current && <Review key={`${current.id}-${current.version}`} id={current.id} version={current.version} onDone={() => setSel(null)} />;
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <PageTitle>{fixed === "skill" ? "Duyệt skill" : fixed === "article" ? "Duyệt bài" : "Hàng chờ duyệt"}</PageTitle>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {!fixed && kinds.length > 2 ? <ChipTabs label="Loại" value={kind} onChange={(v) => { setKind(v); setSel(null); }} items={kinds} /> : <span />}
@@ -175,7 +176,7 @@ export function ReviewQueuePage() {
                   {i.warning_count > 0 && <Badge tone="warn">{i.warning_count} cảnh báo</Badge>}
                 </div>
                 <div className={`mt-1.5 font-medium [overflow-wrap:anywhere] ${i.kind === "skill" ? "font-mono" : ""}`}>{i.title}</div>
-                <div className="text-xs text-muted-foreground">{i.author.name} · {fmtTime(i.submitted_at)}</div>
+                <div className="text-xs text-muted-foreground">{i.author.name} · {formatWhen(i.submitted_at)}</div>
               </button>
             </li>
           ))}

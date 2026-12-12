@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ConfirmDialog, ErrorText } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
-import { ApiError, api, fmtTime } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { useGoogle, useGoogleCalendars, type GoogleStatus } from "@/lib/google";
 
 const needsLink = (e: unknown) => e instanceof ApiError && e.details?.reason === "google_scope_missing";
@@ -56,7 +57,7 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
             {s.calendar_on && <CalendarPick s={s} onChange={(ids) => update.mutate({ calendar_ids: ids })} busy={update.isPending} />}
             <Switch label="Google Drive" hint="Chọn file từ Drive để đính kèm vào việc và Tài liệu." checked={s.drive_on} disabled={update.isPending} onChange={(v) => update.mutate({ drive_on: v })} testid="google-drive" />
             {s.last_error && <p className="text-xs text-warn" role="status" data-testid="google-error">Lần đồng bộ gần nhất lỗi: {s.last_error}</p>}
-            {s.last_sync_at && <p className="text-xs text-muted-foreground">Đồng bộ lúc {fmtTime(s.last_sync_at)}</p>}
+            {s.last_sync_at && <p className="text-xs text-muted-foreground">Đồng bộ lúc {formatWhen(s.last_sync_at)}</p>}
             <ErrorText error={failed ?? sync.error ?? disconnect.error ?? connect.error} />
             <div className="flex flex-wrap gap-2">
               {s.calendar_on && <Button variant="secondary" loading={sync.isPending} onClick={() => sync.mutate()} data-testid="google-sync"><RefreshCw size={14} aria-hidden />Làm mới</Button>}

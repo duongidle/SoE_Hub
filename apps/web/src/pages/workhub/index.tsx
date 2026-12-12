@@ -115,7 +115,7 @@ export function WorkhubPage() {
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
         {items.map(({ v, Icon }) => <SideItem key={v} testid={`nav-${v}`} active={view === v && !svId && !tagId} icon={Icon} label={TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
-        {isManager && <SideItem testid="nav-tree-fields" active={false} icon={SlidersHorizontal} label="Trường mặc định" onClick={() => setTreeFields(true)} />}
+        {isManager && <SideItem testid="nav-tree-fields" active={false} icon={SlidersHorizontal} label="Trường tuỳ chỉnh mặc định" onClick={() => setTreeFields(true)} />}
         <div className="hidden lg:block"><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
         <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} />
       </nav>
@@ -135,7 +135,7 @@ export function WorkhubPage() {
         {me && listId && <ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} />}
       </div>
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
-      {treeFields && <Modal title="Trường mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
+      {treeFields && <Modal title="Trường tuỳ chỉnh mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
       <QuickAddModal open={addOpen} onClose={() => { setAdding(false); setU({ them: "" }); }} defaults={quickDefaults} />
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
     </div>

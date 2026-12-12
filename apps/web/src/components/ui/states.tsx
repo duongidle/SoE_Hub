@@ -3,11 +3,11 @@ import type * as React from "react";
 import { Button, errorMessage } from "@/components/ui/form";
 
 /** Nothing here yet: says so and offers the next step. */
-export function EmptyState({ title, hint, action, cta }: { title: string; hint?: string; action?: React.ReactNode; cta?: EmptyCta }) {
+export function EmptyState({ title, hint, action, cta, icon: Icon = Inbox }: { title: string; hint?: string; action?: React.ReactNode; cta?: EmptyCta; icon?: React.ComponentType<{ size?: number }> }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-2 px-4 py-12 text-center">
-      <span aria-hidden className="mb-1 inline-flex size-10 items-center justify-center rounded-full bg-primary-soft text-primary">
-        <Inbox size={20} />
+      <span aria-hidden className="mb-1 inline-flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Icon size={20} />
       </span>
       <h2 className="text-base font-semibold">{title}</h2>
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}

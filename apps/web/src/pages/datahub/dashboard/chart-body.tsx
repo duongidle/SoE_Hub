@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { cartesianPicks, pickOf, toCartesian, toPivot, toSlices, type SeriesInput } from "@/lib/dashboard/chart-data";
+import { fieldLabel } from "@/lib/dashboard/field-label";
 import { chartKey, runChartData, type ChartRef } from "@/lib/dashboard/api";
 import { cartesianOption, immatureCategories, pieOption, sparklineOption } from "@/lib/dashboard/echart-options";
 import { boxplotOption, bulletOption, cohortOption, funnelOption, gaugeOption, heatmapOption, histogramOption, QUADRANT_LABEL, rankingOption, scatterOption, waterfallOption } from "@/lib/dashboard/echart-more";
@@ -46,7 +47,7 @@ function errorView(e: unknown) {
   return <ChartMessage tone="bad" title="Không tải được số liệu" hint="Mở lại dashboard để thử lại." />;
 }
 
-const seriesLabel = (s: SeriesDef | undefined, r: QueryResult | undefined, i: number) => s?.label?.trim() || r?.metric.name || s?.metric?.name || `Chuỗi ${i + 1}`;
+const seriesLabel = (s: SeriesDef | undefined, r: QueryResult | undefined, i: number) => fieldLabel(s?.label?.trim() || r?.metric.name || s?.metric?.name || `Chuỗi ${i + 1}`);
 
 /** Numbers of a chart: ONE call to `metrics.chart.data`, which computes everything the chart type needs. The screen only draws. */
 export function useChartData(chart: ChartDef, ref: Omit<ChartRef, "chart">): UseQueryResult<ChartDataResult> {

@@ -9,7 +9,8 @@ import { Button, buttonClass, ErrorText, Input, PageTitle, Select, Textarea } fr
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, fmtTime } from "@/lib/api";
+import { api } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { formatValue } from "@/lib/dashboard/format";
 import { initialsOf } from "@/lib/people";
 import type { Rubric } from "./model";
@@ -59,7 +60,7 @@ function GradeForm({ detail, next, skip, onDone }: { detail: Detail; next: () =>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-[15px] font-semibold [overflow-wrap:anywhere]">{detail.form_name}</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{detail.user_name ?? "Người làm bài"}</span> · lần {detail.attempt} · {fmtTime(detail.submitted_at)}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{detail.user_name ?? "Người làm bài"}</span> · lần {detail.attempt} · {formatWhen(detail.submitted_at)}</p>
           </div>
           {(detail.owner || (detail.table_id && detail.datahub_id)) && (
             <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +156,7 @@ export function GradingPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2"><span className="truncate font-medium">{i.user_name ?? "—"}</span><ResultChip result={i.result} /></span>
                     <span className="block truncate text-xs text-muted-foreground" title={i.form_name}>{i.form_name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">lần {i.attempt} · {fmtTime(i.submitted_at)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">lần {i.attempt} · {formatWhen(i.submitted_at)}</span>
                   </span>
                 </button></li>
               ))}
@@ -199,7 +200,7 @@ function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
         <section key={a.attempt} className="overflow-hidden rounded-card border border-border bg-card shadow-card" data-testid="my-quiz-attempt">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <p className="font-medium">Lần {a.attempt}<span className="ml-3 text-lg font-semibold tabular-nums">{num(a.score)}/{num(a.max)}</span></p>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">{fmtTime(a.submitted_at)}<ResultChip result={a.pending ? null : a.result} /></span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">{formatWhen(a.submitted_at)}<ResultChip result={a.pending ? null : a.result} /></span>
           </div>
           {a.comment && <p className="border-t border-border-soft bg-muted/40 px-4 py-2 text-sm">{a.comment}</p>}
           {a.items && a.items.length > 0 && (
@@ -265,7 +266,7 @@ function MineList({ items }: { items: MineForm[] }) {
       <div className="overflow-hidden rounded-card border border-border bg-card shadow-card">
         <div className="hidden grid-cols-12 gap-4 border-b border-border-soft bg-muted/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
           <div className="col-span-5">Tên bài kiểm tra</div>
-          <div className="col-span-3">Lượt làm &amp; thời gian nộp</div>
+          <div className="col-span-3">Lượt làm và thời gian nộp</div>
           <div className="col-span-2">Điểm số</div>
           <div className="col-span-2 text-right">Trạng thái</div>
         </div>
@@ -284,7 +285,7 @@ function MineList({ items }: { items: MineForm[] }) {
                   </span>
                   <span className="flex flex-col gap-0.5 text-[13px] lg:col-span-3">
                     <span className="font-semibold tabular-nums">Lượt {f.attempts_used}{f.max_attempts ? ` / ${f.max_attempts}` : ""}</span>
-                    {f.last && <span className="text-xs tabular-nums text-muted-foreground">Nộp lúc {fmtTime(f.last.submitted_at)}</span>}
+                    {f.last && <span className="text-xs tabular-nums text-muted-foreground">Nộp lúc {formatWhen(f.last.submitted_at)}</span>}
                   </span>
                   <span className="flex flex-col gap-1 lg:col-span-2">
                     {f.last ? (
@@ -314,7 +315,7 @@ export function MyQuizPage() {
   const code = param("code");
   const q = useQuery({ queryKey: ["quiz-mine-forms"], queryFn: () => api<MineForm[]>("GET", "/quiz/mine"), enabled: !code });
   return (
-    <div className={"mx-auto " + (code ? "max-w-[760px]" : "max-w-[1040px]")}>
+    <div className={code ? "mx-auto max-w-[760px]" : "w-full"}>
       <PageTitle>Bài làm của tôi</PageTitle>
       {code ? (
         <>

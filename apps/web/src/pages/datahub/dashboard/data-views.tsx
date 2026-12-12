@@ -2,6 +2,7 @@ import { formatPercent } from "@soe/shared";
 import { toPivot } from "@/lib/dashboard/chart-data";
 import { heatLevel } from "@/lib/dashboard/chart-data";
 import { formatValue } from "@/lib/dashboard/format";
+import { fieldLabel } from "@/lib/dashboard/field-label";
 import type { FormatName, MetricRow, QueryResult } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ const num = "whitespace-nowrap text-right tabular-nums";
 export function DataTable({ result, format }: { result: QueryResult; format: FormatName | null }) {
   const hasPrev = result.rows.some((r) => r.previous !== undefined);
   const hasTarget = result.rows.some((r) => r.target !== undefined && r.target !== null);
-  const head = result.columns.length ? result.columns.map((c) => c.column) : ["Chỉ số"];
+  const head = result.columns.length ? result.columns.map((c) => fieldLabel(c.column)) : ["Chỉ số"];
   return (
     <div className="contain-scroll h-full overflow-auto">
       <table className="w-full border-collapse text-sm">
@@ -21,7 +22,7 @@ export function DataTable({ result, format }: { result: QueryResult; format: For
             {head.map((h) => (
               <th key={h} scope="col" className="px-3 py-0 font-medium [overflow-wrap:anywhere]">{h}</th>
             ))}
-            <th scope="col" className={cn("px-3 py-0 font-medium", num)}>{result.metric.name ?? "Giá trị"}</th>
+            <th scope="col" className={cn("px-3 py-0 font-medium", num)}>{result.metric.name ? fieldLabel(result.metric.name) : "Giá trị"}</th>
             {hasPrev && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Kỳ trước</th>}
             {hasPrev && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Thay đổi</th>}
             {hasTarget && <th scope="col" className={cn("px-3 py-0 font-medium", num)}>Mục tiêu</th>}
@@ -50,7 +51,7 @@ export function PivotTable({ result, format, heat, totals }: { result: QueryResu
   const p = toPivot(result);
   const values = p.cells.flat().map((c: MetricRow | null) => (typeof c?.value === "number" ? c.value : null)).filter((v): v is number => v !== null);
   const showTotals = totals && p.rowTotals !== null;
-  const rowHead = result.columns[0]?.column ?? "";
+  const rowHead = fieldLabel(result.columns[0]?.column ?? "");
   return (
     <div className="contain-scroll h-full overflow-auto">
       <table className="w-full border-collapse text-sm">

@@ -50,7 +50,7 @@ export const SETTINGS_LINKS: { to: string; label: string; hint: string; permissi
   { to: "/tai-khoan/phim-tat", icon: Keyboard, label: "Phím tắt", hint: "Xem và đổi phím tắt Workhub", permission: null },
   { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
   { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null },
-  { to: "/to-chuc", icon: Network, label: "Org chart", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
+  { to: "/to-chuc", icon: Network, label: "Sơ đồ tổ chức", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
   { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant" },
   { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage" },
   { to: "/quan-tri/token", icon: Plug, label: "Kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve" },
@@ -61,7 +61,7 @@ export const SETTINGS_LINKS: { to: string; label: string; hint: string; permissi
   { to: "/quan-tri/datahub-gioi-han", icon: Gauge, label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write" },
   { to: "/quan-tri/cai-dat", icon: Settings, label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write" },
   { to: "/quan-tri/he-thong", icon: HeartPulse, label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write" },
-  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Template Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write" },
+  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Mẫu Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write" },
 ];
 
 /** Pages that need a permission when opened by URL (same permissions the API checks). */
@@ -389,7 +389,7 @@ export function Shell() {
               </div>
             </header>
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
-              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-6" : "mx-auto w-full max-w-6xl px-4 py-6 sm:px-8"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
+              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6" : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
           </div>
         </Dialog.Root>

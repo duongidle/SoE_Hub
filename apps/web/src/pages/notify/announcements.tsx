@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Button, ConfirmDialog, ErrorText, Input, Modal, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, apiList, fmtTime, qs } from "@/lib/api";
+import { api, apiList, qs } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { disambiguate } from "@/lib/people";
 import { can, useMe } from "@/lib/session";
 
@@ -130,7 +131,7 @@ function SentItem({ a }: { a: Sent }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold [overflow-wrap:anywhere]">{a.title}{a.important && <Badge tone="warn">Quan trọng</Badge>}{a.recalled_at && <Badge>Đã thu hồi</Badge>}</div>
-          <div className="text-xs text-muted-foreground">{fmtTime(a.created_at)}</div>
+          <div className="text-xs text-muted-foreground">{formatWhen(a.created_at)}</div>
         </div>
         <div className="flex items-center gap-1.5">
           <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="rounded-full"><Badge tone="ok" className="cursor-pointer">Đã đọc {a.read_count}/{a.recipient_count}</Badge></button>
@@ -150,7 +151,7 @@ function ReceivedItem({ a }: { a: Received }) {
       <div className="flex flex-wrap items-center gap-1.5 font-semibold [overflow-wrap:anywhere]">
         {!a.read && <span aria-label="Chưa đọc" className="size-2 shrink-0 rounded-full bg-primary" />}{a.title}{a.important && <Badge tone="warn">Quan trọng</Badge>}
       </div>
-      <div className="text-xs text-muted-foreground">{a.sender} · {fmtTime(a.created_at)}</div>
+      <div className="text-xs text-muted-foreground">{a.sender} · {formatWhen(a.created_at)}</div>
       {a.body && <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">{a.body}</p>}
     </li>
   );
@@ -198,7 +199,7 @@ export function AnnouncementsDialog({ mode, onClose }: { mode: AnnMode; onClose:
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary-border bg-primary-soft text-primary"><Send size={20} aria-hidden /></span>
           <span className="min-w-0">
             <span className="block text-base font-semibold leading-tight">Thông báo chung</span>
-            <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground">Quản lý thông báo nội bộ &amp; theo dõi trạng thái người nhận</span>
+            <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground">Quản lý thông báo nội bộ và theo dõi trạng thái người nhận</span>
           </span>
         </span>
       }

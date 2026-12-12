@@ -67,7 +67,7 @@ export function OverviewBody() {
     <div className="flex flex-col gap-5">
       <PageTitle actions={a.manage ? (
         <>
-          <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })} data-testid="onb-open-plans"><FileText size={14} aria-hidden />Lộ trình & mẫu</Button>
+          <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })} data-testid="onb-open-plans"><FileText size={14} aria-hidden />Lộ trình và mẫu</Button>
           <Button onClick={() => setAssign(true)} data-testid="onb-assign"><Plus size={14} aria-hidden />Gắn lộ trình</Button>
         </>
       ) : undefined}>Tổng quan</PageTitle>
@@ -93,7 +93,7 @@ export function OverviewBody() {
             <span className="mb-3.5 flex size-12 items-center justify-center rounded-2xl border border-primary-border bg-primary-soft text-primary" aria-hidden><Inbox size={22} /></span>
             <h3 className="text-base font-bold text-foreground">Chưa có nhân sự nào đang onboard</h3>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              {a.manage && <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })}>Mở Lộ trình & mẫu</Button>}
+              {a.manage && <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })}>Mở Lộ trình và mẫu</Button>}
               {completed > 0 && <Button variant="ghost" onClick={() => setF({ status: "completed" })}>Xem nhân sự đã hoàn thành ({completed})</Button>}
             </div>
           </div>

@@ -7,7 +7,8 @@ import { Button, ConfirmDialog, ErrorText } from "@/components/ui/form";
 import { PersonChip } from "@/components/ui/person";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, fmtTime } from "@/lib/api";
+import { api } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { SkillUploadDialog } from "./upload";
 import { ChipTabs, CLIENT_LABEL, CodeFrame, CopyButton, GROUP_LABEL, StateBadge, TagChips } from "../library/common";
 
@@ -98,7 +99,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <PersonChip person={{ id: s.author.id, full_name: s.author.name }} />
                 <span><span data-testid="download-count">{s.download_count}</span> lượt tải</span>
-                {s.published_at && <span>duyệt {fmtTime(s.published_at)}</span>}
+                {s.published_at && <span>duyệt {formatWhen(s.published_at)}</span>}
               </div>
               <div className="mt-2 flex flex-wrap gap-1">{s.clients.map((c) => <Badge key={c} tone="info">{CLIENT_LABEL[c] ?? c}</Badge>)}</div>
               <TagChips tags={s.tags} />
@@ -161,7 +162,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
             {tab === "versions" && (
               <section>
                 <ul className="flex flex-col gap-1 text-sm" data-testid="versions">
-                  {versions.data?.items.map((v) => <li key={v.version} className="flex flex-wrap items-center gap-2 rounded-md border border-border-soft px-3 py-2">Bản {v.version}<StateBadge state={v.status} />{v.published_at && <span className="text-xs text-muted-foreground">{fmtTime(v.published_at)}</span>}</li>)}
+                  {versions.data?.items.map((v) => <li key={v.version} className="flex flex-wrap items-center gap-2 rounded-md border border-border-soft px-3 py-2">Bản {v.version}<StateBadge state={v.status} />{v.published_at && <span className="text-xs text-muted-foreground">{formatWhen(v.published_at)}</span>}</li>)}
                 </ul>
                 {s.change_note && <p className="mt-2 text-sm text-muted-foreground">Ghi chú bản hiện tại: {s.change_note}</p>}
               </section>

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, Field, Input, Modal, Notice, PageTitle, Select, Table } from "@/components/ui/form";
 import { formatRelative } from "@soe/shared";
 import { api, fmtTime } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { useMe } from "@/lib/session";
 import { GoogleCard } from "./google-card";
 
@@ -422,7 +423,7 @@ export function TokenTable({ rows, onRevoke, owner, actions }: { rows: TokenRow[
               {t.decision_note && <div className="text-xs text-muted-foreground">{t.decision_note}</div>}
             </td>
             <td>{fmtTime(t.expires_at)}</td>
-            <td>{fmtTime(t.last_used_at)}</td>
+            <td>{formatWhen(t.last_used_at)}</td>
             <td className="whitespace-nowrap">
               {actions?.(t)}
               {onRevoke && (t.status === "active" || t.status === "pending") && (

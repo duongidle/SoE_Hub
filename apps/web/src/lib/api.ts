@@ -1,4 +1,5 @@
 import type { ErrorBody } from "@soe/shared";
+import { formatAbsolute } from "./format-date";
 
 export interface HealthResponse {
   status: "ok";
@@ -72,16 +73,8 @@ export function qs(params: Record<string, string | number | boolean | null | und
   return s ? `?${s}` : "";
 }
 
-const VN_ZONE = "Asia/Ho_Chi_Minh";
-
-/** Shows a timestamp as `dd/mm/yyyy HH:mm:ss` (24h, Vietnam time), the same everywhere in the UI. */
-export function fmtTime(v: string | null | undefined): string {
-  if (!v) return "—";
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return "—";
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: VN_ZONE, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
-  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}:${p.second}`;
-}
+/** Shows a timestamp as `dd/mm/yyyy HH:mm` (24h, Vietnam time, no seconds). For a value that is edited or parsed back; for reading use `formatWhen`. */
+export const fmtTime = (v: string | null | undefined): string => formatAbsolute(v);
 
 /** Parses `dd/mm/yyyy` or `dd/mm/yyyy HH:mm` (Vietnam time). Returns null when it is not a real date. */
 export function parseVnDateTime(text: string): Date | null {

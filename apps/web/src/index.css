@@ -200,7 +200,7 @@
   --opt-teal: oklch(0.9 0.05 195);
   --opt-pink: oklch(0.92 0.05 350);
   /* Dim layer behind a dialog or drawer, and the knob of a switch. */
-  --overlay: rgba(15, 23, 42, 0.22);
+  --overlay: rgba(15, 23, 42, 0.32);
   /* Chart axis text and the dashed cursor line. */
   --axis-text: #94a3b8;
   --axis-line: #dce0ec;

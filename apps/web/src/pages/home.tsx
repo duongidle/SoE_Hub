@@ -6,7 +6,7 @@ import { AnnouncementSide, OnboardingSide, RecentSide, RemindersSide } from "./h
 export function Home() {
   const me = useMe().data;
   return (
-    <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <h1 className="sr-only">Xin chào, {me?.user.full_name}</h1>
       <OnboardingSide />
       <DashboardTabs />

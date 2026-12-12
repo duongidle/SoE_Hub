@@ -51,7 +51,7 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
   const goto = (id: string | null) => void (nav as (o: unknown) => Promise<void>)(id ? { to: "/ai-hub/$id", params: { id }, search: (s: unknown) => s } : { to: "/ai-hub", search: (s: unknown) => s });
   const installOf = async (id: string) => (await qc.fetchQuery({ queryKey: ["aihub", "skill", id], queryFn: () => api<SkillDetail>("GET", `/aihub/skills/${id}`) })).install.claude_code;
   return (
-    <div className="mx-auto flex max-w-[1260px] flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageTitle
         actions={
           <>

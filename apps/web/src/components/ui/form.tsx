@@ -7,6 +7,8 @@ import { suggestMenuOpen } from "@/components/rich-editor/suggest-open";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
 import { useCrumbs, usePageChrome } from "@/lib/page-chrome";
+import type { PageAction } from "@/lib/page-actions";
+import { PageActionBar } from "@/components/ui/page-actions";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
@@ -21,12 +23,16 @@ export function buttonClass({ variant = "primary", className }: { variant?: Butt
   return cn("inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-[transform,background-color,border-color] duration-[130ms] ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 sm:min-h-8 sm:min-w-0", styles, className);
 }
 
-export function Button({ className, variant = "primary", loading, disabled, children, ...props }: React.ComponentProps<"button"> & { variant?: ButtonVariant; loading?: boolean }) {
-  return (
+export function Button({ className, variant = "primary", loading, disabled, disabledReason, children, ...props }: React.ComponentProps<"button"> & { variant?: ButtonVariant; loading?: boolean; /** Why the button is locked: shown beside it and as its tooltip while `disabled`. */ disabledReason?: string }) {
+  const why = disabled && disabledReason ? disabledReason : null;
+  const id = React.useId();
+  const btn = (
     <button
       type="button"
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      aria-describedby={why ? id : undefined}
+      title={why ?? props.title}
       className={buttonClass({ variant, className })}
       {...props}
     >
@@ -34,6 +40,8 @@ export function Button({ className, variant = "primary", loading, disabled, chil
       {children}
     </button>
   );
+  if (!why) return btn;
+  return <>{btn}<span id={id} className="text-xs text-muted-foreground">{why}</span></>;
 }
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
@@ -95,12 +103,13 @@ export function Notice({ children }: { children: React.ReactNode }) {
  * Page title. Inside the shell the breadcrumb already names the page, so the h1 stays only for screen readers (sr-only)
  * and the title becomes the last breadcrumb when the menu does not already say it. `actions` move to the top bar.
  */
-export function PageTitle({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
+export function PageTitle({ children, actions, items }: { children: React.ReactNode; actions?: React.ReactNode; items?: readonly PageAction[] }) {
   const chrome = usePageChrome();
   const text = typeof children === "string" ? children : null;
   useCrumbs(text);
   const add = chrome?.addActions;
-  const has = !!actions;
+  const has = !!actions || !!items?.length;
+  const node = has ? <>{actions}{items?.length ? <PageActionBar items={items} /> : null}</> : null;
   React.useLayoutEffect(() => {
     if (!add || !has) return;
     add(1);
@@ -110,13 +119,13 @@ export function PageTitle({ children, actions }: { children: React.ReactNode; ac
   if (chrome && text !== null) {
     return <>
       <h1 className="sr-only">{children}</h1>
-      {actions && slot ? createPortal(actions, slot) : null}
+      {node && slot ? createPortal(node, slot) : null}
     </>;
   }
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-lg font-semibold tracking-tight text-foreground">{children}</h1>
-      {actions && (slot ? createPortal(actions, slot) : <div className="flex flex-wrap gap-2">{actions}</div>)}
+      {node && (slot ? createPortal(node, slot) : <div className="flex flex-wrap gap-2">{node}</div>)}
     </div>
   );
 }
@@ -125,7 +134,7 @@ export function PageTitle({ children, actions }: { children: React.ReactNode; ac
 export function Table({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
-      <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-3 [&_td]:py-2 [&_th]:bg-grid-head [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
+      <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-3 [&_td]:py-2 [&_th]:bg-grid-head [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_td.num]:text-right [&_td.num]:tabular-nums [&_th.num]:text-right [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
     </div>
   );
 }
@@ -163,7 +172,7 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
           aria-describedby={undefined}
           onEscapeKeyDown={(e) => { if (suggestMenuOpen()) e.preventDefault(); }}
           className={cn(
-            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-card border border-border bg-card shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-card",
+            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-[20px] border border-border bg-card shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]",
             panel ? "flex flex-col overflow-hidden" : "contain-scroll-y overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
             maxWidth ?? (wide ? "max-w-2xl" : "max-w-lg"),
           )}

@@ -71,7 +71,7 @@ export function TemplatePage() {
   );
   return (
     <div className="-mx-4 -my-4 flex min-h-0 flex-1 flex-col sm:-mx-6 lg:flex-row" data-testid="template-page">
-      <PageTitle actions={<Button onClick={() => setCreating(true)}><Plus size={14} aria-hidden /> Tạo bảng template</Button>}>Template</PageTitle>
+      <PageTitle actions={<Button onClick={() => setCreating(true)}><Plus size={14} aria-hidden /> Tạo bảng mẫu</Button>}>Mẫu</PageTitle>
       {list.length === 0 ? (
         <div className="w-full p-4 sm:p-6"><EmptyState title="Chưa có bảng template nào" hint={roles.includes("manager") || roles.includes("leader") ? "Tạo bảng template đầu tiên cho cây hoặc team của bạn." : undefined} /></div>
       ) : (
@@ -96,7 +96,7 @@ export function TemplatePage() {
             </div>
           </nav>
           <div className="min-w-0 flex-1 p-4 sm:p-6 lg:overflow-y-auto">
-            <div className="mx-auto flex max-w-[920px] flex-col gap-4">
+            <div className="flex flex-col gap-4">
               {search.template ? <TemplatePanel key={search.template} id={search.template} focusColumn={search.column} leaderName={leaderName} /> : null}
             </div>
           </div>

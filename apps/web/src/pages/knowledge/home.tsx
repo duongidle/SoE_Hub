@@ -96,7 +96,7 @@ export function KnowledgeHomePage() {
   const pickTag = (t: string) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "" }); };
   const total = res.data?.length;
   return (
-    <div className="mx-auto flex max-w-[1260px] flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageTitle
         actions={
           <>

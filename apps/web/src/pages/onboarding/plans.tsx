@@ -59,7 +59,7 @@ export function PlanListPage() {
   const rows = list.data;
   return (
     <div>
-      <PageTitle actions={<Button onClick={() => setDlg("create")} data-testid="plan-new">Tạo lộ trình</Button>}>Lộ trình & mẫu</PageTitle>
+      <PageTitle actions={<Button onClick={() => setDlg("create")} data-testid="plan-new">Tạo lộ trình</Button>}>Lộ trình và mẫu</PageTitle>
       <div className="mb-4"><ChipFilter label="Loại lộ trình" value={scope} onChange={setScope} items={[{ value: "all", label: "Tất cả" }, { value: "mine", label: "Của tôi" }, { value: "template", label: "Mẫu" }]} /></div>
       {list.error ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : list.isLoading ? <div aria-busy="true" className="flex flex-col gap-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /><p className="sr-only">Đang tải...</p></div> : rows.length === 0 ? (
         <EmptyState title="Chưa có lộ trình" hint="Nhân bản lộ trình mẫu hoặc tạo mới." cta={{ label: "Tạo lộ trình", onClick: () => setDlg("create") }} />

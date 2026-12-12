@@ -81,7 +81,7 @@ export function ViewTools({ columns, config, dead, change, search, onSearch, onC
     columns: { id: "columns", icon: icon(EyeOff), label: hiddenCount ? `Ẩn ${hiddenCount} cột` : "Ẩn cột", active: hiddenCount > 0 || frozen > 0, ariaLabel: hiddenCount ? `Ẩn cột, ${hiddenCount} cột đang ẩn` : "Ẩn cột" },
     colors: { id: "colors", icon: icon(PaintBucket), label: "Tô màu", count: colorN, active: colorN > 0 },
     time: { id: "time", icon: icon(CalendarRange), label: "Thời gian", active: !!config.time_filter },
-    density: { id: "density", icon: icon(Rows3), label: `Dòng: ${ROW_HEIGHT_LABELS[rowHeight]}` },
+    density: { id: "density", icon: icon(Rows3), label: `Mật độ: ${ROW_HEIGHT_LABELS[rowHeight]}` },
   };
   const foldable = FOLD_ORDER.filter((id) => id !== "time" || dateCols.length > 0);
 

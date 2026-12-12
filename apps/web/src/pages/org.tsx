@@ -12,6 +12,7 @@ import { Button, ErrorText, Field, Input, Modal, PageTitle, Select, Table } from
 import { Segmented } from "@/components/ui/segmented";
 import { Avatar } from "@/components/ui/person";
 import { api, apiList, fmtTime, qs } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { can, useMe, type UserView } from "@/lib/session";
 
 type Row = UserView & { manager_name: string | null; leader_name: string | null; created_at: string };
@@ -47,8 +48,8 @@ export function OrgPage() {
   const memberNames = disambiguate(members.data ?? []);
   const writable = can(me, "org:member:write");
   return (
-    <div className="mx-auto max-w-[1280px]">
-      <PageTitle actions={writable && <Button onClick={() => setEditing("new")}><UserPlus size={14} aria-hidden />Thêm người</Button>}>Org chart</PageTitle>
+    <div className="w-full">
+      <PageTitle actions={writable && <Button onClick={() => setEditing("new")}><UserPlus size={14} aria-hidden />Thêm người</Button>}>Sơ đồ tổ chức</PageTitle>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented role="tab" value={tab} onChange={setTab} label="Cách xem" items={[{ value: "table", label: "Bảng" }, { value: "tree", label: "Dạng cây" }]} />
         {tab === "table" && (
@@ -352,7 +353,7 @@ function MemberForm({ row, onClose }: { row: Row | null; onClose: () => void }) 
     },
   });
   return (
-    <Modal title={row ? `Sửa: ${row.full_name}` : "Thêm người vào org chart"} open onClose={onClose}>
+    <Modal title={row ? `Sửa: ${row.full_name}` : "Thêm người vào sơ đồ tổ chức"} open onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -456,7 +457,7 @@ function MemberDetail({ row, onClose }: { row: Row; onClose: () => void }) {
           <div className="min-w-0">
           <div className="[overflow-wrap:anywhere]">{row.email}</div>
           <div className="text-muted-foreground">
-            {roleText(row)} · <StatusBadge s={row.status} /> · Đăng nhập gần nhất: {fmtTime(row.last_login_at)}
+            {roleText(row)} · <StatusBadge s={row.status} /> · Đăng nhập gần nhất: {formatWhen(row.last_login_at)}
           </div>
           </div>
         </div>
