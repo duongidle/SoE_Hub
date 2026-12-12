@@ -164,10 +164,10 @@ function Counts({ data }: { data: WorkloadData }) {
  * The Workload of one person over 14 days (design 8.1). `personId` empty = mine (suggestions can be accepted); another person's (a Leader or a
  * Manager reading their staff) is read only.
  */
-export function WorkloadView({ personId, onOpen }: { personId?: string; onOpen?: (id: string) => void }) {
+export function WorkloadView({ personId, onOpen, initialDate }: { personId?: string; onOpen?: (id: string) => void; initialDate?: string }) {
   const q = useWorkload(personId);
   const google = useGoogle(!personId);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(initialDate ?? null);
   if (q.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" /></div>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const data = q.data!;

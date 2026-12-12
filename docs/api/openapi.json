@@ -63173,6 +63173,37 @@
                               },
                               "truncated": {
                                 "type": "boolean"
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "planned_minutes": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "capacity_minutes": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "overloaded": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "planned_minutes",
+                                    "capacity_minutes",
+                                    "overloaded"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -63186,7 +63217,8 @@
                               "no_estimate",
                               "unscheduled",
                               "overdue",
-                              "truncated"
+                              "truncated",
+                              "days"
                             ],
                             "additionalProperties": false
                           }

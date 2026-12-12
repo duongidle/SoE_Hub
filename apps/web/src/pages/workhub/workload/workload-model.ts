@@ -21,7 +21,10 @@ export interface WorkloadConfig {
 }
 export interface StaffWorkloadRow {
   id: string; full_name: string; shift: Range & { is_default: boolean }; planned_min: number; capacity_min: number; private_min: number; overloaded_days: number; no_estimate: number; unscheduled: number; overdue: number; truncated: boolean;
+  /** Each day of the range, counted by the server (same numbers as the Workload of the person). */
+  days: StaffDay[];
 }
+export interface StaffDay { date: string; planned_minutes: number; capacity_minutes: number; overloaded: boolean }
 export interface StaffWorkload { from: string; to: string; total: number; page: number; page_size: number; people: StaffWorkloadRow[] }
 
 /** "1h30", "45p", "0" (a day with nothing planned). */
@@ -36,6 +39,14 @@ export function dayTone(d: Pick<WDay, "working" | "overloaded" | "fill_pct">): D
   if (!d.working) return "off";
   if (d.overloaded) return "over";
   return d.fill_pct >= 90 ? "busy" : "ok";
+}
+
+export type HeatTone = "off" | "ok" | "busy" | "over";
+/** A cell of the staff heat map: nothing to plan (not a working day), up to 80% of the capacity, up to 100%, over (the server's own overloaded flag also counts). */
+export function heatTone(d: Pick<StaffDay, "planned_minutes" | "capacity_minutes" | "overloaded">): HeatTone {
+  if (d.capacity_minutes <= 0 && d.planned_minutes <= 0) return "off";
+  if (d.overloaded || d.planned_minutes > d.capacity_minutes) return "over";
+  return d.planned_minutes > d.capacity_minutes * 0.8 ? "busy" : "ok";
 }
 
 /** "+1h30" over the capacity (nothing when the day is not overloaded). */

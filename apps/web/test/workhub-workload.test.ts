@@ -3,7 +3,7 @@ import { decideResize, vnInstant } from "../src/pages/workhub/list-views/drag-ru
 import { resizedEnd } from "../src/pages/workhub/list-views/calendar-model";
 import { checkHours, checkRange, checkShifts, isWorkloadKey, moveItem } from "../src/pages/workhub/workload/settings-model";
 import { checkQuiet } from "../src/pages/notify/quiet-model";
-import { dayLabel, dayTone, fillText, hoursText, inLunch, overText, privateText, stripDates, suggestedSlot, suggestionText } from "../src/pages/workhub/workload/workload-model";
+import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, overText, privateText, stripDates, suggestedSlot, suggestionText } from "../src/pages/workhub/workload/workload-model";
 
 const LUNCH = { start: "12:00", end: "13:30" };
 const SHIFT = { start: "08:30", end: "18:00" };
@@ -102,5 +102,19 @@ describe("settings of the Workload", () => {
   it("checks the quiet hours", () => {
     expect(checkQuiet({ enabled: true, from: "21:00", to: "07:30", days: [0] })).toBeNull();
     expect(checkQuiet({ enabled: true, from: "", to: "07:30", days: [] })).not.toBeNull();
+  });
+});
+
+describe("staff heat map", () => {
+  const d = (planned_minutes: number, capacity_minutes: number, overloaded = false) => ({ planned_minutes, capacity_minutes, overloaded });
+  it("colours by planned against capacity: up to 80% green, up to 100% yellow, over red, nothing to plan grey", () => {
+    expect(heatTone(d(0, 0))).toBe("off");
+    expect(heatTone(d(0, 480))).toBe("ok");
+    expect(heatTone(d(384, 480))).toBe("ok");
+    expect(heatTone(d(385, 480))).toBe("busy");
+    expect(heatTone(d(480, 480))).toBe("busy");
+    expect(heatTone(d(481, 480))).toBe("over");
+    expect(heatTone(d(60, 0))).toBe("over");
+    expect(heatTone(d(470, 480, true))).toBe("over");
   });
 });
