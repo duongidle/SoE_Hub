@@ -274,6 +274,9 @@ const notifySend: StepFn = async (env, node, cfg, iteration) => {
   const action = cfg.action as { object_type: string; object_id: string } | undefined;
   const actionObject = action ? { type: action.object_type, id: need(action.object_id, env, "Mã đối tượng của nút Cần xử lý") } : null;
   // Grouping (the old due reminders: over N notices to one person in one tick, one notice with the count): only for the runs of a tick (`trigger.batch`), never in a trial run.
+  // A notice that cannot be switched off: the Manager of a tree only (checked again here, the flow may have been stored behind publish_check).
+  const mandatory = cfg.mandatory === true;
+  if (mandatory && env.auto.kind !== "tree") throw new StepError("mandatory_tree_only", "Thông báo không tắt được chỉ dùng trong automation của cây.");
   const group = cfg.group as { over: number; title: string; body: string } | undefined;
   const batch = env.run.trigger.batch;
   const counts = group && batch && env.mode === "real" ? await batchCounts(env, node.id, batch, group.over, (sib) => recipientsOf(sib, node, cfg.recipients as Recipient[], iteration)) : null;
@@ -285,6 +288,7 @@ const notifySend: StepFn = async (env, node, cfg, iteration) => {
   if (singles.length)
     sent += await notify.send(env.db as Db, {
       type: NOTIFICATION_TYPES.automationMessage,
+      ...(mandatory ? { mandatory: true } : {}),
       recipients: singles.map((userId) => ({ userId, key: node.id })),
       actor,
       object: actionObject ?? { type: "automation", id: env.auto.id },
@@ -300,6 +304,7 @@ const notifySend: StepFn = async (env, node, cfg, iteration) => {
     const count = (u: string): string => String(counts?.get(u) ?? 0);
     sent += await notify.send(env.db as Db, {
       type: NOTIFICATION_TYPES.automationMessage,
+      ...(mandatory ? { mandatory: true } : {}),
       recipients: [...grouped].map((userId) => ({ userId, key: "group" })),
       actor,
       object: { type: "automation", id: env.auto.id },

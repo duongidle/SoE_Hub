@@ -106,6 +106,8 @@ export interface SendInput {
   category?: string;
   priority?: Priority;
   object?: { type: string; id: string } | null | ((ctx: unknown) => { type: string; id: string } | null);
+  /** True: the person cannot switch this notice off (as a mandatory type); the sender must be allowed to say so. */
+  mandatory?: boolean;
   /** Overrides the type's default: this notification is (true) or is not (false) something to do. */
   action?: boolean;
   actor?: ActorRef | null;
@@ -141,7 +143,7 @@ export async function sendNotification(db: Db, input: SendInput, opts: { selfNot
   const def = byType.get(input.type);
   const category = input.category ?? def?.category ?? "system";
   const priority = input.priority ?? def?.priority ?? "normal";
-  const mandatory = def?.mandatory ?? false;
+  const mandatory = input.mandatory ?? def?.mandatory ?? false;
   const selfNotify = opts.selfNotify ?? def?.selfNotify ?? false;
 
   const targets = new Map<string, Target & object>();

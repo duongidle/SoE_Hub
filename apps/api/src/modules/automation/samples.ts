@@ -58,6 +58,7 @@ function reminderFlow(o: { tableId: string; column: string; condition: unknown; 
       body: `${o.what} "{t1.deal_name}" ${o.verb} ngày {t1.date_vn} (${whenText(m)}).`,
       link: o.link,
       // As the old rule: only an instalment is something to do ("Cần xử lý", settled when its money is confirmed); over `GROUP_OVER` rows to one person in a tick, one notice with the count.
+      mandatory: true, // like the old rule (`deal.due`): the Manager's reminder cannot be switched off by the people it names
       ...(o.action ? { action: o.action } : {}),
       group: { over: GROUP_OVER, title: `{count} ${o.noun} ${o.verb} ${whenText(m)}`, body: `Bạn có {count} ${o.noun} ${o.verb} ${whenText(m)}. Mở danh sách để xem.` },
     }, `Nhắc ${whenText(m)}`);

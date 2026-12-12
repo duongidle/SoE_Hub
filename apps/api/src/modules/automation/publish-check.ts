@@ -55,7 +55,7 @@ function referencesOf(value: unknown, path: string[] = [], out: { nodeId: string
  * Checks a flow before it can be published (design module13 8.6): exactly one trigger; a tree without loops or orphan nodes; every required cell filled;
  * every variable and formula reference points at a step above the node; no operation an automation may not call; at most 60 nodes.
  */
-export function checkFlow(raw: unknown, env: CheckEnv): FlowIssue[] {
+export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal"): FlowIssue[] {
   const parsed = parseFlowStructure(raw);
   if (!parsed.ok) return parsed.issues;
   const { nodes, edges } = parsed.flow;
@@ -130,6 +130,7 @@ export function checkFlow(raw: unknown, env: CheckEnv): FlowIssue[] {
       const ok = isOperationAllowedForAutomation(op);
       if (!ok.allowed) issues.push(issue(n.id, ok.reason === "no_menu" && !op ? "operation_unknown" : "operation_forbidden", ok.message, "operation"));
     }
+    if (n.type === "notify.send" && n.config.mandatory === true && kind === "personal") issues.push(issue(n.id, "mandatory_tree_only", "Thông báo không tắt được chỉ dùng trong automation của cây.", "mandatory"));
     if (n.type === "http.request" && n.config.sign_hmac === true && !n.config.connection_id) issues.push(issue(n.id, "hmac_needs_connection", "Ký HMAC cần chọn một Kết nối (khoá của Kết nối dùng để ký).", "connection_id"));
     if (n.type === "webhook.respond" && triggers[0]?.type !== "trigger.webhook") issues.push(issue(n.id, "respond_without_webhook", "Trả lời webhook chỉ dùng trong luồng khởi chạy bằng Webhook vào."));
   }

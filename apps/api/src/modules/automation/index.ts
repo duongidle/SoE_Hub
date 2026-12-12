@@ -305,7 +305,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       http: { method: "GET", path: "/automations/:id/publish-check" },
       handler: async (ctx, i) => {
         const { row } = await load(ctx, i.id);
-        const issues = checkFlow(row.draft, env);
+        const issues = checkFlow(row.draft, env, row.kind as "tree" | "personal");
         return { ok: issues.length === 0, issues };
       },
     }),
@@ -323,7 +323,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       handler: async (ctx, i) => {
         const { row, who: w } = await load(ctx, i.id);
         if (row.draftEtag !== i.etag) throw new AppError("conflict", "Bản nháp đã đổi sau lần kiểm. Tải lại rồi phát hành.", { reason: "draft_etag", current_etag: row.draftEtag });
-        const issues = checkFlow(row.draft, env);
+        const issues = checkFlow(row.draft, env, row.kind as "tree" | "personal");
         if (issues.length) throw new AppError("validation_error", `Chưa phát hành được: ${issues[0]!.message}`, { reason: "publish_check", issues: issues.slice(0, 50) as FlowIssue[], issue_count: issues.length });
         const [last] = (await ctx.db.execute(sql`SELECT coalesce(max(version), 0)::int AS v FROM automation_versions WHERE /*scope:system*/ automation_id = ${row.id}::uuid`)).rows as { v: number }[];
         const number = (last?.v ?? 0) + 1;

@@ -365,6 +365,8 @@ def("notify.send", "notify", {
     // "Cần xử lý": the notice is a thing to do about an object (an instalment); it is settled when the work is handled (Module 6 action, `notification/catalog.ts`).
     action: z.object({ object_type: z.enum(["deal_payment"]), object_id: Var }).optional(),
     // Grouping: when a person would get more than `over` notices of one tick (runs of the same moment of a date trigger), they get one notice with `{count}` instead.
+    // The notice cannot be switched off by the person (like `deal.due`): only in an automation of a tree (publish_check and the runner refuse it in a personal one).
+    mandatory: z.boolean().optional(),
     group: z.object({ over: z.number().int().min(1).max(1000), title: Text, body: Text }).optional(),
   }),
   outputSchema: () => [f("sent", "Số người nhận", "number")],

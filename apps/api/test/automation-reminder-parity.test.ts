@@ -151,3 +151,44 @@ describe("the sample \"Deal đóng\" runs whole", () => {
     expect(told[0]!.title).toBe('Deal "Công ty Đóng Deal" đã đóng');
   });
 });
+
+describe("the reminders of a tree cannot be switched off", () => {
+  it("a person who switched automation.message off still gets the reminder of the sample", async () => {
+    const userA1 = as(t, org.userA1.id);
+    await userA1("notification.settings.set", { disabled_types: [NOTIFICATION_TYPES.automationMessage] });
+    try {
+      const company = "Công ty Tắt Thông Báo";
+      const deal = await newDeal(mgrA, "PAR-5", company, null);
+      await mgrA("payment.schedule", { deal_id: deal, payments: [{ amount: 5_000_000, due: "2027-10-20" }] });
+      await drainOutbox(t);
+      expect(await runDateOffsetTick(t.c.db.db, at("2027-10-17", "08:40"))).toBeGreaterThan(0);
+      await settle();
+      const got = await notes(NOTIFICATION_TYPES.automationMessage, company);
+      expect(got.map((n) => n.user_id)).toEqual([org.userA1.id]);
+      // a notice of the same type without the flag is dropped for this person
+      const free = await mgrA("automation.automation.create", { kind: "tree", name: "Thông báo thường", flow: { nodes: [{ id: "t1", type: "trigger.manual", label: "t1", config: {} }, { id: "n1", type: "notify.send", label: "n1", config: { recipients: [{ kind: "user", user_id: org.userA1.id }], title: "Thông báo thường Tắt", body: "x" } }], edges: [{ source: "t1", target: "n1", handle: null }] } });
+      await mgrA("automation.automation.publish", { id: free.id, etag: free.draft_etag });
+      await mgrA("automation.automation.run_manual", { id: free.id, row_ids: [] }).catch(() => null);
+      await settle();
+      expect(await notes(NOTIFICATION_TYPES.automationMessage, "Thông báo thường Tắt")).toHaveLength(0);
+    } finally {
+      await userA1("notification.settings.set", { disabled_types: [] });
+    }
+  });
+
+  it("a personal automation cannot ask for it: publish_check says so, and the runner refuses a flow stored behind the check", async () => {
+    const flow = { nodes: [{ id: "t1", type: "trigger.manual", label: "t1", config: {} }, { id: "n1", type: "notify.send", label: "n1", config: { recipients: [{ kind: "user", user_id: org.userA1.id }], title: "Ép", body: "x", mandatory: true } }], edges: [{ source: "t1", target: "n1", handle: null }] };
+    const mine = as(t, org.userA1.id);
+    const a = await mine("automation.automation.create", { kind: "personal", name: "Cá nhân ép thông báo", flow });
+    const check = await mine("automation.automation.publish_check", { id: a.id });
+    expect(check.ok).toBe(false);
+    expect(check.issues.map((i: any) => i.code)).toContain("mandatory_tree_only");
+    // the same flow in a tree is fine
+    const tree = await mgrA("automation.automation.create", { kind: "tree", name: "Cây ép thông báo", flow });
+    expect((await mgrA("automation.automation.publish_check", { id: tree.id })).ok).toBe(true);
+    // behind the check (a trial run does not need the publish): the runner refuses
+    const test = await mine("automation.draft.test", { id: a.id });
+    expect(test.status).toBe("failed");
+    expect(test.steps.find((x: any) => x.node_id === "n1").error.code).toBe("mandatory_tree_only");
+  });
+});
