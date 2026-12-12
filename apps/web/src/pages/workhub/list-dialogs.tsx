@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Button, Field, Input, Modal, Select } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { patch, post, put, useAct, useFolders } from "./api";
+import { patch, post, put, useAct, useFolders, useTemplates } from "./api";
+import { IconPick } from "./list-icons";
+import { CreateFromTemplateDialog } from "./templates";
+import { cn } from "@/lib/utils";
 import { LIST_COLORS } from "./list-settings";
 import type { FolderBrief, ListBrief, ListDetail } from "./types";
 
@@ -15,16 +18,26 @@ function ColorPick({ value, onChange }: { value: string; onChange: (c: string) =
   );
 }
 
-/** New list (design 2.3): a name and a kind; everything else is set later in the settings. The creator becomes the list's manager. */
+const KIND_CARDS = [
+  { value: "team" as const, title: "List của team", text: "Đội ngũ của list và Manager của cây thấy việc trong list." },
+  { value: "personal" as const, title: "List cá nhân", text: "Chỉ bạn thấy list và việc bạn tự giao cho mình." },
+];
+
+/** New list (design 2.3; Module 12 V1-B): a name, a kind as two cards, and where to start from (an empty list or a template). The creator becomes the list's manager. */
 export function NewListDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const act = useAct();
   const folders = useFolders();
+  const templates = useTemplates();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"team" | "personal">("team");
   const [folder, setFolder] = useState("");
+  const [from, setFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const shared = (folders.data ?? []).filter((f) => f.scope === "shared");
+  const tpl = (templates.data ?? []).find((t) => t.id === from);
+  const [make, setMake] = useState(false);
   const submit = async () => {
+    if (tpl) { setMake(true); return; }
     setBusy(true);
     try {
       const r = await act(() => post<{ id: string }>("/workspace/lists", { name: name.trim(), kind, ...(kind === "team" && folder ? { folder_id: folder } : {}) }));
@@ -35,12 +48,21 @@ export function NewListDialog({ onClose, onCreated }: { onClose: () => void; onC
     <Modal title="List mới" open onClose={onClose} dirty={!!name.trim()}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void submit(); }}>
         <Field label="Tên list" required><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} aria-label="Tên list" data-testid="new-list-name" /></Field>
-        <Field label="Loại" hint={kind === "team" ? "Đội ngũ của list thấy việc trong list; Manager của cây cũng thấy." : "Chỉ bạn thấy list và việc bạn tự giao cho mình."}>
-          <Select value={kind} onChange={(e) => setKind(e.target.value as "team" | "personal")} aria-label="Loại list"><option value="team">List của team</option><option value="personal">List cá nhân</option></Select>
+        <div role="radiogroup" aria-label="Loại list" className="grid grid-cols-2 gap-2">
+          {KIND_CARDS.map((c) => (
+            <button key={c.value} type="button" role="radio" aria-checked={kind === c.value} aria-label={c.title} onClick={() => setKind(c.value)} className={cn("flex flex-col gap-1 rounded-card border p-3 text-left", kind === c.value ? "border-primary bg-primary-soft" : "border-border hover:border-primary-border")}>
+              <span className="text-sm font-semibold">{c.title}</span>
+              <span className="text-xs text-muted-foreground">{c.text}</span>
+            </button>
+          ))}
+        </div>
+        <Field label="Bắt đầu từ">
+          <Select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Bắt đầu từ"><option value="">List trống</option>{(templates.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>
         </Field>
-        {kind === "team" && shared.length > 0 && <Field label="Thư mục chung"><Select value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Thư mục chung"><option value="">Không nằm trong thư mục</option>{shared.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select></Field>}
-        <div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Huỷ</Button><Button type="submit" loading={busy} disabled={!name.trim()} data-testid="new-list-submit">Tạo list</Button></div>
+        {kind === "team" && shared.length > 0 && !tpl && <Field label="Thư mục chung"><Select value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Thư mục chung"><option value="">Không nằm trong thư mục</option>{shared.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select></Field>}
+        <div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Huỷ</Button><Button type="submit" loading={busy} disabled={!name.trim()} data-testid="new-list-submit">{tpl ? "Tiếp tục" : "Tạo list"}</Button></div>
       </form>
+      {make && tpl && <CreateFromTemplateDialog template={{ ...tpl, name: name.trim() || tpl.name }} onClose={() => setMake(false)} onCreated={(id) => { setMake(false); onClose(); onCreated(id); }} />}
     </Modal>
   );
 }
@@ -65,10 +87,8 @@ export function FolderDialog({ folder, scope, parent, canShared, onClose }: { fo
     <Modal title={folder ? "Sửa thư mục" : parent ? "Thư mục con mới" : "Thư mục mới"} open onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void submit(); }}>
         <Field label="Tên thư mục" required><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} aria-label="Tên thư mục" data-testid="folder-name" /></Field>
-        <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
-          <Field label="Icon"><Input value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={8} placeholder="Emoji" aria-label="Icon (emoji)" /></Field>
-          <Field label="Màu"><ColorPick value={color} onChange={setColor} /></Field>
-        </div>
+        <Field label="Icon"><IconPick value={icon} onChange={setIcon} /></Field>
+        <Field label="Màu"><ColorPick value={color} onChange={setColor} /></Field>
         {!folder && !parent && canShared && (
           <Field label="Loại" hint={sc === "shared" ? "Cả cây thấy thư mục này (chỉ khi có list họ mở được)." : "Chỉ bạn thấy, để sắp thanh bên theo ý mình."}>
             <Select value={sc} onChange={(e) => setSc(e.target.value as "shared" | "personal")} aria-label="Loại thư mục"><option value="shared">Thư mục chung</option><option value="personal">Thư mục của tôi</option></Select>

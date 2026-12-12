@@ -77,7 +77,7 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
           <Field label="Mức độ ưu tiên"><Select value={f.priority} onChange={(e) => set("priority", e.target.value)} aria-label="Mức độ ưu tiên của list"><option value="">Chưa đặt</option><option value="high">Cao</option><option value="medium">Trung bình</option><option value="low">Thấp</option></Select></Field>
           <Field label="Dạng xem mặc định"><Select value={VIEW_OPTIONS.some((o) => o.value === f.view) ? f.view : ""} onChange={(e) => set("view", e.target.value)} aria-label="Dạng xem mặc định">{VIEW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
         </div>
-        <Field label="Giờ mặc định cho việc trong list (phút)" hint="Việc chưa ước giờ tính tạm theo số này trong Workload; để trống thì dùng bảng giờ mặc định của hệ thống.">
+        <Field label="Giờ ước mặc định cho mỗi việc (phút)" hint="Việc chưa ước giờ tính tạm theo số này trong Workload; để trống thì dùng bảng giờ mặc định của hệ thống.">
           <Input type="number" min={1} max={1440} step={5} value={f.estMin} onChange={(e) => set("estMin", e.target.value)} aria-label="Giờ mặc định của list (phút)" data-testid="list-default-est" />
         </Field>
         {list.kind === "team" && (
@@ -146,6 +146,13 @@ function Team({ list, me }: { list: ListDetail; me: string }) {
   );
 }
 
+/** [permission, title, hint, value when never set]. */
+const PERMS = [
+  ["see_others", "Thấy việc của người khác", "Tắt: chỉ thấy việc mình giao, nhận, theo dõi, duyệt", true],
+  ["edit_sections", "Sửa nhóm công việc", "Thêm, sửa, xoá nhóm công việc", false],
+  ["edit_notes", "Sửa Mục tiêu, Ghi chú", "Sửa mục tiêu và ghi chú của list", false],
+] as const;
+
 function Rules({ list }: { list: ListDetail }) {
   const act = useAct();
   const can = list.can.manage;
@@ -162,23 +169,29 @@ function Rules({ list }: { list: ListDetail }) {
           <PersonSelect label="Người duyệt mặc định" allowClear onPick={(p) => void act(() => patch(`/workspace/lists/${list.id}`, { default_approver_id: p?.id ?? null, version: list.version }))} trigger={<Button variant="secondary"><PersonValue id={list.default_approver_id} name={list.default_approver_id ? people.get(list.default_approver_id)?.full_name : null} empty="Chưa chọn" plain /></Button>} />
         </div>
       </fieldset>
-      <div className="flex flex-col gap-1 border-t border-border-soft pt-3">
-        <h4 className="text-sm font-semibold">Ai thấy việc của người khác</h4>
-        <p className="text-xs text-muted-foreground">Tắt thì người thuộc vai trò đó chỉ thấy việc mình giao, nhận, theo dõi hoặc duyệt. Quản lý list luôn thấy hết. Tiến độ vẫn đếm mọi việc.</p>
-        <Switch label="Quản lý list" checked disabled onChange={() => undefined} />
-        {roles.map((r) => (
-          <Switch key={r} label={ROLE_LABEL[r]} disabled={!can} checked={list.matrix.see_others?.[r] ?? true} testid={`see-others-${r}`} onChange={(v) => void act(() => put(`/workspace/lists/${list.id}/permissions`, { role: r, permission: "see_others", allowed: v }))} />
-        ))}
+      <div className="flex flex-col gap-2 border-t border-border-soft pt-3" data-testid="settings-matrix">
+        <h4 className="text-sm font-semibold">Quyền theo vai trò</h4>
+        <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-card border border-border-soft text-sm">
+          <thead>
+            <tr className="bg-muted text-left text-xs text-muted-foreground"><th scope="col" className="px-3 py-2 font-medium">Quyền</th><th scope="col" className="w-24 px-2 py-2 text-center font-medium">{ROLE_LABEL.manager}</th>{roles.map((r) => <th key={r} scope="col" className="w-24 px-2 py-2 text-center font-medium">{ROLE_LABEL[r]}</th>)}</tr>
+          </thead>
+          <tbody>
+            {PERMS.map(([perm, title, hint, def]) => (
+              <tr key={perm} data-testid={perm === "see_others" ? undefined : `matrix-${perm}`}>
+                <th scope="row" className="border-t border-border-soft px-3 py-2 text-left font-normal"><span className="block font-medium">{title}</span><span className="block text-xs text-muted-foreground">{hint}</span></th>
+                <td className="border-t border-border-soft bg-muted/50 px-2 py-2 text-center"><input type="checkbox" checked disabled aria-label={`${title}: ${ROLE_LABEL.manager}`} className="size-4" /></td>
+                {roles.map((r) => (
+                  <td key={r} className="border-t border-border-soft px-2 py-2 text-center">
+                    <input type="checkbox" className="size-4 cursor-pointer disabled:cursor-not-allowed" disabled={!can} aria-label={`${title}: ${ROLE_LABEL[r]}`} data-testid={perm === "see_others" ? `see-others-${r}` : `${perm}-${r}`} checked={list.matrix[perm]?.[r] ?? def}
+                      onChange={(e) => void act(() => put(`/workspace/lists/${list.id}/permissions`, { role: r, permission: perm, allowed: e.target.checked }))} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="text-xs text-muted-foreground">Cột Quản lý list luôn đủ quyền và khoá.</p>
       </div>
-      {([["edit_sections", "Sửa nhóm", "Thêm, sửa, xoá nhóm công việc."], ["edit_notes", "Sửa ghi chú", "Sửa mục tiêu và ghi chú của list."]] as const).map(([perm, title, hint]) => (
-        <div key={perm} className="flex flex-col gap-1 border-t border-border-soft pt-3" data-testid={`matrix-${perm}`}>
-          <h4 className="text-sm font-semibold">{title}</h4>
-          <p className="text-xs text-muted-foreground">{hint} Quản lý list luôn sửa được.</p>
-          {roles.map((r) => (
-            <Switch key={r} label={ROLE_LABEL[r]} disabled={!can} checked={list.matrix[perm]?.[r] ?? false} testid={`${perm}-${r}`} onChange={(v) => void act(() => put(`/workspace/lists/${list.id}/permissions`, { role: r, permission: perm, allowed: v }))} />
-          ))}
-        </div>
-      ))}
     </div>
   );
 }

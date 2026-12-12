@@ -1,13 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Briefcase, CalendarClock, Clock, Flag, Hash, Repeat, Timer, User, X, Plus, List as ListIcon } from "lucide-react";
+import { Briefcase, CalendarClock, Clock, Flag, Hash, Plus, Repeat, Timer, User, X, List as ListIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, Input, Modal, Select } from "@/components/ui/form";
+import { Button, Input, Modal, Select, Textarea } from "@/components/ui/form";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { Popover } from "@/components/ui/popover";
+import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { post, quickParse, useAct, useMyLists, WS } from "./api";
+import { post, put, quickParse, taskPath, useAct, useMyLists, useTags, WS } from "./api";
+import { DuePicker, PersonSelect } from "./fields";
 import { dueText, estimateText, nameWithout, PRIORITY_LABEL, recurrenceText, tagName, vnTime } from "./model";
-import { DealChip, dealText } from "./row-bits";
-import type { DealCandidate, QuickParse, Task } from "./types";
+import { DealChip, DealSearch, dealText } from "./row-bits";
+import type { DealCandidate, QuickParse, QuickToken, RecurrenceRule, Task } from "./types";
+import { apiList, qs } from "@/lib/api";
 
 export interface QuickDefaults {
   /** Who receives the task when no @ is typed. */
@@ -17,6 +22,58 @@ export interface QuickDefaults {
   listId?: string | null;
   /** The Datahub row the task is stuck to (added from the detail pane of a row). A deal chosen with "$" takes its place. */
   row?: { table_id: string; row_id: string } | null;
+}
+
+const TOKEN_TONE: Record<QuickToken["kind"], string> = { date: "bg-primary-soft", time: "bg-primary-soft", range: "bg-primary-soft", estimate: "bg-primary-soft", recurrence: "bg-primary-soft", priority: "bg-bad-bg", assignee: "bg-ok-bg", list: "bg-info-bg", deal: "bg-info-bg", tag: "bg-warn-bg" };
+
+/** The text box: a mirror under it paints the words the server recognised (date, priority, @, ~, $, #) while the person types. */
+function MarkedInput({ value, tokens, inputRef, ...rest }: { value: string; tokens: QuickToken[]; inputRef: React.Ref<HTMLInputElement> } & Omit<React.ComponentProps<"input">, "value" | "ref">) {
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (const t of [...tokens].sort((a, b) => a.start - b.start)) {
+    if (t.start < at || t.end > value.length) continue;
+    parts.push(<span key={`t${at}`}>{value.slice(at, t.start)}</span>, <mark key={t.start} className={cn("rounded-[4px] text-transparent", TOKEN_TONE[t.kind])}>{value.slice(t.start, t.end)}</mark>);
+    at = t.end;
+  }
+  parts.push(<span key="rest">{value.slice(at)}</span>);
+  return (
+    <div className="relative min-w-0 flex-1">
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre rounded-[11px] border border-transparent px-3 py-[7px] text-[13px] leading-[22px] text-transparent" data-testid="quick-mirror">{parts}</div>
+      <Input ref={inputRef} value={value} {...rest} className="relative !bg-transparent text-[13px] leading-[22px]" />
+    </div>
+  );
+}
+
+/** One of the buttons under the name of the add box: filled when it has a value, dashed when empty. */
+function Slot({ icon: Icon, label, value, ...rest }: { icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; label: string; value?: string | null } & Omit<React.ComponentProps<"button">, "value">) {
+  return (
+    <button type="button" aria-label={value ? `${label}: ${value}` : label} {...rest} className={cn("inline-flex h-7 max-w-[11rem] items-center gap-1 rounded-full border px-2.5 text-xs", value ? "border-border bg-card text-foreground" : "border-dashed border-border text-muted-foreground hover:border-primary-border hover:text-foreground")}>
+      <Icon size={12} aria-hidden /><span className="truncate">{value || label}</span>
+    </button>
+  );
+}
+
+const REPEATS: { label: string; rule: RecurrenceRule }[] = [
+  { label: "Hằng ngày", rule: { freq: "day", interval: 1 } },
+  { label: "Các ngày làm việc", rule: { freq: "weekday", interval: 1 } },
+  { label: "Hằng tuần", rule: { freq: "week", interval: 1 } },
+  { label: "Hằng tháng", rule: { freq: "month", interval: 1, month_mode: "day" } },
+];
+const ESTIMATE_CHOICES = [15, 30, 45, 60, 90, 120, 180, 240, 480];
+
+/** What the person chose by hand in the add box; it wins over what was typed. `undefined` = nothing chosen. */
+interface Manual {
+  due?: { date: string; time: string | null };
+  priority?: "high" | "medium" | "low" | null;
+  estimate?: number | null;
+  recurrence?: RecurrenceRule | null;
+  tagIds?: string[];
+  planStart?: string;
+  planEnd?: string;
+  approval?: "required" | "none";
+  watchers?: { id: string; full_name: string }[];
+  parent?: { id: string; name: string } | null;
+  description?: string;
 }
 
 function Chip({ icon: Icon, children, onDrop, tone, label }: { icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; children: React.ReactNode; onDrop?: () => void; tone?: "warn"; label: string }) {
@@ -34,7 +91,7 @@ function Chip({ icon: Icon, children, onDrop, tone, label }: { icon: React.Compo
  * this shows what it understood as chips; a chip can be dropped (its text then stays in the name). Enter creates the task.
  * No list chosen = the task goes to the Inbox.
  */
-export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "Thêm việc: Gửi báo giá mai 15h !cao #demo @linh" }: { defaults?: QuickDefaults; autoFocus?: boolean; onCreated?: (t: Task) => void; placeholder?: string }) {
+export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCancel, placeholder = "Thêm việc: Gửi báo giá mai 15h !cao #demo @linh" }: { defaults?: QuickDefaults; autoFocus?: boolean; onCreated?: (t: Task) => void; placeholder?: string; /** The box of the dialog: buttons for every part, the lower part (Lịch làm, Cần duyệt, Người theo dõi, Việc cha, Mô tả) and a Việc / Họp switch. */ extended?: boolean; onCancel?: () => void }) {
   const qc = useQueryClient();
   const act = useAct();
   const lists = useMyLists();
@@ -45,7 +102,10 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
   const [listPick, setListPick] = useState<string | null>(null);
   const [dealPick, setDealPick] = useState<DealCandidate | null>(null);
   const [meeting, setMeeting] = useState(false);
+  const [manual, setManual] = useState<Manual>({});
   const [busy, setBusy] = useState(false);
+  const tagsQ = useTags("", !!extended);
+  const patchManual = (m: Manual) => setManual((c) => ({ ...c, ...m }));
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(text), 250);
@@ -55,7 +115,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
   // The preview belongs to the text it was made from; while a newer text is waiting the old chips stay (no flicker) but Enter re-parses.
   const p: QuickParse | undefined = text.trim() ? parse.data : undefined;
   const drop = (...kinds: string[]) => setDropped((s) => new Set([...s, ...kinds]));
-  const reset = () => { setText(""); setDebounced(""); setDropped(new Set()); setAssigneePick(null); setListPick(null); setDealPick(null); setMeeting(false); };
+  const reset = () => { setText(""); setDebounced(""); setDropped(new Set()); setAssigneePick(null); setListPick(null); setDealPick(null); setMeeting(false); setManual({}); };
 
   const submit = async () => {
     const raw = text.trim();
@@ -74,7 +134,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
       body.assignee_id = assignee ? assignee.id : cur.assignee_query !== null && !dropped.has("assignee") ? null : (defaults.assigneeId ?? null);
       const list = listPick ?? (cur.list_query !== null && !dropped.has("list") ? null : (defaults.listId ?? null));
       if (list) body.list_id = list;
-      const row = dealAsked && dealPick ? { table_id: dealPick.table_id, row_id: dealPick.row_id } : (defaults.row ?? null);
+      const row = dealPick ? { table_id: dealPick.table_id, row_id: dealPick.row_id } : (defaults.row ?? null);
       if (row) { body.row_table_id = row.table_id; body.row_id = row.row_id; }
       if (cur.priority && !dropped.has("priority")) body.priority = cur.priority;
       if (cur.estimate_min && !dropped.has("estimate")) body.estimate_min = cur.estimate_min;
@@ -96,7 +156,15 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
         if (planEnd) body.plan_end = planEnd;
         if (cur.recurrence && !dropped.has("recurrence") && dueDate) body.recurrence = cur.recurrence;
       }
-      const tagIds: string[] = [];
+      if (manual.due && !meeting) { body.due_date = manual.due.date; if (manual.due.time) body.due_time = manual.due.time; else delete body.due_time; dueDate = manual.due.date; }
+      if (manual.priority !== undefined) { if (manual.priority) body.priority = manual.priority; else delete body.priority; }
+      if (manual.estimate !== undefined) { if (manual.estimate) body.estimate_min = manual.estimate; else delete body.estimate_min; }
+      if (manual.planStart && !meeting) { body.plan_start = manual.planStart; if (manual.planEnd) body.plan_end = manual.planEnd; }
+      if (manual.recurrence !== undefined && !meeting) { if (manual.recurrence && body.due_date) body.recurrence = { rule: manual.recurrence, anchor: "due" }; else delete body.recurrence; }
+      if (manual.approval) body.approval = manual.approval;
+      if (manual.watchers?.length) body.watcher_ids = manual.watchers.map((w) => w.id);
+      if (manual.parent) { body.parent_id = manual.parent.id; delete body.list_id; }
+      const tagIds: string[] = [...(manual.tagIds ?? [])];
       for (const t of cur.resolved_tags) {
         if (dropped.has("tag") || dropped.has(`tag:${t.name.toLowerCase()}`)) continue;
         if (t.tag_id) tagIds.push(t.tag_id);
@@ -105,6 +173,11 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
       if (tagIds.length) body.tag_ids = tagIds;
       const made = await act(() => post<Task>("/workspace/tasks", body));
       if (made) {
+        const desc = manual.description?.trim();
+        if (desc) {
+          const json = { type: "doc", content: desc.split(/\n+/).map((l) => ({ type: "paragraph", content: [{ type: "text", text: l }] })) };
+          try { await put(taskPath(made.id, "/content/description"), { text: desc, json, version: 0 }); } catch { notify.error("Việc đã tạo nhưng chưa lưu được mô tả."); }
+        }
         notify.ok("Đã thêm việc.");
         reset();
         onCreated?.(made);
@@ -164,15 +237,142 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
     </div>
   );
 
+  const today = p?.today ?? "";
+  const marks = p && text === debounced && p.text === text.normalize("NFC") ? p.tokens : [];
+  const field = (
+    <MarkedInput inputRef={input} value={text} tokens={marks} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
+  );
+
+  if (!extended) {
+    return (
+      <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
+        <div className="flex items-center gap-2">
+          {field}
+          <Button type="button" variant={meeting ? "primary" : "secondary"} aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className="shrink-0">Họp</Button>
+          <Button type="submit" loading={busy} disabled={!text.trim()} className="shrink-0" aria-label="Thêm"><Plus size={16} aria-hidden /><span className="hidden sm:inline">Thêm</span></Button>
+        </div>
+        {chips}
+      </form>
+    );
+  }
+
+  const dueEff = manual.due ?? (p && p.due_date && !dropped.has("date") ? { date: p.due_date, time: p.due_time } : null);
+  const priEff = manual.priority !== undefined ? manual.priority : (p?.priority && !dropped.has("priority") ? p.priority : null);
+  const estEff = manual.estimate !== undefined ? manual.estimate : (p?.estimate_min && !dropped.has("estimate") ? p.estimate_min : null);
+  const recEff = manual.recurrence !== undefined ? manual.recurrence : (p?.recurrence && !dropped.has("recurrence") ? p.recurrence.rule : null);
+  const assEff = assigneePick ?? (p && !dropped.has("assignee") ? p.assignee : null);
+  const listEff = listPick ?? (p?.list_candidates.length === 1 && p.list_query !== null && !dropped.has("list") ? p.list_candidates[0]!.id : null) ?? defaults.listId ?? null;
+  const listName = (lists.data ?? []).find((l) => l.id === listEff)?.name;
+  const typedTags = p && !dropped.has("tag") ? p.resolved_tags.filter((t) => !dropped.has(`tag:${t.name.toLowerCase()}`)).map((t) => t.name) : [];
+  const manualTags = (tagsQ.data ?? []).filter((t) => (manual.tagIds ?? []).includes(t.id));
+  const tagText = [...typedTags, ...manualTags.map((t) => "#" + t.path)].join(" ");
+  const dropKinds = (...k: string[]) => drop(...k);
+  const hasList = !!listEff || !!manual.parent || !!defaults.listId;
   return (
-    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
-      <div className="flex items-center gap-2">
-        <Input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
-        <Button type="button" variant={meeting ? "primary" : "secondary"} aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className="shrink-0">Họp</Button>
-        <Button type="submit" loading={busy} disabled={!text.trim()} className="shrink-0" aria-label="Thêm"><Plus size={16} aria-hidden /><span className="hidden sm:inline">Thêm</span></Button>
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
+      {field}
+      <div className="flex flex-wrap items-center gap-1.5" data-testid="quick-slots">
+        <DuePicker label="Hạn" date={dueEff?.date ?? null} time={dueEff?.time ?? null}
+          onApply={(d, t) => { if (d) { patchManual({ due: { date: d, time: t } }); setDropped((s) => { const n = new Set(s); n.delete("date"); n.delete("time"); return n; }); } else { setManual((c) => ({ ...c, due: undefined })); dropKinds("date", "time"); } }}
+          trigger={<Slot icon={CalendarClock} label="Hạn" value={dueEff ? `${dueText(dueEff.date, null, today || dueEff.date)}${dueEff.time ? " " + dueEff.time : ""}` : null} />} />
+        <Menu align="start" trigger={<Slot icon={Flag} label="Ưu tiên" value={priEff ? PRIORITY_LABEL[priEff] : null} />}>
+          {(["high", "medium", "low"] as const).map((v) => <MenuItem key={v} onSelect={() => patchManual({ priority: v })}>{PRIORITY_LABEL[v]}</MenuItem>)}
+          <MenuItem onSelect={() => patchManual({ priority: null })}>Bỏ ưu tiên</MenuItem>
+        </Menu>
+        <PersonSelect label="Chọn người nhận" allowClear onPick={(x) => { if (x) { setAssigneePick(x as { id: string; full_name: string }); setDropped((s) => { const n = new Set(s); n.delete("assignee"); return n; }); } else { setAssigneePick(null); drop("assignee"); } }}
+          trigger={<Slot icon={User} label="Người nhận" value={assEff?.full_name ?? null} />} />
+        <Popover label="Chọn deal" width="w-[20rem]" modal trigger={<Slot icon={Briefcase} label="Deal" value={dealPick ? dealText(dealPick) : null} />}>
+          <div className="flex flex-col gap-2">
+            <DealSearch autoFocus onPick={(d) => setDealPick(d)} />
+            {dealPick && <Button variant="ghost" onClick={() => setDealPick(null)}>Bỏ deal</Button>}
+          </div>
+        </Popover>
+        <Menu align="start" trigger={<Slot icon={ListIcon} label="List" value={listName ?? null} />}>
+          {(lists.data ?? []).filter((l) => l.status === "active" || l.status === "paused").map((l) => <MenuItem key={l.id} onSelect={() => { setListPick(l.id); setDropped((s) => { const n = new Set(s); n.delete("list"); return n; }); }}>{l.name}</MenuItem>)}
+          {listPick && <MenuItem onSelect={() => setListPick(null)}>Bỏ list</MenuItem>}
+        </Menu>
+        <Popover label="Chọn tag" width="w-[16rem]" modal trigger={<Slot icon={Hash} label="Tag" value={tagText || null} />}>
+          <ul className="contain-scroll-y flex max-h-60 flex-col overflow-y-auto">
+            {(tagsQ.data ?? []).length === 0 && <li className="px-2 py-1 text-sm text-muted-foreground">Chưa có tag nào.</li>}
+            {(tagsQ.data ?? []).map((t) => (
+              <li key={t.id}><label className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"><input type="checkbox" className="size-4" checked={(manual.tagIds ?? []).includes(t.id)} onChange={(e) => patchManual({ tagIds: e.target.checked ? [...(manual.tagIds ?? []), t.id] : (manual.tagIds ?? []).filter((x) => x !== t.id) })} />#{t.path}</label></li>
+            ))}
+          </ul>
+        </Popover>
+        <Menu align="start" trigger={<Slot icon={Repeat} label="Lặp" value={recEff ? recurrenceText(recEff) : null} />}>
+          {REPEATS.map((r) => <MenuItem key={r.label} onSelect={() => patchManual({ recurrence: r.rule })}>{r.label}</MenuItem>)}
+          <MenuItem onSelect={() => patchManual({ recurrence: null })}>Không lặp</MenuItem>
+        </Menu>
+        <Menu align="start" trigger={<Slot icon={Timer} label="Giờ ước" value={estEff ? estimateText(estEff) : null} />}>
+          {ESTIMATE_CHOICES.map((m) => <MenuItem key={m} onSelect={() => patchManual({ estimate: m })}>{estimateText(m)}</MenuItem>)}
+          <MenuItem onSelect={() => patchManual({ estimate: null })}>Chưa ước</MenuItem>
+        </Menu>
       </div>
       {chips}
+      <div className="flex flex-col gap-2.5 border-t border-border-soft pt-3 text-[13px]">
+        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
+          <span className="text-muted-foreground">Lịch làm</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <Input type="datetime-local" aria-label="Bắt đầu" className="!w-auto" value={manual.planStart ?? ""} onChange={(e) => patchManual({ planStart: e.target.value ? `${e.target.value}:00+07:00` : undefined })} />
+            <Input type="datetime-local" aria-label="Kết thúc" className="!w-auto" disabled={!manual.planStart} value={manual.planEnd ?? ""} onChange={(e) => patchManual({ planEnd: e.target.value ? `${e.target.value}:00+07:00` : undefined })} />
+          </span>
+        </div>
+        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
+          <span className="text-muted-foreground">Cần duyệt</span>
+          <Select aria-label="Cần duyệt" value={manual.approval ?? ""} onChange={(e) => setManual((c) => ({ ...c, approval: (e.target.value || undefined) as Manual["approval"] }))}>
+            <option value="">Theo cấp trên</option><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option>
+          </Select>
+        </div>
+        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
+          <span className="text-muted-foreground">Người theo dõi</span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            {(manual.watchers ?? []).map((w) => <span key={w.id} className="inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs">{w.full_name}<button type="button" aria-label={`Bỏ ${w.full_name}`} className="grid size-5 place-items-center rounded-full hover:bg-muted" onClick={() => patchManual({ watchers: (manual.watchers ?? []).filter((x) => x.id !== w.id) })}><X size={11} aria-hidden /></button></span>)}
+            <PersonSelect label="Thêm người theo dõi" excludeIds={(manual.watchers ?? []).map((w) => w.id)} onPick={(x) => x && patchManual({ watchers: [...(manual.watchers ?? []), { id: x.id, full_name: x.full_name }] })} trigger={<Slot icon={Plus} label="Thêm người" />} />
+          </span>
+        </div>
+        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
+          <span className="text-muted-foreground">Việc cha</span>
+          <ParentPick value={manual.parent ?? null} onPick={(x) => patchManual({ parent: x })} />
+        </div>
+        <label className="flex flex-col gap-1"><span className="text-muted-foreground">Mô tả</span>
+          <Textarea rows={3} maxLength={4000} aria-label="Mô tả" placeholder="Xong thì có gì? Việc từ đâu, ai yêu cầu? Cần file nào?" value={manual.description ?? ""} onChange={(e) => patchManual({ description: e.target.value })} />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border-soft pt-3">
+        <Segmented label="Loại" role="radio" size="sm" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
+        {!hasList && <span className="text-xs text-muted-foreground">Thiếu list: việc vẫn vào Inbox</span>}
+        <span className="flex-1" />
+        {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Huỷ</Button>}
+        <Button type="submit" loading={busy} disabled={!text.trim()} aria-label="Thêm">Tạo việc</Button>
+      </div>
+      <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer select-none">Gõ nhanh</summary>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt>mai, t6, 25/12</dt><dd>hạn</dd><dt>15h, 15h-17h</dt><dd>giờ, lịch làm</dd><dt>!cao !tb !thấp</dt><dd>ưu tiên</dd><dt>@tên</dt><dd>người nhận</dd>
+          <dt>~</dt><dd>chọn list</dd><dt>$</dt><dd>chọn deal</dd><dt>#tag</dt><dd>tag</dd><dt>30p, 1h30</dt><dd>giờ ước</dd><dt>mỗi t2</dt><dd>lặp</dd>
+        </dl>
+      </details>
     </form>
+  );
+}
+
+/** Chooses the parent of a new sub-task: type part of its name. */
+function ParentPick({ value, onPick }: { value: { id: string; name: string } | null; onPick: (t: { id: string; name: string } | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 200); return () => clearTimeout(t); }, [q]);
+  const found = useQuery({ queryKey: [WS, "parent-pick", term], enabled: open && term.length > 0, queryFn: async () => (await apiList<Task>(`/workspace/tasks${qs({ filter: { field: "name", op: "contains", value: term }, status: "open", limit: 8 })}`)).data.filter((t) => !t.parent_id) });
+  return (
+    <Popover label="Chọn việc cha" open={open} onOpenChange={setOpen} width="w-[20rem]" modal trigger={<Slot icon={Plus} label="Không có" value={value?.name ?? null} />}>
+      <div className="flex flex-col gap-2">
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Gõ tên việc cha" aria-label="Tìm việc cha" />
+        <ul className="flex flex-col">
+          {(found.data ?? []).map((t) => <li key={t.id}><button type="button" onClick={() => { onPick({ id: t.id, name: t.name }); setOpen(false); }} className="flex min-h-9 w-full items-center rounded-lg px-2 text-left text-sm hover:bg-primary-soft"><span className="truncate">{t.name}</span></button></li>)}
+        </ul>
+        {value && <Button variant="ghost" onClick={() => { onPick(null); setOpen(false); }}>Bỏ việc cha</Button>}
+      </div>
+    </Popover>
   );
 }
 
@@ -180,8 +380,8 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, placeholder = "T
 export function QuickAddModal({ open, onClose, defaults }: { open: boolean; onClose: () => void; defaults?: QuickDefaults }) {
   if (!open) return null;
   return (
-    <Modal title="Thêm việc" open onClose={onClose}>
-      <QuickAdd autoFocus defaults={defaults} onCreated={onClose} />
+    <Modal title="Thêm việc" open onClose={onClose} wide>
+      <QuickAdd extended autoFocus defaults={defaults} onCreated={onClose} onCancel={onClose} />
     </Modal>
   );
 }

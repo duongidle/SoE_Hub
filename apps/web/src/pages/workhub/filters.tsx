@@ -105,10 +105,7 @@ function GroupBox({ node, depth, cols, onChange, meId, names }: { node: DraftGro
     <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-md border border-border p-2")} data-testid={depth > 0 ? "adv-subgroup" : "adv-group"}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Thoả</span>
-        <Select aria-label="Cách ghép các điều kiện" className="!w-auto" value={node.mode} onChange={(e) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: e.target.value as "and" | "or" }))}>
-          <option value="and">tất cả</option>
-          <option value="or">một trong</option>
-        </Select>
+        <Segmented label="Cách ghép các điều kiện" role="radio" size="sm" value={node.mode} onChange={(m) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: m }))} items={[{ value: "and", label: "tất cả" }, { value: "or", label: "một trong" }]} />
         <span className="text-muted-foreground">các điều kiện sau</span>
         {depth > 0 && <Button variant="ghost" className="ml-auto !px-2" aria-label="Xoá nhóm điều kiện" onClick={() => onChange(node.id, () => null)}><Trash2 size={16} aria-hidden /></Button>}
       </div>

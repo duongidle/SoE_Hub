@@ -1,5 +1,5 @@
 import { idToPath } from "@soe/shared";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { lastKind, useFocusActions } from "./focus/use-focus";
 import { useOpenSticky } from "./sticky/use-stickies";
@@ -14,12 +14,12 @@ import type { Dialog } from "./actions-context";
 import { useCanGcal } from "./gcal";
 import type { Task } from "./types";
 
-type Page = "root" | "status" | "priority" | "due";
+type Page = "root" | "status";
 
-function Item({ children, onClick, disabled, why, danger, more }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; why?: string | null; danger?: boolean; more?: boolean }) {
+function Item({ children, onClick, disabled, why, danger, more, hint }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; why?: string | null; danger?: boolean; more?: boolean; /** The key that does the same. */ hint?: string }) {
   return (
     <button type="button" role="menuitem" disabled={disabled} onClick={onClick} title={why ?? undefined} className={cn("flex min-h-11 w-full flex-col justify-center rounded-lg px-3 py-1.5 text-left outline-none hover:bg-primary-soft focus-visible:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8", danger && "text-bad")}>
-      <span className="flex items-center gap-2">{children}{more && <ChevronRight size={14} className="ml-auto text-muted-foreground" aria-hidden />}</span>
+      <span className="flex items-center gap-2">{children}{more && <ChevronRight size={14} className="ml-auto text-muted-foreground" aria-hidden />}{hint && <kbd className="ml-auto font-sans text-xs text-faint">{hint}</kbd>}</span>
       {disabled && why && <span className="text-xs font-normal text-muted-foreground">{why}</span>}
     </button>
   );
@@ -59,6 +59,9 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
     try { await navigator.clipboard.writeText(url); notify.ok("Đã sao chép link."); } catch { notify.error("Trình duyệt không cho sao chép."); }
   };
   const back = <Item onClick={() => setPage("root")}><ChevronLeft size={14} aria-hidden /> Quay lại</Item>;
+  const QUICK = ["Hôm nay", "Mai", "T2 tới"];
+  const chip = "inline-flex h-7 items-center justify-center rounded-md border border-border px-2 text-xs outline-none hover:bg-primary-soft focus-visible:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-50";
+  const PRI_TONE = { high: "text-bad", medium: "text-warn", low: "text-info" } as const;
 
   return (
     <PointPopover at={at} label={many ? `Menu của ${ids.length} việc` : `Menu của việc ${task.name}`} onClose={onClose}>
@@ -66,14 +69,25 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
         {many && <p className="px-3 py-1 text-xs text-muted-foreground">Áp cho {ids.length} việc đã chọn</p>}
         {page === "root" && (
           <>
-            {!many && <Item onClick={() => go(() => onOpen(task.id))}>Mở việc</Item>}
+            <div className="flex flex-col gap-1.5 border-b border-border-soft px-2 pb-2 pt-1" data-testid="task-menu-quick">
+              <div className="flex items-center gap-1" title={dueWhy ?? undefined}>
+                <span className="w-14 shrink-0 text-xs text-muted-foreground">Hạn</span>
+                {quickDays(vnToday()).map((q, i) => <button key={q.label} type="button" role="menuitem" disabled={!!dueWhy} aria-label={`Hạn: ${q.label}`} className={chip} onClick={() => go(() => void run(ids, { changes: { due_date: q.date } }))}>{QUICK[i]}</button>)}
+                <button type="button" role="menuitem" disabled={!!dueWhy} aria-label="Chọn ngày hạn" className={chip} onClick={() => go(() => ask({ kind: "due", ids }))}>…</button>
+                <button type="button" role="menuitem" disabled={!!dueWhy} aria-label="Bỏ hạn" title="Bỏ hạn" className={chip} onClick={() => go(() => void run(ids, { changes: { due_date: null, due_time: null } }))}><X size={12} aria-hidden /></button>
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="w-14 shrink-0 text-xs text-muted-foreground">Ưu tiên</span>
+                {(["high", "medium", "low"] as const).map((p) => <button key={p} type="button" role="menuitem" aria-label={`Ưu tiên: ${PRIORITY_LABEL[p]}`} title={PRIORITY_LABEL[p]} className={cn(chip, "w-9", PRI_TONE[p], task.priority === p && "bg-primary-soft")} onClick={() => go(() => void run(ids, { changes: { priority: p } }))}><Flag size={13} aria-hidden /></button>)}
+                <button type="button" role="menuitem" aria-label="Bỏ ưu tiên" title="Bỏ ưu tiên" className={chip} onClick={() => go(() => void run(ids, { changes: { priority: null } }))}><X size={12} aria-hidden /></button>
+              </div>
+            </div>
+            {!many && <Item hint="↵" onClick={() => go(() => onOpen(task.id))}>Mở việc</Item>}
             {!selected.has(task.id) && <Item onClick={() => go(() => onSelect(task.id))}>Chọn việc này</Item>}
-            {!many && isOpenStatus(task.status) && <Item onClick={() => go(() => void focus.start({ kind: lastKind(), task_id: task.id }))}>Focus việc này</Item>}
+            {!many && isOpenStatus(task.status) && <Item hint="F" onClick={() => go(() => void focus.start({ kind: lastKind(), task_id: task.id }))}>Focus việc này</Item>}
             {!many && <Item onClick={() => go(() => void openSticky(task.id))}>Mở thành Sticky note</Item>}
             {!many && gcalOk && <Item onClick={() => go(() => ask({ kind: "gcal", ids: [task.id] }))}>Ghi vào Google Calendar…</Item>}
             <Item more onClick={() => setPage("status")}>Trạng thái</Item>
-            <Item more onClick={() => setPage("priority")}>Ưu tiên</Item>
-            <Item more disabled={!!dueWhy} why={dueWhy} onClick={() => setPage("due")}>Hạn</Item>
             <Item onClick={() => go(() => ask({ kind: "assignee", ids }))}>Người nhận…</Item>
             <Item onClick={() => go(() => ask({ kind: "list", ids }))}>Dời tới list…</Item>
             <Item onClick={() => go(() => ask({ kind: "section", ids }))}>Nhóm công việc…</Item>
@@ -82,12 +96,10 @@ export function TaskMenu({ task, at, selected, byId, me, canDep, onClose, onOpen
             {canDep && !many && <Item onClick={() => go(() => ask({ kind: "dep", ids: [task.id] }))}>Nối phụ thuộc với…</Item>}
             {!many && <Item onClick={() => go(() => void copy())}>Sao chép link</Item>}
             <div className="my-1 h-px bg-border" />
-            <Item danger onClick={() => go(() => ask({ kind: "cancel", ids }))}>Huỷ…</Item>
+            <Item danger hint="Del" onClick={() => go(() => ask({ kind: "cancel", ids }))}>Huỷ…</Item>
           </>
         )}
         {page === "status" && <>{back}{BULK_STATUS.map((s) => <Item key={s.value} onClick={() => go(() => void run(ids, { status: s.value }))}>{s.label}</Item>)}</>}
-        {page === "priority" && <>{back}{(["high", "medium", "low"] as const).map((p) => <Item key={p} onClick={() => go(() => void run(ids, { changes: { priority: p } }))}>{PRIORITY_LABEL[p]}</Item>)}<Item onClick={() => go(() => void run(ids, { changes: { priority: null } }))}>Bỏ ưu tiên</Item></>}
-        {page === "due" && <>{back}{quickDays(vnToday()).map((q) => <Item key={q.label} onClick={() => go(() => void run(ids, { changes: { due_date: q.date } }))}>{q.label}</Item>)}<Item onClick={() => go(() => ask({ kind: "due", ids }))}>Chọn ngày…</Item><Item onClick={() => go(() => void run(ids, { changes: { due_date: null, due_time: null } }))}>Bỏ hạn</Item></>}
       </div>
     </PointPopover>
   );

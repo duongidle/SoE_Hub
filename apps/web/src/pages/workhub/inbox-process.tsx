@@ -53,16 +53,19 @@ export function InboxProcess({ me, onClose, onOpen }: { me: string; onClose: () 
           </div>
         ) : (
           <>
-            <p className="text-xs tabular-nums text-muted-foreground" data-testid="inbox-process-count">Còn {queue.length} việc · đã xử lý {handled}</p>
+            <div className="flex flex-col gap-1.5" data-testid="inbox-process-count">
+              <p className="flex items-center justify-between text-xs tabular-nums text-muted-foreground"><span>Việc {handled + skipped.length + 1} / {handled + skipped.length + queue.length}</span><span>đã xử lý {handled}</span></p>
+              <div role="progressbar" aria-label="Tiến độ xử lý Inbox" aria-valuemin={0} aria-valuemax={handled + skipped.length + queue.length} aria-valuenow={handled + skipped.length} className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.round(((handled + skipped.length) / (handled + skipped.length + queue.length)) * 100)}%` }} /></div>
+            </div>
             <div>
               <h3 className="text-base font-semibold [overflow-wrap:anywhere]" data-testid="inbox-process-name">{cur.name}</h3>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {missing.length > 0 ? <span className="text-warn">Còn thiếu: {missing.join(", ")}</span> : <span>Đủ thông tin, việc sẽ rời Inbox.</span>}
+              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {missing.length > 0 ? <span className="rounded-md bg-warn-bg px-1.5 py-0.5 text-warn">Thiếu {missing.join(", ")}</span> : <span>Đủ thông tin, việc sẽ rời Inbox.</span>}
                 {cur.due_date && <span>Hạn {dueText(cur.due_date, cur.due_at, today)}</span>}
                 {cur.priority && <span>Ưu tiên {PRIORITY_LABEL[cur.priority]!.toLowerCase()}</span>}
               </p>
             </div>
-            <div className="flex flex-col gap-1 text-xs font-medium">Ưu tiên (Alt+1, Alt+2, Alt+3)<PriorityPicker value={cur.priority} disabled={cur.kind === "meeting"} onChange={(v) => void upd({ priority: v })} /></div>
+            <div className="flex flex-col gap-1 text-xs font-medium"><span>Ưu tiên <kbd className="ml-1 font-sans font-normal text-faint">Alt+1 · 2 · 3</kbd></span><PriorityPicker value={cur.priority} disabled={cur.kind === "meeting"} onChange={(v) => void upd({ priority: v })} /></div>
             <label className="flex flex-col gap-1 text-xs font-medium">
               List
               <Select value={cur.list_id ?? ""} onChange={(e) => void upd({ list_id: e.target.value || null, section_id: null })} aria-label="List của việc" data-testid="inbox-process-list">
@@ -84,7 +87,7 @@ export function InboxProcess({ me, onClose, onOpen }: { me: string; onClose: () 
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-t border-border-soft pt-3">
               <Button variant="ghost" onClick={() => { onClose(); onOpen(cur.id); }}>Mở chi tiết</Button>
-              <span className="flex gap-2"><Button variant="secondary" onClick={skip} data-testid="inbox-process-skip">Bỏ qua (Alt+→)</Button><Button variant="ghost" onClick={onClose}>Xong</Button></span>
+              <span className="flex gap-2"><Button variant="secondary" onClick={skip} data-testid="inbox-process-skip">Bỏ qua (Alt+→)</Button><Button onClick={() => { if (missing.length > 0) skip(); }} data-testid="inbox-process-next">Lưu, sang việc sau</Button></span>
             </div>
           </>
         )}
