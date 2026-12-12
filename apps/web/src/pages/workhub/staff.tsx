@@ -6,7 +6,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/person";
-import { FilterCard } from "@/components/ui/filter-bar";
+import { FilterSearch } from "@/components/ui/filter-bar";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useListNames, useTaskPages, WS } from "./api";
@@ -41,7 +42,7 @@ function Person({ m, kind, me, open, onToggle, onOpen }: { m: StaffPerson; kind:
         <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground" data-testid="staff-counts">
           <span title="Đang mở">{m.open} mở</span>
           {m.late > 0 && <span className="font-medium text-bad" title="Quá hạn">{m.late} quá hạn</span>}
-          {m.review > 0 && <span title="Chờ duyệt">{m.review} chờ duyệt</span>}
+          {m.review > 0 && <span className="font-medium text-warn" title="Chờ duyệt">{m.review} chờ duyệt</span>}
         </span>
       </button>
       {open && (
@@ -71,7 +72,7 @@ export function StaffScreen({ me, onOpen }: { me: string; onOpen: (id: string) =
   const [tab, setTab] = useState<"tasks" | "workload" | "summary">("tasks");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-tabs">
-      <Segmented label="Tab" role="tab" size="sm" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc" }, { value: "workload", label: "Workload" }, { value: "summary", label: "Summary" }]} />
+      <UnderlineTabs label="Tab" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
       {tab === "tasks" ? <StaffTasks me={me} onOpen={onOpen} /> : tab === "workload" ? <StaffWorkloadTab onOpen={onOpen} /> : <StaffSummary />}
     </div>
   );
@@ -81,20 +82,25 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
   const staff = useStaff();
   const [kind, setKind] = useState<Kind>("open");
   const [shut, setShut] = useState<Set<string>>(new Set());
+  const [text, setText] = useState("");
   const toggle = (id: string) => setShut((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const needle = text.trim().toLowerCase();
+  const people = (staff.data?.people ?? []).filter((m) => !needle || m.full_name.toLowerCase().includes(needle));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff">
-      <FilterCard>
+      <div className="flex flex-wrap items-center gap-2">
         <Segmented label="Lọc việc" role="radio" size="sm" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở" }, { value: "late", label: "Quá hạn" }, { value: "review", label: "Chờ duyệt" }, { value: "closed", label: `Đóng ${staff.data?.days ?? 30} ngày` }]} />
-      </FilterCard>
+        <FilterSearch value={text} onChange={setText} placeholder="Tìm nhân viên" label="Tìm nhân viên" testid="staff-search" />
+      </div>
       <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-      <DepartedSection onOpen={onOpen} />
-      <div className="rounded-card border border-border bg-card shadow-card">
+      <div className="rounded-card border border-border-soft bg-card">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
           : (staff.data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
-          : staff.data!.people.map((m, i) => <Person key={m.id + kind} m={m} kind={kind} me={me} open={i < 3 ? !shut.has(m.id) : shut.has(m.id)} onToggle={() => toggle(m.id)} onOpen={onOpen} />)}
+          : people.length === 0 ? <EmptyState title="Không thấy nhân viên nào" />
+          : people.map((m, i) => <Person key={m.id + kind} m={m} kind={kind} me={me} open={i < 3 ? !shut.has(m.id) : shut.has(m.id)} onToggle={() => toggle(m.id)} onOpen={onOpen} />)}
       </div>
+      <DepartedSection onOpen={onOpen} />
       </div>
     </div>
   );

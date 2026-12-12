@@ -56,7 +56,7 @@ export function DepartedSection({ onOpen }: { onOpen: (id: string) => void }) {
     if (failed > 0) notify.error(text); else notify.ok(text);
   };
   return (
-    <section className="rounded-card border border-border bg-card shadow-card" data-testid="departed" aria-label="Việc của người đã rời">
+    <section className="rounded-card border border-warn-border bg-warn-bg/40" data-testid="departed" aria-label="Việc của người đã rời">
       <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-10">
         <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", shut && "-rotate-90")} />
         <span className="text-sm font-semibold">Việc của người đã rời</span>
