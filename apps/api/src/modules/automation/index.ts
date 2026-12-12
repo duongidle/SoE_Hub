@@ -102,6 +102,8 @@ const Summary = z.object({
   last_run_at: z.string().nullable(),
   /** Failed runs of the last 24 hours (hidden "no match" runs are not counted). */
   failed_24h: z.number().int(),
+  /** Runs of the last 24 hours (hidden "no match" runs are not counted). */
+  runs_24h: z.number().int(),
 });
 const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
 
@@ -121,15 +123,16 @@ async function summaries(db: Executor, rows: AutomationRow[]) {
     owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, owner_name: names.get((a.ownerUserId ?? a.treeManagerId)!)?.full_name ?? null,
     node_count: nodeCount(a), published_version: a.publishedVersionId ? (nums.get(a.publishedVersionId) ?? null) : null, version: a.version,
     created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
-    last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0,
+    last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0, runs_24h: stats.get(a.id)?.runs ?? 0,
   }));
 }
 /** The latest run and the failures of 24 hours of many automations, in one grouped query (no query per automation). A "no match" run (a trigger that looked at a row and let it go) is not a run people see. */
-async function runStats(db: Executor, ids: string[]): Promise<Map<string, { last: string | null; failed: number }>> {
+async function runStats(db: Executor, ids: string[]): Promise<Map<string, { last: string | null; failed: number; runs: number }>> {
   if (!ids.length) return new Map();
-  const r = await db.execute(sql`SELECT automation_id, max(created_at) AS last, count(*) FILTER (WHERE status = 'failed' AND created_at > now() - interval '24 hours')::int AS failed
+  const r = await db.execute(sql`SELECT automation_id, max(created_at) AS last, count(*) FILTER (WHERE status = 'failed' AND created_at > now() - interval '24 hours')::int AS failed,
+      count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS runs
     FROM automation_runs WHERE /*scope:system*/ automation_id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND NOT (status = 'skipped' AND reason = ${NO_MATCH_REASON}) GROUP BY automation_id`);
-  return new Map((r.rows as { automation_id: string; last: Date | string | null; failed: number }[]).map((x) => [x.automation_id, { last: x.last ? new Date(x.last).toISOString() : null, failed: x.failed }]));
+  return new Map((r.rows as { automation_id: string; last: Date | string | null; failed: number; runs: number }[]).map((x) => [x.automation_id, { last: x.last ? new Date(x.last).toISOString() : null, failed: x.failed, runs: x.runs }]));
 }
 async function detail(db: Executor, a: AutomationRow) {
   const [s] = await summaries(db, [a]);

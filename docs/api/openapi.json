@@ -34474,6 +34474,11 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "runs_24h": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -34492,7 +34497,8 @@
                           "created_at",
                           "updated_at",
                           "last_run_at",
-                          "failed_24h"
+                          "failed_24h",
+                          "runs_24h"
                         ],
                         "additionalProperties": false
                       }
@@ -34789,6 +34795,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -34850,6 +34861,7 @@
                         "updated_at",
                         "last_run_at",
                         "failed_24h",
+                        "runs_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35083,6 +35095,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35144,6 +35161,7 @@
                         "updated_at",
                         "last_run_at",
                         "failed_24h",
+                        "runs_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35443,6 +35461,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35504,6 +35527,7 @@
                         "updated_at",
                         "last_run_at",
                         "failed_24h",
+                        "runs_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35943,6 +35967,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -36004,6 +36033,7 @@
                         "updated_at",
                         "last_run_at",
                         "failed_24h",
+                        "runs_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -37520,6 +37550,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -37581,6 +37616,7 @@
                         "updated_at",
                         "last_run_at",
                         "failed_24h",
+                        "runs_24h",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -37985,6 +38021,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -38046,6 +38087,7 @@
                         "updated_at",
                         "last_run_at",
                         "failed_24h",
+                        "runs_24h",
                         "settings",
                         "draft",
                         "draft_etag"

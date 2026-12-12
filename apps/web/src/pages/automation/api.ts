@@ -26,6 +26,7 @@ export interface AutoSummary {
   /** The latest run that people see (null: never ran) and the failed runs of the last 24 hours, from the list itself. */
   last_run_at: string | null;
   failed_24h: number;
+  runs_24h: number;
 }
 export interface AutoDetail extends AutoSummary {
   settings: AutomationSettings;

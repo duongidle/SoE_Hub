@@ -9,9 +9,10 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const DB = "soe_hub_e2e";
-const API_PORT = 3100;
-const WEB_PORT = 5273;
+// Defaults are the main checkout's; another worktree running at the same time sets its own database, ports and storage folder.
+const DB = process.env.E2E_DB_NAME ?? "soe_hub_e2e";
+const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5273);
 const APP_ROLE = "soe_app_e2e"; // own runtime role: roles are cluster-wide, so never the dev role `soe_app`
 const APP_PASSWORD = "soe_app_e2e";
 
@@ -33,7 +34,7 @@ const env = {
   APP_DB_PASSWORD: APP_PASSWORD,
   APP_DB_ROLE: APP_ROLE,
   RATE_LIMIT_MAX: "100000",
-  STORAGE_LOCAL_DIR: path.join(root, ".local-storage-e2e"),
+  STORAGE_LOCAL_DIR: path.resolve(root, process.env.E2E_STORAGE_DIR ?? ".local-storage-e2e"),
   VITE_API_TARGET: `http://localhost:${API_PORT}`,
   E2E_API_URL: `http://localhost:${API_PORT}`,
   E2E_WEB_URL: `http://localhost:${WEB_PORT}`,

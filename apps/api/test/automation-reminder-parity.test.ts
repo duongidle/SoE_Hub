@@ -210,10 +210,12 @@ describe("the list says when each automation last ran and how many runs failed",
     const ra = items.find((x) => x.id === a.id);
     const rb = items.find((x) => x.id === b.id);
     expect(ra.failed_24h).toBe(2);
+    // runs of the last 24 hours: two failed + one succeeded; the 2-day-old one and the hidden no-match one are not counted
+    expect(ra.runs_24h).toBe(3);
     // the latest visible run is the succeeded one of 30 minutes ago, not the hidden no-match one of a minute ago
     expect(Date.now() - new Date(ra.last_run_at).getTime()).toBeGreaterThan(29 * 60_000);
     expect(Date.now() - new Date(ra.last_run_at).getTime()).toBeLessThan(40 * 60_000);
-    expect(rb).toMatchObject({ last_run_at: null, failed_24h: 0 });
+    expect(rb).toMatchObject({ last_run_at: null, failed_24h: 0, runs_24h: 0 });
     expect((await mine("automation.automation.get", { id: a.id })).failed_24h).toBe(2);
   });
 });
