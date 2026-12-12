@@ -69,6 +69,8 @@ export async function sendDueByPerson<T extends { id: string }>(
     source: string;
     byPerson: Map<string, T[]>;
     canView?: (userId: string, row: T) => boolean | Promise<boolean>;
+    /** "Cần xử lý": each single (not grouped) notification is something to do and is about this object, so its work being handled settles it. */
+    actionOf?: (row: T) => { type: string; id: string } | null;
     renderOne: (row: T) => NotifyContent;
     renderGroup: (userId: string, rows: T[]) => NotifyContent;
   },
@@ -85,6 +87,8 @@ export async function sendDueByPerson<T extends { id: string }>(
       type: o.type,
       recipients: single,
       sourceEventId: o.source,
+      ...(o.actionOf ? { action: true } : {}),
+      ...(o.actionOf ? { object: (ctx: unknown) => o.actionOf!(ctx as T) } : {}),
       canView: o.canView ? (u, ctx) => o.canView!(u, ctx as T) : undefined,
       render: (_u, _by, ctx) => o.renderOne(ctx as T),
     });

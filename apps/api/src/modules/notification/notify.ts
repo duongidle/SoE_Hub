@@ -54,6 +54,19 @@ export interface NotificationDef {
   selfNotify?: boolean;
   /** Merges events into one notification: same key (and same person) = one row whose text is rewritten (and shown as unread) by the later event (onboarding daily summary). */
   mergeKey?: (ev: OutboxRow) => string;
+  /**
+   * The person has something TO DO about this notification (tab "Cần xử lý"): it is created `open`. Absent = only to know.
+   * `resolveOn`: outbox events that mean the underlying work is handled; they turn the open notifications of the same type about the same
+   * object `done` (`notification/actions.ts`). No `resolveOn` = only the person's own "Xong".
+   * `perSend`: the type is actionable only when the send says `action: true` (a type that mixes "to know" and "to do" rows).
+   */
+  action?: { resolveOn?: ResolveRule[]; perSend?: boolean };
+}
+
+/** An event that settles notifications of one type; `objects` says which objects (`object_type`, `object_id`) it settles. */
+export interface ResolveRule {
+  event: string;
+  objects: (ev: OutboxRow) => { type: string; id: string }[];
 }
 
 const defs: NotificationDef[] = [];
@@ -72,6 +85,12 @@ export const notificationDefs = (): readonly NotificationDef[] => defs;
 export const notificationDef = (type: string): NotificationDef | undefined => byType.get(type);
 export const notificationEventsOf = (): string[] => [...byEvent.keys()];
 export const defsForEvent = (event: string): readonly NotificationDef[] => byEvent.get(event) ?? [];
+/** The types that an outbox event settles, with the rules that apply to that event. */
+export const resolversForEvent = (event: string): { def: NotificationDef; rules: ResolveRule[] }[] =>
+  defs.flatMap((def) => {
+    const rules = (def.action?.resolveOn ?? []).filter((r) => r.event === event);
+    return rules.length ? [{ def, rules }] : [];
+  });
 
 /** A stable uuid from some parts, so the same event/occurrence never makes a second notification for the same person. */
 export function stableId(...parts: string[]): string {
@@ -86,7 +105,9 @@ export interface SendInput {
   /** Defaults to the declared type. */
   category?: string;
   priority?: Priority;
-  object?: { type: string; id: string } | null;
+  object?: { type: string; id: string } | null | ((ctx: unknown) => { type: string; id: string } | null);
+  /** Overrides the type's default: this notification is (true) or is not (false) something to do. */
+  action?: boolean;
   actor?: ActorRef | null;
   /** Free text channel, e.g. `mcp`; the connection name is read from the actor's connection. */
   via?: string | null;
@@ -141,14 +162,16 @@ export async function sendNotification(db: Db, input: SendInput, opts: { selfNot
     rows.forEach((r) => off.add(r.userId));
   }
   const actor = await describeActor(db, input.actor, input.via);
-  const made: { userId: string; content: NotifyContent; key: string }[] = [];
+  const made: { userId: string; content: NotifyContent; key: string; object: { type: string; id: string } | null }[] = [];
+  const action = input.action ?? (!!def?.action && !def.action.perSend);
   for (const t of targets.values()) {
     if (!alive.has(t.userId) || off.has(t.userId)) continue;
     if (!selfNotify && actor.actorId === t.userId) continue;
-    if (input.canView && !(await input.canView(t.userId, (t as { ctx?: unknown }).ctx))) continue;
-    const content = await input.render(t.userId, actor.by, (t as { ctx?: unknown }).ctx);
+    const ctx = (t as { ctx?: unknown }).ctx;
+    if (input.canView && !(await input.canView(t.userId, ctx))) continue;
+    const content = await input.render(t.userId, actor.by, ctx);
     if (!content) continue;
-    made.push({ userId: t.userId, content, key: (t as { key?: string }).key ?? "" });
+    made.push({ userId: t.userId, content, key: (t as { key?: string }).key ?? "", object: (typeof input.object === "function" ? input.object(ctx) : input.object) ?? null });
   }
   if (made.length === 0) return 0;
   let created = 0;
@@ -165,8 +188,9 @@ export async function sendNotification(db: Db, input: SendInput, opts: { selfNot
           category,
           priority,
           link: m.content.link ?? null,
-          objectType: input.object?.type ?? null,
-          objectId: input.object?.id ?? null,
+          objectType: m.object?.type ?? null,
+          objectId: m.object?.id ?? null,
+          actionState: action ? "open" : null,
           actorId: actor.actorId,
           via: actor.via,
           sourceEventId: input.sourceEventId ? (m.key ? stableId(input.sourceEventId, m.key) : input.sourceEventId) : null,

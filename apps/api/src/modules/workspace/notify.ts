@@ -78,6 +78,13 @@ defineNotification({
     return p.is_private || p.status !== "review" || !c || c.new !== p.current_approver_id ? [] : one(p.current_approver_id);
   },
   object: (ev) => ({ type: "ws_task", id: (ev.payload as Base).task_id }),
+  // Cần xử lý: settled when the task leaves Chờ duyệt (approved, returned, cancelled) or the approval goes to someone else.
+  action: {
+    resolveOn: [
+      { event: "ws.task.status_changed", objects: (ev) => { const p = ev.payload as Status; return p.from === "review" && p.to !== "review" ? [{ type: "ws_task", id: p.task_id }] : []; } },
+      { event: "ws.task.updated", objects: (ev) => { const p = ev.payload as Updated; return changed(p, "current_approver_id") ? [{ type: "ws_task", id: p.task_id }] : []; } },
+    ],
+  },
   render: (ev, _r, by) => {
     const p = ev.payload as Status;
     if (ev.event === "ws.task.updated") return { title: "Việc chờ bạn duyệt", body: `${by} chuyển cho bạn quyền duyệt việc ${quoted(p.name)}.`, link: taskLink(p.task_id), data: { task_id: p.task_id } };
@@ -191,6 +198,8 @@ defineNotification({
     return p.is_private || p.state !== "requested" ? [] : one(p.assigner_id);
   },
   object: (ev) => ({ type: "ws_task", id: (ev.payload as DueReq).task_id }),
+  // Cần xử lý: settled when the request is accepted, rejected or withdrawn.
+  action: { resolveOn: [{ event: "ws.task.due_request", objects: (ev) => { const p = ev.payload as DueReq; return p.state === "requested" ? [] : [{ type: "ws_task", id: p.task_id }]; } }] },
   render: (ev, _r, by) => {
     const p = ev.payload as DueReq;
     return { title: "Có người xin dời hạn", body: `${by} xin dời hạn việc ${quoted(p.name)}${p.old_due_date ? ` từ ${vnShow(p.old_due_date)}` : ""} sang ${vnShow(p.new_due_date)}. Lý do: ${p.reason}`, link: taskLink(p.task_id), data: { task_id: p.task_id } };
@@ -321,7 +330,9 @@ defineNotification({
 });
 
 // Sent by due.ts (no event). `listed` shows the optional ones in the person's settings.
-defineNotification({ type: NOTIFICATION_TYPES.workspaceDue, category: CAT, label: "Việc đến hạn hoặc quá hạn", description: "Nhắc theo quy tắc hạn của cây: trước hạn, đúng hạn, quá hạn (giờ nhắc 08:30; việc có giờ thì nhắc trước 1 giờ).", mandatory: true, priority: "important", render: () => null });
+/** Cần xử lý per row (`sendDueByPerson` passes `action`): settled when the task is closed. A grouped notification (over 50 rows) has no object, so only "Xong". */
+const CLOSED = ["done", "wont_do", "cancelled"];
+defineNotification({ type: NOTIFICATION_TYPES.workspaceDue, category: CAT, action: { perSend: true, resolveOn: [{ event: "ws.task.status_changed", objects: (ev) => { const p = ev.payload as Status; return CLOSED.includes(p.to) ? [{ type: "ws_task", id: p.task_id }] : []; } }] }, label: "Việc đến hạn hoặc quá hạn", description: "Nhắc theo quy tắc hạn của cây: trước hạn, đúng hạn, quá hạn (giờ nhắc 08:30; việc có giờ thì nhắc trước 1 giờ).", mandatory: true, priority: "important", render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.workspaceMeetingSoon, category: CAT, label: "Họp sắp bắt đầu", description: "Nhắc trước giờ bắt đầu của buổi họp 15 phút.", listed: true, priority: "important", render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.workspaceWorkloadWarn, category: CAT, label: "Ngày sắp quá tải", description: "Trong 7 ngày tới có ngày giờ việc đã xếp vượt sức chứa (tính ở Workload).", listed: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.workspaceGoogleTimeRefused, category: CAT, label: "Không đổi được giờ việc từ Google Calendar", description: "Bạn kéo giờ việc trên Google nhưng không có quyền sửa giờ việc nên lịch Google được đặt lại.", listed: true, priority: "normal", render: () => null });

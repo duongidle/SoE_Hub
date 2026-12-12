@@ -86,6 +86,7 @@ async function sendMilestone(db: Db, m: Milestone<WsWho>, day: string, rows: Due
     type: NOTIFICATION_TYPES.workspaceDue,
     source: stableId("workspace.due", `${m.kind}:${m.days}`, day),
     byPerson,
+    actionOf: (r) => ({ type: "ws_task", id: r.id }),
     renderOne: (r) => ({ title: `Việc "${r.name}" ${whenTitle(m)}`, body: `Việc "${r.name}" hạn ngày ${vnShow(r.due)} (${whenText(m)}).`, link: taskLink(r.id), data: { task_id: r.id, kind: m.kind, days: m.days } }),
     renderGroup: (_u, list) => ({ title: `${list.length} việc ${whenTitle(m)}`, body: `Bạn có ${list.length} việc ${whenTitle(m)}. Mở danh sách để xem.`, link: "/workhub", data: { count: list.length, kind: m.kind, days: m.days } }),
   });

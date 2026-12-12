@@ -604,7 +604,7 @@ export const paymentOperations = [
       const late = (await lockedMonth(ctx, tree, i.received_on)) ? await openMonthFrom(ctx, tree, businessDate(new Date())) : null;
       if (late) roleCol(tree.dots, "ky_ghi_nhan");
       const dealNew = new Map<string, string[]>();
-      const confirmedDeals = new Map<string, { deal_id: string; deal: string; user_ids: string[]; payments: number }>();
+      const confirmedDeals = new Map<string, { deal_id: string; deal: string; user_ids: string[]; payments: number; payment_ids: string[] }>();
       const dotSrc = sourceValue(tree.dots, ctx);
       for (const a of i.allocations) {
         const row = dots.get(a.payment_id)!;
@@ -661,8 +661,10 @@ export const paymentOperations = [
         }
         firstOf.add(dealId);
         const mark = confirmedDeals.get(dealId);
-        if (mark) mark.payments++;
-        else confirmedDeals.set(dealId, { deal_id: dealId, deal: String(cellOf(tree.deals, deal, "ten_cong_ty") ?? ""), user_ids: peopleIds(tree.deals, deal), payments: 1 });
+        if (mark) {
+          mark.payments++;
+          mark.payment_ids.push(a.payment_id);
+        } else confirmedDeals.set(dealId, { deal_id: dealId, deal: String(cellOf(tree.deals, deal, "ten_cong_ty") ?? ""), user_ids: peopleIds(tree.deals, deal), payments: 1, payment_ids: [a.payment_id] });
         // commission lines (Tạm tính): one per person with a share
         const ops: RowOp[] = split
           .filter((e) => Number(e.attrs?.[COM_ATTR] ?? 0) > 0)

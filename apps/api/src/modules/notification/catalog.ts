@@ -107,6 +107,7 @@ defineNotification({
   description: "Báo cho Admin khi việc đối soát ban đêm thấy ô công thức khác kết quả tính lại.",
   on: "datahub.reconcile.mismatch",
   mandatory: true,
+  action: {},
   recipients: (ev) => (ev.payload as { recipient_ids: string[] }).recipient_ids,
   render: (ev) => {
     const p = ev.payload as { cells: number; columns: { table_id: string; column_key: string; column_name: string; cells: number }[] };
@@ -156,6 +157,8 @@ defineNotification({
   on: "auth.token.requested",
   mandatory: true,
   priority: "important",
+  // Cần xử lý: settled when the connection is decided (approved, rejected, revoked).
+  action: { resolveOn: [{ event: "auth.token.decided", objects: (ev) => [{ type: "api_token", id: (ev.payload as { token_id: string }).token_id }] }] },
   recipients: (_ev, { db }) => adminIds(db),
   object: (ev) => ({ type: "api_token", id: (ev.payload as { token_id: string }).token_id }),
   render: async (ev, _r, by, _c, { db }) => {
@@ -510,24 +513,33 @@ export type { NotifyDeps };
 /** Morning digest (design module6 5.5): one per person per day, can be switched off with the digest flag (not with the type list). */
 defineNotification({ type: NOTIFICATION_TYPES.morningDigest, category: "digest", label: "Bản tin buổi sáng", description: "Tóm tắt việc cần làm hôm nay, gửi lúc 08:00.", render: () => null });
 /** A due-date reminder of the tree's rules (6.4): the Manager's rule, so the people it names cannot switch it off. */
-defineNotification({ type: NOTIFICATION_TYPES.dealDue, category: "deal", label: "Deal hoặc đợt thanh toán đến hạn", description: "Nhắc theo quy tắc hạn: deal quá ngày dự kiến chốt, đợt thanh toán đến hạn.", mandatory: true, render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.dealDue, category: "deal", label: "Deal hoặc đợt thanh toán đến hạn", description: "Nhắc theo quy tắc hạn: deal quá ngày dự kiến chốt, đợt thanh toán đến hạn.", mandatory: true,
+  // Cần xử lý only for an instalment row (`sendDueByPerson` passes `action` and the row as object): settled when its money is confirmed. A deal row, or a grouped one, is only to know.
+  action: { perSend: true, resolveOn: [{ event: "deal.payment.confirmed", objects: (ev) => ((ev.payload as { deals: { payment_ids?: string[] }[] }).deals ?? []).flatMap((d) => (d.payment_ids ?? []).map((id) => ({ type: "deal_payment", id }))) }] },
+  render: () => null });
 /** A general announcement sent by hand (7): cannot be switched off. */
 defineNotification({ type: NOTIFICATION_TYPES.announcement, category: "announcement", label: "Thông báo chung", description: "Thông báo từ Admin hoặc Manager gửi cho cả nhóm.", mandatory: true, render: () => null });
 
 // ---- 7A2: quiz (sent directly with `notify.send`, no outbox event) -----------------------------------------------------------------------
 /** A quiz response waits for a grader (design module7 7). */
-defineNotification({ type: NOTIFICATION_TYPES.formGradePending, category: "form", label: "Bài làm chờ chấm", description: "Có người nộp bài cần bạn chấm điểm.", priority: "important", render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.formGradePending, category: "form", label: "Bài làm chờ chấm", description: "Có người nộp bài cần bạn chấm điểm.", priority: "important",
+  // Cần xử lý: settled when the response is graded (`form.grade.submit` finished it). The object is the response.
+  action: { resolveOn: [{ event: "form.response.graded", objects: (ev) => [{ type: "form_response", id: (ev.payload as { response_id: string }).response_id }] }] },
+  render: () => null });
 /** A quiz was graded and the person may see the score (design module7 7). */
 defineNotification({ type: NOTIFICATION_TYPES.formGraded, category: "form", label: "Bài của bạn đã được chấm", description: "Bài làm của bạn đã có điểm.", render: () => null });
 
 /** A form was handed in but the onboarding task that asks for it could not be closed (design module10 5.2); sent by the form submit, to the person who handed it in. */
-defineNotification({ type: NOTIFICATION_TYPES.formTaskPending, category: "form", label: "Đã nhận phiếu, việc chưa Xong", description: "Phiếu đã được nhận nhưng việc onboarding gắn với phiếu chưa đóng được; kèm lý do.", priority: "important", selfNotify: true, render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.formTaskPending, category: "form", label: "Đã nhận phiếu, việc chưa Xong", description: "Phiếu đã được nhận nhưng việc onboarding gắn với phiếu chưa đóng được; kèm lý do.", priority: "important", selfNotify: true, action: {}, render: () => null });
 
 /** A phiếu of a form set to "Mỗi phiếu gửi tạo một việc" arrived but its task could not be made (design module10 5.3); sent to the owner of the form. */
-defineNotification({ type: NOTIFICATION_TYPES.formTaskFailed, category: "form", label: "Phiếu mới chưa tạo được việc", description: "Form bật \"Mỗi phiếu gửi tạo một việc\" nhận phiếu nhưng việc chưa tạo được; kèm lý do.", priority: "important", selfNotify: true, render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.formTaskFailed, category: "form", label: "Phiếu mới chưa tạo được việc", description: "Form bật \"Mỗi phiếu gửi tạo một việc\" nhận phiếu nhưng việc chưa tạo được; kèm lý do.", priority: "important", selfNotify: true, action: {}, render: () => null });
 
 /** Knowledge / AI Hub posts (design module8 2): waiting for a reviewer, approved, returned with a reason. Sent by the post engine (`publish/engine.ts`). */
-defineNotification({ type: NOTIFICATION_TYPES.postPending, category: "library", label: "Bài chờ duyệt", description: "Có bài Knowledge hoặc AI Hub chờ bạn duyệt.", priority: "important", render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.postPending, category: "library", label: "Bài chờ duyệt", description: "Có bài Knowledge hoặc AI Hub chờ bạn duyệt.", priority: "important",
+  // Cần xử lý: settled when a reviewer approves or returns it (`post.review.decided`, emitted by `review.decide`).
+  action: { resolveOn: [{ event: "post.review.decided", objects: (ev) => [{ type: "post", id: (ev.payload as { post_id: string }).post_id }] }] },
+  render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.postApproved, category: "library", label: "Bài của bạn được duyệt", description: "Bài bạn đăng đã được duyệt và xuất bản.", render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.postReturned, category: "library", label: "Bài của bạn bị trả lại", description: "Bài bạn đăng bị trả lại kèm lý do để sửa.", priority: "important", render: () => null });
 

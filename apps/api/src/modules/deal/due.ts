@@ -229,6 +229,8 @@ async function sendMilestone(db: Db, tree: Tree, rule: RuleKey, m: Milestone, da
     source,
     byPerson,
     canView: (u, r) => canSee(u, r.deal.people),
+    // Only an unpaid instalment is something to do (confirm the money); settled by `deal.payment.confirmed`. An expected-close deal is only to know.
+    ...(rule === "payment_due" ? { actionOf: (r: DueRow) => ({ type: "deal_payment", id: r.id }) } : {}),
     renderOne: (r) => ({ title: `${text.what} "${r.deal.name}" ${m.kind === "after" ? `${text.verb} ${whenText(m)}` : `${whenText(m)} ${text.verb}`}`, body: `${text.what} "${r.deal.name}" ${text.verb} ngày ${vnShow(r.due)} (${whenText(m)}).`, link, data: { row_id: r.id, rule } }),
     renderGroup: (u, list) => ({ title: `${list.length} ${rule === "deal_expected_close" ? "deal" : "đợt thanh toán"} ${text.verb} ${whenText(m)}`, body: `Bạn có ${list.length} ${rule === "deal_expected_close" ? "deal" : "đợt thanh toán"} ${text.verb} ${whenText(m)}. Mở danh sách để xem.`, link, data: { rule, count: list.length, user: u } }),
   });

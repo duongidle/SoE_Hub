@@ -35,9 +35,16 @@ export const notifications = pgTable(
     actorId: uuid("actor_id"),
     /** Channel of the actor: `web`, `api`, `mcp (<connection name>)`... */
     via: text("via"),
+    /** NULL: only to know. `open` | `done`: the person has something to do (the "Cần xử lý" tab). Declared per type in the notification catalog. */
+    actionState: text("action_state"),
+    doneAt: timestamp("done_at", { withTimezone: true, mode: "date" }),
+    /** While in the future an open action is hidden from the "Cần xử lý" tab (Nhắc lại sau). */
+    snoozeUntil: timestamp("snooze_until", { withTimezone: true, mode: "date" }),
   },
   (t) => [
     index("notifications_user_idx").on(t.userId, t.createdAt.desc()),
+    index("notifications_action_idx").on(t.userId, t.actionState).where(sql`${t.actionState} IS NOT NULL`),
+    index("notifications_open_object_idx").on(t.objectType, t.objectId).where(sql`${t.actionState} = 'open'`),
     index("notifications_unread_idx").on(t.userId).where(sql`${t.readAt} IS NULL`),
     uniqueIndex("notifications_source_uq").on(t.sourceEventId, t.userId),
   ],

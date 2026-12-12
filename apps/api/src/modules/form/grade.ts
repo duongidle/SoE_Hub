@@ -94,7 +94,7 @@ export async function notifyGraders(ctx: { db: Executor; actor: Actor | null }, 
     type: NOTIFICATION_TYPES.formGradePending,
     recipients: graderIds(f),
     actor: ctx.actor ? toActorRef(ctx.actor) : null,
-    object: { type: "form", id: f.id },
+    object: { type: "form_response", id: responseId },
     sourceEventId: stableId("form.grade.pending", responseId),
     render: () => ({ title: "Bài kiểm tra chờ chấm", body: `${u?.full_name ?? "Một người"} vừa nộp bài "${f.name}" và đang chờ chấm.`, link: `/form/cham-bai?response=${responseId}`, data: { form_id: f.id, response_id: responseId } }),
   });
@@ -404,7 +404,7 @@ export const gradeOperations = [
     permission: "form:response:submit",
     aiAllowed: true,
     menu: "form",
-    emits: ROW_EVENTS,
+    emits: [...ROW_EVENTS, "form.response.graded"],
     input: z.object({ response_id: Id, items: z.array(ItemIn).min(1).max(200), comment: z.string().max(5000).optional() }),
     output: z.object({ response_id: Id, score: z.number(), max: z.number(), result: z.string().nullable(), pending: z.boolean() }),
     http: { method: "POST", path: "/grading/:response_id", status: 201 },
@@ -451,6 +451,7 @@ export const gradeOperations = [
         }
       }
       ctx.audit({ type: "form", id: f.id, details: { response_id: sc.response_id, graded: done } });
+      if (done) await ctx.emit("form.response.graded", { aggregateType: "form", aggregateId: f.id, payload: { form_id: f.id, response_id: sc.response_id } });
       if (done && sc.result === "pending" && sc.user_id && quiz.show !== "none") {
         await notify.send(ctx.db as never, {
           type: NOTIFICATION_TYPES.formGraded,

@@ -282,6 +282,7 @@ export async function decide(ctx: Ctx, postId: string, a: { decision: "approve" 
       render: () => ({ title: `${capital(k.label)} bị trả lại`, body: `"${work.title}" bị trả lại: ${reason}`.slice(0, 400), link: k.webPath(post.id), data: { post_id: post.id, kind: k.kind, version: work.version } }),
     });
   }
+  await ctx.emit("post.review.decided", { aggregateType: "post", aggregateId: post.id, payload: { post_id: post.id, kind: k.kind, version: work.version, decision: a.decision } });
   ctx.audit({ type: "post", id: post.id, details: { kind: k.kind, action: a.decision, version: work.version, warnings: work.check.warnings.length, ...(reason ? { reason } : {}), ...via } });
   return { post_id: post.id, version: work.version, status: (await loadPost(ctx.db, post.id)).status, decision: a.decision };
 }

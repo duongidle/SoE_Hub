@@ -9,7 +9,8 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { ListOutput } from "../../core/types";
 import { CODE_TTL_HOURS } from "../auth/codes";
 import { NOTIFICATION_TYPES } from "./catalog";
-import { defsForEvent, deliverEvent, notificationDefs } from "./notify";
+import { notificationActionOperations, openNow, resolveActions } from "./actions";
+import { defsForEvent, deliverEvent, notificationDefs, resolversForEvent } from "./notify";
 
 import "./reminders";
 import "./announcements";
@@ -44,8 +45,12 @@ const CODE_MASK = "••••••";
 export function createNotificationSubscriber(secret: string): Subscriber {
   return {
     name: "notification.deliver",
-    match: (event) => defsForEvent(event).length > 0,
-    handle: (ev, db: Db) => deliverEvent(ev, { db, secret }),
+    match: (event) => defsForEvent(event).length > 0 || resolversForEvent(event).length > 0,
+    // Settle first, then deliver: an event that hands work to someone else settles the old notification and makes the new one.
+    handle: async (ev, db: Db) => {
+      await resolveActions(db, ev);
+      await deliverEvent(ev, { db, secret });
+    },
   };
 }
 
@@ -56,6 +61,27 @@ export const notificationEvents: EventDef[] = [
     description: "Một thông báo mới cho một người (chuông cập nhật qua SSE).",
     schema: z.object({ notification_id: z.uuid(), user_id: z.uuid(), type: z.string(), priority: z.string().optional() }),
     audience: (p: { user_id: string }) => ({ users: [p.user_id] }),
+  },
+  {
+    name: "notification.action.changed",
+    version: 1,
+    description: "Thông báo Cần xử lý của một người tự chuyển Xong vì việc gốc đã được xử lý (tab Cần xử lý và chuông tải lại). Không mang dữ liệu.",
+    schema: z.object({ user_id: z.uuid() }),
+    audience: (p: { user_id: string }) => ({ users: [p.user_id] }),
+  },
+  {
+    name: "post.review.decided",
+    version: 1,
+    description: "Người duyệt duyệt hoặc trả lại một bài Knowledge / AI Hub đang chờ. Chỉ để chuyển Xong thông báo Bài chờ duyệt.",
+    schema: z.object({ post_id: z.uuid(), kind: z.string(), version: z.number().int(), decision: z.enum(["approve", "return"]) }),
+    audience: () => null,
+  },
+  {
+    name: "form.response.graded",
+    version: 1,
+    description: "Một bài làm đã chấm xong hết các câu (có kết quả). Chỉ để chuyển Xong thông báo Bài làm chờ chấm.",
+    schema: z.object({ form_id: z.uuid(), response_id: z.uuid() }),
+    audience: () => null,
   },
   // Events that only exist to be turned into notifications: no SSE signal (the notification itself raises the bell).
   {
@@ -69,7 +95,7 @@ export const notificationEvents: EventDef[] = [
     name: "deal.payment.confirmed",
     version: 1,
     description: "Tiền về được xác nhận cho đợt thanh toán của các deal. Mang sẵn danh sách người tham gia và tên deal, không mang số tiền.",
-    schema: z.object({ table_id: z.uuid(), deals: z.array(z.object({ deal_id: z.uuid(), deal: z.string(), user_ids: z.array(z.uuid()), payments: z.number().int() })) }),
+    schema: z.object({ table_id: z.uuid(), deals: z.array(z.object({ deal_id: z.uuid(), deal: z.string(), user_ids: z.array(z.uuid()), payments: z.number().int(), payment_ids: z.array(z.uuid()).optional() })) }),
     audience: () => null,
   },
   {
@@ -119,6 +145,9 @@ const fields: FieldMap = {
   body: { type: "text", expr: sql`body`, sortable: false },
   data: { type: "text", expr: sql`data`, sortable: false },
   read_at: { type: "datetime", expr: sql`read_at` },
+  action_state: { type: "text", expr: sql`action_state`, sortable: false },
+  done_at: { type: "datetime", expr: sql`done_at` },
+  snooze_until: { type: "datetime", expr: sql`snooze_until` },
   created_at: { type: "datetime", expr: sql`created_at` },
 };
 
@@ -130,20 +159,21 @@ const qWhere = (q: string | undefined) => {
 };
 
 export const notificationOperations = [
+  ...notificationActionOperations,
   defineQuery({
     name: "notification.list",
     summary: "Thông báo của mình, mới nhất trước.",
     permission: "notification:read",
     aiAllowed: true,
     list: true,
-    input: z.object({ ...listParamsShape, unread_only: z.enum(["true", "false"]).default("false").transform((v) => v === "true"), category: z.string().max(40).optional(), q: z.string().trim().max(100).optional() }),
+    input: z.object({ ...listParamsShape, unread_only: z.enum(["true", "false"]).default("false").transform((v) => v === "true"), tab: z.enum(["all", "action", "done"]).default("all").describe("`action`: cần xử lý (chưa Xong, không đang hoãn); `done`: đã Xong; `all` (mặc định): mọi thông báo."), category: z.string().max(40).optional(), q: z.string().trim().max(100).optional() }),
     output: z.record(z.string(), z.unknown()),
     http: { method: "GET", path: "/notifications" },
     handler: async (ctx, i): Promise<ListOutput> => {
       const page = await listPage(ctx.db, {
         from: sql`notifications`,
         fields,
-        baseWhere: sql`${ownedBy(sql`user_id`, ctx.actor.userId)}${i.unread_only ? sql` AND read_at IS NULL` : sql``}${i.category ? sql` AND category = ${i.category}` : sql``}${qWhere(i.q)}`,
+        baseWhere: sql`${ownedBy(sql`user_id`, ctx.actor.userId)}${i.unread_only ? sql` AND read_at IS NULL` : sql``}${i.tab === "action" ? sql` AND ${openNow}` : i.tab === "done" ? sql` AND action_state = 'done'` : sql``}${i.category ? sql` AND category = ${i.category}` : sql``}${qWhere(i.q)}`,
         filter: i.filter,
         sort: i.sort,
         defaultSort: [{ field: "created_at", dir: "desc" }],
@@ -158,18 +188,18 @@ export const notificationOperations = [
 
   defineQuery({
     name: "notification.unread_count",
-    summary: "Số thông báo chưa đọc (cho chuông).",
+    summary: "Số thông báo chưa đọc (cho chuông) và số thông báo Cần xử lý (chưa Xong, không đang hoãn).",
     permission: "notification:read",
     aiAllowed: true,
     input: z.object({}),
-    output: z.object({ unread: z.number().int() }),
+    output: z.object({ unread: z.number().int(), action: z.number().int() }),
     http: { method: "GET", path: "/notifications/unread-count" },
     handler: async (ctx) => {
       const [r] = await ctx.db
-        .select({ n: sql<number>`count(*)::int` })
+        .select({ n: sql<number>`count(*) FILTER (WHERE ${notifications.readAt} IS NULL)::int`, a: sql<number>`count(*) FILTER (WHERE ${notifications.actionState} = 'open' AND (${notifications.snoozeUntil} IS NULL OR ${notifications.snoozeUntil} <= now()))::int` })
         .from(notifications)
-        .where(and(ownedBy(notifications.userId, ctx.actor.userId), isNull(notifications.readAt)));
-      return { unread: r?.n ?? 0 };
+        .where(and(ownedBy(notifications.userId, ctx.actor.userId), sql`(${notifications.readAt} IS NULL OR ${notifications.actionState} = 'open')`));
+      return { unread: r?.n ?? 0, action: r?.a ?? 0 };
     },
   }),
 

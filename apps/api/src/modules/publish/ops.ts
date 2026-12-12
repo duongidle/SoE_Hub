@@ -51,6 +51,7 @@ export function publishOperations(cfg: Config, storage: StorageDriver) {
       permission: "knowledge:article:read",
       aiAllowed: true,
       access: "full",
+      emits: ["post.review.decided"],
       input: z.object({ post_id: Id, decision: z.enum(["approve", "return"]), reason: z.string().trim().max(2000).optional(), version: z.number().int().min(1).optional() }),
       http: { method: "POST", path: "/review/posts/:post_id/decide" },
       handler: async (ctx, i) => decide(ctx, i.post_id, { decision: i.decision, reason: i.reason, version: i.version }),
