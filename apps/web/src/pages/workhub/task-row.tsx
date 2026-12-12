@@ -1,4 +1,4 @@
-import { Check, ListChecks, Lock, Repeat, Users } from "lucide-react";
+import { Check, ListChecks, Lock, Repeat, Timer, Users } from "lucide-react";
 import { Avatar } from "@/components/ui/person";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -83,6 +83,7 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
         {!!task.child_total && <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground"><ListChecks size={12} aria-hidden />{task.child_done ?? 0}/{task.child_total}</span>}
         {task.recurrence_id && <Repeat size={12} className="shrink-0 text-muted-foreground" aria-label="Việc lặp" />}
         <span className="flex-1" />
+        {!missing && !!task.focus_minutes && <span className="hidden shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground sm:inline-flex" title="Giờ Focus của bạn" data-testid="row-focus"><Timer size={12} aria-hidden />{estimateText(task.focus_minutes)}</span>}
         {!missing && task.estimate_min ? <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline" title="Giờ ước">{estimateText(task.estimate_min)}</span> : null}
         {!missing && task.priority && <span className="sr-only">Ưu tiên {PRIORITY_LABEL[task.priority]}</span>}
         {!missing && listName && <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground sm:inline">{listName}</span>}

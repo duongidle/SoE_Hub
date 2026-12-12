@@ -22,6 +22,8 @@ export interface Task {
   plan_start: string | null;
   plan_end: string | null;
   estimate_min: number | null;
+  /** Minutes of Focus of the viewer on this task (finished sessions only); 0 or missing = none. */
+  focus_minutes?: number;
   due_change_count: number;
   completed_at: string | null;
   cancel_reason: string | null;
