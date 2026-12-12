@@ -42,3 +42,5 @@ Mỗi mục ghi: tên test hoặc chỗ lỗi, lệnh, tần suất, đã thử 
 - Đã sửa một nguyên nhân có thật: `applyTheme` bắn vẽ lại lưới cả khi chủ đề không đổi (mở trang), có thể đóng ô đang sửa (commit e752e97: chỉ báo khi chữ ký token đổi).
 - Chưa kết luận: trước 47B (1959f50) 15/15 pass, mẫu nhỏ. Trong lúc đo có agent khác chạy e2e cùng cổng 5273/3100 (chạy chồng), `stage9` cũng đỏ rải rác → nghi tải/chạy chồng.
 - Opus gác 04/12: kiểm lại ở lần kiểm thử cuối stage kế tiếp khi không có agent nào chạy song song; còn đỏ thì chạy lặp đúng test, giữ output lượt đỏ.
+
+- **12/12/2026, nhánh `automation`:** "Unhandled error: Không tìm thấy form" thấy một lần khi chạy gộp khoảng 50 file vitest (automation, form, notify, onboarding…). Chạy lặp 4 lượt (57 file, 19 file ×3) không thấy lại. Nghi: promise không được await trong test form/onboarding bị từ chối sau khi dữ liệu đổi.

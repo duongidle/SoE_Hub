@@ -81,3 +81,11 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 10. **Workhub (bổ sung 13A-2 điểm 6):** `task.create` có `description` (ghi bằng `workspace.task.content.set` vùng `description` ngay sau khi tạo, khoá chống trùng riêng); `task.apply_template` nhận `assignee_id`: **[xem lại]** việc mẫu mà mẫu không gán được ai (không tìm ra Leading…) được chuyển cho người này (`workspace.task.update`), việc đã có người nhận giữ nguyên; một thông báo gom cho mỗi người nhận như cũ; `task.set_status` nhận `todo|doing|done|cancelled|wont_do|reopen` (cancelled kèm `reason`, mặc định "Huỷ bởi automation"; done truyền `children: "keep"`).
 11. **Số step có thứ tự:** id của `automation_run_steps` đổi từ `gen_random_uuid()` sang `newId()` (UUIDv7, tăng đơn điệu) để `run.get` (sắp `started_at, id`) trả đúng thứ tự khi hai bước cùng mili giây (lỗi thật: các lượt lặp bị đảo thứ tự).
 12. **Chưa làm ở 13B-1 (ghi để 13B-2/13D):** URL webhook đầy đủ ở web (`automation.webhook.list` trả `url` từ `PUBLIC_URL`); node `webhook.respond` ngoài luồng webhook bị `publish_check` chặn (đã có từ 13A-1).
+
+### Opus quyết 13B-1 (12/12)
+
+1. HTTP: 5xx/429/408 là lỗi bước, mã khác là dữ liệu: **giữ**.
+2. HMAC dùng khoá của Kết nối, bắt buộc `connection_id`: **giữ**.
+3. QuickJS bản singlefile để `tsup` đóng gói: **giữ**.
+4. `apply_template` giao việc chưa có người nhận cho người được chọn: **giữ**.
+5. "Unhandled error: Không tìm thấy form" không tái hiện sau 4 lượt chạy lặp: ghi vào `design/chua-ro-nguyen-nhan.md`, không đào tiếp.
