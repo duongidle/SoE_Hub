@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Ma trận Eisenhower</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<header style="display:flex;align-items:center;gap:10px">
+<h1 style="margin:0;font-size:18px;font-weight:600">Ma trận</h1>
+<span style="font-size:12px;color:#646a82">Việc của tôi · Quan trọng = ưu tiên Cao · Gấp = hạn trong 2 ngày</span>
+</header>
+<div style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;min-height:0">
+<sc-for list="{{q}}" as="b" hint-placeholder-count="4">
+<section aria-label="{{b.t}}" style="{{b.box}}">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="{{b.tag}}">{{b.k}}</span><span style="font-size:14px;font-weight:600;color:{{b.c}}">{{b.t}}</span><span style="font-size:12px;color:#94a3b8">{{b.n}}</span></div>
+<span style="font-size:12px;color:#646a82;margin-bottom:6px">{{b.h}}</span>
+<sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3">
+<div style="{{r.s}}"><span style="{{r.ring}}"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.n}}</span><span style="{{r.ds}}">{{r.d}}</span></div>
+</sc-for>
+<sc-if value="{{b.tip}}" hint-placeholder-val="{{false}}"><div style="margin-top:6px;font-size:11px;color:#646a82;background:#fff;border:1px solid #eceef5;border-radius:8px;padding:6px 8px">{{b.tip}}</div></sc-if>
+</section>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = { h:'#f43f5e', m:'#f59e0b', l:'#3b82f6', n:'#94a3b8' };
+    const row = (n,p,d,late,o={}) => ({ n, d, ring:'width:14px;height:14px;border-radius:50%;box-sizing:border-box;flex:0 0 14px;border:1.6px solid ' + P[p], ds:'font-size:12px;white-space:nowrap;color:' + (late ? '#be123c' : '#646a82'),
+      s:'display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:9px;background:#fff;margin-bottom:4px;' + (o.drop ? 'border:1.5px dashed #4f46e5;color:#4f46e5;justify-content:center;background:#eef0ff' : 'border:1px solid transparent;box-shadow:0 1px 2px rgba(30,27,58,.05)') });
+    const Q = [
+      { k:'I', t:'Gấp và quan trọng', c:'#be123c', bg:'#fff5f6', h:'Làm ngay', rows:[ row('Gửi báo giá HRM cho Minh An','h','Hôm qua',true), row('Soạn kịch bản demo Chấm công','h','Hôm nay'), row('Đặt phòng họp demo thứ Ba','h','Ngày mai') ] },
+      { k:'II', t:'Quan trọng, chưa gấp', c:'#b45309', bg:'#fffbf0', h:'Xếp lịch để làm', rows:[ row('Soạn phụ lục triển khai','h','17/12'), row('Chuẩn bị slide Base Workplace','h','19/12'), row('Thả vào đây: đổi ưu tiên thành Cao','n','',false,{drop:true}) ], tip:'Kéo theo chiều ngang đổi ưu tiên. Kéo theo chiều dọc đổi hạn nếu bạn là người giao, nếu không chỉ đổi chỗ xếp riêng.' },
+      { k:'III', t:'Gấp, chưa quan trọng', c:'#1d4ed8', bg:'#f5f8ff', h:'Làm nhanh hoặc nhờ người khác', rows:[ row('Cập nhật BANT deal Hải Phát','m','10/12',true), row('Gọi lại chị Hằng về lịch đào tạo','l','Hôm nay'), row('Review biên bản Toàn Thịnh','m','Hôm nay') ] },
+      { k:'IV', t:'Không gấp, không quan trọng', c:'#475569', bg:'#f8f9fc', h:'Để sau', rows:[ row('Đọc tài liệu Base Inside mới','l','—'), row('Dọn tag cũ','n','—') ] }
+    ];
+    const q = Q.map(b => ({ ...b, n: b.rows.filter(r => !r.s.includes('dashed')).length,
+      box:'background:' + b.bg + ';border-radius:16px;padding:14px;display:flex;flex-direction:column;min-height:0;overflow:hidden',
+      tag:'font-size:11px;font-weight:600;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:#fff;color:' + b.c }));
+    return { q };
+  }
+}
+</script>
+</body>
+</html>

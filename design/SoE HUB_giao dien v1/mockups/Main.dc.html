@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Hôm nay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f4f5fa}
+a{color:#4f46e5}a:hover{color:#4338ca}
+button{font-family:inherit;cursor:pointer}
+.nav:hover{background:#f1f2f8}
+.row:hover{background:#f8f9fc}
+.row:hover .rowmore{opacity:1}
+.rowmore{opacity:0}
+</style>
+</helmet>
+<div style="font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:880px;box-sizing:border-box;background:#fff">
+<div style="display:flex;min-height:880px;background:#fff">
+
+<!-- App rail (đã có trong SoE Hub) -->
+<nav aria-label="Ứng dụng" style="width:72px;flex:0 0 72px;background:#faf9fe;border-right:1px solid #eceef5;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px">
+<div style="width:36px;height:36px;border-radius:10px;background:#4f46e5;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;margin-bottom:10px">SH</div>
+<sc-for list="{{rail}}" as="r" hint-placeholder-count="6">
+<a href="#" style="{{r.style}}" aria-label="{{r.label}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"></path></svg><span style="font-size:10px;font-weight:500">{{r.label}}</span></a>
+</sc-for>
+</nav>
+
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:14px;height:48px;padding:0 20px;border-bottom:1px solid #eceef5;flex:0 0 48px"><span style="font-size:14px;font-weight:600">Workhub</span><span style="flex:1"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#646a82" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#646a82" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"></path></svg><span style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="width:26px;height:26px;border-radius:50%;background:#eef0ff;color:#4f46e5;font-size:10px;font-weight:600;display:grid;place-items:center">HT</span>Hà Tăng</span></div>
+<div style="flex:1;display:flex;min-height:0">
+<!-- Workhub sidebar: smart lists, lists, tags, filters -->
+<aside aria-label="Workhub" style="width:236px;flex:0 0 236px;border-right:1px solid #eceef5;padding:14px 10px;display:flex;flex-direction:column;gap:2px;box-sizing:border-box">
+<div role="toolbar" aria-label="Công cụ" style="display:flex;gap:2px;padding:0 4px 10px;border-bottom:1px solid #eceef5;margin-bottom:8px">
+<sc-for list="{{tools}}" as="k" hint-placeholder-count="5">
+<button class="nav" aria-label="{{k.label}}" title="{{k.label}}" style="border:0;background:transparent;color:#646a82;flex:1;height:32px;border-radius:8px;display:grid;place-items:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{k.icon}}"></path></svg></button>
+</sc-for>
+</div>
+<sc-for list="{{smart}}" as="s" hint-placeholder-count="6">
+<button class="nav" style="{{s.style}}"><span style="width:18px;display:grid;place-items:center;color:{{s.color}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg></span><span style="flex:1;text-align:left">{{s.label}}</span><span style="font-size:12px;color:#94a3b8">{{s.count}}</span></button>
+</sc-for>
+<div style="height:1px;background:#eceef5;margin:10px 8px"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:12px;color:#646a82;font-weight:500"><span>Task list</span><span style="font-size:16px;line-height:1">+</span></div>
+<sc-for list="{{lists}}" as="l" hint-placeholder-count="5">
+<button class="nav" style="{{l.style}}"><span style="width:18px;display:grid;place-items:center"><span style="width:8px;height:8px;border-radius:3px;background:{{l.color}}"></span></span><span style="flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.label}}</span><span style="font-size:12px;color:#94a3b8">{{l.count}}</span></button>
+</sc-for>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 8px 4px;font-size:12px;color:#646a82;font-weight:500"><span>Tag</span><span style="font-size:16px;line-height:1">+</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px">
+<span style="font-size:12px;padding:2px 8px;border-radius:999px;background:#f0fdfa;color:#0f766e">#demo</span>
+<span style="font-size:12px;padding:2px 8px;border-radius:999px;background:#fdf2f8;color:#be185d">#báo-giá</span>
+<span style="font-size:12px;padding:2px 8px;border-radius:999px;background:#fefce8;color:#a16207">#khách/ngân-hàng</span>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 8px 4px;font-size:12px;color:#646a82;font-weight:500"><span>Bộ lọc</span><span style="font-size:16px;line-height:1">+</span></div>
+<button class="nav" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border:0;border-radius:8px;background:transparent;font-size:13px;color:#1e1b3a"><span style="width:18px;display:grid;place-items:center;color:#646a82"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"></path></svg></span><span style="flex:1;text-align:left">Deal sắp Won, chưa có việc</span></button>
+</aside>
+
+<!-- Middle: task list -->
+<main style="flex:999 1 480px;min-width:0;display:flex;flex-direction:column;background:#fff">
+<header style="display:flex;align-items:center;gap:10px;padding:16px 24px 10px;flex-wrap:wrap">
+<h1 style="margin:0;font-size:18px;font-weight:600">Hôm nay</h1>
+<span style="font-size:12px;color:#646a82">Thứ Bảy, 12/12 · {{openCount}} việc</span>
+<div style="flex:1"></div>
+<div role="group" aria-label="Dạng xem" style="display:flex;background:#f4f5fa;border-radius:10px;padding:3px;gap:2px">
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(30,27,58,.08);font-size:12px;font-weight:500;color:#1e1b3a">Danh sách</button>
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;font-weight:500;color:#646a82">Kanban</button>
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;font-weight:500;color:#646a82">Lịch</button>
+</div>
+<button aria-label="Sắp xếp và nhóm" style="border:0;background:transparent;width:32px;height:32px;border-radius:8px;color:#646a82;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"></path></svg></button>
+</header>
+
+<!-- Quick add with smart recognition -->
+<div style="padding:0 24px 8px">
+<label style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:10px;background:#f4f5fa;border:1px solid #4f46e5;box-shadow:0 0 0 3px #eef0ff">
+<span style="color:#4f46e5;font-size:18px;line-height:1">+</span>
+<span style="flex:1;font-size:13px;white-space:nowrap;overflow:hidden">Gửi báo giá HRM cho <span style="color:#646a82">anh Tuấn </span><span style="background:#eef0ff;color:#4f46e5;border-radius:5px;padding:1px 4px">mai 15h</span> <span style="background:#fff1f2;color:#be123c;border-radius:5px;padding:1px 4px">!cao</span> <span style="background:#f0fdfa;color:#0f766e;border-radius:5px;padding:1px 4px">#báo-giá</span><span style="display:inline-block;width:1px;height:15px;background:#1e1b3a;vertical-align:middle;margin-left:1px"></span></span>
+<span style="font-size:11px;color:#646a82;white-space:nowrap">~ list · @ người · $ deal</span>
+</label>
+</div>
+
+<div style="flex:1;overflow:auto;padding:0 12px 24px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<section aria-label="{{g.label}}" style="margin-top:8px">
+<button style="display:flex;align-items:center;gap:6px;border:0;background:transparent;height:32px;padding:0 12px;font-size:12px;font-weight:600;color:{{g.color}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>{{g.label}}<span style="color:#94a3b8;font-weight:500">{{g.n}}</span></button>
+<ul style="list-style:none;margin:0;padding:0">
+<sc-for list="{{g.rows}}" as="t" hint-placeholder-count="3">
+<li class="row" style="{{t.rowStyle}}">
+<button role="checkbox" aria-checked="{{t.done}}" aria-label="Xong: {{t.name}}" onClick="{{t.tick}}" style="border:0;background:transparent;width:28px;height:28px;display:grid;place-items:center;flex:0 0 28px"><span style="{{t.ring}}"><sc-if value="{{t.done}}" hint-placeholder-val="{{false}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg></sc-if></span></button>
+<button onClick="{{t.pick}}" style="flex:1;min-width:0;border:0;background:transparent;text-align:left;display:flex;align-items:center;gap:10px;height:40px;padding:0;color:inherit;font-size:13px">
+<span style="{{t.nameStyle}}">{{t.name}}</span>
+<sc-if value="{{t.badge}}" hint-placeholder-val="{{false}}"><span style="{{t.badgeStyle}}">{{t.badge}}</span></sc-if>
+<span style="flex:1"></span>
+<sc-if value="{{t.focus}}" hint-placeholder-val="{{false}}"><span style="font-size:12px;color:#646a82;white-space:nowrap">{{t.focus}}</span></sc-if>
+<span style="font-size:12px;color:#646a82;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis">{{t.where}}</span>
+<span style="{{t.dueStyle}}">{{t.due}}</span>
+<span style="width:22px;height:22px;border-radius:50%;background:{{t.avBg}};color:{{t.avFg}};font-size:10px;font-weight:600;display:grid;place-items:center;flex:0 0 22px" title="{{t.who}}">{{t.ini}}</span>
+</button>
+</li>
+</sc-for>
+</ul>
+</section>
+</sc-for>
+</div>
+</main>
+
+<!-- Right: detail pane, always open -->
+<aside aria-label="Chi tiết việc" style="flex:0 0 400px;width:400px;border-left:1px solid #eceef5;display:flex;flex-direction:column;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid #eceef5">
+<span style="{{sel.ring}}"></span>
+<button style="{{sel.dueStyle}}">{{sel.due}}</button>
+<button style="border:0;background:#f4f5fa;color:#1e1b3a;height:28px;padding:0 10px;border-radius:8px;font-size:12px">Ưu tiên {{sel.pri}}</button>
+<span style="flex:1"></span>
+<button aria-label="Bắt đầu Focus" style="border:0;background:transparent;width:28px;height:28px;color:#646a82;border-radius:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path></svg></button>
+<button aria-label="Thao tác khác" style="border:0;background:transparent;width:28px;height:28px;color:#646a82;border-radius:8px;font-size:16px">⋯</button>
+</div>
+<div style="flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font-size:17px;font-weight:600;line-height:1.4">{{sel.name}}</h2>
+<div style="display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:8px;font-size:13px">
+<span style="color:#646a82">Người nhận</span><span>{{sel.who}}</span>
+<span style="color:#646a82">Người giao</span><span>Dương</span>
+<span style="color:#646a82">Nơi chứa</span><span>{{sel.where}}</span>
+<span style="color:#646a82">Trạng thái</span><span>{{sel.status}} · Cần duyệt, theo list</span>
+<span style="color:#646a82">Giờ</span><span>Focus 1h20 / ước 2h</span>
+</div>
+<div role="tablist" style="display:flex;gap:16px;border-bottom:1px solid #eceef5">
+<button role="tab" aria-selected="true" style="border:0;background:transparent;padding:6px 0;border-bottom:2px solid #4f46e5;font-size:13px;font-weight:500;color:#1e1b3a">Mô tả</button>
+<button role="tab" aria-selected="false" style="border:0;background:transparent;padding:6px 0;font-size:13px;color:#646a82">Kết quả</button>
+<button role="tab" aria-selected="false" style="border:0;background:transparent;padding:6px 0;font-size:13px;color:#646a82">Bình luận 3</button>
+<button role="tab" aria-selected="false" style="border:0;background:transparent;padding:6px 0;font-size:13px;color:#646a82">Lịch sử</button>
+</div>
+<p style="margin:0;color:#1e1b3a">Khách cần báo giá gói HRM 120 user trước buổi họp thứ Hai. Dùng bảng giá mới, kèm phần triển khai.</p>
+<div style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:12px;font-weight:500;color:#646a82">Checklist 2/4</span>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+<label style="display:flex;align-items:center;gap:8px;min-height:28px"><input type="checkbox" readOnly="{{true}}" checked="{{c.done}}" style="accent-color:#4f46e5;width:15px;height:15px"><span style="{{c.style}}">{{c.label}}</span></label>
+</sc-for>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:12px;font-weight:500;color:#646a82">Việc con 1/2</span>
+<div style="display:flex;align-items:center;gap:8px;min-height:30px;border-bottom:1px solid #eceef5"><span style="width:14px;height:14px;border-radius:50%;background:#10b981"></span><span style="text-decoration:line-through;color:#646a82;flex:1">Lấy số user từ sale</span><span style="font-size:12px;color:#646a82">Linh</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:30px"><span style="width:14px;height:14px;border-radius:50%;border:1.5px solid #94a3b8;box-sizing:border-box"></span><span style="flex:1">Soạn phụ lục triển khai</span><span style="font-size:12px;color:#646a82">Mai</span></div>
+</div>
+</div>
+<div style="padding:12px 20px;border-top:1px solid #eceef5">
+<label style="display:flex;align-items:center;height:36px;padding:0 12px;border-radius:10px;background:#f4f5fa;color:#646a82;font-size:13px">Viết bình luận, @ để nhắc tên</label>
+</div>
+</aside>
+
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":880}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel: 'a1', done: {} }; }
+  renderVals() {
+    const P = { high:'#f43f5e', medium:'#f59e0b', low:'#3b82f6', none:'#94a3b8' };
+    const PL = { high:'Cao', medium:'Trung bình', low:'Thấp', none:'chưa đặt' };
+    const ico = {
+      inbox:'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
+      today:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+      week:'M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h8',
+      mine:'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+      sent:'m22 2-7 20-4-9-9-4 20-7z',
+      deal:'M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
+      meet:'M17 18a5 5 0 0 0-10 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21h18',
+      home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+      data:'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+      task:'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+      form:'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+      book:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'
+    };
+    const railItems = [['Tổng quan','home'],['Quản lý Deal','deal'],['Workhub','task'],['Onboarding','mine'],['Datahub','data'],['Form','form'],['Knowledge','book']];
+    const tools = [
+      ['Focus','M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M9 2h6'],
+      ['Sticky note','M15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10l6-6V5a2 2 0 0 0-2-2zM15 21v-6h6'],
+      ['Workload','M3 20h18M6 16V10M11 16V5M16 16v-8M21 16v-3'],
+      ['Summary','M4 4h16v16H4zM8 9h8M8 13h8M8 17h5'],
+      ['Nhân viên của tôi','M16 21a6 6 0 0 0-12 0M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21a5 5 0 0 0-5-5M17 4a4 4 0 0 1 0 8']
+    ].map(([label,icon]) => ({ label, icon }));
+    const rail = railItems.map(([label,k]) => ({ label, icon: ico[k], style: 'width:60px;padding:8px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;' + (label==='Workhub' ? 'background:#eef0ff;color:#4f46e5' : 'color:#646a82') }));
+    const nav = (on) => 'display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border:0;border-radius:8px;font-size:13px;' + (on ? 'background:#eef0ff;color:#4f46e5;font-weight:500' : 'background:transparent;color:#1e1b3a');
+    const smart = [
+      ['Inbox','inbox','#4f46e5',4],['Hôm nay','today','#047857',7],['7 ngày tới','week','#6d28d9',15],
+      ['Việc của tôi','mine','#1d4ed8',22],['Tôi giao','sent','#b45309',9],['Việc theo deal','deal','#0f766e',''],['Họp','meet','#be185d',2]
+    ].map(([label,k,color,count]) => ({ label, icon: ico[k], color, count, style: nav(label==='Hôm nay') }));
+    const lists = [['Demo HRM','#4f46e5',6],['Bàn giao khách sau Won','#10b981',4],['Pipeline Q1/2027','#f59e0b',11],['Đào tạo nội bộ','#ec4899',3],['Việc nhà (cá nhân)','#94a3b8',2]]
+      .map(([label,color,count]) => ({ label, color, count, style: nav(false) }));
+    const people = { 'Linh':['#ecfdf5','#047857','LI'], 'Mai':['#fdf2f8','#be185d','MA'], 'Dương':['#eef0ff','#4f46e5','DU'] };
+    const T = [
+      { id:'a1', g:'late', name:'Gửi báo giá HRM cho Công ty Minh An', pri:'high', where:'Deal · Minh An', due:'Hôm qua', who:'Dương', focus:'1h20/2h', status:'Đang làm', badge:'Đang làm', tone:'info' },
+      { id:'a2', g:'late', name:'Cập nhật BANT cho deal Hải Phát', pri:'medium', where:'Pipeline Q1/2027', due:'10/12', who:'Dương' },
+      { id:'b1', g:'today', name:'Họp demo Base HRM với Sao Việt', pri:'none', where:'Deal · Sao Việt', due:'14:00–15:00', who:'Dương', badge:'Họp', tone:'ai' },
+      { id:'b2', g:'today', name:'Soạn kịch bản demo module Chấm công', pri:'high', where:'Demo HRM', due:'17:00', who:'Linh', status:'Chờ duyệt', badge:'Chờ duyệt', tone:'warn' },
+      { id:'b3', g:'today', name:'Review biên bản bàn giao khách Toàn Thịnh', pri:'medium', where:'Bàn giao khách sau Won', due:'Hôm nay', who:'Dương' },
+      { id:'b4', g:'today', name:'Gọi lại chị Hằng về lịch đào tạo', pri:'low', where:'Inbox', due:'Hôm nay', who:'Dương', badge:'Thiếu list', tone:'gray' },
+      { id:'c1', g:'next', name:'Chuẩn bị số liệu tháng cho họp team', pri:'medium', where:'Đào tạo nội bộ', due:'Thứ Hai', who:'Mai' },
+      { id:'c2', g:'next', name:'Gửi tài liệu onboarding cho bạn mới', pri:'low', where:'Đào tạo nội bộ', due:'15/12', who:'Dương' }
+    ];
+    const TONE = { info:['#eff6ff','#1d4ed8'], warn:['#fffbeb','#b45309'], ai:['#f5f3ff','#6d28d9'], gray:['#f8fafc','#475569'] };
+    const doneMap = this.state.done;
+    const ringOf = (pri, done) => 'width:16px;height:16px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;' + (done ? 'background:#10b981;border:0' : 'border:1.8px solid ' + P[pri] + ';background:' + (pri==='none' ? 'transparent' : P[pri] + '14'));
+    const rowOf = (t) => {
+      const done = !!doneMap[t.id], on = this.state.sel === t.id, late = t.g==='late' && !done;
+      const [ab,af,ini] = people[t.who];
+      return { ...t, done, ini, avBg: ab, avFg: af,
+        ring: ringOf(t.pri, done),
+        rowStyle: 'display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;border-radius:8px;' + (on ? 'background:#eef0ff' : ''),
+        nameStyle: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;' + (done ? 'color:#94a3b8;text-decoration:line-through' : ''),
+        badgeStyle: t.badge ? 'font-size:11px;font-weight:500;padding:1px 7px;border-radius:999px;white-space:nowrap;background:' + TONE[t.tone][0] + ';color:' + TONE[t.tone][1] : '',
+        dueStyle: 'font-size:12px;white-space:nowrap;min-width:70px;text-align:right;' + (late ? 'color:#be123c;font-weight:500' : t.g==='today' ? 'color:#4f46e5' : 'color:#646a82'),
+        tick: () => this.setState({ done: { ...doneMap, [t.id]: !done } }),
+        pick: () => this.setState({ sel: t.id }) };
+    };
+    const G = [['late','Quá hạn','#be123c'],['today','Hôm nay','#1e1b3a'],['next','Sắp tới','#1e1b3a']];
+    const groups = G.map(([k,label,color]) => { const rows = T.filter(t => t.g===k).map(rowOf); return { label, color, rows, n: rows.length }; });
+    const s = T.find(t => t.id === this.state.sel) || T[0];
+    const sel = { dueStyle: 'border:0;height:28px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:500;' + (s.g==='late' ? 'background:#fff1f2;color:#be123c' : 'background:#eef0ff;color:#4f46e5'), name: s.name, who: s.who, where: s.where, due: s.due, pri: PL[s.pri], status: s.status || 'Cần làm', ring: ringOf(s.pri, !!doneMap[s.id]) };
+    const checks = [['Lấy bảng giá 2027',true],['Tính chiết khấu 120 user',true],['Thêm phần triển khai',false],['Gửi anh Tuấn duyệt',false]]
+      .map(([label,done]) => ({ label, done, style: done ? 'color:#94a3b8;text-decoration:line-through' : '' }));
+    return { rail, tools, smart, lists, groups, sel, checks, openCount: T.filter(t => !doneMap[t.id]).length };
+  }
+}
+</script>
+</body>
+</html>

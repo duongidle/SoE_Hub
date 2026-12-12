@@ -907,3 +907,13 @@ Theo `module12-giao-dien.md` mục 12H-37 và `de_xuat/tong_quan_v2.html`. Chỉ
 - 12/12 (Dương): bỏ nền ngoài, app tràn mép cửa sổ: `shell.tsx` bỏ `md:p-3`, `md:rounded-frame`, `md:shadow-frame`; xoá token `--radius-frame`, `--shadow-frame` (sáng, tối); thẻ đăng nhập dùng `shadow-md`. Chỉ typecheck, lint, ảnh desktop sáng/tối (Tổng quan, Workhub, Datahub).
 
 - **Bỏ Nền sau app (12/12/2026, Dương):** cùng lúc bỏ nền ngoài. Xoá thẻ "Nền sau app" ở Cài đặt → Giao diện, `BACKDROPS`, `--app-bg`, `--glow-1/2`, ảnh `public/themes` và script `gen-theme-images`. `ThemePrefSchema.backdrop` còn là chuỗi tuỳ chọn để đọc bản cũ; web bỏ qua. Body nền `--background`. Test: `appearance.test.ts`, `home.test.ts`, e2e `stage12h47`.
+
+## V1: giao diện v1 (Dương chốt 12/12/2026 qua mockup)
+
+Nguồn: `design/SoE HUB_giao dien v1/BAN-GIAO.md` và `mockups/`. Mọi chỗ trái với `module12-giao-dien.md` hay `chuan-giao-dien.md` ghi ở mục con của từng bước dưới đây, kèm "Dương chốt 12/12/2026 qua mockup".
+
+- **Phạm vi:** làm hết BAN-GIAO (A, A2, B, B1, B2, C, D, E), kể cả mục "đề xuất" cần server, trừ Thanh toán và com thao tác hàng loạt và dải 4 chỉ số Thanh toán (khoan làm, Dương 12/12).
+- **Mockup là concept:** chỗ bất tiện, bất hợp lý hay thiếu tính năng app đang có thì tinh chỉnh; ghi lại.
+- **Chỉ số danh sách Form (Opus quyết theo ý Dương "xét logic"):** Đang nhận và Phản hồi 7 ngày tính cho mọi form; Chờ chấm và Điểm TB chỉ tính form bật bài kiểm tra, và chỉ hiện khi người xem có ít nhất một form bài kiểm tra (không thì thay bằng Bản nháp và Tổng phản hồi). Thẻ form thường ghi "Lưu vào bảng …"; form bài kiểm tra ghi "Bài kiểm tra · điểm TB …".
+- **Cần xử lý (Opus quyết):** một nguồn cho tab Cần xử lý ở Thông báo và khối "Cần bạn xử lý" ở Tổng quan; thông báo chỉ để biết không vào. Tự chuyển Đã xong khi việc gốc đã được xử lý (duyệt xong, chấm xong, xác nhận tiền về...), ngoài nút Xong và Nhắc lại sau.
+- **Test:** test tối giản; e2e một lượt ở V1-T, spec sửa theo chữ và bố cục mới.

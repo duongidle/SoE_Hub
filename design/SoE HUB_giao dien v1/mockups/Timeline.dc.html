@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Timeline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;gap:10px;padding:16px 20px 12px">
+<h1 style="margin:0;font-size:18px;font-weight:600">Demo HRM</h1>
+<span style="font-size:12px;color:#646a82">Timeline · 07 – 20/12</span>
+<div style="flex:1"></div>
+<button style="border:0;background:#f4f5fa;height:28px;padding:0 10px;border-radius:8px;font-size:12px">Hôm nay</button>
+<div role="group" aria-label="Thu phóng" style="display:flex;background:#f4f5fa;border-radius:10px;padding:3px;gap:2px">
+<button style="border:0;height:26px;padding:0 10px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(30,27,58,.08);font-size:12px;font-weight:500">Ngày</button>
+<button style="border:0;height:26px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Tuần</button>
+<button style="border:0;height:26px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Tháng</button>
+</div>
+</header>
+<div style="flex:1;display:flex;border-top:1px solid #eceef5;min-height:0">
+<div style="width:260px;flex:0 0 260px;border-right:1px solid #eceef5">
+<div style="height:44px;border-bottom:1px solid #eceef5;display:flex;align-items:center;padding:0 16px;font-size:11px;font-weight:500;color:#646a82">Việc</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+<div style="{{r.left}}"><sc-if value="{{r.group}}" hint-placeholder-val="{{false}}"><span style="color:#94a3b8;font-size:10px">▾</span></sc-if><sc-if value="{{r.task}}" hint-placeholder-val="{{true}}"><span style="{{r.ring}}"></span></sc-if><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.n}}</span></div>
+</sc-for>
+</div>
+<div style="flex:1;position:relative;min-width:0">
+<div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));height:44px;border-bottom:1px solid #eceef5">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14"><div style="{{d.s}}"><span style="font-size:10px">{{d.w}}</span><span style="{{d.ns}}">{{d.n}}</span></div></sc-for>
+</div>
+<div style="position:absolute;inset:44px 0 0 0;display:grid;grid-template-columns:repeat(14,minmax(0,1fr))">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14"><div style="{{d.col}}"></div></sc-for>
+</div>
+<div style="position:absolute;top:44px;bottom:0;left:{{todayX}};width:2px;background:#f43f5e"></div>
+<div style="position:absolute;inset:44px 0 0 0">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+<div style="height:40px;position:relative">
+<sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><div style="{{r.bar}}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.label}}</span></div></sc-if>
+<sc-if value="{{r.dia}}" hint-placeholder-val="{{false}}"><span title="Hạn nhóm" style="{{r.dia}}"></span></sc-if>
+</div>
+</sc-for>
+<svg style="position:absolute;left:0;top:0;overflow:visible" width="1" height="1" aria-hidden="true"><path d="{{dep}}" fill="none" stroke="#94a3b8" stroke-width="1.5"></path><path d="{{arrow}}" fill="#94a3b8"></path></svg>
+<div style="position:absolute;left:{{warnX}};top:{{warnY}};font-size:11px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:2px 8px;white-space:nowrap">Bắt đầu trước khi việc trước xong</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = 780, D = 14, cw = W / D;
+    const wd = ['T2','T3','T4','T5','T6','T7','CN'];
+    const days = Array.from({length:D}, (_,i) => { const n = 7 + i, we = i % 7 >= 5, t = n === 12;
+      return { w: wd[i % 7], n, s:'display:flex;flex-direction:column;align-items:center;justify-content:center;color:#646a82;border-left:1px solid #f1f2f8',
+        ns: t ? 'display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#4f46e5;color:#fff;font-size:11px;font-weight:600' : 'font-size:12px;font-weight:600;color:#1e1b3a',
+        col: 'border-left:1px solid #f1f2f8;' + (we ? 'background:#fafbfd' : '') }; });
+    const x = (d) => ((d - 7) * cw).toFixed(1);
+    const C = { a:['#eef0ff','#4338ca','#c7d2fe'], b:['#ecfdf5','#047857','#a7f3d0'], c:['#fffbeb','#b45309','#fde68a'], g:['#e9ebf3','#1e1b3a','#d5d8e4'] };
+    const bar = (a, b, k, prog) => { const [bg,fg,bd] = C[k]; return 'position:absolute;top:8px;height:24px;left:' + x(a) + 'px;width:' + ((b - a + 1) * cw - 4) + 'px;margin-left:2px;border-radius:7px;background:' + (prog ? 'linear-gradient(90deg,' + bd + ' ' + prog + '%,' + bg + ' ' + prog + '%)' : bg) + ';color:' + fg + ';border:1px solid ' + bd + ';box-sizing:border-box;font-size:11px;font-weight:500;padding:0 8px;display:flex;align-items:center'; };
+    const P = { h:'#f43f5e', m:'#f59e0b', l:'#3b82f6', n:'#94a3b8', d:'#10b981' };
+    const ring = (p) => 'width:12px;height:12px;border-radius:50%;box-sizing:border-box;flex:0 0 12px;' + (p==='d' ? 'background:#10b981' : 'border:1.6px solid ' + P[p]);
+    const leftBase = 'height:40px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #f8f9fc;font-size:12px;';
+    const R = [
+      { group:true, n:'Chuẩn bị', bar: bar(8,16,'g',50), label:'2/4', dia: 16 },
+      { n:'Lấy yêu cầu từ sale', p:'d', bar: bar(8,9,'a'), label:'Dương' },
+      { n:'Soạn kịch bản demo', p:'h', bar: bar(10,13,'a'), label:'Linh · 2/4' },
+      { n:'Dữ liệu mẫu 50 nhân viên', p:'m', bar: bar(13,16,'a'), label:'Linh' },
+      { n:'Dựng tenant demo', p:'m', bar: bar(14,15,'a'), label:'Dương' },
+      { group:true, n:'Triển khai', bar: bar(11,18,'g',0), label:'0/2', dia: 11 },
+      { n:'Bảng so sánh tính năng', p:'m', bar: bar(11,14,'c'), label:'Mai · Chờ duyệt' },
+      { n:'Soạn phụ lục triển khai', p:'h', bar: bar(15,17,'b'), label:'Mai' },
+      { n:'Họp demo với Sao Việt', p:'n', bar: bar(15,15,'b'), label:'Họp' }
+    ];
+    const rows = R.map(r => ({ ...r, task: !r.group,
+      left: leftBase + (r.group ? 'padding:0 16px;font-weight:600;background:#fafbfd' : 'padding:0 16px 0 30px'),
+      ring: r.group ? '' : ring(r.p),
+      dia: r.dia ? 'position:absolute;top:13px;left:' + ((r.dia - 7 + 1) * cw - 7).toFixed(1) + 'px;width:12px;height:12px;background:' + (r.dia < 12 ? '#f43f5e' : '#1e1b3a') + ';transform:rotate(45deg);border-radius:2px' : '' }));
+    // dependency: "Soạn kịch bản demo" (row 2, ends 13) -> "Dữ liệu mẫu" (row 3, starts 13)
+    const x1 = (13 - 7 + 1) * cw - 2, y1 = 2 * 40 + 20, x2 = (13 - 7) * cw + 2, y2 = 3 * 40 + 20;
+    const dep = 'M' + x1 + ' ' + y1 + ' h8 V' + (y1 + 20) + ' H' + (x2 - 8) + ' V' + y2 + ' H' + (x2 - 1);
+    const arrow = 'M' + (x2 - 1) + ' ' + (y2 - 4) + ' L' + (x2 + 5) + ' ' + y2 + ' L' + (x2 - 1) + ' ' + (y2 + 4) + 'z';
+    return { days, rows, dep, arrow, todayX: ((12 - 7 + 0.5) * cw).toFixed(1) + 'px', warnX: (x2 + 4 * cw + 6).toFixed(0) + 'px', warnY: (y2 - 10) + 'px' };
+  }
+}
+</script>
+</body>
+</html>

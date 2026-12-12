@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Hôm nay trên điện thoại</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:15px;line-height:1.45;background:#fff;position:relative;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;gap:8px;padding:16px 16px 8px">
+<button aria-label="Mở danh mục" style="border:0;background:transparent;width:44px;height:44px;border-radius:12px;color:#1e1b3a;margin-left:-10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></button>
+<div style="flex:1"><h1 style="margin:0;font-size:22px;font-weight:600">Hôm nay</h1><span style="font-size:12px;color:#646a82">Thứ Bảy, 12/12 · 6 việc</span></div>
+<button aria-label="Tìm" style="border:0;background:transparent;width:44px;height:44px;color:#646a82"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+</header>
+<div style="flex:1;overflow:hidden;padding:0 8px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="font-size:13px;font-weight:600;color:{{g.c}};padding:12px 8px 4px">{{g.l}} <span style="color:#94a3b8;font-weight:500">{{g.n}}</span></div>
+<sc-for list="{{g.rows}}" as="t" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:4px;min-height:56px;border-bottom:1px solid #f1f2f8">
+<button role="checkbox" aria-checked="false" aria-label="Xong: {{t.n}}" style="border:0;background:transparent;width:44px;height:44px;display:grid;place-items:center;flex:0 0 44px"><span style="width:20px;height:20px;border-radius:50%;border:2px solid {{t.c}};box-sizing:border-box;background:{{t.c}}14"></span></button>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 8px 6px 0">
+<span style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{t.n}}</span>
+<span style="font-size:12px;color:#646a82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:{{t.dc}}">{{t.d}}</span> · {{t.w}}</span>
+</div>
+</div>
+</sc-for>
+</sc-for>
+</div>
+<button aria-label="Thêm việc" style="position:absolute;right:20px;bottom:96px;width:56px;height:56px;border:0;border-radius:50%;background:#4f46e5;color:#fff;box-shadow:0 10px 30px -8px rgba(79,70,229,.6);font-size:28px;line-height:1">+</button>
+<nav aria-label="Workhub" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #eceef5;padding:6px 4px 22px;background:#fff">
+<sc-for list="{{tabs}}" as="b" hint-placeholder-count="4">
+<a href="#" style="{{b.s}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.i}}"></path></svg><span style="font-size:11px;font-weight:500">{{b.l}}</span></a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = { h:'#f43f5e', m:'#f59e0b', l:'#3b82f6', n:'#94a3b8' };
+    const r = (n,p,d,w,late) => ({ n, c: P[p], d, w, dc: late ? '#be123c' : '#4f46e5' });
+    const groups = [
+      { l:'Quá hạn', c:'#be123c', rows:[ r('Gửi báo giá HRM cho Minh An','h','Hôm qua','Deal · Minh An',true), r('Cập nhật BANT deal Hải Phát','m','10/12','Pipeline Q1',true) ] },
+      { l:'Hôm nay', c:'#1e1b3a', rows:[ r('Họp demo Base HRM với Sao Việt','n','14:00','Deal · Sao Việt'), r('Soạn kịch bản demo Chấm công','h','17:00','Demo HRM'), r('Review biên bản bàn giao Toàn Thịnh','m','Hôm nay','Bàn giao sau Won'), r('Gọi lại chị Hằng về lịch đào tạo','l','Hôm nay','Inbox') ] }
+    ].map(g => ({ ...g, n: g.rows.length }));
+    const ico = {
+      today:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+      inbox:'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
+      cal:'M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h3v3H8z',
+      focus:'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M9 2h6'
+    };
+    const tabs = [['Hôm nay','today',true],['Inbox 16','inbox'],['Lịch','cal'],['Focus','focus']].map(([l,k,on]) => ({ l, i: ico[k], s: 'display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;text-decoration:none;color:' + (on ? '#4f46e5' : '#646a82') }));
+    return { groups, tabs };
+  }
+}
+</script>
+</body>
+</html>

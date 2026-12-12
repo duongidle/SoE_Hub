@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Dạng Bảng</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #eceef5;border-radius:12px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<header style="display:flex;align-items:center;gap:10px">
+<h1 style="margin:0;font-size:18px;font-weight:600">Demo HRM</h1>
+<span style="font-size:12px;color:#646a82">Bảng · nhóm theo Nhóm công việc</span>
+<div style="flex:1"></div>
+<button style="border:0;background:#f4f5fa;height:30px;padding:0 10px;border-radius:8px;font-size:12px;color:#1e1b3a">Cột hiển thị 9</button>
+<button style="border:0;background:#eef0ff;height:30px;padding:0 10px;border-radius:8px;font-size:12px;color:#4f46e5;font-weight:500">Lọc 1</button>
+</header>
+
+<div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600"><span style="color:#94a3b8">▾</span>Chuẩn bị <span style="font-weight:500;color:#646a82;font-size:12px">hạn 16/12 · 2/4 xong</span></div>
+<table class="t" style="width:100%;font-size:12px">
+<thead><tr>
+<th scope="col" style="width:30%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Việc</th>
+<th scope="col" style="width:10%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Trạng thái</th>
+<th scope="col" style="width:10%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Người nhận</th>
+<th scope="col" style="width:8%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Hạn</th>
+<th scope="col" style="width:9%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Ưu tiên</th>
+<th scope="col" style="width:12%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Khách hàng</th>
+<th scope="col" style="width:11%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Link bản demo</th>
+<th scope="col" style="width:10%;text-align:right;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Focus / ước</th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400;padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:50%;background:#10b981;flex:0 0 14px"></span><span style="color:#94a3b8;text-decoration:line-through">Lấy yêu cầu từ sale</span></span></th>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="padding:1px 7px;border-radius:999px;background:#ecfdf5;color:#047857">Xong</span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Dương</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">10/12</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">—</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Sao Việt</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">—</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;text-align:right">0h40 / 1h</td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400;padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff"><span style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:50%;border:1.6px solid #f43f5e;box-sizing:border-box;flex:0 0 14px"></span>Soạn kịch bản demo Chấm công</span></th>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff"><span style="padding:1px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8">Đang làm</span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff">Linh</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff;color:#be123c;font-weight:500">Hôm qua</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff;color:#be123c;font-weight:500">Cao</td>
+<td style="padding:0 6px;border-bottom:1px solid #f1f2f8;background:#fff;box-shadow:inset 0 0 0 2px #4f46e5"><span style="display:flex;align-items:center;justify-content:space-between;padding:0 4px">Sao Việt <span style="color:#646a82">▾</span></span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff;color:#94a3b8">Thêm link</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;background:#eef0ff;text-align:right;color:#be123c">2h30 / 2h</td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400;padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:50%;border:1.6px solid #f59e0b;box-sizing:border-box;flex:0 0 14px"></span>Chuẩn bị dữ liệu mẫu 50 nhân viên</span></th>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="padding:1px 7px;border-radius:999px;background:#f8fafc;color:#475569">Cần làm</span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Linh</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">16/12</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#b45309">Trung bình</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Sao Việt</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#94a3b8">Thêm link</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;text-align:right">— / 3h</td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400;padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:50%;background:#10b981;flex:0 0 14px"></span><span style="color:#94a3b8;text-decoration:line-through">Tạo list và nhóm việc</span></span></th>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="padding:1px 7px;border-radius:999px;background:#ecfdf5;color:#047857">Xong</span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Dương</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">09/12</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">—</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Sao Việt</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">—</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;text-align:right">0h20 / —</td>
+</tr>
+</tbody>
+<tfoot><tr>
+<th scope="row" style="text-align:left;font-weight:500;color:#646a82;padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc">4 việc</th>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc"><br></td>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc"><br></td>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc"><br></td>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc"><br></td>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc"><br></td>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc"><br></td>
+<td style="padding:8px 10px;border-top:1px solid #eceef5;background:#f8f9fc;text-align:right;font-weight:600">3h30 / 6h</td>
+</tr></tfoot>
+</table>
+
+<div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-top:6px"><span style="color:#94a3b8">▾</span>Triển khai <span style="font-weight:500;color:#be123c;font-size:12px">hạn 11/12 · trễ 1 ngày · 0/2 xong</span></div>
+<table class="t" style="width:100%;font-size:12px">
+<thead><tr>
+<th scope="col" style="width:30%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Việc</th>
+<th scope="col" style="width:10%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Trạng thái</th>
+<th scope="col" style="width:10%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Người nhận</th>
+<th scope="col" style="width:8%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Hạn</th>
+<th scope="col" style="width:9%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Ưu tiên</th>
+<th scope="col" style="width:12%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Khách hàng</th>
+<th scope="col" style="width:11%;text-align:left;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Link bản demo</th>
+<th scope="col" style="width:10%;text-align:right;font-weight:500;color:#646a82;background:#f8f9fc;padding:8px 10px;border-bottom:1px solid #eceef5">Focus / ước</th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400;padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:50%;border:1.6px solid #f59e0b;box-sizing:border-box;flex:0 0 14px"></span>Bảng so sánh tính năng HRM</span></th>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="padding:1px 7px;border-radius:999px;background:#fffbeb;color:#b45309">Chờ duyệt</span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Mai</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">14/12</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#b45309">Trung bình</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Sao Việt</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#4f46e5">demo.base.vn/sv</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;text-align:right">1h50 / 2h</td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:400;padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:50%;border:1.6px solid #f43f5e;box-sizing:border-box;flex:0 0 14px"></span>Soạn phụ lục triển khai</span></th>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8"><span style="padding:1px 7px;border-radius:999px;background:#f8fafc;color:#475569">Cần làm</span></td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Mai</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#646a82">17/12</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#be123c">Cao</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8">Sao Việt</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;color:#94a3b8">Thêm link</td>
+<td style="padding:9px 10px;border-bottom:1px solid #f1f2f8;text-align:right">— / 1h30</td>
+</tr>
+</tbody>
+</table>
+<label style="display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;color:#94a3b8;font-size:12px;border:1px dashed #e2e8f0;border-radius:10px"><span style="color:#4f46e5;font-size:16px">+</span>Thêm việc vào Triển khai</label>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

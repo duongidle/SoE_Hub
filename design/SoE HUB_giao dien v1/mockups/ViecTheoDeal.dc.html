@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Việc theo deal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<header style="display:flex;align-items:center;gap:10px">
+<h1 style="margin:0;font-size:18px;font-weight:600">Việc theo deal</h1>
+<span style="font-size:12px;color:#646a82">Deal bạn tham gia</span>
+<div style="flex:1"></div>
+<button style="border:0;background:transparent;height:30px;padding:0 10px;border-radius:8px;font-size:12px;color:#646a82">Chọn view Deals ▾</button>
+</header>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="4"><button style="{{c.s}}">{{c.l}} <span style="opacity:.7">{{c.n}}</span></button></sc-for>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:hidden">
+<sc-for list="{{deals}}" as="d" hint-placeholder-count="3">
+<section style="border:1px solid #eceef5;border-radius:14px;overflow:hidden">
+<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#f8f9fc">
+<span style="font-size:14px;font-weight:600">{{d.n}}</span>
+<span style="{{d.stS}}">{{d.st}}</span>
+<span style="font-size:12px;color:#646a82">{{d.v}} · Leading {{d.lead}}</span>
+<div style="flex:1"></div>
+<span style="{{d.nextS}}">{{d.next}}</span>
+<button style="border:0;background:#fff;height:28px;padding:0 10px;border-radius:8px;font-size:12px;box-shadow:inset 0 0 0 1px #e2e8f0">Áp mẫu</button>
+<button aria-label="Thêm việc cho deal" style="border:0;background:#fff;width:28px;height:28px;border-radius:8px;font-size:16px;color:#4f46e5;box-shadow:inset 0 0 0 1px #e2e8f0">+</button>
+</div>
+<sc-for list="{{d.tasks}}" as="t" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:10px;height:38px;padding:0 14px;border-top:1px solid #f1f2f8"><span style="{{t.ring}}"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{t.n}}</span><sc-if value="{{t.b}}" hint-placeholder-val="{{false}}"><span style="font-size:11px;padding:0 7px;border-radius:999px;background:#f5f3ff;color:#6d28d9">{{t.b}}</span></sc-if><span style="font-size:12px;color:#646a82;width:90px">{{t.who}}</span><span style="{{t.ds}}">{{t.d}}</span></div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = (l,n,on) => ({ l, n, s:'border:0;height:30px;padding:0 12px;border-radius:999px;font-size:12px;' + (on ? 'background:#eef0ff;color:#4f46e5;font-weight:500' : 'background:#f4f5fa;color:#1e1b3a') });
+    const chips = [chip('Đang mở',24,true), chip('Chưa có việc tiếp theo',6), chip('Có việc quá hạn',3), chip('Sắp chốt trong 7 ngày',4)];
+    const P = { h:'#f43f5e', m:'#f59e0b', l:'#3b82f6', n:'#94a3b8' };
+    const t = (n,p,who,d,late,b) => ({ n, who, d, b: b || '', ring:'width:14px;height:14px;border-radius:50%;box-sizing:border-box;flex:0 0 14px;border:1.6px solid ' + P[p], ds:'font-size:12px;width:70px;text-align:right;' + (late ? 'color:#be123c;font-weight:500' : 'color:#646a82') });
+    const st = (s) => ({ Commit:['#ecfdf5','#047857'], Proposal:['#eff6ff','#1d4ed8'], Demo:['#f5f3ff','#6d28d9'] })[s];
+    const deals = [
+      { n:'Công ty Sao Việt', st:'Demo', v:'320.000.000 ₫', lead:'Dương', next:'Việc tiếp theo: Họp demo · 15/12', late:false, tasks:[ t('Họp demo Base HRM','n','Dương','15/12',false,'Họp'), t('Soạn kịch bản demo Chấm công','h','Linh','Hôm qua',true), t('Dựng tenant demo','m','Dương','15/12') ] },
+      { n:'Công ty Minh An', st:'Proposal', v:'185.000.000 ₫', lead:'Dương', next:'Việc tiếp theo: Gửi báo giá · hôm qua', late:true, tasks:[ t('Gửi báo giá HRM','h','Dương','Hôm qua',true) ] },
+      { n:'Công ty Hải Phát', st:'Commit', v:'96.000.000 ₫', lead:'Linh Nguyễn', next:'Chưa có việc tiếp theo', none:true, tasks:[] }
+    ].map(d => { const [b,f] = st(d.st); return { ...d, stS:'font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:' + b + ';color:' + f,
+      nextS:'font-size:12px;' + (d.none ? 'color:#be123c;font-weight:500' : d.late ? 'color:#be123c' : 'color:#646a82') }; });
+    return { chips, deals };
+  }
+}
+</script>
+</body>
+</html>

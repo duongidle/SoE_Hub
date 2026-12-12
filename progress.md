@@ -1,6 +1,6 @@
 # Tiến độ
 
-Cập nhật: 11/12/2026
+Cập nhật: 12/12/2026
 
 ## Trạng thái
 
@@ -11,6 +11,23 @@ Cập nhật: 11/12/2026
 - **Mốc test cả bộ gần nhất (05/12, hồi quy trước v0.1), mã b5e9cfb:** vitest `DH_EQUIV_EDITS=2500 pnpm test`: 1470 pass / 0 fail / 10 skip (3 file skip: golden cần `examples/`). e2e desktop cả bộ `node apps/web/e2e/run.mjs --project=desktop`: 210 pass / 0 fail / 0 flaky / 3 skip, worker không còn lỗi "already exists". e2e phone `stage12e2`: 5 pass. Lỗi đã sửa đợt này: (1) tên view SQL trùng ("relation already exists"): hậu tố là 12 hex cuối của id thay vì 6 hex đầu (UUIDv7 = giờ), migration `0042`, khoá tuần tự; test `datahub-infra` (commit 73e1d92). (2) `stage3c2:334`, `stage3e:364`: Radix trả focus về nút menu bằng timer; máy bận thì timer chạy muộn, kéo focus khỏi hộp lọc vừa mở nên hộp đóng; `keepFocusIfMoved` trong `popover.tsx` (Popover, Menu); tái hiện bằng làm chậm timer trong `stage3c2`. (3) `stage2c3:220`: `focusLater` của ô công thức đặt con trỏ trong một frame chạy muộn, giữa lúc đang gõ nên chữ bị đảo ("=[Doanh thu] [Không có] *"); chỉ đặt khi ô còn đúng nội dung vừa đưa vào; test giữ frame trong `stage2c3` (commit b5e9cfb). Trước đó: `ViewAutosave` báo "đã lưu" sớm (c7b8ad5), spec 2c2 trả cột sai vị trí, `datahub-view-query` phụ thuộc ngày, đường dẫn `ban-do-code`, openapi, lint `gen-theme-images`, `openSelect` (ef06375). Chưa tái hiện lại, đã gác: `stage2c2` "bảng rất lớn" 1 lần "#LOADING", `stage4-7:102` toast 1 lần (không thấy trong lượt cuối). Không chạy hai lệnh vitest song song (chung DB); không chạy hai lượt e2e chồng nhau (chung cổng 5273/3100 và DB `soe_hub_e2e`).
 - **Sửa 05/12 (lỗi 500 danh sách phản hồi form >50 câu):** `dataSelect` (`rows-read.ts`) dùng một `jsonb_build_object` cho mọi cột chọn, Postgres giới hạn 100 đối số (50 cặp) nên form Work+ Advanced (~125 cột) lỗi; nay chia từng 50 cặp rồi nối `||`. Lỗi có từ trước 39a26a3. Test `form-quiz` (60 câu): `form-quiz` + `form` 45 pass, typecheck, lint sạch.
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.md`; giao diện → `design/stage12.md`.
+
+## Giao diện v1 (Dương chốt 12/12/2026): đang làm
+
+Nguồn: `design/SoE HUB_giao dien v1/BAN-GIAO.md` + `mockups/`. Quyết định: `design/module12-quyet-dinh-khi-code.md` mục "V1". Mockup là concept: chỗ bất tiện hay thiếu tính năng được tinh chỉnh, ghi lại. Không dời gì, trừ phần **khoan làm**: Thanh toán và com thao tác hàng loạt (xác nhận, dời hạn, hoàn tác nhiều đợt) và dải 4 chỉ số Thanh toán (Dương 12/12: mai xử lý lại).
+
+Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không e2e. Cuối: một lượt e2e (V1-T), sửa spec theo chữ và bố cục mới; dự kiến đỏ nhiều vì đổi bố cục, không phải lỗi code. Agent chạy song song cùng cây: chỉ `git add` file của mình; không hai lượt vitest server hay e2e cùng lúc. Opus ghi `progress.md`.
+
+- [ ] V1-S1 server: thông báo Cần xử lý (Xong, Nhắc lại sau, tự xong khi việc gốc xử lý xong); "Cần bạn xử lý" ở Tổng quan đọc cùng nguồn; Tìm nhanh xuyên module (deal, việc, bài, datahub/bảng, form, dashboard, người; lọc quyền).
+- [ ] V1-S2 server: chỉ số Form (theo loại form); Nhắc người chưa điền, Tắt link form; Nhắc mentor; góp ý bài Có/Chưa + đếm danh mục Knowledge; Inbox đổi tên + tiêu chí thêm (`ws_inbox_prefs`, Module 10 mục 2.1).
+- [ ] V1-A web khuôn chung (BAN-GIAO A, A2 ý 5–6, D).
+- [ ] V1-B Workhub lõi (B chung, B1: Hôm nay, chi tiết việc, Inbox, Xử lý Inbox, Thêm việc, menu, hộp thoại, bộ lọc) + bảng phím tắt.
+- [ ] V1-C Workhub dạng xem (trang list, Kanban, Bảng, Lịch, Gantt, Ma trận, Các list, mẫu, Việc theo deal, Nhân viên, Workload, Focus, Summary, Sticky, trạng thái) + B2 web.
+- [ ] V1-D Tổng quan (Cần bạn xử lý), Deal và thanh trái Bảng/Dashboard chung với Datahub, Thanh toán (chỉ giao diện), Chốt kỳ + xử lý lần lượt.
+- [ ] V1-E Datahub (danh sách, nhập, chia sẻ), Form (danh sách, phản hồi, chia sẻ).
+- [ ] V1-F Onboarding (tổng quan, sửa lộ trình theo tuần), Knowledge, AI Hub.
+- [ ] V1-G Thông báo (gộp Nhắc hẹn), Cài đặt, Sơ đồ tổ chức, Tìm nhanh Ctrl K.
+- [ ] V1-T e2e một lượt, sửa spec.
 
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 

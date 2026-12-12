@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Khuôn trang chung SoE Hub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1440px;height:1040px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#f4f5fa;padding:32px;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:32px">
+
+<!-- Left: page anatomy -->
+<div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+<h1 style="margin:0;font-size:24px;font-weight:600">Khuôn trang chung</h1>
+<p style="margin:0;color:#646a82">Mọi trang dùng đúng thứ tự này. Phần nào không cần thì bỏ, không đổi chỗ.</p>
+<div style="background:#fff;border:1px solid #e2e8f0;overflow:hidden;margin-top:8px">
+<!-- 1 top bar -->
+<div style="position:relative;display:flex;align-items:center;gap:8px;height:48px;padding:0 24px;border-bottom:1px solid #eceef5">
+<span style="color:#646a82">Datahub</span><span style="color:#94a3b8">›</span><span style="font-weight:600">Vận hành SoE</span>
+<div style="flex:1"></div>
+<button style="border:0;height:32px;padding:0 12px;border-radius:10px;background:transparent;font-size:13px;color:#1e1b3a">Nhập dữ liệu</button>
+<button style="border:0;height:32px;padding:0 12px;border-radius:10px;background:#f4f5fa;font-size:13px">Chia sẻ</button>
+<button style="border:0;height:32px;padding:0 14px;border-radius:10px;background:#4f46e5;color:#fff;font-size:13px;font-weight:500">Tạo bảng</button>
+<span style="width:1px;height:20px;background:#eceef5;margin:0 4px"></span>
+<span style="width:28px;height:28px;border-radius:50%;background:#eef0ff;color:#4f46e5;font-size:10px;font-weight:600;display:grid;place-items:center">HT</span>
+<span style="position:absolute;left:-14px;top:13px;width:22px;height:22px;border-radius:50%;background:#1e1b3a;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center">1</span>
+</div>
+<div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;background:#f8f9fc">
+<!-- 2 KPI -->
+<div style="position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{kpi}}" as="k" hint-placeholder-count="4"><div style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:14px 16px"><div style="font-size:12px;color:#646a82">{{k.l}}</div><div style="font-size:24px;font-weight:600;color:{{k.c}}">{{k.v}}</div><div style="font-size:12px;color:#646a82">{{k.s}}</div></div></sc-for>
+<span style="position:absolute;left:-38px;top:30px;width:22px;height:22px;border-radius:50%;background:#1e1b3a;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center">2</span>
+</div>
+<!-- 3 filter bar -->
+<div style="position:relative;display:flex;align-items:center;gap:8px">
+<div role="group" style="display:flex;background:#eceef5;border-radius:10px;padding:3px;gap:2px">
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(30,27,58,.08);font-size:12px;font-weight:500">Tất cả 5</button>
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Của tôi 5</button>
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Được chia sẻ 0</button>
+</div>
+<label style="width:240px;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;color:#94a3b8;font-size:12px">Tìm theo tên</label>
+<button style="border:0;background:transparent;height:34px;padding:0 10px;border-radius:10px;font-size:12px;color:#646a82">Lọc</button>
+<button style="border:0;background:transparent;height:34px;padding:0 10px;border-radius:10px;font-size:12px;color:#646a82">Sắp xếp: Mới nhất</button>
+<div style="flex:1"></div>
+<div role="group" style="display:flex;background:#eceef5;border-radius:10px;padding:3px;gap:2px"><button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:#fff;font-size:12px;font-weight:500">Lưới</button><button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Danh sách</button></div>
+<span style="position:absolute;left:-38px;top:6px;width:22px;height:22px;border-radius:50%;background:#1e1b3a;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center">3</span>
+</div>
+<!-- 4 section + cards -->
+<div style="position:relative;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:15px;font-weight:600">Mở gần đây <span style="font-size:12px;font-weight:500;color:#646a82">4</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="3">
+<article style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="width:32px;height:32px;border-radius:9px;background:{{c.b}};flex:0 0 32px"></span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">{{c.t}}</div><div style="font-size:12px;color:#646a82">{{c.m}}</div></div><span style="color:#94a3b8">⋯</span></div>
+<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#646a82;border-top:1px solid #f1f2f8;padding-top:8px"><span style="{{c.chipS}}">{{c.chip}}</span><span style="flex:1"></span>{{c.f}}</div>
+</article>
+</sc-for>
+</div>
+<span style="position:absolute;left:-38px;top:0;width:22px;height:22px;border-radius:50%;background:#1e1b3a;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center">4</span>
+</div>
+<!-- 5 rows -->
+<div style="position:relative;background:#fff;border:1px solid #eceef5;border-radius:16px;overflow:hidden">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid #f1f2f8"><span style="width:32px;height:32px;border-radius:9px;background:#f4f5fa;flex:0 0 32px"></span><div style="flex:1;min-width:0"><div style="font-weight:500">{{r.t}}</div><div style="font-size:12px;color:#646a82">{{r.m}}</div></div><span style="{{r.chipS}}">{{r.chip}}</span><button style="border:0;height:30px;padding:0 12px;border-radius:9px;background:#f4f5fa;font-size:12px">{{r.a}}</button><button aria-label="Thêm" style="border:0;width:30px;height:30px;border-radius:9px;background:transparent;color:#646a82">⋯</button></div>
+</sc-for>
+<span style="position:absolute;left:-38px;top:16px;width:22px;height:22px;border-radius:50%;background:#1e1b3a;color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center">5</span>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Right: specimens -->
+<div style="display:flex;flex-direction:column;gap:18px">
+<section style="background:#fff;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+<span style="font-size:15px;font-weight:600">Nút</span>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<button style="border:0;height:32px;padding:0 14px;border-radius:10px;background:#4f46e5;color:#fff;font-size:13px;font-weight:500">Chính</button>
+<button style="border:0;height:32px;padding:0 12px;border-radius:10px;background:#f4f5fa;font-size:13px">Phụ</button>
+<button style="border:0;height:32px;padding:0 12px;border-radius:10px;background:transparent;font-size:13px">Chữ</button>
+<button style="border:0;height:32px;padding:0 12px;border-radius:10px;background:transparent;font-size:13px;color:#be123c">Xoá (chỉ trong menu ⋯)</button>
+</div>
+<span style="font-size:12px;color:#646a82">Mỗi màn một nút Chính. Không dùng nút viền. Cao 32 trên thanh, 36 trong form.</span>
+</section>
+<section style="background:#fff;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+<span style="font-size:15px;font-weight:600">Chip trạng thái</span>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="6"><span style="{{c.s}}">{{c.l}}</span></sc-for>
+</div>
+</section>
+<section style="background:#fff;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+<span style="font-size:15px;font-weight:600">Chữ</span>
+<span style="font-size:24px;font-weight:600">24 · Số KPI</span>
+<span style="font-size:18px;font-weight:600">18 · Tiêu đề màn (chỉ khi top bar chưa nói)</span>
+<span style="font-size:15px;font-weight:600">15 · Tiêu đề khối, thẻ</span>
+<span style="font-size:13px">13 · Chữ thân, ô bảng, dòng</span>
+<span style="font-size:12px;color:#646a82">12 · Chữ phụ, nhãn, meta</span>
+</section>
+<section style="background:#fff;border-radius:16px;padding:24px 18px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">
+<span style="width:40px;height:40px;border-radius:12px;background:#eef0ff"></span>
+<span style="font-size:14px;font-weight:600">Chưa có lộ trình nào</span>
+<span style="font-size:12px;color:#646a82">Tạo lộ trình đầu tiên hoặc nhân bản từ mẫu.</span>
+<button style="border:0;height:32px;padding:0 14px;border-radius:10px;background:#4f46e5;color:#fff;font-size:13px;font-weight:500;margin-top:6px">Tạo lộ trình</button>
+</section>
+<section style="background:#fff;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px">
+<span style="font-size:15px;font-weight:600">Không dùng nữa</span>
+<span style="font-size:12px;color:#646a82">Nhãn CHỮ HOA có vạch màu bên trái · khung giữa màn rộng 1000px chừa hai bên trống · ô chứa thanh lọc bọc trong thẻ trắng · tiêu đề lớn lặp lại tên đã có trên top bar · hàng 3–4 nút chữ trên mỗi dòng · thẻ KPI có ô icon màu · nút viền.</span>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kpi = [['Bảng','3','#1e1b3a','trong Vận hành SoE'],['Dòng','391','#1e1b3a','+24 tuần này'],['Quá hạn','3','#be123c','cần xem'],['Doanh thu','15,1 tỷ ₫','#047857','quý này']].map(([l,v,c,s]) => ({ l, v, c, s }));
+    const chip = (l,b,f) => ({ l, chip:l, chipS:'font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:' + b + ';color:' + f, s:'font-size:11px;font-weight:500;padding:2px 9px;border-radius:999px;background:' + b + ';color:' + f });
+    const cards = [
+      { t:'Báo cáo ngày SoE', m:'Vận hành SoE · 375 dòng', b:'#eef0ff', f:'Cập nhật 29/11', ...chip('Đang nhận','#ecfdf5','#047857') },
+      { t:'Khảo sát công cụ quý 4', m:'Vận hành SoE · 9 dòng', b:'#f5f3ff', f:'Cập nhật 24/11', ...chip('Nháp','#f8fafc','#475569') },
+      { t:'Lead', m:'Theo dõi lead · 260 dòng', b:'#fff1f2', f:'Cập nhật 29/11', ...chip('Đã ghim','#fffbeb','#b45309') }
+    ];
+    const rows = [
+      { t:'Lộ trình onboard SoE 18 tuần', m:'Mẫu · 18 tuần · Niên Lương', a:'Gắn cho nhân sự', ...chip('Mẫu','#f5f3ff','#6d28d9') },
+      { t:'Quy tắc chia com và vai trò', m:'Cập nhật 02/06/2026 · 354 lượt xem', a:'Xem', ...chip('Đã xuất bản','#ecfdf5','#047857') },
+      { t:'Cập nhật BANT cho deal mở', m:'30/11/2026 08:30 · không lặp', a:'Xong', ...chip('Đã nhắc','#f8fafc','#475569') }
+    ];
+    const chips = [['Xong / Đạt','#ecfdf5','#047857'],['Đang xử lý','#eff6ff','#1d4ed8'],['Chờ / sắp hạn','#fffbeb','#b45309'],['Quá hạn / lỗi','#fff1f2','#be123c'],['AI / đặc thù','#f5f3ff','#6d28d9'],['Trung tính','#f8fafc','#475569']].map(([l,b,f]) => chip(l,b,f));
+    return { kpi, cards, rows, chips };
+  }
+}
+</script>
+</body>
+</html>

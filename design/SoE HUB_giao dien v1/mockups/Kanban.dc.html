@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Trang list, dạng Kanban</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;display:flex;flex-direction:column;position:relative">
+<header style="display:flex;align-items:center;gap:10px;padding:16px 20px 0">
+<span style="width:10px;height:10px;border-radius:3px;background:#4f46e5"></span>
+<h1 style="margin:0;font-size:18px;font-weight:600">Demo HRM</h1>
+<span style="font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:#ecfdf5;color:#047857">Đang chạy</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#646a82"><span style="width:64px;height:4px;border-radius:2px;background:#eceef5;display:inline-block;position:relative;overflow:hidden"><span style="position:absolute;inset:0 60% 0 0;background:#4f46e5"></span></span>4/10</span>
+<span style="font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:#fffbeb;color:#b45309">Nhóm trễ</span>
+<div style="flex:1"></div>
+<div style="display:flex">
+<span style="width:24px;height:24px;border-radius:50%;background:#eef0ff;color:#4f46e5;font-size:10px;font-weight:600;display:grid;place-items:center;border:2px solid #fff">DU</span>
+<span style="width:24px;height:24px;border-radius:50%;background:#ecfdf5;color:#047857;font-size:10px;font-weight:600;display:grid;place-items:center;border:2px solid #fff;margin-left:-6px">LI</span>
+<span style="width:24px;height:24px;border-radius:50%;background:#fdf2f8;color:#be185d;font-size:10px;font-weight:600;display:grid;place-items:center;border:2px solid #fff;margin-left:-6px">MA</span>
+</div>
+<button aria-label="Cài đặt list" style="border:0;background:transparent;width:32px;height:32px;border-radius:8px;color:#646a82"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.6 3.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1"></path></svg></button>
+</header>
+<div style="display:flex;align-items:center;gap:20px;padding:0 20px;border-bottom:1px solid #eceef5;margin-top:8px">
+<button style="border:0;background:transparent;padding:8px 0;border-bottom:2px solid #4f46e5;font-size:13px;font-weight:500">Việc</button>
+<button style="border:0;background:transparent;padding:8px 0;font-size:13px;color:#646a82">Tổng quan</button>
+<button style="border:0;background:transparent;padding:8px 0;font-size:13px;color:#646a82">Tài liệu 12</button>
+<button style="border:0;background:transparent;padding:8px 0;font-size:13px;color:#646a82">Hoạt động</button>
+<div style="flex:1"></div>
+<div role="group" aria-label="Dạng xem" style="display:flex;gap:2px;padding:4px 0">
+<sc-for list="{{views}}" as="v" hint-placeholder-count="6"><button title="{{v.k}}" style="{{v.s}}">{{v.l}}</button></sc-for>
+</div>
+<button style="border:0;background:transparent;height:28px;padding:0 8px;border-radius:8px;font-size:12px;color:#646a82;display:flex;align-items:center;gap:4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"></path></svg>Cột: Trạng thái</button>
+</div>
+
+<div style="flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 16px;background:#f8f9fc;min-height:0">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+<section aria-label="{{c.l}}" style="{{c.box}}">
+<div style="display:flex;align-items:center;gap:6px;padding:2px 4px 8px"><span style="width:8px;height:8px;border-radius:50%;background:{{c.dot}}"></span><span style="font-size:13px;font-weight:600">{{c.l}}</span><span style="font-size:12px;color:#94a3b8">{{c.n}}</span><span style="flex:1"></span><span style="font-size:16px;color:#94a3b8;line-height:1">+</span></div>
+<sc-if value="{{c.block}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:#be123c;background:#fff1f2;border:1px dashed #fecdd3;border-radius:10px;padding:8px 10px;margin-bottom:8px">Chỉ người duyệt chuyển sang Xong. Kéo vào Chờ duyệt để báo xong.</div></sc-if>
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{c.cards}}" as="k" hint-placeholder-count="3">
+<article style="{{k.s}}">
+<div style="display:flex;gap:8px;align-items:flex-start"><span style="{{k.ring}}"></span><span style="flex:1;min-width:0;font-size:13px;line-height:1.4">{{k.n}}</span></div>
+<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-left:22px">
+<span style="{{k.dueS}}">{{k.d}}</span>
+<sc-if value="{{k.t}}" hint-placeholder-val="{{false}}"><span style="font-size:11px;padding:0 6px;border-radius:999px;background:#f0fdfa;color:#0f766e">{{k.t}}</span></sc-if>
+<sc-if value="{{k.sub}}" hint-placeholder-val="{{false}}"><span style="font-size:11px;color:#646a82">☐ {{k.sub}}</span></sc-if>
+<span style="flex:1"></span>
+<span style="width:20px;height:20px;border-radius:50%;background:{{k.ab}};color:{{k.af}};font-size:9px;font-weight:600;display:grid;place-items:center">{{k.i}}</span>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const V = [['Danh sách','1'],['Bảng','2'],['Kanban','3'],['Lịch','4'],['Timeline','5'],['Ma trận','6']];
+    const views = V.map(([l,k]) => ({ l, k: 'Phím ' + k, s: 'border:0;height:28px;padding:0 10px;border-radius:8px;font-size:12px;' + (l==='Kanban' ? 'background:#eef0ff;color:#4f46e5;font-weight:500' : 'background:transparent;color:#646a82') }));
+    const P = { h:'#f43f5e', m:'#f59e0b', l:'#3b82f6', n:'#94a3b8' };
+    const who = { DU:['#eef0ff','#4f46e5'], LI:['#ecfdf5','#047857'], MA:['#fdf2f8','#be185d'] };
+    const card = (n,p,d,i,o={}) => ({ n, d, i, ab: who[i][0], af: who[i][1], t:o.t||'', sub:o.sub||'',
+      ring: 'width:14px;height:14px;border-radius:50%;box-sizing:border-box;margin-top:2px;flex:0 0 14px;' + (o.done ? 'background:#10b981' : 'border:1.6px solid ' + P[p] + ';background:' + P[p] + '14'),
+      dueS: 'font-size:11px;' + (o.late ? 'color:#be123c;font-weight:500' : 'color:#646a82'),
+      s: 'background:#fff;border:1px solid #eceef5;border-radius:12px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:6px;' + (o.drag ? 'transform:rotate(-2deg);box-shadow:0 10px 30px -8px rgba(30,27,58,.25);border-color:#c7d2fe' : 'box-shadow:0 1px 3px rgba(30,27,58,.04)') + (o.done ? ';opacity:.7' : '') });
+    const cols = [
+      { l:'Cần làm', dot:'#94a3b8', cards:[ card('Chuẩn bị dữ liệu mẫu 50 nhân viên','m','16/12','LI',{t:'#demo'}), card('Soạn phụ lục triển khai','h','17/12','MA',{sub:'0/3'}), card('Đặt phòng demo tầng 5','l','18/12','DU') ] },
+      { l:'Đang làm', dot:'#3b82f6', cards:[ card('Soạn kịch bản demo module Chấm công','h','Hôm qua','LI',{late:true,sub:'2/4',drag:true}), card('Dựng tenant demo cho Sao Việt','m','15/12','DU',{t:'#demo'}) ] },
+      { l:'Chờ duyệt', dot:'#f59e0b', cards:[ card('Bảng so sánh tính năng HRM vs đối thủ','m','14/12','MA') ] },
+      { l:'Xong', dot:'#10b981', block:true, cards:[ card('Lấy yêu cầu từ sale','n','10/12','DU',{done:true}), card('Tạo list và nhóm việc','n','09/12','DU',{done:true}) ] }
+    ].map(c => ({ ...c, n: c.cards.length, box: 'background:' + (c.block ? '#fff8f8' : '#f1f2f8') + ';border-radius:14px;padding:10px 8px;min-height:0;overflow:hidden;' + (c.block ? 'outline:1.5px dashed #fecdd3;outline-offset:-1px' : '') }));
+    return { views, cols };
+  }
+}
+</script>
+</body>
+</html>

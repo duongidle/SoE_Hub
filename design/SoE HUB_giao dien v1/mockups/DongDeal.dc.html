@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản lý Deal · mục Việc trong ngăn chi tiết dòng</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #eceef5;border-radius:16px;background:#fff}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#f8f9fc;display:flex;flex-direction:column;overflow:hidden;position:relative">
+
+<div style="flex:1;min-height:0;padding:20px 24px;display:flex;flex-direction:column;gap:16px">
+<header style="display:flex;align-items:center;gap:10px"><h1 style="margin:0;font-size:18px;font-weight:600">Quản lý Deal · Deals</h1><span style="font-size:12px;color:#646a82">cột Việc tiếp theo do hệ thống điền</span><div style="flex:1"></div></header><div style="border:1px solid #eceef5;width:632px"><div style="display:grid;grid-template-columns:200px 120px 220px 90px;background:#f1f2f8;font-size:11px;color:#646a82;font-weight:500"><span style="padding:8px">Tên deal</span><span style="padding:8px">Giai đoạn</span><span style="padding:8px">Việc tiếp theo</span><span style="padding:8px">Hạn việc tiếp theo</span></div><div style="display:grid;grid-template-columns:200px 120px 220px 90px;border-bottom:1px solid #eceef5;font-size:12px;background:#eef0ff"><span style="padding:8px">Công ty Sao Việt</span><span style="padding:8px">Demo</span><span style="padding:8px;">Họp demo Base HRM</span><span style="padding:8px;color:#646a82">15/12</span></div><div style="display:grid;grid-template-columns:200px 120px 220px 90px;border-bottom:1px solid #eceef5;font-size:12px;"><span style="padding:8px">Công ty Minh An</span><span style="padding:8px">Proposal</span><span style="padding:8px;">Gửi báo giá HRM</span><span style="padding:8px;color:#646a82">Hôm qua</span></div><div style="display:grid;grid-template-columns:200px 120px 220px 90px;border-bottom:1px solid #eceef5;font-size:12px;"><span style="padding:8px">Công ty Hải Phát</span><span style="padding:8px">Commit</span><span style="padding:8px;color:#be123c;font-weight:500">Chưa có việc tiếp theo</span><span style="padding:8px;color:#646a82">—</span></div><div style="display:grid;grid-template-columns:200px 120px 220px 90px;border-bottom:1px solid #eceef5;font-size:12px;"><span style="padding:8px">Công ty Toàn Thịnh</span><span style="padding:8px">Won</span><span style="padding:8px;">Kick-off Toàn Thịnh</span><span style="padding:8px;color:#646a82">17/12</span></div></div><div style="position:absolute;top:0;right:0;bottom:0;width:480px;background:#fff;box-shadow:-20px 0 50px -12px rgba(30,27,58,.2);display:flex;flex-direction:column">
+<div style="padding:14px 20px;border-bottom:1px solid #eceef5;display:flex;align-items:center;gap:8px"><span style="font-size:16px;font-weight:600;flex:1">Công ty Sao Việt</span><span style="font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:#f5f3ff;color:#6d28d9;white-space:nowrap">Demo</span><button aria-label="Đóng" style="border:0;width:30px;height:30px;border-radius:9px;background:transparent;color:#646a82;font-size:15px">✕</button></div>
+<div style="display:flex;gap:18px;padding:0 20px;border-bottom:1px solid #eceef5"><span style="padding:8px 0;color:#646a82">Thông tin</span><span style="padding:8px 0;border-bottom:2px solid #4f46e5;font-weight:500">Việc 3</span><span style="padding:8px 0;color:#646a82">Bình luận</span><span style="padding:8px 0;color:#646a82">Lịch sử</span></div>
+<div style="padding:14px 20px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:8px"><button style="border:0;height:32px;padding:0 12px;border-radius:10px;font-size:13px;white-space:nowrap;background:#f4f5fa;color:#1e1b3a;">+ Thêm việc</button><button style="border:0;height:32px;padding:0 12px;border-radius:10px;font-size:13px;white-space:nowrap;background:transparent;color:#1e1b3a;">Áp mẫu</button></div>
+<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#646a82">Việc tiếp theo: <b style="color:#1e1b3a">Họp demo Base HRM</b> · 15/12</div>
+<div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:8px;"><span style="width:15px;height:15px;border-radius:50%;box-sizing:border-box;flex:0 0 15px;border:1.6px solid #94a3b8"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Họp demo Base HRM</span><span style="font-size:12px;color:#646a82">Dương</span><span style="font-size:12px;min-width:64px;text-align:right;color:#646a82">15/12</span></div><div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:8px;"><span style="width:15px;height:15px;border-radius:50%;box-sizing:border-box;flex:0 0 15px;border:1.6px solid #f43f5e"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Soạn kịch bản demo Chấm công</span><span style="font-size:12px;color:#646a82">Linh</span><span style="font-size:12px;min-width:64px;text-align:right;color:#be123c">Hôm qua</span></div><div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:8px;"><span style="width:15px;height:15px;border-radius:50%;box-sizing:border-box;flex:0 0 15px;border:1.6px solid #f59e0b"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Dựng tenant demo</span><span style="font-size:12px;color:#646a82">Dương</span><span style="font-size:12px;min-width:64px;text-align:right;color:#646a82">15/12</span></div><div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:8px;"><span style="width:15px;height:15px;border-radius:50%;box-sizing:border-box;flex:0 0 15px;background:#10b981"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#94a3b8;text-decoration:line-through">Lấy yêu cầu từ sale</span><span style="font-size:12px;color:#646a82">Dương</span><span style="font-size:12px;min-width:64px;text-align:right;color:#646a82">08/12</span></div>
+<span style="font-size:12px;color:#646a82">Mở từ dòng deal: ai xem được deal thấy mọi việc của deal này.</span></div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

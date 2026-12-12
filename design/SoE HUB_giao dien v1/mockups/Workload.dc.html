@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Workload và Nhân viên của tôi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<header style="display:flex;align-items:center;gap:10px">
+<h1 style="margin:0;font-size:18px;font-weight:600">Nhân viên của tôi</h1>
+<div role="group" style="display:flex;background:#f4f5fa;border-radius:10px;padding:3px;gap:2px">
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Việc</button>
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(30,27,58,.08);font-size:12px;font-weight:500">Workload</button>
+<button style="border:0;height:28px;padding:0 10px;border-radius:8px;background:transparent;font-size:12px;color:#646a82">Summary</button>
+</div>
+<div style="flex:1"></div>
+<span style="font-size:12px;color:#646a82">14 – 25/12 · 10 ngày làm</span>
+</header>
+<div style="display:flex;align-items:center;gap:10px;font-size:12px;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:8px 12px">Giờ họp chưa được tính vì chưa nối Google Calendar.<span style="flex:1"></span><a href="#" style="color:#1d4ed8;font-weight:500">Nối lịch</a></div>
+<div style="display:grid;grid-template-columns:180px repeat(10,minmax(0,1fr)) 64px 64px;gap:4px;align-items:center;font-size:11px;color:#646a82">
+<span>Người</span>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="10"><span style="text-align:center">{{d}}</span></sc-for>
+<span style="text-align:right">Quá hạn</span><span style="text-align:right">Chờ duyệt</span>
+</div>
+<sc-for list="{{people}}" as="p" hint-placeholder-count="5">
+<div style="display:grid;grid-template-columns:180px repeat(10,minmax(0,1fr)) 64px 64px;gap:4px;align-items:center">
+<div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="width:26px;height:26px;border-radius:50%;background:{{p.b}};color:{{p.f}};font-size:10px;font-weight:600;display:grid;place-items:center;flex:0 0 26px">{{p.i}}</span><div style="min-width:0"><div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.n}}</div><div style="font-size:11px;color:#646a82">{{p.open}} việc mở</div></div></div>
+<sc-for list="{{p.cells}}" as="c" hint-placeholder-count="10"><span style="{{c.s}}">{{c.t}}</span></sc-for>
+<span style="{{p.lateS}}">{{p.late}}</span><span style="text-align:right;font-size:13px">{{p.rev}}</span>
+</div>
+</sc-for>
+<div style="display:flex;gap:14px;font-size:11px;color:#646a82;margin-top:4px">
+<span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:3px;background:#ecfdf5;border:1px solid #a7f3d0"></span>Dưới 80%</span>
+<span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:3px;background:#fffbeb;border:1px solid #fde68a"></span>80–100%</span>
+<span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:3px;background:#fff1f2;border:1px solid #fecdd3"></span>Quá tải</span>
+<span>Ô ghi giờ ước / 8h. Bấm ô để xem việc của ngày đó.</span>
+</div>
+<section style="margin-top:6px;border:1px solid #eceef5;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between"><span style="font-size:14px;font-weight:600">Linh Nguyễn · Thứ Tư 16/12</span><span style="font-size:12px;color:#be123c;font-weight:500">10h / 8h</span></div>
+<sc-for list="{{day}}" as="t" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:10px;height:32px;border-bottom:1px solid #f1f2f8"><span style="width:12px;height:12px;border-radius:50%;border:1.6px solid {{t.c}};box-sizing:border-box"></span><span style="flex:1">{{t.n}}</span><span style="font-size:12px;color:#646a82">{{t.h}}</span></div></sc-for>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const days = ['T2 14','T3 15','T4 16','T5 17','T6 18','T2 21','T3 22','T4 23','T5 24','T6 25'];
+    const cell = (h) => { const r = h / 8; const [b,f,bd] = h === 0 ? ['#f8f9fc','#94a3b8','#eceef5'] : r > 1 ? ['#fff1f2','#be123c','#fecdd3'] : r >= .8 ? ['#fffbeb','#b45309','#fde68a'] : ['#ecfdf5','#047857','#a7f3d0'];
+      return { t: h ? h + 'h' : '—', s:'height:40px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:500;background:' + b + ';color:' + f + ';border:1px solid ' + bd + (h === 10 ? ';box-shadow:0 0 0 2px #4f46e5' : '') }; };
+    const P = [
+      ['Bạn (Dương)','DU','#eef0ff','#4f46e5',[6,7,5,4,3,2,0,0,1,0],12,1,1],
+      ['Linh Nguyễn','LI','#ecfdf5','#047857',[8,7,10,6,5,3,2,0,0,0],15,2,1],
+      ['Mai Phạm','MA','#fdf2f8','#be185d',[4,5,3,6,7,9,4,2,0,0],11,0,2],
+      ['Phúc Đào','PD','#eff6ff','#1d4ed8',[2,1,0,3,2,0,0,0,0,0],4,0,0],
+      ['Vy Diệp','VD','#fffbeb','#b45309',[5,6,6,7,4,3,3,2,0,0],9,0,0]
+    ];
+    const people = P.map(([n,i,b,f,hs,open,late,rev]) => ({ n, i, b, f, open, late, rev, cells: hs.map(cell), lateS:'text-align:right;font-size:13px;' + (late ? 'color:#be123c;font-weight:600' : '') }));
+    const day = [['Soạn kịch bản demo Chấm công','#f43f5e','4h'],['Chuẩn bị dữ liệu mẫu 50 nhân viên','#f59e0b','3h'],['Họp demo nội bộ','#94a3b8','1h'],['Đọc tài liệu Base Inside','#3b82f6','2h']].map(([n,c,h]) => ({ n, c, h }));
+    return { days, people, day };
+  }
+}
+</script>
+</body>
+</html>

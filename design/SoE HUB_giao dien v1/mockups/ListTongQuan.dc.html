@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Tổng quan list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;gap:10px;padding:16px 20px 0">
+<span style="width:10px;height:10px;border-radius:3px;background:#4f46e5"></span>
+<h1 style="margin:0;font-size:18px;font-weight:600">Demo HRM</h1>
+<span style="font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:#ecfdf5;color:#047857">Đang chạy</span>
+<div style="flex:1"></div>
+<button style="border:0;background:#f4f5fa;height:30px;padding:0 12px;border-radius:8px;font-size:12px">Lưu thành mẫu</button>
+<button aria-label="Cài đặt list" style="border:0;background:transparent;width:32px;height:32px;border-radius:8px;color:#646a82;font-size:16px">⋯</button>
+</header>
+<div style="display:flex;gap:20px;padding:0 20px;border-bottom:1px solid #eceef5;margin-top:8px">
+<button style="border:0;background:transparent;padding:8px 0;font-size:13px;color:#646a82">Việc</button>
+<button style="border:0;background:transparent;padding:8px 0;border-bottom:2px solid #4f46e5;font-size:13px;font-weight:500">Tổng quan</button>
+<button style="border:0;background:transparent;padding:8px 0;font-size:13px;color:#646a82">Tài liệu 12</button>
+<button style="border:0;background:transparent;padding:8px 0;font-size:13px;color:#646a82">Hoạt động</button>
+</div>
+<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:16px 20px;background:#f8f9fc;min-height:0">
+<div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<section style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:16px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:600">Tiến độ</span><span style="font-size:12px;color:#646a82">Bắt đầu 08/12 · Hạn 20/12</span></div>
+<div style="display:flex;align-items:center;gap:12px;margin:10px 0 14px"><span style="font-size:24px;font-weight:600">40%</span><span style="flex:1;height:8px;border-radius:4px;background:#eceef5;position:relative;overflow:hidden"><span style="position:absolute;inset:0 60% 0 0;background:#4f46e5;border-radius:4px"></span></span><span style="font-size:12px;color:#646a82">4/10 việc xong</span></div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div style="display:grid;grid-template-columns:140px minmax(0,1fr) 90px 80px;gap:12px;align-items:center;font-size:12px"><span style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{g.n}}</span><span style="height:6px;border-radius:3px;background:#eceef5;position:relative;overflow:hidden"><span style="{{g.bar}}"></span></span><span style="color:#646a82">{{g.c}}</span><span style="{{g.ds}}">{{g.d}}</span></div>
+</sc-for>
+</div>
+</section>
+<section style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px">
+<span style="font-size:15px;font-weight:600">Mục tiêu</span>
+<p style="margin:0">Có bản demo HRM chạy thật cho Sao Việt trước buổi họp 15/12: chấm công, tính lương, phân quyền theo phòng ban.</p>
+</section>
+<section style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between"><span style="font-size:15px;font-weight:600">Ghi chú</span><span style="font-size:12px;color:#646a82">Mai sửa 2 giờ trước · <span style="color:#4f46e5">Lịch sử phiên bản</span></span></div>
+<p style="margin:0"><b style="font-weight:600">Làm:</b> 3 module, dữ liệu mẫu 50 người. <b style="font-weight:600">Không làm:</b> tích hợp máy chấm công thật.</p>
+<p style="margin:0"><b style="font-weight:600">Đầu mối khách:</b> anh Tuấn (IT), chị Hằng (HR).</p>
+<p style="margin:0;color:#4f46e5">Tenant demo · Bảng giá 2027 · Biên bản họp 08/12</p>
+</section>
+<section style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px"><span style="font-size:15px;font-weight:600">Bình luận <span style="font-size:12px;font-weight:500;color:#646a82">2</span></span><div style="font-size:13px"><b style="font-weight:600">Khuê</b> <span style="font-size:11px;color:#646a82">hôm qua</span> · Nhớ thêm phần tính lương ca đêm vào demo.</div><span style="display:flex;align-items:center;height:34px;padding:0 12px;border-radius:10px;background:#f4f5fa;color:#94a3b8;font-size:13px">Viết bình luận, @ để nhắc người</span></section>
+</div>
+<aside style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<section style="background:#fff;border:1px solid #fde68a;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+<span style="font-size:13px;font-weight:600;color:#b45309">Cần chú ý</span>
+<span style="font-size:12px">Nhóm Triển khai trễ 1 ngày, còn 2 việc mở.</span>
+</section>
+<section style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between"><span style="font-size:15px;font-weight:600">Đội ngũ</span><span style="font-size:12px;color:#4f46e5">Sửa</span></div>
+<sc-for list="{{team}}" as="p" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:50%;background:{{p.b}};color:{{p.f}};font-size:10px;font-weight:600;display:grid;place-items:center">{{p.i}}</span><div style="flex:1;min-width:0"><div>{{p.n}}</div><div style="font-size:12px;color:#646a82">{{p.r}}</div></div></div>
+</sc-for>
+</section>
+<section style="background:#fff;border:1px solid #eceef5;border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:8px;font-size:12px">
+<span style="color:#646a82">Duyệt</span><span>Cần duyệt</span>
+<span style="color:#646a82">Người duyệt</span><span>Dương</span>
+<span style="color:#646a82">Ưu tiên list</span><span style="color:#be123c;font-weight:500">Cao</span>
+<span style="color:#646a82">Thư mục</span><span>Dự án khách hàng</span>
+</section>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const groups = [['Chuẩn bị',50,'2/4 xong','Hạn 16/12',false],['Triển khai',0,'0/2 xong','Trễ 1 ngày',true],['Không có nhóm',50,'2/4 xong','—',false]]
+      .map(([n,p,c,d,late]) => ({ n, c, d, bar:'position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:' + (late ? '#f43f5e' : '#4f46e5') + ';width:' + p + '%', ds:'text-align:right;' + (late ? 'color:#be123c;font-weight:500' : 'color:#646a82') }));
+    const team = [['Dương','Quản lý list','DU','#eef0ff','#4f46e5'],['Linh Nguyễn','Thành viên','LI','#ecfdf5','#047857'],['Mai Phạm','Thành viên','MA','#fdf2f8','#be185d'],['Khuê Võ','Theo dõi','KV','#fffbeb','#b45309']]
+      .map(([n,r,i,b,f]) => ({ n, r, i, b, f }));
+    return { groups, team };
+  }
+}
+</script>
+</body>
+</html>

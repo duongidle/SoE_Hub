@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Workhub · Inbox phân loại nhanh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1040px;height:760px;box-sizing:border-box;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1e1b3a;font-size:13px;line-height:1.5;background:#fff;position:relative;padding:16px 12px 0">
+<header style="display:flex;align-items:center;gap:10px;padding:0 12px 10px">
+<h1 style="margin:0;font-size:18px;font-weight:600">Inbox</h1>
+<span style="font-size:12px;color:#646a82">16 việc chưa đủ thông tin</span>
+<div style="flex:1"></div>
+<button style="border:0;height:32px;padding:0 14px;border-radius:10px;background:#4f46e5;color:#fff;font-size:13px;font-weight:500;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Xử lý từng việc</button>
+<button aria-label="Sắp xếp và nhóm" style="border:0;background:transparent;width:32px;height:32px;border-radius:8px;color:#646a82"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"></path></svg></button>
+</header>
+<div style="padding:0 12px 10px">
+<label style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:10px;background:#f4f5fa;color:#94a3b8"><span style="color:#4f46e5;font-size:18px">+</span>Thêm việc vào Inbox, Enter để lưu</label>
+</div>
+<div style="display:grid;grid-template-columns:28px minmax(0,1fr) 128px 104px 96px 110px;column-gap:8px;padding:6px 16px;font-size:11px;font-weight:500;color:#646a82;border-bottom:1px solid #eceef5">
+<span></span><span>Việc</span><span>List</span><span>Hạn</span><span>Ưu tiên</span><span>Người nhận</span>
+</div>
+<ul style="list-style:none;margin:0;padding:0 4px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<li style="{{r.rowStyle}}">
+<span style="display:grid;place-items:center"><span style="{{r.box}}"><sc-if value="{{r.sel}}" hint-placeholder-val="{{false}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg></sc-if></span></span>
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</span>
+<span style="{{r.listStyle}}">{{r.list}}</span>
+<span style="{{r.dueStyle}}">{{r.due}}</span>
+<span style="{{r.priStyle}}">{{r.pri}}</span>
+<span style="{{r.whoStyle}}">{{r.who}}</span>
+</li>
+</sc-for>
+</ul>
+
+<!-- Date picker opened from the missing "Hạn" chip of row 2 -->
+<div role="dialog" aria-label="Chọn hạn" style="position:absolute;left:688px;top:228px;width:264px;background:#fff;border-radius:14px;box-shadow:0 24px 60px -12px rgba(30,27,58,.22),0 4px 12px rgba(30,27,58,.06);border:1px solid #eceef5;padding:12px;box-sizing:border-box">
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="4">
+<button style="border:0;background:#f4f5fa;border-radius:8px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:#1e1b3a"><span style="font-size:13px;font-weight:600;color:#4f46e5">{{q.d}}</span>{{q.l}}</button>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;padding:0 4px 6px"><span>Tháng 12/2026</span><span style="color:#646a82">‹ ›</span></div>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;font-size:11px">
+<sc-for list="{{wd}}" as="w" hint-placeholder-count="7"><span style="color:#94a3b8;height:22px;line-height:22px">{{w}}</span></sc-for>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="35"><span style="{{d.style}}">{{d.n}}</span></sc-for>
+</div>
+<div style="display:flex;flex-direction:column;gap:2px;margin-top:10px;border-top:1px solid #eceef5;padding-top:8px;font-size:12px">
+<div style="display:flex;justify-content:space-between;height:30px;align-items:center;padding:0 4px"><span style="color:#646a82">Giờ</span><span>Không đặt giờ</span></div>
+<div style="display:flex;justify-content:space-between;height:30px;align-items:center;padding:0 4px"><span style="color:#646a82">Lặp</span><span>Không lặp</span></div>
+</div>
+<div style="display:flex;gap:6px;margin-top:8px"><button style="flex:1;border:0;height:32px;border-radius:8px;background:#f4f5fa;font-size:12px;color:#1e1b3a">Bỏ hạn</button><button style="flex:1;border:0;height:32px;border-radius:8px;background:#eef0ff;color:#4f46e5;font-size:12px;font-weight:500">Đặt 15/12</button></div>
+</div>
+
+<!-- Bulk bar -->
+<div style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#1e1b3a;color:#fff;border-radius:12px;padding:6px 8px 6px 14px;box-shadow:0 10px 30px -8px rgba(30,27,58,.35);font-size:13px;white-space:nowrap">
+<span style="margin-right:8px">Đã chọn 3 việc</span>
+<sc-for list="{{bulk}}" as="b" hint-placeholder-count="5"><button style="border:0;background:transparent;color:#fff;height:32px;padding:0 10px;border-radius:8px;font-size:13px">{{b}}</button></sc-for>
+<button aria-label="Bỏ chọn" style="border:0;background:rgba(255,255,255,.12);color:#fff;width:28px;height:28px;border-radius:8px;margin-left:4px">✕</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const miss = 'font-size:12px;color:#94a3b8;border:1px dashed #cbd5e1;border-radius:7px;padding:2px 8px;justify-self:start;white-space:nowrap';
+    const set = 'font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    const P = { Cao:'#be123c', 'Trung bình':'#b45309', 'Thấp':'#1d4ed8' };
+    const data = [
+      ['Soạn báo giá cho Công ty Hưng Thịnh', null, 'Hôm qua', 'Cao', null, true],
+      ['Gọi lại chị Hằng về lịch đào tạo', null, null, null, 'Hà Tăng', true, 'open'],
+      ['Gửi tài liệu tích hợp API cho bên IT khách', 'Demo HRM', null, 'Trung bình', 'Hà Tăng', true],
+      ['Hỏi sale số user dự kiến của deal Phúc An', null, 'Ngày mai', null, null],
+      ['Chuẩn bị slide giới thiệu Base Workplace', 'Đào tạo nội bộ', 'T6', null, 'Hà Tăng'],
+      ['Xin lại file hợp đồng mẫu bản mới', null, null, 'Thấp', 'Hà Tăng'],
+      ['Ghi chú yêu cầu phân quyền từ buổi họp', null, null, null, null],
+      ['Kiểm tra lại số liệu com tháng 11', 'Pipeline Q1/2027', '18/12', null, 'Hà Tăng'],
+      ['Đặt phòng họp cho buổi demo thứ Ba', null, 'Hôm nay', 'Cao', null],
+      ['Đọc tài liệu sản phẩm Base Inside mới', null, null, null, 'Hà Tăng']
+    ];
+    const rows = data.map(([name,list,due,pri,who,sel,open]) => ({
+      name, sel: !!sel,
+      rowStyle: 'display:grid;grid-template-columns:28px minmax(0,1fr) 128px 104px 96px 110px;column-gap:8px;align-items:center;height:42px;padding:0 12px;border-bottom:1px solid #f1f2f8;border-radius:6px;' + (sel ? 'background:#eef0ff' : ''),
+      box: 'width:16px;height:16px;border-radius:5px;box-sizing:border-box;display:grid;place-items:center;' + (sel ? 'background:#4f46e5' : 'border:1.6px solid #cbd5e1'),
+      list: list || '+ list', listStyle: list ? set + ';color:#646a82' : miss,
+      due: due || '+ hạn', dueStyle: due ? set + ';color:' + (due==='Hôm qua' ? '#be123c' : '#646a82') : open ? miss.replace('#cbd5e1','#4f46e5').replace('color:#94a3b8','color:#4f46e5;background:#eef0ff') : miss,
+      pri: pri || '+ ưu tiên', priStyle: pri ? set + ';font-weight:500;color:' + P[pri] : miss,
+      who: who || '+ người', whoStyle: who ? set : miss
+    }));
+    const quick = [['12','Hôm nay'],['13','Ngày mai'],['14','Thứ Hai'],['+','Chọn ngày']].map(([d,l]) => ({ d, l }));
+    const wd = ['T2','T3','T4','T5','T6','T7','CN'];
+    const days = [];
+    for (let i = 0; i < 35; i++) {
+      const n = i; const real = n >= 1 && n <= 31;
+      const on = n === 15, today = n === 12;
+      days.push({ n: real ? n : '', style: 'height:26px;line-height:26px;border-radius:7px;' + (on ? 'background:#4f46e5;color:#fff;font-weight:600' : today ? 'color:#4f46e5;font-weight:600' : n < 12 ? 'color:#94a3b8' : '') });
+    }
+    const bulk = ['Trạng thái','Ưu tiên','Hạn','Người nhận','List','Nhóm','Tag'];
+    return { rows, quick, wd, days, bulk };
+  }
+}
+</script>
+</body>
+</html>
