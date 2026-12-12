@@ -151,7 +151,7 @@ export function DatahubListPage() {
             { value: "all", label: "Tất cả", count: q.data ? all.length : undefined },
             { value: "mine", label: "Của tôi", count: q.data ? mine.length : undefined },
             { value: "shared", label: "Được chia sẻ", count: q.data ? shared.length : undefined },
-            { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
+            { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn", count: q.data && starred.length > 0 ? starred.length : undefined },
           ]} />
           <FilterDivider />
           <FilterSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" />
@@ -238,17 +238,17 @@ function DatahubCard({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions
         <span className="flex items-start gap-3">
           <DhIcon icon={dh.icon} />
           <span className="min-w-0 flex-1 pr-8">
-            <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+            <span className="block text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
               {dh.name}
               {pinned && mine && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
             </span>
-            {dh.description ? <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground [overflow-wrap:anywhere]">{dh.description}</span> : null}
+            {dh.description ? <span className="mt-0.5 line-clamp-2 block text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{dh.description}</span> : null}
           </span>
         </span>
       </Link>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-soft pt-3 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><Table2 size={14} aria-hidden /> {formatCount(dh.tables.length, "bảng")}</span>
-        <span>{formatCount(rows, "dòng")}</span>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <Table2 size={14} aria-hidden />
+        <span>{formatCount(dh.tables.length, "bảng")}, {formatCount(rows, "dòng")}</span>
         {updated && <span className="ml-auto">{updated}</span>}
       </div>
       {!mine && (

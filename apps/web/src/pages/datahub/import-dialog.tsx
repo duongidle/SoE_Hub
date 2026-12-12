@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, FileSpreadsheet, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, Input, Modal, Notice, Select, Tabs, Textarea } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { analyzeImport, cancelJob, dhKeys, getTable, importSheet, previewImport, startImport, uploadFile, type ImportColumnReport, type ImportIssue, type ImportMappingBody, type ImportSheetInfo, type ImportSheetReport } from "@/lib/datahub/api";
 import type { Level } from "@/lib/datahub/types";
@@ -193,15 +194,26 @@ export function ImportDialog({ target, onClose, onImported }: { target: ImportTa
   return (
     <Modal title="Nhập dữ liệu" open onClose={onClose} wide dirty={dirty}>
       <div className="flex flex-col gap-4" data-testid="import-dialog">
-        <ol className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Các bước">
-          {STEPS.map((s, i) => (
-            <li key={s} aria-current={step === i + 1 ? "step" : undefined} className={cn(step === i + 1 && "font-medium text-foreground")}>{i + 1}. {s}</li>
-          ))}
+        <ol className="flex items-center gap-1" aria-label="Các bước">
+          {STEPS.map((s, i) => {
+            const on = step === i + 1;
+            const done = step > i + 1;
+            return (
+              <li key={s} aria-current={on ? "step" : undefined} className={cn("flex items-center gap-2", i < STEPS.length - 1 && "flex-1")}>
+                <span aria-hidden className={cn("num grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", on ? "bg-primary text-primary-foreground" : done ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+                <span className={cn("whitespace-nowrap text-[13px] max-sm:hidden", on ? "font-semibold text-foreground" : "text-muted-foreground", on && "max-sm:inline")}><span className="sr-only">{i + 1}. </span>{s}</span>
+                {i < STEPS.length - 1 && <span aria-hidden className="h-px min-w-3 flex-1 bg-border" />}
+              </li>
+            );
+          })}
         </ol>
 
         {step === 1 && (
           <>
-            <Tabs
+            <Segmented
+              role="tab"
+              label="Nguồn dữ liệu"
+              className="self-start"
               value={tab}
               onChange={setTab}
               items={[
@@ -210,11 +222,7 @@ export function ImportDialog({ target, onClose, onImported }: { target: ImportTa
                 { value: "text", label: "Dán dữ liệu" },
               ]}
             />
-            {tab === "file" && (
-              <Field label="File Excel (.xlsx) hoặc CSV" hint="Tối đa 25 MB. Mỗi sheet của file Excel có thể thành một bảng.">
-                <input type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Chọn file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="min-h-11 text-sm sm:min-h-9" />
-              </Field>
-            )}
+            {tab === "file" && <DropZone file={file} onFile={setFile} />}
             {tab === "link" && (
               <Field label="Link Google Sheets" hint={'Sheet phải để chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem". Hệ thống không đăng nhập Google của bạn.'}>
                 <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" autoComplete="off" inputMode="url" />
@@ -306,6 +314,44 @@ export function ImportDialog({ target, onClose, onImported }: { target: ImportTa
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The file step: a drop area with a button; the real input stays in the page (hidden) so a screen reader and a test still reach it. */
+function DropZone({ file, onFile }: { file: File | null; onFile: (f: File | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  return (
+    <div
+      data-testid="import-dropzone"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) onFile(f);
+      }}
+      className={cn("flex flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed px-6 py-7 text-center transition-colors", over ? "border-primary bg-primary-soft" : "border-primary-border bg-primary-soft/40")}
+    >
+      <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary">{file ? <FileSpreadsheet size={20} /> : <Upload size={20} />}</span>
+      {file ? (
+        <>
+          <b className="max-w-full truncate text-sm" data-testid="import-file-name">{file.name}</b>
+          <span className="num text-xs text-muted-foreground">{(file.size / 1024 / 1024 >= 1 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`)}</span>
+        </>
+      ) : (
+        <>
+          <b className="text-sm">Kéo thả file vào đây</b>
+          <span className="text-xs text-muted-foreground">File Excel (.xlsx) hoặc CSV. Tối đa 25 MB. Mỗi sheet của file Excel có thể thành một bảng.</span>
+        </>
+      )}
+      <Button variant="secondary" onClick={() => input.current?.click()}>{file ? "Chọn file khác" : "Chọn file từ máy"}</Button>
+      <input ref={input} type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Chọn file" hidden onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
+    </div>
   );
 }
 

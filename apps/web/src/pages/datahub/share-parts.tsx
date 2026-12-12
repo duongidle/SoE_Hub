@@ -1,5 +1,5 @@
-import { ChevronDown, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ChevronDown, Users, X } from "lucide-react";
+import { Children, useState, type ReactNode } from "react";
 import type * as React from "react";
 import { Button, Modal } from "@/components/ui/form";
 import { Menu, MenuCheckItem, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -39,7 +39,7 @@ export function FoldSection({ label, testid, defaultOpen, children }: { label: s
  * The add row of a share box: one field "Thêm người hoặc team" that opens the people picker; once someone is chosen the chips and one row
  * of extra fields (children) with the main button show up. Nothing is shown for an empty choice.
  */
-export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLabel, onSubmit, pending, error, pickedTestid, submitTestid }: {
+export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLabel, onSubmit, pending, error, pickedTestid, submitTestid, noted }: {
   people: PersonInfo[];
   onPeople: (p: PersonInfo[]) => void;
   excludeIds: readonly string[];
@@ -50,6 +50,8 @@ export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLab
   error?: ReactNode;
   pickedTestid: string;
   submitTestid?: string;
+  /** People who already have access here (id to the permission they have): shown in the picker as taken, not offered. */
+  noted?: Record<string, string>;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -69,6 +71,7 @@ export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLab
         <PeoplePicker
           value={people}
           excludeIds={excludeIds}
+          noted={noted}
           onDone={(list) => {
             onPeople(list);
             setOpen(false);
@@ -97,12 +100,28 @@ export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLab
   );
 }
 
-/** The list heading and the rows (the box scrolls as a whole, no inner scroll). */
-export function AccessList({ children, testid }: { children: ReactNode; testid?: string }) {
+/** One line that counts the list below: "10 người truy cập được: 1 chủ sở hữu, 9 xem". The parts come from the list itself, so the numbers always match it. */
+export function AccessSummary({ total, parts }: { total: number; parts: { n: number; label: string }[] }) {
+  return (
+    <div data-testid="share-summary" className="flex items-center gap-2.5 rounded-xl bg-muted px-3 py-2.5 text-[13px]">
+      <Users size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+      <span>
+        <b className="num">{total}</b> người truy cập được: {parts.map((p, i) => <span key={p.label}>{i > 0 && ", "}<b className="num">{p.n}</b> {p.label}</span>)}
+      </span>
+    </div>
+  );
+}
+
+/** The list heading and the rows (the box scrolls as a whole, no inner scroll). A long list shows the first rows and "Xem thêm N người". */
+export function AccessList({ children, testid, limit = 6 }: { children: ReactNode; testid?: string; limit?: number }) {
+  const [all, setAll] = useState(false);
+  const items = Children.toArray(children);
+  const hidden = all ? 0 : Math.max(0, items.length - limit);
   return (
     <section aria-label="Người đang được chia sẻ" className="flex flex-col gap-1">
       <h3 className="text-[13px] font-semibold">Người có quyền truy cập</h3>
-      <ul className="-mx-2 flex flex-col gap-1" data-testid={testid}>{children}</ul>
+      <ul className="-mx-2 flex flex-col gap-1" data-testid={testid}>{hidden > 0 ? items.slice(0, limit) : children}</ul>
+      {hidden > 0 && <button type="button" onClick={() => setAll(true)} className="self-start rounded px-1 py-1 text-xs text-primary hover:underline">Xem thêm {hidden} người</button>}
     </section>
   );
 }

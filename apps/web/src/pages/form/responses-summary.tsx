@@ -1,5 +1,5 @@
 // Responses, tab "Tóm tắt": every question as a card that folds (bars of the options, a ring, numbers or the latest texts).
-import { ChevronDown, ChevronUp, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Input, Select } from "@/components/ui/form";
 import { FilteredEmptyState } from "@/components/ui/states";
@@ -19,7 +19,7 @@ function matches(q: QSum, term: string): boolean {
 }
 
 function ChipRate({ q, quiz }: { q: QSum; quiz: boolean }) {
-  if (quiz) return q.correct_rate == null ? null : <span className={cn("shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums", rateTone(q.correct_rate))}>{fmtNum(q.correct_rate)}% đúng</span>;
+  if (quiz) return q.correct_rate == null ? null : <span className={cn("num inline-flex shrink-0 items-center gap-1 text-xs font-semibold", rateTone(q.correct_rate))}>{q.correct_rate >= 80 && <Check size={13} aria-hidden />}{fmtNum(q.correct_rate)}% đúng</span>;
   const top = topOption(q);
   return top ? <span className="max-w-[40%] shrink-0 truncate rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{fmtNum(top.percent)}% {top.label}</span> : null;
 }
@@ -92,7 +92,7 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
       </div>
 
       {list.length === 0 ? <FilteredEmptyState onClear={clear} /> : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           {shown.map((q) => {
             const bare = !q.options && !q.number && !q.latest;
             const o = isOpen(q) && !bare;
@@ -100,7 +100,7 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
               <section key={q.question_id} className="rounded-card border border-border bg-card" data-testid="question-summary">
                 <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
                   <button type="button" className="flex min-w-0 flex-1 items-start gap-3 text-left" aria-expanded={o} onClick={() => setOpen((s) => ({ ...s, [q.question_id]: !o }))}>
-                    <span className="mt-0.5 shrink-0 rounded-md bg-primary-soft px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary">{codeOf(q.index, total)}</span>
+                    <span className="num mt-0.5 shrink-0 whitespace-nowrap text-xs text-muted-foreground" title={codeOf(q.index, total)}>Câu {q.index}</span>
                     <span className="min-w-0 flex-1">
                       {(o || bare) && <span className="mb-0.5 block text-xs text-muted-foreground">{q.section ? `${q.section} · ` : ""}<span className="tabular-nums">{q.answered} trả lời</span></span>}
                       <span className={cn("block text-sm font-medium [overflow-wrap:anywhere]", !o && !bare && "truncate")}>{q.label}</span>
@@ -114,7 +114,7 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
               </section>
             );
           })}
-          {list.length > shown.length && <div className="flex justify-center"><Button variant="secondary" onClick={() => setLimit((n) => n + PAGE)} data-testid="resp-more">Tải thêm {PAGE} câu (còn {list.length - shown.length})</Button></div>}
+          {list.length > shown.length && <div className="flex justify-center xl:col-span-2"><Button variant="secondary" onClick={() => setLimit((n) => n + PAGE)} data-testid="resp-more">Tải thêm {PAGE} câu (còn {list.length - shown.length})</Button></div>}
         </div>
       )}
     </div>

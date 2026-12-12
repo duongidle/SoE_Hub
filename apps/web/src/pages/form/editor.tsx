@@ -18,7 +18,7 @@ import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, fla
 import { AppearancePanel } from "./appearance";
 import { PropsPanel } from "./props";
 import { FormRenderer } from "./renderer";
-import { ResponsesTab } from "./responses";
+import { AcceptToggle, ResponsesTab } from "./responses";
 import { ShareTab, SettingsTab } from "./settings";
 import { BlockCard, InsertBar, TypePicker } from "./sheet";
 
@@ -153,14 +153,15 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const bar = (
     <div className="grid min-h-[46px] shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-1.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:px-5" data-testid="publish-bar">
       <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+        {step === "responses" && <AcceptToggle form={d} reload={refetch} />}
         {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       </div>
       <Segmented role="tab" label="Các bước" value={step} onChange={setStep} className="order-last w-full lg:order-none lg:w-auto lg:justify-self-center"
-        items={STEPS.map((s, n) => ({ value: s.value, label: `${n + 1}. ${s.label}`, icon: s.icon, iconClassName: "hidden min-[1400px]:inline-flex", count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
+        items={STEPS.map((s, n) => ({ value: s.value, label: <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn("num grid size-[18px] place-items-center rounded-full text-[11px]", step === s.value ? "bg-primary text-primary-foreground" : "bg-border text-muted-foreground")}>{n + 1}</span><span className="sr-only">{n + 1}. </span>{s.label}</span>, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
       <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-self-end">
         {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
         <Button variant="secondary" onClick={() => { setStep("design"); setPreviewOpen(true); }} title="Xem trước form" data-testid="preview-toggle"><Eye size={14} aria-hidden /><span className="lg:max-xl:sr-only">Xem trước</span></Button>
-        <Button onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} data-testid="publish"><Check size={14} aria-hidden />Xuất bản</Button>
+        <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
       </div>
     </div>
   );

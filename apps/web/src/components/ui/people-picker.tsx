@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
  * Pick several people in one go: type to search (name or email), tick as many as needed, or add a whole team. The email is always on the
  * second line. Arrow keys move, Enter/Space ticks, Esc cancels; "Xong" hands over the list, "Huỷ" drops the changes.
  * A panel, not a popup: put it inside a Popover or a dialog. `tableId` limits the suggestions to the owner and members of that table;
- * `teams={false}` hides "Chọn cả team" (a field of Leaders, where a team is not the answer); `accept` drops people a field may not take; `excludeIds` hides people who must not be offered (the owner of a share, people already chosen elsewhere).
+ * `teams={false}` hides "Chọn cả team" (a field of Leaders, where a team is not the answer); `accept` drops people a field may not take; `noted` keeps people in the list but not pickable, with a note ("Đã có quyền Xem"); `excludeIds` hides people who must not be offered (the owner of a share, people already chosen elsewhere).
  */
-export function PeoplePicker({ value, onDone, onCancel, tableId, excludeIds, autoFocus = true, doneLabel = "Xong", teams: withTeams = true, accept }: { value: PersonInfo[]; onDone: (people: PersonInfo[]) => void; onCancel?: () => void; tableId?: string; excludeIds?: readonly string[]; autoFocus?: boolean; doneLabel?: string; teams?: boolean; accept?: (p: PersonInfo) => boolean }) {
+export function PeoplePicker({ value, onDone, onCancel, tableId, excludeIds, autoFocus = true, doneLabel = "Xong", teams: withTeams = true, accept, noted }: { value: PersonInfo[]; onDone: (people: PersonInfo[]) => void; onCancel?: () => void; tableId?: string; excludeIds?: readonly string[]; autoFocus?: boolean; doneLabel?: string; teams?: boolean; accept?: (p: PersonInfo) => boolean; noted?: Record<string, string> }) {
   const [sel, setSel] = useState<PersonInfo[]>(value);
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -32,6 +32,7 @@ export function PeoplePicker({ value, onDone, onCancel, tableId, excludeIds, aut
   const found = useQuery({ queryKey: ["people-picker", term, tableId ?? ""], queryFn: () => lookupPeople({ q: term, tableId }), enabled: term.length > 0 });
   const teams = useQuery({ queryKey: ["people-teams"], queryFn: listTeams, staleTime: 60_000 });
   const list = term ? (found.data ?? []).filter((p) => !hidden.has(p.id) && (accept?.(p) ?? true)) : [];
+  const note = (id: string) => noted?.[id];
   const picked = (id: string) => sel.some((p) => p.id === id);
   const toggle = (p: PersonInfo) => setSel((s) => (s.some((x) => x.id === p.id) ? s.filter((x) => x.id !== p.id) : [...s, p]));
 
@@ -39,7 +40,7 @@ export function PeoplePicker({ value, onDone, onCancel, tableId, excludeIds, aut
     setTeamBusy(id);
     setTeamNote(null);
     try {
-      const members = (await lookupPeople({ teamId: id, tableId })).filter((p) => !hidden.has(p.id) && (accept?.(p) ?? true));
+      const members = (await lookupPeople({ teamId: id, tableId })).filter((p) => !hidden.has(p.id) && !note(p.id) && (accept?.(p) ?? true));
       setSel((s) => [...s, ...members.filter((p) => !s.some((x) => x.id === p.id))]);
       setTeamNote(members.length ? `Đã thêm ${members.length} người của team ${name}.` : tableId ? `Chưa ai của team ${name} là thành viên của bảng này.` : `Team ${name} chưa có ai để thêm.`);
     } catch {
@@ -53,7 +54,7 @@ export function PeoplePicker({ value, onDone, onCancel, tableId, excludeIds, aut
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") setActive((a) => Math.min(list.length - 1, a + 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
-    else if ((e.key === "Enter" || e.key === " ") && list[active] && (e.key === "Enter" || (e.target as HTMLElement).tagName !== "INPUT")) toggle(list[active]!);
+    else if ((e.key === "Enter" || e.key === " ") && list[active] && !note(list[active]!.id) && (e.key === "Enter" || (e.target as HTMLElement).tagName !== "INPUT")) toggle(list[active]!);
     else if (e.key === "Enter" && !list.length) onDone(sel);
     else if (e.key === "Escape") onCancel?.();
     else return;
@@ -94,9 +95,10 @@ export function PeoplePicker({ value, onDone, onCancel, tableId, excludeIds, aut
           {found.isLoading && <Skeleton className="h-10 w-full" />}
           {!found.isLoading && list.length === 0 && <p className="px-2 py-3 text-muted-foreground">{tableId ? "Không có thành viên nào khớp. Chủ bảng cần chia sẻ bảng cho người này trước." : "Không tìm thấy ai."}</p>}
           {list.map((p, i) => (
-            <button key={p.id} type="button" role="option" aria-selected={picked(p.id)} onClick={() => toggle(p)} onMouseMove={() => setActive(i)} className={cn("flex min-h-11 items-center gap-2 rounded px-2 py-1 text-left sm:min-h-9", i === active && "bg-muted")}>
+            <button key={p.id} type="button" role="option" aria-selected={picked(p.id)} disabled={!!note(p.id)} onClick={() => toggle(p)} onMouseMove={() => setActive(i)} className={cn("flex min-h-11 items-center gap-2 rounded px-2 py-1 text-left disabled:cursor-default sm:min-h-9", i === active && !note(p.id) && "bg-muted")}>
               <span className="flex size-4 shrink-0 items-center justify-center">{picked(p.id) && <Check size={16} aria-hidden />}</span>
-              <PersonOption person={p} />
+              <span className={cn("min-w-0 flex-1", note(p.id) && "opacity-60")}><PersonOption person={p} /></span>
+              {note(p.id) && <span className="shrink-0 text-xs text-muted-foreground">{note(p.id)}</span>}
             </button>
           ))}
         </div>

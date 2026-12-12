@@ -22,12 +22,19 @@ const Icon = ({ kind, name }: { kind: Kind; name: string }) => {
   return <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><I size={12} /></span>;
 };
 
+/** The people of one team, under its row: one line of names (a team is one row of the list; this is for checking who is in it). */
+function TeamMembers({ id }: { id: string }) {
+  const q = useQuery({ queryKey: ["people-team", id], queryFn: () => lookupPeople({ teamId: id }) });
+  return <p className="basis-full pb-1 pl-8 text-xs text-muted-foreground" data-testid="team-member-list">{q.isLoading ? "Đang tải…" : q.error ? "Không tải được team này." : (q.data ?? []).map((p) => p.full_name).join(", ") || "Team chưa có ai."}</p>;
+}
+
 /** The add box with its suggestions, and under it the list of everything chosen. Writes the same four lists as before. */
 export function AudiencePicker({ value, onChange }: { value: Audience; onChange: (p: Partial<Audience>) => void }) {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [openTeam, setOpenTeam] = useState<Record<string, boolean>>({});
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 200); return () => clearTimeout(t); }, [q]);
   useEffect(() => {
@@ -77,7 +84,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
 
   const rows: { kind: Kind; id: string; title: string; sub: string }[] = [
     ...value.user_ids.map((id) => ({ kind: "user" as const, id, title: shown.get(id) ?? nameOf(id)?.full_name ?? (names.isLoading ? "…" : id.slice(0, 6)), sub: SUB.user })),
-    ...value.team_ids.map((id) => ({ kind: "team" as const, id, title: `Team của ${nameOf(id)?.full_name ?? (names.isLoading ? "…" : id.slice(0, 6))}`, sub: SUB.team })),
+    ...value.team_ids.map((id) => ({ kind: "team" as const, id, title: `Team của ${nameOf(id)?.full_name ?? (names.isLoading ? "…" : id.slice(0, 6))}`, sub: teams.data?.find((t) => t.id === id) ? `${teams.data.find((t) => t.id === id)!.member_count} người` : SUB.team })),
     ...value.roles.map((r) => ({ kind: "role" as const, id: r, title: ROLES.find(([x]) => x === r)?.[1] ?? r, sub: SUB.role })),
     ...value.guest_presets.map((g) => ({ kind: "guest" as const, id: g, title: GUESTS.find(([x]) => x === g)?.[1] ?? g, sub: SUB.guest })),
   ];
@@ -112,11 +119,13 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
       ) : (
         <ul aria-label="Đã chọn" className="contain-scroll-y max-h-64 divide-y divide-border-soft overflow-y-auto rounded-[9px] border border-border">
           {rows.map((r) => (
-            <li key={`${r.kind}:${r.id}`} className="flex min-h-10 items-center gap-2.5 px-3 py-1.5">
+            <li key={`${r.kind}:${r.id}`} className="flex flex-wrap items-center gap-x-2.5 px-3 py-1.5 min-h-10">
               <Icon kind={r.kind} name={r.title} />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[13px]">{r.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{r.sub}</span>
+              {r.kind === "team" && <button type="button" aria-expanded={!!openTeam[r.id]} onClick={() => setOpenTeam((o) => ({ ...o, [r.id]: !o[r.id] }))} className="shrink-0 rounded px-1.5 py-1 text-xs text-primary hover:underline" data-testid="team-members">{openTeam[r.id] ? "Ẩn từng người" : "Xem từng người"}</button>}
               <button type="button" aria-label={`Bỏ ${r.title}`} onClick={() => remove(r.kind, r.id)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><X size={14} aria-hidden /></button>
+              {r.kind === "team" && openTeam[r.id] && <TeamMembers id={r.id} />}
             </li>
           ))}
         </ul>

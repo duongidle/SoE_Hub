@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { formatRelative } from "@soe/shared";
-import { ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, Globe, LayoutGrid, List, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, Globe, LayoutGrid, List, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
-import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
+import { StatStrip, type StatItem } from "@/components/ui/v2";
 import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
 import { LIST_HEAD_CLS, SectionTitle, useListView } from "@/components/ui/list-parts";
 import { Segmented } from "@/components/ui/segmented";
@@ -76,7 +77,7 @@ const KIND_ICON = {
   public: { Icon: Globe as LucideIcon, tone: "bg-ok-bg text-ok" },
   other: { Icon: FileText as LucideIcon, tone: "bg-primary-soft text-primary" },
 };
-function FormIcon({ f, box = "size-10", size = 20 }: { f: FormBrief; box?: string; size?: number }) {
+function FormIcon({ f, box = "size-9", size = 18 }: { f: FormBrief; box?: string; size?: number }) {
   const k = KIND_ICON[f.is_quiz ? "quiz" : f.access === "public" ? "public" : "other"];
   return (
     <span aria-hidden className={cn("flex shrink-0 items-center justify-center rounded-lg", k.tone, box)}>
@@ -86,6 +87,42 @@ function FormIcon({ f, box = "size-10", size = 20 }: { f: FormBrief; box?: strin
 }
 
 const latest = (f: FormBrief) => (f.last_response_at ? `Mới nhất ${formatRelative(f.last_response_at)}` : "Chưa có phản hồi");
+const num = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+/** The line under the name: where the answers go, or that it is a quiz with its average score. */
+const subline = (f: FormBrief) => (f.is_quiz ? (f.avg_score !== null && f.avg_score_max ? `Bài kiểm tra · điểm TB ${num(f.avg_score)}/${num(f.avg_score_max)}` : "Bài kiểm tra") : f.table_name ? `Lưu vào bảng ${f.table_name}` : null);
+/** The count at the foot of a card: "7 phản hồi, 4 chờ chấm". */
+const countText = (f: FormBrief) => `${f.response_count} phản hồi${f.pending_grade ? `, ${f.pending_grade} chờ chấm` : ""}`;
+
+type Sort = "updated" | "latest" | "most";
+const SORT_LABEL: Record<Sort, string> = { updated: "Mới cập nhật", latest: "Phản hồi mới nhất", most: "Nhiều phản hồi nhất" };
+const sortForms = (list: FormBrief[], s: Sort) => (s === "updated" ? list : [...list].sort((a, b) => (s === "most" ? b.response_count - a.response_count : (b.last_response_at ?? "").localeCompare(a.last_response_at ?? ""))));
+
+/** The four figures on top. Đang nhận and Phản hồi 7 ngày count every form; Chờ chấm and Điểm TB only exist with a quiz form (without one they are replaced by Bản nháp and Tổng phản hồi). */
+function FormStats({ all }: { all: FormBrief[] }) {
+  const open = all.filter((f) => f.state === "open").length;
+  const week = all.reduce((n, f) => n + f.responses_7d, 0);
+  const quizzes = all.filter((f) => f.is_quiz);
+  const items: StatItem[] = [
+    { label: "Đang nhận", value: open, sub: `trên ${all.length} form`, testid: "form-stat-open" },
+    { label: "Phản hồi 7 ngày", value: week, testid: "form-stat-week" },
+  ];
+  if (quizzes.length > 0) {
+    const pending = quizzes.reduce((n, f) => n + (f.pending_grade ?? 0), 0);
+    // One quiz: its own average and scale. Several: the mean of their averages on a 100 scale (each form keeps its own scale).
+    const scored = quizzes.filter((f) => f.avg_score !== null && f.avg_score_max);
+    const avg = scored.length === 1 ? { v: scored[0]!.avg_score!, max: scored[0]!.avg_score_max! } : scored.length > 1 ? { v: scored.reduce((n, f) => n + (f.avg_score! / f.avg_score_max!) * 100, 0) / scored.length, max: 100 } : null;
+    items.push(
+      { label: "Chờ chấm", value: pending, sub: `${quizzes.length} bài kiểm tra`, testid: "form-stat-pending" },
+      { label: "Điểm trung bình", value: avg ? <>{num(avg.v)}<span className="ml-0.5 text-sm font-medium text-muted-foreground">/{num(avg.max)}</span></> : "—", sub: scored.length > 1 ? "trung bình các bài, thang 100" : undefined, testid: "form-stat-avg" },
+    );
+  } else {
+    items.push(
+      { label: "Bản nháp", value: all.filter((f) => f.state === "draft").length, testid: "form-stat-draft" },
+      { label: "Tổng phản hồi", value: all.reduce((n, f) => n + f.response_count, 0), testid: "form-stat-total" },
+    );
+  }
+  return <StatStrip label="Số liệu form" items={items} testid="form-stats" />;
+}
 
 interface Actions {
   pinned: boolean;
@@ -115,18 +152,17 @@ function FormCard({ f, ...a }: Actions & { f: FormBrief }) {
       <Link to="/form/$id" params={{ id: f.id }} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở form ${f.name}`}>
         <FormIcon f={f} />
         <span className="min-w-0 flex-1 pr-8">
-          <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+          <span className="block text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
             {f.name}
             {a.pinned && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
           </span>
-          {f.table_name && <span className="mt-0.5 block truncate text-sm text-muted-foreground">bảng {f.table_name}</span>}
+          {subline(f) && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{subline(f)}</span>}
         </span>
       </Link>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border-soft pt-3 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
         <Badge tone={STATUS_TONE[f.state]}>{STATUS_LABEL[f.state] ?? f.state}</Badge>
         {f.has_unpublished && f.published_version > 0 && <Badge tone="warn">Có thay đổi chưa xuất bản</Badge>}
-        <span><span className="tabular-nums">{f.response_count}</span> phản hồi</span>
-        <span className="ml-auto">{latest(f)}</span>
+        <span className="num ml-auto whitespace-nowrap" title={latest(f)}>{countText(f)}</span>
       </div>
       <div className="absolute right-2 top-2 z-10"><FormMenu f={f} {...a} /></div>
     </div>
@@ -182,6 +218,7 @@ export function FormListPage() {
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
   const [view, setView] = useListView("soe.form.list-view");
+  const [sort, setSort] = useState<Sort>("updated");
   const trashQ = useQuery({ queryKey: formKeys.list(true), queryFn: () => listForms(true) });
   const trashN = trashQ.data?.length ?? 0;
   const [creating, setCreating] = useState(false);
@@ -214,7 +251,7 @@ export function FormListPage() {
   const starred = all.filter((f) => pinned.has(f.id));
   const byTab = tab === "open" ? open : tab === "draft" ? drafts : tab === "closed" ? closed : tab === "pinned" ? starred : all;
   const needle = fold(search.trim());
-  const shown = needle ? byTab.filter((f) => fold(f.name).includes(needle) || fold(f.table_name ?? "").includes(needle)) : byTab;
+  const shown = sortForms(needle ? byTab.filter((f) => fold(f.name).includes(needle) || fold(f.table_name ?? "").includes(needle)) : byTab, sort);
   const quick = (recentQ.data ?? [])
     .filter((r) => r.type === "form")
     .flatMap((r) => { const f = all.find((x) => x.id === r.id); return f ? [f] : []; })
@@ -236,6 +273,7 @@ export function FormListPage() {
         </section>
       ) : (
         <>
+          {all.length > 0 && <FormStats all={all} />}
           {quick.length > 0 && (
             <section aria-label="Truy cập nhanh form gần đây" className="flex flex-col gap-3">
               <SectionTitle>Truy cập nhanh form gần đây</SectionTitle>
@@ -265,7 +303,10 @@ export function FormListPage() {
               ]} />
               <FilterDivider />
               <FilterSearch value={search} onChange={setSearch} placeholder="Tìm form hoặc tên bảng…" label="Tìm form hoặc tên bảng" />
-              <Segmented role="pressed" label="Kiểu xem" className="lg:ml-auto" value={view} onChange={setView} items={[
+              <Menu trigger={<Button variant="ghost" className="lg:ml-auto" aria-label={`Sắp xếp: ${SORT_LABEL[sort]}`}><ArrowDownUp size={14} aria-hidden /> Sắp xếp: {SORT_LABEL[sort]}</Button>}>
+                {(Object.keys(SORT_LABEL) as Sort[]).map((k) => <MenuCheckItem key={k} checked={sort === k} onSelect={() => setSort(k)}>{SORT_LABEL[k]}</MenuCheckItem>)}
+              </Menu>
+              <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
                 { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
                 { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
               ]} />
