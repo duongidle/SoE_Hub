@@ -12,6 +12,17 @@ Cập nhật: 12/12/2026
 - **Sửa 05/12 (lỗi 500 danh sách phản hồi form >50 câu):** `dataSelect` (`rows-read.ts`) dùng một `jsonb_build_object` cho mọi cột chọn, Postgres giới hạn 100 đối số (50 cặp) nên form Work+ Advanced (~125 cột) lỗi; nay chia từng 50 cặp rồi nối `||`. Lỗi có từ trước 39a26a3. Test `form-quiz` (60 câu): `form-quiz` + `form` 45 pass, typecheck, lint sạch.
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.md`; giao diện → `design/stage12.md`.
 
+## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
+
+Thiết kế: `design/module13-automation.md` (chốt 12/12). Làm song song với V1 trên `dev`: chỉ commit trên nhánh `automation`; vitest dùng DB test riêng `TEST_DB_NAME=soe_hub_test_auto`; **không** chạy migration lên DB dev. Migration mới đánh số tiếp theo (đổi số khi gộp về `dev` nếu trùng). Test tối giản (CLAUDE.md).
+
+- [ ] 13A-1 server: bảng + migration, actor `chainDepth`/`runId`, quyền (cây/cá nhân), lệnh CRUD/nháp/phát hành/phiên bản, danh mục node, bộ giải biến/công thức, tên DB test qua env.
+- [ ] 13A-2 server: bộ khớp outbox + hàng đợi + bộ chạy + ghi từng bước, chống vòng/trần/dọn, node logic/dữ liệu/thông báo/gọi thao tác, trigger dòng/lịch/thủ công, chạy thử rollback.
+- [ ] 13B server: webhook vào, HTTP + Kết nối + chặn địa chỉ nội bộ, JS (QuickJS), Trì hoãn, Lặp; Deal (`ma_ngoai`, `deal.upsert`, `deal.status.changed`), Form, Workhub, mốc theo cột ngày; automation mẫu + chuyển nhắc hạn.
+- [ ] 13C web: menu, danh sách, builder canvas, panel cấu hình, chèn biến, chạy thử, phát hành, phiên bản, cài đặt.
+- [ ] 13D web: lượt chạy, chi tiết lượt, Cần xử lý, Kết nối, webhook, mẫu; tài liệu Apps Script.
+- [ ] 13E kiểm thử: e2e automation, load test hàng đợi, Bruno.
+
 ## Giao diện v1 (Dương chốt 12/12/2026): đang làm
 
 Nguồn: `design/SoE HUB_giao dien v1/BAN-GIAO.md` + `mockups/`. Quyết định: `design/module12-quyet-dinh-khi-code.md` mục "V1". Mockup là concept: chỗ bất tiện hay thiếu tính năng được tinh chỉnh, ghi lại. Không dời gì, trừ phần **khoan làm**: Thanh toán và com thao tác hàng loạt (xác nhận, dời hạn, hoàn tác nhiều đợt) và dải 4 chỉ số Thanh toán (Dương 12/12: mai xử lý lại).
