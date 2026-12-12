@@ -48,7 +48,9 @@ export async function moreAction(page: Page, name: string): Promise<void> {
 }
 /** Runs an action of the "•••" menu of the dashboard strip (the name may be followed by a count, so it matches the start). */
 export async function dashboardMore(page: Page, name: string): Promise<void> {
-  const menu = await openMore(page);
+  await page.locator('button[aria-label="Thêm thao tác của dashboard"]').click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: new RegExp("^" + name) }).click();
 }
 /** The names of the actions in the "..." menu (the menu is closed again). */

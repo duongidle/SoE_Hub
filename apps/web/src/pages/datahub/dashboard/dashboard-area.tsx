@@ -239,7 +239,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
       </div>
       <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1 max-sm:basis-full">
       <div ref={setFilterSlot} className="flex min-w-0 justify-end empty:hidden" />
-      <Menu trigger={<Button variant="ghost" aria-label="Thêm thao tác" title="Thêm thao tác" className="shrink-0 !px-2 sm:!min-h-7"><MoreHorizontal size={16} aria-hidden />{trash.data?.length ? <span className="num text-xs text-muted-foreground">{trash.data.length}</span> : null}</Button>} align="end">
+      <Menu trigger={<Button variant="ghost" aria-label="Thêm thao tác của dashboard" title="Thêm thao tác của dashboard" className="shrink-0 !px-2 sm:!min-h-7"><MoreHorizontal size={16} aria-hidden />{trash.data?.length ? <span className="num text-xs text-muted-foreground">{trash.data.length}</span> : null}</Button>} align="end">
         <MenuItem data-testid="import-json" onSelect={() => setDialog({ kind: "import" })}><FileUp size={16} aria-hidden /> Nhập JSON</MenuItem>
         <MenuItem data-testid="dash-trash" onSelect={() => setDialog({ kind: "trash" })}><Trash size={16} aria-hidden /> Thùng rác{trash.data?.length ? ` (${trash.data.length})` : ""}</MenuItem>
       </Menu>

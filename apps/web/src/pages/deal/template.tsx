@@ -130,7 +130,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   });
   const err = touched ? nameError(name) : null;
   return (
-    <Modal title="Tạo bảng template" open onClose={onClose} dirty={name !== "" && !m.isPending}>
+    <Modal title="Tạo bảng mẫu" open onClose={onClose} dirty={name !== "" && !m.isPending}>
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); setTouched(true); if (!nameError(name) && !(isManager && scope === "team" && !leader)) m.mutate(); }}>
         <Field label="Tên bảng *" error={err}>
           <Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} autoFocus autoComplete="off" aria-invalid={!!err} />
@@ -446,7 +446,7 @@ function ColumnFlow({ tpl, d, master, column, onClose, onSaved }: { tpl: Templat
   if (step === "layer") {
     const fitting: TemplateRole[] = d.roles.filter((r) => r.column === null);
     return (
-      <Modal title="Thêm cột vào template" open onClose={onClose}>
+      <Modal title="Thêm cột vào mẫu" open onClose={onClose}>
         <div className="flex flex-col gap-4" data-testid="template-layer-step">
           <Field label="Lớp của cột" hint="Cơ bản: mọi người. Theo vai trò: chỉ người có vai trò chọn. Theo team: chỉ một team.">
             <Select aria-label="Lớp của cột" value={layer} disabled={leaderOnly} onChange={(e) => setLayer(e.target.value as "basic" | "role" | "team")}>

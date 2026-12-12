@@ -142,7 +142,7 @@ test("Template: Manager tạo bảng, thêm cột, xem trước \"Áp dụng cho
   await expect(pg.getByTestId("template-item").filter({ hasText: "Probation KPI" })).toBeVisible();
 
   await pg.getByRole("button", { name: "Tạo bảng mẫu" }).click();
-  const d = dialog(pg, "Tạo bảng template");
+  const d = dialog(pg, "Tạo bảng mẫu");
   await d.getByLabel("Tên bảng *").fill("Việc của team 4.3");
   await chooseOption(d.getByLabel("Quyền mặc định"), "edit_data");
   await d.getByRole("button", { name: "Tạo bảng" }).click();
@@ -153,7 +153,7 @@ test("Template: Manager tạo bảng, thêm cột, xem trước \"Áp dụng cho
 
   // Add a column: layer step with the preview, then the editor, then the confirmation with the same number.
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  const step = dialog(pg, "Thêm cột vào template");
+  const step = dialog(pg, "Thêm cột vào mẫu");
   const impact = await mgrApi.call<{ count: number }>("GET", `/datahub/templates/${tpl.id}/impact?layer=basic`);
   await expect(step.getByTestId("template-impact")).toHaveText(`Cột này sẽ hiện cho ${impact.count} người.`);
   await step.getByRole("button", { name: "Tiếp tục" }).click();
@@ -276,7 +276,7 @@ test("Template: Manager tạo bảng cho một team; Leader thấy bảng ở nh
   await pg.goto("/quan-ly-deal/template");
   await expect(pg.getByTestId("template-list")).toBeVisible();
   await pg.getByRole("button", { name: "Tạo bảng mẫu" }).click();
-  const d = dialog(pg, "Tạo bảng template");
+  const d = dialog(pg, "Tạo bảng mẫu");
   await d.getByLabel("Tên bảng *").fill("Việc riêng của team");
   await chooseOption(d.getByLabel("Phạm vi"), "team");
   // A team table needs a Leader: the form says so before anything is sent.
@@ -294,8 +294,8 @@ test("Template: Manager tạo bảng cho một team; Leader thấy bảng ở nh
   await expect.poll(async () => (await leadApi.call<{ name: string }[]>("GET", "/datahub/templates")).some((t) => t.name === "Việc riêng của team")).toBe(true);
   // A table of another tree's team is not offered: only Leaders of this tree are in the list.
   await pg.getByRole("button", { name: "Tạo bảng mẫu" }).click();
-  await chooseOption(dialog(pg, "Tạo bảng template").getByLabel("Phạm vi"), "team");
-  const leaderTrigger = dialog(pg, "Tạo bảng template").getByLabel("Leader của team");
+  await chooseOption(dialog(pg, "Tạo bảng mẫu").getByLabel("Phạm vi"), "team");
+  const leaderTrigger = dialog(pg, "Tạo bảng mẫu").getByLabel("Leader của team");
   const leaderList = await openSelect(leaderTrigger);
   await expect(leaderList.getByRole("option")).toHaveCount(2);
   await closeSelect(leaderList);
@@ -311,7 +311,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 
   // 1) A Người dùng column with two attributes.
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  await dialog(pg, "Thêm cột vào template").getByRole("button", { name: "Tiếp tục" }).click();
+  await dialog(pg, "Thêm cột vào mẫu").getByRole("button", { name: "Tiếp tục" }).click();
   let ed = dialog(pg, "Thêm cột");
   await ed.getByLabel(/Tên cột/).fill("Người làm");
   await chooseOption(ed.getByLabel("Kiểu cột"), { label: "Người dùng" });
@@ -341,7 +341,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 
   // 2) A column "gửi xuống": one value per person, filled by the system from the % attribute.
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  const step = dialog(pg, "Thêm cột vào template");
+  const step = dialog(pg, "Thêm cột vào mẫu");
   await chooseOption(step.getByLabel("Cách lưu giá trị"), "person");
   await chooseOption(step.getByLabel("Cột người tham gia"), { label: "Người làm" });
   await chooseOption(step.getByLabel("Thuộc tính gửi xuống"), { label: "Tỉ lệ" });
@@ -357,7 +357,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 
   // A column that cannot take the attribute is refused by the server in words (a text column cannot hold a %).
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  const step2 = dialog(pg, "Thêm cột vào template");
+  const step2 = dialog(pg, "Thêm cột vào mẫu");
   await chooseOption(step2.getByLabel("Cách lưu giá trị"), "person");
   await chooseOption(step2.getByLabel("Cột người tham gia"), { label: "Người làm" });
   await chooseOption(step2.getByLabel("Thuộc tính gửi xuống"), { label: "Tỉ lệ" });
