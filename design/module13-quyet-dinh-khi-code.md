@@ -110,3 +110,12 @@ Các mục **[xem lại]** là chỗ Sonnet chọn mà thiết kế chưa nói; 
 14. **Mẫu nhắc "chưa chia com"**: không có cột "tổng % com" nào có vai trò, nên điều kiện để trống cho chủ cây chọn cột (đã nêu trong mô tả).
 15. **Thư viện mẫu cá nhân**: `automation.template.list` (4 mẫu, kèm `to_fill`), `automation.template.create` tạo Nháp cá nhân qua lệnh `automation.automation.create` (cùng hạn mức).
 16. **Bước đọc `workspace.row.tasks` ở mẫu "Deal đóng"**: đọc `status: "open"` rồi vòng `{o1.result.items}`; chưa chạy thật (chỉ qua `publish_check`), 13C/13E thử khi có giao diện.
+
+### Opus quyết 13B-2 (12/12)
+
+1. `trigger.date_offset` có `more` (tối đa 4 mốc thêm, đầu ra `offset_index`): **giữ**, khớp "hai automation mẫu". 13C dựng giao diện danh sách mốc.
+2. `date_offset` dùng tick riêng thay `runCaughtUp`: **giữ**.
+3. Người nhận `deal_participants`, `deal_leader`: **giữ**.
+4. Mẫu nhắc hạn bật sẵn **không được kém** nhắc cũ: làm ở 13C-A (server) — `notify.send` có tuỳ chọn nút hành động (như "Cần xử lý" gắn đợt) và gộp khi một người nhận nhiều dòng trong cùng tick (giữ ngưỡng 50 như cũ). Chưa xong thì chưa gộp nhánh.
+5. "Nhắc chưa chia com" để chủ cây chọn điều kiện: **giữ** (mẫu tắt sẵn). "Deal đóng": 13C-A thêm test chạy đủ luồng.
+6. `deal-period` BANT quá 20 giây khi chạy gộp: theo dõi ở kiểm thử cuối (13E); thấy lại thì ghi `chua-ro-nguyen-nhan.md`.
