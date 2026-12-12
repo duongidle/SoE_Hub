@@ -40,13 +40,13 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
       ) : q.rows.length === 0 ? (
         <EmptyState title="Dòng này chưa có việc" />
       ) : (
-        <div className="overflow-hidden rounded-card border border-border bg-card" data-testid="row-task-list">
+        <div className="overflow-hidden rounded-card border border-border-soft bg-card" data-testid="row-task-list">
           {open.length > 0 && <ul>{open.map(row)}</ul>}
           {done.length > 0 && (
             <>
               <button type="button" onClick={() => setShowDone((s) => !s)} aria-expanded={showDone} className="flex min-h-11 w-full items-center gap-2 border-t border-border-soft px-3 text-left first:border-t-0 sm:min-h-9">
                 <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", !showDone && "-rotate-90")} />
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Đã xong</span>
+                <span className="text-[13px] font-medium text-muted-foreground">Đã xong</span>
                 <span className="text-xs tabular-nums text-faint">{done.length}</span>
               </button>
               {showDone && <ul>{done.map(row)}</ul>}

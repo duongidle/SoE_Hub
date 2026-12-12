@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LayoutTemplate, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Select } from "@/components/ui/form";
-import { FilterCard, FilterDivider } from "@/components/ui/filter-bar";
 import { Popover } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,6 +16,8 @@ import { PersonSelect } from "./fields";
 import { useListNames, useMyLists, useTaskPages, WS } from "./api";
 import { groupByDeal, vnToday } from "./model";
 import { DealChip, DealSearch, dealText, useRowLabels } from "./row-bits";
+import { QuickAddModal } from "./quick-add";
+import { ApplyTemplateDialog } from "./templates";
 import { TaskRow } from "./task-row";
 import { useTick } from "./use-tick";
 import type { DealCandidate } from "./types";
@@ -77,9 +78,8 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const filtered = status !== "open" || !!kind || !!listId || !!assignee;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
-      <FilterCard>
+      <div className="flex flex-wrap items-center gap-2">
         <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
-        <FilterDivider />
         {mode === "view" ? (
           <div className="flex min-w-[10rem] flex-1 items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -97,9 +97,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
             </Popover>
           </div>
         )}
-      </FilterCard>
-      <FilterCard>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <div className="sm:w-44"><Select value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
             <option value="open">Đang mở</option>
             <option value="closed">Đã đóng</option>
@@ -116,8 +114,8 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           </Select></div>
           <PersonSelect label="Lọc theo người nhận" meId={me} allowClear onPick={(p) => setAssignee(p ? { id: p.id, full_name: p.id === me ? "Tôi" : p.full_name } : null)} trigger={<Button variant="secondary" data-testid="deal-assignee">{assignee ? `Người nhận: ${assignee.full_name}` : "Mọi người nhận"}</Button>} />
         </div>
-      </FilterCard>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
+      </div>
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card" data-testid="task-scroll">
         {!ready ? (
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
@@ -128,7 +126,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           <EmptyState title={filtered ? "Không có việc nào khớp bộ lọc" : "Các deal này chưa có việc"} />
         ) : (
           <>
-            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
+            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
             {q.hasNextPage && <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
           </>
         )}
@@ -138,16 +136,25 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   );
 }
 
-function DealGroup({ label, count, children }: { label: string; count: number; children: React.ReactNode }) {
+/** One deal: its name and count, "Áp mẫu" and "+" (a task stuck to this deal) at the head, then its tasks. */
+function DealGroup({ label, count, deal, me, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; children: React.ReactNode }) {
   const [shut, setShut] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [adding, setAdding] = useState(false);
   return (
-    <section aria-label={label} data-testid="deal-group">
-      <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-9">
-        <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", shut && "-rotate-90")} />
-        <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-        <span className="text-xs tabular-nums text-faint">{count}</span>
-      </button>
+    <section aria-label={label} data-testid="deal-group" className="border-b border-border-soft last:border-b-0">
+      <div className="flex items-center gap-1 pr-2">
+        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left sm:min-h-10">
+          <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", shut && "-rotate-90")} />
+          <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{label}</span>
+          <span className="text-xs tabular-nums text-faint">{count}</span>
+        </button>
+        {deal && <Button variant="ghost" className="!min-h-8 text-xs" data-testid="deal-apply" onClick={() => setApplying(true)}><LayoutTemplate size={13} className="mr-1" aria-hidden />Áp mẫu</Button>}
+        {deal && <Button variant="ghost" className="!min-h-8 !px-2" aria-label={`Thêm việc cho ${label}`} data-testid="deal-add-task" onClick={() => setAdding(true)}><Plus size={15} aria-hidden /></Button>}
+      </div>
       {!shut && <ul>{children}</ul>}
+      {deal && applying && <ApplyTemplateDialog tableId={deal.table_id} rowId={deal.row_id} onClose={() => setApplying(false)} />}
+      {deal && <QuickAddModal open={adding} onClose={() => setAdding(false)} defaults={{ assigneeId: me, row: deal }} />}
     </section>
   );
 }
