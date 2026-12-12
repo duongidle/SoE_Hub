@@ -34,7 +34,8 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-T1 (0204909, 5b15ee3): typecheck, lint sạch; bản đồ code, Bruno 13 lệnh. Vitest cả bộ `DH_EQUIV_EDITS=2500 pnpm test` ở 0204909: 2081 pass / 2 fail / 10 skip (~22 phút); 2 fail là test cũ (`datahub-names` câu bỏ "Hãy"; `metrics-share-3c2` đọc audit_log lẫn dòng của `home-search`), đã sửa, chạy lại 2 file 31 pass.
 - [x] V1-T2a (5f3d891): 9/15 spec `workhub-*` sửa theo v1 (chưa chạy); `triage.tsx` `TriageButton` không còn nơi gọi.
 - [x] V1-T2b (3450f68 … c9af735): spec `stage*` + helpers (`sideNav`, `sideLink`, `rowCount`, `openMore` bỏ `page-more`, `addMember` theo "Danh sách"). tsc e2e, eslint sạch; chưa chạy.
-- [ ] V1-T2c (đang chạy): sửa chữ "template" còn sót, aria trùng "Thêm thao tác", xoá `TriageButton`; e2e desktop một lượt, sửa lỗi thật.
+- [x] V1-T2c (ba3268c, 9261df4): e2e desktop cả bộ một lượt trên ba3268c: 200 pass, 23 fail, 3 skip. Cả 23 đã sửa, chạy lại đúng spec đỏ đều pass (không chạy lại cả bộ). Lỗi code thật đã sửa: Google card gọi API khi không có quyền Workhub (403 với Admin), `next` sau đăng nhập tranh nhau giữa shell và form (`lib/next-path.ts` dùng chung), breadcrumb trùng key, `<p>` lồng ở AI Hub, tràn chữ SettingsRow/thẻ Knowledge, nhãn nhóm list lặp, Workload tràn 375px. Chập chờn sửa gốc: helper `login` chờ rời trang đăng nhập, `workhub-lists` chờ lưu xong, `clickAddRow` tránh toast. Chi tiết `### V1-T2c`.
+- [ ] Còn lại trước khi đóng v1: Bruno cho lệnh mới V1-S1/S2 (nếu T1 chưa đủ), vitest cả bộ + e2e cả bộ (desktop, điện thoại luồng form) một lượt khi đóng v1. Khoan làm: Thanh toán thao tác hàng loạt + 4 chỉ số (Dương xử lý lại).
 
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 
