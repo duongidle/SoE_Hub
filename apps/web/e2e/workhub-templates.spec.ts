@@ -140,7 +140,9 @@ test("Sửa việc mẫu: đổi hạn tương đối và người nhận theo v
   await page.goto("/workhub");
   await page.getByTestId("side-new").click();
   await page.getByRole("menuitem", { name: /Tạo list từ mẫu/ }).click();
-  await page.getByTestId("template-row").filter({ hasText: T("Mẫu bàn giao") }).getByTestId("template-edit").click();
+  // V1-C: các thao tác của mẫu nằm trong menu ⋯ của dòng (Sửa việc mẫu, Áp vào deal…, Xoá).
+  await page.getByTestId("template-row").filter({ hasText: T("Mẫu bàn giao") }).getByTestId("template-menu").click();
+  await page.getByRole("menuitem", { name: "Sửa việc mẫu" }).click();
   const ed = page.getByTestId("template-editor");
   const first = ed.getByTestId("tpl-task").first();
   await first.getByLabel("Hạn tương đối (số ngày so với ngày 0)").fill("3");
@@ -161,8 +163,8 @@ test("Áp mẫu ở tab Việc của dòng deal: xem trước, tạo việc, ng�
   const dlg = page.getByRole("dialog");
   await dlg.getByRole("tab", { name: /^Việc/ }).click();
   await dlg.getByTestId("apply-template-btn").click();
-  await page.getByTestId("apply-pick").click();
-  await page.getByRole("option", { name: new RegExp(T("Mẫu bàn giao")) }).click();
+  // V1-C: chọn mẫu bằng thẻ radio (apply-card), không còn ô chọn.
+  await page.getByTestId("apply-card").filter({ hasText: T("Mẫu bàn giao") }).click();
   await expect(page.getByTestId("apply-preview")).toBeVisible();
   await expect(page.getByTestId("apply-line").first()).toContainText("Leading của deal");
   await page.getByTestId("apply-submit").click();
@@ -189,7 +191,8 @@ test("Nhân bản list từ cài đặt: có thể kèm việc mở; và các h�
   await page.getByRole("button", { name: "Tạo list từ mẫu" }).click();
   await expect(page.getByTestId("templates")).toBeVisible();
   await mgrS.shot("templates-375");
-  await page.getByTestId("template-edit").first().click();
+  await page.getByTestId("template-menu").first().click();
+  await page.getByRole("menuitem", { name: "Sửa việc mẫu" }).click();
   await expect(page.getByTestId("template-editor")).toBeVisible();
   await mgrS.shot("template-editor-375");
 });

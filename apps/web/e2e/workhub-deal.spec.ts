@@ -150,7 +150,8 @@ test("bình luận dòng: viết, trả lời, sửa, xoá hiện Đã xoá; s�
 test("gõ @ mở danh sách người; chọn thì tên vào ô", async () => {
   const page = mgrS.page;
   await page.goto(`/workhub?viec=${taskId}`);
-  const box = page.getByTestId("task-comments").getByTestId("comment-box").last();
+  // V1: ô viết bình luận ghim ở chân ngăn chi tiết (comment-slot), ngoài khối task-comments.
+  const box = page.getByTestId("comment-slot").getByTestId("comment-box");
   await box.locator("textarea").fill("Nhờ @Linh");
   await page.getByTestId("mention-list").getByRole("option").first().click();
   await expect(box.locator("textarea")).toHaveValue(/@Linh WD/);

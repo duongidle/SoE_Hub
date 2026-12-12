@@ -141,11 +141,13 @@ test("lịch sử phiên bản: người khác sửa Kết quả tạo bản m�
 test("file trong bình luận: đính file, hiện tên và tải về được", async () => {
   const page = leadS.page;
   await page.goto(`/workhub?viec=${taskId}`);
+  // V1: ô viết bình luận ghim ở chân ngăn chi tiết (comment-slot); danh sách bình luận vẫn trong task-comments.
   const box = page.getByTestId("task-comments");
-  await box.getByTestId("comment-file-input").setInputFiles({ name: "ghi-chu.txt", mimeType: "text/plain", buffer: Buffer.from("nội dung thử") });
-  await expect(box.getByTestId("comment-draft-files")).toContainText("ghi-chu.txt");
-  await box.getByPlaceholder(/Viết bình luận/).fill("Có file đính kèm");
-  await box.getByTestId("comment-send").click();
+  const composer = page.getByTestId("comment-slot");
+  await composer.getByTestId("comment-file-input").setInputFiles({ name: "ghi-chu.txt", mimeType: "text/plain", buffer: Buffer.from("nội dung thử") });
+  await expect(composer.getByTestId("comment-draft-files")).toContainText("ghi-chu.txt");
+  await composer.getByPlaceholder(/Viết bình luận/).fill("Có file đính kèm");
+  await composer.getByTestId("comment-send").click();
   await expect(box.getByTestId("comment-files")).toContainText("ghi-chu.txt");
   await expect(box.getByRole("button", { name: "Tải về ghi-chu.txt" })).toBeVisible();
 });

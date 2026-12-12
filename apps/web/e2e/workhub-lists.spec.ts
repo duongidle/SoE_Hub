@@ -83,11 +83,22 @@ test.afterAll(async () => {
   for (const s of sessions) await s?.close();
 });
 
+/** V1: bộ lọc cờ nằm trong hộp "Lọc" (popover lists-filter); mở hộp nếu đang đóng, chọn xong thì đóng lại. */
+const pickFlag = async (page: Session["page"], label: string) => {
+  const flag = page.getByTestId("lists-flag");
+  if (!(await flag.isVisible())) await page.getByTestId("lists-filter").click();
+  await chooseOption(flag, label);
+  if (await flag.isVisible()) await page.keyboard.press("Escape");
+  await expect(flag).toBeHidden();
+};
+
 const rowOf = (page: Session["page"], name: string) => page.getByTestId("lists-row").filter({ hasText: T(name) });
 
 test("Các list: mỗi list một dòng với tiến độ, cờ chỉ hiện cho người quản lý; lọc, tìm, sắp xếp, mở list", async () => {
   const page = mgrS.page;
   await page.goto("/workhub");
+  // V1: "Các list" nằm trong menu ⋯ của khối Task list ở thanh trái.
+  await page.getByTestId("side-more").click();
   await page.getByTestId("nav-lists").click();
   await expect(page.getByTestId("screen-title")).toHaveText("Các list");
   await expect(rowOf(page, "Tiến độ A").getByTestId("row-progress")).toHaveText("2/4 · 50%");
@@ -98,13 +109,13 @@ test("Các list: mỗi list một dòng với tiến độ, cờ chỉ hiện ch
   await mgrS.shot("lists-overview");
 
   // Filter by flag: only the lists that have one.
-  await chooseOption(page.getByTestId("lists-flag"), "Đang có cờ");
+  await pickFlag(page, "Đang có cờ");
   await expect(rowOf(page, "Trống B")).toBeVisible();
   await expect(rowOf(page, "Tiến độ A")).toBeHidden();
-  await chooseOption(page.getByTestId("lists-flag"), "Nhóm trễ");
+  await pickFlag(page, "Nhóm trễ");
   await expect(rowOf(page, "Nhóm trễ C")).toBeVisible();
   await expect(rowOf(page, "Trống B")).toBeHidden();
-  await chooseOption(page.getByTestId("lists-flag"), "Có cờ hay không");
+  await pickFlag(page, "Có cờ hay không");
 
   // Search, then sort by progress, lowest first (0% before 50%).
   await page.getByTestId("lists-search").fill(T("Tiến độ A"));
@@ -247,8 +258,8 @@ test("trình dựng biểu đồ: nguồn Việc (Workhub) có sẵn, cột củ
   const hub = (await mgr.call<{ id: string }>("POST", "/datahubs", { name: `Việc WL ${RUN}` })).id;
   const page = mgrS.page;
   mgrS.allow(400, /\/chart-data/); // the preview of a chart that has no measure yet
-  await page.goto(`/datahub/${hub}`);
-  await page.getByTestId("dashboard-tab").click();
+  // V1-D: Dashboard là mục ở thanh trái (không còn nút dashboard-tab); đường dẫn /dashboard tự dựng dashboard đầu tiên.
+  await page.goto(`/datahub/${hub}/dashboard`);
   await page.getByTestId("add-chart").click();
   await page.getByRole("menuitem", { name: "Thẻ KPI", exact: true }).click();
   const panel = page.getByTestId("chart-config");

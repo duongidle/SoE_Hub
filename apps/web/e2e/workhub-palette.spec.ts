@@ -58,7 +58,7 @@ test("Ctrl+K: gõ không dấu ra trang, lệnh và việc Workhub; Enter đi t�
   await expect(input).toBeFocused();
   await expect(page.getByTestId("palette-item").first()).toBeVisible();
   await input.fill("tai khoan");
-  await expect(page.getByTestId("palette-item").filter({ hasText: "Tài khoản của tôi" })).toBeVisible();
+  await expect(page.getByTestId("palette-item").filter({ hasText: "Tài khoản" }).first()).toBeVisible();
   await input.fill("hom nay");
   await expect(page.getByTestId("palette-item").filter({ hasText: "Về Hôm nay" })).toBeVisible();
   await input.fill("bao gia hanh phuc");

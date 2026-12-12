@@ -74,11 +74,14 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   const page = userS.page;
   await page.goto("/workhub?v=workload");
   await expect(page.getByTestId("screen-workload")).toBeVisible();
-  await expect(page.locator('[data-testid^="workload-day-"]')).toHaveCount(14);
+  // V1-C: dải là cột theo ngày làm việc (thứ Bảy, Chủ nhật không vẽ); server vẫn trả đủ 14 ngày.
+  const wl = await user.call<{ days: { working: boolean }[] }>("GET", "/workspace/workload?days=14");
+  expect(wl.days).toHaveLength(14);
+  await expect(page.locator('[data-testid^="workload-day-"]')).toHaveCount(wl.days.filter((d) => d.working).length);
   const over = page.getByTestId(`workload-day-${target}`);
   await expect(over).toHaveAttribute("data-tone", "over");
   await expect(over.getByTestId("workload-over")).toContainText("+");
-  await expect(page.getByTestId("workload-count-Chưa ước giờ")).toHaveText("1");
+  await expect(page.getByTestId("workload-count-Chưa ước giờ").locator(".num")).toHaveText("1");
   await over.click();
   const detail = page.getByTestId("workload-detail");
   await expect(detail).toContainText("Quá tải");
@@ -129,8 +132,10 @@ test("Nhân viên của tôi, tab Workload: dòng từng người, mở chi ti�
   const row = page.getByTestId("staff-workload-person").filter({ hasText: `Linh WK ${RUN}` });
   await expect(row).toBeVisible();
   await expect(row.getByTestId("staff-workload-counts")).toContainText("ngày quá tải");
-  await expect(row.getByTestId("staff-workload-counts")).toContainText("1 chưa ước giờ");
-  await row.getByRole("button", { name: /Linh WK/ }).click();
+  // V1-C: "chưa ước giờ / chưa có hạn" và chọn ca nằm trong khối mở ra của người; nút mở là nút có aria-expanded (các ô nhiệt cũng là nút mang tên người).
+  const toggle = row.locator("button[aria-expanded]").first();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(row).toContainText("1 chưa ước giờ");
   await expect(row.getByTestId("workload-view")).toBeVisible();
   await expect(row.getByTestId("workload-suggestions")).toHaveCount(0);
   await leadS.shot("workload-staff");
@@ -227,7 +232,8 @@ test("375px: Workload của tôi, tab Workload, giờ yên lặng, Lịch không
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/workhub?v=workload");
   await expect(page.getByTestId("screen-workload")).toBeVisible();
-  await expect(page.locator('[data-testid^="workload-day-"]')).toHaveCount(14);
+  const wlPhone = await lead.call<{ days: { working: boolean }[] }>("GET", "/workspace/workload?days=14");
+  await expect(page.locator('[data-testid^="workload-day-"]')).toHaveCount(wlPhone.days.filter((d) => d.working).length);
   await leadS.shot("workload-phone");
   await page.goto("/workhub?v=staff");
   await page.getByRole("tab", { name: "Workload" }).click();
