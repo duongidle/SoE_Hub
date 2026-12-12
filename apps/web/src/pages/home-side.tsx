@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BellPlus, BookOpen, Database, FileText, LayoutDashboard, Plus, Route, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellPlus, BookOpen, Database, FileText, LayoutDashboard, Megaphone, Plus, Route, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Modal } from "@/components/ui/form";
@@ -169,12 +169,19 @@ export function RemindersSide() {
         </div>
       ) : (
         <ul className="space-y-2.5 text-sm">
-          {items.slice(0, 3).map((r, i) => (
-            <li key={r.id} className="flex gap-2.5" data-testid="home-reminder">
-              <span className={cn("w-20 shrink-0 tabular-nums", i === 0 ? "font-semibold text-primary" : "text-muted-foreground")}>{whenLabel(r.due_at, now)}</span>
-              <span className={cn("min-w-0 [overflow-wrap:anywhere]", i > 0 && "text-muted-foreground")}>{r.content}</span>
-            </li>
-          ))}
+          {items.slice(0, 3).map((r, i) => {
+            // A reminder past its time stays in the list in red until it is dealt with.
+            const late = new Date(r.due_at).getTime() < now.getTime();
+            return (
+              <li key={r.id} className="flex gap-2.5" data-testid="home-reminder">
+                <span className={cn("w-20 shrink-0 tabular-nums", late ? "font-medium text-bad" : i === 0 ? "font-semibold text-primary" : "text-muted-foreground")}>{whenLabel(r.due_at, now)}</span>
+                <span className={cn("min-w-0 [overflow-wrap:anywhere]", i > 0 && !late && "text-muted-foreground")}>
+                  {r.content}
+                  {late && <span className="block text-xs text-bad">Đã qua giờ hẹn</span>}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
       <Modal title="Nhắc mới" open={creating} onClose={() => setCreating(false)}>
@@ -209,9 +216,12 @@ export function AnnouncementSide() {
       ) : q.error ? (
         <p className="text-sm text-bad">Không tải được thông báo chung.</p>
       ) : !latest ? (
-        <div className="flex flex-col items-start gap-2 text-sm">
-          <p className="text-muted-foreground">Chưa có thông báo chung nào.</p>
-          <Link to="/thong-bao" className={linkCls}>Mở hộp thông báo <ArrowRight size={13} aria-hidden /></Link>
+        <div className="flex items-start gap-3 py-1 text-sm">
+          <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-muted text-muted-foreground"><Megaphone size={16} /></span>
+          <div>
+            <p className="font-medium">Chưa có thông báo chung nào</p>
+            <p className="text-xs text-muted-foreground">Thông báo cho cả team sẽ hiện ở đây.</p>
+          </div>
         </div>
       ) : (
         <div className="text-sm">

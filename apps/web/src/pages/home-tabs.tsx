@@ -4,9 +4,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, Pin, PinOff, Users } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, Pin, PinOff, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass } from "@/components/ui/form";
+import { Button, buttonClass, Input } from "@/components/ui/form";
 import { TOOL_ICON } from "@/pages/datahub/view-tools";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { FitTabs } from "@/components/ui/fit-tabs";
@@ -24,7 +24,7 @@ import { DashboardView } from "@/pages/datahub/dashboard/dashboard-view";
 /** The most dashboards one person can pin (same limit as the server). */
 const TABS_MAX = 20;
 const SHARED = "shared";
-const tabClass = (on: boolean) => cn("flex h-10 max-w-52 -mb-px items-center gap-1.5 whitespace-nowrap rounded-t-control border-b-2 px-3 text-sm transition-colors", on ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground");
+const tabClass = (on: boolean) => cn("flex h-11 max-w-52 -mb-px items-center gap-1.5 whitespace-nowrap rounded-t-control border-b-2 px-2.5 text-[13px] transition-colors", on ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
 
 function PinnedTabButton({ tab, on, pos, onSelect }: { tab: PinnedTab; on: boolean; pos: number; onSelect: () => void }) {
   const btn = useRef<HTMLButtonElement>(null);
@@ -49,6 +49,9 @@ function PinnedTabButton({ tab, on, pos, onSelect }: { tab: PinnedTab; on: boole
 
 type PickItem = PinnedTab & { owner_name?: string | null };
 
+/** Folds case and accents so "ke hoach" finds "Kế hoạch". */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
+
 function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem) => void }) {
   const [open, setOpen] = useState(false);
   const q = useQuery({ queryKey: homeKeys.mine, queryFn: listMyDashboards });
@@ -56,21 +59,24 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem
   const sq = useQuery({ queryKey: ["mt-shared-dashboards"], queryFn: listSharedDashboards });
   const own: PickItem[] = (q.data ?? []).map((d) => ({ id: d.id, name: d.name, datahub_id: d.datahub_id, datahub_name: d.datahub_name, role: "owner" }));
   const shared: PickItem[] = (sq.data ?? []).map((d) => ({ id: d.id, name: d.name, datahub_id: d.datahub_id, datahub_name: d.datahub_name, role: d.role, owner_name: d.owner_name }));
-  const groups = [{ label: "Của tôi", items: own.filter((d) => !pinned.has(d.id)) }, { label: "Được chia sẻ", items: shared.filter((d) => !pinned.has(d.id)) }].filter((g) => g.items.length);
+  const [term, setTerm] = useState("");
+  const hit = (d: PickItem) => !term.trim() || fold(`${d.name} ${d.datahub_name}`).includes(fold(term.trim()));
+  const groups = [{ label: "Của tôi", items: own.filter(hit) }, { label: "Được chia sẻ", items: shared.filter(hit) }].filter((g) => g.items.length);
   const total = own.length + shared.length;
   const full = pinned.size >= TABS_MAX;
   return (
     <Popover
       label="Ghim dashboard"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(o) => { setOpen(o); if (!o) setTerm(""); }}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className={TOOL_ICON} data-testid="pin-dashboard">
-          <Pin size={16} aria-hidden />
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !gap-1.5 !px-2 !text-[13px] !text-primary" data-testid="pin-dashboard">
+          <Pin size={14} aria-hidden /> <span className="max-md:hidden">Ghim dashboard</span>
         </Button>
       }
     >
+      {total > 0 && <Input aria-label="Tìm dashboard để ghim" placeholder="Tìm dashboard" value={term} onChange={(e) => setTerm(e.target.value)} className="mb-2" autoComplete="off" />}
       <div className="max-h-80 overflow-y-auto">
         {q.isLoading || sq.isLoading ? (
           <Skeleton className="h-16 w-full" />
@@ -82,25 +88,37 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem
             <Link to="/datahub" className="font-medium text-primary hover:underline">Mở Datahub</Link>
           </div>
         ) : groups.length === 0 ? (
-          <p className="p-2 text-sm text-muted-foreground">Mọi dashboard bạn xem được đã được ghim.</p>
+          <p className="p-2 text-sm text-muted-foreground">Không có dashboard nào khớp.</p>
         ) : (
           <div className="flex flex-col">
             {full && <p className="px-2 py-1 text-xs text-muted-foreground">Đã ghim tối đa {TABS_MAX} dashboard. Bỏ ghim bớt để thêm.</p>}
             {groups.map((g) => (
               <ul key={g.label} className="flex flex-col" aria-label={g.label}>
                 <li className="px-2 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">{g.label}</li>
-            {g.items.map((d) => (
-              <li key={d.id}>
-                <button type="button" disabled={full} onClick={() => { setOpen(false); onPin(d); }} className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-primary-soft disabled:opacity-50" data-testid="pin-option">
+            {g.items.map((d) => {
+              const body = (
+                <>
                   <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{d.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{d.role === "owner" ? d.datahub_name : `Của ${d.owner_name ?? "người khác"} · ${d.datahub_name}`}</span>
                   </span>
-                  <Pin size={14} aria-hidden className="shrink-0 text-primary" />
-                </button>
-              </li>
-            ))}
+                </>
+              );
+              return pinned.has(d.id) ? (
+                <li key={d.id} className="flex min-h-10 items-center gap-2 px-2 text-sm text-muted-foreground" data-testid="pin-option-pinned">
+                  {body}
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs"><Check size={13} aria-hidden /> Đã ghim</span>
+                </li>
+              ) : (
+                <li key={d.id}>
+                  <button type="button" disabled={full} onClick={() => { setOpen(false); onPin(d); }} className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-primary-soft disabled:opacity-50" data-testid="pin-option">
+                    {body}
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary"><Pin size={13} aria-hidden /> Ghim</span>
+                  </button>
+                </li>
+              );
+            })}
               </ul>
             ))}
           </div>
@@ -126,7 +144,7 @@ function SharedPane({ open, onOpen, filterSlot }: { open: string; onOpen: (id: s
   if (q.isLoading) return <Skeleton className="h-24 w-full" aria-busy="true" aria-label="Đang tải danh sách" />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách dashboard" />;
   if ((q.data ?? []).length === 0) {
-    return <EmptyState title="Chưa có dashboard nào được chia sẻ cho bạn" hint="Khi ai đó chia sẻ dashboard, nó hiện ở đây. Số liệu được tính theo quyền của người chia sẻ." />;
+    return <EmptyState icon={Users} title="Chưa có dashboard nào được chia sẻ cho bạn" hint="Khi ai đó chia sẻ dashboard, nó hiện ở đây. Số liệu được tính theo quyền của người chia sẻ." />;
   }
   return (
     <div>
@@ -258,19 +276,21 @@ export function DashboardTabs() {
       </div>
         <div ref={setFilterSlot} className="flex min-w-0 shrink-0 justify-end max-sm:order-last max-sm:basis-full empty:hidden" />
         <div className="flex shrink-0 items-center gap-1">
+          {canPin && <PinPicker pinned={new Set(tabs.map((t) => t.id))} onPin={pin} />}
           {/* Shared with me: the sharer's datahub may be closed to me, so go to the shared-dashboard page. */}
           {current && (
-              current.role === "owner" ? (
-                <Link to="/datahub/dashboard/$dashboardId" params={{ dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: TOOL_ICON })} data-testid="home-open-dashboard">
-                  <ArrowUpRight size={16} aria-hidden />
-                </Link>
-              ) : (
-                <Link to="/dashboard/$dashboardId" params={{ dashboardId: current.id }} aria-label="Mở dashboard" title="Mở dashboard" className={buttonClass({ variant: "ghost", className: TOOL_ICON })} data-testid="home-open-dashboard">
-                  <ArrowUpRight size={16} aria-hidden />
-                </Link>
-              )
+            <Link
+              {...(current.role === "owner" ? { to: "/datahub/dashboard/$dashboardId" } : { to: "/dashboard/$dashboardId" })}
+              params={{ dashboardId: current.id }}
+              aria-label="Mở dashboard"
+              title={`Mở ở ${current.datahub_name}`}
+              className={buttonClass({ variant: "ghost", className: "shrink-0 !gap-1.5 !px-2 !text-[13px] !text-muted-foreground" })}
+              data-testid="home-open-dashboard"
+            >
+              <span className="max-lg:hidden">Mở ở {current.datahub_name}</span>
+              <ArrowUpRight size={14} aria-hidden />
+            </Link>
           )}
-          {canPin && <PinPicker pinned={new Set(tabs.map((t) => t.id))} onPin={pin} />}
           {menu}
         </div>
       </div>

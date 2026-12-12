@@ -94,13 +94,34 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
     const on = shown.filter((i) => i.y <= r && r < i.y + i.h);
     tops.push(tops[r]! + (on.length > 0 && on.every((i) => compactOf.get(i.id)) ? KPI_ROW_H : ROW_H) + GAP);
   }
+  // Neighbouring KPI cards (a row with no other card beside them) share ONE surface split by thin lines, like the stat strip of the other pages (V1-D).
+  const bands = new Map<number, Item[]>();
+  if (wide) {
+    for (const it of shown) {
+      if (!compactOf.get(it.id)) continue;
+      if (shown.some((o) => !compactOf.get(o.id) && o.y < it.y + it.h && o.y + o.h > it.y)) continue;
+      bands.set(it.y, [...(bands.get(it.y) ?? []), it]);
+    }
+  }
+  const bandRects = [...bands.entries()].map(([y, list]) => {
+    const x0 = Math.min(...list.map((i) => i.x));
+    const x1 = Math.max(...list.map((i) => i.x + i.w));
+    const y1 = Math.min(Math.max(...list.map((i) => i.y + i.h)), rows);
+    return { y, left: x0 * stepX, width: (x1 - x0) * colW + (x1 - x0 - 1) * GAP, top: tops[y]!, height: tops[y1]! - tops[y]! - GAP };
+  });
+  const inBand = (it: Item) => !!bands.get(it.y)?.some((b) => b.id === it.id);
   const ordered = wide ? cards : readingOrder(cards.map((c) => ({ ...c, ...c.layout }))).map((c) => cards.find((x) => x.id === c.id)!);
 
   return (
     <div ref={box} className="relative w-full" style={wide ? { height: tops[Math.min(rows, MAX_ROWS * 4)]! - GAP } : undefined} data-testid="dashboard-grid">
+      {bandRects.map((b) => (
+        <div key={`band-${b.y}`} aria-hidden data-testid="kpi-band" className="absolute rounded-card border border-border bg-card shadow-card" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />
+      ))}
       {ordered.map((c) => {
         const it = shown.find((i) => i.id === c.id)!;
         const dragging = drag?.id === c.id;
+        const band = inBand(it);
+        const bandFirst = band && !bands.get(it.y)!.some((o) => o.x < it.x);
         const style: React.CSSProperties = wide
           ? { position: "absolute", left: it.x * stepX, top: tops[it.y]!, width: it.w * colW + (it.w - 1) * GAP, height: tops[Math.min(it.y + it.h, rows)]! - tops[it.y]! - GAP, transition: dragging ? "none" : undefined }
           : c.compact ? { marginBottom: GAP } : { height: Math.max(it.h, 3) * ROW_H + (Math.max(it.h, 3) - 1) * GAP, marginBottom: GAP };
@@ -120,7 +141,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
             </button>
         );
         return (
-          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col rounded-card border border-border-soft bg-card", c.compact ? "p-3.5" : "p-4", dragging && "z-10 ring-2 ring-ring")}>
+          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col", band ? "px-4 py-3" : cn("rounded-card border border-border-soft bg-card", c.compact ? "p-3.5" : "p-4"), band && !bandFirst && "before:absolute before:-left-[7px] before:bottom-3 before:top-3 before:w-px before:bg-border-soft", dragging && "z-10 rounded-card ring-2 ring-ring")}>
             <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1.5" : "mb-3")}>
               {!c.compact && handle}
               <div className={cn("min-w-0 flex-1", c.compact && "pr-10")}>

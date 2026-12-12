@@ -70,6 +70,7 @@ export function useLiveUpdates(enabled: boolean) {
         for (const k of keys) void qc.invalidateQueries({ queryKey: k });
       });
     on("notification.notification.created", [["notifications"], ["unread"]]);
+    on("notification.action.changed", [["notifications"], ["unread"]]);
     on("org.member.changed", [["org"], ["me"]]);
     on("auth.token.requested", [["admin-tokens"], ["tokens"]]);
     on("auth.token.decided", [["admin-tokens"], ["tokens"]]);
