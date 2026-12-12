@@ -33,8 +33,8 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-G (84e9e95): Thông báo (Cần xử lý mặc định, Xong/Hoàn tác, Nhắc lại sau, cột Sắp tới = Nhắc hẹn, `/nhac-hen` chuyển hướng), Cài đặt menu trái nhóm Quản trị khoá, Tài khoản, Giao diện, Cài đặt thông báo theo module, Sơ đồ tổ chức Cây/Danh sách, nhãn "Nhân viên", Tìm nhanh Ctrl K gộp `home.search`. Vitest `notify-model`, `palette` 13 pass.
 - [x] V1-T1 (0204909, 5b15ee3): typecheck, lint sạch; bản đồ code, Bruno 13 lệnh. Vitest cả bộ `DH_EQUIV_EDITS=2500 pnpm test` ở 0204909: 2081 pass / 2 fail / 10 skip (~22 phút); 2 fail là test cũ (`datahub-names` câu bỏ "Hãy"; `metrics-share-3c2` đọc audit_log lẫn dòng của `home-search`), đã sửa, chạy lại 2 file 31 pass.
 - [x] V1-T2a (5f3d891): 9/15 spec `workhub-*` sửa theo v1 (chưa chạy); `triage.tsx` `TriageButton` không còn nơi gọi.
-- [ ] V1-T2b (đang chạy): sửa spec `workhub-*` / `stage*` + helpers theo `design/SoE HUB_giao dien v1/e2e-doi.md`, chưa chạy.
-- [ ] V1-T2c: chạy e2e desktop một lượt, sửa lỗi thật.
+- [x] V1-T2b (3450f68 … c9af735): spec `stage*` + helpers (`sideNav`, `sideLink`, `rowCount`, `openMore` bỏ `page-more`, `addMember` theo "Danh sách"). tsc e2e, eslint sạch; chưa chạy.
+- [ ] V1-T2c (đang chạy): sửa chữ "template" còn sót, aria trùng "Thêm thao tác", xoá `TriageButton`; e2e desktop một lượt, sửa lỗi thật.
 
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 
