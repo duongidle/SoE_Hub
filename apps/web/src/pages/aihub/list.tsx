@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Bookmark, Download, Upload } from "lucide-react";
+import { Bookmark, Download, Sparkles, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { buttonClass, ErrorText, PageTitle, Select } from "@/components/ui/form";
 import { ReviewLink } from "../review/review-link";
@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
-import { ChipTabs, CLIENT_LABEL, CodeFrame, ColorChip, CopyButton, GROUP_LABEL, LibraryHead, SearchBox, Snippet, TagStrip } from "../library/common";
+import { ChipTabs, CLIENT_LABEL, ColorChip, CopyButton, GROUP_LABEL, SearchBox, Snippet, TagStrip } from "../library/common";
 import { SkillDrawer, type SkillDetail } from "./detail";
 import { SkillUploadDialog } from "./upload";
 
@@ -67,41 +67,40 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
       >
         AI Hub
       </PageTitle>
-      <LibraryHead title="Thư viện Skill AI dùng chung" desc="Skill đã được kiểm tra và duyệt: sao chép lệnh cài để dùng trong Claude Code, Claude Desktop hoặc claude.ai." count={q.data ? `${q.data.length >= 50 ? "50+" : q.data.length} skill` : undefined}>
-        <SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm tên skill, mô tả (không dấu cũng được) hoặc gõ #thẻ" testid="ah-search" />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-72"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm skill hoặc gõ #thẻ" testid="ah-search" /></div>
+        <Select className="h-9 min-h-9 w-auto text-xs sm:min-h-9" aria-label="Nhóm" value={f.group} onChange={(e) => set({ group: e.target.value })}>
+          <option value="">Nhóm: tất cả</option>
+          {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+        <Select className="h-9 min-h-9 w-auto text-xs sm:min-h-9" aria-label="Sắp xếp" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
+          <option value="relevance">Sắp xếp: Độ khớp</option>
+          <option value="downloads">Sắp xếp: Nhiều lượt tải</option>
+        </Select>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ChipTabs label="Dùng với" value={f.client} onChange={(v) => set({ client: v })} items={[{ value: "", label: "Tất cả" }, ...Object.entries(CLIENT_LABEL).map(([value, label]) => ({ value, label }))]} />
         <TagStrip tags={popular} active={f.tag} onPick={(t) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "" }); }} />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-soft pt-3">
-          <ChipTabs label="Dùng với" value={f.client} onChange={(v) => set({ client: v })} items={[{ value: "", label: "Tất cả" }, ...Object.entries(CLIENT_LABEL).map(([value, label]) => ({ value, label }))]} />
-          <div className="flex shrink-0 items-center gap-2">
-            <Select className="h-8 min-h-8 w-auto text-xs sm:min-h-8" aria-label="Nhóm" value={f.group} onChange={(e) => set({ group: e.target.value })}>
-              <option value="">Nhóm: tất cả</option>
-              {Object.entries(GROUP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>
-            <Select className="h-8 min-h-8 w-auto text-xs sm:min-h-8" aria-label="Sắp xếp" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
-              <option value="relevance">Sắp xếp: Độ khớp</option>
-              <option value="downloads">Sắp xếp: Nhiều lượt tải</option>
-            </Select>
-          </div>
-        </div>
-      </LibraryHead>
+      </div>
       <ErrorText error={q.error} />
-      {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." />}
+      {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
         {q.data?.map((s) => (
-          <li key={s.id} className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-2xs transition-shadow hover:shadow-md" data-testid="skill-card">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex flex-wrap gap-1">{s.clients.map((c, n) => <ColorChip key={c} index={n} color="blue">{CLIENT_LABEL[c] ?? c}</ColorChip>)}</div>
-              {s.group && <span className="shrink-0 text-[11px] text-muted-foreground">{GROUP_LABEL[s.group] ?? s.group}</span>}
+          <li key={s.id} className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card transition-colors hover:border-primary-border" data-testid="skill-card">
+            <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-[9px] bg-muted text-muted-foreground"><Sparkles size={18} /></span>
+            <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="font-mono text-sm font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary">{s.name}</Link>
+            <p className="line-clamp-3 min-h-[3.75rem] text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {s.group && <span className="text-xs text-muted-foreground">{GROUP_LABEL[s.group] ?? s.group}</span>}
+              {s.clients.map((c, n) => <ColorChip key={c} index={n} color="blue">{CLIENT_LABEL[c] ?? c}</ColorChip>)}
+              {s.tags.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">#{t}</span>)}
             </div>
-            <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="font-mono text-base font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary">{s.name}</Link>
-            <CodeFrame label="description" className="line-clamp-4 min-h-[4.5rem]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</CodeFrame>
-            {s.tags.length > 0 && <div className="flex flex-wrap gap-1">{s.tags.slice(0, 4).map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">#{t}</span>)}</div>}
-            <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-soft pt-2 text-[11px] text-muted-foreground">
+            <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
               <span className="min-w-0 truncate">v{s.version} · {s.author.name}</span>
-              <span className="flex shrink-0 items-center gap-1 whitespace-nowrap"><Download size={13} aria-hidden />{s.download_count} lượt tải</span>
+              <span className="num flex shrink-0 items-center gap-1 whitespace-nowrap"><Download size={13} aria-hidden />{s.download_count}</span>
             </div>
             <div className="flex gap-2">
-              <CopyButton variant="secondary" className="flex-1 !border-primary-border !bg-primary-soft !text-primary" getText={() => installOf(s.id)}>Sao chép lệnh cài</CopyButton>
+              <CopyButton variant="secondary" className="flex-1" getText={() => installOf(s.id)}>Sao chép lệnh cài</CopyButton>
               <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="inline-flex min-h-11 items-center rounded-[9px] border border-border bg-card px-3.5 text-sm font-medium hover:bg-primary-soft sm:min-h-8">Xem</Link>
             </div>
           </li>

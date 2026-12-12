@@ -10,7 +10,7 @@ import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
 import { SkillUploadDialog } from "./upload";
-import { ChipTabs, CLIENT_LABEL, CodeFrame, CopyButton, GROUP_LABEL, StateBadge, TagChips } from "../library/common";
+import { ChipTabs, CLIENT_LABEL, CopyButton, GROUP_LABEL, StateBadge, TagChips } from "../library/common";
 
 export interface SkillDetail {
   id: string;
@@ -122,7 +122,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
                     <span className="flex items-center gap-1.5 text-sm font-medium"><Terminal size={15} aria-hidden />Claude Code</span>
                     <CopyButton getText={() => s.install.claude_code} className="!min-h-8">Sao chép lệnh</CopyButton>
                   </div>
-                  <CodeFrame><code data-testid="install-cmd" className="block whitespace-pre-wrap">{s.install.claude_code}</code></CodeFrame>
+                  <pre className="overflow-x-auto rounded-lg bg-foreground px-3 py-2.5 font-mono text-xs leading-relaxed text-background"><code data-testid="install-cmd" className="block whitespace-pre-wrap [overflow-wrap:anywhere]">{s.install.claude_code}</code></pre>
                   <p className="mt-2 text-xs text-muted-foreground">Cần file zip đã tải ở thư mục hiện tại. Skill nằm ở <code>{s.install.claude_code_path}</code>.</p>
                 </div>
                 <div className="rounded-lg border border-border bg-card p-3 text-sm">
