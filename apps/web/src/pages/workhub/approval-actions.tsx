@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Button, Field, Modal, Textarea } from "@/components/ui/form";
+import { Button, Field, Textarea } from "@/components/ui/form";
 import type { PersonInfo } from "@/lib/people";
 import { PersonSelect, PersonValue } from "./fields";
-import { ApprovalKind } from "./panel-parts";
+import { ApprovalKind, TaskDialog } from "./panel-parts";
 import { vnStamp } from "./model";
 import type { ApprovalStep } from "./types";
 
 export type ForwardKind = "forward" | "approve_forward" | "reassign";
 
-const TITLE: Record<ForwardKind, { title: string; confirm: string; note: string; person: string }> = {
-  forward: { title: "Chuyển tiếp", confirm: "Chuyển tiếp", note: "Ghi chú cho người nhận quyền duyệt", person: "Chuyển tới" },
-  approve_forward: { title: "Duyệt và chuyển tiếp", confirm: "Duyệt và chuyển tiếp", note: "Ghi chú cho người duyệt kế tiếp", person: "Chuyển tới" },
-  reassign: { title: "Đổi người duyệt", confirm: "Đổi người duyệt", note: "Lý do (không bắt buộc)", person: "Người duyệt mới" },
+const TITLE: Record<ForwardKind, { title: string; sub: string; confirm: string; note: string; person: string }> = {
+  forward: { title: "Chuyển tiếp duyệt", sub: "Việc vẫn Chờ duyệt, người nhận duyệt mới thành người theo dõi", confirm: "Chuyển tiếp", note: "Ghi chú cho người nhận quyền duyệt", person: "Chuyển tới" },
+  approve_forward: { title: "Duyệt và chuyển tiếp", sub: "Bạn duyệt xong, việc chuyển cho người duyệt kế tiếp", confirm: "Duyệt và chuyển tiếp", note: "Ghi chú cho người duyệt kế tiếp", person: "Chuyển tới" },
+  reassign: { title: "Đổi người duyệt", sub: "Người duyệt mới nhận thông báo", confirm: "Đổi người duyệt", note: "Lý do (không bắt buộc)", person: "Người duyệt mới" },
 };
 
 /**
@@ -24,18 +24,17 @@ export function ForwardDialog({ kind, excludeIds, onClose, onConfirm }: { kind: 
   const [busy, setBusy] = useState(false);
   const c = TITLE[kind];
   return (
-    <Modal title={c.title} open onClose={onClose}>
+    <TaskDialog title={c.title} subtitle={c.sub} onClose={onClose} actions={<>
+      <Button variant="ghost" onClick={onClose}>Huỷ</Button>
+      <Button loading={busy} disabled={!to} onClick={async () => { if (!to) return; setBusy(true); try { await onConfirm(to, note.trim()); } finally { setBusy(false); } }}>{c.confirm}</Button>
+    </>}>
       <div className="flex flex-col gap-3" data-testid="forward-dialog">
         <Field label={c.person} required>
           <PersonSelect label={c.person} excludeIds={excludeIds} trigger={<Button variant="secondary" className="justify-start" data-testid="forward-pick">{to ? <PersonValue plain id={to.id} name={to.full_name} /> : "Chọn người"}</Button>} onPick={(p) => p && setTo(p)} />
         </Field>
         <Field label={c.note}><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} aria-label={c.note} /></Field>
       </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>Đóng</Button>
-        <Button loading={busy} disabled={!to} onClick={async () => { if (!to) return; setBusy(true); try { await onConfirm(to, note.trim()); } finally { setBusy(false); } }}>{c.confirm}</Button>
-      </div>
-    </Modal>
+    </TaskDialog>
   );
 }
 

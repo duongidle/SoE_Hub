@@ -17,6 +17,8 @@ export const FIXED_KEYS: { label: string; what: string }[] = [
   { label: "Ctrl+K (⌘K)", what: "Mở bảng lệnh" },
   { label: "?", what: "Mở bảng phím tắt" },
   { label: "/", what: "Tới ô tìm của trang" },
+  { label: "↑ ↓", what: "Chuyển việc trong ngăn chi tiết (Workhub)" },
+  { label: "Esc", what: "Đóng ngăn chi tiết, hộp thoại" },
 ];
 const RESERVED = new Set(["?", "/", "Escape", "Tab", "Enter", " ", "Backspace"]);
 

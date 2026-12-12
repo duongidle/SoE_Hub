@@ -18,18 +18,31 @@ import { RegionEditor } from "./region-editor";
 import { FIELD_LABEL, PRIORITY_LABEL, recurrenceText, STATUS_LABEL, vnDateOf, vnStamp, weekdayName } from "./model";
 import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent, DriveItem } from "./types";
 
+/**
+ * The one mould of the task dialogs (Module 12 V1-B): 300px wide, a title, one line saying what happens after, the fields, then the buttons (the quiet one left, the main one right).
+ * Required fields carry a * in their label.
+ */
+export function TaskDialog({ title, subtitle, onClose, children, actions }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; actions: React.ReactNode }) {
+  return (
+    <Modal title={title} open onClose={onClose} maxWidth="max-w-[340px]">
+      {subtitle && <p className="-mt-1 mb-3 text-xs text-muted-foreground" data-testid="dialog-subtitle">{subtitle}</p>}
+      <div className="flex flex-col gap-3">{children}</div>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">{actions}</div>
+    </Modal>
+  );
+}
+
 /** A question with a text box (a reason for cancelling, returning, refusing). */
-export function ReasonDialog({ title, label, confirmLabel, required, danger, onConfirm, onClose }: { title: string; label: string; confirmLabel: string; required?: boolean; danger?: boolean; onConfirm: (text: string) => void | Promise<void>; onClose: () => void }) {
+export function ReasonDialog({ title, subtitle, label, confirmLabel, required, danger, onConfirm, onClose }: { title: string; subtitle?: string; label: string; confirmLabel: string; required?: boolean; danger?: boolean; onConfirm: (text: string) => void | Promise<void>; onClose: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title={title} open onClose={onClose}>
+    <TaskDialog title={title} subtitle={subtitle} onClose={onClose} actions={<>
+      <Button variant="ghost" onClick={onClose}>Đóng</Button>
+      <Button variant={danger ? "danger" : "primary"} loading={busy} disabled={required && !text.trim()} onClick={async () => { setBusy(true); try { await onConfirm(text.trim()); } finally { setBusy(false); } }}>{confirmLabel}</Button>
+    </>}>
       <Field label={label} required={required}><Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={500} autoFocus aria-label={label} /></Field>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>Đóng</Button>
-        <Button variant={danger ? "danger" : "primary"} loading={busy} disabled={required && !text.trim()} onClick={async () => { setBusy(true); try { await onConfirm(text.trim()); } finally { setBusy(false); } }}>{confirmLabel}</Button>
-      </div>
-    </Modal>
+    </TaskDialog>
   );
 }
 

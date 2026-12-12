@@ -1,11 +1,12 @@
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Modal } from "@/components/ui/form";
+import { Button } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { post, taskPath, useAct, WS } from "./api";
 import { FormRequiredDialog, formNeededOf, type FormNeeded } from "./form-required";
 import { RequiredFieldsDialog } from "./field-blocks";
+import { TaskDialog } from "./panel-parts";
 import { missingFromError, type MissingFields } from "./field-model";
 import { isOpenStatus } from "./model";
 
@@ -60,14 +61,13 @@ export function useTick() {
   };
 
   const dialog = ask && (
-    <Modal title="Còn việc con đang mở" open onClose={() => setAsk(null)}>
+    <TaskDialog title="Còn việc con đang mở" subtitle={`Bạn đang đánh dấu xong «${ask.task.name}»`} onClose={() => setAsk(null)} actions={<>
+      <Button variant="ghost" onClick={() => setAsk(null)}>Huỷ</Button>
+      <Button variant="secondary" onClick={() => { const t = ask.task; setAsk(null); void complete(t, "keep"); }}>Giữ việc con mở</Button>
+      <Button onClick={() => { const t = ask.task; setAsk(null); void complete(t, "complete"); }}>Xong hết</Button>
+    </>}>
       <p className="text-sm [overflow-wrap:anywhere]">«{ask.task.name}» còn {ask.open} việc con chưa xong.</p>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => setAsk(null)}>Huỷ</Button>
-        <Button variant="secondary" onClick={() => { const t = ask.task; setAsk(null); void complete(t, "keep"); }}>Giữ việc con mở</Button>
-        <Button onClick={() => { const t = ask.task; setAsk(null); void complete(t, "complete"); }}>Xong hết</Button>
-      </div>
-    </Modal>
+    </TaskDialog>
   );
   const needDialog = need && (
     <RequiredFieldsDialog

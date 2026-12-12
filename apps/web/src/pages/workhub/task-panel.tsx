@@ -2,7 +2,7 @@ import { useCommands } from "@/components/command-palette";
 import { CalendarClock, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, Input, Modal, Select } from "@/components/ui/form";
+import { Button, Input, Select } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/drawer";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
@@ -18,7 +18,7 @@ import { idToPath } from "@soe/shared";
 import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, usePeopleByIds, useTask, useTaskHistory } from "./api";
 import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
 import { dueText, estimateText, isOpenStatus, isOverdue, PRIORITY_LABEL, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
-import { Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor } from "./panel-parts";
+import { Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor, TaskDialog } from "./panel-parts";
 import { Comments } from "./comments";
 import { ApprovalChain, ForwardDialog, type ForwardKind } from "./approval-actions";
 import { RowField } from "./row-bits";
@@ -392,8 +392,8 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
       {dlg === "reassign" && (
         <ForwardDialog kind="reassign" excludeIds={[...(t.assignee_id ? [t.assignee_id] : []), ...(t.current_approver_id ? [t.current_approver_id] : [])]} onClose={() => setDlg(null)} onConfirm={async (p, n) => { const r = await act(() => post(taskPath(t.id, "/approval/reassign"), { approver_id: p.id, note: n || undefined, version: t.version })); if (r) setDlg(null); }} />
       )}
-      {dlg === "return" && <ReasonDialog title="Trả lại việc" label="Lý do trả lại" required confirmLabel="Trả lại" onClose={() => setDlg(null)} onConfirm={(n) => decide("return", n)} />}
-      {dlg === "reject" && <ReasonDialog title="Không đồng ý dời hạn" label="Bình luận" required confirmLabel="Không đồng ý" onClose={() => setDlg(null)} onConfirm={async (n) => { const r = await act(() => put(taskPath(t.id, "/due-requests/open"), { decision: "reject", note: n, version: t.version })); if (r) setDlg(null); }} />}
+      {dlg === "return" && <ReasonDialog title="Trả lại việc" subtitle="Việc về Đang làm, người nhận được báo" label="Lý do trả lại" required confirmLabel="Trả lại" onClose={() => setDlg(null)} onConfirm={(n) => decide("return", n)} />}
+      {dlg === "reject" && <ReasonDialog title="Không đồng ý dời hạn" subtitle="Hạn giữ nguyên, người xin được báo" label="Bình luận" required confirmLabel="Không đồng ý" onClose={() => setDlg(null)} onConfirm={async (n) => { const r = await act(() => put(taskPath(t.id, "/due-requests/open"), { decision: "reject", note: n, version: t.version })); if (r) setDlg(null); }} />}
       {dlg === "due" && <DueRequestDialog current={t.due_date!} onClose={() => setDlg(null)} onSend={async (b) => { const r = await act(() => post(taskPath(t.id, "/due-requests"), b)); if (r) setDlg(null); }} />}
     </PanelFrame>
   );
@@ -404,21 +404,20 @@ function CancelDialog({ recurring, onClose, onConfirm }: { recurring: boolean; o
   const [rec, setRec] = useState<"continue" | "stop">("continue");
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Huỷ việc" open onClose={onClose}>
+    <TaskDialog title="Huỷ việc" subtitle="Việc công không xoá được, chỉ huỷ" onClose={onClose} actions={<>
+      <Button variant="ghost" onClick={onClose}>Không huỷ</Button>
+      <Button variant="danger" loading={busy} disabled={!reason.trim()} onClick={async () => { setBusy(true); try { await onConfirm(reason.trim(), recurring ? rec : undefined); } finally { setBusy(false); } }}>Huỷ việc</Button>
+    </>}>
       <label className="flex flex-col gap-1 text-sm"><span className="text-xs font-medium">Lý do huỷ *</span>
         <textarea className="w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] sm:text-sm" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus aria-label="Lý do huỷ" />
       </label>
       {recurring && (
-        <div role="radiogroup" aria-label="Việc lặp" className="mt-3 flex flex-col gap-1 text-sm">
+        <div role="radiogroup" aria-label="Việc lặp" className="flex flex-col gap-1 text-sm">
           <label className="flex min-h-9 items-center gap-2"><input type="radio" name="rec" checked={rec === "continue"} onChange={() => setRec("continue")} />Vẫn sinh việc lần sau</label>
           <label className="flex min-h-9 items-center gap-2"><input type="radio" name="rec" checked={rec === "stop"} onChange={() => setRec("stop")} />Dừng cả chuỗi lặp</label>
         </div>
       )}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>Giữ lại</Button>
-        <Button variant="danger" loading={busy} disabled={!reason.trim()} onClick={async () => { setBusy(true); try { await onConfirm(reason.trim(), recurring ? rec : undefined); } finally { setBusy(false); } }}>Huỷ việc</Button>
-      </div>
-    </Modal>
+    </TaskDialog>
   );
 }
 
@@ -429,19 +428,16 @@ export function DueRequestDialog({ current, initial, onClose, onSend }: { curren
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Xin dời hạn" open onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">Hạn hiện tại: {current}</p>
-        <label className="flex flex-col gap-1 text-xs font-medium">Ngày mới<Input type="date" min={current} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Ngày mới" /></label>
-        <label className="flex flex-col gap-1 text-xs font-medium">Giờ (không bắt buộc)<Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Giờ mới" /></label>
-        <label className="flex flex-col gap-1 text-xs font-medium">Lý do *
-          <textarea className="w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] sm:text-sm" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} aria-label="Lý do xin dời hạn" />
-        </label>
-      </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>Đóng</Button>
-        <Button loading={busy} disabled={!date || !reason.trim()} onClick={async () => { setBusy(true); try { await onSend({ due_date: date, due_time: time || undefined, reason: reason.trim() }); } finally { setBusy(false); } }}>Gửi yêu cầu</Button>
-      </div>
-    </Modal>
+    <TaskDialog title="Xin dời hạn" subtitle="Gửi người giao duyệt" onClose={onClose} actions={<>
+      <Button variant="ghost" onClick={onClose}>Đóng</Button>
+      <Button loading={busy} disabled={!date || !reason.trim()} onClick={async () => { setBusy(true); try { await onSend({ due_date: date, due_time: time || undefined, reason: reason.trim() }); } finally { setBusy(false); } }}>Gửi yêu cầu</Button>
+    </>}>
+      <p className="text-sm text-muted-foreground">Hạn hiện tại: {current}</p>
+      <label className="flex flex-col gap-1 text-xs font-medium">Ngày mới *<Input type="date" min={current} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Ngày mới" /></label>
+      <label className="flex flex-col gap-1 text-xs font-medium">Giờ (không bắt buộc)<Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Giờ mới" /></label>
+      <label className="flex flex-col gap-1 text-xs font-medium">Lý do *
+        <textarea className="w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] sm:text-sm" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} aria-label="Lý do xin dời hạn" />
+      </label>
+    </TaskDialog>
   );
 }
