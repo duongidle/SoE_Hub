@@ -1,9 +1,10 @@
 import type { FilterNode } from "@soe/shared";
-import { Pin, PinOff, Settings } from "lucide-react";
+import { MoreHorizontal, Pin, PinOff, Settings } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Select } from "@/components/ui/form";
 import { FilterSearch } from "@/components/ui/filter-bar";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Segmented } from "@/components/ui/segmented";
 import { UnderlineTabs } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,10 @@ import { ListOverview } from "./list-overview";
 import { ListDocs } from "./docs/docs-tab";
 import { FlagChips } from "./list-flags";
 import { ListSettings } from "./list-settings";
+import { DuplicateListDialog, SaveTemplateDialog } from "./templates";
+import { useMe } from "@/lib/session";
+import { useUrlState } from "@/lib/use-url-state";
+import { idToPath } from "@soe/shared";
 import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } from "./model";
 import { QuickAdd } from "./quick-add";
 import type { ListDetail, ListStatus, SavedView } from "./types";
@@ -59,6 +64,9 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
   const tasks = adv ? narrowed : base;
   const act = useAct();
   const [settings, setSettings] = useState(false);
+  const [tplDlg, setTplDlg] = useState<"save" | "dup" | null>(null);
+  const roles = useMe().data?.user.roles ?? [];
+  const [, setU] = useUrlState({ list: "", viec: "", tab: "", xem: "" });
   const [boardBy, setBoardBy] = useState<BoardBy>("section");
   const [text, setText] = useState("");
   const [priority, setPriority] = useState("");
@@ -148,6 +156,12 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
         <span className="ml-auto flex items-center gap-1">
           <Tip label={list.pinned ? "Bỏ ghim" : "Ghim lên đầu thanh bên"}><span><Button variant="ghost" className="!px-2" aria-label={list.pinned ? "Bỏ ghim list" : "Ghim list"} onClick={() => void act(() => put(`/workspace/lists/${list.id}/pin`, { pinned: !list.pinned }))}>{list.pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</Button></span></Tip>
           <Tip label="Cài đặt list"><span><Button variant="ghost" className="!px-2" aria-label="Cài đặt list" data-testid="list-settings-btn" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button></span></Tip>
+          {list.can.manage && (
+            <Menu trigger={<button type="button" aria-label="Thêm thao tác" data-testid="list-more" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><MoreHorizontal size={16} aria-hidden /></button>}>
+              <MenuItem onSelect={() => setTplDlg("save")}>Lưu thành mẫu…</MenuItem>
+              <MenuItem onSelect={() => setTplDlg("dup")}>Nhân bản list…</MenuItem>
+            </Menu>
+          )}
         </span>
       </header>
       <UnderlineTabs label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
@@ -217,6 +231,8 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
       )}
       {saveFilter && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveFilter(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveFilter, group_by: null, sort: null, columns: null })} />}
       {moves.dialog}
+      {tplDlg === "save" && <SaveTemplateDialog list={list} canTree={roles.includes("leader") || roles.includes("manager")} onClose={() => setTplDlg(null)} />}
+      {tplDlg === "dup" && <DuplicateListDialog list={list} onClose={() => setTplDlg(null)} onCreated={(id) => { setTplDlg(null); setU({ list: idToPath(id), viec: "", tab: "", xem: "" }); }} />}
       {settings && <ListSettings list={list} me={me} onClose={() => setSettings(false)} onGone={() => { setSettings(false); onGone(); }} />}
     </div>
   );

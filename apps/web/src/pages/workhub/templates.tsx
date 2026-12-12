@@ -1,6 +1,9 @@
-import { Plus, Trash2 } from "lucide-react";
+import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { SectionTitle } from "@/components/ui/v2";
+import { cn } from "@/lib/utils";
 import { Button, ConfirmDialog, Field, Input, Modal, Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -8,6 +11,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { del, post, postOnce, put, useAct, useTemplate, useTemplates } from "./api";
 import { PersonSelect, PersonValue } from "./fields";
+import { DealSearch, useRowInfo } from "./row-bits";
 import { PRIORITY_LABEL, ROLE_LABEL, vnToday } from "./model";
 import { ASSIGNEE_LABEL, addChild, blankTask, childAfterParent, offsetText, planLines, removeChild, removeTask, setChild, setTask, taskCount } from "./template-model";
 import type { ListRole, TemplateBrief, TemplateDetail, TemplateMade, TplAssignee, TplChild, TplTask } from "./types";
@@ -51,6 +55,7 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
   const [make, setMake] = useState<TemplateBrief | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
   const [doomed, setDoomed] = useState<TemplateBrief | null>(null);
+  const [applyTo, setApplyTo] = useState<string | null>(null);
   const groups = [{ title: "Của tôi", items: (q.data ?? []).filter((t) => t.scope === "mine") }, { title: "Chung của cây", items: (q.data ?? []).filter((t) => t.scope === "tree") }];
   return (
     <Modal title="Mẫu list" open onClose={onClose} wide>
@@ -59,7 +64,7 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
           <EmptyState title="Chưa có mẫu nào" hint="Mở cài đặt của một list rồi chọn Lưu thành mẫu." />
         ) : groups.filter((g) => g.items.length > 0).map((g) => (
           <section key={g.title} className="flex flex-col gap-1" aria-label={g.title}>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h3>
+            <SectionTitle as="h3" count={g.items.length}>{g.title}</SectionTitle>
             <ul className="rounded-[10px] border border-border-soft">
               {g.items.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-soft px-3 py-2 last:border-b-0" data-testid="template-row">
@@ -70,8 +75,11 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
                   {t.scope === "tree" && <Badge>{scopeText(t.scope)}</Badge>}
                   <div className="flex flex-wrap gap-1.5">
                     <Button variant="secondary" data-testid="template-make" onClick={() => setMake(t)}>Tạo list</Button>
-                    {t.can_edit && <Button variant="ghost" data-testid="template-edit" onClick={() => setEdit(t.id)}>Sửa việc mẫu</Button>}
-                    {t.can_edit && <Button variant="ghost" aria-label={`Xoá mẫu ${t.name}`} className="!px-2" onClick={() => setDoomed(t)}><Trash2 size={14} aria-hidden /></Button>}
+                    <Menu trigger={<button type="button" aria-label={`Thao tác với mẫu ${t.name}`} data-testid="template-menu" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><MoreHorizontal size={16} aria-hidden /></button>}>
+                      {t.can_edit && <MenuItem onSelect={() => setEdit(t.id)}>Sửa việc mẫu</MenuItem>}
+                      <MenuItem onSelect={() => setApplyTo(t.id)}>Áp vào deal…</MenuItem>
+                      {t.can_edit && <MenuItem danger onSelect={() => setDoomed(t)}>Xoá</MenuItem>}
+                    </Menu>
                   </div>
                 </li>
               ))}
@@ -81,6 +89,7 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
       </div>
       {make && <CreateFromTemplateDialog template={make} onClose={() => setMake(null)} onCreated={(id) => { setMake(null); onClose(); onCreated(id); }} />}
       {edit && <TemplateEditDialog id={edit} onClose={() => setEdit(null)} />}
+      {applyTo && <ApplyTemplateDialog templateId={applyTo} onClose={() => setApplyTo(null)} />}
       {doomed && <ConfirmDialog title={`Xoá mẫu «${doomed.name}»`} message="List và việc đã tạo từ mẫu không bị ảnh hưởng." confirmLabel="Xoá mẫu" onClose={() => setDoomed(null)} onConfirm={() => void act(() => del(`/workspace/templates/${doomed.id}`)).then(() => setDoomed(null))} />}
     </Modal>
   );
@@ -202,21 +211,27 @@ function TemplateEditor({ tpl, onClose }: { tpl: TemplateDetail; onClose: () => 
   );
 }
 
-/** "Áp mẫu" on a row or deal (design 2.7, 5.1): choose a template, see the tasks it will make, confirm. Pressing twice makes the tasks once (the Idempotency-Key). */
-export function ApplyTemplateDialog({ tableId, rowId, onClose }: { tableId: string; rowId: string; onClose: () => void }) {
+/**
+ * "Áp mẫu" on a deal (design 2.7, 5.1; mockup ApMau): the sample tasks are made stuck to the deal, no new list. Choose a template (cards), the deal (fixed when opened from a row,
+ * searched when opened from the template list), day 0, and see who gets what by when before confirming. Pressing twice makes the tasks once (the Idempotency-Key).
+ */
+export function ApplyTemplateDialog({ tableId, rowId, templateId, onClose }: { tableId?: string; rowId?: string; /** A template chosen already (opened from the template list). */ templateId?: string; onClose: () => void }) {
   const list = useTemplates();
   const act = useAct();
   const key = useRef(crypto.randomUUID());
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(templateId ?? null);
+  const [deal, setDeal] = useState<{ table_id: string; row_id: string; name: string } | null>(null);
   const [day0, setDay0] = useState(vnToday());
   const [busy, setBusy] = useState(false);
+  const fixed = useRowInfo(tableId, rowId).data;
+  const target = tableId && rowId ? { table_id: tableId, row_id: rowId, name: fixed?.label ?? "" } : deal;
   const detail = useTemplate(picked);
   const lines = detail.data ? planLines(detail.data.payload, day0) : [];
   const apply = async () => {
-    if (!picked) return;
+    if (!picked || !target) return;
     setBusy(true);
     try {
-      const r = await act(() => postOnce<{ tasks: unknown[]; leading_found: boolean }>(`/workspace/templates/${picked}/apply`, { table_id: tableId, row_id: rowId, day0 }, key.current));
+      const r = await act(() => postOnce<{ tasks: unknown[]; leading_found: boolean }>(`/workspace/templates/${picked}/apply`, { table_id: target.table_id, row_id: target.row_id, day0 }, key.current));
       if (!r) { key.current = crypto.randomUUID(); return; }
       notify.ok(`Đã tạo ${r.tasks.length} việc.`);
       if (!r.leading_found && lines.some((l) => l.assignee === "leading")) notify.info("Dòng này chưa có Leading (hoặc Leading ngoài phạm vi của bạn): việc dành cho Leading vào Inbox của bạn.");
@@ -224,37 +239,58 @@ export function ApplyTemplateDialog({ tableId, rowId, onClose }: { tableId: stri
     } finally { setBusy(false); }
   };
   return (
-    <Modal title="Áp mẫu vào dòng này" open onClose={onClose} wide>
-      <div className="flex flex-col gap-3" data-testid="apply-template">
+    <Modal title="Áp mẫu vào deal" open onClose={onClose} wide>
+      <div className="flex flex-col gap-4" data-testid="apply-template">
         {list.isLoading ? <Skeleton className="h-20 w-full" /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} title="Không tải được mẫu" /> : (list.data ?? []).length === 0 ? (
-          <EmptyState title="Chưa có mẫu nào" hint="Lưu một list thành mẫu trước (cài đặt list)." />
+          <EmptyState title="Chưa có mẫu nào" hint="Lưu một list thành mẫu trước (menu ⋯ của list)." />
         ) : (
           <>
             <Field label="Mẫu">
-              <Select value={picked ?? ""} onChange={(e) => setPicked(e.target.value || null)} aria-label="Chọn mẫu" data-testid="apply-pick">
-                <option value="">Chọn mẫu…</option>
-                {(list.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name} ({scopeText(t.scope)}, {t.tasks} việc)</option>)}
-              </Select>
+              <div role="radiogroup" aria-label="Chọn mẫu" data-testid="apply-pick" className="flex max-h-48 flex-col gap-1.5 overflow-y-auto">
+                {(list.data ?? []).map((t) => {
+                  const on = picked === t.id;
+                  return (
+                    <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => setPicked(t.id)} data-testid="apply-card"
+                      className={cn("flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-left sm:min-h-10", on ? "border-primary bg-primary-soft" : "border-border-soft hover:bg-muted")}>
+                      <span aria-hidden className={cn("grid size-4 shrink-0 place-items-center rounded-full border", on ? "border-primary" : "border-border")}>{on && <span className="size-2 rounded-full bg-primary" />}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{t.name}</span><span className="block text-xs text-muted-foreground">{t.sections} nhóm · {t.tasks} việc · {scopeText(t.scope)}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
             </Field>
-            <Field label="Ngày 0" hint="Hạn mỗi việc = ngày 0 + số ngày của mẫu."><Input type="date" value={day0} onChange={(e) => setDay0(e.target.value)} aria-label="Ngày 0" data-testid="apply-day0" /></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Áp vào">
+                {tableId && rowId ? <div className="flex min-h-10 items-center rounded-[11px] border border-border bg-muted px-3 text-sm" data-testid="apply-target">{target?.name ? `Deal · ${target.name}` : "Dòng này"}</div> : deal ? (
+                  <div className="flex min-h-10 items-center justify-between gap-2 rounded-[11px] border border-border bg-card px-3 text-sm" data-testid="apply-target"><span className="truncate">Deal · {deal.name}</span><button type="button" className="text-xs text-primary hover:underline" onClick={() => setDeal(null)}>Đổi</button></div>
+                ) : <DealSearch onPick={(d) => setDeal({ table_id: d.table_id, row_id: d.row_id, name: d.name })} />}
+              </Field>
+              <Field label="Ngày 0" hint="Hạn mỗi việc = ngày 0 + số ngày của mẫu."><Input type="date" value={day0} onChange={(e) => setDay0(e.target.value)} aria-label="Ngày 0" data-testid="apply-day0" /></Field>
+            </div>
             {picked && (detail.isLoading ? <Skeleton className="h-24 w-full" /> : detail.isError ? <ErrorState error={detail.error} title="Không tải được mẫu" /> : (
               <section aria-label="Việc sẽ tạo" data-testid="apply-preview">
-                <h3 className="mb-1 text-sm font-semibold">Sẽ tạo {lines.length} việc</h3>
+                <h3 className="mb-1.5 text-sm font-semibold">Xem trước · {lines.length} việc</h3>
                 {lines.length === 0 ? <p className="text-sm text-muted-foreground">Mẫu này chưa có việc.</p> : (
-                  <ul className="max-h-[40dvh] overflow-y-auto rounded-[10px] border border-border-soft">
-                    {lines.map((l, i) => (
-                      <li key={i} className={`flex flex-wrap items-center gap-x-3 border-b border-border-soft px-3 py-1.5 text-sm last:border-b-0 ${l.child ? "pl-8" : ""}`} data-testid="apply-line">
-                        <span className="min-w-0 flex-1 basis-40 truncate">{l.name}</span>
-                        <span className="text-xs text-muted-foreground">{l.due ?? "Không hạn"}{l.assignee ? ` · ${ASSIGNEE_LABEL[l.assignee]}` : " · Vào Inbox"}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="max-h-[36dvh] overflow-y-auto rounded-xl border border-border-soft">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground"><tr><th className="px-3 py-1.5 font-medium">Việc</th><th className="px-3 py-1.5 font-medium">Người nhận</th><th className="px-3 py-1.5 text-right font-medium">Hạn</th></tr></thead>
+                      <tbody>
+                        {lines.map((l, i) => (
+                          <tr key={i} className="border-t border-border-soft" data-testid="apply-line">
+                            <td className={cn("max-w-0 truncate px-3 py-1.5", l.child && "pl-8")}>{l.name}</td>
+                            <td className="whitespace-nowrap px-3 py-1.5 text-xs text-muted-foreground">{l.assignee ? ASSIGNEE_LABEL[l.assignee] : "Để trống → Inbox"}</td>
+                            <td className="num whitespace-nowrap px-3 py-1.5 text-right text-xs tabular-nums text-muted-foreground">{l.due ?? "Không hạn"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </section>
             ))}
           </>
         )}
-        <div className="mt-1 flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Huỷ</Button><Button loading={busy} disabled={!picked || !day0 || lines.length === 0} onClick={() => void apply()} data-testid="apply-submit">Tạo việc</Button></div>
+        <div className="flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Huỷ</Button><Button loading={busy} disabled={!picked || !target || !day0 || lines.length === 0} onClick={() => void apply()} data-testid="apply-submit">{lines.length > 0 ? `Tạo ${lines.length} việc` : "Tạo việc"}</Button></div>
       </div>
     </Modal>
   );
