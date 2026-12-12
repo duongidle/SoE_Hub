@@ -19,6 +19,8 @@ export const ActorSchema = z.object({
   runId: z.uuid().nullable().optional(),
   /** How many automation hops led here: absent or 0 for a person, +1 for a change an automation made that starts another run (max 3, module13 8.3). */
   chainDepth: z.number().int().min(0).optional(),
+  /** True for a call made by a bulk job (an import): automations skip these unless the automation asks for them (module13 8.3). */
+  bulk: z.boolean().optional(),
   /** Login session behind a web request (null for tokens, the worker and server commands). */
   sessionId: z.uuid().nullable().default(null),
   /** Kind of the bearer token behind this call (null for sessions, the worker and dev actors). Personal tokens carry menus, not scopes. */
@@ -41,6 +43,8 @@ export interface ActorRef {
   /** Absent in older outbox rows: read as null / 0. */
   runId?: string | null;
   chainDepth?: number;
+  /** Written by a bulk job (import). */
+  bulk?: boolean;
 }
 
 export function toActorRef(actor: Actor): ActorRef {
@@ -51,5 +55,6 @@ export function toActorRef(actor: Actor): ActorRef {
     automationId: actor.automationId,
     runId: actor.runId,
     chainDepth: actor.chainDepth,
+    ...(actor.bulk ? { bulk: true } : {}),
   };
 }

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { AppError, businessDate, type Actor } from "@soe/shared";
 import type { HandlerCtx } from "../../core/types";
-import { isConnectionActor } from "../../core/ai-gate";
+import { isHumanOnlyBlockedActor } from "../../core/ai-gate";
 import { changeStatus } from "./tasks";
 
 /**
@@ -14,7 +14,7 @@ import { changeStatus } from "./tasks";
 export type CompleteByForm = { done: string | null; failed?: undefined } | { done?: undefined; failed: { task_id: string; task_name: string; reason: string } };
 
 export async function completeTaskByForm(ctx: HandlerCtx<Actor>, formId: string, userId: string, now = new Date()): Promise<CompleteByForm> {
-  if (isConnectionActor(ctx.actor) || ctx.actor.userId !== userId) return { done: null };
+  if (isHumanOnlyBlockedActor(ctx.actor) || ctx.actor.userId !== userId) return { done: null };
   const today = businessDate(now);
   const r = await ctx.db.execute(sql`/*scope:system*/ SELECT t.id, t.name FROM onb_occurrences o JOIN onb_items i ON i.id = o.item_id JOIN onb_plans p ON p.id = o.plan_id JOIN ws_tasks t ON t.id = o.task_id
     WHERE i.form_id = ${formId}::uuid AND p.staff_id = ${userId}::uuid AND p.status = 'active' AND t.assignee_id = ${userId}::uuid AND t.deleted_at IS NULL AND t.status IN ('todo', 'doing')

@@ -1,0 +1,351 @@
+import { sql } from "drizzle-orm";
+import { AppError, businessDate, toActorRef, type Actor, type EdgeHandle, type FilterNode, type FlowNode } from "@soe/shared";
+import type { AutomationRow, Db, Executor } from "@soe/db";
+import { loadPrincipal } from "../../auth/access";
+import type { Registry } from "../../core/registry";
+import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
+import { loadTableAccess, type TableAccess } from "../datahub/access";
+import { getRow } from "../datahub/rows-read";
+import { TableSchema } from "../datahub/table-schema";
+import { userIdsOf } from "../datahub/user-values";
+import { leadingOfRow } from "../deal/due";
+import { evaluateCondition, getPath, resolveDeep, resolveTemplate, resolveValue, type ConditionSpec, type StepData, type ValueSpec } from "./expressions";
+import { nodeDef } from "./node-catalog";
+import { runAsUser, type FlowTree, type RunTrigger } from "./run-model";
+import { findVariables } from "@soe/shared";
+
+/**
+ * What each step type does when the runner reaches it (design module13 6). A step gets the environment of the run (`StepEnv`), its validated configuration and
+ * the loop iteration, calls registry operations through `env.call` (the executor, with the actor of the automation) and returns its output. 13A-2 has the logic,
+ * data, notify, Workhub and "Gọi thao tác" steps; 13B adds the others by adding to `STEP_FUNCTIONS` (a type without a function fails with `not_supported`).
+ */
+
+/** A failure of a step: a code (the one of an `AppError` when an operation refused), a message for people, and whether trying again can help. */
+export class StepError extends Error {
+  constructor(readonly code: string, message: string, readonly details?: unknown, readonly retryable = false) {
+    super(message);
+  }
+}
+
+export interface StepOutcome {
+  output: unknown;
+  /** What the step was asked to do, after the variables were replaced (stored masked and cut). */
+  input?: unknown;
+  /** The branch to follow (`true`/`false` of a condition). */
+  handle?: EdgeHandle | null;
+  /** End the run here. */
+  stop?: { status: "succeeded" | "failed"; reason: string };
+}
+
+export interface StepEnv {
+  /** The database of the run: the pool, or the one transaction of a trial run (what a step writes straight, like a notification, is then rolled back too). */
+  db: Executor;
+  registry: Registry;
+  auto: AutomationRow;
+  run: { id: string; chainDepth: number; trigger: RunTrigger };
+  tree: FlowTree;
+  /** Outputs of the steps run so far, by node id (the variables of the next steps read it). */
+  data: StepData;
+  actor: Actor;
+  /** `test`: a trial run, everything is rolled back, nothing leaves the system. */
+  mode: "real" | "test";
+  now: Date;
+  /** Runs an operation as the automation (checks that an automation may call it; an `Idempotency-Key` built from the run, the node, the iteration and `tag`). */
+  call(op: string, input: Record<string, unknown>, at: { node: string; iteration: number; tag?: string }): Promise<unknown>;
+}
+
+export type StepFn = (env: StepEnv, node: FlowNode, cfg: Record<string, unknown>, iteration: number) => Promise<StepOutcome>;
+
+// ---- small helpers -------------------------------------------------------------------------------------------------------------------------
+
+const text = (s: string | undefined, env: StepEnv): unknown => (s === undefined ? undefined : resolveTemplate(s, env.data).value);
+function str(s: string | undefined, env: StepEnv): string | null {
+  const v = text(s, env);
+  if (v === null || v === undefined || v === "") return null;
+  return typeof v === "object" ? JSON.stringify(v) : String(v);
+}
+function need(s: string | undefined, env: StepEnv, what: string): string {
+  const v = str(s, env);
+  if (!v) throw new StepError("missing_value", `${what} đang trống (biến chưa có giá trị).`);
+  return v;
+}
+function valuesOf(values: Record<string, ValueSpec>, env: StepEnv): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, spec] of Object.entries(values)) {
+    const r = resolveValue(spec, env.data, env.now);
+    if (!r.ok) throw new StepError("formula_error", `Ô "${k}": ${r.error.message}`, r.error);
+    out[k] = r.value;
+  }
+  return out;
+}
+const rowOf = (r: { id: string; data: Record<string, unknown> }) => ({ row_id: r.id, row: r.data });
+const at = (node: FlowNode, iteration: number, tag?: string) => ({ node: node.id, iteration, tag });
+
+const FILTER_OPS: Record<string, string> = { eq: "eq", neq: "neq", gt: "gt", gte: "gte", lt: "lt", lte: "lte", contains: "contains", starts_with: "starts_with", empty: "is_empty", not_empty: "is_not_empty", in: "in" };
+/** The filter of "Tìm dòng": in each rule `left` is the column (key or name) of the table, `right` the value (variables replaced). */
+function buildFilter(cond: ConditionSpec | undefined, env: StepEnv): FilterNode | undefined {
+  if (!cond) return undefined;
+  if (cond.mode !== "rules") throw new StepError("not_supported", "Bộ lọc dạng công thức chưa dùng được ở bước tìm dòng. Dùng bộ lọc theo cột.");
+  const conds: FilterNode[] = cond.rules.map((rule) => {
+    const op = FILTER_OPS[rule.op];
+    if (!op) throw new StepError("not_supported", `Phép so sánh "${rule.op}" chưa dùng được ở bước tìm dòng.`);
+    const field = rule.left.trim();
+    if (op === "is_empty" || op === "is_not_empty") return { field, op } as FilterNode;
+    const raw = text(rule.right, env);
+    const scalar = (v: unknown): string | number | boolean | null => (v === null || v === undefined ? null : typeof v === "number" || typeof v === "boolean" ? v : typeof v === "object" ? JSON.stringify(v) : String(v));
+    const value = op === "in" ? (Array.isArray(raw) ? raw : String(raw ?? "").split(",").map((x) => x.trim())).map(scalar) : scalar(raw);
+    return { field, op, value } as FilterNode;
+  });
+  return conds.length === 1 ? conds[0] : cond.match === "any" ? { or: conds } : { and: conds };
+}
+
+// ---- logic -----------------------------------------------------------------------------------------------------------------------------------
+
+const decide = (cfg: Record<string, unknown>, env: StepEnv): boolean => {
+  const r = evaluateCondition(cfg.condition as ConditionSpec, env.data, env.now);
+  if (!r.ok) throw new StepError("formula_error", r.error.message, r.error);
+  return r.value;
+};
+
+const condition: StepFn = async (env, _n, cfg) => {
+  const result = decide(cfg, env);
+  return { output: { result }, handle: result ? "true" : "false" };
+};
+const filter: StepFn = async (env, _n, cfg) => {
+  const result = decide(cfg, env);
+  return { output: { result }, ...(result ? {} : { stop: { status: "succeeded" as const, reason: "Dừng ở bước \"Chỉ đi tiếp nếu\": điều kiện không đúng." } }) };
+};
+const setVariable: StepFn = async (env, _n, cfg) => {
+  const out: Record<string, unknown> = {};
+  for (const v of cfg.variables as { name: string; value: ValueSpec }[]) {
+    const r = resolveValue(v.value, env.data, env.now);
+    if (!r.ok) throw new StepError("formula_error", `Biến "${v.name}": ${r.error.message}`, r.error);
+    out[v.name] = r.value;
+  }
+  return { output: out, input: cfg };
+};
+const stop: StepFn = async (_env, _n, cfg) => {
+  const status = (cfg.status as "succeeded" | "failed" | undefined) ?? "succeeded";
+  const message = typeof cfg.message === "string" && cfg.message ? cfg.message : "Dừng bằng bước Dừng.";
+  return { output: { status }, stop: { status, reason: message } };
+};
+
+// ---- data --------------------------------------------------------------------------------------------------------------------------------------
+
+const find = (many: boolean): StepFn => async (env, node, cfg, iteration) => {
+  const tableId = cfg.table_id as string;
+  const input = { table_id: tableId, filter: buildFilter(cfg.filter as ConditionSpec | undefined, env), limit: many ? Math.min(Number(cfg.limit ?? 100), 500) : 1, labels: "true" };
+  const page = (await env.call("datahub.row.list", input, at(node, iteration))) as { items: { id: string; data: Record<string, unknown> }[] };
+  const rows = page.items.map(rowOf);
+  return { input, output: many ? { rows, count: rows.length } : { found: rows.length > 0, ...(rows[0] ?? { row_id: null, row: null }) } };
+};
+const create: StepFn = async (env, node, cfg, iteration) => {
+  const input = { table_id: cfg.table_id as string, data: valuesOf(cfg.values as Record<string, ValueSpec>, env), labels: "true" };
+  const r = (await env.call("datahub.row.create", input, at(node, iteration))) as { id: string; data: Record<string, unknown> };
+  return { input, output: rowOf(r) };
+};
+const update: StepFn = async (env, node, cfg, iteration) => {
+  const tableId = cfg.table_id as string;
+  const rowId = need(cfg.row_id as string, env, "Mã dòng");
+  const cur = (await env.call("datahub.row.get", { table_id: tableId, row_id: rowId }, at(node, iteration, "get"))) as { version: number };
+  const input = { table_id: tableId, row_id: rowId, data: valuesOf(cfg.values as Record<string, ValueSpec>, env), version: cur.version, labels: "true" };
+  const r = (await env.call("datahub.row.update", input, at(node, iteration))) as { id: string; data: Record<string, unknown> };
+  return { input, output: rowOf(r) };
+};
+const upsert: StepFn = async (env, node, cfg, iteration) => {
+  const input = { table_id: cfg.table_id as string, key: cfg.key_column as string, data: valuesOf(cfg.values as Record<string, ValueSpec>, env), labels: "true" };
+  const r = (await env.call("datahub.row.upsert", input, at(node, iteration))) as { outcome: string; row: { id: string; data: Record<string, unknown> } };
+  return { input, output: { ...rowOf(r.row), created: r.outcome === "created" } };
+};
+const remove: StepFn = async (env, node, cfg, iteration) => {
+  const input = { table_id: cfg.table_id as string, row_id: need(cfg.row_id as string, env, "Mã dòng") };
+  await env.call("datahub.row.delete", input, at(node, iteration));
+  return { input, output: { row_id: input.row_id } };
+};
+
+// ---- notify ------------------------------------------------------------------------------------------------------------------------------------
+
+type Recipient = { kind: "user"; user_id: string } | { kind: "column"; table_id: string; column: string; row_id: string } | { kind: "deal_leading"; row_id: string } | { kind: "leader" } | { kind: "manager" };
+
+async function recipientsOf(env: StepEnv, node: FlowNode, list: Recipient[], iteration: number): Promise<string[]> {
+  const ids = new Set<string>();
+  const me = runAsUser(env.auto);
+  const p = me ? await loadPrincipal(env.db, me) : null;
+  for (const r of list) {
+    if (r.kind === "user") ids.add(r.user_id);
+    else if (r.kind === "leader") {
+      if (p?.leaderId) ids.add(p.leaderId);
+    } else if (r.kind === "manager") {
+      if (p?.managerId) ids.add(p.managerId);
+    }
+    else if (r.kind === "column") {
+      const rowId = need(r.row_id, env, "Mã dòng của người nhận");
+      const row = (await env.call("datahub.row.get", { table_id: r.table_id, row_id: rowId }, at(node, iteration, "recipient"))) as { data: Record<string, unknown> };
+      for (const id of userIdsOf(row.data[r.column])) ids.add(id);
+    } else {
+      const rowId = need(r.row_id, env, "Mã deal của người nhận");
+      const t = (await env.db.execute(sql`/*scope:system*/ SELECT table_id FROM dh_rows WHERE id = ${rowId}::uuid`)).rows[0] as { table_id: string } | undefined;
+      if (t && p?.managerId) for (const id of await leadingOfRow(env.db as Db, p.managerId, t.table_id, rowId)) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * What one recipient may read of the rows in the variables (design 6.3, Module 6 mục 0): a row they cannot see, or a column they cannot see, shows as "—". The rows are read AS the
+ * recipient (their access to the table, their columns, their reader-scoped values), not as the automation.
+ */
+async function visibleTo(env: StepEnv, recipient: string, tableId: string, rowId: string): Promise<Record<string, unknown> | null> {
+  try {
+    const ctx = { db: env.db, actor: { ...env.actor, userId: recipient, via: "web" as const, automationId: null, runId: null } };
+    const acc: TableAccess = await loadTableAccess(ctx as never, tableId, "view");
+    const schema = await TableSchema.load(env.db, acc);
+    return (await getRow(env.db, acc, schema, rowId, { labels: "true" })).data;
+  } catch (e) {
+    if (e instanceof AppError) return null;
+    throw e;
+  }
+}
+
+async function dataFor(env: StepEnv, recipient: string, used: Set<string>): Promise<StepData> {
+  if (recipient === runAsUser(env.auto)) return env.data;
+  const out: StepData = { ...env.data };
+  for (const nodeId of used) {
+    const o = env.data[nodeId] as { row_id?: unknown; row?: unknown; rows?: unknown } | undefined;
+    if (!o || typeof o !== "object") continue;
+    const tableId = (env.tree.nodes.get(nodeId)?.config as { table_id?: string } | undefined)?.table_id ?? env.run.trigger.table_id;
+    if ("rows" in o) out[nodeId] = { ...o, rows: undefined };
+    if ("row" in o && typeof o.row_id === "string" && tableId) {
+      const mine = await visibleTo(env, recipient, tableId, o.row_id);
+      out[nodeId] = { ...(out[nodeId] as object), row: mine ?? undefined, changes: mine ? (o as { changes?: unknown }).changes : undefined };
+    }
+  }
+  return out;
+}
+
+function fill(s: string, data: StepData): string {
+  const refs = findVariables(s);
+  let out = "";
+  let pos = 0;
+  for (const r of refs) {
+    out += s.slice(pos, r.start);
+    const v = Object.prototype.hasOwnProperty.call(data, r.nodeId) ? getPath(data[r.nodeId], r.path) : undefined;
+    out += v === undefined || v === null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    pos = r.end;
+  }
+  return out + s.slice(pos);
+}
+
+const notifySend: StepFn = async (env, node, cfg, iteration) => {
+  const recipients = await recipientsOf(env, node, cfg.recipients as Recipient[], iteration);
+  const title = cfg.title as string;
+  const body = cfg.body as string;
+  const link = (cfg.link as string | undefined)?.trim();
+  const used = new Set([...findVariables(title), ...findVariables(body), ...findVariables(link ?? "")].map((v) => v.nodeId));
+  const sourceEventId = stableId("automation.message", env.run.id, node.id, String(iteration));
+  const sent = await notify.send(env.db as Db, {
+    type: NOTIFICATION_TYPES.automationMessage,
+    recipients: recipients.map((userId) => ({ userId, key: node.id })),
+    actor: toActorRef(env.actor),
+    object: { type: "automation", id: env.auto.id },
+    sourceEventId,
+    render: async (recipient) => {
+      const d = await dataFor(env, recipient, used);
+      return { title: fill(title, d).slice(0, 200), body: fill(body, d).slice(0, 2000), link: link ? fill(link, env.data) : `/automation/${env.auto.id}`, data: { automation_id: env.auto.id, run_id: env.run.id } };
+    },
+  });
+  return { input: { recipients, title, body }, output: { sent: recipients.length, delivered: sent } };
+};
+
+// ---- operation, Workhub ------------------------------------------------------------------------------------------------------------------
+
+const operationCall: StepFn = async (env, node, cfg, iteration) => {
+  const missing: string[] = [];
+  const input = resolveDeep(cfg.input, env.data, new Set(), missing) as Record<string, unknown>;
+  const result = await env.call(cfg.operation as string, input, at(node, iteration));
+  return { input: { operation: cfg.operation, input }, output: { result } };
+};
+
+const dayOf = (v: unknown): string | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) throw new StepError("invalid_date", `Hạn "${s}" không phải ngày.`);
+  return businessDate(d);
+};
+
+const taskCreate: StepFn = async (env, node, cfg, iteration) => {
+  const due = cfg.due_at ? resolveValue(cfg.due_at as ValueSpec, env.data, env.now) : null;
+  if (due && !due.ok) throw new StepError("formula_error", `Hạn: ${due.error.message}`, due.error);
+  const input: Record<string, unknown> = {
+    name: need(cfg.title as string, env, "Tiêu đề việc"),
+    list_id: cfg.list_id as string,
+    ...(cfg.assignee_id ? { assignee_id: str(cfg.assignee_id as string, env) } : {}),
+    ...(due ? { due_date: dayOf(due.value) } : {}),
+    ...(cfg.row_table_id && cfg.row_id ? { row_table_id: cfg.row_table_id as string, row_id: need(cfg.row_id as string, env, "Mã dòng gắn") } : {}),
+  };
+  const t = (await env.call("workspace.task.create", input, at(node, iteration))) as { id: string };
+  return { input, output: { task_id: t.id } };
+};
+
+const taskApplyTemplate: StepFn = async (env, node, cfg, iteration) => {
+  const input = { id: cfg.template_id as string, table_id: cfg.row_table_id as string, row_id: need(cfg.row_id as string, env, "Mã dòng") };
+  const r = (await env.call("workspace.template.apply_row", input, at(node, iteration))) as { tasks: { id: string; assignee_id: string | null }[] };
+  // One notice for the batch to each person who got tasks (design 6.3): the tasks themselves are marked as made by an automation and send none.
+  const per = new Map<string, number>();
+  for (const t of r.tasks) if (t.assignee_id) per.set(t.assignee_id, (per.get(t.assignee_id) ?? 0) + 1);
+  const row = env.data[env.run.trigger.node_id] as { row_id?: string } | undefined;
+  await notify.send(env.db as Db, {
+    type: NOTIFICATION_TYPES.automationMessage,
+    recipients: [...per.keys()].map((userId) => ({ userId, key: `${node.id}:${userId}` })),
+    actor: toActorRef(env.actor),
+    object: { type: "automation", id: env.auto.id },
+    sourceEventId: stableId("automation.apply_template", env.run.id, node.id, String(iteration)),
+    render: (userId) => ({ title: `Bạn có ${per.get(userId) ?? 0} việc mới`, body: `Automation "${env.auto.name}" vừa tạo ${per.get(userId) ?? 0} việc cho bạn.`, link: "/workhub", data: { automation_id: env.auto.id, run_id: env.run.id, row_id: row?.row_id ?? input.row_id } }),
+  });
+  return { input, output: { task_ids: r.tasks.map((t) => t.id), count: r.tasks.length } };
+};
+
+const taskSetStatus: StepFn = async (env, node, cfg, iteration) => {
+  const id = need(cfg.task_id as string, env, "Mã việc");
+  const status = need(cfg.status as string, env, "Trạng thái").toLowerCase();
+  if (status === "todo" || status === "doing") await env.call("workspace.task.status.set", { id, status }, at(node, iteration));
+  else if (status === "done" || status === "complete") await env.call("workspace.task.complete", { id }, at(node, iteration));
+  else throw new StepError("not_supported", `Trạng thái "${status}" chưa đổi được bằng automation (dùng todo, doing hoặc done).`);
+  return { input: { id, status }, output: { task_id: id, status } };
+};
+
+const commentCreate: StepFn = async (env, node, cfg, iteration) => {
+  const input = { object_type: "task", object_id: need(cfg.task_id as string, env, "Mã việc"), body: need(cfg.body as string, env, "Nội dung bình luận") };
+  const c = (await env.call("workspace.comment.create", input, at(node, iteration))) as { id: string };
+  return { input, output: { comment_id: c.id } };
+};
+
+export const STEP_FUNCTIONS: Partial<Record<string, StepFn>> = {
+  "logic.condition": condition,
+  "logic.filter": filter,
+  "logic.set_variable": setVariable,
+  "logic.stop": stop,
+  "data.row.find_one": find(false),
+  "data.row.find_many": find(true),
+  "data.row.create": create,
+  "data.row.update": update,
+  "data.row.upsert": upsert,
+  "data.row.delete": remove,
+  "notify.send": notifySend,
+  "operation.call": operationCall,
+  "task.create": taskCreate,
+  "task.apply_template": taskApplyTemplate,
+  "task.set_status": taskSetStatus,
+  "comment.create": commentCreate,
+};
+
+/** Validates the configuration of a step with the schema of the catalog; a failure is a step error, not a crash. */
+export function stepConfig(node: FlowNode): Record<string, unknown> {
+  const def = nodeDef(node.type);
+  if (!def) throw new StepError("unknown_node", `Loại bước "${node.type}" không có trong danh mục.`);
+  const r = def.config.safeParse(node.config);
+  if (!r.success) throw new StepError("invalid_config", `Cấu hình bước "${node.label || node.id}" không hợp lệ: ${r.error.issues[0]?.message ?? "sai dữ liệu"}.`);
+  return r.data as Record<string, unknown>;
+}

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, type Actor } from "@soe/shared";
 import { newId, type Executor } from "@soe/db";
-import { isConnectionActor } from "../../core/ai-gate";
+import { isHumanOnlyBlockedActor } from "../../core/ai-gate";
 import type { HandlerCtx } from "../../core/types";
 
 /** Kinds of an item (design module9 1). */
@@ -109,7 +109,7 @@ export async function requirePlan(ctx: HandlerCtx<Actor>, id: string, need: "vie
 
 /** A person who is only being onboarded may not use Onboarding through an AI connection (design module9 10). */
 export async function guardAi(ctx: HandlerCtx<Actor>): Promise<void> {
-  if (isConnectionActor(ctx.actor) && !(await ctx.access.permissions()).has("onboarding:path:create")) {
+  if (isHumanOnlyBlockedActor(ctx.actor) && !(await ctx.access.permissions()).has("onboarding:path:create")) {
     throw new AppError("forbidden", "Nhân sự đang onboard không dùng AI với Onboarding.", { reason: "onboarding_ai_staff" });
   }
 }

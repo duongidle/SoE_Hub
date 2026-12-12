@@ -162,7 +162,7 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
   if (quiz) {
     // A quiz needs to know who sits it, and it is never taken through a token or a connection (design module7 6.5).
     if (publicMode || f.access === "public" || !filler) throw new AppError("forbidden", "Bài kiểm tra chỉ dành cho người đăng nhập.", { reason: "quiz_internal_only" });
-    if (filler.via === "api" || filler.via === "mcp") throw new AppError("forbidden", "Bài kiểm tra chỉ nộp được trên web, không nộp qua token hoặc kết nối AI.", { reason: "quiz_no_ai" });
+    if (filler.via === "api" || filler.via === "mcp" || filler.via === "automation") throw new AppError("forbidden", "Bài kiểm tra chỉ nộp được trên web, không nộp qua token, kết nối AI hay automation.", { reason: "quiz_no_ai" });
     const done = await attemptsOf(ctx.db, f.id, filler.userId);
     if (done >= quiz.max_attempts) throw new AppError("conflict", `Bạn đã làm đủ ${quiz.max_attempts} lần.`, { reason: "attempts_exhausted", max_attempts: quiz.max_attempts });
     attemptNo = done + 1;
@@ -207,8 +207,8 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
   const oc = ownerCtx(ctx, f);
   const acc = await loadTableAccess(oc as never, f.tableId, "owner");
   const schema = await TableSchema.load(ctx.db, acc);
-  const viaToken = filler && (filler.via === "api" || filler.via === "mcp");
-  const actor: Actor = { userId: filler?.userId ?? PUBLIC_FORM_USER_ID, via: viaToken ? filler!.via : "form", connectionId: filler?.connectionId ?? null, automationId: null, sessionId: null, scopes: [], ip: ctx.client?.ip ?? null, userAgent: ctx.client?.userAgent ?? null };
+  const viaToken = filler && (filler.via === "api" || filler.via === "mcp" || filler.via === "automation");
+  const actor: Actor = { userId: filler?.userId ?? PUBLIC_FORM_USER_ID, via: viaToken ? filler!.via : "form", connectionId: filler?.connectionId ?? null, automationId: filler?.automationId ?? null, runId: filler?.runId, chainDepth: filler?.chainDepth, sessionId: null, scopes: [], ip: ctx.client?.ip ?? null, userAgent: ctx.client?.userAgent ?? null };
   const wctx = { db: ctx.db, actor, emit: ctx.emit, audit: () => undefined, requestId: ctx.requestId } as Pick<HandlerCtx, "db" | "actor" | "emit" | "audit" | "requestId">;
   let rowId: string | null = null;
   try {

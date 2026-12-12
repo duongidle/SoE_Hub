@@ -25,7 +25,7 @@ export interface JobEnv {
 
 /** The person who asked, as an actor for the executor and for access checks. */
 export function jobActor(ownerId: string): Actor {
-  return { userId: ownerId, via: "api", connectionId: null, automationId: null, sessionId: null, scopes: [], ip: null, userAgent: JOB_AGENT };
+  return { userId: ownerId, via: "api", connectionId: null, automationId: null, sessionId: null, scopes: [], ip: null, userAgent: JOB_AGENT, bulk: true };
 }
 
 export async function callAs<T = unknown>(env: JobEnv, ownerId: string, name: string, input: Record<string, unknown>): Promise<T> {

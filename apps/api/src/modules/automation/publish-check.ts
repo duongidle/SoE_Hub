@@ -123,7 +123,7 @@ export function checkFlow(raw: unknown, env: CheckEnv): FlowIssue[] {
         continue;
       }
       if (!byId.has(r.nodeId)) issues.push(issue(n.id, "variable_unknown_node", `Biến trỏ tới bước "${r.nodeId}" không có.`, r.path));
-      else if (r.nodeId === n.id || !(ancestors.get(n.id)?.has(r.nodeId) ?? false)) issues.push(issue(n.id, "variable_not_above", `Biến trỏ tới bước "${r.nodeId}" không nằm phía trên bước này.`, r.path));
+      else if (r.nodeId === n.id ? !isTriggerType(n.type) : !(ancestors.get(n.id)?.has(r.nodeId) ?? false)) issues.push(issue(n.id, "variable_not_above", `Biến trỏ tới bước "${r.nodeId}" không nằm phía trên bước này.`, r.path));
     }
     if (n.type === "operation.call" && typeof n.config.operation === "string") {
       const op = env.operation(n.config.operation);

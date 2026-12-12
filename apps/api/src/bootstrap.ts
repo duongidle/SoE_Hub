@@ -4,6 +4,7 @@ import { createAuthKit, type AuthKit } from "./auth";
 import { installQueryGuard } from "./auth/query-guard";
 import { loadConfig, type Config } from "./config";
 import { OperationExecutor } from "./core/executor";
+import { bindAutomationExecutor } from "./modules/automation";
 import type { EventRegistry } from "./core/events";
 import type { Registry } from "./core/registry";
 import { createLogger } from "./logger";
@@ -43,5 +44,6 @@ export function createContainer(overrides: Partial<Config> = {}, role = "api"): 
     logger,
     validateOutput: !config.isProduction,
   });
+  bindAutomationExecutor(executor);
   return { config, logger, db, storage, registry, events, executor, auth };
 }

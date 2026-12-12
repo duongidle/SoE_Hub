@@ -61,6 +61,11 @@ export class OperationExecutor {
   private readonly aiLimiter = new AiRateLimiter();
   constructor(private readonly deps: ExecutorDeps) {}
 
+  /** The same executor on another database handle: a trial run of an automation runs every step inside one transaction it rolls back (design module13 8.5). */
+  withDb(db: Db): OperationExecutor {
+    return new OperationExecutor({ ...this.deps, db });
+  }
+
   async execute(name: string, rawInput: unknown, opts: ExecuteOptions): Promise<ExecuteResult> {
     const { registry, logger } = this.deps;
     const op = registry.get(name);

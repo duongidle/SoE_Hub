@@ -121,7 +121,8 @@ export const workspaceOperations = [
     }),
     output: TaskOut,
     http: { method: "POST", path: "/workspace/tasks", status: 201 },
-    handler: async (ctx, i) => taskOut(await createTask(ctx, i)),
+    // A task made by an automation carries `source_module = automation` (design module13 6.3), set here and never by the caller.
+    handler: async (ctx, i) => taskOut(await createTask(ctx, ctx.actor.via === "automation" ? { ...i, source_module: "automation", source_ref: ctx.actor.automationId } : i)),
   }),
 
   defineCommand({

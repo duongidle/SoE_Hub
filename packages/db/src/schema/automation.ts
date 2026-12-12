@@ -71,6 +71,15 @@ export const automationRuns = pgTable(
     reason: text("reason"),
     chainDepth: integer("chain_depth").notNull().default(0),
     nextNode: text("next_node"),
+    /** What the run is about (a row id, a task id...): runs of one automation with the same record key run one after the other. Null = no record. */
+    recordKey: text("record_key"),
+    /** A queued run starts when this time has come (a Delay step, module13 8.2). */
+    availableAt: timestamp("available_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** Written at every step of a running run: a run whose heartbeat is older than 10 minutes was left by a dead worker and is taken up again. */
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true, mode: "date" }),
+    /** The owner marked a failed run as handled ("Cần xử lý"). */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true, mode: "date" }),
+    dismissedBy: uuid("dismissed_by").references(() => users.id),
     state: jsonb("state")
       .notNull()
       .default(sql`'{}'::jsonb`),
@@ -82,6 +91,8 @@ export const automationRuns = pgTable(
     uniqueIndex("automation_runs_trigger_uq").on(t.automationId, t.triggerKey),
     index("automation_runs_automation_idx").on(t.automationId, t.createdAt.desc()),
     index("automation_runs_status_idx").on(t.status, t.createdAt.desc()),
+    index("automation_runs_queue_idx").on(t.status, t.availableAt),
+    index("automation_runs_record_idx").on(t.automationId, t.recordKey),
   ],
 );
 

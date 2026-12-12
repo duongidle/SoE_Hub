@@ -17,6 +17,13 @@ export const AI_RATE_WRITES_PER_MIN = 30;
 /** True when the call is subject to connection rules. */
 export const isConnectionActor = (a: Actor): boolean => a.via === "mcp" || a.connectionKind === "personal";
 
+/**
+ * True when the call may not do what only a real person does: tick a task marked `human_only`, hand in a quiz, tick an onboarding task, use Onboarding as a person being
+ * onboarded. That is every channel of the AI (`isConnectionActor`) AND an automation (`via = automation`, design module13 3, Opus 12/12). It is NOT part of `isConnectionActor`: the
+ * menu and level rules of a connection (`checkAccess` in the executor) do not apply to an automation, whose rights are those of the person it runs as plus `isOperationAllowedForAutomation`.
+ */
+export const isHumanOnlyBlockedActor = (a: Actor): boolean => isConnectionActor(a) || a.via === "automation";
+
 export interface ConnectionInfo {
   id: string;
   userId: string;

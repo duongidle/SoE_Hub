@@ -269,6 +269,8 @@ async function makeTask(ctx: Ctx, t: PlanChild, where: { list_id?: string; secti
   const made = await createTask(ctx, {
     name: t.name, kind: "task", ...where, assignee_id: t.assigneeId, priority: t.priority, due_date: t.due_date, estimate_min: t.estimate_min, approval: t.approval,
     watcher_ids: [], tag_ids: [], human_only: false,
+    // A task an automation makes is marked as such (no "assigned" notice for each one; the automation sends one notice for the batch).
+    ...(ctx.actor.via === "automation" ? { source_module: "automation", source_ref: ctx.actor.automationId } : {}),
   });
   if (t.description) {
     await ctx.db.insert(wsTaskContents).values({ taskId: made.id, region: "description", content: t.description.json ?? null, text: t.description.text, version: 1, updatedBy: ctx.actor.userId });

@@ -1,0 +1,469 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import type { Logger } from "pino";
+import { isAppError, toActorRef, type Actor, type EdgeHandle, type Flow, type FlowNode } from "@soe/shared";
+import { enqueueOutbox, writeAudit, type AutomationRow, type Db, type Executor } from "@soe/db";
+import type { OperationExecutor } from "../../core/executor";
+import type { Registry } from "../../core/registry";
+import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
+import { loadTableAccess } from "../datahub/access";
+import { TableSchema } from "../datahub/table-schema";
+import { columnTypeDef } from "../datahub/column-types";
+import { type StepData } from "./expressions";
+import { isOperationAllowedForAutomation } from "./policy";
+import { markIndexDirty } from "./matcher";
+import { nodeDef } from "./node-catalog";
+import { STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
+import { evaluateCondition, type ConditionSpec } from "./expressions";
+import { MAX_STEPS_PER_RUN, STALE_RUN_MS, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
+
+/**
+ * The runner (design module13 8.2, steps 3-6, 8.3). A run is a row of `automation_runs`; the table is the queue: `claimRun` takes the oldest `queued` run whose
+ * record has no run before it (the same automation and record go one after the other), `executeRun` walks the pinned flow, writes every step as soon as it is done and
+ * ends the run. A run left `running` by a dead worker is queued again (`resumeStaleRuns`); the steps it already did are not done again (their outputs are in `state.out`, and
+ * what a step writes carries an `Idempotency-Key` made of the run, the node and the iteration).
+ */
+
+export const NO_MATCH_REASON = "Không khớp điều kiện của trigger.";
+export const NO_ACCESS_REASON = "Người chạy không còn xem được dòng này.";
+const CANCELLED = Symbol("cancelled");
+
+export interface RunnerDeps {
+  db: Db;
+  executor: OperationExecutor;
+  registry: Registry;
+  logger: Logger;
+  /** Base of the wait between two tries of a step (ms); tests use a small one. */
+  retryBaseMs?: number;
+}
+
+// ---- storing a step ----------------------------------------------------------------------------------------------------------------------
+
+const SECRET_KEY = /secret|password|passwd|token|authorization|api[_-]?key|cookie/i;
+/** Hides what looks like a secret and cuts the value to 16 KB (design 8.1). */
+export function maskForStore(value: unknown): unknown {
+  const walk = (v: unknown, depth: number): unknown => {
+    if (depth > 8) return "…";
+    if (Array.isArray(v)) return v.slice(0, 200).map((x) => walk(x, depth + 1));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, SECRET_KEY.test(k) ? "***" : walk(x, depth + 1)]));
+    return v;
+  };
+  const masked = walk(value, 0);
+  const s = JSON.stringify(masked ?? null);
+  return s.length <= STEP_IO_MAX_CHARS ? masked : { _truncated: true, text: s.slice(0, STEP_IO_MAX_CHARS) };
+}
+
+export interface StepRecord {
+  node_id: string;
+  type: string;
+  label: string;
+  iteration: number;
+  status: "succeeded" | "failed" | "skipped";
+  input: unknown;
+  output: unknown;
+  error: { code: string; message: string; details?: unknown } | null;
+  attempts: number;
+  started_at: string;
+  finished_at: string;
+}
+
+function toStepError(e: unknown, logger?: Logger): StepError {
+  if (e instanceof StepError) return e;
+  if (isAppError(e)) return new StepError(e.code, e.message, e.details);
+  logger?.error({ err: e }, "automation step crashed");
+  return new StepError("internal_error", "Lỗi hệ thống khi chạy bước.", undefined, true);
+}
+/** Codes a second try cannot change. */
+const NO_RETRY = new Set(["forbidden", "not_found", "validation_error", "period_locked", "conflict", "invalid_config", "missing_value", "formula_error", "not_supported", "automation_forbidden", "ai_not_allowed", "quota_exceeded"]);
+
+// ---- the walk -----------------------------------------------------------------------------------------------------------------------------
+
+export interface FlowResult {
+  status: "succeeded" | "failed" | "skipped";
+  reason: string | null;
+  steps: StepRecord[];
+}
+
+export interface FlowRun {
+  deps: Pick<RunnerDeps, "registry" | "logger" | "retryBaseMs"> & { executor: OperationExecutor };
+  db: Executor;
+  auto: AutomationRow;
+  run: { id: string; chainDepth: number; trigger: RunTrigger };
+  tree: FlowTree;
+  mode: "real" | "test";
+  /** The step to stop after (a trial run of one node: only the path to it runs). */
+  until?: string;
+  /** Done steps taken from an earlier try of this run: `<node id>#<iteration>` -> output and branch. */
+  saved?: Record<string, { output: unknown; handle?: EdgeHandle | null }>;
+  /** Called after each step: false = stop (the run was cancelled). */
+  onStep?(rec: StepRecord, saved: { key: string; output: unknown; handle: EdgeHandle | null | undefined } | null): Promise<boolean>;
+  /** Outcome of the trigger stage (the first node); a string = the run ends as skipped with that reason. */
+  start(env: StepEnv): Promise<unknown | string>;
+}
+
+const ancestors = (tree: FlowTree, id: string): Set<string> => {
+  const parent = new Map<string, string>();
+  for (const [s, es] of tree.children) for (const e of es) parent.set(e.target, s);
+  const out = new Set<string>([id]);
+  for (let cur = parent.get(id); cur; cur = parent.get(cur)) out.add(cur);
+  return out;
+};
+
+export async function runFlow(f: FlowRun): Promise<FlowResult> {
+  const data: StepData = {};
+  const steps: StepRecord[] = [];
+  const registry = f.deps.registry;
+  const actor: Actor = automationActor(f.auto, f.run);
+  const env: StepEnv = {
+    db: f.db, registry, auto: f.auto, run: f.run, tree: f.tree, data, actor, mode: f.mode, now: new Date(),
+    async call(op, input, at) {
+      const o = registry.get(op);
+      const allowed = isOperationAllowedForAutomation(o);
+      if (!allowed.allowed) throw new StepError("automation_forbidden", allowed.message);
+      const key = `run:${f.run.id}:${at.node}:${at.iteration}${at.tag ? `:${at.tag}` : ""}`.slice(0, 200);
+      try {
+        const r = await f.deps.executor.execute(op, input, { actor, requestId: randomUUID(), idempotencyKey: o!.kind === "command" ? key : null });
+        return r.result;
+      } catch (e) {
+        if (isAppError(e)) throw new StepError(e.code, e.message, e.details);
+        throw e;
+      }
+    },
+  };
+  const keep = f.until ? ancestors(f.tree, f.until) : null;
+  let count = 0;
+  let end: FlowResult | null = null;
+
+  const record = async (node: FlowNode, iteration: number, started: Date, attempts: number, status: StepRecord["status"], input: unknown, output: unknown, error: StepRecord["error"], saved: { key: string; output: unknown; handle: EdgeHandle | null | undefined } | null): Promise<boolean> => {
+    const rec: StepRecord = { node_id: node.id, type: node.type, label: node.label, iteration, status, input: maskForStore(input ?? null), output: maskForStore(output ?? null), error, attempts, started_at: started.toISOString(), finished_at: new Date().toISOString() };
+    steps.push(rec);
+    return (await f.onStep?.(rec, saved)) !== false;
+  };
+
+  /** Runs one node and everything below it. False = the run ends here (`end` is set). */
+  const walk = async (nodeId: string, iteration: number): Promise<boolean> => {
+    const node = f.tree.nodes.get(nodeId)!;
+    if (keep && !keep.has(nodeId)) return true;
+    if (++count > MAX_STEPS_PER_RUN) {
+      end = { status: "failed", reason: `Vượt ${MAX_STEPS_PER_RUN} bước trong một lượt.`, steps };
+      return false;
+    }
+    const key = `${nodeId}#${iteration}`;
+    const prior = f.saved?.[key];
+    let outcome: StepOutcome;
+    if (prior) {
+      data[nodeId] = prior.output;
+      outcome = { output: prior.output, handle: prior.handle };
+    } else {
+      const def = nodeDef(node.type);
+      const policy = node.on_error ?? { mode: "stop" as const, retries: 3 };
+      const maxTries = policy.mode === "retry" && def?.retryable ? 1 + policy.retries : 1;
+      const started = new Date();
+      let attempt = 0;
+      let input: unknown = null;
+      for (;;) {
+        attempt++;
+        try {
+          if (f.mode === "test" && node.type === "logic.delay") {
+            outcome = { output: { skipped: true, resumed_at: new Date().toISOString() } };
+          } else if (f.mode === "test" && node.type === "http.request") {
+            const cfg = stepConfig(node);
+            outcome = { input: { method: cfg.method, url: cfg.url }, output: { status: 200, headers: {}, body: cfg.response_sample ?? null, sample: true } };
+          } else if (node.type.startsWith("trigger.")) {
+            const r = await f.start(env);
+            if (typeof r === "string") {
+              end = { status: "skipped", reason: r, steps };
+              return false;
+            }
+            outcome = { output: r };
+          } else {
+            const fn = STEP_FUNCTIONS[node.type];
+            if (!fn) throw new StepError("not_supported", `Loại bước "${def?.label ?? node.type}" chưa chạy được.`);
+            outcome = await fn(env, node, stepConfig(node), iteration);
+          }
+          break;
+        } catch (e) {
+          if (e === CANCELLED) throw e;
+          const err = toStepError(e, f.deps.logger);
+          if (attempt < maxTries && !NO_RETRY.has(err.code)) {
+            await new Promise((r) => setTimeout(r, (f.deps.retryBaseMs ?? 1000) * 2 ** (attempt - 1) * (0.75 + Math.random() * 0.5)));
+            continue;
+          }
+          const error = { code: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) };
+          const cont = await record(node, iteration, started, attempt, "failed", input, null, error, null);
+          if (!cont) throw CANCELLED;
+          if (policy.mode === "skip") {
+            data[nodeId] = { error: error.message };
+            return walkChildren(node, iteration, undefined);
+          }
+          end = { status: "failed", reason: `Bước "${node.label || node.id}" lỗi: ${err.message}`, steps };
+          return false;
+        }
+      }
+      input = outcome.input;
+      data[nodeId] = outcome.output;
+      const big = JSON.stringify(outcome.output ?? null).length > STATE_OUT_MAX_CHARS;
+      const cont = await record(node, iteration, started, attempt, "succeeded", input, outcome.output, null, big ? null : { key, output: outcome.output, handle: outcome.handle });
+      if (!cont) throw CANCELLED;
+    }
+    if (outcome.stop) {
+      end = { status: outcome.stop.status, reason: outcome.stop.reason, steps };
+      return false;
+    }
+    if (f.until === nodeId) return true;
+    return walkChildren(node, iteration, outcome.handle);
+  };
+
+  const walkChildren = async (node: FlowNode, iteration: number, handle: EdgeHandle | null | undefined): Promise<boolean> => {
+    const def = nodeDef(node.type);
+    const edges = (f.tree.children.get(node.id) ?? []).filter((e) => (def && def.handles.length > 0 ? e.handle === handle : e.handle === null));
+    for (const e of edges) if (!(await walk(e.target, iteration))) return false;
+    return true;
+  };
+
+  try {
+    await walk(f.tree.triggerId, 0);
+  } catch (e) {
+    if (e === CANCELLED) return { status: "skipped", reason: "Đã huỷ.", steps };
+    throw e;
+  }
+  return end ?? { status: "succeeded", reason: null, steps };
+}
+
+// ---- the trigger stage ---------------------------------------------------------------------------------------------------------------------
+
+/** Turns changes of the history (stored values) into names, with the columns the automation sees. */
+async function labelled(db: Executor, actor: Actor, tableId: string, values: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const acc = await loadTableAccess({ db, actor } as never, tableId, "view");
+  const schema = await TableSchema.load(db, acc);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    const c = schema.tryResolve(k);
+    if (!c) continue;
+    const def = columnTypeDef(c.type);
+    out[k] = def?.toLabel ? def.toLabel(v as never, c) : v;
+  }
+  return out;
+}
+
+/**
+ * The first node: reads the row of the trigger as the automation (its rights), waits for the formulas of the write (`consistent_after`), then checks the condition of
+ * the trigger and "only when it becomes true". A string back = the run ends as skipped with that reason.
+ */
+export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">, sample?: { row_id?: string; payload?: unknown }): (env: StepEnv) => Promise<unknown | string> {
+  return async (env) => {
+    const t = f.run.trigger;
+    const node = f.tree.nodes.get(f.tree.triggerId)!;
+    const cfg = stepConfig(node) as { table_id?: string; condition?: ConditionSpec; only_when_becomes_match?: boolean };
+    if (t.kind === "schedule") return { scheduled_at: t.scheduled_at ?? new Date().toISOString() };
+    if (node.type === "trigger.webhook") return { body: sample?.payload ?? null, headers: {} };
+    const tableId = t.table_id ?? cfg.table_id;
+    const rowId = sample?.row_id ?? t.row_id;
+    if (!tableId || !rowId) return {};
+    const call = (op: string, input: Record<string, unknown>) => env.call(op, input, { node: node.id, iteration: 0, tag: op });
+    let out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> };
+    try {
+      if (t.kind === "row.deleted") {
+        const old = Object.fromEntries(Object.entries(t.changes ?? {}).map(([k, c]) => [k, c.old]));
+        out = { row_id: rowId, row: await labelled(env.db, env.actor, tableId, old), changes: {} };
+      } else {
+        const row = (await call("datahub.row.get", { table_id: tableId, row_id: rowId, labels: "true", ...(t.seq ? { consistent_after: t.seq } : {}) })) as { data: Record<string, unknown> };
+        const ch: Record<string, unknown> = {};
+        if (t.changes) {
+          const olds = await labelled(env.db, env.actor, tableId, Object.fromEntries(Object.entries(t.changes).map(([k, c]) => [k, c.old])));
+          const news = await labelled(env.db, env.actor, tableId, Object.fromEntries(Object.entries(t.changes).map(([k, c]) => [k, c.new])));
+          for (const k of Object.keys(t.changes)) if (k in news) ch[k] = { old: olds[k] ?? null, new: news[k] ?? null };
+        }
+        out = { row_id: rowId, row: row.data, changes: ch };
+      }
+    } catch (e) {
+      if (e instanceof StepError && (e.code === "not_found" || e.code === "forbidden")) return NO_ACCESS_REASON;
+      throw e;
+    }
+    if (t.needs_match && f.mode === "real" && cfg.condition) {
+      const now = evaluateCondition(cfg.condition, { [node.id]: out }, env.now);
+      if (!now.ok) throw new StepError("formula_error", now.error.message, now.error);
+      if (!now.value) return NO_MATCH_REASON;
+      if (cfg.only_when_becomes_match && t.kind !== "row.created") {
+        const before = { ...out.row, ...Object.fromEntries(Object.entries(out.changes).map(([k, c]) => [k, (c as { old: unknown }).old])) };
+        const was = evaluateCondition(cfg.condition, { [node.id]: { ...out, row: before } }, env.now);
+        if (was.ok && was.value) return NO_MATCH_REASON;
+      }
+    }
+    return out;
+  };
+}
+
+// ---- queue --------------------------------------------------------------------------------------------------------------------------------
+
+/** Takes the oldest queued run that may start: due, and with no earlier run of the same automation and record still queued or running. */
+export async function claimRun(db: Db): Promise<Run | null> {
+  return db.transaction(async (tx) => {
+    const r = await tx.execute(sql`SELECT q.id FROM automation_runs q WHERE /*scope:system*/ q.status = 'queued' AND q.available_at <= now()
+      AND NOT EXISTS (SELECT 1 FROM automation_runs o WHERE o.automation_id = q.automation_id AND q.record_key IS NOT NULL AND o.record_key = q.record_key AND o.id <> q.id
+        AND (o.status = 'running' OR (o.status = 'queued' AND o.available_at <= now() AND (o.created_at, o.id) < (q.created_at, q.id))))
+      ORDER BY q.created_at, q.id LIMIT 1 FOR UPDATE OF q SKIP LOCKED`);
+    const id = (r.rows[0] as { id: string } | undefined)?.id;
+    if (!id) return null;
+    const u = await tx.execute(sql`UPDATE automation_runs SET status = 'running', started_at = coalesce(started_at, now()), heartbeat_at = now() WHERE /*scope:system*/ id = ${id}::uuid RETURNING *`);
+    return mapRun(u.rows[0] as Record<string, unknown>);
+  });
+}
+
+function mapRun(r: Record<string, unknown>): Run {
+  return runOf({
+    id: r.id as string, automationId: r.automation_id as string, versionId: (r.version_id as string | null) ?? null, triggerKey: r.trigger_key as string, trigger: r.trigger as never,
+    status: r.status as string, reason: (r.reason as string | null) ?? null, chainDepth: r.chain_depth as number, nextNode: (r.next_node as string | null) ?? null, recordKey: (r.record_key as string | null) ?? null,
+    availableAt: r.available_at as Date, heartbeatAt: (r.heartbeat_at as Date | null) ?? null, dismissedAt: (r.dismissed_at as Date | null) ?? null, dismissedBy: (r.dismissed_by as string | null) ?? null,
+    state: r.state as never, startedAt: (r.started_at as Date | null) ?? null, finishedAt: (r.finished_at as Date | null) ?? null, createdAt: r.created_at as Date,
+  });
+}
+
+/** Queues again the runs a dead worker left `running` (no heartbeat for 10 minutes). */
+export async function resumeStaleRuns(db: Db, staleMs = STALE_RUN_MS): Promise<number> {
+  const r = await db.execute(sql`UPDATE automation_runs SET status = 'queued' WHERE /*scope:system*/ status = 'running' AND coalesce(heartbeat_at, started_at, created_at) < now() - make_interval(secs => ${staleMs / 1000})`);
+  return r.rowCount ?? 0;
+}
+
+async function setRun(db: Executor, id: string, status: string, reason: string | null): Promise<void> {
+  await db.execute(sql`UPDATE automation_runs SET status = ${status}, reason = ${reason}, finished_at = now() WHERE /*scope:system*/ id = ${id}::uuid AND status IN ('queued', 'running')`);
+}
+
+async function hourlyCount(db: Executor, automationId: string): Promise<number> {
+  const r = await db.execute(sql`SELECT count(*)::int AS n FROM automation_runs WHERE /*scope:system*/ automation_id = ${automationId}::uuid AND created_at > now() - interval '1 hour' AND status NOT IN ('skipped', 'cancelled')`);
+  return (r.rows[0] as { n: number }).n;
+}
+
+/** Over its hourly cap an automation pauses itself and tells its owner (design 8.3). */
+async function pauseOverCap(deps: RunnerDeps, auto: AutomationRow, run: Run, cap: number, n: number): Promise<void> {
+  const reason = `Vượt ${cap} lượt chạy trong một giờ (${n} lượt). Kiểm tra lại điều kiện của trigger rồi bật lại.`;
+  const paused = await deps.db.transaction(async (tx) => {
+    const u = await tx.execute(sql`UPDATE automations SET status = 'paused', paused_reason = ${reason}, version = version + 1, updated_at = now() WHERE /*scope:system*/ id = ${auto.id}::uuid AND status = 'active' RETURNING id`);
+    if (!u.rows.length) return false;
+    const actor = automationActor(auto, run);
+    await enqueueOutbox(tx, { event: "automation.automation.status_changed", eventVersion: 1, aggregateType: "automation", aggregateId: auto.id, payload: { automation_id: auto.id, kind: auto.kind, owner_user_id: auto.ownerUserId, tree_manager_id: auto.treeManagerId, version_id: auto.publishedVersionId, status: "paused" }, actor: toActorRef(actor), requestId: null });
+    await writeAudit(tx, { command: "automation.automation.auto_pause", result: "success", actor, targetType: "automation", targetId: auto.id, details: { reason, cap, runs_last_hour: n } });
+    return true;
+  });
+  markIndexDirty();
+  const to = runAsUser(auto);
+  if (paused && to) {
+    await notify.send(deps.db, {
+      type: NOTIFICATION_TYPES.automationPaused, recipients: [to], actor: toActorRef(automationActor(auto, run)), object: { type: "automation", id: auto.id },
+      sourceEventId: stableId("automation.paused", auto.id, String(Math.floor(Date.now() / 3_600_000))),
+      render: () => ({ title: `Automation "${auto.name}" đã tự tạm dừng`, body: reason, link: `/automation/${auto.id}`, data: { automation_id: auto.id } }),
+    }).catch((e) => deps.logger.error({ err: e }, "pause notice failed"));
+  }
+}
+
+async function tellFailure(deps: RunnerDeps, auto: AutomationRow, run: Run, reason: string): Promise<void> {
+  const to = runAsUser(auto);
+  if (!to || settingsOf(auto).notify_on_error === "off") return;
+  await notify.send(deps.db, {
+    type: NOTIFICATION_TYPES.automationRunFailed, recipients: [to], actor: toActorRef(automationActor(auto, run)), object: { type: "automation", id: auto.id },
+    // One notice an hour for an automation (the same source and person make one notification).
+    sourceEventId: stableId("automation.run_failed", auto.id, String(Math.floor(Date.now() / 3_600_000))),
+    render: () => ({ title: `Automation "${auto.name}" chạy lỗi`, body: reason.slice(0, 500), link: `/automation/${auto.id}/runs/${run.id}`, data: { automation_id: auto.id, run_id: run.id } }),
+  }).catch((e) => deps.logger.error({ err: e }, "failure notice failed"));
+}
+
+/** Runs one claimed run to its end and stores how it ended. Never throws (a crash ends the run as failed). */
+export async function executeRun(deps: RunnerDeps, run: Run): Promise<void> {
+  try {
+    const [row] = (await deps.db.execute(sql`SELECT a.*, v.flow FROM automations a LEFT JOIN automation_versions v ON v.id = ${run.versionId}::uuid WHERE /*scope:system*/ a.id = ${run.automationId}::uuid AND a.deleted_at IS NULL`)).rows as Record<string, unknown>[];
+    if (!row) return void (await setRun(deps.db, run.id, "cancelled", "Automation đã bị xoá."));
+    const auto = autoOf(row);
+    if (auto.status !== "active") return void (await setRun(deps.db, run.id, "cancelled", auto.status === "paused" ? "Automation đang tạm dừng." : "Automation không chạy."));
+    if (!row.flow) return void (await setRun(deps.db, run.id, "failed", "Lượt chạy không có phiên bản luồng."));
+    if (!(await canRunAs(deps.db, auto))) return void (await setRun(deps.db, run.id, "skipped", "Người chạy automation không còn hoạt động."));
+    const settings = settingsOf(auto);
+    const n = await hourlyCount(deps.db, auto.id);
+    if (n > settings.hourly_cap) {
+      await setRun(deps.db, run.id, "skipped", "Automation vượt trần lượt chạy mỗi giờ.");
+      return void (await pauseOverCap(deps, auto, run, settings.hourly_cap, n));
+    }
+    const flow: Flow = parseFlow(row.flow);
+    const tree = buildTree(flow);
+    const base = { deps, db: deps.db as Executor, auto, run: { id: run.id, chainDepth: run.chainDepth, trigger: run.trigger }, tree, mode: "real" as const };
+    const out = await runFlow({
+      ...base,
+      saved: ((run.state?.out ?? {}) as Record<string, { output: unknown; handle?: EdgeHandle | null }>),
+      start: triggerStart(base),
+      async onStep(rec, saved) {
+        await deps.db.execute(sql`INSERT INTO automation_run_steps (id, run_id, node_id, iteration, status, input, output, error, attempts, started_at, finished_at)
+          VALUES (gen_random_uuid(), ${run.id}::uuid, ${rec.node_id}, ${rec.iteration}, ${rec.status}, ${JSON.stringify(rec.input)}::jsonb, ${JSON.stringify(rec.output)}::jsonb, ${rec.error ? JSON.stringify(rec.error) : null}::jsonb, ${rec.attempts}, ${rec.started_at}::timestamptz, ${rec.finished_at}::timestamptz)`);
+        const patch = saved ? JSON.stringify({ [saved.key]: { output: saved.output, handle: saved.handle ?? null } }) : "{}";
+        const u = await deps.db.execute(sql`UPDATE automation_runs SET heartbeat_at = now(), state = jsonb_set(state, '{out}', coalesce(state -> 'out', '{}'::jsonb) || ${patch}::jsonb) WHERE /*scope:system*/ id = ${run.id}::uuid RETURNING status`);
+        return (u.rows[0] as { status: string } | undefined)?.status === "running";
+      },
+    });
+    if (out.status === "skipped" && out.reason === "Đã huỷ.") return;
+    await setRun(deps.db, run.id, out.status, out.reason);
+    if (out.status === "failed") await tellFailure(deps, auto, run, out.reason ?? "Lỗi.");
+  } catch (e) {
+    deps.logger.error({ err: e, runId: run.id }, "automation run crashed");
+    await setRun(deps.db, run.id, "failed", "Lỗi hệ thống khi chạy automation.").catch(() => undefined);
+  }
+}
+
+function autoOf(r: Record<string, unknown>): AutomationRow {
+  return {
+    id: r.id as string, createdAt: r.created_at as Date, createdBy: (r.created_by as string | null) ?? null, updatedAt: r.updated_at as Date, updatedBy: (r.updated_by as string | null) ?? null, version: r.version as number,
+    deletedAt: (r.deleted_at as Date | null) ?? null, deletedBy: (r.deleted_by as string | null) ?? null, kind: r.kind as string, ownerUserId: (r.owner_user_id as string | null) ?? null,
+    treeManagerId: (r.tree_manager_id as string | null) ?? null, name: r.name as string, description: (r.description as string | null) ?? null, status: r.status as string,
+    pausedReason: (r.paused_reason as string | null) ?? null, settings: r.settings, draft: r.draft, draftEtag: r.draft_etag as string, publishedVersionId: (r.published_version_id as string | null) ?? null,
+  } as AutomationRow;
+}
+
+/** Runs queued runs one after the other until none can start now (tests and the `--once` use; the worker uses the loop). */
+export async function processQueuedRuns(deps: RunnerDeps, max = 10_000): Promise<number> {
+  let n = 0;
+  for (; n < max; n++) {
+    const run = await claimRun(deps.db);
+    if (!run) break;
+    await executeRun(deps, run);
+  }
+  return n;
+}
+
+/** The worker loop: up to `concurrency()` runs at once (design 8.2), polled every `pollMs`; a run left running by a dead worker is queued again at start and every minute. */
+export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrency: () => Promise<number>) {
+  let stopped = false;
+  let timer: NodeJS.Timeout | null = null;
+  let lastResume = 0;
+  const active = new Set<Promise<void>>();
+  const tick = async (): Promise<void> => {
+    if (stopped) return;
+    try {
+      if (Date.now() - lastResume > 60_000) {
+        lastResume = Date.now();
+        const n = await resumeStaleRuns(deps.db);
+        if (n > 0) deps.logger.warn({ runs: n }, "automation runs queued again after a stalled worker");
+      }
+      const max = await concurrency();
+      while (!stopped && active.size < max) {
+        const run = await claimRun(deps.db);
+        if (!run) break;
+        const p: Promise<void> = executeRun(deps, run).finally(() => {
+          active.delete(p);
+          if (!stopped) void tick();
+        });
+        active.add(p);
+      }
+    } catch (e) {
+      deps.logger.error({ err: e }, "automation loop failed");
+    }
+    if (!stopped) {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void tick(), pollMs);
+    }
+  };
+  void tick();
+  return {
+    async stop() {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      await Promise.all([...active]);
+    },
+  };
+}

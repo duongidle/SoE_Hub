@@ -4,7 +4,7 @@ import { AppError, toActorRef } from "@soe/shared";
 import { newId, versionedUpdate, wsSections, wsTaskContents, wsTaskHistory, wsTasks, wsTaskWatchers, type Executor } from "@soe/db";
 import type { Actor } from "@soe/shared";
 import { scopeIncludes, systemScope } from "../../auth/access";
-import { isConnectionActor } from "../../core/ai-gate";
+import { isHumanOnlyBlockedActor } from "../../core/ai-gate";
 import { formOfTask } from "./form-gate";
 import type { HandlerCtx } from "../../core/types";
 import { assertRowSeen } from "./row-access";
@@ -186,7 +186,7 @@ export async function rightsOf(ctx: Ctx, v: Viewer, t: TaskRow): Promise<Rights>
 
 /** Every channel of the AI (MCP, personal connection) is refused on a task that only a real person may tick (design 5.2). */
 export function assertHumanAllowed(actor: Actor, t: TaskRow): void {
-  if (t.humanOnly && isConnectionActor(actor)) throw new AppError("ai_not_allowed", "Việc này chỉ người thật được đổi trạng thái.", { reason: "human_only" });
+  if (t.humanOnly && isHumanOnlyBlockedActor(actor)) throw new AppError("ai_not_allowed", "Việc này chỉ người thật được đổi trạng thái.", { reason: "human_only" });
 }
 
 /** Giver and receiver are people of the actor's tree who may use Workhub (not a Guest, not locked). */

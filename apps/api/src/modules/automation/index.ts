@@ -1,15 +1,16 @@
-import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AUTOMATION_MAX_PERSONAL_DEFAULT, AutomationSettingsSchema, EMPTY_FLOW, toActorRef, type Actor, type Flow } from "@soe/shared";
+import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AUTOMATION_MAX_PERSONAL_DEFAULT, AutomationSettingsSchema, EMPTY_FLOW, toActorRef, type Flow } from "@soe/shared";
 import { automations, automationVersions, newId, softDelete, versionedUpdate, type AutomationRow, type Executor } from "@soe/db";
 import { loadPrincipal, systemScope, type Principal } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
 import { defineCommand, defineQuery, type Registry } from "../../core/registry";
 import type { EventDef } from "../../core/events";
-import type { HandlerCtx, ListOutput } from "../../core/types";
+import type { ListOutput } from "../../core/types";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { namesOf } from "../org/view";
 import { readSetting, registerSettings, type SettingDef } from "../system/settings-catalog";
+import { canManage, load, visibleSql, who, type Ctx, type Who } from "./access";
 import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-catalog";
 import { isOperationAllowedForAutomation } from "./policy";
 import { checkFlow, FlowIssueSchema, parseFlowStructure, type FlowIssue } from "./publish-check";
@@ -25,11 +26,23 @@ export const AUTOMATION_SETTINGS = {
     schema: z.number().int().min(1).max(200),
     default: AUTOMATION_MAX_PERSONAL_DEFAULT,
   } satisfies SettingDef<number>,
+  maxConcurrent: {
+    key: "automation.max_concurrent",
+    label: "Số lượt automation chạy cùng lúc",
+    description: "Số lượt chạy automation tối đa chạy đồng thời trên toàn hệ thống; các lượt khác xếp hàng.",
+    schema: z.number().int().min(1).max(16),
+    default: 4,
+  } satisfies SettingDef<number>,
 };
 registerSettings(AUTOMATION_SETTINGS.maxPersonal);
+registerSettings(AUTOMATION_SETTINGS.maxConcurrent);
+export { canManage };
+export { automationMatcher } from "./matcher";
+export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
+export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type RunnerDeps } from "./runner";
+export { purgeRuns, runScheduleTick } from "./maintenance";
 
 const PERM = "automation:automation:use" as const;
-type Ctx = HandlerCtx<Actor>;
 const Id = z.uuid();
 const iso = (d: Date | string | null): string | null => (d ? new Date(d).toISOString() : null);
 const Name = z.string().trim().min(1, "Tên automation không được để trống.").max(120);
@@ -46,35 +59,6 @@ export const automationEvents: EventDef[] = [
 const lifecyclePayload = (a: AutomationRow, extra: { version_id?: string | null; status?: string } = {}) => ({ automation_id: a.id, kind: a.kind as "tree" | "personal", owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, ...extra });
 
 // ---- who may touch what --------------------------------------------------------------------------------------------------------------------
-
-interface Who {
-  userId: string;
-  admin: boolean;
-  /** The Manager at the root of a tree: the owner of the automations of that tree. */
-  treeOwner: boolean;
-}
-async function who(ctx: Ctx): Promise<Who> {
-  const p = await ctx.access.requirePrincipal();
-  return { userId: p.userId, admin: p.roles.includes("admin"), treeOwner: p.roles.includes("manager") && p.managerId === p.userId };
-}
-/** Tree automation: Admin or the owner of that tree. Personal: only its owner (Admin included: no business access). */
-export function canManage(w: Who, a: Pick<AutomationRow, "kind" | "ownerUserId" | "treeManagerId">): boolean {
-  return a.kind === "personal" ? a.ownerUserId === w.userId : w.admin || (w.treeOwner && a.treeManagerId === w.userId);
-}
-/** SQL of the rows a person may see (the same rule as `canManage`). */
-function visibleSql(w: Who): SQL {
-  const mine = and(eq(automations.kind, "personal"), eq(automations.ownerUserId, w.userId))!;
-  if (w.admin) return or(mine, eq(automations.kind, "tree"))!;
-  if (w.treeOwner) return or(mine, and(eq(automations.kind, "tree"), eq(automations.treeManagerId, w.userId)))!;
-  return mine;
-}
-async function load(ctx: Ctx, id: string, w?: Who): Promise<{ row: AutomationRow; who: Who }> {
-  const me = w ?? (await who(ctx));
-  const [row] = await ctx.db.select().from(automations).where(and(systemScope(), eq(automations.id, id), isNull(automations.deletedAt))).limit(1);
-  // The same answer for "not there" and "not yours": no hint that it exists.
-  if (!row || !canManage(me, row)) throw new AppError("not_found", "Không tìm thấy automation này.");
-  return { row, who: me };
-}
 
 /** The Manager a tree automation belongs to: must be an active Manager at the root of a tree. */
 async function assertTreeManager(db: Executor, id: string): Promise<Principal> {
