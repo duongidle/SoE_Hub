@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, expectSelectValue, moreAction, expectMore } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, expectSelectValue, moreAction, expectMore, sideLink } from "./helpers";
 import { GridDriver } from "./grid";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
@@ -190,7 +190,7 @@ test("nhập xlsx hai sheet vào datahub mới, lấy công thức: dịch đư�
   const itbl = await ownerApi.call<{ columns: { name: string; type: string; key: string }[] }>("GET", `/tables/${index.id}`);
   expect(itbl.columns.find((c) => c.name === "Số deal")!.type).toBe("formula");
   // The grid shows the imported rows.
-  await expect(pg.getByRole("tab", { name: "Index" })).toBeVisible();
+  await expect(await sideLink(pg, "Index")).toBeVisible();
 });
 
 test("nhập vào bảng có sẵn từ bảng tính: dòng sai kiểu bị bỏ và báo đúng số dòng của dữ liệu dán", async () => {

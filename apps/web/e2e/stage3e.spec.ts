@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, dashboardMore, openFilters } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, dashboardMore, openFilters, sideLinkNow } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 import { seedMany } from "./dh-fixtures";
 
@@ -352,7 +352,7 @@ test("chủ: bộ lọc chung, lọc chéo, xem các dòng, CSV, PNG, xuất r�
   await pg.getByRole("dialog").getByTestId("import-text").fill(json);
   await pg.getByRole("dialog").getByRole("button", { name: "Nhập dashboard" }).click();
   await expect(pg.getByRole("dialog")).toBeHidden();
-  await expect(pg.getByRole("tab", { name: "Đủ loại (bản sao)" })).toHaveAttribute("aria-selected", "true");
+  await expect(sideLinkNow(pg, "Đủ loại (bản sao)")).toHaveAttribute("aria-current", "page");
   await expect(cardOf(pg, "KPI ").getByTestId("kpi-value")).toHaveText(TOTAL_TEXT);
   await expect(cardOf(pg, "Gộp tổng").getByTestId("kpi-value")).toHaveText("1.006");
 });

@@ -3,7 +3,7 @@ import { toShort } from "@soe/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { seedLead, seedMany, type LeadFixture } from "./dh-fixtures";
 import { GridDriver } from "./grid";
-import { API, Session, type ProjectName, chooseOption, expectMore, moreAction } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, expectMore, moreAction, sideLink, sideLinkNow, rowCount } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -188,8 +188,8 @@ test("trang datahub: tab bảng, URL gửi được, thêm / đổi tên / chuy�
   await pg.goto(`/datahub/${fx.datahubId}`);
   // No table in the address: the first table opens and the address names it.
   await expect(pg).toHaveURL(/\/datahub\/bang\/[0-9A-Za-z]{22}$/);
-  await expect(pg.getByRole("tab", { name: "Khách hàng" })).toBeVisible();
-  await pg.getByRole("tab", { name: "Lead" }).click();
+  await expect(await sideLink(pg, "Khách hàng")).toBeVisible();
+  await (await sideLink(pg, "Lead")).click();
   await expect(pg).toHaveURL(new RegExp(`/${toShort(fx.leadId)}$`));
 
   await pg.getByRole("button", { name: "Thêm bảng" }).click();
@@ -197,32 +197,32 @@ test("trang datahub: tab bảng, URL gửi được, thêm / đổi tên / chuy�
   const d = pg.getByRole("dialog", { name: "Thêm bảng" });
   await d.getByLabel("Tên bảng *").fill("Tạm");
   await d.getByRole("button", { name: "Thêm bảng" }).click();
-  await expect(pg.getByRole("tab", { name: "Tạm" })).toHaveAttribute("aria-selected", "true");
+  await expect(await sideLink(pg, "Tạm", { exact: true })).toHaveAttribute("aria-current", "page");
   await expect(pg.getByText("Bảng chưa có cột")).toBeVisible();
 
   await pg.getByRole("button", { name: "Tuỳ chọn bảng Tạm" }).click();
   await pg.getByRole("menuitem", { name: "Đổi tên bảng" }).click();
   await pg.getByRole("dialog", { name: "Đổi tên bảng" }).getByLabel("Tên bảng *").fill("Tạm 2");
   await pg.getByRole("dialog", { name: "Đổi tên bảng" }).getByRole("button", { name: "Lưu" }).click();
-  await expect(pg.getByRole("tab", { name: "Tạm 2" })).toBeVisible();
+  await expect(await sideLink(pg, "Tạm 2")).toBeVisible();
 
   await pg.getByRole("button", { name: "Tuỳ chọn bảng Tạm 2" }).click();
-  await pg.getByRole("menuitem", { name: "Chuyển sang trái" }).click();
-  await expect(pg.getByRole("tablist", { name: "Các bảng" }).getByRole("tab").nth(1)).toHaveText("Tạm 2");
+  await pg.getByRole("menuitem", { name: "Chuyển lên" }).click();
+  await expect(pg.getByRole("region", { name: "Bảng", exact: true }).getByRole("link").nth(1)).toContainText("Tạm 2");
 
   await pg.getByRole("button", { name: "Tuỳ chọn bảng Tạm 2" }).click();
   await pg.getByRole("menuitem", { name: "Xoá bảng" }).click();
   await Promise.all([pg.waitForResponse((r) => r.request().method() === "DELETE"), pg.getByRole("dialog", { name: "Xoá bảng?" }).getByRole("button", { name: "Xoá bảng" }).click()]);
-  await expect(pg.getByRole("tab", { name: "Tạm 2" })).toHaveCount(0);
+  await expect(sideLinkNow(pg, "Tạm 2")).toHaveCount(0);
   await toast(pg, 'Đã xoá bảng "Tạm 2"').getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(pg.getByRole("tab", { name: "Tạm 2" })).toBeVisible();
+  await expect(sideLinkNow(pg, "Tạm 2")).toBeVisible();
   await owner.shot("12-dh-tabs");
   // Clean up so later tests start from the same tabs.
-  await pg.getByRole("tab", { name: "Tạm 2" }).click();
+  await sideLinkNow(pg, "Tạm 2").click();
   await pg.getByRole("button", { name: "Tuỳ chọn bảng Tạm 2" }).click();
   await pg.getByRole("menuitem", { name: "Xoá bảng" }).click();
   await Promise.all([pg.waitForResponse((r) => r.request().method() === "DELETE"), pg.getByRole("dialog", { name: "Xoá bảng?" }).getByRole("button", { name: "Xoá bảng" }).click()]);
-  await expect(pg.getByRole("tab", { name: "Tạm 2" })).toHaveCount(0);
+  await expect(sideLinkNow(pg, "Tạm 2")).toHaveCount(0);
 
   // A wrong table in the address: a clear "no access" message, not a blank page.
   await pg.goto(`/datahub/${fx.datahubId}/00000000-0000-7000-8000-000000000000`);
@@ -505,7 +505,7 @@ test("10.000 dòng: nạp từng trang, cuộn xuống cuối, số dòng đúng
   const g = new GridDriver(pg);
   await g.click(0, 2);
   await pg.keyboard.press("ControlOrMeta+ArrowDown");
-  await expect.poll(async () => pg.getByText("10.000 dòng", { exact: true }).count(), { timeout: 90_000 }).toBe(1);
+  await expect.poll(async () => rowCount(pg, "10.000").count(), { timeout: 90_000 }).toBe(1);
   await expect.poll(async () => g.read(0, 0).catch(() => ""), { timeout: 20_000 }).toMatch(/^Dòng thử \d+$/);
   await owner.shot("40-10k");
 });

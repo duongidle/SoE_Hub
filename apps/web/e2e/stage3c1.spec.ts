@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fromShort } from "@soe/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, dashboardMore, expectSelectValue } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, dashboardMore, expectSelectValue, sideLink, sideLinkNow, sideNav } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -111,11 +111,11 @@ test.afterAll(async () => {
 
 test("tab Dashboard: lần đầu có sẵn một dashboard trống; thêm Thẻ KPI, số lớn không bị cắt", async () => {
   const pg = owner.page;
-  await pg.goto(`/datahub/${hubId}`);
-  await pg.getByTestId("dashboard-tab").click();
+  // V1-D: the dashboards are in the left bar; the first one is made when /dashboard opens and the bar lists it from then on.
+  await pg.goto(`/datahub/${hubId}/dashboard`);
   await expect(pg).toHaveURL(/\/datahub\/dashboard\/[0-9A-Za-z]{22}$/);
   dashId = fromShort(pg.url().split("/").pop()!);
-  await expect(pg.getByRole("tab", { name: "Dashboard 1" })).toHaveAttribute("aria-selected", "true");
+  await expect(await sideLink(pg, "Dashboard 1")).toHaveAttribute("aria-current", "page");
   await expect(pg.getByText("Dashboard chưa có biểu đồ")).toBeVisible();
 
   await addChart(pg, "Thẻ KPI", "Tổng doanh thu");
@@ -269,18 +269,18 @@ test("kéo thả, đổi kích thước bằng chuột và bàn phím tự lưu;
 test("nhiều dashboard: tạo, đổi tên, nhân bản, đổi thứ tự, xoá vào thùng rác và khôi phục (kể cả khi tên bị dùng)", async () => {
   const pg = owner.page;
   await pg.goto(`/datahub/${hubId}/dashboard`);
-  await expect(pg.getByRole("tab", { name: "Dashboard 1", exact: true })).toHaveAttribute("aria-selected", "true");
-  await pg.getByRole("button", { name: "Dashboard mới" }).click();
+  await expect(await sideLink(pg, "Dashboard 1", { exact: true })).toHaveAttribute("aria-current", "page");
+  await pg.getByRole("button", { name: "Thêm dashboard" }).click();
   await pg.getByRole("textbox", { name: /Tên dashboard/ }).fill("Pipeline <b>Q4</b>");
   await pg.getByRole("button", { name: "Tạo dashboard" }).click();
-  await expect(pg.getByRole("tab", { name: "Pipeline <b>Q4</b>" })).toHaveAttribute("aria-selected", "true");
+  await expect(sideLinkNow(pg, "Pipeline <b>Q4</b>")).toHaveAttribute("aria-current", "page");
   await expect(pg.getByText("Dashboard chưa có biểu đồ")).toBeVisible();
   // Rename.
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Pipeline/ }).click();
   await pg.getByRole("menuitem", { name: "Đổi tên" }).click();
   await pg.getByRole("textbox", { name: /Tên dashboard/ }).fill("Pipeline Q4");
   await pg.getByRole("button", { name: "Lưu", exact: true }).click();
-  await expect(pg.getByRole("tab", { name: "Pipeline Q4" })).toBeVisible();
+  await expect(sideLinkNow(pg, "Pipeline Q4")).toBeVisible();
   // A taken name is refused with the server's message.
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Pipeline Q4/ }).click();
   await pg.getByRole("menuitem", { name: "Đổi tên" }).click();
@@ -289,28 +289,28 @@ test("nhiều dashboard: tạo, đổi tên, nhân bản, đổi thứ tự, xo�
   await expect(pg.getByRole("dialog").getByText(/đã có một dashboard tên này/i)).toBeVisible();
   await pg.getByRole("dialog").getByRole("button", { name: "Huỷ" }).click();
   // Copy the first dashboard (with its charts).
-  await pg.getByRole("tab", { name: "Dashboard 1", exact: true }).click();
+  await sideLinkNow(pg, "Dashboard 1", { exact: true }).click();
   const n = await pg.locator("section[data-chart-id]").count();
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Dashboard 1/ }).click();
   await pg.getByRole("menuitem", { name: "Nhân bản" }).click();
   await toast(pg, "Đã nhân bản thành \"Dashboard 1 (bản sao)\"");
-  await expect(pg.getByRole("tab", { name: "Dashboard 1 (bản sao)" })).toHaveAttribute("aria-selected", "true");
+  await expect(sideLinkNow(pg, "Dashboard 1 (bản sao)")).toHaveAttribute("aria-current", "page");
   await expect(pg.locator("section[data-chart-id]")).toHaveCount(n);
-  // Order: move the copy to the left; the order is the server's.
+  // Order: move the copy up; the order is the server's.
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Dashboard 1 \(bản sao\)/ }).click();
-  await pg.getByRole("menuitem", { name: "Chuyển sang trái" }).click();
+  await pg.getByRole("menuitem", { name: "Chuyển lên" }).click();
   await expect.poll(async () => (await ownerApi.raw<{ data: { name: string }[] }>(`/datahubs/${hubId}/dashboards`)).data.map((d) => d.name)).toEqual(["Dashboard 1", "Dashboard 1 (bản sao)", "Pipeline Q4"]);
   // Delete into the trash, then restore; a taken name asks for a new one.
   await pg.getByRole("button", { name: /Tuỳ chọn dashboard Dashboard 1 \(bản sao\)/ }).click();
   await pg.getByRole("menuitem", { name: "Xoá dashboard" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Xoá dashboard" }).click();
-  await expect(pg.getByRole("tab", { name: "Dashboard 1 (bản sao)" })).toHaveCount(0);
+  await expect(sideLinkNow(pg, "Dashboard 1 (bản sao)")).toHaveCount(0);
   await dashboardMore(pg, "Thùng rác");
   await expect(pg.getByRole("dialog").getByText("Dashboard 1 (bản sao)")).toBeVisible();
   await pg.getByRole("button", { name: "Khôi phục dashboard Dashboard 1 (bản sao)" }).click();
   await toast(pg, "Đã khôi phục dashboard");
   await pg.getByRole("button", { name: "Đóng", exact: true }).click();
-  await expect(pg.getByRole("tab", { name: "Dashboard 1 (bản sao)" })).toBeVisible();
+  await expect(sideLinkNow(pg, "Dashboard 1 (bản sao)")).toBeVisible();
   // Delete again, take the name, restore -> the dialog asks for another name.
   const copy = (await ownerApi.raw<{ data: { id: string; name: string }[] }>(`/datahubs/${hubId}/dashboards`)).data.find((d) => d.name === "Dashboard 1 (bản sao)")!;
   await ownerApi.call("DELETE", `/dashboards/${copy.id}`);
@@ -324,13 +324,8 @@ test("nhiều dashboard: tạo, đổi tên, nhân bản, đổi thứ tự, xo�
   await ask.getByRole("button", { name: "Khôi phục với tên này" }).click();
   await toast(pg, "Đã khôi phục dashboard");
   await pg.getByRole("button", { name: "Đóng", exact: true }).click();
-  // The strip shows the tabs that fit; the others are in its "+n" menu (12H-52): the restored dashboard is in one of the two.
-  const more = pg.getByRole("button", { name: /Các dashboard khác/ });
-  if (await more.count()) {
-    await more.click();
-    await expect(pg.getByRole("menuitem", { name: "Dashboard khôi phục" })).toBeVisible();
-    await pg.keyboard.press("Escape");
-  } else await expect(pg.getByRole("tab", { name: "Dashboard khôi phục" })).toBeVisible();
+  // Every dashboard is a link of the left bar (V1-D): the restored one is there.
+  await expect(sideLinkNow(pg, "Dashboard khôi phục")).toBeVisible();
   await owner.shot("dashboard-list");
 });
 
@@ -387,7 +382,7 @@ test("giới hạn 20 dashboard và 30 biểu đồ: máy chủ từ chối, gia
   const have = (await ownerApi.raw<{ data: unknown[] }>(`/datahubs/${hubId}/dashboards`)).data.length;
   for (let i = have; i < 20; i++) await ownerApi.call("POST", `/datahubs/${hubId}/dashboards`, { name: `Đủ ${i}` });
   await pg.reload();
-  await pg.getByRole("button", { name: "Dashboard mới" }).click();
+  await pg.getByRole("button", { name: "Thêm dashboard" }).click();
   await pg.getByRole("textbox", { name: /Tên dashboard/ }).fill("Thứ 21");
   await pg.getByRole("button", { name: "Tạo dashboard" }).click();
   await expect(pg.getByRole("dialog").getByRole("alert")).toContainText("giới hạn 20 dashboard");
@@ -396,8 +391,9 @@ test("giới hạn 20 dashboard và 30 biểu đồ: máy chủ từ chối, gia
 test("chỉ chủ datahub dùng dashboard: người được chia sẻ không thấy tab và API từ chối", async () => {
   const pg = viewer.page;
   await pg.goto(`/datahub/${hubId}`);
-  await expect(pg.getByRole("tab", { name: dealsName() })).toBeVisible();
-  await expect(pg.getByTestId("dashboard-tab")).toHaveCount(0);
+  await expect(await sideLink(pg, dealsName())).toBeVisible();
+  // The group "Dashboard" is not drawn for someone who is not the owner.
+  await expect((await sideNav(pg)).getByRole("heading", { name: "Dashboard", exact: true })).toHaveCount(0);
   await pg.goto(`/datahub/${hubId}/dashboard`);
   await expect(pg.getByText("Không mở được dashboard")).toBeVisible();
   for (const [m, u] of [["GET", `/datahubs/${hubId}/dashboards`], ["GET", `/dashboards/${dashId}`], ["POST", `/dashboards/${dashId}/charts`]] as const) {
