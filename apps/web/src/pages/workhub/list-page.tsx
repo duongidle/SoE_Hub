@@ -8,7 +8,8 @@ import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Segmented } from "@/components/ui/segmented";
 import { UnderlineTabs } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
+import { EmptyState, ErrorState, FilteredEmptyState, NoAccessState } from "@/components/ui/states";
+import { TaskRowsSkeleton } from "./row-skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
 import { put, useAct, useFieldDefs, useFieldValues, useList, useListTasks, usePeopleByIds } from "./api";
@@ -111,8 +112,9 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
   }, [shown, gdef, gv.ready, gv.values, sortField, sv.ready, list, people]);
 
   if (q.isError) {
-    const gone = q.error instanceof ApiError && q.error.status === 404;
-    return <ErrorState error={q.error} onRetry={() => void q.refetch()} title={gone ? "List không còn hoặc bạn không có quyền xem" : "Không tải được list"} />;
+    const gone = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 403);
+    if (gone) return <NoAccessState title="List không còn hoặc bạn không có quyền xem" hint="Chỉ đội ngũ của list thấy việc trong list. Nhờ Quản lý list thêm bạn." />;
+    return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được list" />;
   }
   if (!list) return <div className="flex flex-col gap-3" data-testid="list-page"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /></div>;
 
@@ -203,7 +205,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
             )}
           </div>
           {tasks.isLoading ? (
-            <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+            <TaskRowsSkeleton />
           ) : tasks.isError ? (
             <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} />
           ) : (

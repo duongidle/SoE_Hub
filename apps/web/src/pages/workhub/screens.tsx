@@ -1,9 +1,8 @@
 import type { FilterNode } from "@soe/shared";
-import { Check, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, ErrorText, Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FilterSearch } from "@/components/ui/filter-bar";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
@@ -15,7 +14,8 @@ import { useTaskMoves } from "./list-views/moves";
 import { NameDialog, useViewActions } from "./saved-views";
 import { SelectToggle, TaskActions } from "./task-actions";
 import { quickFilter } from "./filter-model";
-import { groupByDue, vnToday, type Group } from "./model";
+import { groupByDue, PRIORITY_LABEL, vnToday, type Group } from "./model";
+import { TaskRowsSkeleton } from "./row-skeleton";
 import { QuickAdd, type QuickDefaults } from "./quick-add";
 import { TaskRow } from "./task-row";
 import { InboxCells } from "./inbox-cells";
@@ -41,6 +41,8 @@ export interface ScreenSpec {
   /** A group shown first: tasks waiting for my approval. */
   pendingApproval?: boolean;
   emptyTitle: string;
+  /** One line under the empty title (what to do next). */
+  emptyHint?: string;
   /** A saved filter of the person: the screen reads its filter (`saved_filter_id`) and the advanced filter edits the saved one. */
   saved?: string;
   /** Extra filters (`adv`) are not offered (a screen whose filter is its definition, like a tag). */
@@ -70,6 +72,17 @@ function useFilters(inbox?: boolean) {
   const [priority, setPriority] = useState("");
   const [q, setQ] = useState("");
   return { status: inbox ? "open" : status, setStatus, priority, setPriority, q, setQ };
+}
+
+/** "Đang lọc: Ưu tiên Cao · Đang mở": what narrows the screen, for the empty result. */
+function filterSummary(f: { status: Status; priority: string; q: string }, adv: unknown, inbox?: boolean): string {
+  const parts = [
+    f.q ? `Tên có «${f.q}»` : "",
+    f.priority ? `Ưu tiên ${PRIORITY_LABEL[f.priority] ?? f.priority}` : "",
+    !inbox && f.status !== "open" ? (f.status === "closed" ? "Đã đóng" : "Tất cả trạng thái") : "",
+    adv ? "Bộ lọc nâng cao" : "",
+  ].filter(Boolean);
+  return parts.length ? `Đang lọc: ${parts.join(" · ")}` : "Thử bỏ bớt điều kiện lọc.";
 }
 
 function GroupBlock({ g, shut, onToggle, children }: { g: Group<Task>; shut: boolean; onToggle: () => void; children: React.ReactNode }) {
@@ -160,16 +173,16 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
       </div>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-2 pb-6 sm:px-4" data-testid="task-scroll">
         {q.isLoading ? (
-          <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+          <TaskRowsSkeleton />
         ) : q.isError ? (
-          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+          <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách việc" />
         ) : (
           <>
             {waitingRows.length > 0 && (
               <GroupBlock g={{ key: approveKey, label: "Chờ tôi duyệt", rows: waitingRows, tone: "warn" }} shut={shut.has(approveKey)} onToggle={() => toggleGroup(approveKey)}>{waitingRows.map(renderRow)}</GroupBlock>
             )}
             {groups.map((g) => <GroupBlock key={g.key} g={g} shut={shut.has(g.key)} onToggle={() => toggleGroup(g.key)}>{g.rows.map(renderRow)}</GroupBlock>)}
-            {rows.length === 0 && waitingRows.length === 0 && (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title={spec.emptyTitle} />)}
+            {rows.length === 0 && waitingRows.length === 0 && (filtered ? <FilteredEmptyState onClear={clear} title="Không có việc khớp bộ lọc" hint={filterSummary(f, adv, spec.inbox)} /> : <EmptyState title={spec.emptyTitle} hint={spec.emptyHint} icon={spec.inbox ? CheckCheck : undefined} />)}
             {q.hasNextPage && (
               <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>
             )}

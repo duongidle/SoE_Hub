@@ -43,9 +43,9 @@ const ICON: Record<View, React.ComponentType<{ size?: number; className?: string
 function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpec {
   switch (view) {
     case "inbox":
-      return { id: "inbox", title: TITLE.inbox, path: "/workspace/inbox", params: {}, grouping: "flat", inbox: true, defaults: { assigneeId: me }, emptyTitle: "Inbox trống" };
+      return { id: "inbox", title: TITLE.inbox, path: "/workspace/inbox", params: {}, grouping: "flat", inbox: true, defaults: { assigneeId: me }, emptyTitle: "Inbox trống", emptyHint: "Mọi việc đã đủ list, hạn, ưu tiên và người nhận." };
     case "today":
-      return { id: "today", title: TITLE.today, path: "/workspace/tasks", params: { assignee_id: me, due_to: today }, grouping: "due", defaults: { assigneeId: me, dueDate: today }, emptyTitle: "Hôm nay không có việc" };
+      return { id: "today", title: TITLE.today, path: "/workspace/tasks", params: { assignee_id: me, due_to: today }, grouping: "due", defaults: { assigneeId: me, dueDate: today }, emptyTitle: "Hôm nay không có việc", emptyHint: "Thêm việc cho hôm nay, hoặc xem 7 ngày tới." };
     case "week":
       return { id: "week", title: TITLE.week, path: "/workspace/tasks", params: { assignee_id: me, due_from: today, due_to: addDays(today, 7) }, grouping: "due", defaults: { assigneeId: me }, emptyTitle: "7 ngày tới không có việc" };
     case "mine":

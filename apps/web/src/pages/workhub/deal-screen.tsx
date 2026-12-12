@@ -6,6 +6,7 @@ import { Popover } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { TaskRowsSkeleton } from "./row-skeleton";
 import { getTable, listViews, dhKeys } from "@/lib/datahub/api";
 import { getDealHome } from "@/lib/datahub/deal-api";
 import { overlayQuery, useSharedPeriodState } from "@/lib/datahub/deal-view";
@@ -119,7 +120,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
         {!ready ? (
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
-          <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+          <TaskRowsSkeleton />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : q.rows.length === 0 ? (
