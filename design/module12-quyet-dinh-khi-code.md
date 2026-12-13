@@ -1135,8 +1135,11 @@ Workhub lõi làm lại theo mockup (so ảnh 1440px). Lệch mockup, có lý do
 - Sticky: dải tiêu đề tối màu theo note, "Mở việc" lên tiêu đề; nút cỡ chữ và thu gọn giữ ở chân (chức năng).
 - Summary: ngày trong kỳ là chữ kỳ bấm mở ô ngày ẩn (giữ testid summary-date); bốn thẻ rời thay StatStrip.
 - Nhân viên: tab thành Segmented góc phải, pill "quá hạn", "chờ duyệt".
-- Việc theo deal: trạng thái thành pill; Loại, List, Người nhận gom vào popover "Lọc"; mỗi deal là một thẻ. Dải pill đếm (Chưa có việc tiếp theo, Sắp chốt 7 ngày) chưa làm vì server chưa trả số đó.
-- Tài liệu và Tổng quan list: chưa chỉnh (nút Tải lên và tiêu đề thuộc khung R1; dữ liệu thử không có tài liệu).
+- Việc theo deal: trạng thái việc (Đang mở/Đã đóng/Tất cả) vào popover "Lọc" cùng Loại, List, Người nhận (mockup chỉ có hàng pill đếm); mỗi deal là một thẻ, đầu thẻ có "Việc tiếp theo: tên · ngày" (đỏ khi quá hạn). Dải pill đếm do server trả `deal_counts` trong `workspace.deal.tasks` (Đang mở, Chưa có việc tiếp theo, Sắp chốt 7 ngày; cùng phạm vi deal của lệnh); "Có việc quá hạn" đếm ở web trên các deal đã tải. Pill không bấm được (không lọc): deal chưa có việc không có thẻ để lọc ra. Đầu thẻ chưa có giai đoạn, doanh thu, Leading (cần thêm dữ liệu deal vào lệnh).
+- Tổng quan list: thẻ bo 16, đệm 16; Tiến độ có ngày ở góc, thanh nhóm một hàng (cột nhóm | thanh | đếm | hạn hoặc "Trễ N ngày"), có hàng "Không có nhóm"; bỏ dòng "N việc đang mở · quá hạn" (đã có ở "Cần chú ý"); Cần chú ý tô vàng khi có việc trễ; Đội ngũ avatar chữ + vai trò dưới tên; Duyệt, Người duyệt, Ưu tiên list, Thư mục là bảng khoá-giá trị. Chưa có nút "Sửa" ở Đội ngũ (mở Cài đặt list thuộc R1).
+- Tài liệu: một hàng công cụ (tìm, Loại, Người tải, Lọc, Tải tài liệu lên chính); bảng Tài liệu | Nguồn | Bản | Người tải | Cập nhật, ô loại file màu theo đuôi. Xem trước vẫn là hộp thoại (mockup là cột phải; cột phải của trang là chi tiết việc của R1). Nút "Tải tài liệu lên" mockup đặt ở tiêu đề trang (R1): ở tab giữ một nút để không mất chức năng.
+- Workload nhân viên: ẩn T7/CN khi không ai có việc hay sức chứa ngày đó; có thì hiện để không mất dữ liệu.
+- Gantt `ROW_H` 36 thành 40: test `workhub-views` đổi theo hằng số.
 
 
 ### V1-R3
