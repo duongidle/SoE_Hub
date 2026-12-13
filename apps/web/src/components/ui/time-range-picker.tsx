@@ -221,7 +221,7 @@ export function TimeRangePanel({ value, onChange, quick = QUICK_RANGES.map((q) =
  * The button: "‹ [📅 Tháng 8/2023 ▾] ›". ‹ › step one period when the range is a month, quarter or year (a relative one becomes the specific
  * period); "Mọi thời gian", days and "N tháng gần nhất" have no arrows. Choosing in the panel applies at once and closes it.
  */
-export function TimeRangePicker({ value, onChange, quick, modes, testid = "time-picker", className, label = "Khoảng thời gian", modal }: {
+export function TimeRangePicker({ value, onChange, quick, modes, testid = "time-picker", className, label = "Khoảng thời gian", modal, footnote }: {
   value: PickerRange | undefined;
   onChange: (range: PickerRange | undefined) => void;
   quick?: string[];
@@ -231,6 +231,8 @@ export function TimeRangePicker({ value, onChange, quick, modes, testid = "time-
   label?: string;
   /** Opened from inside a dialog (see `Popover`). */
   modal?: boolean;
+  /** A small muted line under the panel (the dashboard says which date columns the range filters). */
+  footnote?: React.ReactNode;
 }) {
   const info = useTodayInfo();
   const [open, setOpen] = useState(false);
@@ -249,6 +251,7 @@ export function TimeRangePicker({ value, onChange, quick, modes, testid = "time-
           </Button>
         }>
         <TimeRangePanel value={value} onChange={(r) => { onChange(r); setOpen(false); }} quick={quick} modes={modes} />
+        {footnote && <p className="mt-2 border-t border-border-soft pt-2 text-xs text-muted-foreground" data-testid={`${testid}-note`}>{footnote}</p>}
       </Popover>
       {can && <Button variant="ghost" className={arrow} aria-label="Kỳ sau" data-testid={`${testid}-next`} onClick={() => step(1)}><ChevronRight size={14} aria-hidden /></Button>}
     </div>

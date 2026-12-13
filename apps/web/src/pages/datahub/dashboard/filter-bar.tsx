@@ -88,7 +88,7 @@ function Chips({ conds, picks, onRemove, onClearPick, onClearPicks }: { conds: D
  * It is the one-line form (design module12 12H-52): the range chip, "Lọc" (a panel with the conditions) and a small "Về mặc định" icon, drawn
  * (portal) into the row of the page that `slot` is part of.
  */
-export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefault, exactText, rangeLocked, picks, onClearPick, onClearPicks, trailing, slot }: {
+export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefault, exactText, rangeLocked, picks, onClearPick, onClearPicks, trailing, slot, timeNote }: {
   fields: FilterField[];
   value: DashFilters;
   onChange: (v: DashFilters) => void;
@@ -108,6 +108,8 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
   trailing?: React.ReactNode;
   /** The node of the page row the one-line form is drawn into; `null` while that node is not mounted yet. */
   slot: HTMLElement | null;
+  /** The line under the time picker: which date columns the range filters ("Lọc theo: ..."). */
+  timeNote?: string | null;
 }) {
   const conds = value.conditions ?? [];
   const setRange = (r: PickerRange | undefined) => {
@@ -130,7 +132,7 @@ export function FilterBar({ fields, value, onChange, custom, onReset, onSaveDefa
       {rangeLocked ? (
         <span className="px-1 text-xs text-muted-foreground" data-testid="filter-range-locked">Theo kỳ chung</span>
       ) : (
-        <TimeRangePicker value={value.range as PickerRange | undefined} onChange={setRange} label="Khoảng thời gian chung" testid="filter-range" />
+        <TimeRangePicker value={value.range as PickerRange | undefined} onChange={setRange} label="Khoảng thời gian chung" testid="filter-range" footnote={timeNote} />
       )}
       {(fields.length > 0 || n > 0) && (
         <Popover

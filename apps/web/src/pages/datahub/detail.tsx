@@ -81,7 +81,7 @@ function DatahubBody({ dh, tableId, current, dashboard }: { dh: DatahubBrief; ta
     <div className="flex min-h-0 flex-1" data-testid="datahub-body">
       {/* The name is the last breadcrumb; "Nhập dữ liệu" and "Chia sẻ" sit in the top bar, both secondary: the one main button of the screen is "Thêm dòng". Bảng and Dashboard are in the left bar (V1-D). */}
       <PageTitle items={items}>{dh.name}</PageTitle>
-      {sharing && <ShareDialog dh={dh} onClose={() => setSharing(false)} />}
+      {sharing && <ShareDialog dh={dh} dashboardId={dashboard?.id} onClose={() => setSharing(false)} />}
       {importing && <ImportDialog target={{ datahub: { id: dh.id, name: dh.name, access: dh.access, tables: importTables.map((t) => ({ id: t.id, name: t.name })) } }} onClose={() => setImporting(false)} />}
       <DatahubSide dh={dh} currentId={dashboard ? undefined : tableId} dashboardId={dashboard?.id} />
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", dashboard || !current ? "gap-2 px-4 py-3 sm:px-6" : "")}>

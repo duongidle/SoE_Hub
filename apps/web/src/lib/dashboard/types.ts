@@ -143,6 +143,8 @@ export interface DashboardFull extends DashboardBrief {
   datahub_name: string;
   /** Numbers are computed with the viewer's own rights (not the owner's). */
   as_viewer?: boolean;
+  /** Per chart (notes left out): the date columns the common time range filters it by, or that it ignores the common filters. */
+  time_columns?: { chart_id: string; columns: string[]; ignored: boolean }[];
 }
 
 export interface SharedDashboard {

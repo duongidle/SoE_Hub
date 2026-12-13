@@ -21,7 +21,7 @@ import { Id, Ts } from "../datahub/shared";
 import { readSetting } from "../system/settings-catalog";
 import { resolveSource, isUuid, type Ctx } from "./context";
 import { WORKHUB_TABLE_ID } from "../workspace/metric-source";
-import { GUEST_DATA_TYPE, checkViewerFilters, chartRowsOf, computeCtx, dashFields, savedMetricDefs, viewChart, viewDash, viewerChart, type ViewedDash } from "./dashboard-access";
+import { GUEST_DATA_TYPE, checkViewerFilters, chartRowsOf, computeCtx, dashFields, dashTimeColumns, savedMetricDefs, viewChart, viewDash, viewerChart, type ViewedDash } from "./dashboard-access";
 import {
   DashFull,
   MT_SETTINGS,
@@ -278,6 +278,7 @@ export const chartOperations = [
         default_filters: (v.config.filters ?? {}) as Record<string, unknown>,
         my_filters: ((prefs.rows[0] as { config: Record<string, unknown> } | undefined)?.config ?? null) as Record<string, unknown> | null,
         fields: await dashFields(cctx, v.datahubId, charts.map((c) => c.chart as unknown as ChartDef)),
+        time_columns: await dashTimeColumns(cctx, v.datahubId, charts.map((c) => ({ id: c.id, chart: c.chart as unknown as ChartDef }))),
         owner_name: v.ownerName,
         datahub_name: v.datahubName,
         as_viewer: !!v.config.as_viewer,

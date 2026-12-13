@@ -9,7 +9,7 @@ import { rethrowNameConflict } from "../datahub/errors";
 import { Id, Ts } from "../datahub/shared";
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { validateDefinition } from "./engine";
-import { dashFields } from "./dashboard-access";
+import { dashFields, dashTimeColumns } from "./dashboard-access";
 import { noteOpened } from "../home/recent";
 import type { Ctx } from "./context";
 
@@ -53,6 +53,7 @@ export const DashExtras = {
   owner_name: z.string().nullable(),
   datahub_name: z.string(),
   as_viewer: z.boolean().optional().describe("Dashboard tính số theo quyền của chính người xem (không phải của chủ)."),
+  time_columns: z.array(z.object({ chart_id: Id, columns: z.array(z.string()), ignored: z.boolean() })).optional().describe("Mỗi biểu đồ (trừ ghi chú): các cột ngày mà khoảng thời gian chung lọc theo; `ignored` = biểu đồ bỏ qua bộ lọc chung."),
 };
 export const DashFull = DashOut.extend({ charts: z.array(ChartOut), ...DashExtras });
 
@@ -157,7 +158,7 @@ export async function freeName(ctx: Ctx, datahubId: string, base: string): Promi
 }
 
 /** What a dashboard carries besides its charts: the viewer's role and filters, and the columns the common filter bar offers. */
-export async function dashExtras(ctx: Ctx, dashboardId: string, d: Raw, charts: ChartDef[]) {
+export async function dashExtras(ctx: Ctx, dashboardId: string, d: Raw, rows: { id: string; chart: ChartDef }[]) {
   const me = ctx.actor.userId;
   const cfg = (d.config ?? {}) as { filters?: Record<string, unknown>; guest_visible?: boolean };
   const prefs = await ctx.db.execute(sql`SELECT config FROM mt_dashboard_prefs WHERE /*scope*/ dashboard_id = ${dashboardId}::uuid AND user_id = ${me}::uuid`);
@@ -168,7 +169,8 @@ export async function dashExtras(ctx: Ctx, dashboardId: string, d: Raw, charts: 
     guest_visible: !!cfg.guest_visible,
     default_filters: cfg.filters ?? {},
     my_filters: ((prefs.rows[0] as { config: Record<string, unknown> } | undefined)?.config ?? null) as Record<string, unknown> | null,
-    fields: await dashFields(ctx, d.datahub_id as string, charts),
+    fields: await dashFields(ctx, d.datahub_id as string, rows.map((r) => r.chart)),
+    time_columns: await dashTimeColumns(ctx, d.datahub_id as string, rows),
     owner_name: h.full_name,
     datahub_name: h.name,
   };
@@ -206,7 +208,7 @@ export const dashboardOperations = [
       const d = await loadDash(ctx, i.dashboard_id);
       await noteOpened(ctx, "dashboard", i.dashboard_id);
       const charts = (await chartsOf(ctx, i.dashboard_id)).map(chartOut);
-      return { ...dashOut(d), charts, ...(await dashExtras(ctx, i.dashboard_id, d, charts.map((c) => c.chart as unknown as ChartDef))) };
+      return { ...dashOut(d), charts, ...(await dashExtras(ctx, i.dashboard_id, d, charts.map((c) => ({ id: c.id, chart: c.chart as unknown as ChartDef })))) };
     },
   }),
 
@@ -322,7 +324,7 @@ export const dashboardOperations = [
       ctx.audit({ type: "dashboard", id, details: { datahub_id: dh, name, copied_from: i.dashboard_id } });
       const copied = await loadDash(ctx, id);
       const charts = (await chartsOf(ctx, id)).map(chartOut);
-      return { ...dashOut(copied), charts, ...(await dashExtras(ctx, id, copied, charts.map((c) => c.chart as unknown as ChartDef))) };
+      return { ...dashOut(copied), charts, ...(await dashExtras(ctx, id, copied, charts.map((c) => ({ id: c.id, chart: c.chart as unknown as ChartDef })))) };
     },
   }),
 

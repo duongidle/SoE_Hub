@@ -12,6 +12,9 @@ import { Tip } from "@/components/ui/tooltip";
 import { AccessList, AccessSummary, AddPeopleRow, FoldSection, OwnerRow, PersonAccess, ShareFrame } from "./share-parts";
 import { dhKeys, getTable, listShares, removeShare, setShare, setShareOptions, sharedTagged, type Share, type ShareOptionsBody } from "@/lib/datahub/api";
 import type { DatahubBrief, TableDetail } from "@/lib/datahub/types";
+import { dashKeys, listDashboards } from "@/lib/dashboard/api";
+import type { DashboardBrief } from "@/lib/dashboard/types";
+import { DashboardShareDialog } from "./dashboard/share-dialog";
 
 const keyOf = (datahubId: string) => ["dh-shares", datahubId] as const;
 
@@ -41,7 +44,17 @@ const accessAt = (shares: Share[], scope: string): Access[] => {
  * at the top drives the whole box: who is added, who is listed, and (for a table) the row-level rights. A person with both a whole-datahub
  * share and a share of the table really has the higher of the two (the server takes the best level), so a weaker table share carries a note.
  */
-export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => void }) {
+export function ShareDialog({ dh, onClose, dashboardId }: { dh: DatahubBrief; onClose: () => void; /** The dashboard that is open on the page: the box starts on it. */ dashboardId?: string }) {
+  const dashQ = useQuery({ queryKey: dashKeys.list(dh.id), queryFn: () => listDashboards(dh.id) });
+  const [dashSel, setDashSel] = useState<string | null>(dashboardId ?? null);
+  const dash = dashSel ? dashQ.data?.find((d) => d.id === dashSel) : undefined;
+  // A dashboard is shared with its own box (the one of the dashboard menu); the scope list of this box only leads to it.
+  if (dash) return <DashboardShareDialog dashboard={dash} ownerId={dh.owner_id} datahubId={dh.id} onClose={onClose} />;
+  if (dashSel && dashQ.isLoading) return null;
+  return <DatahubShareDialog dh={dh} onClose={onClose} dashboards={dashQ.data ?? []} onPickDashboard={setDashSel} />;
+}
+
+function DatahubShareDialog({ dh, onClose, dashboards, onPickDashboard }: { dh: DatahubBrief; onClose: () => void; dashboards: DashboardBrief[]; onPickDashboard: (id: string) => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: keyOf(dh.id), queryFn: () => listShares(dh.id) });
   const [scope, setScope] = useState("");
@@ -88,7 +101,7 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
         {!q.isLoading && !q.error && <AccessSummary total={rows.length + 1} parts={[{ n: 1, label: "chủ sở hữu" }, ...counts]} />}
         <Select
           value={scope}
-          onChange={(e) => setScope(e.target.value)}
+          onChange={(e) => (e.target.value.startsWith("dash:") ? onPickDashboard(e.target.value.slice(5)) : setScope(e.target.value))}
           aria-label="Phạm vi chia sẻ"
           leading={<span className="inline-flex items-center gap-1.5 text-[13px]">{scope === "" ? <Layers size={16} /> : <Table2 size={16} />}Phạm vi:</span>}
         >
@@ -96,6 +109,11 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
           {dh.tables.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
+          {dashboards.length > 0 && (
+            <optgroup label="Dashboard">
+              {dashboards.map((d) => <option key={d.id} value={`dash:${d.id}`}>{d.name}</option>)}
+            </optgroup>
+          )}
         </Select>
         <AddShare dh={dh} scope={scope} noted={noted} />
         <AccessList testid="share-list">

@@ -6,6 +6,7 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
+import { timeNotes } from "@/lib/dashboard/time-note";
 import { createChart, dashKeys, deleteChart, getChartCsv, getDashboard, resetMyFilters, saveLayout, saveMyFilters, updateDashboard, viewDashboard } from "@/lib/dashboard/api";
 import { crossFiltersOf } from "@/lib/dashboard/chart-data";
 import { TYPE_LABELS, chartTitle } from "@/lib/dashboard/config";
@@ -284,6 +285,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
     return r;
   };
 
+  const tn = useMemo(() => timeNotes(q.data ?? {}), [q.data]);
   const cards: GridCard[] = useMemo(
     () =>
       (q.data?.charts ?? []).map((r, i) => ({
@@ -292,6 +294,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
         min: minSizeOf(r.chart.type),
         title: chartTitle(r.chart, i),
         subtitle: sourceNames(r.chart, dh),
+        hint: tn.hint(r.id),
         compact: r.chart.type === "kpi",
         menu: (
           <CardMenu
@@ -325,7 +328,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
           />
         ),
       })),
-    [q.data, datahubId, filtersFor, viewFilters, mature, picks, owner, dup, pickChart, dh],
+    [q.data, datahubId, filtersFor, viewFilters, mature, picks, owner, dup, pickChart, dh, tn],
   );
 
   if (q.isLoading) return <Skeleton className="h-64 w-full" aria-busy="true" aria-label="Đang tải dashboard" />;
@@ -369,6 +372,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
           onSaveDefault={owner ? () => saveDefault.mutate() : undefined}
           exactText={!owner}
           rangeLocked={!!period}
+          timeNote={tn.note}
           picks={pickList}
           onClearPick={(id) => setPicks((p) => { const { [id]: _g, ...rest } = p; void _g; return rest; })}
           onClearPicks={() => setPicks({})}

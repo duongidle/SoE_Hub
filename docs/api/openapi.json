@@ -123944,6 +123944,35 @@
                         "as_viewer": {
                           "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
                           "type": "boolean"
+                        },
+                        "time_columns": {
+                          "description": "Mỗi biểu đồ (trừ ghi chú): các cột ngày mà khoảng thời gian chung lọc theo; `ignored` = biểu đồ bỏ qua bộ lọc chung.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chart_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "ignored": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "chart_id",
+                              "columns",
+                              "ignored"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -124933,6 +124962,35 @@
                         "as_viewer": {
                           "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
                           "type": "boolean"
+                        },
+                        "time_columns": {
+                          "description": "Mỗi biểu đồ (trừ ghi chú): các cột ngày mà khoảng thời gian chung lọc theo; `ignored` = biểu đồ bỏ qua bộ lọc chung.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chart_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "ignored": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "chart_id",
+                              "columns",
+                              "ignored"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -128915,6 +128973,35 @@
                         "as_viewer": {
                           "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
                           "type": "boolean"
+                        },
+                        "time_columns": {
+                          "description": "Mỗi biểu đồ (trừ ghi chú): các cột ngày mà khoảng thời gian chung lọc theo; `ignored` = biểu đồ bỏ qua bộ lọc chung.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chart_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "ignored": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "chart_id",
+                              "columns",
+                              "ignored"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -130820,6 +130907,35 @@
                         "as_viewer": {
                           "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
                           "type": "boolean"
+                        },
+                        "time_columns": {
+                          "description": "Mỗi biểu đồ (trừ ghi chú): các cột ngày mà khoảng thời gian chung lọc theo; `ignored` = biểu đồ bỏ qua bộ lọc chung.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chart_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "ignored": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "chart_id",
+                              "columns",
+                              "ignored"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [

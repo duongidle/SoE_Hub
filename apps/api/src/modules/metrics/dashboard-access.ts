@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import { AppError } from "@soe/shared";
-import { DashboardConfigSchema, MetricDefSchema, parseJson, type ChartDef, type DashboardConfig, type MetricDef } from "@soe/metrics";
+import { DashboardConfigSchema, MetricDefSchema, parseDerived, parseJson, type ChartDef, type DashboardConfig, type MetricDef } from "@soe/metrics";
 import { guestCanAccess } from "../guest";
 import { resolveSource, type Ctx } from "./context";
-
+import { normName } from "../datahub/table-schema";
 type Raw = Record<string, unknown>;
 
 /**
@@ -79,6 +79,48 @@ export async function savedMetricDefs(cctx: Ctx, datahubId: string, charts: Char
   const res = await cctx.db.execute(sql`SELECT id, name, config FROM mt_metrics WHERE /*scope*/ datahub_id = ${datahubId}::uuid AND id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND deleted_at IS NULL`);
   for (const r of res.rows as Raw[]) out.set(r.id as string, { name: r.name as string, def: parseJson(MetricDefSchema, r.config, `Chỉ số "${r.name as string}"`) });
   return out;
+}
+
+export interface ChartTimeColumns {
+  chart_id: string;
+  /** The date columns (time.field) the dashboard's common time range filters this chart by; empty when none of its series has one. */
+  columns: string[];
+  /** The chart asked to ignore the common filters. */
+  ignored: boolean;
+}
+
+const TIME_DEPTH = 5;
+
+/** The date columns of a metric definition: its own `time.field` (a series may override it), or, for a derived metric, those of the metrics in its formula. */
+async function timeFieldsOf(cctx: Ctx, datahubId: string, def: MetricDef, override: string | undefined, depth: number, out: Set<string>): Promise<void> {
+  if (def.formula === undefined) {
+    const f = override ?? def.time?.field;
+    if (f) out.add(f);
+    return;
+  }
+  if (depth >= TIME_DEPTH) return;
+  for (const name of parseDerived(def.formula).names) {
+    const r = await cctx.db.execute(sql`SELECT config FROM mt_metrics WHERE /*scope*/ datahub_id = ${datahubId}::uuid AND name_norm = ${normName(name)} AND deleted_at IS NULL`);
+    const row = r.rows[0] as { config: unknown } | undefined;
+    if (row) await timeFieldsOf(cctx, datahubId, parseJson(MetricDefSchema, row.config, `Chỉ số "${name}"`), undefined, depth + 1, out);
+  }
+}
+
+/** Per chart: which date columns the common time range of the dashboard filters (for the label under the time picker and the chart's tooltip). Note charts are left out. */
+export async function dashTimeColumns(cctx: Ctx, datahubId: string, charts: { id: string; chart: ChartDef }[]): Promise<ChartTimeColumns[]> {
+  const saved = await savedMetricDefs(cctx, datahubId, charts.map((c) => c.chart));
+  const res: ChartTimeColumns[] = [];
+  for (const c of charts) {
+    if (c.chart.type === "note") continue;
+    if (c.chart.options?.ignore_filters) { res.push({ chart_id: c.id, columns: [], ignored: true }); continue; }
+    const cols = new Set<string>();
+    for (const s of c.chart.series) {
+      const def = s.metric ?? (s.metric_id ? saved.get(s.metric_id)?.def : undefined);
+      if (def) await timeFieldsOf(cctx, datahubId, def, s.time?.field, 0, cols);
+    }
+    res.push({ chart_id: c.id, columns: [...cols], ignored: false });
+  }
+  return res;
 }
 
 export interface FilterField {

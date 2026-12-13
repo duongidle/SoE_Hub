@@ -15,6 +15,8 @@ export interface GridCard {
   title: string;
   /** Small line under the title: the table(s) the chart reads. */
   subtitle?: string;
+  /** Tooltip of the title: which date column the common time range filters this chart by. */
+  hint?: string;
   /** A KPI card: short, the title and the menu on top of the number (the menu shows on hover or focus). */
   compact?: boolean;
   /** Menu button of the card (view actions for everyone; Sửa, Nhân bản, Xoá for the owner). */
@@ -145,7 +147,7 @@ export function DashboardGrid({ cards, onCommit, readOnly, looseKpi }: { cards: 
             <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1.5" : "mb-3.5")}>
               {!c.compact && handle}
               <div className={cn("min-w-0 flex-1", c.compact ? "pr-10" : "flex items-baseline gap-2")}>
-                <h3 className={cn(c.compact ? "line-clamp-2 text-xs font-normal leading-snug text-muted-foreground [overflow-wrap:anywhere]" : "truncate text-[15px] font-semibold text-foreground")} title={c.title}>{c.title}</h3>
+                <h3 className={cn(c.compact ? "line-clamp-2 text-xs font-normal leading-snug text-muted-foreground [overflow-wrap:anywhere]" : "truncate text-[15px] font-semibold text-foreground")} title={c.hint ? `${c.title}\n${c.hint}` : c.title}>{c.title}</h3>
                 {c.subtitle && !c.compact && <p className="truncate text-xs text-muted-foreground" title={c.subtitle}>{c.subtitle}</p>}
               </div>
               <div className={cn("flex shrink-0 items-center", c.compact && "absolute right-2 top-2 z-10 rounded-md bg-card opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100")}>{c.compact && handle}{c.menu}</div>
