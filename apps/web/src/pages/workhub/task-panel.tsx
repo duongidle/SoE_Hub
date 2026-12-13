@@ -23,6 +23,7 @@ import { Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, Ta
 import { Comments } from "./comments";
 import { ApprovalChain, ForwardDialog, type ForwardKind } from "./approval-actions";
 import { RowField } from "./row-bits";
+import { InlineText } from "./inline-text";
 import { TickButton } from "./task-row";
 import type { TaskDetail } from "./types";
 import { useTick } from "./use-tick";
@@ -213,7 +214,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
     <div className="flex items-center gap-2" data-testid="task-head">
       <TickButton task={t} mine={t.assignee_id === me} onTick={() => void writes.current.then(() => tick(t))} />
       {t.due_date && <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-medium tabular-nums ${late ? "bg-bad-bg text-bad" : "bg-primary-soft text-primary"}`}>{dueText(t.due_date, t.due_at, today)}</span>}
-      <span className="inline-flex h-7 min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-lg bg-muted px-2.5 text-xs text-foreground"><Flag size={12} aria-hidden className="shrink-0 text-muted-foreground" /><span className="truncate">{t.priority ? `Ưu tiên ${PRIORITY_LABEL[t.priority]}` : "Ưu tiên: —"}</span></span>
+      <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-muted px-2.5 text-xs text-foreground"><Flag size={12} aria-hidden className="shrink-0 text-muted-foreground" /><span className="truncate">{t.priority ? PRIORITY_LABEL[t.priority] : "Ưu tiên"}</span></span>
       <span className="flex-1" />
       <TaskFocus compact taskId={t.id} open={open} focus={t.focus} onSticky={docked ? undefined : onClose} />
       {menu}
@@ -367,9 +368,10 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             )}
             {t.kind === "meeting" && (
               <>
-                <Row label="Khách"><Input defaultValue={t.meeting?.guest ?? ""} key={`g${t.version}`} disabled={!ownEdit} aria-label="Khách" maxLength={200} onBlur={(e) => meetingEdit("guest", e.target.value.trim())} /></Row>
-                <Row label="Địa điểm"><Input defaultValue={t.meeting?.place ?? ""} key={`p${t.version}`} disabled={!ownEdit} aria-label="Địa điểm" maxLength={300} onBlur={(e) => meetingEdit("place", e.target.value.trim())} /></Row>
-                <Row label="Link họp"><Input defaultValue={t.meeting?.link ?? ""} key={`l${t.version}`} disabled={!ownEdit} aria-label="Link họp" maxLength={500} onBlur={(e) => meetingEdit("link", e.target.value.trim())} /></Row>
+                <h3 className="pb-0.5 pt-3 text-sm font-semibold">Thông tin họp</h3>
+                <Row label="Khách"><InlineText label="Khách" value={t.meeting?.guest ?? ""} key={`g${t.version}`} placeholder="Thêm khách" disabled={!ownEdit} maxLength={200} onCommit={(v) => meetingEdit("guest", v)} /></Row>
+                <Row label="Địa điểm"><InlineText label="Địa điểm" value={t.meeting?.place ?? ""} key={`p${t.version}`} placeholder="Thêm địa điểm" disabled={!ownEdit} maxLength={300} onCommit={(v) => meetingEdit("place", v)} /></Row>
+                <Row label="Link họp"><InlineText label="Link họp" value={t.meeting?.link ?? ""} key={`l${t.version}`} placeholder="Thêm link họp" disabled={!ownEdit} maxLength={500} onCommit={(v) => meetingEdit("link", v)} /></Row>
               </>
             )}
           </div>
@@ -380,15 +382,15 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             <Attachments taskId={t.id} drive={t.drive} region="description" items={t.attachments} editable={ownEdit} />
           </section>
           <section aria-label="Kết quả" className="flex flex-col gap-1.5">
-            <RichField taskId={t.id} region="result" label="Kết quả" title={t.kind === "meeting" ? "Biên bản" : "Kết quả"} content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
+            <RichField taskId={t.id} region="result" label="Kết quả" title={t.kind === "meeting" ? "Biên bản" : "Kết quả"} meeting={t.kind === "meeting"} content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
             <RegionFields taskId={t.id} fields={t.fields} region="result" flag={resultFlag} track={track} rowId={rowId} />
             <Attachments taskId={t.id} drive={t.drive} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
           </section>
 
-          {!t.parent_id && (
+          {!t.parent_id && !(t.kind === "meeting" && t.children.length === 0) && (
             <section aria-label="Việc con" className="flex flex-col gap-1.5" data-testid="children">
               <h3 className="text-sm font-semibold">Việc con {t.children.length > 0 && <span className="font-normal tabular-nums text-muted-foreground">{t.children.filter((c) => c.status === "done").length}/{t.children.length}</span>}</h3>
-              <ul className="rounded-[10px] border border-border-soft">
+              {t.children.length > 0 && <ul className="rounded-[10px] border border-border-soft">
                 {t.children.map((c) => (
                   <li key={c.id} className="flex items-center gap-1 border-b border-border-soft last:border-b-0" data-testid="child-row">
                     <TickButton task={{ status: c.status, priority: null, name: c.name, kind: "task" }} mine={c.assignee_id === me} onTick={() => void tick({ id: c.id, name: c.name, status: c.status, version: c.version })} />
@@ -397,11 +399,11 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
                     {c.due_date && <span className="shrink-0 pr-2 text-xs tabular-nums text-muted-foreground">{dueText(c.due_date, null, today)}</span>}
                   </li>
                 ))}
-              </ul>
+              </ul>}
               {open && t.kind === "task" && (
                 <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const name = newChild.trim(); if (!name) return; void act(() => post(`/workspace/tasks`, { name, parent_id: t.id, assignee_id: t.assignee_id ?? undefined })).then((r) => r && setNewChild("")); }}>
-                  <Input value={newChild} onChange={(e) => setNewChild(e.target.value)} placeholder="Thêm việc con" aria-label="Thêm việc con" maxLength={200} />
-                  <Button type="submit" variant="secondary" disabled={!newChild.trim()}>Thêm</Button>
+                  <Input value={newChild} onChange={(e) => setNewChild(e.target.value)} placeholder="+ Thêm việc con" aria-label="Thêm việc con" maxLength={200} className="!border-transparent !bg-transparent !px-2 !text-[13px] hover:!bg-muted focus:!border-border focus:!bg-card" />
+                  {newChild.trim() && <Button type="submit" variant="secondary">Thêm</Button>}
                 </form>
               )}
             </section>

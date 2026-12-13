@@ -1213,3 +1213,14 @@ Một lượt e2e desktop cả bộ sau V1-R1…R4 (commit dda1263): 230 pass, 1
 - **Danh sách việc cụ thể** không còn ở Tổng quan; "Mở Thông báo" và thẻ dẫn tới tab Cần xử lý (lọc theo nhóm, `category` nằm trong URL). Nút "Xong"/"Nhắc lại sau" vẫn ở trang Thông báo.
 - **Tiền KPI gọn:** `formatCompact(v, { money: true })`: tỷ 2 chữ số thập phân, triệu 1, dưới 1 triệu giữ số đủ; thẻ có `title` là số đầy đủ. Áp cho thẻ KPI dashboard (Tổng quan, Datahub, Deal) và 3 ô Forecast ở Dashboard Deal. Bảng, grid, export, trang Thanh toán giữ số đủ. Lệch: ô KPI vẫn chưa có đường xu hướng nhỏ như mockup (ngoài phạm vi bước này).
 - **Khung/viền/bóng:** thẻ dùng một công thức `rounded-card bg-card shadow-surface` (trước đó có 3 công thức: vòng soft, `border-border` + `shadow-card`, `rounded-2xl` + viền soft); popup một công thức `rounded-pop shadow-pop`; hộp thoại/ngăn `shadow-dialog`. Thay tự động theo chuỗi class ở `pages/**` và `components/**` (không đụng ngăn chi tiết việc Workhub, `deal-screen.tsx` của V1-S1). Còn viền riêng có lý do: sơ đồ tổ chức (viền theo trạng thái chọn), ô nhập/nút/chip (đúng quy tắc ô nhập).
+
+### V1-S1
+
+- **Chi tiết việc:** bố cục đã theo mockup ChiTiet từ V1-B; sửa phần lệch còn lại. Thông tin Họp (Khách, Địa điểm, Link họp) là chữ bấm để sửa (`inline-text.tsx` `InlineText`), trống hiện "Thêm khách…" mờ trong một dòng, dưới tiêu đề "Thông tin họp"; không còn ô nhập trống. Giữ đủ chức năng, lưu khi rời ô hoặc Enter, Esc bỏ.
+- Chip ưu tiên ở đầu ngăn chỉ ghi mức ("Cao", "Trung bình", "Thấp"; chưa đặt: "Ưu tiên") và không bị cắt chữ; mockup ghi "Ưu tiên: chưa đặt" nhưng ngăn 400px không đủ chỗ.
+- Hàng Đính kèm file / Dán link Drive nhẹ như chữ liên kết (nút ghost nhỏ), khớp mockup; ô dán link nhỏ lại.
+- Gợi ý ô Mô tả gộp một dòng như mockup ("Xong thì có gì? · …"); Biên bản của việc Họp có gợi ý riêng.
+- Việc Họp không hiện khối Việc con khi chưa có việc con (không thêm được việc con vào Họp); việc thường chưa có việc con hiện ô "+ Thêm việc con" gọn, nút Thêm chỉ hiện khi có chữ.
+- Dòng gắn: Đổi/Gỡ cùng dòng với link deal (trước đó tách dòng).
+- Lịch sử: thêm nhãn và cách đọc cho các trường server ghi mà web chưa dịch (`completed_at`, `watchers`, `tags`, `is_private`, `current_approver_id`, `row_id`, `attachments`…); trước đó hiện tên trường thô và "→" rỗng.
+- **Việc theo deal trống: không phải lỗi số liệu.** Màn liệt kê việc rồi nhóm theo deal; deal chưa có việc không có dòng nào để nhóm. View mặc định là view cuối của bảng Deals ("Chưa có việc tiếp theo": chính các deal chưa có việc), nên thân trang trống dù chip đếm 500. Mockup vẽ deal chưa có việc thành khối riêng ("Chưa có việc tiếp theo", Áp mẫu, +): cần đổi server (trả cả deal chưa có việc), đang chờ Opus quyết.
