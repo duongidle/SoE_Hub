@@ -40,8 +40,13 @@ export const ACCENTS: Record<AccentId, AccentDef> = {
   slate: { label: "Xám than", light: { primary: "#334155", hover: "#1e293b", soft: "#eff0f1", border: "#c6cacf", ring: "#334155", selected: "#e7e8eb", calc: "#5c6777", barFoot: "#cbd5e1" }, dark: { primary: "#94a3b8", hover: "#cbd5e1", soft: "#292d3c", border: "#485061", ring: "#94a3b8", selected: "#373d4d", calc: "#64748b", barFoot: "#4d5566" } },
 };
 
+/** Seasonal decoration drawn under the cards (`assets/themes/decor.tsx`, mounted once in the shell). */
+export type DecorId = "noel" | "tet" | "trung_thu" | "thu";
+
 export interface PageDef {
   label: string;
+  /** Seasonal corner drawing behind the cards (V1.2-U18); none for the plain tones. */
+  decor?: DecorId;
   /** Value of --workspace (the area behind the cards); Classic sets nothing. */
   light: string | null;
   dark: string;
@@ -53,6 +58,10 @@ export const PAGES: Record<PageId, PageDef> = {
   sky: { label: "Trời", light: "#f3f7fc", dark: "#0f1520" },
   mint: { label: "Bạc hà", light: "#f3f9f6", dark: "#0e1915" },
   lilac: { label: "Tím nhạt", light: "#f7f5fd", dark: "#141222" },
+  noel: { label: "Giáng sinh", light: "#f4f7fa", dark: "#0f151b", decor: "noel" },
+  tet: { label: "Tết", light: "#fcf7ee", dark: "#19130d", decor: "tet" },
+  trung_thu: { label: "Trung thu", light: "#fbf5e6", dark: "#16130e", decor: "trung_thu" },
+  thu: { label: "Mùa thu", light: "#faf4ec", dark: "#17120e", decor: "thu" },
 };
 
 export const MODE_LABELS = { light: "Sáng", dark: "Tối", system: "Theo hệ thống" } as const;

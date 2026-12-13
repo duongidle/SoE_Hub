@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { SaveStatus } from "@/components/ui/save-status";
+import { ThemeDecor } from "@/assets/themes/theme-decor";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronLeft, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
@@ -352,7 +353,8 @@ export function Shell() {
             </Dialog.Content>
           </Dialog.Portal>
 
-          <div className="flex min-w-0 flex-1 flex-col bg-workspace">
+          <div className="relative isolate flex min-w-0 flex-1 flex-col bg-workspace">
+            <ThemeDecor />
             <header className="z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border-soft bg-card px-4 lg:pl-6 lg:pr-5">
               <Dialog.Trigger asChild>
                 <Button variant="ghost" className="shrink-0 !px-2 lg:hidden" aria-label="Mở menu" aria-expanded={open}>

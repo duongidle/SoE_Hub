@@ -1261,3 +1261,10 @@ Tên hiển thị của skill AI Hub (Module 8 mục 4.1, Dương 14/12).
 
 ## Hộp chia sẻ: hàng Chủ sở hữu (14/12/2026)
 - `OwnerRow` (`share-parts.tsx`) có dòng email như `PersonAccess` (luôn có chỗ cho dòng đó, kể cả trống), nên cao bằng các hàng khác.
+
+## V1.2-U18 Nền trong trang: lưới xem trước và concept theo mùa (14/12/2026)
+- Thay `Segmented` bằng lưới thẻ xem trước (`PageGrid`, `pages/appearance.tsx`): radiogroup, một tab stop, mũi tên đổi và chọn; thumbnail 3:2 vẽ theo tông sáng hoặc tối của chế độ đang chọn; testid giữ `theme-page`, `page-<mã>`. Mobile 2 cột (3 từ 480px, 4 từ 640px).
+- Mã mới ở `PAGE_IDS`: `noel`, `tet`, `trung_thu`, `thu` (server chỉ kiểm mã hợp lệ, không đổi). `PAGES` thêm field `decor`.
+- Trang trí: `apps/web/src/assets/themes/decor.tsx` (SVG inline tự vẽ: nhánh thông + châu + bông tuyết; mai vàng góc dưới phải, đào hồng góc dưới trái, cánh rơi thưa; đèn lồng + trăng; lá phong) và `theme-decor.tsx` (`ThemeDecor`, gắn một chỗ ở `shell.tsx` làm con đầu của vùng workspace `relative isolate`, `-z-10`, `top-12` để dưới top bar). Kích thước theo biến `--dw`; thumbnail dùng chính các hình này, nhỏ hơn. Tĩnh, không chuyển động. Tối: `brightness(.7) saturate(.8)`, opacity .7.
+- Chọn góc dưới thay vì góc trên vì thẻ và thanh lọc phủ kín phía trên; trang dài thì trang trí bị thẻ che, đúng ý (nằm dưới thẻ).
+- Test: typecheck, eslint file sửa, vitest `apps/web/test/appearance.test.ts` (PAGE_IDS 10 mã, tương phản chữ trên 4 tông tối mới) và `apps/api/test/home.test.ts`. Không e2e (`stage12h47` dùng `page-cream`, testid giữ). Ảnh scratchpad `u18-*.png`.

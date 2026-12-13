@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 export const THEME_MODES = ["light", "dark", "system"] as const;
 export const ACCENT_IDS = ["classic", "blue", "teal", "green", "orange", "pink", "maroon", "slate"] as const;
-export const PAGE_IDS = ["classic", "grey", "cream", "sky", "mint", "lilac"] as const;
+export const PAGE_IDS = ["classic", "grey", "cream", "sky", "mint", "lilac", "noel", "tet", "trung_thu", "thu"] as const;
 
 export type ThemeMode = (typeof THEME_MODES)[number];
 export type AccentId = (typeof ACCENT_IDS)[number];

@@ -16,7 +16,7 @@ describe("appearance tables (12H-47)", () => {
     expect(Object.keys(ACCENTS).sort()).toEqual([...ACCENT_IDS].sort());
     expect(Object.keys(PAGES).sort()).toEqual([...PAGE_IDS].sort());
     expect(ACCENT_IDS.length).toBe(8);
-    expect(PAGE_IDS.length).toBe(6);
+    expect(PAGE_IDS.length).toBe(10);
   });
 
   // AA for normal text is 4.5. All accents are used for small text (links, chips, active menu), so no accent is allowed the 3.0 of large text.

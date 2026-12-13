@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { ACCENT_IDS, DEFAULT_THEME, PAGE_IDS, THEME_MODES, type ThemeMode, type ThemePref } from "@soe/shared";
-import { Segmented } from "@/components/ui/segmented";
+import type { KeyboardEvent } from "react";
+import { ACCENT_IDS, DEFAULT_THEME, PAGE_IDS, THEME_MODES, type PageId, type ThemeMode, type ThemePref } from "@soe/shared";
+import { DecorArt } from "@/assets/themes/decor";
 import { ErrorText, PageTitle } from "@/components/ui/form";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-rows";
-import { ACCENTS, applyTheme, MODE_LABELS, PAGES } from "@/lib/appearance";
+import { ACCENTS, applyTheme, isDark, MODE_LABELS, PAGES } from "@/lib/appearance";
 import { fetchTheme, saveTheme, THEME_KEY } from "@/lib/appearance-sync";
 import type { PageAction } from "@/lib/page-actions";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,50 @@ function Preview({ page, card, accent }: { page: string; card: string; accent: s
           {[30, 55, 40, 70, 60].map((h, i) => <i key={i} className="flex-1 rounded-[2px]" style={{ height: `${h}%`, background: accent }} />)}
         </span>
       </span>
+    </div>
+  );
+}
+
+/** Thumbnail of a page tone: the tone, a thin rail and two white cards, and the seasonal drawing of that tone if it has one (V1.2-U18). */
+function PageThumb({ id, dark }: { id: PageId; dark: boolean }) {
+  const p = PAGES[id];
+  const tone = dark ? p.dark : (p.light ?? "#f8f9fc");
+  const card = dark ? PREVIEW.dark.card : PREVIEW.light.card;
+  return (
+    <span className="relative block aspect-[3/2] w-full overflow-hidden" style={{ background: tone, ["--dw" as string]: "68px" }} aria-hidden>
+      <span className="absolute inset-y-1.5 left-1.5 w-2 rounded-[3px]" style={{ background: card }} />
+      <span className="absolute left-5 right-1.5 top-1.5 h-2 rounded-[3px]" style={{ background: card }} />
+      <span className="absolute bottom-1.5 left-5 right-[52%] top-5 rounded-[4px]" style={{ background: card }} />
+      <span className="absolute bottom-1.5 left-[52%] right-1.5 top-5 rounded-[4px]" style={{ background: card }} />
+      {p.decor && <span className="absolute inset-0" style={dark ? { filter: "brightness(.75) saturate(.85)", opacity: 0.85 } : undefined}><DecorArt id={p.decor} /></span>}
+    </span>
+  );
+}
+
+/** Radio grid of page tones: arrow keys move and choose, one tab stop. */
+function PageGrid({ value, dark, onChange }: { value: PageId; dark: boolean; onChange: (id: PageId) => void }) {
+  const move = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = PAGE_IDS[(PAGE_IDS.indexOf(value) + step + PAGE_IDS.length) % PAGE_IDS.length]!;
+    onChange(next);
+    requestAnimationFrame(() => e.currentTarget.querySelector<HTMLElement>(`[data-testid="page-${next}"]`)?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label="Nền trong trang" data-testid="theme-page" onKeyDown={move} className="grid grid-cols-2 gap-3.5 p-3.5 min-[480px]:grid-cols-3 sm:grid-cols-4">
+      {PAGE_IDS.map((id) => {
+        const on = value === id;
+        return (
+          <button key={id} type="button" role="radio" aria-checked={on} aria-label={PAGES[id].label} tabIndex={on ? 0 : -1} data-testid={`page-${id}`} onClick={() => onChange(id)} className="group flex flex-col gap-1.5 text-left focus-visible:outline-none">
+            <span className={cn("relative block overflow-hidden rounded-lg border transition-colors group-focus-visible:outline group-focus-visible:outline-1 group-focus-visible:outline-primary", on ? "border-primary" : "border-border group-hover:border-primary-border")}>
+              <PageThumb id={id} dark={dark} />
+              {on && <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check size={11} aria-hidden /></span>}
+            </span>
+            <span className={cn("text-[13px]", on ? "font-semibold text-foreground" : "text-muted-foreground")}>{PAGES[id].label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -82,9 +127,10 @@ export function AppearancePage() {
             })}
           </div>
         </SettingsRow>
-        <SettingsRow label="Nền trong trang" hint="Nền sau các thẻ của mọi trang">
-          <Segmented label="Nền trong trang" value={theme.page} onChange={(page) => set({ page })} testid="theme-page" items={PAGE_IDS.map((id) => ({ value: id, label: PAGES[id].label, testid: `page-${id}` }))} />
-        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Nền trong trang">
+        <PageGrid value={theme.page} dark={isDark(theme.mode)} onChange={(page) => set({ page })} />
       </SettingsSection>
     </div>
   );
