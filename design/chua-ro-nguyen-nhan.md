@@ -44,3 +44,4 @@ Mỗi mục ghi: tên test hoặc chỗ lỗi, lệnh, tần suất, đã thử 
 - Opus gác 04/12: kiểm lại ở lần kiểm thử cuối stage kế tiếp khi không có agent nào chạy song song; còn đỏ thì chạy lặp đúng test, giữ output lượt đỏ.
 
 - **12/12/2026, nhánh `automation`:** "Unhandled error: Không tìm thấy form" thấy một lần khi chạy gộp khoảng 50 file vitest (automation, form, notify, onboarding…). Chạy lặp 4 lượt (57 file, 19 file ×3) không thấy lại. Nghi: promise không được await trong test form/onboarding bị từ chối sau khi dữ liệu đổi.
+- **13/12/2026, nhánh `automation`, vitest cả bộ (`89b0daf`):** `datahub-claim-next`, `deal-period-import`, `deal-period-rounding` hết 20 s, `metrics-perf` 3155 ms > 1000 ms, `metrics-share-3c2` nhật ký chia sẻ `[true,true,true,false]`. Chạy riêng đều pass; nhánh không chạm các module này. Xem lại ở kiểm thử đóng v1.
