@@ -130,12 +130,15 @@ const ROW = "flex min-h-14 items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-mu
 
 /** The owner always opens the list; no menu, nothing to change. */
 export function OwnerRow({ id, name }: { id: string; name?: string | null }) {
-  const info = usePersonInfo(id, !name);
+  const info = usePersonInfo(id, true);
   const full = name ?? info.data?.full_name ?? "…";
+  const email = info.data?.email ?? "";
   return (
     <li className={cn(ROW, "hover:bg-transparent")} data-testid="share-owner">
       <div className="min-w-0 flex-1">
         <PersonChip person={{ id, full_name: full }} avatarClassName="size-7" className="text-[13px] font-medium" />
+        {/* the email line is always there (even empty) so the owner row is as tall as the others */}
+        <div className="min-h-4 truncate pl-9 text-xs text-muted-foreground" title={email}>{email}</div>
       </div>
       <span className="ml-auto shrink-0 px-2 text-[13px] text-muted-foreground">Chủ sở hữu</span>
     </li>
@@ -184,7 +187,7 @@ export function PersonAccess<P extends string>({ person, grant, permissions, tes
     <li className={ROW} data-testid={testid}>
       <div className="min-w-0 flex-1">
         <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
-        <div className="truncate pl-9 text-xs text-muted-foreground" title={email}>{email}</div>
+        <div className="min-h-4 truncate pl-9 text-xs text-muted-foreground" title={email}>{email}</div>
       </div>
       {grant.inherited ? (
         <div className="flex shrink-0 flex-col items-end px-2 text-[13px] text-muted-foreground">
