@@ -1,21 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { TopNavLink } from "@/components/ui/top-action";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PanelLeftClose, PanelLeftOpen, PenLine, Tag, type LucideIcon } from "lucide-react";
+import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PanelLeftClose, PanelLeftOpen, Plus, Tag, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
+import { ACTION_OPS } from "@/components/ui/action-icons";
+import { useReviewQueue } from "../review/review-link";
 import { SidePanel } from "@/components/ui/side-panel";
 import { useCollapsed } from "../datahub/side-nav";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { MineList } from "./mine";
 import { cn } from "@/lib/utils";
-import { ReviewLink } from "../review/review-link";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { formatRelative } from "@soe/shared";
-import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { CATEGORY_LABEL, SearchBox, Snippet, TYPE_LABEL } from "../library/common";
 import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
 import { ArticleCover, CAT_ICON } from "./cover";
@@ -133,6 +132,7 @@ function TreeItem({ label, count, active, onClick, testid, icon: Icon }: { label
 
 export function KnowledgeHomePage() {
   const [collapsed, setCollapsed] = useCollapsed("soe.knowledge.sidenav.collapsed");
+  const review = useReviewQueue("article");
   const me = useMe().data;
   const [s, set] = useUrlState(DEFAULTS);
   const mine = s.muc === "cua-toi";
@@ -161,43 +161,44 @@ export function KnowledgeHomePage() {
   const tagList = (tags.data?.items ?? []).map((x) => x.tag);
   return (
     <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <PageTitle actions={<>{canPost && <TopNavLink to="/knowledge" search={{ muc: "cua-toi" }} testid="kn-mine-link">Bài viết của tôi</TopNavLink>}<ReviewLink kind="article" />{canPost && <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>}</>}>Knowledge</PageTitle>
-      {collapsed && mine && <FilterCard><button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button></FilterCard>}
+      <PageTitle>Knowledge</PageTitle>
       <SidePanel className={cn("max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6", collapsed && "lg:hidden")} data-testid="kn-tree">
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between max-lg:hidden">
-            <span className="pl-2.5 text-xs font-semibold text-muted-foreground">Danh mục</span>
-            <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
+          {canPost && <Link to="/knowledge/soan" className={buttonClass({ className: "w-full justify-center !min-h-8 text-[13px]" })} data-testid="new-article"><Plus size={14} aria-hidden />Viết bài</Link>}
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm kiếm" testid="kn-search" /></div>
+            <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
           </div>
           <nav aria-label="Danh mục" className="flex flex-col gap-0.5">
             <TreeItem icon={BookOpen} label="Tất cả bài viết" count={c?.total} active={all} onClick={() => set({ category: "", type: "", muc: "" })} testid="kn-tree-all" />
+            {review.allowed && <Link to="/duyet" search={{ kind: "article" } as never} data-testid="open-review" className="flex min-h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] text-foreground transition-colors hover:bg-muted"><ACTION_OPS.review.icon size={16} aria-hidden strokeWidth={1.8} /><span className="min-w-0 flex-1 truncate">Duyệt bài</span>{review.n > 0 && <span className="num min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" data-testid="review-count">{review.n}</span>}</Link>}
             {canPost && <TreeItem icon={FileText} label="Bài viết của tôi" count={c?.mine.total} active={mine} onClick={() => set({ muc: "cua-toi", q: "", tag: "" })} testid="kn-tree-mine" />}
             {Object.entries(CATEGORY_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_category[v] ?? 0} active={!mine && s.category === v && !s.type} onClick={() => set({ category: v, type: "", muc: "" })} />)}
             {Object.entries(TYPE_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_type[v] ?? 0} active={!mine && s.type === v && !s.category} onClick={() => set({ type: v, category: "", muc: "" })} />)}
           </nav>
         </div>
       </SidePanel>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
+      <div className="relative flex min-w-0 flex-1 flex-col lg:min-h-0">
+        {collapsed && <button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className="absolute left-2 top-2 z-10 inline-flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button>}
+        <div className={cn("flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto", collapsed && "lg:pt-10")}>
           {mine ? <MineList kind="article" embedded /> : (
             <>
-              <FilterCard>
-                {collapsed && <button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button>}
-                <div className="w-72 shrink-0"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm bài viết, câu hỏi, từ khoá" testid="kn-search" /></div>
-                {tagList.length > 0 && (
-                  <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={s.tag ? `Thẻ: #${s.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {s.tag ? `#${s.tag}` : "Thẻ"}</Button>}>
-                    {tagList.map((x) => <MenuCheckItem key={x} checked={s.tag === x} onSelect={() => pickTag(s.tag === x ? "" : x)}>#{x}</MenuCheckItem>)}
-                  </Menu>
-                )}
-                <FilterSpacer /><span className="shrink-0"><UpdatedFilter value={s.upd} onChange={(v) => set({ upd: v })} /></span>
-                <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label="Sắp xếp"><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sortOf(s)] ?? "Mới cập nhật"}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
-                  {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || s.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortOf(s) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
-                </Menu>
-              </FilterCard>
               <ErrorText error={res.error} />
               {total === 0 && <EmptyState title="Không có bài nào khớp" hint="Thử bỏ bớt bộ lọc hoặc đổi từ khoá." icon={FolderOpen} />}
               <div className={cn("grid items-start gap-6", landing && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
                 <div className="flex min-w-0 flex-col gap-6" data-testid="kn-results">
                   {lead && <Featured lead={lead} next={next} />}
+                  <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-testid="kn-tools">
+                {tagList.length > 0 && (
+                  <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={s.tag ? `Thẻ: #${s.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {s.tag ? `#${s.tag}` : "Thẻ"}</Button>}>
+                    {tagList.map((x) => <MenuCheckItem key={x} checked={s.tag === x} onSelect={() => pickTag(s.tag === x ? "" : x)}>#{x}</MenuCheckItem>)}
+                  </Menu>
+                )}
+                <span className="shrink-0"><UpdatedFilter value={s.upd} onChange={(v) => set({ upd: v })} /></span>
+                <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label="Sắp xếp"><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sortOf(s)] ?? "Mới cập nhật"}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
+                  {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || s.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortOf(s) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
+                </Menu>
+                  </div>
                   {rows.length > 0 && <ul className="flex flex-col" data-testid="kn-list">{rows.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>}
                 </div>
                 {landing && (
@@ -234,6 +235,7 @@ export function KnowledgeHomePage() {
               </div>
             </>
           )}
+        </div>
       </div>
     </div>
   );
