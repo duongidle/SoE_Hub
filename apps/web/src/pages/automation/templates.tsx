@@ -9,7 +9,8 @@ import { api } from "@/lib/api";
 import { AU, useTemplateList, type AutoDetail, type TemplateInfo } from "./api";
 import { AutomationNav } from "./nav";
 
-function TemplateCard({ t }: { t: TemplateInfo }) {
+/** A template as a card: icon, name, what it does in one sentence, the number of steps and "Dùng mẫu" (it makes a draft and opens it). */
+export function TemplateCard({ t }: { t: TemplateInfo }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const use = useMutation({
@@ -18,12 +19,10 @@ function TemplateCard({ t }: { t: TemplateInfo }) {
     onError: (e) => notify.error(errorMessage(e)),
   });
   return (
-    <li className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card" data-testid="template-card">
-      <h2 className="text-[15px] font-semibold leading-snug">{t.name}</h2>
-      <p className="text-[13px] text-muted-foreground">{t.description}</p>
-      {t.to_fill.length > 0 && (
-        <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Cần điền:</span> {t.to_fill.join(", ")}</p>
-      )}
+    <li className="flex min-h-[168px] flex-col gap-2 rounded-card bg-card p-4 shadow-surface" data-testid="template-card">
+      <span aria-hidden className="inline-flex size-9 items-center justify-center rounded-[10px] bg-primary-soft text-primary"><LayoutTemplate size={18} /></span>
+      <h2 className="text-[14px] font-semibold leading-snug">{t.name}</h2>
+      <p className="line-clamp-3 text-[13px] text-muted-foreground">{t.description}</p>
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         <span className="text-xs text-muted-foreground">{t.node_count} bước</span>
         <Button variant="secondary" onClick={() => use.mutate()} loading={use.isPending} data-testid="template-use">Dùng mẫu</Button>
@@ -32,7 +31,7 @@ function TemplateCard({ t }: { t: TemplateInfo }) {
   );
 }
 
-/** "Mẫu": the library of personal templates; one click makes a draft the person fills in. The templates of a deal tree are in the list, filter "Quản lý Deal". */
+/** "Mẫu": the library of personal templates; one click makes a draft the person fills in. */
 export function TemplatesPage() {
   const q = useTemplateList();
   return (
@@ -40,13 +39,13 @@ export function TemplatesPage() {
       <PageTitle>Mẫu</PageTitle>
       <AutomationNav />
       {q.isLoading ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-36" />)}</div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true" aria-label="Đang tải mẫu">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[168px]" />)}</div>
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (q.data ?? []).length === 0 ? (
         <EmptyState icon={LayoutTemplate} title="Chưa có mẫu" />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="template-list">{(q.data ?? []).map((t) => <TemplateCard key={t.key} t={t} />)}</ul>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="template-list">{(q.data ?? []).map((t) => <TemplateCard key={t.key} t={t} />)}</ul>
       )}
     </div>
   );

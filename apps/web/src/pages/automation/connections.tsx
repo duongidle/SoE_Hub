@@ -1,9 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { KeyRound, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { AutomationKind } from "@soe/shared";
 import { Badge } from "@/components/ui/badge";
-import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { LIST_HEAD_CLS } from "@/components/ui/list-parts";
+import { RowMenu } from "@/components/ui/v2";
 import { Button, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,13 +14,12 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
-import { auKeys, useConnections, type ConnectionBrief } from "./api";
+import { auKeys, getAutomation, listAutomations, useConnections, type ConnectionBrief } from "./api";
 import { AutomationNav } from "./nav";
 import { PersonPicker } from "./pickers";
 
 const AUTH_LABEL: Record<ConnectionBrief["auth_kind"], string> = { api_key_header: "API key ở header", bearer: "Bearer token", basic: "Basic (tên:mật khẩu)" };
 const KIND_LABEL: Record<AutomationKind, string> = { personal: "Của tôi", tree: "Quản lý Deal" };
-const SECRET_HINT: Record<ConnectionBrief["auth_kind"], string> = { api_key_header: "Giá trị của khoá.", bearer: "Token, không gồm chữ Bearer.", basic: "Dạng tên_đăng_nhập:mật_khẩu." };
 
 /** Create or change a Connection. The saved key is never shown again: on change, an empty box keeps it. */
 function ConnectionDialog({ edit, initialKind, onClose }: { edit: ConnectionBrief | null; initialKind: AutomationKind; onClose: () => void }) {
@@ -55,7 +55,7 @@ function ConnectionDialog({ edit, initialKind, onClose }: { edit: ConnectionBrie
           </Select>
         </Field>
         {type === "api_key_header" && <Field label="Tên header" required><Input value={header} maxLength={60} onChange={(e) => setHeader(e.target.value)} data-testid="conn-header" /></Field>}
-        <Field label="Khoá" required={!edit} hint={edit ? "Đã lưu. Để trống nếu không đổi." : SECRET_HINT[type]}>
+        <Field label={edit ? "Khoá (để trống nếu không đổi)" : "Khoá"} required={!edit}>
           <Input type="password" autoComplete="new-password" value={secret} maxLength={4000} placeholder={edit ? "••••••••" : undefined} onChange={(e) => setSecret(e.target.value)} data-testid="conn-secret" />
         </Field>
         <ErrorText error={m.error} />
@@ -66,6 +66,20 @@ function ConnectionDialog({ edit, initialKind, onClose }: { edit: ConnectionBrie
 }
 
 const URL_DEFAULT = { scope: "all" };
+const AUTH_ICON = { api_key_header: KeyRound, bearer: ShieldCheck, basic: UserRound } as const;
+
+/** How many automations use each connection: counted from the drafts of the automations in the list (the server sends no count). */
+function useConnectionUsage(): Map<string, number> {
+  const list = useQuery({ queryKey: auKeys.list("all"), queryFn: () => listAutomations("all") });
+  const details = useQueries({ queries: (list.data ?? []).slice(0, 200).map((a) => ({ queryKey: auKeys.one(a.id), staleTime: 60_000, refetchOnWindowFocus: false, queryFn: () => getAutomation(a.id) })) });
+  const m = new Map<string, number>();
+  for (const d of details) {
+    const ids = new Set<string>();
+    for (const n of d.data?.draft?.nodes ?? []) { const c = (n.config as Record<string, unknown>).connection_id; if (typeof c === "string" && c) ids.add(c); }
+    for (const id of ids) m.set(id, (m.get(id) ?? 0) + 1);
+  }
+  return m;
+}
 
 /** "Kết nối": the keys the HTTP step uses. The list shows that a key is saved, never the key. */
 export function ConnectionsPage() {
@@ -84,7 +98,8 @@ export function ConnectionsPage() {
   const all = q.data ?? [];
   const hasTree = tree || all.some((c) => c.kind === "tree");
   const shown = all.filter((c) => url.scope === "all" || c.kind === url.scope);
-  const cols = "grid-cols-[minmax(0,1fr)_40px] md:grid-cols-[minmax(0,1fr)_120px_170px_minmax(0,0.7fr)_90px_40px]";
+  const usage = useConnectionUsage();
+  const cols = "grid-cols-[minmax(0,1fr)_40px] md:grid-cols-[minmax(0,1fr)_110px_90px_130px_130px_40px]";
   return (
     <div className="flex flex-col gap-4">
       <PageTitle actions={<Button onClick={() => setDialog({ edit: null })} data-testid="conn-add"><Plus size={14} aria-hidden /> Thêm kết nối</Button>}>Kết nối</PageTitle>
@@ -103,29 +118,33 @@ export function ConnectionsPage() {
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : all.length === 0 ? (
-        <EmptyState icon={KeyRound} title="Chưa có kết nối" hint="Lưu khoá một lần, các bước HTTP chọn lại mà không phải dán khoá." cta={{ label: "Thêm kết nối", onClick: () => setDialog({ edit: null }), icon: <Plus size={16} aria-hidden /> }} />
+        <EmptyState icon={KeyRound} title="Chưa có kết nối" cta={{ label: "Thêm kết nối", onClick: () => setDialog({ edit: null }), icon: <Plus size={16} aria-hidden /> }} />
       ) : shown.length === 0 ? (
-        <div className="rounded-card border border-border bg-card px-4 py-6 text-sm text-muted-foreground">Không có kết nối trong phạm vi này.</div>
+        <div className="rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">Không có kết nối trong phạm vi này.</div>
       ) : (
-        <div role="table" aria-label="Danh sách kết nối" data-testid="connection-list" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-          <div role="row" className={cn("grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-xs font-semibold text-muted-foreground", cols, "max-md:[&>:nth-child(n+3)]:hidden")}>
-            <span role="columnheader">Tên</span><span role="columnheader" className="max-md:hidden">Phạm vi</span><span role="columnheader" className="max-md:hidden">Kiểu</span><span role="columnheader" className="max-md:hidden">Chủ</span><span role="columnheader" className="max-md:hidden">Khoá</span><span />
+        <div role="table" aria-label="Danh sách kết nối" data-testid="connection-list" className="overflow-hidden rounded-card bg-card shadow-surface">
+          <div role="row" className={cn(LIST_HEAD_CLS, cols, "max-md:[&>:nth-child(n+3)]:hidden")}>
+            <span role="columnheader">Tên</span><span role="columnheader" className="max-md:hidden">Phạm vi</span><span role="columnheader" className="max-md:hidden">Đang dùng</span><span role="columnheader" className="max-md:hidden">Chủ</span><span role="columnheader" className="max-md:hidden">Khoá</span><span />
           </div>
-          {shown.map((c) => (
-            <div key={c.id} role="row" data-testid="connection-row" className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0", cols)}>
-              <span role="cell" className="min-w-0 truncate font-semibold">{c.name}</span>
-              <span role="cell" className="max-md:hidden"><Badge tone={c.kind === "tree" ? "info" : "muted"}>{KIND_LABEL[c.kind]}</Badge></span>
-              <span role="cell" className="truncate text-xs text-muted-foreground max-md:hidden">{AUTH_LABEL[c.auth_kind]}{c.header_name ? ` · ${c.header_name}` : ""}</span>
-              <span role="cell" className="truncate text-xs text-muted-foreground max-md:hidden">{c.owner_name ?? "—"}</span>
-              <span role="cell" className="max-md:hidden"><Badge tone="ok">Đã lưu</Badge></span>
-              <span role="cell">
-                <Menu trigger={<Button variant="ghost" className="!px-2" aria-label={`Tuỳ chọn cho ${c.name}`}><MoreHorizontal size={20} aria-hidden /></Button>}>
-                  <MenuItem onSelect={() => setDialog({ edit: c })}><Pencil size={16} aria-hidden /> Sửa</MenuItem>
-                  <MenuItem danger onSelect={() => setDel(c)}><Trash2 size={16} aria-hidden /> Xoá</MenuItem>
-                </Menu>
-              </span>
-            </div>
-          ))}
+          {shown.map((c) => {
+            const Icon = AUTH_ICON[c.auth_kind];
+            const n = usage.get(c.id) ?? 0;
+            return (
+              <div key={c.id} role="row" data-testid="connection-row" className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0", cols)}>
+                <span role="cell" className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary"><Icon size={18} /></span>
+                  <span className="min-w-0"><span className="block truncate font-semibold">{c.name}</span><span className="block truncate text-xs text-muted-foreground">{AUTH_LABEL[c.auth_kind]}{c.header_name ? ` · ${c.header_name}` : ""}</span></span>
+                </span>
+                <span role="cell" className="max-md:hidden"><Badge tone={c.kind === "tree" ? "info" : "muted"}>{KIND_LABEL[c.kind]}</Badge></span>
+                <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden">{n === 0 ? "Chưa dùng" : `${n} automation`}</span>
+                <span role="cell" className="truncate text-xs text-muted-foreground max-md:hidden">{c.owner_name ?? "—"}</span>
+                <span role="cell" className="text-xs tracking-wider text-muted-foreground max-md:hidden">Đã lưu ••••</span>
+                <span role="cell">
+                  <RowMenu label={`Tuỳ chọn cho ${c.name}`} items={[{ key: "edit", label: "Sửa", onClick: () => setDialog({ edit: c }) }, { key: "del", label: "Xoá", danger: true, onClick: () => setDel(c) }]} />
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
       {dialog && <ConnectionDialog key={dialog.edit?.id ?? "new"} edit={dialog.edit} initialKind={url.scope === "tree" && tree ? "tree" : "personal"} onClose={() => setDialog(null)} />}

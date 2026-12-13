@@ -28,7 +28,7 @@ export function RowPicker({ tableId, value, onChange }: { tableId: string; value
   };
   return (
     <div className="flex flex-col gap-2">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm dòng…" aria-label="Tìm dòng mẫu" />
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm dòng" aria-label="Tìm dòng mẫu" />
       <div role="listbox" aria-label="Dòng mẫu" className="max-h-56 overflow-y-auto rounded-[10px] border border-border-soft">
         {(rows.data ?? []).map((r) => (
           <button key={r.id} type="button" role="option" aria-selected={value === r.id} onClick={() => onChange(r.id)} data-testid="sample-row" className={cn("flex w-full items-center px-3 py-2 text-left text-[13px] hover:bg-primary-soft", value === r.id && "bg-primary-soft font-medium text-primary")}>
@@ -49,16 +49,15 @@ export function TestDialog({ flow, onClose, onRun, busy, error }: { flow: Flow; 
   const bad = kind.kind === "payload" && json.trim() !== "" && (() => { try { JSON.parse(json); return false; } catch { return true; } })();
   const ready = kind.kind === "none" || (kind.kind === "row" ? !!rowId : !bad);
   return (
-    <Modal title="Chạy thử automation" open onClose={onClose}>
+    <Modal title="Chạy thử" open onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ready) onRun(kind.kind === "row" ? { row_id: rowId } : kind.kind === "payload" ? { payload: json.trim() ? JSON.parse(json) : {} } : {}); }}>
-        <p className="text-sm text-muted-foreground">Chạy thật trên dữ liệu mẫu rồi huỷ hết: không ghi dòng, không gửi thông báo thật. HTTP không được gọi, Trì hoãn bỏ qua.</p>
         {kind.kind === "row" && <Field label="Dòng mẫu" required><RowPicker tableId={kind.tableId} value={rowId} onChange={setRowId} /></Field>}
         {kind.kind === "payload" && (
-          <Field label="Nội dung webhook (JSON)" error={bad ? "Không phải JSON hợp lệ." : null}>
+          <Field label="Dữ liệu mẫu (JSON)" error={bad ? "Không phải JSON hợp lệ." : null}>
             <Textarea value={json} rows={8} onChange={(e) => setJson(e.target.value)} className="font-mono !text-[12px]" aria-label="Nội dung webhook" placeholder='{"ma": "A001"}' />
           </Field>
         )}
-        {kind.kind === "none" && <p className="text-sm">Trigger này không cần dòng mẫu.</p>}
+        
         <ErrorText error={error} />
         <div><Button type="submit" loading={busy} disabled={!ready} data-testid="test-run"><Play size={14} aria-hidden /> Chạy thử</Button></div>
       </form>

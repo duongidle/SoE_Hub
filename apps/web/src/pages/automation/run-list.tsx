@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { LIST_HEAD_CLS } from "@/components/ui/list-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/form";
 import { FilterCard, FilterDivider } from "@/components/ui/filter-bar";
@@ -13,23 +14,8 @@ import { formatWhen } from "@/lib/format-date";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { auKeys, listAutomations, type RunOut } from "./api";
+import { RunStatusIcon, durationText, useEventText } from "./run-text";
 import { RUN_LABEL, RUN_TONE } from "./status";
-
-const TRIGGER_LABEL: Record<string, string> = {
-  "row.created": "Có dòng mới",
-  "row.updated": "Dòng được sửa",
-  "row.changed": "Dòng thay đổi",
-  "row.deleted": "Dòng bị xoá",
-  schedule: "Theo lịch",
-  manual: "Chạy tay",
-  webhook: "Webhook",
-  date_offset: "Mốc theo ngày",
-};
-/** What started a run, in words (the raw kind when it is a newer one this list does not know). */
-export const triggerLabel = (t: unknown): string => {
-  const k = t && typeof t === "object" ? (t as { kind?: unknown }).kind : null;
-  return typeof k === "string" ? (TRIGGER_LABEL[k] ?? k) : "—";
-};
 
 export function RunBadge({ run }: { run: Pick<RunOut, "status" | "dismissed"> }) {
   return (
@@ -73,7 +59,8 @@ export function RunsList({ automationId }: { automationId?: string }) {
   });
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   const filtered = url.status !== "all" || url.range !== "all" || !!url.auto || url.nomatch === "1";
-  const cols = "grid-cols-[84px_minmax(0,1fr)_92px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1fr)_70px_150px]";
+  const cols = "grid-cols-[44px_minmax(0,1fr)_110px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1.4fr)_110px_150px]";
+  const eventText = useEventText();
   return (
     <div className="flex flex-col gap-3" data-testid="runs-list">
       <FilterCard>
@@ -97,25 +84,25 @@ export function RunsList({ automationId }: { automationId?: string }) {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : items.length === 0 ? (
         filtered ? (
-          <div className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-6 text-sm text-muted-foreground">Không có lượt chạy khớp.<Button variant="secondary" onClick={() => setUrl({ ...URL_DEFAULT, range: "all" })}>Xoá lọc</Button></div>
+          <div className="flex items-center gap-3 rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">Không có lượt chạy khớp.<Button variant="secondary" onClick={() => setUrl({ ...URL_DEFAULT, range: "all" })}>Xoá lọc</Button></div>
         ) : (
-          <EmptyState title="Chưa có lượt chạy" hint="Lượt chạy xuất hiện khi automation được kích hoạt." />
+          <EmptyState title="Chưa có lượt chạy" />
         )
       ) : (
-        <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-          <div role="row" className={cn("grid h-9 items-center gap-3 border-b border-border-soft bg-muted/50 px-4 text-xs font-semibold text-muted-foreground", cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
-            <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Bản</span><span role="columnheader">Lúc</span>
+        <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="overflow-hidden rounded-card bg-card shadow-surface">
+          <div role="row" className={cn(LIST_HEAD_CLS, cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
+            <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Thời gian chạy</span><span role="columnheader">Bắt đầu</span>
           </div>
           {items.map((r) => (
             <Link key={r.id} to="/automation/luot-chay/$runId" params={{ runId: r.id }} role="row" data-testid="run-row" data-status={r.status} className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0 hover:bg-primary-soft/40", cols)}>
-              <span role="cell"><RunBadge run={r} /></span>
+              <span role="cell" className="flex items-center gap-2"><RunStatusIcon status={r.status} label={RUN_LABEL[r.status] ?? r.status} /><span className="text-xs max-md:hidden">{RUN_LABEL[r.status] ?? r.status}{r.status === "failed" && r.dismissed ? " · đã xử lý" : ""}</span></span>
               <span role="cell" className="min-w-0">
-                <span className="block truncate font-semibold">{automationId ? triggerLabel(r.trigger) : r.automation_name}</span>
-                {!automationId && <span className="block truncate text-xs text-muted-foreground">{triggerLabel(r.trigger)}</span>}
+                <span className="block truncate font-semibold">{automationId ? eventText(r.trigger) : r.automation_name}</span>
+                {!automationId && <span className="block truncate text-xs text-muted-foreground">{eventText(r.trigger)}</span>}
               </span>
               <span role="cell" className="min-w-0 truncate text-xs text-muted-foreground max-md:hidden" title={r.reason ?? undefined}>{r.reason ?? ""}</span>
-              <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden">{r.version ? `v${r.version}` : "—"}</span>
-              <span role="cell" className="text-xs text-muted-foreground">{formatWhen(r.created_at)}</span>
+              <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden">{durationText(r.started_at, r.finished_at)}</span>
+              <span role="cell" className="text-xs text-muted-foreground">{formatWhen(r.started_at ?? r.created_at)}</span>
             </Link>
           ))}
           {q.hasNextPage && (

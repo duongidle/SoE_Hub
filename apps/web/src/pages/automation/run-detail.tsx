@@ -4,6 +4,7 @@ import { Ban, CheckCheck, RotateCcw, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Flow } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, PageTitle } from "@/components/ui/form";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -13,18 +14,13 @@ import { cn } from "@/lib/utils";
 import { auKeys, useCatalog, type Catalog, type RunDetail, type RunStepOut } from "./api";
 import { FlowCanvas, type CanvasApi, type RunMark } from "./canvas";
 import { triggerOf } from "./model";
-import { describeNode, useLookups } from "./describe";
-import { RunBadge, triggerLabel } from "./run-list";
+import { describeNode, stepName, useLookups, type Lookups } from "./describe";
+import { IoTable, StepError } from "./io-table";
+import { RunBadge } from "./run-list";
+import { durationText, useEventText } from "./run-text";
 import { RUN_LABEL } from "./status";
 
 const noop = () => undefined;
-const pretty = (v: unknown): string => {
-  try {
-    return JSON.stringify(v, null, 2) ?? "";
-  } catch {
-    return String(v);
-  }
-};
 const STEP_LABEL: Record<string, string> = { succeeded: "Xong", failed: "Lỗi", skipped: "Bỏ qua", running: "Đang chạy", waiting: "Đang chờ", queued: "Xếp hàng" };
 
 /** The colour of each node of the run: a failed step beats the rest (a loop body may run many times); a node nobody ran has none. */
@@ -37,38 +33,35 @@ export function marksOfRun(steps: RunStepOut[]): Map<string, RunMark> {
   return m;
 }
 
-/** The steps of one node: input, output, error and tries, one block per turn of a loop. */
-function StepsPanel({ nodeId, title, steps, onClose }: { nodeId: string; title: string; steps: RunStepOut[]; onClose: () => void }) {
+/** One turn of a node: its state, then "Đầu vào" or "Đầu ra" as a table of field and value. */
+function StepBlock({ s, flow, nodeId, lk }: { s: RunStepOut; flow: Flow | null; nodeId: string; lk: Lookups | null }) {
+  const [tab, setTab] = useState<"in" | "out">(s.status === "failed" ? "in" : "out");
   return (
-    <aside aria-label="Chi tiết bước" data-testid="step-panel" className="flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-card shadow-card lg:w-[360px] lg:shrink-0">
-      <header className="flex items-start gap-2 border-b border-border-soft px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold leading-snug">{title}</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Bước {nodeId}</p>
-        </div>
+    <section className="flex flex-col gap-2" data-testid="step-block" data-status={s.status}>
+      <div className="flex flex-wrap items-center gap-x-2 text-xs">
+        <span className={cn("font-semibold", s.status === "succeeded" ? "text-ok" : s.status === "failed" ? "text-bad" : "text-muted-foreground")}>{STEP_LABEL[s.status] ?? s.status}</span>
+        {s.iteration !== 0 && <span className="text-muted-foreground">Vòng {s.iteration}</span>}
+        <span className="text-muted-foreground">{s.attempts} lần thử</span>
+        {s.started_at && <span className="text-muted-foreground">{formatWhen(s.started_at)}</span>}
+      </div>
+      {s.error != null && <StepError error={s.error} />}
+      <UnderlineTabs label="Dữ liệu của bước" value={tab} onChange={setTab} items={[{ value: "in", label: "Đầu vào" }, { value: "out", label: "Đầu ra" }]} />
+      <IoTable value={tab === "in" ? s.input : s.output} nodeId={nodeId} flow={flow} lk={lk} testid={tab === "in" ? "step-input" : "step-output"} />
+    </section>
+  );
+}
+
+/** The steps of one node, one block per turn of a loop. */
+function StepsPanel({ nodeId, title, steps, flow, lk, onClose }: { nodeId: string; title: string; steps: RunStepOut[]; flow: Flow | null; lk: Lookups | null; onClose: () => void }) {
+  return (
+    <aside aria-label="Chi tiết bước" data-testid="step-panel" className="flex h-full w-full flex-col overflow-hidden rounded-card bg-card shadow-surface lg:w-[380px] lg:shrink-0">
+      <header className="flex items-start gap-2 px-4 pb-1 pt-4">
+        <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{title}</h2>
         <Button variant="ghost" className="!px-2" aria-label="Đóng chi tiết bước" onClick={onClose}><X size={18} aria-hidden /></Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-3">
         {steps.length === 0 && <p className="text-sm text-muted-foreground">Lượt này chưa chạy tới bước này.</p>}
-        {steps.map((s) => (
-          <section key={s.iteration} className="flex flex-col gap-1.5" data-testid="step-block" data-status={s.status}>
-            <div className="flex flex-wrap items-center gap-x-2 text-xs">
-              <span className={cn("font-semibold", s.status === "succeeded" ? "text-ok" : s.status === "failed" ? "text-bad" : "text-muted-foreground")}>{STEP_LABEL[s.status] ?? s.status}</span>
-              {s.iteration !== 0 && <span className="text-muted-foreground">Vòng {s.iteration}</span>}
-              <span className="text-muted-foreground">{s.attempts} lần thử</span>
-              {s.started_at && <span className="text-muted-foreground">{formatWhen(s.started_at)}</span>}
-            </div>
-            {s.error != null && <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-bad-bg p-2 text-[11px] text-bad" data-testid="step-error">{pretty(s.error)}</pre>}
-            <details>
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Đầu vào</summary>
-              <pre className="mt-1 max-h-56 overflow-auto rounded-md bg-muted p-2 text-[11px]">{pretty(s.input)}</pre>
-            </details>
-            <details open={s.status !== "failed"}>
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Đầu ra</summary>
-              <pre className="mt-1 max-h-56 overflow-auto rounded-md bg-muted p-2 text-[11px]">{pretty(s.output)}</pre>
-            </details>
-          </section>
-        ))}
+        {steps.map((s) => <StepBlock key={s.iteration} s={s} flow={flow} nodeId={nodeId} lk={lk} />)}
       </div>
     </aside>
   );
@@ -106,14 +99,16 @@ export function RunDetailPage() {
   });
   const run = q.data;
   const flow: Flow | null = run?.flow && Array.isArray((run.flow as Flow).nodes) ? run.flow : null;
+  const eventText = useEventText();
   const marks = useMemo(() => marksOfRun(run?.steps ?? []), [run?.steps]);
   const lk = useLookups(flow ? [flow] : [], catalogQ.data);
   if (q.isLoading) return <div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px]" /></div>;
   if (q.error || !run) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không mở được lượt chạy" />;
   const catalog: Catalog | undefined = catalogQ.data;
   const node = flow?.nodes.find((n) => n.id === sel) ?? null;
-  const nodeTitle = node ? node.label || catalog?.nodes.find((n) => n.type === node.type)?.label || node.type : "";
+  const nodeTitle = node ? stepName(node, catalog) : "";
   const canvasApi: CanvasApi | null = flow ? { catalog, flow, selected: sel, issues: [], marks, readOnly: true, canPaste: false, describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop } : null;
+  const failedNode = flow ? (run.steps.find((s) => s.status === "failed")?.node_id ?? null) : null;
   const live = ["queued", "running", "waiting"].includes(run.status);
   const canRetry = ["failed", "cancelled", "skipped"].includes(run.status);
   const actions = (
@@ -127,25 +122,28 @@ export function RunDetailPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="run-detail" data-status={run.status}>
       <PageTitle actions={actions}>Chi tiết lượt chạy</PageTitle>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
-        <Link to="/automation/$id" params={{ id: run.automation_id }} className="font-semibold text-primary hover:underline" data-testid="run-automation">{run.automation_name}</Link>
+        <Link to="/automation/$id" params={{ id: run.automation_id }} className="text-[15px] font-semibold text-primary hover:underline" data-testid="run-automation">{run.automation_name}</Link>
         <RunBadge run={run} />
-        <span className="text-muted-foreground">{triggerLabel(run.trigger)}</span>
+        <span className="text-muted-foreground">{eventText(run.trigger)}</span>
         {run.version && <span className="text-muted-foreground">Phiên bản {run.version}</span>}
-        <span className="text-muted-foreground">Bắt đầu {formatWhen(run.started_at ?? run.created_at)}</span>
-        {run.finished_at && <span className="text-muted-foreground">Xong {formatWhen(run.finished_at)}</span>}
+        <span className="text-muted-foreground">{formatWhen(run.started_at ?? run.created_at)}</span>
+        {run.finished_at && <span className="text-muted-foreground">Chạy trong {durationText(run.started_at, run.finished_at)}</span>}
       </div>
       {run.reason && (
-        <p role="note" className={cn("rounded-[10px] border px-3 py-2 text-sm [overflow-wrap:anywhere]", run.status === "failed" ? "border-bad-border bg-bad-bg text-bad" : "border-border-soft bg-muted text-muted-foreground")} data-testid="run-reason">{run.reason}</p>
+        <div role="note" className={cn("flex flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2.5 text-sm [overflow-wrap:anywhere]", run.status === "failed" ? "border-bad-border bg-bad-bg text-bad" : "border-border-soft bg-muted text-muted-foreground")} data-testid="run-reason">
+          <span className="min-w-0 flex-1">{run.reason}</span>
+          {failedNode && <Button variant="secondary" onClick={() => setSel(failedNode)}>Mở bước lỗi</Button>}
+        </div>
       )}
       {canvasApi && flow && triggerOf(flow) ? (
         <div className="flex min-h-0 flex-1 gap-3">
-          <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border bg-workspace" data-testid="run-canvas">
+          <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace" data-testid="run-canvas">
             <FlowCanvas api={canvasApi} focus={null} />
           </div>
-          {node && <StepsPanel nodeId={node.id} title={nodeTitle} steps={run.steps.filter((s) => s.node_id === node.id)} onClose={() => setSel(null)} />}
+          {node && <StepsPanel nodeId={node.id} title={nodeTitle} steps={run.steps.filter((s) => s.node_id === node.id)} flow={flow} lk={lk} onClose={() => setSel(null)} />}
         </div>
       ) : (
-        <div className="rounded-card border border-border bg-card px-4 py-6 text-sm text-muted-foreground">Không còn luồng của phiên bản này để vẽ. Các bước đã chạy: {run.steps.length}.</div>
+        <div className="rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">Không còn luồng của phiên bản này để vẽ. Các bước đã chạy: {run.steps.length}.</div>
       )}
       {asking === "cancel" && <ConfirmDialog title="Huỷ lượt chạy" message={`Lượt ${RUN_LABEL[run.status]?.toLowerCase() ?? run.status} này sẽ dừng. Lượt đang chạy dừng sau bước hiện tại.`} confirmLabel="Huỷ lượt" busy={cancel.isPending} onConfirm={() => cancel.mutate()} onClose={() => setAsking(null)} />}
     </div>
