@@ -1,5 +1,5 @@
 import { idToPath } from "@soe/shared";
-import { ChevronsDownUp, ChevronsUpDown, ExternalLink, Minus, Plus, Trash2 } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Minus, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { checklistCount, COLORS, colorOf, noteTitle, stepFont, type ChecklistItem, type Sticky } from "./sticky-model";
@@ -84,10 +84,7 @@ export function StickyBody({ note, linkTask }: { note: Sticky; /** The link back
   const t = note.task;
   return (
     <div className="flex min-w-0 flex-col gap-2" style={{ fontSize: note.font_size }} data-testid="sticky-task">
-      <div className="flex min-w-0 items-start gap-1">
-        <span className="min-w-0 flex-1 break-words font-semibold leading-snug" data-testid="sticky-task-name">{t.name}</span>
-        {linkTask && <a href={`/workhub?viec=${idToPath(t.id)}`} aria-label="Mở việc" title="Mở việc" className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground"><ExternalLink size={13} aria-hidden /></a>}
-      </div>
+      {!linkTask && <div className="flex min-w-0 items-start gap-1"><span className="min-w-0 flex-1 break-words font-semibold leading-snug" data-testid="sticky-task-name">{t.name}</span></div>}
       {t.checklist.length > 0 && (
         <ul className="flex flex-col gap-1" aria-label={`Checklist ${checklistCount(t.checklist)}`} data-testid="sticky-checklist">
           {t.checklist.map((i) => (
@@ -114,18 +111,19 @@ export function StickyCard({ note, floating, onFloat, onUnfloat }: { note: Stick
   const [sure, setSure] = useState(false);
   const c = colorOf(note.color);
   return (
-    <article className={cn("flex min-w-0 flex-col rounded-card border text-foreground shadow-card", c.box)} data-testid="sticky-note" data-color={note.color} data-collapsed={note.collapsed} data-floating={floating}>
-      <div className="flex min-h-9 cursor-default select-none items-center gap-1 px-3" onDoubleClick={() => void a.update(note.id, { collapsed: !note.collapsed })} data-testid="sticky-bar" title="Nhấp đúp để thu gọn">
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold" data-testid="sticky-title">{noteTitle(note)}</span>
+    <article className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border text-foreground shadow-sm", c.box)} data-testid="sticky-note" data-color={note.color} data-collapsed={note.collapsed} data-floating={floating}>
+      <div className={cn("flex min-h-[34px] cursor-default select-none items-center gap-1 px-3", c.head)} onDoubleClick={() => void a.update(note.id, { collapsed: !note.collapsed })} data-testid="sticky-bar" title="Nhấp đúp để thu gọn">
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold" data-testid="sticky-title">{noteTitle(note)}</span>
         {note.task?.state === "ok" && note.task.checklist.length > 0 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{checklistCount(note.task.checklist)}</span>}
+        {note.task?.state === "ok" && <a href={`/workhub?viec=${idToPath(note.task.id)}`} aria-label="Mở việc" className="shrink-0 text-xs text-muted-foreground hover:text-foreground">Mở việc</a>}
         {note.collapsed && <button type="button" aria-label="Mở rộng" data-testid="sticky-unfold" onClick={() => void a.update(note.id, { collapsed: false })} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/10"><ChevronsUpDown size={14} aria-hidden /></button>}
       </div>
       {!note.collapsed && (
         <>
-          <div className="flex min-h-36 flex-col gap-2 px-3 pb-2">
+          <div className="flex min-h-[110px] flex-col gap-2 px-3 py-2.5">
             {floating ? <p className="text-sm text-muted-foreground" data-testid="sticky-floating-hint">Đang nổi ở cửa sổ riêng.</p> : <StickyBody note={note} linkTask />}
           </div>
-          <div className="flex flex-wrap items-center gap-1 border-t border-foreground/10 px-2 py-1">
+          <div className="flex flex-wrap items-center gap-1 border-t border-foreground/10 px-2 py-1.5">
             <StickyTools note={note} extra={<span className="ml-auto flex items-center gap-1">
               {floating
                 ? <button type="button" onClick={onUnfloat} data-testid="sticky-unfloat" className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10">Đưa về</button>

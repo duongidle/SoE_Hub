@@ -1125,3 +1125,15 @@ Workhub lõi làm lại theo mockup (so ảnh 1440px). Lệch mockup, có lý do
 - AI Hub: thẻ skill còn icon, tên, lượt tải/phiên bản/nhóm, mô tả (bỏ nút Sao chép lệnh cài và Xem trên thẻ, bấm cả thẻ mở drawer; hai nút nằm ở chân drawer). Drawer có tab gạch chân, bảng Người tạo / Phiên bản / Dùng cho. Nhóm, thẻ, sắp xếp là menu ghost bên phải. Nút "Tải gói zip" đổi thành "Tải về".
 - Sơ đồ tổ chức: giữ như cũ (trang nằm trong khung Cài đặt theo V1-G, khung chấm nền và nút Vừa khung giữ vì có tác dụng).
 - Mockup Mobile, MobileKhac là màn Workhub (Hôm nay, Inbox, chi tiết việc): thuộc R1/R2, không làm ở R4. Ba trang của R4 ở 375px chỉ sửa tràn của cột "Lộ trình đang dùng".
+
+### V1-R2
+- Kanban: nút "Cột: Nhóm/Trạng thái/Trường: X" (menu) thay hàng Segmented "Cột Kanban theo" (mockup không vẽ hàng riêng); chip người chỉ chữ cái đầu (tên đầy đủ trong tooltip, nay là PersonChip), không có chip tag vì danh sách việc không trả tag. Spec `workhub-list` dùng radio "Theo trạng thái" phải sửa.
+- Lịch: khay bên trái đổi hướng, tiêu đề "Chưa có ngày" giữ (khay là việc chưa có ngày, không phải chưa có Lịch làm); chip hạn "Hạn: tên"; bỏ chữ "Nghỉ trưa" trong khối nghỉ trưa (mockup chỉ vẽ sọc); tháng ẩn khay.
+- Gantt: ROW_H 36 -> 40; bỏ nhãn "Hôm nay" xanh trong đầu, đường hôm nay đỏ liền; thanh nhạt có viền, nhãn trong thanh là tên người nhận (chữ cuối) thay tên việc (tên việc đã ở cột trái).
+- Ma trận: nhãn ô theo mockup ("Gấp và quan trọng", "Không gấp, không quan trọng"); không thêm dòng chú thích dưới (Dương xoá dòng giải thích).
+- Focus: ô phút làm/nghỉ nhập thẳng, nút Lưu chỉ hiện khi đổi; nhóm ngày trong cột phiên giữ (spec dùng focus-day) nhưng tiêu đề nhạt. "Xong" thành "Xong phiên" ở trang.
+- Sticky: dải tiêu đề tối màu theo note, "Mở việc" lên tiêu đề; nút cỡ chữ và thu gọn giữ ở chân (chức năng).
+- Summary: ngày trong kỳ là chữ kỳ bấm mở ô ngày ẩn (giữ testid summary-date); bốn thẻ rời thay StatStrip.
+- Nhân viên: tab thành Segmented góc phải, pill "quá hạn", "chờ duyệt".
+- Việc theo deal: trạng thái thành pill; Loại, List, Người nhận gom vào popover "Lọc"; mỗi deal là một thẻ. Dải pill đếm (Chưa có việc tiếp theo, Sắp chốt 7 ngày) chưa làm vì server chưa trả số đó.
+- Tài liệu và Tổng quan list: chưa chỉnh (nút Tải lên và tiêu đề thuộc khung R1; dữ liệu thử không có tài liệu).

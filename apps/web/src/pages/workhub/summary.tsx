@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Copy } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Input, Textarea } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
-import { SectionTitle, StatStrip } from "@/components/ui/v2";
+import { SectionTitle } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -37,6 +37,7 @@ function useAsk() {
 
 function Controls({ ask, set, period, trailing }: { ask: Ask; set: (p: Partial<Ask>) => void; period?: Period; trailing?: React.ReactNode }) {
   const custom = ask.range === "custom";
+  const pick = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="summary-controls">
       <Segmented label="Khoảng thời gian" role="radio" size="sm" value={ask.range} onChange={(range) => set({ range })} items={(Object.keys(RANGE_LABEL) as Range[]).map((r) => ({ value: r, label: RANGE_LABEL[r] }))} />
@@ -47,13 +48,18 @@ function Controls({ ask, set, period, trailing }: { ask: Ask; set: (p: Partial<A
         </>
       ) : (
         <>
-          <Button variant="ghost" className="!px-2" aria-label="Kỳ trước" data-testid="summary-prev" onClick={() => set({ date: shiftDate(ask.range, ask.date, -1) })}><ChevronLeft size={16} aria-hidden /></Button>
-          <Input type="date" value={ask.date} onChange={(e) => e.target.value && set({ date: e.target.value })} aria-label="Ngày trong kỳ" className="w-40" data-testid="summary-date" />
-          <Button variant="ghost" className="!px-2" aria-label="Kỳ sau" data-testid="summary-next" onClick={() => set({ date: shiftDate(ask.range, ask.date, 1) })}><ChevronRight size={16} aria-hidden /></Button>
+          <span className="ml-auto flex items-center gap-1 text-[13px] text-muted-foreground">
+            <button type="button" aria-label="Kỳ trước" data-testid="summary-prev" onClick={() => set({ date: shiftDate(ask.range, ask.date, -1) })} className="grid size-6 place-items-center rounded-md hover:bg-muted"><ChevronLeft size={14} aria-hidden /></button>
+            <span className="relative">
+              <button type="button" onClick={() => { try { pick.current?.showPicker(); } catch { pick.current?.focus(); } }} className="rounded-md px-1 tabular-nums hover:bg-muted" data-testid="summary-period">{period ? periodText(period.from, period.to) : "…"}</button>
+              <input ref={pick} type="date" value={ask.date} onChange={(e) => e.target.value && set({ date: e.target.value })} aria-label="Ngày trong kỳ" data-testid="summary-date" className="pointer-events-none absolute inset-0 opacity-0" tabIndex={-1} />
+            </span>
+            <button type="button" aria-label="Kỳ sau" data-testid="summary-next" onClick={() => set({ date: shiftDate(ask.range, ask.date, 1) })} className="grid size-6 place-items-center rounded-md hover:bg-muted"><ChevronRight size={14} aria-hidden /></button>
+          </span>
         </>
       )}
-      {period && <span className="text-sm font-medium tabular-nums text-muted-foreground" data-testid="summary-period">{periodText(period.from, period.to)}</span>}
-      {trailing && <span className="ml-auto">{trailing}</span>}
+      {custom && period && <span className="text-sm font-medium tabular-nums text-muted-foreground" data-testid="summary-period">{periodText(period.from, period.to)}</span>}
+      {trailing && <span className={custom ? "ml-auto" : ""}>{trailing}</span>}
     </div>
   );
 }
@@ -68,9 +74,9 @@ function CopyButton({ text }: { text: string }) {
 
 function CopyText({ text }: { text: string }) {
   return (
-    <section className="flex flex-col gap-2 rounded-card border border-border-soft bg-card p-4">
+    <section className="flex flex-col gap-2 rounded-2xl border border-border-soft bg-card p-4">
       <SectionTitle as="h3">Đoạn văn cho báo cáo</SectionTitle>
-      <Textarea readOnly value={text} rows={6} aria-label="Đoạn văn Summary" data-testid="summary-text" className="font-sans" />
+      <Textarea readOnly value={text} rows={3} aria-label="Đoạn văn Summary" data-testid="summary-text" className="resize-none !border-0 !bg-workspace font-sans" />
     </section>
   );
 }
@@ -79,17 +85,28 @@ function Bars({ title, rows, testid }: { title: string; rows: { key: string; nam
   if (rows.length === 0) return null;
   const max = Math.max(...rows.map((r) => r.sec));
   return (
-    <section className="rounded-card border border-border-soft bg-card p-4" data-testid={testid}>
-      <h3 className="mb-2 text-[15px] font-semibold">{title}</h3>
-      <ul className="flex flex-col gap-2">
+    <section className="rounded-2xl border border-border-soft bg-card p-4" data-testid={testid}>
+      <h3 className="mb-2.5 text-[15px] font-semibold">{title}</h3>
+      <ul className="flex flex-col gap-2.5">
         {rows.map((r) => (
-          <li key={r.key} className="flex flex-col gap-1">
-            <div className="flex items-baseline gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{r.name}</span><span className="shrink-0 tabular-nums text-muted-foreground">{hoursText(r.sec)}</span></div>
+          <li key={r.key} className="grid grid-cols-[minmax(0,170px)_1fr_auto] items-center gap-3 text-xs">
+            <span className="truncate">{r.name}</span>
             <div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${barPct(r.sec, max)}%` }} /></div>
+            <span className="min-w-12 text-right tabular-nums">{hoursText(r.sec)}</span>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function Stat({ label, sub, tone, testid, children }: { label: string; sub?: string; tone?: string; testid: string; children: React.ReactNode }) {
+  return (
+    <div data-testid={testid} className="rounded-2xl border border-border-soft bg-card p-4">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className={`num text-2xl font-bold tabular-nums ${tone ?? ""}`}>{children}</div>
+      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
+    </div>
   );
 }
 
@@ -109,14 +126,14 @@ export function SummaryScreen() {
       <Controls ask={ask} set={set} period={d?.period} trailing={d && <CopyButton text={d.text} />} />
       {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
         <>
-          <StatStrip label="Tổng hợp" items={[
-            { testid: "summary-done", label: "Việc xong", value: <span data-testid="summary-done-value">{d.done.total}</span>, sub: d.done.private > 0 ? `${d.done.private} việc riêng` : undefined },
-            { testid: "summary-overdue", label: "Quá hạn", value: <span data-testid="summary-overdue-value" className={d.overdue.total > 0 ? "text-bad" : undefined}>{d.overdue.total}</span>, sub: d.overdue.private > 0 ? `${d.overdue.private} việc riêng` : undefined },
-            { testid: "summary-focus", label: "Giờ Focus", value: <span data-testid="summary-focus-value">{hoursText(d.focus.total_sec)}</span>, sub: `${d.focus.sessions} phiên` },
-            { testid: "summary-moves", label: "Lần dời hạn", value: <span data-testid="summary-moves-value">{d.due_moves}</span> },
-          ]} />
-          <section className="rounded-card border border-border-soft bg-card p-4" data-testid="summary-estimate"><h3 className="mb-1 text-[15px] font-semibold">Giờ ước so với giờ thực</h3><p className="text-sm text-muted-foreground">{estimateLine(d.estimate)}</p></section>
-          <div className="grid gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Tổng hợp">
+            <Stat testid="summary-done" label="Việc xong" tone="text-ok" sub={d.done.private > 0 ? `${d.done.private} việc riêng` : undefined}><span data-testid="summary-done-value">{d.done.total}</span></Stat>
+            <Stat testid="summary-overdue" label="Quá hạn" tone={d.overdue.total > 0 ? "text-bad" : undefined} sub={d.overdue.private > 0 ? `${d.overdue.private} việc riêng` : d.overdue.total > 0 ? "cần xem" : undefined}><span data-testid="summary-overdue-value">{d.overdue.total}</span></Stat>
+            <Stat testid="summary-focus" label="Giờ Focus" sub={`${d.focus.sessions} phiên`}><span data-testid="summary-focus-value">{hoursText(d.focus.total_sec)}</span></Stat>
+            <Stat testid="summary-moves" label="Lần dời hạn"><span data-testid="summary-moves-value">{d.due_moves}</span></Stat>
+          </div>
+          <section className="rounded-2xl border border-border-soft bg-card p-4" data-testid="summary-estimate"><h3 className="mb-1.5 text-[15px] font-semibold">Giờ ước so với giờ thực</h3><p className="text-sm text-muted-foreground">{estimateLine(d.estimate)}</p></section>
+          <div className="grid gap-3 lg:grid-cols-2">
             <Bars testid="summary-by-task" title="Focus theo việc" rows={[...d.focus.by_task.map((r) => ({ key: r.task_id, name: r.name ?? (r.is_private ? "Việc riêng" : "Việc không còn xem được"), sec: r.sec })), ...(d.focus.no_task_sec > 0 ? [{ key: "none", name: "Không gắn việc", sec: d.focus.no_task_sec }] : [])]} />
             <Bars testid="summary-by-list" title="Focus theo list" rows={d.focus.by_list.map((r) => ({ key: r.list_id ?? "none", name: r.name ?? "Không thuộc list", sec: r.sec }))} />
             <Bars testid="summary-by-tag" title="Focus theo tag" rows={d.focus.by_tag.map((r) => ({ key: r.tag_id, name: "#" + r.name, sec: r.sec }))} />

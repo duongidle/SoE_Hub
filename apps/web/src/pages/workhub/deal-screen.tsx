@@ -56,6 +56,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const [listId, setListId] = useState("");
   const [assignee, setAssignee] = useState<{ id: string; full_name: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [more, setMore] = useState(false);
   const { tick, dialog } = useTick();
 
   const viewList = views.data?.views ?? [];
@@ -80,16 +81,22 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
       <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Lọc theo trạng thái" className="flex gap-2">
+          {([["open", "Đang mở"], ["closed", "Đã đóng"], ["all", "Tất cả"]] as [Status, string][]).map(([v, l]) => (
+            <button key={v} type="button" role="radio" aria-checked={status === v} onClick={() => setStatus(v)} className={cn("h-7 rounded-full px-3 text-[13px] transition-colors", status === v ? "bg-primary-soft font-medium text-primary" : "bg-muted text-foreground hover:bg-selected")}>{l}</button>
+          ))}
+        </div>
+        <span className="flex-1" />
         <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         {mode === "view" ? (
-          <div className="flex min-w-[10rem] flex-1 items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
-              {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </Select>
-          </div>
-          <span data-testid="deal-period"><PeriodButton state={periodState} scope="deals" showRule /></span>
-          </div>
+          <>
+            <div className="w-44">
+              <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
+                {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </Select>
+            </div>
+            <span data-testid="deal-period"><PeriodButton state={periodState} scope="deals" showRule /></span>
+          </>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {picked.map((d) => <DealChip key={d.row_id} name={dealText(d)} onDrop={() => setPicked((p) => p.filter((x) => x.row_id !== d.row_id))} />)}
@@ -98,25 +105,22 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
             </Popover>
           </div>
         )}
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-          <div className="sm:w-44"><Select value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
-            <option value="open">Đang mở</option>
-            <option value="closed">Đã đóng</option>
-            <option value="all">Tất cả</option>
-          </Select></div>
-          <div className="sm:w-44"><Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
-            <option value="">Việc và họp</option>
-            <option value="task">Việc</option>
-            <option value="meeting">Họp</option>
-          </Select></div>
-          <div className="sm:w-44"><Select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="Lọc theo list">
-            <option value="">Mọi list</option>
-            {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </Select></div>
-          <PersonSelect label="Lọc theo người nhận" meId={me} allowClear onPick={(p) => setAssignee(p ? { id: p.id, full_name: p.id === me ? "Tôi" : p.full_name } : null)} trigger={<Button variant="secondary" data-testid="deal-assignee">{assignee ? `Người nhận: ${assignee.full_name}` : "Mọi người nhận"}</Button>} />
-        </div>
+        <Popover label="Lọc thêm" open={more} onOpenChange={setMore} width="w-[18rem]" trigger={<Button variant="secondary" data-testid="deal-more">Lọc{kind || listId || assignee ? " ·" : ""}</Button>}>
+          <div className="flex flex-col gap-2 p-3">
+            <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
+              <option value="">Việc và họp</option>
+              <option value="task">Việc</option>
+              <option value="meeting">Họp</option>
+            </Select>
+            <Select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="Lọc theo list">
+              <option value="">Mọi list</option>
+              {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </Select>
+            <PersonSelect label="Lọc theo người nhận" meId={me} allowClear onPick={(p) => setAssignee(p ? { id: p.id, full_name: p.id === me ? "Tôi" : p.full_name } : null)} trigger={<Button variant="secondary" data-testid="deal-assignee">{assignee ? `Người nhận: ${assignee.full_name}` : "Mọi người nhận"}</Button>} />
+          </div>
+        </Popover>
       </div>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card" data-testid="task-scroll">
+      <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto" data-testid="task-scroll">
         {!ready ? (
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
@@ -143,15 +147,15 @@ function DealGroup({ label, count, deal, me, children }: { label: string; count:
   const [applying, setApplying] = useState(false);
   const [adding, setAdding] = useState(false);
   return (
-    <section aria-label={label} data-testid="deal-group" className="border-b border-border-soft last:border-b-0">
-      <div className="flex items-center gap-1 pr-2">
-        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left sm:min-h-10">
-          <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", shut && "-rotate-90")} />
+    <section aria-label={label} data-testid="deal-group" className="overflow-hidden rounded-2xl border border-border-soft bg-card">
+      <div className="flex items-center gap-2 bg-workspace pr-3">
+        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-4 text-left">
+          <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-faint transition-transform", shut && "-rotate-90")} />
           <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{label}</span>
           <span className="text-xs tabular-nums text-faint">{count}</span>
         </button>
-        {deal && <Button variant="ghost" className="!min-h-8 text-xs" data-testid="deal-apply" onClick={() => setApplying(true)}><LayoutTemplate size={13} className="mr-1" aria-hidden />Áp mẫu</Button>}
-        {deal && <Button variant="ghost" className="!min-h-8 !px-2" aria-label={`Thêm việc cho ${label}`} data-testid="deal-add-task" onClick={() => setAdding(true)}><Plus size={15} aria-hidden /></Button>}
+        {deal && <button type="button" data-testid="deal-apply" onClick={() => setApplying(true)} className="flex h-7 items-center gap-1 rounded-lg border border-border-soft bg-card px-2.5 text-xs hover:bg-muted"><LayoutTemplate size={13} aria-hidden />Áp mẫu</button>}
+        {deal && <button type="button" aria-label={`Thêm việc cho ${label}`} data-testid="deal-add-task" onClick={() => setAdding(true)} className="grid size-7 place-items-center rounded-lg border border-border-soft bg-card text-primary hover:bg-primary-soft"><Plus size={14} aria-hidden /></button>}
       </div>
       {!shut && <ul>{children}</ul>}
       {deal && applying && <ApplyTemplateDialog tableId={deal.table_id} rowId={deal.row_id} onClose={() => setApplying(false)} />}
