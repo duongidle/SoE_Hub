@@ -324,7 +324,7 @@ Việc 1-3 là phần còn của 4.6E (Opus quyết ở mục trên), 4-7 là ph
 
 ## Lỗi phát hiện khi dựng dữ liệu demo (22/11/2026, chưa sửa)
 
-- `ensureTreeTemplates` không hoàn thiện được cây dựng dở: lần dựng lỗi giữa chừng để lại bảng "Tham số com" 0 cột; chạy lại không bù cột (bản đồ nói chạy lại được). Rủi ro ở production khi dựng cây cho Manager mới bị gián đoạn. Cần sửa: dựng cây trong một giao dịch hoặc chạy lại bù bảng/cột còn thiếu. Ghi vào "Còn nợ" của `progress.md` khi 9A xong.
+- **Đã sửa 14/12/2026:** `ensureTreeTemplates` gọi trên pool tự chạy trong MỘT giao dịch (`columnTx`, bulk), lỗi giữa chừng không để lại bảng nào. Cây đã dựng dở từ trước (bảng có mà không còn cột nào của bộ, kể cả cột đã xoá mềm) được bù cột, khoá phân chia, cột ẩn khi chạy lại (`unfilledTemplateId`, `fillTable`). Bảng đã có ít nhất một cột của bộ thì để nguyên (bộ chỉ tới cây mới, Manager có thể đã sửa). Vì dựng trong một giao dịch nên `created_at` của các bảng bằng nhau: `buildTable` đặt `position` = sau bảng cuối của cây để thứ tự danh sách ổn định (trước đó cây dựng qua `ensureAllTrees` đã dựa vào `created_at` trùng nhau). Test: `deal-tree-templates-resume.test.ts`.
 
 
 ## Com PS (23/11/2026)

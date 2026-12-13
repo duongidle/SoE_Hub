@@ -70,14 +70,34 @@ async function addColumnOf(ctx: Ctx, managerId: string, tpl: Tpl, acc: Awaited<R
 
 /** Builds one table of the set for a tree: the table, its columns, its split lock and its default view. */
 async function buildTable(ctx: Ctx, managerId: string, def: Table): Promise<string> {
-  const { id, tableId } = await createTemplateCore(ctx, { name: def.name, kind: def.kind, scope: "tree", managerId, leaderId: null, memberPermission: def.member_permission, roleSet: def.role_set ?? null, actorId: managerId });
-  if (def.leader_can_add_columns) await ctx.db.execute(sql`UPDATE dh_templates SET leader_can_add_columns = true WHERE /*scope:system*/ id = ${id}::uuid`);
-  const tpl = (await loadTemplate(ctx.db, id))!;
+  const { id } = await createTemplateCore(ctx, { name: def.name, kind: def.kind, scope: "tree", managerId, leaderId: null, memberPermission: def.member_permission, roleSet: def.role_set ?? null, actorId: managerId });
+  // Built in one transaction `created_at` is the same for every table, so the order of the list is the `position`: after the tables the tree already has.
+  await ctx.db.execute(sql`UPDATE dh_templates SET position = (SELECT coalesce(max(position) + 1, 0) FROM dh_templates WHERE /*scope:system*/ manager_id = ${managerId}::uuid AND scope = 'tree' AND deleted_at IS NULL AND id <> ${id}::uuid) WHERE /*scope:system*/ id = ${id}::uuid`);
+  await fillTable(ctx, managerId, def, id);
+  return id;
+}
+
+/** The columns, the split lock and the hidden columns of a table of the set, on a template that exists (a new one, or a half-built one found by `isUnfilled`). */
+async function fillTable(ctx: Ctx, managerId: string, def: Table, templateId: string): Promise<void> {
+  if (def.leader_can_add_columns) await ctx.db.execute(sql`UPDATE dh_templates SET leader_can_add_columns = true WHERE /*scope:system*/ id = ${templateId}::uuid`);
+  const tpl = (await loadTemplate(ctx.db, templateId))!;
   const acc = await masterAccess(ctx, tpl);
   for (const c of def.columns) await addColumnOf(ctx, managerId, tpl, acc, def.role_set ?? null, c);
-  if (def.split) await setShareOptions(ctx, { table_id: tableId, key_split: true, key_columns: def.split.columns, key_primary: def.split.primary ?? def.split.columns[0]!, members_bulk_create: false });
-  await hideColumns(ctx, tableId, def.columns);
-  return id;
+  if (def.split) await setShareOptions(ctx, { table_id: tpl.masterTableId!, key_split: true, key_columns: def.split.columns, key_primary: def.split.primary ?? def.split.columns[0]!, members_bulk_create: false });
+  await hideColumns(ctx, tpl.masterTableId!, def.columns);
+}
+
+/**
+ * A table of the tree that a build stopped inside: the master table has none of the columns of the set, not even a deleted one (a Manager who deleted or renamed
+ * columns still leaves their rows, so this never matches a table somebody edited). A table that has some columns is left as it is: the set only reaches new trees.
+ */
+async function unfilledTemplateId(db: Executor, managerId: string, def: Table): Promise<string | null> {
+  if (!def.columns.length) return null;
+  const r = await db.execute(sql`SELECT t.id, t.master_table_id,
+      NOT EXISTS (SELECT 1 FROM dh_columns c WHERE /*scope:system*/ c.table_id = t.master_table_id AND lower(btrim(c.name)) = ANY(${`{${def.columns.map((c) => `"${c.name.trim().toLowerCase().replace(/(["\\])/g, "\\$1")}"`).join(",")}}`}::text[])) AS empty
+    FROM dh_templates t WHERE /*scope:system*/ t.manager_id = ${managerId}::uuid AND t.scope = 'tree' AND t.deleted_at IS NULL AND lower(btrim(t.name)) = lower(btrim(${def.name}))`);
+  const row = r.rows[0] as { id: string; master_table_id: string | null; empty: boolean } | undefined;
+  return row && row.master_table_id && row.empty ? row.id : null;
 }
 
 async function hideColumns(ctx: Ctx, tableId: string, columns: Column[]): Promise<void> {
@@ -107,12 +127,24 @@ async function addLateColumns(ctx: Ctx, managerId: string, def: Table): Promise<
  * rerun finishes a half-built set and never doubles a table. Returns the names it made.
  */
 export async function ensureTreeTemplates(db: Executor, emit: Emit, managerId: string, setOverride?: DefaultTable[]): Promise<string[]> {
+  // Called on the pool (not inside a transaction), the whole set is built in ONE transaction: a build that fails halfway leaves nothing behind.
+  if (typeof (db as { rollback?: unknown }).rollback !== "function") {
+    return columnTx(db as Db, (tx) => ensureTreeTemplates(tx, workerEmit(tx), managerId, setOverride), { bulk: true });
+  }
   const set = setOverride ? DefaultSetSchema.parse(setOverride) : await readSetting(db, DEAL_SETTINGS.defaultTemplates);
   const ctx = systemCtx(db, emit, managerId);
   const made: string[] = [];
   for (const def of set) {
     const have = await db.execute(sql`SELECT 1 FROM dh_templates WHERE /*scope:system*/ manager_id = ${managerId}::uuid AND scope = 'tree' AND deleted_at IS NULL AND lower(btrim(name)) = lower(btrim(${def.name}))`);
-    if (have.rows.length) continue;
+    if (have.rows.length) {
+      // A tree left half-built by an older failed run (the table exists, none of its columns): finish it.
+      const half = await unfilledTemplateId(db, managerId, def);
+      if (half) {
+        await fillTable(ctx, managerId, def, half);
+        made.push(def.name);
+      }
+      continue;
+    }
     await buildTable(ctx, managerId, def);
     made.push(def.name);
   }
