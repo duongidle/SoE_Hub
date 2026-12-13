@@ -14,7 +14,7 @@ import { PeriodButton } from "@/pages/deal/period-bar";
 import { buildQuery } from "@/lib/datahub/view-config";
 import { cn } from "@/lib/utils";
 import { PersonSelect } from "./fields";
-import { useListNames, useMyLists, useTaskPages, WS } from "./api";
+import { useListNames, useMyLists, usePeopleByIds, useTaskPages, WS } from "./api";
 import { groupByDeal, isOverdue, vnToday } from "./model";
 import { DealChip, DealSearch, dealText, useRowLabels } from "./row-bits";
 import { QuickAddModal } from "./quick-add";
@@ -73,8 +73,10 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const names = useListNames(q.rows.map((t) => t.list_id));
   const groups = useMemo(() => groupByDeal(q.rows, labels), [q.rows, labels]);
   const today = vnToday();
-  const counts = (q.data?.pages[0] as unknown as { deal_counts?: { open: number; no_next_task: number; closing_soon: number } } | undefined)?.deal_counts;
-  const overdueDeals = groups.filter((g) => g.rows.some((t) => ["todo", "doing", "review"].includes(t.status) && isOverdue(t))).length;
+  const extra = q.data?.pages[0] as unknown as { deal_counts?: { open: number; overdue: number; no_next_task: number; closing_soon: number }; deals?: Record<string, DealHead> } | undefined;
+  const counts = extra?.deal_counts;
+  const heads = extra?.deals ?? {};
+  const leadNames = usePeopleByIds(Object.values(extra?.deals ?? {}).flatMap((d) => d.leading ?? []));
 
   if (deals.loading) return <Skeleton className="h-24 w-full" />;
   if (!deals.id) return <EmptyState title="Chưa có bảng Deals" />;
@@ -124,7 +126,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
       </div>
       {counts && ready && (
         <div className="flex flex-wrap gap-2 text-[13px]" data-testid="deal-counts">
-          {([["Đang mở", counts.open, "open"], ["Chưa có việc tiếp theo", counts.no_next_task, "next"], ["Có việc quá hạn", overdueDeals, "late"], ["Sắp chốt trong 7 ngày", counts.closing_soon, "soon"]] as [string, number, string][]).map(([l, n, k]) => (
+          {([["Đang mở", counts.open, "open"], ["Chưa có việc tiếp theo", counts.no_next_task, "next"], ["Có việc quá hạn", counts.overdue, "late"], ["Sắp chốt trong 7 ngày", counts.closing_soon, "soon"]] as [string, number, string][]).map(([l, n, k]) => (
             <span key={k} data-testid={`deal-count-${k}`} className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3", k === "open" ? "bg-primary-soft font-medium text-primary" : "bg-lane text-foreground")}>
               {l}<span className={cn("tabular-nums", k === "open" ? "text-primary" : "text-muted-foreground")}>{n}</span>
             </span>
@@ -142,7 +144,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           <EmptyState title={filtered ? "Không có việc nào khớp bộ lọc" : "Các deal này chưa có việc"} />
         ) : (
           <>
-            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me} next={nextOf(g.rows)}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
+            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me} next={nextOf(g.rows)} head={headText(heads[g.rows[0]?.row_id ?? ""], leadNames)}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
             {q.hasNextPage && <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
           </>
         )}
@@ -151,6 +153,13 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
     </div>
   );
 }
+
+/** The head of a deal card, as the server sent it (null = the person may not see that column). */
+interface DealHead { stage: string | null; revenue: number | null; leading: string[] | null }
+const headText = (d: DealHead | undefined, names: Map<string, { full_name: string }>) => ({
+  stage: d?.stage ?? null,
+  meta: [d?.revenue != null ? `${new Intl.NumberFormat("vi-VN").format(d.revenue)} ₫` : "", d?.leading?.length ? `Leading ${d.leading.map((id) => names.get(id)?.full_name ?? "…").join(", ")}` : ""].filter(Boolean).join(" · "),
+});
 
 const OPEN = ["todo", "doing", "review"];
 /** "Việc tiếp theo": the open task of the deal that is due first (a task with no date goes last); none open says so. */
@@ -163,7 +172,7 @@ function nextOf(rows: Task[]): { text: string; late: boolean } {
 }
 
 /** One deal: its name and count, "Áp mẫu" and "+" (a task stuck to this deal) at the head, then its tasks. */
-function DealGroup({ label, count, deal, me, next, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; next: { text: string; late: boolean }; children: React.ReactNode }) {
+function DealGroup({ label, count, deal, me, next, head, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; next: { text: string; late: boolean }; head: { stage: string | null; meta: string }; children: React.ReactNode }) {
   const [shut, setShut] = useState(false);
   const [applying, setApplying] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -174,6 +183,8 @@ function DealGroup({ label, count, deal, me, next, children }: { label: string; 
           <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-faint transition-transform", shut && "-rotate-90")} />
           <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{label}</span>
           <span className="text-xs tabular-nums text-faint">{count}</span>
+          {head.stage && <span data-testid="deal-stage" className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">{head.stage}</span>}
+          {head.meta && <span data-testid="deal-meta" className="min-w-0 truncate text-xs text-muted-foreground">{head.meta}</span>}
         </button>
         <span data-testid="deal-next" className={cn("min-w-0 truncate text-xs", next.late ? "text-bad" : "text-muted-foreground")}>{next.text}</span>
         {deal && <button type="button" data-testid="deal-apply" onClick={() => setApplying(true)} className="flex h-7 items-center gap-1 rounded-lg border border-border-soft bg-card px-2.5 text-xs hover:bg-muted"><LayoutTemplate size={13} aria-hidden />Áp mẫu</button>}

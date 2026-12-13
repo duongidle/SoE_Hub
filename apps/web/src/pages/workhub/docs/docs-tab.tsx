@@ -132,9 +132,8 @@ function DocRow({ d, searching, onOpen, onTask }: { d: DocItem; searching: boole
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-medium">{d.name}</span>
-            {t && <Badge tone={t.tone === "bad" ? "bad" : t.tone === "warn" ? "warn" : "muted"} className="shrink-0" data-testid="doc-text-state">{t.label}</Badge>}
           </span>
-          {searching && d.snippet ? <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]" data-testid="doc-snippet">{snippetParts(d.snippet).map((p, i) => (p.hit ? <b key={i} className="font-semibold text-foreground">{p.text}</b> : <span key={i}>{p.text}</span>))}</span> : <span className="block text-xs text-muted-foreground">{kindLabel(d)}{d.kind === "file" && d.size_bytes !== null ? ` · ${sizeText(d.size_bytes)}` : ""}</span>}
+          {searching && d.snippet ? <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]" data-testid="doc-snippet">{snippetParts(d.snippet).map((p, i) => (p.hit ? <b key={i} className="font-semibold text-foreground">{p.text}</b> : <span key={i}>{p.text}</span>))}</span> : <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><span className="shrink-0">{kindLabel(d)}{d.kind === "file" && d.size_bytes !== null ? ` · ${sizeText(d.size_bytes)}` : ""}</span>{t && <Badge tone={t.tone === "bad" ? "bad" : t.tone === "warn" ? "warn" : "muted"} className="min-w-0 truncate" data-testid="doc-text-state">{t.label}</Badge>}</span>}
         </span>
       </button>
       {d.source === "task" && d.task ? (

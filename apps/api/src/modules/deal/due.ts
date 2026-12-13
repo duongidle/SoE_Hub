@@ -138,6 +138,13 @@ export async function leadingOfRow(db: Db, managerId: string, tableId: string, r
   return (await dealsByIds(db, tree, [rowId])).get(rowId)?.leading ?? [];
 }
 
+/** Who is Leading on each of these deal rows (one load of the tree for all of them); another table than the tree's Deals table: nothing. */
+export async function leadingOfRows(db: Db, managerId: string, tableId: string, rowIds: string[]): Promise<Map<string, string[]>> {
+  const tree = await loadTree(db, managerId);
+  if (!tree || tree.deals.tableId !== tableId) return new Map();
+  return new Map([...(await dealsByIds(db, tree, rowIds))].map(([id, d]) => [id, d.leading]));
+}
+
 async function dealsByIds(db: Db, tree: Tree, ids: string[]): Promise<Map<string, Dealt>> {
   const out = new Map<string, Dealt>();
   if (ids.length === 0) return out;

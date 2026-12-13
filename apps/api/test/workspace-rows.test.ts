@@ -195,11 +195,17 @@ describe("Việc theo deal", () => {
     const c = (r: unknown) => (r as { deal_counts?: unknown; extra?: { deal_counts?: unknown } }).deal_counts ?? (r as { extra?: { deal_counts?: unknown } }).extra?.deal_counts;
     const ask = async (who: typeof mgrA, rows: string[]) => c(await who("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify(rows) }));
     // Lost is closed: not counted. Gamma is closing soon, Delta is not; both have no task.
-    expect(await ask(mgrA, [soon, far, lost])).toEqual({ open: 2, no_next_task: 2, closing_soon: 1 });
-    const x = await mk(mgrA, { name: "Gọi Gamma", assignee_id: org.mgrA.id, row_table_id: dealsTable, row_id: soon });
-    expect(await ask(mgrA, [soon, far])).toEqual({ open: 2, no_next_task: 1, closing_soon: 1 });
+    expect(await ask(mgrA, [soon, far, lost])).toEqual({ open: 2, overdue: 0, no_next_task: 2, closing_soon: 1 });
+    const x = await mk(mgrA, { name: "Gọi Gamma", assignee_id: org.mgrA.id, row_table_id: dealsTable, row_id: soon, due_date: day(-2) });
+    expect(await ask(mgrA, [soon, far])).toEqual({ open: 2, overdue: 1, no_next_task: 1, closing_soon: 1 });
     await mgrA("workspace.task.complete", { id: x.id });
-    expect(await ask(mgrA, [soon, far])).toEqual({ open: 2, no_next_task: 2, closing_soon: 1 });
+    expect(await ask(mgrA, [soon, far])).toEqual({ open: 2, overdue: 0, no_next_task: 2, closing_soon: 1 });
+    // The head of the card: stage, revenue and Leading of the deals on the page (Alpha is UserA1's: Leading).
+    await mk(mgrA, { name: "Họp Alpha", assignee_id: org.mgrA.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"]! });
+    const withInfo = (await mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Alpha"]]) })) as { deals?: Record<string, { stage: string | null; revenue: number | null; leading: string[] | null }>; extra?: { deals?: Record<string, unknown> } };
+    const info = (withInfo.deals ?? withInfo.extra?.deals)?.[rid["Công ty Alpha"]!] as { stage: string | null; leading: string[] | null };
+    expect(info.stage).toBe("Processing");
+    expect(info.leading).toEqual([org.userA1.id]);
     // Scope: UserA1 sees only the deal of theirs (Alpha), none of these three.
     const mine = (await ask(userA1, [soon, far, rid["Công ty Alpha"]!])) as { open: number };
     expect(mine.open).toBe(1);
