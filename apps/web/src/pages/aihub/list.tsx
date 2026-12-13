@@ -103,8 +103,8 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
           </Menu>
         </div>
       </FilterCard>
-      {showBlocks && <WeekBlock title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.display_name || s.name, sub: s.display_name ? s.name : undefined, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
-      {showBlocks && <WeekBlock title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.display_name || s.name, sub: s.display_name ? s.name : undefined, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
+      {showBlocks && <WeekBlock cards={<Sparkles size={16} strokeWidth={1.8} />} title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.display_name || s.name, desc: s.description, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
+      {showBlocks && <WeekBlock cards={<Sparkles size={16} strokeWidth={1.8} />} title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.display_name || s.name, desc: s.description, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
       <ErrorText error={q.error} />
       {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">

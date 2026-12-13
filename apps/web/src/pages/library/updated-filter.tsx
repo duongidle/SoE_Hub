@@ -33,10 +33,31 @@ export function UpdatedFilter({ value, onChange }: { value: string; onChange: (v
   return <TimeRangePicker value={updatedRange(value)} onChange={(r) => onChange(updatedValue(r))} quick={QUICK} modes={["range"]} label="Thời gian cập nhật" testid="updated-filter" />;
 }
 
-export interface WeekItem { id: string; title: string; sub?: string; meta: string }
+export interface WeekItem { id: string; title: string; sub?: string; meta: string; /** One line under the title (cards only). */ desc?: string }
 /** A block above a library list ("Mới trong tuần", "Dùng nhiều"): a short list of links; nothing is drawn when it is empty. */
-export function WeekBlock({ title, items, to, testid, single }: { title: string; items: WeekItem[] | undefined; to: "/knowledge/$id" | "/ai-hub/$id"; testid: string; single?: boolean }): ReactNode {
+export function WeekBlock({ title, items, to, testid, single, cards }: { title: string; items: WeekItem[] | undefined; to: "/knowledge/$id" | "/ai-hub/$id"; testid: string; single?: boolean; /** Tidy cards (AI Hub, V1.2-U17): an icon tile, the name, one line of description, a small meta line; no technical slug. */ cards?: ReactNode }): ReactNode {
   if (!items?.length) return null;
+  if (cards) {
+    return (
+      <section aria-label={title} data-testid={testid} className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {items.map((x) => (
+            <li key={x.id} className="min-w-0" data-testid="week-item">
+              <Link to={to} params={{ id: x.id }} search={(s: unknown) => s as never} className="flex h-full min-w-0 items-start gap-3 rounded-xl border border-border-soft bg-card p-4 transition-colors hover:bg-muted/40">
+                <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">{cards}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-sm font-semibold text-foreground">{x.title}</span>
+                  {x.desc && <span className="truncate text-[13px] text-muted-foreground">{x.desc}</span>}
+                  <span className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground">{x.meta}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
   return (
     <section aria-label={title} data-testid={testid} className="flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface">
       <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
