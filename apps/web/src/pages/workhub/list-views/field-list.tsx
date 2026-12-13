@@ -32,7 +32,7 @@ function Section({ g, me, today, moves, onOpen }: { g: ListGroup; me: string; to
       {g.label && (
         <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-9">
           <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", shut && "-rotate-90")} />
-          <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</span>
+          <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">{g.label}</span>
           <span className="text-xs tabular-nums text-faint">{p.done}/{p.total}</span>
         </button>
       )}

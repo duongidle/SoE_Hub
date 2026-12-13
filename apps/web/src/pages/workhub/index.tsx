@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { OpenTaskCtx, shownTaskOrder } from "./actions-context";
 import { useQuery } from "@tanstack/react-query";
 import { apiList, qs } from "@/lib/api";
-import { useInboxCount, useInboxPrefs, useSavedViews, useTags, WS } from "./api";
+import { useInboxCount, useInboxPrefs, useList, useSavedViews, useTags, WS } from "./api";
 import type { Task } from "./types";
 import { useDocked, useWideNav } from "./docked";
 import { PathIcon, PATHS } from "./mock-icons";
@@ -18,7 +18,7 @@ import { SideViews } from "./saved-views";
 import { SideTags } from "./side-tags";
 import { DealTasksScreen } from "./deal-screen";
 import { FieldsEditor } from "./list-fields";
-import { ListPage } from "./list-page";
+import { ListPage, viewOf } from "./list-page";
 import { ListsOverviewScreen } from "./lists-overview";
 import { MobileLists, SideLists } from "./side-lists";
 import { addDays, vnToday } from "./model";
@@ -141,6 +141,8 @@ export function WorkhubPage() {
   const docked = useDocked();
   const wideNav = useWideNav();
   const listId = u.list ? idFromPath(u.list) : null;
+  const listQ = useList(listId);
+  const listView = listQ.data ? viewOf(u.xem, listQ.data) : null;
   const svId = !listId && u.sv ? idFromPath(u.sv) : null;
   const tagId = !listId && !svId && u.tag ? idFromPath(u.tag) : null;
   const savedViews = useSavedViews(undefined, !!svId);
@@ -230,7 +232,7 @@ export function WorkhubPage() {
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && listId && <div className={padded}><ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>}
       </div>
-      {!taskId && docked && !!me && view !== "inbox" && (!!spec || (!!listId && u.tab !== "tq" && u.tab !== "tl")) && <aside aria-label="Chi tiết việc" data-testid="task-dock-empty" className="hidden w-[400px] shrink-0 flex-col items-center justify-center gap-1 border-l border-border-soft bg-card px-8 text-center text-[13px] text-muted-foreground lg:flex"><PathIcon d={PATHS.today} size={22} className="text-faint" />Chọn một việc để xem chi tiết</aside>}
+      {!taskId && docked && !!me && view !== "inbox" && (!!spec || (!!listId && u.tab !== "tq" && u.tab !== "tl" && listView === "list")) && <aside aria-label="Chi tiết việc" data-testid="task-dock-empty" className="hidden w-[400px] shrink-0 flex-col items-center justify-center gap-1 border-l border-border-soft bg-card px-8 text-center text-[13px] text-muted-foreground lg:flex"><PathIcon d={PATHS.today} size={22} className="text-faint" />Chọn một việc để xem chi tiết</aside>}
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} docked={docked} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       {me && <PhoneTabs view={listId || svId || tagId ? "list" : view} count={inbox.data ?? 0} inboxName={inboxPrefs.data?.name ?? TITLE.inbox} onGo={go} />}

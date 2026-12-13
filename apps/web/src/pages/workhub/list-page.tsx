@@ -1,6 +1,6 @@
 import type { FilterNode } from "@soe/shared";
 import { MoreHorizontal, Pin, PinOff, Settings, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Select } from "@/components/ui/form";
 import { FilterSearch } from "@/components/ui/filter-bar";
@@ -39,6 +39,9 @@ import { dueText, isOpenStatus, LIST_STATUS_LABEL, PRIORITY_LABEL, vnToday } fro
 import { QuickAdd } from "./quick-add";
 import type { ListDetail, ListStatus, SavedView } from "./types";
 import { cn } from "@/lib/utils";
+import { PersonDot } from "./person-dot";
+import { useDocked } from "./docked";
+import { useOpenTaskId } from "./actions-context";
 
 export type ListTab = "tq" | "viec" | "tl";
 export type ListViewId = "list" | "table" | "board" | "calendar" | "gantt" | "matrix";
@@ -140,8 +143,10 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
   };
 
   return (
+    <TaskActions me={me} tasks={base.rows} moves={moves} onOpen={onOpen} canDep={cur === "gantt"}>
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-page" data-list-id={list.id}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <header className="flex items-center gap-x-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight" data-testid="screen-title">
           {hasEmoji(list.icon) ? <span aria-hidden>{list.icon}</span> : list.color ? <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: list.color }} /> : null}
           <span className="truncate">{list.name}</span>
@@ -155,7 +160,9 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
           {p.done}/{p.total} · {p.pct}%
         </span>
         <FlagChips flags={list.flags} idleDays={list.idle_days} />
-        <span className="ml-auto flex items-center gap-1">
+        </div>
+        {list.members.length > 0 && <span className="flex shrink-0 items-center -space-x-1.5" data-testid="list-members" aria-label="Đội ngũ list">{list.members.slice(0, 4).map((m) => <PersonDot key={m.user_id} name={m.full_name ?? "?"} />)}</span>}
+        <span className="flex shrink-0 items-center gap-1">
           {tab === "tl" && <Button className="mr-1" data-testid="docs-upload" onClick={() => document.querySelector<HTMLInputElement>("[data-testid=docs-file-input]")?.click()}><Upload size={15} aria-hidden />Tải tài liệu lên</Button>}
           <Tip label={list.pinned ? "Bỏ ghim" : "Ghim lên đầu thanh bên"}><span><Button variant="ghost" className="!px-2" aria-label={list.pinned ? "Bỏ ghim list" : "Ghim list"} onClick={() => void act(() => put(`/workspace/lists/${list.id}/pin`, { pinned: !list.pinned }))}>{list.pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</Button></span></Tip>
           <Tip label="Cài đặt list"><span><Button variant="ghost" className="!px-2" aria-label="Cài đặt list" data-testid="list-settings-btn" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button></span></Tip>
@@ -167,44 +174,47 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
           )}
         </span>
       </header>
-      <UnderlineTabs label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
+      <div className="flex flex-wrap items-end gap-x-4 border-b border-border-soft">
+      <UnderlineTabs className="border-b-0" label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
+      {tab !== "tq" && tab !== "tl" && (
+        <div className="ml-auto flex flex-wrap items-center gap-1.5 pb-1" data-testid="list-toolbar">
+          <Segmented label="Dạng xem" role="tab" size="sm" value={cur} onChange={(v) => setU({ xem: v, ...(v !== "list" ? { viec: "" } : {}) })} items={VIEW_IDS.map((v) => ({ value: v, label: VIEW_LABEL[v], testid: `view-${v}` }))} />
+          <AdvancedFilter iconOnly otherActive={!!(text || priority || status !== "open")} value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter}
+            head={<>
+              <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
+              <Select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
+                <option value="">Mọi ưu tiên</option><option value="high">Ưu tiên cao</option><option value="medium">Ưu tiên trung bình</option><option value="low">Ưu tiên thấp</option>
+              </Select>
+              <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>
+              {usable.length > 0 && cur === "list" && (
+                <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo">
+                  <option value="">Nhóm theo nhóm công việc</option>
+                  {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
+                </Select>
+              )}
+              {usable.length > 0 && (cur === "list" || cur === "board") && (
+                <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường">
+                  <option value="">Sắp theo hạn</option>
+                  {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
+                </Select>
+              )}
+            </>} />
+          <ListViewsMenu listId={list.id} snapshot={snapshot} activeId={activeView} onActive={setActiveView} onApply={applyView} />
+          <SelectToggle />
+        </div>
+      )}
+      </div>
 
       {tab === "tq" ? (
         <ListOverview list={list} tasks={base.rows} />
       ) : tab === "tl" ? (
         <ListDocs list={list} doc={doc} onDoc={onDoc} onOpenTask={onOpen} />
       ) : (
-        <TaskActions me={me} tasks={base.rows} moves={moves} onOpen={onOpen} canDep={cur === "gantt"}>
+        <>
+        <FirstPick ids={shown.filter((t) => !t.parent_id).map((t) => t.id)} on={cur === "list"} onPick={onOpen} />
         <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-work">
           {open ? <QuickAdd defaults={{ assigneeId: me, listId: list.id }} /> : <p className="rounded-card border border-border bg-muted px-4 py-2 text-sm text-muted-foreground" data-testid="list-closed">List {LIST_STATUS_LABEL[list.status].toLowerCase()}, không nhận việc mới.</p>}
-          <div className="flex flex-wrap items-center gap-2">
-            <Segmented label="Dạng xem" role="tab" value={cur} onChange={onView} items={VIEW_IDS.map((v) => ({ value: v, label: VIEW_LABEL[v], testid: `view-${v}` }))} />
-            <ListViewsMenu listId={list.id} snapshot={snapshot} activeId={activeView} onActive={setActiveView} onApply={applyView} />
-            <SelectToggle />
-          </div>
-          <div className="flex flex-wrap items-center gap-2" data-testid="field-controls">
-            {cur !== "calendar" && <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />}
-            {cur !== "calendar" && (
-              <Select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Lọc theo ưu tiên" className="!w-auto">
-                <option value="">Mọi ưu tiên</option><option value="high">Ưu tiên cao</option><option value="medium">Ưu tiên trung bình</option><option value="low">Ưu tiên thấp</option>
-              </Select>
-            )}
-            {cur !== "calendar" && <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Lọc theo trạng thái" className="!w-auto"><option value="open">Đang mở</option><option value="closed">Đã đóng</option><option value="all">Tất cả</option></Select>}
-            <AdvancedFilter value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter} />
-            <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
-            {usable.length > 0 && cur === "list" && (
-              <Select value={groupField} onChange={(e) => setGroupField(e.target.value)} aria-label="Nhóm theo" className="!w-auto min-w-44">
-                <option value="">Nhóm theo nhóm công việc</option>
-                {usable.map((f) => <option key={f.id} value={f.id}>Nhóm theo {f.name}</option>)}
-              </Select>
-            )}
-            {usable.length > 0 && (cur === "list" || cur === "board") && (
-              <Select value={sortSpec} onChange={(e) => setSortSpec(e.target.value)} aria-label="Sắp xếp theo trường" className="!w-auto min-w-44">
-                <option value="">Sắp theo hạn</option>
-                {usable.flatMap((f) => [<option key={f.id + "a"} value={`${f.id}:asc`}>{f.name} (tăng dần)</option>, <option key={f.id + "d"} value={`${f.id}:desc`}>{f.name} (giảm dần)</option>])}
-              </Select>
-            )}
-          </div>
+          <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
           {tasks.isLoading ? (
             <TaskRowsSkeleton />
           ) : tasks.isError ? (
@@ -223,14 +233,14 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
               ) : cur === "board" ? (
                 <Board list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} by={boardBy} onBy={setBoardBy} fields={boardChoices} fieldId={boardDef?.id ?? ""} onField={setBoardField} values={bv.values} />
               ) : (
-                <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-card shadow-card" data-testid="task-scroll">
+                <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto" data-testid="task-scroll">
                   {shown.filter((t) => !t.parent_id).length === 0 ? (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title="List này chưa có việc" />) : fieldGroups ? <FieldGroupedList groups={fieldGroups} me={me} moves={moves} onOpen={onOpen} /> : <ListView list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} />}
                 </div>
               )}
             </>
           )}
         </div>
-        </TaskActions>
+        </>
       )}
       {saveFilter && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveFilter(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveFilter, group_by: null, sort: null, columns: null })} />}
       {moves.dialog}
@@ -238,6 +248,19 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
       {tplDlg === "dup" && <DuplicateListDialog list={list} onClose={() => setTplDlg(null)} onCreated={(id) => { setTplDlg(null); setU({ list: idToPath(id), viec: "", tab: "", xem: "" }); }} />}
       {settings && <ListSettings list={list} me={me} onClose={() => setSettings(false)} onGone={() => { setSettings(false); onGone(); }} />}
     </div>
+    </TaskActions>
   );
 }
 
+/** The view Danh sách on a wide screen never leaves the detail column empty: the first task is chosen once, when the rows arrive (the other views open a task on a click). */
+function FirstPick({ ids, on, onPick }: { ids: string[]; on: boolean; onPick: (id: string) => void }) {
+  const docked = useDocked();
+  const open = useOpenTaskId();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!on || !docked || done.current || ids.length === 0) return;
+    done.current = true;
+    if (!open) onPick(ids[0]!);
+  }, [on, docked, ids, open, onPick]);
+  return null;
+}
