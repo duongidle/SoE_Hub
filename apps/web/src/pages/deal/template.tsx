@@ -76,7 +76,7 @@ export function TemplatePage() {
         <div className="w-full p-4 sm:p-6"><EmptyState title="Chưa có bảng template nào" hint={roles.includes("manager") || roles.includes("leader") ? "Tạo bảng template đầu tiên cho cây hoặc team của bạn." : undefined} /></div>
       ) : (
         <>
-          <nav aria-label="Bảng template" className="flex w-full shrink-0 flex-col border-b border-border-soft bg-muted/50 lg:min-h-0 lg:w-[248px] lg:border-b-0 lg:border-r" data-testid="template-list">
+          <nav aria-label="Bảng template" className="flex w-full shrink-0 flex-col border-b border-border-soft bg-card lg:min-h-0 lg:w-[248px] lg:border-b-0 lg:border-r" data-testid="template-list">
             <div className="flex flex-col gap-3 border-b border-border-soft p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Cây của tôi</h2>

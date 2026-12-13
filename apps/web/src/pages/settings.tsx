@@ -35,8 +35,8 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
   const atList = path === "/cai-dat";
   const wide = WIDE_PAGES.some((w) => path === w || path.startsWith(w + "/"));
   return (
-    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:flex-row md:gap-8 md:px-6 md:pt-6">
-      <nav aria-label="Menu cài đặt" className={cn("shrink-0 md:block md:w-[220px] md:overflow-y-auto", atList ? "block" : "hidden")}>
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:flex-row md:gap-0">
+      <nav aria-label="Menu cài đặt" className={cn("shrink-0 md:block md:w-[228px] md:overflow-y-auto md:border-r md:border-border-soft md:bg-card md:px-2.5 md:py-3", atList ? "block" : "hidden")}>
         <h1 className="mb-3 text-xl font-semibold tracking-tight md:sr-only">Cài đặt</h1>
         <div className="flex flex-col gap-3">
           {groups.map((g) => (
@@ -45,7 +45,7 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
               {g.links.map((l) => {
                 const active = l.to === current;
                 const locked = !!l.permission && !canAny(me, l.permission);
-                const cls = cn("flex min-h-10 items-center gap-2.5 rounded-[10px] px-3 text-[13px] transition-colors md:h-9 md:min-h-0", active ? "bg-card font-semibold text-foreground shadow-surface" : "font-medium text-muted-foreground");
+                const cls = cn("flex min-h-10 items-center gap-2.5 rounded-[10px] px-3 text-[13px] transition-colors md:h-9 md:min-h-0", active ? "bg-primary-soft font-semibold text-primary" : "font-medium text-muted-foreground");
                 if (locked) {
                   return (
                     <span key={l.to} aria-disabled="true" title="Cần quyền quản trị" className={cn(cls, "cursor-not-allowed opacity-60")}>
@@ -56,7 +56,7 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
                   );
                 }
                 return (
-                  <Link key={l.to} to={l.to} aria-label={l.label} title={l.label} aria-current={active ? "page" : undefined} className={cn(cls, !active && "hover:bg-card/70 hover:text-foreground")}>
+                  <Link key={l.to} to={l.to} aria-label={l.label} title={l.label} aria-current={active ? "page" : undefined} className={cn(cls, !active && "hover:bg-muted hover:text-foreground")}>
                     <l.icon size={16} aria-hidden className={cn("shrink-0", active ? "text-primary" : "text-faint")} />
                     <span className="truncate">{l.label}</span>
                   </Link>
@@ -66,7 +66,7 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
           ))}
         </div>
       </nav>
-      <div className={cn("min-w-0 flex-1 md:overflow-y-auto md:pb-6", atList && "hidden md:block")}>
+      <div className={cn("min-w-0 flex-1 md:overflow-y-auto md:px-6 md:pb-6 md:pt-6", atList && "hidden md:block")}>
         <div className={cn("w-full", wide ? "" : "max-w-[720px]")}>
           {!atList && (
             <Link to="/cai-dat" className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm text-primary md:hidden">

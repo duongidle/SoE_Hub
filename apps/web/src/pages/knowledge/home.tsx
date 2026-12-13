@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ListFilter, PenLine, RefreshCw, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
+import { SidePanel } from "@/components/ui/side-panel";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { MineList } from "./mine";
 import { cn } from "@/lib/utils";
@@ -118,7 +119,6 @@ export function KnowledgeHomePage() {
         </div>
       </SidePanel>
       <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6">
-        <div className="flex min-w-0 flex-col gap-4">
           {mine ? <MineList kind="article" embedded /> : (
             <>
               <div className="flex flex-wrap items-center gap-3">
@@ -139,7 +139,6 @@ export function KnowledgeHomePage() {
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="kn-results">{res.data?.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>
             </>
           )}
-        </div>
       </div>
     </div>
   );

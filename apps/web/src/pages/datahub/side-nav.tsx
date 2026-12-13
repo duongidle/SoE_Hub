@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { BarChart3, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
 import { useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
+import { SidePanel } from "@/components/ui/side-panel";
 import { cn } from "@/lib/utils";
 import { SortableItem, SortableRoot, splitRuns } from "./sortable";
 
@@ -126,7 +127,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
           {dashLink && <L to={dashLink.to} params={dashLink.params} aria-label="Dashboard" title="Dashboard" className={cn(iconLink, dashboardId && "bg-primary-soft text-primary")}><BarChart3 size={16} aria-hidden /></L>}
         </aside>
       ) : (
-        <aside aria-label="Bảng và dashboard" className="flex h-full w-[228px] flex-col gap-1 overflow-y-auto border-r border-border-soft bg-card px-2.5 py-3 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-lg">
+        <SidePanel aria-label="Bảng và dashboard" className="h-full max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-lg">
           <div className="flex items-center gap-1.5">
             <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
               <Search size={14} aria-hidden className="shrink-0" />
@@ -145,7 +146,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
           </div>
           {shownTab === "tables" ? <Group title="Bảng" items={tl} currentId={tableId} onReorder={onReorderTables} dragOn={!term} /> : dl && <Group title="Dashboard" items={dl} currentId={dashboardId} onReorder={onReorderDashboards} dragOn={!term} />}
           {term && (shownTab === "tables" ? tl.length === 0 : (dl?.length ?? 0) === 0) && <p className="px-2.5 py-3 text-xs text-muted-foreground">Không có mục nào khớp.</p>}
-        </aside>
+        </SidePanel>
       )}
     </div>
   );
