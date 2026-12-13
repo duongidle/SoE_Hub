@@ -1159,3 +1159,12 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - V1-R1: các trường List, Cần duyệt, Giờ ước lượng ở chi tiết việc hiện như chữ thường, bấm mở danh sách chọn (`PlainPick`); các trường Người nhận, Hạn, Lịch làm giữ bộ chọn cũ. Lý do: giống mockup mà vẫn sửa được.
 - V1-R1: hộp thoại Thêm việc, Xử lý Inbox, Huỷ/Xin dời hạn/Trả lại dùng `headerNode` (tiêu đề + dòng phụ) và băng chân trang (`choice-chip.tsx`: `ChoiceChip`, `DialogHead`, `DialogFoot`). Mockup chọn bằng chip; chip tô primary khi đang chọn.
 - V1-R1: chưa làm lại hộp List mới (chân trang băng, hàng màu và icon), Các list, Cài đặt list, mẫu/áp mẫu, bộ lọc, trạng thái, phím tắt: còn khác mockup ở khoảng cách và chân trang; `Các list` thuộc R2.
+- V1-R1 (vòng 3): Thêm việc có băng chân trang (Việc|Họp, Huỷ, Tạo việc); Lịch làm vẫn là hai ô ngày giờ (mockup vẽ một ô chọn) vì cần nhập cả bắt đầu và kết thúc.
+- V1-R1: List mới có hàng Màu (không có nút Chọn icon của mockup; icon chọn ở Cài đặt list), Bắt đầu từ và Thư mục chung cùng một hàng, chân trang băng.
+- V1-R1: Mẫu list có Phân đoạn Tất cả/Của tôi/Mẫu chung, ô icon, nhãn Mẫu chung/Của tôi, chân trang Đóng.
+- V1-R1: Cài đặt list: tiêu đề kèm tên list; nút Lưu thay đổi vẫn nằm trong từng tab (mockup gom ở chân trang) vì mỗi tab có biểu mẫu riêng.
+- V1-R1: Bộ lọc nâng cao rộng 39rem như mockup; Tag có dòng phụ. Phím tắt (`components/command-palette/help.tsx`) chưa chỉnh: không thuộc phạm vi R1.
+- V1-R1: Các list: có hàng tiêu đề cột List/Ưu tiên/Quản lý/Hạn/Tiến độ/Cần chú ý; Nhóm, sắp xếp, thứ tự gom vào một nút "Nhóm và sắp xếp" (cho đúng một hàng công cụ); `lists-group`, `lists-sort` nay nằm trong popover.
+- V1-R1: khối Chờ duyệt: nhãn "Chờ bạn duyệt", chuỗi duyệt dạng chấm màu + giờ, nút Duyệt giãn rộng; khối Xin dời hạn có nhãn, "Từ ... sang ...", "Lý do". Mockup có thêm ô Điểm chất lượng ngay trong khối: ở app Phiếu duyệt hiện khi list có trường duyệt (`review-slip`).
+- V1-R1: Người nhận, Người giao, Hạn, Lịch làm, Lặp, Dòng gắn hiện như chữ thường (`PLAIN` trong `task-panel.tsx`), bấm mới mở bộ chọn cũ.
+- V1-R1: điện thoại (375px): thanh danh mục, chọn list, tag thu vào nút ☰ (`data-testid="phone-menu"`) thay vì luôn hiện; chi tiết việc vẫn là ngăn trượt (mockup là trang riêng với nút Focus/Báo xong ghim đáy); dòng việc vẫn một dòng chính + chip.

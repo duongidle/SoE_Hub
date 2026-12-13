@@ -1,5 +1,5 @@
 import { useCommands } from "@/components/command-palette";
-import { CalendarClock, Check, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input } from "@/components/ui/form";
@@ -31,6 +31,8 @@ import { lastKind, useFocusActions } from "./focus/use-focus";
 import { FocusTotal } from "./focus/task-focus";
 
 const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+
+const PLAIN = "!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal";
 
 /** A value that reads as plain text; a click opens the list of choices (the faint background on hover tells it can be changed). */
 function PlainPick({ label, text, options, onPick }: { label: string; text: string; options: { value: string; label: string }[]; onPick: (v: string) => void }) {
@@ -71,7 +73,7 @@ function PlanPicker({ t, disabled, onApply }: { t: TaskDetail; disabled: boolean
 function Popover2({ label, open, onOpenChange, disabled, text, children }: { label: string; open: boolean; onOpenChange: (o: boolean) => void; disabled: boolean; text: string; children: React.ReactNode }) {
   if (disabled) return <span>{text}</span>;
   return (
-    <Popover label={label} open={open} onOpenChange={onOpenChange} width="w-[19rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !px-2 text-sm">{text}</Button>}>
+    <Popover label={label} open={open} onOpenChange={onOpenChange} width="w-[19rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal">{text}</Button>}>
       <div className="flex flex-col gap-3">{children}</div>
     </Popover>
   );
@@ -226,11 +228,11 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           {gcalOk && <GcalBlock taskId={t.id} />}
 
           {t.status === "review" && (
-            <section className="flex flex-col gap-2 rounded-[10px] border border-warn-border bg-warn-bg p-3 text-[13px]" aria-label="Duyệt" data-testid="approval-block">
-              <p>Đang chờ duyệt{approverName ? <>: <strong>{approverName}</strong></> : ""}.</p>
+            <section className="flex flex-col gap-2.5 rounded-xl border border-warn-border bg-warn-bg p-3 text-[13px]" aria-label="Duyệt" data-testid="approval-block">
+              <p className="flex items-center gap-2"><span className="rounded-full bg-warn-bg px-2 py-px text-[11px] font-semibold text-warn ring-1 ring-warn-border">{info.can_decide ? "Chờ bạn duyệt" : "Chờ duyệt"}</span><span className="text-xs text-muted-foreground">Đang chờ duyệt{approverName ? <>: <strong className="font-medium text-foreground">{approverName}</strong></> : ""}{info.steps.length > 0 ? ` · Lượt ${info.steps[info.steps.length - 1]!.round}` : ""}</span></p>
               {info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
               {slipVisible(t.fields) && (
-                <div className="mt-3 flex flex-col gap-2" data-testid="review-slip">
+                <div className="flex flex-col gap-2 rounded-[10px] bg-card p-3" data-testid="review-slip">
                   <h3 className="text-sm font-semibold">Phiếu duyệt</h3>
                   <RegionFields taskId={t.id} fields={t.fields} region="review" flag={slipFlag} track={track} rowId={rowId} />
                 </div>
@@ -239,7 +241,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
                 <div className="flex flex-wrap items-center gap-2">
                   {info.can_decide && (
                     <>
-                      <Button onClick={() => void decide("approve")}>Duyệt</Button>
+                      <Button className="min-w-24 flex-1" onClick={() => void decide("approve")}>Duyệt</Button>
                       <Button variant="secondary" onClick={() => setDlg("return")}>Trả lại</Button>
                       <Menu align="start" trigger={<Button variant="secondary">Chuyển tiếp <ChevronDown size={13} aria-hidden /></Button>}>
                         <MenuItem onSelect={() => setDlg("forward")}>Chuyển tiếp</MenuItem>
@@ -261,8 +263,10 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           {t.status !== "review" && info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
 
           {t.due_request && (
-            <section className="rounded-[10px] border border-info-border bg-info-bg p-3 text-sm" aria-label="Xin dời hạn" data-testid="due-request">
-              <p>{people.get(t.due_request.requested_by)?.full_name ?? "Người nhận"} xin dời hạn từ <strong>{t.due_request.old_due_date}</strong> sang <strong>{t.due_request.new_due_date}</strong>: {t.due_request.reason}</p>
+            <section className="rounded-xl border border-info-border bg-info-bg p-3 text-sm" aria-label="Xin dời hạn" data-testid="due-request">
+              <p className="flex items-center gap-2"><span className="rounded-full bg-card px-2 py-px text-[11px] font-semibold text-info">Xin dời hạn</span><span className="text-xs text-muted-foreground">{people.get(t.due_request.requested_by)?.full_name ?? "Người nhận"} xin dời</span></p>
+              <p className="mt-2">Từ <strong>{t.due_request.old_due_date}</strong> sang <strong>{t.due_request.new_due_date}</strong></p>
+              <p className="mt-1 text-[13px] text-muted-foreground">Lý do: {t.due_request.reason}</p>
               <div className="mt-2 flex gap-2">
                 {t.due_request.requested_by === me ? (
                   <Button variant="secondary" onClick={() => void act(() => del(taskPath(t.id, "/due-requests/open")))}>Rút lại</Button>
@@ -287,17 +291,17 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             <Row label="Ưu tiên"><PriorityPicker value={t.priority} disabled={!(ownEdit || asgEdit)} onChange={(v) => void upd({ priority: v })} /></Row>
             <Row label="Người nhận">
               {ownEdit ? (
-                <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue plain id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />
+                <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal"><PersonValue plain id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />
               ) : <PersonValue id={t.assignee_id} name={t.assignee_name} />}
             </Row>
             <Row label="Người giao">
               {ownEdit ? (
-                <PersonSelect label="Chọn người giao" meId={me} trigger={<Button variant="ghost" className="!min-h-8 !px-1"><PersonValue plain id={t.assigner_id} name={t.assigner_name} /></Button>} onPick={(p) => p && void upd({ assigner_id: p.id })} />
+                <PersonSelect label="Chọn người giao" meId={me} trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal"><PersonValue plain id={t.assigner_id} name={t.assigner_name} /></Button>} onPick={(p) => p && void upd({ assigner_id: p.id })} />
               ) : <PersonValue id={t.assigner_id} name={t.assigner_name} />}
             </Row>
             <Row label="Hạn" testid="field-due">
               {dueEditable && t.kind !== "meeting" ? (
-                <DuePicker label="Hạn" date={t.due_date} time={t.due_at ? vnTime(t.due_at) : null} onApply={(d, tm) => void upd({ due_date: d, due_time: d ? tm : null })} trigger={<Button variant="ghost" className={`!min-h-8 !px-2 text-sm ${open && isOverdue(t) ? "text-bad" : ""}`}><CalendarClock size={14} className="mr-1" aria-hidden />{t.due_date ? dueText(t.due_date, t.due_at, today) : "Đặt hạn"}</Button>} />
+                <DuePicker label="Hạn" date={t.due_date} time={t.due_at ? vnTime(t.due_at) : null} onApply={(d, tm) => void upd({ due_date: d, due_time: d ? tm : null })} trigger={<Button variant="ghost" className={`${PLAIN} ${open && isOverdue(t) ? "!text-bad" : ""}`}>{t.due_date ? dueText(t.due_date, t.due_at, today) : "Đặt hạn"}</Button>} />
               ) : <span className={open && isOverdue(t) ? "text-bad" : undefined}>{t.due_date ? dueText(t.due_date, t.due_at, today) : "Chưa có"}</span>}
               {t.due_change_count > 0 && <span className="text-xs text-muted-foreground">Đã dời {t.due_change_count} lần</span>}
               {can.request_due && <Button variant="secondary" className="!min-h-8 text-xs" onClick={() => setDlg("due")}>Xin dời hạn</Button>}

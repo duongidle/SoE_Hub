@@ -12,6 +12,7 @@ import { ColorPick } from "./list-dialogs";
 import { NameDialog } from "./saved-views";
 import { descendantsOf, tagTree, type TagBranch } from "./tag-model";
 import type { TagNode } from "./types";
+import { DialogHead } from "./choice-chip";
 
 /** A tag as the person sees it in the tree: a dot in its colour (grey when it has none), its name. */
 export function TagDot({ color }: { color: string | null }) {
@@ -138,7 +139,7 @@ export function TagManager({ onClose }: { onClose: () => void }) {
   );
   const walk = (b: TagBranch, depth: number): React.ReactNode[] => [line(b.tag, depth, b), ...(shut.has(b.tag.id) ? [] : b.children.flatMap((c) => walk(c, depth + 1)))];
   return (
-    <Modal title="Tag" open onClose={onClose} maxWidth="max-w-[460px]"
+    <Modal title="Tag" open onClose={onClose} maxWidth="max-w-[460px]" headerNode={<DialogHead title="Tag" subtitle="Tag chung cả cây thấy; tag riêng chỉ bạn thấy. Kéo để đổi tag cha." />}
       footer={<div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setAdding(true)} data-testid="tag-new"><Plus size={14} aria-hidden />Tag mới</Button><span className="flex-1" /><Button variant="ghost" onClick={onClose}>Đóng</Button></div>}>
       <div className="flex flex-col gap-3" data-testid="tag-manager">
         <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground">

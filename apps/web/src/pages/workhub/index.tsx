@@ -1,5 +1,5 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, StickyNote, Timer, Users, Video } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Menu as MenuIcon, Plus, Send, StickyNote, Timer, Users, Video } from "lucide-react";
 import { useCommands, VIEW_SHORTCUTS } from "@/components/command-palette";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, PageTitle, Select } from "@/components/ui/form";
@@ -134,6 +134,7 @@ export function WorkhubPage() {
   const me = useMe().data;
   const [u, setU] = useUrlState(URL_DEFAULTS);
   const [adding, setAdding] = useState(false);
+  const [phoneMenu, setPhoneMenu] = useState(false);
   const [treeFields, setTreeFields] = useState(false);
   const inbox = useInboxCount();
   const inboxPrefs = useInboxPrefs();
@@ -195,7 +196,7 @@ export function WorkhubPage() {
     return !OWN.includes(view as View) && view !== "list" ? specFor(view as Exclude<View, Own>, uid, today) : null;
   }, [me, view, uid, today, listId, svId, tagId, savedName, tagPath]);
   const quickDefaults: QuickDefaults = listId ? { assigneeId: uid, listId } : (spec?.defaults ?? { assigneeId: uid });
-  const go = (v: View) => setU({ v, ...CLEAR });
+  const go = (v: View) => { setPhoneMenu(false); setU({ v, ...CLEAR }); };
   const roleOk = !!me && (me.permissions.includes("workspace:task:read"));
   if (me && !roleOk) return <NoAccessState hint="Workhub dành cho Manager, Leader và nhân viên. Tài khoản của bạn không dùng mục này." />;
   const active = view === "list" ? "" : svId ? (savedName ?? "Bộ lọc") : tagId ? (tagPath ? `#${tagPath}` : "Tag") : TITLE[view];
@@ -207,16 +208,17 @@ export function WorkhubPage() {
     <OpenTaskCtx.Provider value={taskId}>
     <div className="flex min-h-0 flex-1 flex-col bg-card lg:flex-row" data-testid="workhub">
       <PageTitle>Workhub</PageTitle>
-      <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5">
+      <nav aria-label="Workhub" className={cn("no-scrollbar shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5", phoneMenu ? "flex" : "max-sm:hidden sm:flex")}>
         {wideNav && <ToolIcons items={tools} view={view} onGo={go} />}
         {SMART.map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} path={PATHS[v as keyof typeof PATHS]} tone={TONE[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : counts[v]} onClick={() => go(v)} />)}
         {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
-        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
+        <SideLists listId={listId} canShared={canStaff} onPick={(id) => { setPhoneMenu(false); setU({ ...CLEAR, list: idToPath(id) }); }} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
         <div className="hidden lg:block"><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-[420px]">
-        <div className="px-4 pt-2 sm:px-6 lg:hidden"><MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} /></div>
-        <div className="px-4 pt-2 sm:px-6 lg:hidden"><MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
+        <div className="px-3 pt-1 sm:hidden"><button type="button" aria-label="Danh mục Workhub" aria-expanded={phoneMenu} data-testid="phone-menu" onClick={() => setPhoneMenu((x) => !x)} className="grid size-11 place-items-center rounded-lg text-foreground hover:bg-muted"><MenuIcon size={20} aria-hidden /></button></div>
+        <div className={cn("px-4 pt-2 sm:px-6 lg:hidden", !phoneMenu && "max-sm:hidden")}><MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} /></div>
+        <div className={cn("px-4 pt-2 sm:px-6 lg:hidden", !phoneMenu && "max-sm:hidden")}><MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
         {me && !spec && !listId && view === "staff" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
         {me && !spec && !listId && view === "lists" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><ListsOverviewScreen onOpen={(id) => setU({ ...CLEAR, list: idToPath(id) })} /></div>}
         {me && !spec && !listId && view === "deal" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}

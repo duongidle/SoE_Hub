@@ -341,13 +341,6 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
           <Textarea rows={3} maxLength={4000} aria-label="Mô tả" placeholder="Xong thì có gì? Việc từ đâu, ai yêu cầu? Cần file nào?" value={manual.description ?? ""} onChange={(e) => patchManual({ description: e.target.value })} />
         </label>
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-border-soft pt-3">
-        <Segmented label="Loại" role="radio" size="sm" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
-        {!hasList && <span className="text-xs text-muted-foreground">Thiếu list: việc vẫn vào Inbox</span>}
-        <span className="flex-1" />
-        {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Huỷ</Button>}
-        <Button type="submit" loading={busy} disabled={!text.trim()} aria-label="Thêm">Tạo việc</Button>
-      </div>
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">Gõ nhanh</summary>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
@@ -355,6 +348,13 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
           <dt>~</dt><dd>chọn list</dd><dt>$</dt><dd>chọn deal</dd><dt>#tag</dt><dd>tag</dd><dt>30p, 1h30</dt><dd>giờ ước</dd><dt>mỗi t2</dt><dd>lặp</dd>
         </dl>
       </details>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border-soft bg-sidebar px-5 py-3 -mx-5 -mb-5">
+        <Segmented label="Loại" role="radio" size="sm" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
+        {!hasList && <span className="text-xs text-muted-foreground">Thiếu list: việc vẫn vào Inbox</span>}
+        <span className="flex-1" />
+        {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Huỷ</Button>}
+        <Button type="submit" loading={busy} disabled={!text.trim()} aria-label="Thêm">Tạo việc ↵</Button>
+      </div>
     </form>
   );
 }

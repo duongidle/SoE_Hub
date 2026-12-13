@@ -188,7 +188,7 @@ export function AdvancedFilter({ value, onChange, fields, listId, status = "open
   const used = countConds(value);
 
   return (
-    <Popover label="Bộ lọc nâng cao" open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }} width="w-[min(46rem,calc(100vw-1rem))]" modal
+    <Popover label="Bộ lọc nâng cao" open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }} width="w-[min(39rem,calc(100vw-1rem))]" modal
       trigger={iconOnly
         ? <Button variant="ghost" className="relative !px-2 text-muted-foreground" aria-label="Bộ lọc nâng cao" title="Lọc việc" data-testid="adv-filter-btn"><PathIcon d={PATHS.filter} size={16} stroke={2} />{(used > 0 || otherActive) && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary" />}</Button>
         : <Button variant="secondary" data-testid="adv-filter-btn"><Filter size={15} aria-hidden /> Bộ lọc nâng cao{used > 0 && <Badge tone="primary" className="ml-1 tabular-nums">{used}</Badge>}</Button>}>

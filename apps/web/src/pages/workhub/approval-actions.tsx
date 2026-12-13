@@ -41,10 +41,17 @@ export function ForwardDialog({ kind, excludeIds, onClose, onConfirm }: { kind: 
 /** The chain of one approval: who did what, to whom, when. Rounds are the times the receiver reported done. */
 export function ApprovalChain({ steps, names }: { steps: ApprovalStep[]; names: (id: string | null) => string | undefined }) {
   return (
-    <ul className="flex flex-col gap-1 text-xs text-muted-foreground" aria-label="Chuỗi duyệt" data-testid="approval-steps">
+    <ul className="flex flex-col gap-1.5 text-[13px]" aria-label="Chuỗi duyệt" data-testid="approval-steps">
       {steps.map((s, i) => {
         const to = s.kind === "forward" || s.kind === "approve_forward" || s.kind === "reassign" ? names(s.approver_id) : undefined;
-        return <li key={i}>Lượt {s.round}: {s.actor_name ?? "Một người"} · {ApprovalKind[s.kind] ?? s.kind}{to ? ` → ${to}` : ""}{s.note ? ` — ${s.note}` : ""} · {vnStamp(s.at)}</li>;
+        const tone = s.kind === "return" ? "bg-bad-dot" : s.kind === "submit" || s.kind === "approve" ? "bg-ok-dot" : "bg-info-dot";
+        return (
+          <li key={i} className="flex items-center gap-2">
+            <span aria-hidden className={`size-2 shrink-0 rounded-full ${tone}`} />
+            <span className="min-w-0 flex-1 truncate"><span className="text-faint">Lượt {s.round} · </span>{s.actor_name ?? "Một người"} {(ApprovalKind[s.kind] ?? s.kind).toLowerCase()}{to ? ` → ${to}` : ""}{s.note ? ` · ${s.note}` : ""}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{vnStamp(s.at)}</span>
+          </li>
+        );
       })}
     </ul>
   );

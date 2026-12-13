@@ -216,7 +216,7 @@ export function TagEditor({ taskId, tags, editable }: { taskId: string; tags: Ta
       ))}
       {tags.length === 0 && !editable && <span className="text-muted-foreground">Chưa có</span>}
       {editable && (
-        <Popover label="Thêm tag" open={open} onOpenChange={setOpen} width="w-[18rem]" modal trigger={<Button variant="ghost" className="!min-h-8 text-xs">+ Tag</Button>}>
+        <Popover label="Thêm tag" open={open} onOpenChange={setOpen} width="w-[18rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal text-primary">+ Tag</Button>}>
           <div className="flex flex-col gap-2">
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm hoặc tạo tag" aria-label="Tên tag" autoFocus maxLength={400} />
             <ul className="flex max-h-48 flex-col overflow-y-auto">
@@ -293,7 +293,7 @@ export function RecurrenceEditor({ task, editable }: { task: { id: string; recur
     if (ok) setOpen(false);
   };
   const text = cur ? recurrenceText(cur.rule) : "Không lặp";
-  const trigger = <Button variant="ghost" className="!min-h-8 !px-2 text-sm" disabled={!editable} aria-label="Đặt lặp">{text}</Button>;
+  const trigger = <Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal" disabled={!editable} aria-label="Đặt lặp">{text}</Button>;
   if (!editable) return <span>{text}</span>;
   return (
     <Popover label="Việc lặp" open={open} onOpenChange={(o) => { if (o) init(); setOpen(o); }} trigger={trigger} width="w-[21rem]" modal>
