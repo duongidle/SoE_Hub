@@ -38,7 +38,7 @@ export interface NotificationRow {
   snooze_until?: string | null;
 }
 
-export const CATEGORY_LABEL: Record<string, string> = { account: "Tài khoản", datahub: "Datahub", ai: "Kết nối AI", deal: "Quản lý Deal", reminder: "Nhắc hẹn", digest: "Bản tin", announcement: "Thông báo chung", feedback: "Góp ý", workhub: "Workhub", form: "Form" };
+export const CATEGORY_LABEL: Record<string, string> = { account: "Tài khoản", datahub: "Datahub", ai: "Kết nối AI", deal: "Quản lý Deal", reminder: "Nhắc hẹn", digest: "Bản tin", announcement: "Thông báo chung", feedback: "Góp ý", workhub: "Workhub", form: "Form", onboarding: "Onboarding", library: "Knowledge và AI Hub" };
 
 const vnDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(iso));
 const isPinned = (n: NotificationRow) => n.type === "announcement" && n.priority === "important" && !n.read_at;
@@ -337,7 +337,7 @@ function PageRow({ n, canPay, ops }: { n: NotificationRow; canPay: boolean; ops:
 }
 
 type PageTab = "action" | "all" | "done";
-const URL_DEFAULTS = { tab: "action" };
+const URL_DEFAULTS = { tab: "action", category: "" };
 
 /** The page: tabs (Cần xử lý first, then Tất cả, Đã xong), a group and search filter, the rows grouped by day; at the right the coming reminders. */
 export function NotificationsPage() {
@@ -345,7 +345,8 @@ export function NotificationsPage() {
   const [u, setU] = useUrlState(URL_DEFAULTS);
   const tab: PageTab = u.tab === "all" || u.tab === "done" ? u.tab : "action";
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [category, setCategory] = useState("");
+  const category = u.category;
+  const setCategory = (v: string) => setU({ category: v });
   const [term, setTerm] = useState("");
   const [search, setSearch] = useState("");
   useEffect(() => {
