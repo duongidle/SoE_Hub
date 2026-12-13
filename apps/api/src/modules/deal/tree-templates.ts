@@ -10,7 +10,11 @@ import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/templ
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { writeSetting } from "../notification/due-engine";
 import { ensureDealDashboardForTree } from "./default-dashboard";
-import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, type DefaultTable, type DefaultTableSchema } from "./default-templates";
+import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, KPI_DATA_COLUMN, KPI_TONG, LEDGER_COM, LEGACY_FORMULAS, TI_LE_COM_SALE, TRAN_COM, type DefaultTable, type DefaultTableSchema } from "./default-templates";
+import { COM_CAP_ROLE, COM_FIXED_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE, COM_WARN_ROLE } from "./com-cap";
+import { displayConfig, OwnerIndex } from "../datahub/computed";
+import { updateColumn } from "../datahub/columns";
+import { TableSchema } from "../datahub/table-schema";
 import type { z } from "zod";
 
 type Table = z.output<typeof DefaultTableSchema>;
@@ -268,6 +272,129 @@ export async function ensureExternalIdForAllTrees(db: Db, only?: string): Promis
   return n;
 }
 
+// ------------------------------------------------------------------------------------------------
+// The com rules of 13/12/2026 for trees that exist (module4 4.1 mục 17e-17f, 4.5, 6, 9): the Deals columns, the formulas, the KPI Data column
+// ------------------------------------------------------------------------------------------------
+
+const comRulesMarker = (tableId: string): string => `deal.com_rules_filled:${tableId}`;
+const squash = (s: string): string => s.replace(/\s+/g, "");
+
+interface TplRef {
+  id: string;
+  tableId: string;
+}
+async function tplOfRoleSet(db: Executor, managerId: string, roleSet: string): Promise<TplRef | null> {
+  const r = await db.execute(sql`SELECT id, master_table_id FROM dh_templates WHERE /*scope:system*/ manager_id = ${managerId}::uuid AND scope = 'tree' AND role_set = ${roleSet} AND deleted_at IS NULL LIMIT 1`);
+  const x = r.rows[0] as { id: string; master_table_id: string | null } | undefined;
+  return x?.master_table_id ? { id: x.id, tableId: x.master_table_id } : null;
+}
+
+/** Adds the columns (by name) that a table of the tree lacks, hiding those that are hidden in the set. A column that already holds the role is never doubled. Returns how many it added. */
+async function addMissingColumns(ctx: Ctx, managerId: string, ref: TplRef, roleSet: string, cols: Column[]): Promise<number> {
+  const have = await ctx.db.execute(sql`SELECT role, lower(btrim(name)) AS n FROM dh_columns /*scope:system*/ WHERE table_id = ${ref.tableId}::uuid AND deleted_at IS NULL`);
+  const rows = have.rows as { role: string | null; n: string }[];
+  const roles = new Set(rows.map((x) => x.role));
+  const names = new Set(rows.map((x) => x.n));
+  const todo = cols.filter((c) => (c.role ? !roles.has(c.role) : !names.has(c.name.trim().toLowerCase())));
+  if (todo.length === 0) return 0;
+  const tpl = (await loadTemplate(ctx.db, ref.id))!;
+  const acc = await masterAccess(ctx, tpl);
+  const added: Column[] = [];
+  for (const c of todo) {
+    const name = names.has(c.name.trim().toLowerCase()) ? `${c.name} (hệ thống)` : c.name;
+    await addColumnOf(ctx, managerId, tpl, acc, roleSet, { ...c, name });
+    added.push({ ...c, name });
+  }
+  await hideColumns(ctx, ref.tableId, added);
+  return added.length;
+}
+
+/**
+ * Changes the formula or the description of a column of a template table ONLY when it is still what the set had before (a formula the Manager edited stays).
+ * `find` picks the column by role or by name. Returns true when it changed something.
+ */
+async function patchColumn(ctx: Ctx, ref: TplRef, find: { role?: string; name?: string }, change: { legacyFormula?: string; formula?: string; legacyDescription?: string; description?: string }): Promise<boolean> {
+  const tpl = (await loadTemplate(ctx.db, ref.id))!;
+  const acc = await masterAccess(ctx, tpl);
+  const schema = await TableSchema.load(ctx.db, acc);
+  const col = schema.alive.find((c) => (find.role ? c.role === find.role : c.name.trim().toLowerCase() === find.name!.trim().toLowerCase()));
+  if (!col) return false;
+  const input: { config?: Record<string, unknown>; description?: string } = {};
+  if (change.formula && change.legacyFormula && col.type === "formula") {
+    const shown = displayConfig(col, await OwnerIndex.load(ctx.db, acc.datahub.ownerId)).formula;
+    if (typeof shown === "string" && squash(shown) === squash(change.legacyFormula)) input.config = { formula: change.formula, result_type: col.config.result_type };
+  }
+  if (change.description && (col.description ?? "") === (change.legacyDescription ?? "")) input.description = change.description;
+  if (!input.config && input.description === undefined) return false;
+  await updateColumn(ctx, acc, col, input);
+  return true;
+}
+
+const dealsColumn = (role: string): Column => DefaultColumnSchema.parse(BUILTIN_DEFAULT_SET.find((t) => t.role_set === "deals")!.columns.find((c) => c.role === role)!);
+
+/**
+ * Brings the Deals, Sổ com, Probation KPI and Index templates of ONE tree to the com rules of 13/12/2026: the columns `Mức com tối thiểu`, `% com SoE theo Request`,
+ * `Com cố định`, `Cảnh báo com` on Deals, `KPI Data` on Probation KPI, `Doanh thu Data` on Index; the formulas `Trần % com` (100%), `Tỉ lệ com sale` (Data),
+ * `Com` of Sổ com (fixed commission), `KPI tổng`; and the cap that the % com cell of `Người tham gia` took from `Tỉ lệ SoE` (now only a minimum). A formula
+ * the Manager edited is left alone. Idempotent. Returns what it changed (for the log).
+ */
+export async function ensureComRulesForTree(ctx: Ctx, managerId: string): Promise<{ columns: number; formulas: number }> {
+  let columns = 0;
+  let formulas = 0;
+  const deals = await tplOfRoleSet(ctx.db, managerId, "deals");
+  if (deals) {
+    columns += await addMissingColumns(ctx, managerId, deals, "deals", [COM_MIN_ROLE, COM_REQUEST_ROLE, COM_FIXED_ROLE, COM_WARN_ROLE].map(dealsColumn));
+    if (await patchColumn(ctx, deals, { role: COM_CAP_ROLE }, { legacyFormula: LEGACY_FORMULAS.tranCom(), formula: TRAN_COM, legacyDescription: LEGACY_TRAN_DESCRIPTION, description: dealsColumn(COM_CAP_ROLE).description })) formulas++;
+    if (await patchColumn(ctx, deals, { name: "Tỉ lệ com sale" }, { legacyFormula: LEGACY_FORMULAS.tiLeComSale(), formula: TI_LE_COM_SALE })) formulas++;
+    await patchAttrCap(ctx, deals);
+  }
+  const ledger = await tplOfRoleSet(ctx.db, managerId, "ledger");
+  if (ledger && (await patchColumn(ctx, ledger, { role: "com" }, { legacyFormula: LEGACY_FORMULAS.ledgerCom, formula: LEDGER_COM }))) formulas++;
+  const kpi = await tplOfRoleSet(ctx.db, managerId, "kpi");
+  if (kpi) {
+    columns += await addMissingColumns(ctx, managerId, kpi, "kpi", [DefaultColumnSchema.parse(KPI_DATA_COLUMN)]);
+    if (await patchColumn(ctx, kpi, { name: "KPI tổng" }, { legacyFormula: LEGACY_FORMULAS.kpiTong, formula: KPI_TONG })) formulas++;
+  }
+  const index = await tplOfRoleSet(ctx.db, managerId, "index");
+  if (index) {
+    const col = BUILTIN_DEFAULT_SET.find((t) => t.role_set === "index")!.late_columns?.find((c) => c.name === "Doanh thu Data");
+    if (col) columns += await addMissingColumns(ctx, managerId, index, "index", [DefaultColumnSchema.parse(col)]);
+  }
+  return { columns, formulas };
+}
+
+const LEGACY_TRAN_DESCRIPTION = "Mức trần tổng % com của người tham gia deal: deal PS lấy `Trần chia PS`, deal khác lấy `Tỉ lệ SoE` (Tham số com, bản hiệu lực theo ngày chốt). Trống khi chưa có tham số: không chặn. Manager sửa công thức khi đổi luật.";
+
+/** The % com cell of `Người tham gia` no longer takes a cap from the parameter `Tỉ lệ SoE` (it is a minimum now); the cap comes from `Trần % com` of the row only. */
+async function patchAttrCap(ctx: Ctx, ref: TplRef): Promise<boolean> {
+  const tpl = (await loadTemplate(ctx.db, ref.id))!;
+  const acc = await masterAccess(ctx, tpl);
+  const schema = await TableSchema.load(ctx.db, acc);
+  const col = schema.alive.find((c) => c.role === "nguoi_tham_gia");
+  const attrs = (col?.config.attrs as Record<string, unknown>[] | undefined) ?? [];
+  if (!col || !attrs.some((a) => a.cap_param)) return false;
+  const next = attrs.map(({ cap_param: _p, ...a }) => a);
+  await updateColumn(ctx, acc, col, { config: { ...col.config, attrs: next } });
+  return true;
+}
+
+/** Every Deals template not caught up yet gets the com rules once, then the marker is set (a column the Manager removed later does not come back). Returns the trees touched. */
+export async function ensureComRulesForAllTrees(db: Db, only?: string): Promise<number> {
+  const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_filled:' || t.master_table_id::text)`);
+  let n = 0;
+  for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
+    await columnTx(db, async (tx) => {
+      const ctx = systemCtx(tx, workerEmit(tx), r.manager_id);
+      const made = await ensureComRulesForTree(ctx, r.manager_id);
+      if (made.columns > 0 || made.formulas > 0) await workerEmit(tx)("org.member.changed", { aggregateType: "user", aggregateId: r.manager_id, payload: { user_id: r.manager_id, change: "default_templates" } });
+      await writeSetting(tx as Db, comRulesMarker(r.master_table_id), { at: new Date().toISOString() });
+    }, { bulk: true });
+    n++;
+  }
+  return n;
+}
+
 /**
  * A new Manager in the org chart gets the default set (module4 3.1); an existing tree keeps what it has.
  * Building the set is heavy (several tables in one transaction), so it is NOT an outbox subscriber: the dispatcher handles events one after another, and
@@ -279,6 +406,7 @@ export async function dealDefaultsBeat(d: Db): Promise<void> {
   await ensureMissingTables(d);
   await ensureNextTaskForAllTrees(d);
   await ensureExternalIdForAllTrees(d);
+  await ensureComRulesForAllTrees(d);
 }
 
 export function startDealDefaultsLoop(db: Db, log: Logger, intervalMs: number, run: (db: Db) => Promise<unknown> = dealDefaultsBeat): { stop(): Promise<void> } {

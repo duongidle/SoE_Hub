@@ -96,8 +96,9 @@ describe("period.review", () => {
     expect(r.counts.overdue_payment).toBe(1); // d3's June instalment; the August one is not due in July
     expect(r.counts.unmatched_receipt).toBe(1);
     expect(r.counts.com_blank).toBe(2); // d2: two people, no Level BC
-    expect(r.counts.com_cap_mismatch).toBe(1); // d4: 10% of 20%
-    expect(r.items.find((x: { kind: string }) => x.kind === "com_cap_mismatch")).toMatchObject({ deal_id: d4, detail: { total: 0.1, cap: 0.2 } });
+    expect(r.counts.com_below_min).toBe(1); // d4: 10% under the minimum 20% (d1: 20%, d2: 20%: not under)
+    expect(r.items.find((x: { kind: string }) => x.kind === "com_below_min")).toMatchObject({ deal_id: d4, detail: { total: 0.1, min: 0.2 } });
+    expect(r.counts.com_request_mismatch ?? 0).toBe(0); // no deal has a % com SoE theo Request
     for (const who of [leaderA, userA1, guest]) expect((await fails(who("period.review", { month: "2026-07" }))).code).toBe("forbidden");
     expect((await fails(mgrB("period.review", { month: "2026-07" }))).details?.reason).toBe("payment_table_missing");
   });

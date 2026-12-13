@@ -1,4 +1,5 @@
 import { assertComCap, assertComTotal, peopleCell, peopleIds, participantsOf, type Participant } from "./participants";
+import { COM_FIXED_REASON, COM_FIXED_ROLE } from "./com-cap";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, businessDate } from "@soe/shared";
@@ -197,6 +198,31 @@ async function unlinkLedger(ctx: Ctx, tree: Tree, dealIds: string[], gone: Set<s
   if (ops.length) await write(ctx, tree.deals, ops, true);
 }
 
+/**
+ * POD Express: a fixed commission per deal, not a share of each payment (module4 9, Dương 13/12/2026). The deal column with the role `com_co_dinh_deal` holds the
+ * amount (a formula of the template: POD Express -> `Com POD Express`, else empty). When a payment of the deal is confirmed and the deal has no such line yet,
+ * ONE ledger line `Tạm tính` with that amount in `Com cố định` is made for the SoE Leading (the only SoE of the deal), linked to the payment, marked with
+ * `ly_do` = `Com cố định theo deal`. The mark is how a second confirmation finds it: the line is made once. `payment.unconfirm` removes it as any `Tạm tính` line.
+ * No amount, no Leading (and more than one person): no line. `Already` lists the deals handled earlier in the same batch (their lines are not written yet).
+ */
+async function fixedComOps(ctx: Ctx, tree: Tree, dealId: string, deal: RowData, dotId: string, already: Set<string>, parts?: Participant[]): Promise<RowOp[]> {
+  if (already.has(dealId) || !roleCol(tree.deals, COM_FIXED_ROLE, false)) return [];
+  const amount = cellOf(tree.deals, deal, COM_FIXED_ROLE);
+  if (typeof amount !== "number" || amount <= 0) return [];
+  const dealCol = roleCol(tree.ledger, "deal", false);
+  const reasonCol = roleCol(tree.ledger, "ly_do", false);
+  if (!dealCol || !reasonCol) return [];
+  const link = sourceOf(dealCol).cellExpr(dealCol, "data", "json");
+  const reason = sourceOf(reasonCol).cellExpr(reasonCol, "data", "text");
+  const have = await ctx.db.execute(sql`SELECT 1 FROM dh_rows WHERE ${tree.ledger.acc.rows()} AND deleted_at IS NULL AND ${link} ?| ${`{${dealId}}`}::text[] AND ${reason} = ${COM_FIXED_REASON} LIMIT 1`);
+  already.add(dealId);
+  if (have.rows.length) return [];
+  const people = parts ?? (await participantsOf(ctx, tree.deals, deal));
+  const owner = people.find((p) => p.role === "Leading") ?? (people.length === 1 ? people[0] : undefined);
+  if (!owner) return [];
+  return [{ op: "create", data: cells(tree.ledger, [["nguoi", owner.id], ["dot", [dotId] as Stored], ["deal", [dealId] as Stored], ["com_co_dinh", amount], ["ly_do", COM_FIXED_REASON], ["trang_thai_com", optionNamed(tree.ledger, "trang_thai_com", "Tạm tính")]]) }];
+}
+
 /** Revenue share attribute of `Người tham gia` (module4 4.5). */
 export const REVENUE_ATTR = "ty_le_dt";
 
@@ -266,7 +292,7 @@ export const confirmed = (t: T, row: RowData): boolean => !empty(cellOf(t, row, 
 const splitFromParts = (parts: Participant[]): PersonEntry[] => parts.filter((p) => p.com > 0).map((p) => ({ id: p.id, attrs: { [COM_ATTR]: p.com } }));
 const splitCell = (split: { user_id: string; pct: number }[]): PersonEntry[] => split.map((s) => ({ id: s.user_id, attrs: { [COM_ATTR]: s.pct } }));
 
-const SplitIn = z.array(z.object({ user_id: Id, pct })).max(20).describe("Chia com đợt này: mỗi người một tỉ lệ trên com sale (0..1, ví dụ 0.15 là 15%). Tổng không vượt `Tỉ lệ SoE` của chính sách.");
+const SplitIn = z.array(z.object({ user_id: Id, pct })).max(20).describe("Chia com đợt này: mỗi người một tỉ lệ trên com sale (0..1, ví dụ 0.15 là 15%). Tổng không vượt `Trần % com` của deal (100% com sale, deal PS `Trần chia PS`).");
 
 // ================================================================================================
 // payment.schedule
@@ -368,12 +394,18 @@ export async function confirmReceivedBatch(ctx: Ctx, tree: Tree, rows: RowData[]
   const fresh = todo.filter((r) => !withLedger.has(r.id));
   const ledgerOps: RowOp[] = [];
   const ledgerDeal: string[] = [];
+  const fixedDone = new Set<string>();
   const temp = fresh.length ? optionNamed(tree.ledger, "trang_thai_com", "Tạm tính") : null;
   for (const r of fresh) {
     const d = dealOf(r);
     if (!d) continue;
     for (const e of splitFromParts(partsOf.get(d) ?? [])) {
       ledgerOps.push({ op: "create", data: cells(tree.ledger, [["nguoi", e.id], ["dot", [r.id] as Stored], ["deal", [d] as Stored], ["ty_le_com", Number(e.attrs[COM_ATTR])], ["trang_thai_com", temp!]]) });
+      ledgerDeal.push(d);
+    }
+    const fixed = deals.get(d) ? await fixedComOps(ctx, tree, d, deals.get(d)!, r.id, fixedDone, partsOf.get(d)) : [];
+    for (const op of fixed) {
+      ledgerOps.push(op);
       ledgerDeal.push(d);
     }
   }
@@ -614,6 +646,7 @@ export const paymentOperations = [
       const dealNew = new Map<string, string[]>();
       const confirmedDeals = new Map<string, { deal_id: string; deal: string; user_ids: string[]; payments: number; payment_ids: string[]; items: { payment_id: string; amount: number }[] }>();
       const dotSrc = sourceValue(tree.dots, ctx);
+      const fixedDone = new Set<string>();
       for (const a of i.allocations) {
         const row = dots.get(a.payment_id)!;
         const dealId = dealOf.get(a.payment_id)!;
@@ -689,6 +722,7 @@ export const paymentOperations = [
               ["trang_thai_com", optionNamed(tree.ledger, "trang_thai_com", "Tạm tính")],
             ]),
           }));
+        ops.push(...(await fixedComOps(ctx, tree, dealId, deal, a.payment_id, fixedDone, partsOf.get(dealId))));
         if (ops.length) {
           const made = (await write(ctx, tree.ledger, ops)).map((r) => r.id);
           ledgerIds.push(...made);

@@ -318,7 +318,7 @@ describe("the cap of the % com is a column of the deal (Trần % com): PS has it
     await drainOutbox(t);
   };
   const schedule = (deal: string) => mgrA("payment.schedule", { deal_id: deal, payments: [{ legal_entity: "CT PS", amount: 90_000_000, due: "2026-07-01" }] });
-  it("PS: the fund is the paid amount x Tỉ lệ PS POD, SoE gets its share; 100% passes, 120% is refused; POD keeps Tỉ lệ SoE", async () => {
+  it("PS: the fund is the paid amount x Tỉ lệ PS POD, SoE gets its share; 100% passes, 120% is refused; POD may exceed Tỉ lệ SoE (a minimum) up to 100%", async () => {
     // Invented figures only.
     await mgrA("datahub.row.create", { table_id: tables["Tham số com"]!, data: { "Hiệu lực từ": "2026-01-01", "Tên tham số": "Tỉ lệ PS POD", "Giá trị": 0.25 } });
     await mgrA("datahub.row.create", { table_id: tables["Tham số com"]!, data: { "Hiệu lực từ": "2026-01-01", "Tên tham số": "Tỉ lệ SoE", "Giá trị": 0.2 } });
@@ -340,10 +340,18 @@ describe("the cap of the % com is a column of the deal (Trần % com): PS has it
       await settle();
       expect((await fails(schedule(d120))).details?.reason).toBe("com_over_cap");
     } else expect(String((d120 as Error).message)).toMatch(/Trần % com|vượt/);
-    const pod = await mgrA("datahub.row.create", { table_id: tables["Deals"]!, data: { "Tên công ty": "POD cap", "Loại deal": "POD CSM", "Start date": "2026-06-10", "Ngày dự kiến chốt": "2026-07-01", "Nguồn lead": "ML", "Level BC": "Level 3", "Performance BC": "KPI", "Người tham gia": [person(org.userA1.id, { vai_tro: "Leading", ty_le_com: 0.15 }), person(org.userA2.id, { vai_tro: "Associate", ty_le_com: 0.1 })] } }).then((r: { id: string }) => r.id).catch((e: unknown) => e);
-    if (typeof pod === "string") {
+    // POD: Tỉ lệ SoE (20%) is only a minimum since 13/12/2026: 25% is accepted; the ceiling is 100% of the com sale.
+    const podDeal = (name: string, lead: number, assoc: number) =>
+      mgrA("datahub.row.create", { table_id: tables["Deals"]!, data: { "Tên công ty": name, "Loại deal": "POD CSM", "Start date": "2026-06-10", "Ngày dự kiến chốt": "2026-07-01", "Nguồn lead": "ML", "Level BC": "Level 3", "Performance BC": "KPI", "Người tham gia": [person(org.userA1.id, { vai_tro: "Leading", ty_le_com: lead }), person(org.userA2.id, { vai_tro: "Associate", ty_le_com: assoc })] } }).then((r: { id: string }) => r.id).catch((e: unknown) => e);
+    const pod = await podDeal("POD 25", 0.15, 0.1);
+    expect(typeof pod).toBe("string");
+    await settle();
+    expect(await cell(mgrA, tables["Deals"]!, pod as string, "Trần % com")).toBe(1);
+    await schedule(pod as string);
+    const over = await podDeal("POD 120", 0.7, 0.5);
+    if (typeof over === "string") {
       await settle();
-      expect((await fails(schedule(pod))).details?.reason).toBe("com_over_cap");
-    } else expect(String((pod as Error).message)).toMatch(/Tỉ lệ SoE|Trần % com|vượt/);
+      expect((await fails(schedule(over))).details?.reason).toBe("com_over_cap");
+    } else expect(String((over as Error).message)).toMatch(/Trần % com|vượt/);
   });
 });

@@ -88,10 +88,10 @@ describe("deal.upsert", () => {
   it("keeps the rules of the engine: no Won, the cap of the % com, no stranger, Manager only", async () => {
     const won = await fails(mgrA("deal.upsert", { source: "bpm", external_id: "B-2", data: { "Tên công ty": "Công ty Won", "Loại deal": "POD bán mới", "Start date": "2026-06-10", Status: "Won" } }));
     expect(won.details.reason).toBe("status_won_system_only");
-    // 0.4 + 0.3 > the cap 0.5 of "Tỉ lệ SoE": the same check as typing the percents by hand (the cap is a formula of the deal: it holds once the deal exists and is calculated)
+    // 0.7 + 0.5 > the ceiling 100% of the com sale ("Trần % com"; "Tỉ lệ SoE" is only a minimum): the same check as typing the percents by hand (the cap is a formula of the deal: it holds once the deal exists and is calculated)
     await mgrA("deal.upsert", { source: "bpm", external_id: "B-3", data: { "Tên công ty": "Công ty Vượt", "Loại deal": "POD bán mới", "Start date": "2026-06-10" } });
     await drainOutbox(t);
-    const over = await fails(mgrA("deal.upsert", { source: "bpm", external_id: "B-3", data: {}, participants: [{ email: org.userA1.email, role: "Leading", com_pct: 0.4 }, { email: org.userA2.email, role: "Associate", com_pct: 0.3 }] }));
+    const over = await fails(mgrA("deal.upsert", { source: "bpm", external_id: "B-3", data: {}, participants: [{ email: org.userA1.email, role: "Leading", com_pct: 0.7 }, { email: org.userA2.email, role: "Associate", com_pct: 0.5 }] }));
     expect(JSON.stringify(over)).toMatch(/com|Com/);
     expect((await fails(mgrA("deal.upsert", { source: "bpm", external_id: "B-4", data: { "Tên công ty": "X", "Loại deal": "POD bán mới", "Start date": "2026-06-10" }, participants: [{ email: "khong.co@base.vn" }] }))).code).toBe("validation_error");
     expect((await fails(mgrA("deal.upsert", { source: "bpm", external_id: "B-5", data: { "Mã ngoài": "x" } }))).details.reason).toBe("external_id_in_data");

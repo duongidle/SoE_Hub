@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COM_CAP_PARAM, COM_CAP_ROLE } from "./com-cap";
+import { COM_CAP_PARAM, COM_CAP_ROLE, COM_FIXED_PARAM, COM_FIXED_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE, COM_WARN_ROLE } from "./com-cap";
 
 /**
  * The DEFAULT SET of template tables (design module4 1.2, 3.1, 3.3, 4, 5, 6, 9): declared as data, never as code per table. A new tree (a new Manager)
@@ -100,18 +100,35 @@ const POLICY: DefaultTable = {
 /** The date a commission policy is looked up at: the closing date, or the expected one while the deal is open. */
 const POLICY_DATE = 'IF([Closing date]="",[Ngày dự kiến chốt],[Closing date])';
 const latest = (table: string, extra = "", at = POLICY_DATE) => `MAXIFS([${table}].[Hiệu lực từ],${extra}[${table}].[Hiệu lực từ],"<="&${at})`;
-const TI_LE_COM_SALE =
-  `=IF(OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM"),IF(OR([Nguồn lead]="",[Level BC]="",[Performance BC]=""),"",` +
+/** The formulas of the template before 13/12/2026, kept to catch up a tree that still has them (`tree-templates.ts`): a formula the Manager edited is never overwritten. */
+export const LEGACY_FORMULAS = {
+  tiLeComSale: (): string => TI_LE_COM_SALE.replace('OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM",[Loại deal]="Data")', 'OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM")'),
+  tranCom: (): string => `=IF([Nhóm dịch vụ]="PS",${capParam("Trần chia PS")},${capParam(COM_CAP_PARAM)})`,
+  ledgerCom: '=IF([Trạng thái]="Tạm tính",IF([Com sale]="","",[Com sale]*[% com]),[Com cố định])',
+  kpiTong: "=[KPI Software]+[KPI Non-software]",
+};
+export const TI_LE_COM_SALE =
+  `=IF(OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM",[Loại deal]="Data"),IF(OR([Nguồn lead]="",[Level BC]="",[Performance BC]=""),"",` +
   `SUMIFS([Chính sách com].[Tỉ lệ],[Chính sách com].[Hiệu lực từ],${latest("Chính sách com")},[Chính sách com].[Nguồn lead],[Nguồn lead],[Chính sách com].[Level],[Level BC],[Chính sách com].[Performance],[Performance BC])),` +
   `IF([Nhóm dịch vụ]="PS",SUMIFS([Tham số com].[Giá trị],[Tham số com].[Tên tham số],"Tỉ lệ PS POD",[Tham số com].[Hiệu lực từ],${latest("Tham số com", '[Tham số com].[Tên tham số],"Tỉ lệ PS POD",')}),""))`;
 
 /** The cap of the total `% com` of one deal (module4 mục 9): PS -> `Trần chia PS`, else `Tỉ lệ SoE`; empty while the parameter is not entered. */
 // A deal with no date yet is capped by the version in force today.
 const CAP_DATE = 'IF([Closing date]<>"",[Closing date],IF([Ngày dự kiến chốt]<>"",[Ngày dự kiến chốt],TODAY()))';
-const capParam = (name: string) =>
+export const capParam = (name: string) =>
   `IF(COUNTIFS([Tham số com].[Tên tham số],"${name}",[Tham số com].[Hiệu lực từ],${latest("Tham số com", `[Tham số com].[Tên tham số],"${name}",`, CAP_DATE)})=0,"",` +
   `SUMIFS([Tham số com].[Giá trị],[Tham số com].[Tên tham số],"${name}",[Tham số com].[Hiệu lực từ],${latest("Tham số com", `[Tham số com].[Tên tham số],"${name}",`, CAP_DATE)}))`;
-const TRAN_COM = `=IF([Nhóm dịch vụ]="PS",${capParam("Trần chia PS")},${capParam(COM_CAP_PARAM)})`;
+/** The ceiling is 100% of the com sale; the policy rate `Tỉ lệ SoE` is only a minimum (Dương 13/12/2026). */
+export const TRAN_COM = `=IF([Nhóm dịch vụ]="PS",${capParam("Trần chia PS")},1)`;
+/** The policy minimum, for the deals whose % com is a share of the com sale (POD, Data); POD Express has a fixed amount and PS a share of its own fund. */
+const MUC_COM_TOI_THIEU = `=IF(OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM",[Loại deal]="Data"),${capParam(COM_CAP_PARAM)},"")`;
+const COM_CO_DINH = `=IF([Loại deal]="POD Express",${capParam(COM_FIXED_PARAM)},"")`;
+const TONG_PCT_COM = `ATTRSUM([Người tham gia], "% com")`;
+/** "Dưới mức tối thiểu" / "Lệch % theo Request": a deal with no split yet is not warned while it is open (it is "chưa chia", a different state). */
+const WARN_ACTIVE = `OR(${TONG_PCT_COM}>0,[Status]="Won")`;
+const WARN_MIN = `AND([Mức com tối thiểu]<>"",${WARN_ACTIVE},${TONG_PCT_COM}<[Mức com tối thiểu]-0.000000001)`;
+const WARN_REQ = `AND([% com SoE theo Request]<>"",${WARN_ACTIVE},ABS(${TONG_PCT_COM}-[% com SoE theo Request])>0.000000001)`;
+export const CANH_BAO_COM = `=IF(${WARN_MIN},"Dưới mức tối thiểu","")&IF(AND(${WARN_MIN},${WARN_REQ}),"; ","")&IF(${WARN_REQ},"Lệch % theo Request","")`;
 
 // ------------------------------------------------------------------------------------------------
 // BANT and the queue "Cần chấm lại hôm nay" (module4 8): the rule H-002 is a FORMULA of the template, the Admin or Manager edits it when the criteria change
@@ -191,7 +208,10 @@ const DEALS: DefaultTable = {
     { name: "Performance BC", type: "single_select", role: "performance_bc", config: opts(["Under KPI", "KPI", "Goal", "Out performance"]), allow_edit: true },
     { name: "Mã số thuế", type: "text", allow_edit: true },
     { name: "Nhóm dịch vụ", type: "formula", config: { formula: '=IF(LEFT([Loại deal],3)="POD","POD",IF(LEFT([Loại deal],2)="PS","PS","Khác"))', result_type: "text" }, hidden: true },
-    { name: "Trần % com", type: "formula", config: { formula: TRAN_COM, result_type: "percent" }, role: COM_CAP_ROLE, hidden: true, description: "Mức trần tổng % com của người tham gia deal: deal PS lấy `Trần chia PS`, deal khác lấy `Tỉ lệ SoE` (Tham số com, bản hiệu lực theo ngày chốt). Trống khi chưa có tham số: không chặn. Manager sửa công thức khi đổi luật." },
+    { name: "Trần % com", type: "formula", config: { formula: TRAN_COM, result_type: "percent" }, role: COM_CAP_ROLE, hidden: true, description: "Mức trần tổng % com của người tham gia deal: deal PS lấy `Trần chia PS` (Tham số com, bản hiệu lực theo ngày chốt; trống khi chưa có tham số thì không chặn), deal khác là 100% com sale. Manager sửa công thức khi đổi luật." },
+    { name: "Mức com tối thiểu", type: "formula", config: { formula: MUC_COM_TOI_THIEU, result_type: "percent" }, role: COM_MIN_ROLE, hidden: true, description: "Mức tối thiểu tổng % com theo chính sách (`Tỉ lệ SoE` của Tham số com) cho deal POD và Data. Thấp hơn thì cảnh báo, không chặn. Trống khi chưa có tham số." },
+    { name: "% com SoE theo Request", type: "percent", role: COM_REQUEST_ROLE, allow_edit: true, description: "Tổng % com của SoE mà BC chốt trong request (nhập tay, từ BPM hoặc API). Trống thì không so với tổng % com đã chia." },
+    { name: "Com cố định", type: "formula", config: { formula: COM_CO_DINH, result_type: "number" }, role: COM_FIXED_ROLE, hidden: true, description: "Com cố định theo deal (POD Express lấy `Com POD Express` của Tham số com, loại khác để trống). Khi đợt đầu về, Sổ com sinh một dòng này cho SoE Leading. Manager sửa công thức khi đổi luật." },
     { name: "Mã deal", type: "formula", config: { formula: '="D-"&TEXT(ROW_NO(),"000000")', result_type: "text" }, role: "ma_deal" },
     EXTERNAL_ID_COLUMN,
     { name: "Tỉ lệ com sale", type: "formula", config: { formula: TI_LE_COM_SALE, result_type: "percent" } },
@@ -204,7 +224,7 @@ const DEALS: DefaultTable = {
         attrs: [
           { key: "vai_tro", label: "Vai trò", kind: "select", options: ["Leading", "Associate", "Advisor"] },
           { key: "ty_le_dt", label: "% doanh thu", kind: "percent", default: 0, sum_max: 1, default_when: { attr: "vai_tro", value: "Leading", set: 1, only_one: true } },
-          { key: "ty_le_com", label: "% com", kind: "percent", default: 0, cap_param: COM_CAP_PARAM, cap_role: COM_CAP_ROLE },
+          { key: "ty_le_com", label: "% com", kind: "percent", default: 0, cap_role: COM_CAP_ROLE },
           { key: "tinh_deal", label: "Tính vào số deal", kind: "boolean", default: false, default_when: { attr: "vai_tro", value: "Leading", set: true } },
         ],
       },
@@ -213,10 +233,11 @@ const DEALS: DefaultTable = {
     // The commands read the values through the roles `vai_tro_cua_toi`, `pct_doanh_thu_cua_toi`, `pct_com_cua_toi`, `tinh_deal_cua_toi` (module4 4.1).
     { name: "Vai trò của tôi", type: "formula", config: { formula: `=ATTR([${PEOPLE}], ME(), "Vai trò")`, result_type: "text" }, role: "vai_tro_cua_toi", hidden: true, description: "Vai trò của người xem trong Người tham gia (công thức dùng ME và ATTR; sửa khi đổi cách bố trí cột người)." },
     { name: "% doanh thu của tôi", type: "formula", config: { formula: `=ATTR([${PEOPLE}], ME(), "% doanh thu")`, result_type: "percent" }, role: "pct_doanh_thu_cua_toi", hidden: true, description: "% doanh thu của người xem (công thức dùng ME và ATTR)." },
-    { name: "% Com cá nhân", type: "formula", config: { formula: `=ATTR([${PEOPLE}], ME(), "% com")`, result_type: "percent" }, role: "pct_com_cua_toi", hidden: true, description: "% com của người xem (công thức dùng ME và ATTR)." },
+    { name: "% Com cá nhân", type: "formula", config: { formula: `=ATTR([${PEOPLE}], ME(), "% com")`, result_type: "percent" }, role: "pct_com_cua_toi", hidden: true, description: "% com của người xem, trên com sale (deal PS: % trên quỹ PS). Công thức dùng ME và ATTR." },
     { name: "Tính vào số deal của tôi", type: "formula", config: { formula: `=IF(ATTR([${PEOPLE}], ME(), "Tính vào số deal")=TRUE,TRUE,FALSE)`, result_type: "checkbox" }, role: "tinh_deal_cua_toi", hidden: true, description: "Deal tính vào số deal của người xem (công thức dùng ME và ATTR)." },
-    { name: "Tổng % com đã chia", type: "formula", config: { formula: `=ATTRSUM([${PEOPLE}], "% com")`, result_type: "percent" }, layer: "role", layer_roles: ["manager"], description: "Tổng % com của mọi người trong Người tham gia (công thức dùng ATTRSUM)." },
-    { name: "% com của team", type: "formula", config: { formula: `=ATTRSUM([${PEOPLE}], "% com", "của tôi")`, result_type: "percent" }, layer: "role", layer_roles: ["leader"], description: "Tổng % com của những người trong team của người xem (công thức dùng ATTRSUM)." },
+    { name: "Tổng % com đã chia", type: "formula", config: { formula: `=ATTRSUM([${PEOPLE}], "% com")`, result_type: "percent" }, layer: "role", layer_roles: ["manager"], description: "Tổng % com của mọi người trong Người tham gia (công thức dùng ATTRSUM). % com là % trên com sale (deal PS: % trên quỹ PS)." },
+    { name: "Cảnh báo com", type: "formula", config: { formula: CANH_BAO_COM, result_type: "text" }, role: COM_WARN_ROLE, layer: "role", layer_roles: ["manager"], description: "Dưới mức tối thiểu `Tỉ lệ SoE` (cột Mức com tối thiểu) hoặc khác `% com SoE theo Request`. Cảnh báo, không chặn." },
+    { name: "% com của team", type: "formula", config: { formula: `=ATTRSUM([${PEOPLE}], "% com", "của tôi")`, result_type: "percent" }, layer: "role", layer_roles: ["leader"], description: "% com của team: tổng % com (trên com sale) của những người trong team của người xem. Công thức dùng ATTRSUM." },
     { name: "% doanh thu của team", type: "formula", config: { formula: `=ATTRSUM([${PEOPLE}], "% doanh thu", "của tôi")`, result_type: "percent" }, layer: "role", layer_roles: ["leader"], description: "Tổng % doanh thu của những người trong team của người xem (công thức dùng ATTRSUM)." },
     { name: "Giá trị hợp đồng", type: "rollup", config: { relation: DOT_LINK, target_column: "Số tiền dự kiến (chưa VAT)", fn: "sum" }, role: "gia_tri_hop_dong", description: "Tổng số tiền dự kiến (chưa VAT) của các đợt. Deal chưa có lịch thì 0." },
     // One value per reader (the formulas read person-stored columns, module4 3.4): each person sees their own figure.
@@ -301,6 +322,7 @@ function indexLateColumns(): DefaultColumn[] {
   const pod = GROUPS[0]!.types;
   f("Forecast đã ký", sumOf(pod, "Chờ về tính cho tôi", "Hạn"), "number", { description: "Đợt chưa về có hạn trong tháng của deal đã có lịch, phần của mình (module4 11)." });
   f("Forecast chưa ký", pod.map((t) => `SUMIFS([Deals].[Dự kiến chưa ký tính cho tôi],[Deals].[Loại deal],"${t}",${MONTH("Ngày dự kiến chốt")})`).join("+"), "number", { description: "Doanh thu dự kiến của deal đang mở chưa có lịch, có Ngày dự kiến chốt trong tháng (module4 11)." });
+  f("Doanh thu Data", sumOf(["Data"], "Doanh thu tính cho tôi", "Ngày tiền về"), "number", { description: "Doanh thu Data (phí dịch vụ Data thuần) theo ngày tiền về. Không nằm trong Doanh thu Tổng của file mẫu; tiến độ KPI (Đã đạt) đã tính Data." });
   f("Forecast Tổng", "[Forecast đã ký]+[Forecast chưa ký]", "number");
   const qn = (status: string | null, dateCol: string) => pod.map((t) => `COUNTIFS([Deals].[Loại deal],"${t}",${QUARTER_RANGE(dateCol)}${status ? `,[Deals].[Status],"${status}"` : ""},[Deals].[Tính vào số deal của tôi],TRUE)`).join("+");
   f("Winrate quý", `IF((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})=0,"",(${qn("Won", "Closing date")})/((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})))`, "percent", { description: "Won đóng trong quý ÷ Qualified nhận trong quý (như sheet Index)." });
@@ -321,6 +343,9 @@ const PROGRESS_BODY = (from: string, to: string) => `SUMIFS(${REV("Doanh thu")},
 const PROGRESS = (from: string, to: string) => `=${PROGRESS_BODY(from, to)}`;
 const QUARTER_OF_TODAY = "DATE(YEAR(TODAY()),(QUARTER(TODAY())-1)*3+1,1)";
 
+/** `Data` counts toward KPI as a group of its own (module4 6, Dương 13/12/2026): the plan has a column, the progress (`Đã đạt`) already sums every deal type. */
+export const KPI_DATA_COLUMN = { name: "KPI Data", type: "currency", allow_edit: true, description: "Kế hoạch doanh thu Data (phí dịch vụ Data thuần, đã trừ chi phí công cụ). Cộng vào KPI tổng." } as const;
+export const KPI_TONG = "=[KPI Software]+[KPI Non-software]+[KPI Data]";
 const KPI: DefaultTable = {
   name: "Probation KPI",
   kind: "shared",
@@ -333,7 +358,8 @@ const KPI: DefaultTable = {
     { name: "Năm", type: "number", role: "nam", required: true, allow_edit: true, display: { thousands: false } },
     { name: "KPI Software", type: "currency", allow_edit: true },
     { name: "KPI Non-software", type: "currency", allow_edit: true },
-    { name: "KPI tổng", type: "formula", config: { formula: "=[KPI Software]+[KPI Non-software]", result_type: "number" } },
+    KPI_DATA_COLUMN,
+    { name: "KPI tổng", type: "formula", config: { formula: KPI_TONG, result_type: "number" }, description: "KPI Software + KPI Non-software + KPI Data." },
     { name: "Hệ số Goal", type: "number", default_value: 1.5, allow_edit: true },
     { name: "Goal", type: "formula", config: { formula: "=[KPI tổng]*[Hệ số Goal]", result_type: "number" } },
     { name: "% Q1", type: "percent", allow_edit: true },
@@ -443,6 +469,8 @@ const PAYMENTS: DefaultTable = {
   ],
 };
 
+/** A `Tạm tính` line holding a `Com cố định` is a fixed commission per deal (POD Express); the others are computed from the com sale. */
+export const LEDGER_COM = '=IF([Trạng thái]="Tạm tính",IF([Com cố định]<>"",[Com cố định],IF([Com sale]="","",[Com sale]*[% com])),[Com cố định])';
 /** One row per person per instalment (module4 7.3). `Tạm tính` rows are formulas; closed and adjusted rows keep a fixed amount in `Com cố định`. */
 const LEDGER: DefaultTable = {
   name: "Sổ com",
@@ -465,7 +493,7 @@ const LEDGER: DefaultTable = {
     { name: "% com", type: "percent", role: "ty_le_com" },
     { name: "Com cố định", type: "currency", role: "com_co_dinh", description: "Số cứng của dòng Đã chốt / Điều chỉnh." },
     { name: "Trạng thái", type: "single_select", config: opts(["Tạm tính", "Đã chốt", "Điều chỉnh"], { "Tạm tính": "ledger_temp", "Đã chốt": "ledger_closed", "Điều chỉnh": "ledger_adjust" }), role: "trang_thai_com", default_value: "Tạm tính" },
-    { name: "Com", type: "formula", config: { formula: '=IF([Trạng thái]="Tạm tính",IF([Com sale]="","",[Com sale]*[% com]),[Com cố định])', result_type: "number" }, role: "com" },
+    { name: "Com", type: "formula", config: { formula: LEDGER_COM, result_type: "number" }, role: "com", description: "Dòng Tạm tính: Com cố định nếu có (com cố định theo deal), không thì Com sale × % com. Dòng Đã chốt, Điều chỉnh: Com cố định." },
     { name: "Lý do", type: "text", role: "ly_do" },
     { name: "Com đã nhận", type: "formula", config: { formula: '=IF(OR([Trạng thái]="Đã chốt",[Trạng thái]="Điều chỉnh"),IF([Com]="",0,[Com]),0)', result_type: "number" }, description: "Com của dòng đã chốt hoặc điều chỉnh (Deals cộng cột này)." },
     { name: "Com tạm tính", type: "formula", config: { formula: '=IF([Trạng thái]="Tạm tính",IF([Com]="",0,[Com]),0)', result_type: "number" }, description: "Com của dòng Tạm tính (Deals cộng cột này)." },

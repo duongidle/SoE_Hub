@@ -130855,7 +130855,7 @@
                               "pct"
                             ]
                           },
-                          "description": "Chia com đợt này: mỗi người một tỉ lệ trên com sale (0..1, ví dụ 0.15 là 15%). Tổng không vượt `Tỉ lệ SoE` của chính sách."
+                          "description": "Chia com đợt này: mỗi người một tỉ lệ trên com sale (0..1, ví dụ 0.15 là 15%). Tổng không vượt `Trần % com` của deal (100% com sale, deal PS `Trần chia PS`)."
                         },
                         "source": {
                           "description": "Hệ thống ngoài đặt mã (ví dụ `bpm`). Đi cùng `external_id`.",
@@ -131192,7 +131192,7 @@
                               "pct"
                             ]
                           },
-                          "description": "Chia com đợt này: mỗi người một tỉ lệ trên com sale (0..1, ví dụ 0.15 là 15%). Tổng không vượt `Tỉ lệ SoE` của chính sách."
+                          "description": "Chia com đợt này: mỗi người một tỉ lệ trên com sale (0..1, ví dụ 0.15 là 15%). Tổng không vượt `Trần % com` của deal (100% com sale, deal PS `Trần chia PS`)."
                         },
                         "shortfall": {
                           "default": "split",
@@ -131986,7 +131986,7 @@
       "post": {
         "operationId": "deal.upsert",
         "summary": "Thêm hoặc sửa một deal theo mã của hệ thống ngoài (nguồn + mã ngoài); gán người tham gia theo email.",
-        "description": "Chỉ Manager của cây. Tìm deal có `Mã ngoài` = `nguồn:mã`: có thì sửa các cột trong `data`, chưa có thì tạo; gọi lại cùng mã không sinh deal trùng. `data` gọi cột bằng mã hoặc tên, lựa chọn bằng tên. `participants` (khi có) thay toàn bộ danh sách người tham gia; khi bỏ trống thì giữ nguyên. Không đặt được trạng thái Won (chỉ xác nhận tiền về đặt Won); Huỷ như khi làm tay; deal đã đóng trong kỳ khoá thì bị chặn.",
+        "description": "Chỉ Manager của cây. Tìm deal có `Mã ngoài` = `nguồn:mã`: có thì sửa các cột trong `data`, chưa có thì tạo; gọi lại cùng mã không sinh deal trùng. `data` gọi cột bằng mã hoặc tên, lựa chọn bằng tên. `participants` (khi có) thay toàn bộ danh sách người tham gia; khi bỏ trống thì giữ nguyên. `request_com_pct` ghi cột `% com SoE theo Request`. Không đặt được trạng thái Won (chỉ xác nhận tiền về đặt Won); Huỷ như khi làm tay; deal đã đóng trong kỳ khoá thì bị chặn.",
         "tags": [
           "deal"
         ],
@@ -132070,6 +132070,19 @@
                         "email"
                       ]
                     }
+                  },
+                  "request_com_pct": {
+                    "description": "`% com SoE theo Request`: tổng % com của SoE mà BC chốt trong request (từ 0 đến 1). Lệch tổng % com đã chia thì cảnh báo ở deal và ở chốt kỳ, không chặn. `null` xoá. Bỏ trống thì giữ nguyên.",
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -132208,8 +132221,8 @@
     "/api/v1/deal/periods/review": {
       "get": {
         "operationId": "period.review",
-        "summary": "Màn Chốt kỳ: danh sách \"Cần xử lý trước khi chốt\" của một tháng (7 loại), kỳ đã chốt chưa.",
-        "description": "Chỉ Manager của cây. Bảy loại: `overdue_payment` (đợt quá hạn chưa xác nhận), `received_unconfirmed` (đợt có ngày tiền về hoặc số tiền về nhưng chưa xác nhận, ví dụ dữ liệu import; `period.confirm_received` xác nhận hàng loạt trước khi chốt), `unmatched_receipt` (Tiền về chưa ghép), `com_cap_mismatch` (đợt đã về, tổng % com khác `Tỉ lệ SoE`), `com_blank` (dòng Sổ com tạm tính còn trống com: thiếu Level BC / Performance BC), `unchecked_source` (dòng AI/API nhập chưa `Đã kiểm`), `stale_processing` (deal đang mở có đợt quá hạn quá `stale_days` ngày). Chờ công thức tính xong tối đa 5 giây; `stale: true` là số liệu có thể còn cũ.",
+        "summary": "Màn Chốt kỳ: danh sách \"Cần xử lý trước khi chốt\" của một tháng (8 loại), kỳ đã chốt chưa.",
+        "description": "Chỉ Manager của cây. Tám loại: `overdue_payment` (đợt quá hạn chưa xác nhận), `received_unconfirmed` (đợt có ngày tiền về hoặc số tiền về nhưng chưa xác nhận, ví dụ dữ liệu import; `period.confirm_received` xác nhận hàng loạt trước khi chốt), `unmatched_receipt` (Tiền về chưa ghép), `com_below_min` (đợt đã về, tổng % com dưới mức tối thiểu `Tỉ lệ SoE`), `com_request_mismatch` (đợt đã về, tổng % com khác `% com SoE theo Request` của deal), `com_blank` (dòng Sổ com tạm tính còn trống com: thiếu Level BC / Performance BC), `unchecked_source` (dòng AI/API nhập chưa `Đã kiểm`), `stale_processing` (deal đang mở có đợt quá hạn quá `stale_days` ngày). Chờ công thức tính xong tối đa 5 giây; `stale: true` là số liệu có thể còn cũ.",
         "tags": [
           "period"
         ],
@@ -132298,7 +132311,8 @@
                                   "overdue_payment",
                                   "received_unconfirmed",
                                   "unmatched_receipt",
-                                  "com_cap_mismatch",
+                                  "com_below_min",
+                                  "com_request_mismatch",
                                   "com_blank",
                                   "unchecked_source",
                                   "stale_processing"

@@ -6,9 +6,8 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { currentChangeSeq } from "../datahub/change-queue";
 import { waitConsistent } from "../datahub/consistency";
 import { sourceOf } from "../datahub/column-source";
-import { capFor } from "../datahub/people-caps";
-import { COM_CAP_PARAM } from "./com-cap";
-import { comCapOf } from "./participants";
+import { comWarnings } from "./com-cap";
+import { comLimitsOf } from "./participants";
 import { activeLocks } from "../datahub/period-guard";
 import { rowFromDb } from "../datahub/table-schema";
 import { userIdsOf } from "../datahub/user-values";
@@ -57,7 +56,7 @@ const optionName = (t: T, role: string, v: Stored): string | null => {
 };
 
 export interface ReviewItem {
-  kind: "overdue_payment" | "received_unconfirmed" | "unmatched_receipt" | "com_cap_mismatch" | "com_blank" | "unchecked_source" | "stale_processing";
+  kind: "overdue_payment" | "received_unconfirmed" | "unmatched_receipt" | "com_below_min" | "com_request_mismatch" | "com_blank" | "unchecked_source" | "stale_processing";
   row_id: string;
   table: "payments" | "receipts" | "ledger" | "deals";
   deal_id: string | null;
@@ -102,18 +101,19 @@ async function review(ctx: Ctx, tree: Tree, ym: string, staleDays: number): Prom
   const unmatched = await selectRows(ctx, tree.receipts, sql`jsonb_array_length(coalesce(${rlink}, '[]'::jsonb)) = 0 AND coalesce(${text(tree.receipts, "ngay_nhan")}, '') <= ${end}`);
   for (const r of unmatched) items.push(base("unmatched_receipt", "receipts", r.id, null, { received_on: dateStr(cellOf(tree.receipts, r, "ngay_nhan")), amount: numOf(cellOf(tree.receipts, r, "so_tien")), payer: cellOf(tree.receipts, r, "nguoi_tra") }));
 
-  // 3. confirmed instalments whose commission shares do not add up to the cap `Tỉ lệ SoE`
-  // (a deal whose own cap differs from `Tỉ lệ SoE`, such as PS with `Trần chia PS`, is left out: its % is agreed per deal and the cap is only a ceiling; module4 mục 9)
-  const cap = await capFor(ctx.db, tree.dots.acc.datahub.id, COM_CAP_PARAM, end);
-  if (cap !== null) {
-    for (const r of inPeriod) {
-      if (!confirmed(tree.dots, r)) continue;
-      const dealRow = deals.get(dealOfDot(r) ?? "");
-      if (dealRow && (await comCapOf(ctx, tree.deals, dealRow)).cap !== cap) continue;
-      const split = (cellOf(tree.dots, r, "chia_com_dot") as unknown as PersonEntry[] | null) ?? [];
-      const total = (Array.isArray(split) ? split : []).reduce((s, e) => s + Number(e?.attrs?.[COM_ATTR] ?? 0), 0);
-      if (Math.abs(total - cap) > 1e-9) items.push(base("com_cap_mismatch", "payments", r.id, dealOfDot(r), { total, cap }));
-    }
+  // 3. confirmed instalments whose commission shares are below the policy minimum `Tỉ lệ SoE`, or differ from `% com SoE theo Request` (warnings, module4 4.5, 12):
+  // the figures come from the deal row (roles `com_toi_thieu`, `request_com_pct`); a deal that has neither is not compared
+  for (const r of inPeriod) {
+    if (!confirmed(tree.dots, r)) continue;
+    const dealRow = deals.get(dealOfDot(r) ?? "");
+    if (!dealRow) continue;
+    const { min, request } = comLimitsOf(tree.deals, dealRow);
+    if (min === null && request === null) continue;
+    const split = (cellOf(tree.dots, r, "chia_com_dot") as unknown as PersonEntry[] | null) ?? [];
+    const total = (Array.isArray(split) ? split : []).reduce((s, e) => s + Number(e?.attrs?.[COM_ATTR] ?? 0), 0);
+    const w = comWarnings(total, min, request);
+    if (w.below_min) items.push(base("com_below_min", "payments", r.id, dealOfDot(r), { total, min }));
+    if (w.request_mismatch) items.push(base("com_request_mismatch", "payments", r.id, dealOfDot(r), { total, request }));
   }
   // 4. commission left blank (missing policy input: Level BC, Performance BC)
   const lines = await selectRows(ctx, tree.ledger, inMonth(tree.ledger, "ky", ym));
@@ -153,7 +153,7 @@ function optionNamedSafe(t: T, name: string): string | null {
 }
 
 const ReviewItemOut = z.object({
-  kind: z.enum(["overdue_payment", "received_unconfirmed", "unmatched_receipt", "com_cap_mismatch", "com_blank", "unchecked_source", "stale_processing"]),
+  kind: z.enum(["overdue_payment", "received_unconfirmed", "unmatched_receipt", "com_below_min", "com_request_mismatch", "com_blank", "unchecked_source", "stale_processing"]),
   table: z.enum(["payments", "receipts", "ledger", "deals"]),
   row_id: Id,
   deal_id: Id.nullable(),
@@ -169,9 +169,9 @@ async function lockOf(ctx: Ctx, tree: Tree, ym: string) {
 export const periodOperations = [
   defineQuery({
     name: "period.review",
-    summary: "Màn Chốt kỳ: danh sách \"Cần xử lý trước khi chốt\" của một tháng (7 loại), kỳ đã chốt chưa.",
+    summary: "Màn Chốt kỳ: danh sách \"Cần xử lý trước khi chốt\" của một tháng (8 loại), kỳ đã chốt chưa.",
     description:
-      "Chỉ Manager của cây. Bảy loại: `overdue_payment` (đợt quá hạn chưa xác nhận), `received_unconfirmed` (đợt có ngày tiền về hoặc số tiền về nhưng chưa xác nhận, ví dụ dữ liệu import; `period.confirm_received` xác nhận hàng loạt trước khi chốt), `unmatched_receipt` (Tiền về chưa ghép), `com_cap_mismatch` (đợt đã về, tổng % com khác `Tỉ lệ SoE`), `com_blank` (dòng Sổ com tạm tính còn trống com: thiếu Level BC / Performance BC), " +
+      "Chỉ Manager của cây. Tám loại: `overdue_payment` (đợt quá hạn chưa xác nhận), `received_unconfirmed` (đợt có ngày tiền về hoặc số tiền về nhưng chưa xác nhận, ví dụ dữ liệu import; `period.confirm_received` xác nhận hàng loạt trước khi chốt), `unmatched_receipt` (Tiền về chưa ghép), `com_below_min` (đợt đã về, tổng % com dưới mức tối thiểu `Tỉ lệ SoE`), `com_request_mismatch` (đợt đã về, tổng % com khác `% com SoE theo Request` của deal), `com_blank` (dòng Sổ com tạm tính còn trống com: thiếu Level BC / Performance BC), " +
       "`unchecked_source` (dòng AI/API nhập chưa `Đã kiểm`), `stale_processing` (deal đang mở có đợt quá hạn quá `stale_days` ngày). Chờ công thức tính xong tối đa 5 giây; `stale: true` là số liệu có thể còn cũ.",
     permission: "deal:payment:write",
     aiAllowed: true,

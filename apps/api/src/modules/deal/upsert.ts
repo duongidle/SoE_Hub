@@ -8,6 +8,7 @@ import { userAttrs } from "../datahub/user-values";
 import type { Stored } from "../datahub/types";
 import { loadDeals, roleCol, write } from "./payments";
 import { peopleColumns } from "./participants";
+import { COM_REQUEST_ROLE } from "./com-cap";
 
 /**
  * `deal.upsert` (design module13 6.3, 11): an outside system (BPM, a form, a sheet) or an Automation adds or edits a deal by the code the deal has THERE
@@ -33,7 +34,7 @@ export const dealUpsertOperations = [
     description:
       "Chỉ Manager của cây. Tìm deal có `Mã ngoài` = `nguồn:mã`: có thì sửa các cột trong `data`, chưa có thì tạo; gọi lại cùng mã không sinh deal trùng. " +
       "`data` gọi cột bằng mã hoặc tên, lựa chọn bằng tên. `participants` (khi có) thay toàn bộ danh sách người tham gia; khi bỏ trống thì giữ nguyên. " +
-      "Không đặt được trạng thái Won (chỉ xác nhận tiền về đặt Won); Huỷ như khi làm tay; deal đã đóng trong kỳ khoá thì bị chặn.",
+      "`request_com_pct` ghi cột `% com SoE theo Request`. Không đặt được trạng thái Won (chỉ xác nhận tiền về đặt Won); Huỷ như khi làm tay; deal đã đóng trong kỳ khoá thì bị chặn.",
     permission: "deal:payment:write",
     aiAllowed: true,
     emits: ROW_EVENTS,
@@ -42,6 +43,7 @@ export const dealUpsertOperations = [
       external_id: z.string().trim().min(1).max(120).describe("Mã deal ở hệ thống ngoài."),
       data: z.record(z.string().min(1).max(100), z.unknown()).default({}),
       participants: z.array(ParticipantIn).max(30).optional(),
+      request_com_pct: Pct.nullable().optional().describe("`% com SoE theo Request`: tổng % com của SoE mà BC chốt trong request (từ 0 đến 1). Lệch tổng % com đã chia thì cảnh báo ở deal và ở chốt kỳ, không chặn. `null` xoá. Bỏ trống thì giữ nguyên."),
     }),
     output: z.object({ deal_id: Id, created: z.boolean(), outcome: z.enum(["created", "updated", "unchanged"]) }),
     http: { method: "POST", path: "/deal/upsert", status: 200 },
@@ -57,6 +59,11 @@ export const dealUpsertOperations = [
         if (col.key === ext.key) throw new AppError("validation_error", "Mã ngoài do hệ thống ghi từ `source` và `external_id`, không đặt trong `data`.", { reason: "external_id_in_data" });
         if (col.role === "nguoi_tham_gia") throw new AppError("validation_error", `Cột "${col.name}" đặt bằng \`participants\` (theo email), không đặt trong \`data\`.`, { reason: "participants_in_data" });
         data[col.key] = v;
+      }
+      if (i.request_com_pct !== undefined) {
+        const col = roleCol(deals, COM_REQUEST_ROLE, false);
+        if (!col) throw new AppError("conflict", `Bảng "${deals.name}" chưa có cột giữ vai trò "${COM_REQUEST_ROLE}" (% com SoE theo Request). Hệ thống tự thêm cột; hoặc thêm và gán vai trò ở trang Template.`, { reason: "role_missing", role: COM_REQUEST_ROLE });
+        data[col.key] = i.request_com_pct;
       }
       if (i.participants) {
         const col = peopleColumns(deals)[0];

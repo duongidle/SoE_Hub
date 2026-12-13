@@ -1,14 +1,13 @@
 import { sql } from "drizzle-orm";
-import { AppError, businessDate } from "@soe/shared";
+import { AppError } from "@soe/shared";
 import { collectDeps } from "@soe/formula";
-import { capFor } from "../datahub/people-caps";
 import { OwnerIndex } from "../datahub/computed";
 import { computeFormulasForRow } from "../datahub/recalc";
 import { idsOf as readerIdsOf, membersOfDatahub } from "../datahub/reader-scope";
 import { parsedExpr } from "../datahub/row-formulas";
 import { userAttrs, userIdsOf } from "../datahub/user-values";
 import type { DhColumn, PersonEntry, Stored } from "../datahub/types";
-import { COM_CAP_PARAM, COM_CAP_ROLE } from "./com-cap";
+import { COM_CAP_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE } from "./com-cap";
 import { cellOf, roleCol, type Ctx, type RowData, type T } from "./payments";
 
 /**
@@ -156,21 +155,31 @@ export async function participantsOf(ctx: Ctx, deals: T, row: RowData): Promise<
 
 /**
  * The total `% com` of the people of a deal may not exceed the cap of that deal: the value of its `tran_com` column (a formula of the template: PS
- * `Trần chia PS`, else `Tỉ lệ SoE`; module4 mục 9). A tree without that column falls back to `Tỉ lệ SoE`. Checked here, on the shares each person holds,
- * so it holds for any layout of the people columns (module4 4.6E). No value: no limit, a tree that has not entered the parameter is not blocked.
+ * `Trần chia PS`, else 100% of the com sale; module4 4.5, 9). `Tỉ lệ SoE` is only a minimum, it never blocks (`comLimitsOf`). Checked here, on the shares each
+ * person holds, so it holds for any layout of the people columns (module4 4.6E). No value: no limit, a tree that has not entered `Trần chia PS` is not blocked.
  */
 export async function assertComCap(ctx: Ctx, deals: T, parts: Participant[], deal: RowData): Promise<void> {
   if (parts.length === 0) return;
   await assertComTotal(ctx, deals, parts.reduce((a, p) => a + p.com, 0), deal);
 }
 
-/** The cap of a deal: its `tran_com` cell; null = none. */
+/** The cap of a deal: its `tran_com` cell; null = none. A tree whose Deals table has no such column caps at 100%. */
 export async function comCapOf(ctx: Ctx, deals: T, deal: RowData): Promise<{ cap: number | null; name: string }> {
   if (roleCol(deals, COM_CAP_ROLE, false)) {
     const v = cellOf(deals, deal, COM_CAP_ROLE);
     return { cap: typeof v === "number" ? v : null, name: "Trần % com" };
   }
-  return { cap: await capFor(ctx.db, deals.acc.datahub.id, COM_CAP_PARAM, businessDate(new Date())), name: COM_CAP_PARAM };
+  return { cap: 1, name: "Trần % com" };
+}
+
+/** The two figures the % com of a deal is compared with, for warnings only (module4 4.5): the policy minimum (`com_toi_thieu`) and `% com SoE theo Request`; null = none. */
+export function comLimitsOf(deals: T, deal: RowData): { min: number | null; request: number | null } {
+  const read = (role: string): number | null => {
+    if (!roleCol(deals, role, false)) return null;
+    const v = cellOf(deals, deal, role);
+    return typeof v === "number" ? v : null;
+  };
+  return { min: read(COM_MIN_ROLE), request: read(COM_REQUEST_ROLE) };
 }
 
 /** Same cap for a total given by hand (`com_split` of a call). */
