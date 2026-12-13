@@ -278,3 +278,11 @@ Web:
 13. Ảnh chụp tự xem: Tổng quan, Cần xử lý gộp (và hộp xác nhận chạy lại cả nhóm), Lượt chạy có "Số bước", Kiểm tra bước có giờ, hộp Tạo, Mẫu, Kết nối, canvas lớn (55 node).
 - Phát hiện: "người không phải chủ cây mở automation của cây ở chế độ chỉ xem" không xảy ra: server trả 404 cho ai không phải Admin hay chủ cây (`canManage`, `visibleSql`). Chỉ xem thật chỉ có ở màn hẹp (dưới 1024). Ảnh `m-tree-notowner` là màn 404 chung (đang hiện khung tải khi chụp). Nếu Dương muốn người khác xem được thì đó là đổi quy định quyền: cần Opus và Dương quyết.
 - Tiện thể sửa: nhãn trường `notify.send` và vài trường kỹ thuật trong `schema-form.tsx` (action, object_type, mandatory, group...).
+
+### Opus quyết sau khi đóng 13F, Dương đồng ý 13/12: 13G hàng đợi công bằng
+
+Dương hỏi "4 lượt chạy" và "8 làn trên 4 vCPU". Chốt: **không nâng làn**. 4 làn nội bộ đủ cho quy mô hiện tại (đo 78 lượt/giây). Sửa cách xếp hàng:
+1. **Chia lượt công bằng:** lấy việc xoay vòng theo automation (không theo thứ tự tới trước), để một automation dồn hàng nghìn lượt không chặn automation khác. Vẫn giữ tuần tự cùng automation + cùng bản ghi.
+2. **Làn HTTP riêng 2 làn:** bước `http.request` chạy ở làn riêng; trong lúc chờ mạng **không giữ kết nối DB** (lấy kết nối chỉ khi ghi kết quả). 4 làn nội bộ không bị bước HTTP chậm/treo chiếm.
+3. Pool DB worker giữ 10; nhóm luồng JS 2. Ba số (làn nội bộ, làn HTTP, luồng JS) là cài đặt Admin chỉnh được.
+4. **Đo giả định 4 vCPU** (Dương yêu cầu): máy dev 8 lõi, không có Docker. Dựng Postgres riêng (initdb ở thư mục tạm, cổng riêng) và giới hạn CPU tổng của Postgres + api + worker ≈ 4 lõi (`cpulimit`), kèm `UV_THREADPOOL_SIZE=4`. Ghi rõ đây là giả lập gần đúng; số thật đo lại trên VPS bằng cùng script.
