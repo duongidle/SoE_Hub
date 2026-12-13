@@ -45,3 +45,5 @@ Mỗi mục ghi: tên test hoặc chỗ lỗi, lệnh, tần suất, đã thử 
 
 - **12/12/2026, nhánh `automation`:** "Unhandled error: Không tìm thấy form" thấy một lần khi chạy gộp khoảng 50 file vitest (automation, form, notify, onboarding…). Chạy lặp 4 lượt (57 file, 19 file ×3) không thấy lại. Nghi: promise không được await trong test form/onboarding bị từ chối sau khi dữ liệu đổi.
 - **13/12/2026, nhánh `automation`, vitest cả bộ (`89b0daf`):** `datahub-claim-next`, `deal-period-import`, `deal-period-rounding` hết 20 s, `metrics-perf` 3155 ms > 1000 ms, `metrics-share-3c2` nhật ký chia sẻ `[true,true,true,false]`. Chạy riêng đều pass; nhánh không chạm các module này. Xem lại ở kiểm thử đóng v1.
+
+- **14/12/2026, Workhub (V1-U13):** ô Khách/Link họp của việc "Họp khởi động" (dev) lưu trùng chuỗi ("Anh TuấnAnh Tuấn", "meet.google.com/abcmeet.google.com/abc"; lần sửa web 13:37 trong `ws_task_history`). Server lưu nguyên giá trị nhận, `InlineText` chỉ render một chuỗi; chưa tái hiện, nghi gõ/dán hai lần hoặc bộ gõ tiếng Việt. Một dòng, đã sửa tay dữ liệu dev. Thấy lại thì ghi cách tái hiện.
