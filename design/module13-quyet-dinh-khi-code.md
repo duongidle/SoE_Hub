@@ -239,3 +239,22 @@ Test mới `apps/api/test/automation-queue.test.ts` (9 ca): bộ lọc thuần, 
 11. **Không hỏi bảng người dùng không đọc được:** `useLookups` chỉ gọi `GET /tables/<id>` cho bảng có trong danh sách Datahub của người xem, hoặc khi automation là của cây Deal (bảng Deals, Đợt thanh toán không nằm trong danh sách Datahub). Bảng khác hiện "bảng không xem được" (nếu không, console có 404 và test `Session.check` đỏ). Danh sách chỉ mô tả trigger của mỗi bản nháp nên chỉ hỏi bảng của trigger.
 12. **Thiếu ở server, web chưa làm được (báo Opus):** (a) `reason` của lượt dùng mã bước ("Bước n4") khi nhãn bước rỗng, nên dùng tên trong danh mục; (b) lượt chưa có tên dòng nên câu sự kiện chỉ nói "Có dòng mới ở <bảng>" (muốn "Dòng ACME được thêm" cần server trả tên dòng); (c) `ConnectionBrief` không có ngày tạo và số automation đang dùng: số dùng web tự đếm từ bản nháp (tối đa 200 automation), ngày tạo chưa hiện; (d) lượt chưa có số bước đã chạy nên bảng Lượt chạy không có cột "Số bước"; (e) nhãn tiếng Việt cho thao tác (mục 2).
 13. **Chưa làm / ghi nhận:** điện thoại bỏ (Dương); chỉ đọc (không "+", không ⋯, không Phát hành) áp khi người xem không sửa được hoặc màn hẹp dưới 1024px; ảnh chụp trường hợp xấu nhất dùng luồng 55 bước (không phải 60), 500 lượt, 3 tầng nhánh, tên 120 ký tự.
+
+### Opus rà ảnh 13F-B (13/12) → việc 13F-C
+
+Bản 13F-B đạt hướng (câu tiếng người, chip biến, panel Thiết lập/Kiểm tra, thẻ trigger). Còn phải sửa trước khi đưa Dương:
+**Server** (một nơi tính, web chỉ đọc; trả lời các điểm 1–6 13F-B hỏi):
+1. `node_catalog`: mỗi thao tác của "Gọi thao tác" có `label` và `group_label` tiếng Việt (lấy từ nhãn menu/registry); nhãn nhóm node theo `module13-giao-dien.md` mục 1. Web bỏ tự suy.
+2. `reason` của lượt dùng tên bước (nhãn hoặc tên loại node tiếng Việt), không dùng mã node.
+3. Đầu ra trigger dòng/deal có `row_title` (giá trị cột chính); lượt chạy trả câu sự kiện để web hiện "Dòng **ACME** được thêm".
+4. `AutoSummary` có `trigger: {type, config}` của bản đang chạy (hoặc nháp nếu chưa phát hành); web bỏ tải từng bản nháp.
+5. `ConnectionBrief` có `used_by` (số automation) và `created_at`.
+6. `RunOut` có `steps_done`/`steps_total`; bảng Lượt chạy thêm cột Số bước.
+7. `attention.list` **gộp** lượt lỗi cùng automation + cùng bước + cùng mã lỗi thành một mục có `count` và lượt mới nhất (Tổng quan đang lặp 5 thẻ giống hệt). "Chạy lại" trên mục gộp chạy lại mọi lượt trong nhóm (có xác nhận số lượt); "Đánh dấu đã xử lý" áp cả nhóm.
+**Web:**
+8. Luồng lớn: không thu nhỏ cho vừa khi chữ dưới 80%; mở ở 100% neo thẻ trigger trên cùng, cuộn để xem. Mở/đóng panel giữ thẻ đang chọn trong khung; nút zoom không đè thẻ (chừa lề).
+9. Nút Phát hành: không có thay đổi chưa phát hành thì thành chữ "Đã phát hành" mờ; có thay đổi thì nút chính + chấm.
+10. Hộp tạo: bỏ cụm trong ngoặc mang tính kỹ thuật ("theo nghĩa, không theo tên", "bỏ qua việc riêng tư", "vào thùng rác"…); mỗi mô tả một câu ngắn.
+11. Danh sách: ẩn cột Loại khi người xem không có automation của cây.
+12. Thẻ Mẫu dùng icon nhóm của trigger mẫu.
+13. Chụp và tự xem thêm: người **không phải chủ cây** mở automation của cây (chỉ xem thật, không phải màn hẹp), Tổng quan người dùng chưa có automation, Cần xử lý đã gộp, Kiểm tra bước có giờ.
