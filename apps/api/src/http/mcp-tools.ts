@@ -621,7 +621,7 @@ const knowledgeSearch: ToolDef = {
     const input: Obj = {};
     for (const k of ["q", "category", "type", "tag", "for_sale", "updated_within", "updated_from", "updated_to", "sort", "limit", "cursor"]) if (a[k] !== undefined) input[k] = a[k];
     const page = (await ctx.callRaw("knowledge.article.search", input)) as { items: Obj[]; nextCursor: string | null };
-    return { items: page.items.map((x) => ({ id: x.id, title: x.title, summary: x.summary, tags: x.tags, category: x.category, type: x.type, snippet: x.snippet })), next_cursor: page.nextCursor };
+    return { items: page.items.map((x) => ({ id: x.id, title: x.title, summary: x.summary, tags: x.tags, category: x.category, type: x.type, snippet: x.snippet, cover_url: x.cover_url ?? null })), next_cursor: page.nextCursor };
   },
 };
 
@@ -633,7 +633,7 @@ const knowledgeGet: ToolDef = {
   need: { menus: ["knowledge"], access: "read" },
   async run(ctx, a) {
     const d = (await ctx.call("knowledge.article.get", { id: a.id })) as Obj;
-    return { id: d.id, state: d.state, author: (d.author as Obj).name, view_count: d.view_count, attachments: d.attachments, markdown: d.markdown };
+    return { id: d.id, state: d.state, author: (d.author as Obj).name, view_count: d.view_count, cover_url: d.cover_url ?? null, attachments: d.attachments, markdown: d.markdown };
   },
 };
 

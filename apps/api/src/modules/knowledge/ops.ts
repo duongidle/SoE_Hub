@@ -1,12 +1,16 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
+import type { Executor } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { canReadLive, checkOnly, isReviewer, listMine, liveFilter, loadPost, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
 import { articleKind, ArticleFields, ARTICLE_TYPES, CATEGORIES } from "./kind";
 import { noteOpened } from "../home/recent";
 import { updatedFilterInput } from "../publish/listing";
 import { relatedArticles, searchArticles, suggestTags } from "./search";
+import { coverSource, withCovers } from "./cover";
+import type { Config } from "../../config";
+import type { StorageDriver } from "../../storage/types";
 
 const Id = z.uuid();
 const offsetOf = (cursor: string | undefined): number => {
@@ -22,7 +26,9 @@ const fieldsOf = (i: Record<string, unknown>) => {
 const SaveInput = z.strictObject({ id: Id.optional(), post_version: z.number().int().min(1).optional(), ...ArticleFields });
 
 /** Module 8 (Stage 8A): Knowledge articles on the post engine (`modules/publish`). Rules of an article: `kind.ts`; search: `search.ts`. */
-export const knowledgeOperations = [
+export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
+  const covers = (ctx: { db: Executor }) => ({ db: ctx.db, cfg, storage });
+  return [
   defineCommand({
     name: "knowledge.article.save",
     summary: "Tạo bài Knowledge (nháp) hoặc sửa nháp của chính mình. Chỉ gửi những trường cần đổi. Sửa bài đã xuất bản tạo bản sửa, bản đang xuất bản vẫn hiện.",
@@ -66,7 +72,8 @@ export const knowledgeOperations = [
       const files = ids.length
         ? ((await ctx.db.execute(sql`SELECT id, filename, content_type, size_bytes FROM files WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND status = 'ready' AND deleted_at IS NULL`)).rows as Record<string, unknown>[])
         : [];
-      return { ...d, attachments: files.map((f) => ({ id: f.id, filename: f.filename, content_type: f.content_type, size_bytes: Number(f.size_bytes) })) };
+      const [withCover] = await withCovers(covers(ctx), [coverSource(d.content as Record<string, unknown>)]);
+      return { ...d, cover_url: withCover!.cover_url, attachments: files.map((f) => ({ id: f.id, filename: f.filename, content_type: f.content_type, size_bytes: Number(f.size_bytes) })) };
     },
   }),
   defineQuery({
@@ -85,7 +92,7 @@ export const knowledgeOperations = [
   defineQuery({
     name: "knowledge.article.search",
     summary: "Tìm và lọc bài Knowledge đã xuất bản: tìm toàn văn (không dấu, sai chính tả nhẹ vẫn ra), lọc danh mục, loại, thẻ, tác giả, cho sale; sắp theo độ khớp, mới cập nhật (updated_desc; newest là tên cũ), cũ nhất (updated_asc), xem nhiều. updated_within: 7d, 6m, 9m, 12m hoặc custom (kèm updated_from/updated_to, YYYY-MM-DD); cập nhật = lần xuất bản gần nhất.",
-    description: "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>).",
+    description: "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>) và cover_url (ảnh bìa: ảnh tác giả chọn, không có thì ảnh đầu tiên trong nội dung, không có ảnh nào thì null; link ảnh bìa tải lên có hạn khoảng 1 giờ).",
     permission: "knowledge:article:read",
     aiAllowed: true,
     list: true,
@@ -104,7 +111,7 @@ export const knowledgeOperations = [
     http: { method: "GET", path: "/knowledge/search" },
     handler: async (ctx, i) => {
       const r = await searchArticles(ctx, { ...i, offset: offsetOf(i.cursor) });
-      return { items: r.items, nextCursor: r.next === null ? null : String(r.next) };
+      return { items: await withCovers(covers(ctx), r.items), nextCursor: r.next === null ? null : String(r.next) };
     },
   }),
   defineQuery({
@@ -125,7 +132,7 @@ export const knowledgeOperations = [
     http: { method: "GET", path: "/knowledge/articles/:id/related" },
     handler: async (ctx, i) => {
       await loadPost(ctx.db, i.id);
-      return { items: await relatedArticles(ctx, i.id, i.limit) };
+      return { items: await withCovers(covers(ctx), await relatedArticles(ctx, i.id, i.limit)) };
     },
   }),
   defineCommand({
@@ -191,4 +198,5 @@ export const knowledgeOperations = [
       return { total: rows.reduce((s, r) => s + r.n, 0), by_category: by("category"), by_type: by("type"), for_sale: rows.filter((r) => r.for_sale).reduce((s, r) => s + r.n, 0), mine: { ...mine, total: mine.draft! + mine.pending! + mine.returned! + mine.published! } };
     },
   }),
-];
+  ];
+}

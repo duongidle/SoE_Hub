@@ -9,6 +9,22 @@ export function isDoc(v: unknown): v is Node {
   return !!v && typeof v === "object" && (v as Node).type === "doc" && Array.isArray((v as Node).content);
 }
 
+/** Address of the first image of a document (http or https only), or null: the fallback cover of an article. */
+export function firstImageSrc(doc: unknown): string | null {
+  if (!isDoc(doc)) return null;
+  let found: string | null = null;
+  const walk = (n: Node): void => {
+    if (found) return;
+    if (n.type === "image") {
+      const src = n.attrs?.src;
+      if (typeof src === "string" && /^https?:\/\//i.test(src) && src.length <= 2000) { found = src; return; }
+    }
+    for (const c of n.content ?? []) walk(c);
+  };
+  walk(doc);
+  return found;
+}
+
 /** The text of a document: one line per block, no marks. Used for search and for the length rule. */
 export function extractText(doc: unknown): string {
   if (!isDoc(doc)) return "";

@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { activeToken, seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
+import type { LocalStorageDriver } from "../src/storage/local";
 
 /**
  * Stage 8A: the post engine and Knowledge (design module8 2, 3, 5, 6). Invented data only.
@@ -214,5 +215,90 @@ describe("category changelog", () => {
     const id = await publish(userA1, { category: "changelog", title: `Cập nhật tính năng ${uniq()}`, type: "guide" });
     const got = await userA1("knowledge.article.get", { id });
     expect(got.content?.category ?? got.category).toBe("changelog");
+  });
+});
+
+describe("cover image (V1.2-K1)", () => {
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  async function upload(who: typeof userA1, filename: string, type: string): Promise<string> {
+    const init = await who("file.upload.init", { filename, content_type: type, size_bytes: PNG.length });
+    await (t.c.storage as LocalStorageDriver).write(`files/${init.file.id}`, PNG);
+    await who("file.upload.complete", { id: init.file.id });
+    return init.file.id as string;
+  }
+  const withImage = (src: string, text = longText()) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "image", attrs: { src } }] }, { type: "paragraph", content: [{ type: "text", text }] }] });
+  const find = async (who: typeof userA1, id: string, q: string) => ((await who("knowledge.article.search", { q })).items as { id: string; cover_url: string | null }[]).find((x) => x.id === id)!;
+
+  it("saves the chosen file as cover; list, get and related return a cover_url that serves the image", async () => {
+    const fid = await upload(userA1, "bia.png", "image/png");
+    const word = `cover${uniq()}`;
+    const id = await publish(userA1, { title: `Bài bìa ${word}`, cover: fid });
+    const card = await find(userA2, id, word);
+    expect(card.cover_url).toMatch(/^https?:\/\//);
+    expect(card).not.toHaveProperty("cover_file");
+    const served = await t.app.inject({ method: "GET", url: card.cover_url!.replace(/^https?:\/\/[^/]+/, "") });
+    expect(served.statusCode).toBe(200);
+    expect(served.rawPayload.equals(PNG)).toBe(true);
+    const got = await userA2("knowledge.article.get", { id });
+    expect(got.cover_url).toMatch(/^https?:\/\//);
+    expect(got.content.cover).toBe(fid);
+    const sib = await publish(userA1, { title: `Bài liên quan ${word}`, tags: ["deal"] });
+    const rel = (await userA2("knowledge.article.related", { id: sib })).items as { id: string; cover_url: string | null }[];
+    expect(rel.find((x) => x.id === id)?.cover_url).toMatch(/^https?:\/\//);
+    expect((await userA1("knowledge.article.mine", {})).items.find((x: { id: string }) => x.id === id).facets.cover_file).toBe(fid);
+  });
+
+  it("without a cover file it falls back to the first image of the body (computed at publish), else null", async () => {
+    const word = `fallback${uniq()}`;
+    const a = await publish(userA1, { title: `Có ảnh ${word}`, body: withImage("https://anh.vidu.vn/a.png"), cover: null });
+    expect((await find(userA2, a, word)).cover_url).toBe("https://anh.vidu.vn/a.png");
+    const b = await publish(userA1, { title: `Không ảnh ${word}` });
+    expect((await find(userA2, b, word)).cover_url).toBeNull();
+    // a non-http image (data:, javascript:) is never used
+    const c = await publish(userA1, { title: `Ảnh data ${word}`, body: withImage("data:image/png;base64,AAAA") });
+    expect((await find(userA2, c, word)).cover_url).toBeNull();
+    // the chosen file wins over the body image; removing it (cover: null) goes back to the body image
+    const fid = await upload(userA1, "bia2.png", "image/png");
+    const d = await publish(userA1, { title: `Cả hai ${word}`, body: withImage("https://anh.vidu.vn/b.png"), cover: fid });
+    expect((await find(userA2, d, word)).cover_url).not.toBe("https://anh.vidu.vn/b.png");
+    await userA1("knowledge.article.save", { id: d, cover: null });
+    await userA1("knowledge.article.submit", { id: d });
+    await mgrA("review.decide", { post_id: d, decision: "approve" });
+    expect((await find(userA2, d, word)).cover_url).toBe("https://anh.vidu.vn/b.png");
+  });
+
+  it("checks the cover: must be the author's own ready image", async () => {
+    const png = await upload(userA1, "ok.png", "image/png");
+    const pdf = await upload(userA1, "x.pdf", "application/pdf");
+    const others = await upload(userA2, "khac.png", "image/png");
+    const codes = async (cover: string) => (await fails(userA1("knowledge.article.submit", { ...art({ cover }) }))).details.errors.map((x: { code: string }) => x.code);
+    expect(await codes(pdf)).toContain("cover_not_image");
+    expect(await codes(others)).toContain("cover_invalid");
+    expect(await codes(randomUUID())).toContain("cover_invalid");
+    const ok = await userA1("knowledge.article.submit", { ...art({ cover: png }), check_only: true });
+    expect(ok.ok).toBe(true);
+  });
+
+  it("a deleted cover file gives null (no broken link); Guest Sale sees the cover only of for-sale articles", async () => {
+    const word = `guest${uniq()}`;
+    const fid = await upload(userA1, "g.png", "image/png");
+    const open = await publish(userA1, { title: `Mở sale ${word}`, for_sale: true, cover: fid });
+    const closed = await publish(userA1, { title: `Đóng sale ${word}`, for_sale: false, cover: fid });
+    const seen = (await guestSale("knowledge.article.search", { q: word })).items as { id: string; cover_url: string | null }[];
+    expect(seen.map((x) => x.id)).toEqual([open]);
+    expect(seen[0]!.cover_url).toMatch(/^https?:\/\//);
+    expect((await guestSale("knowledge.article.get", { id: open })).cover_url).toMatch(/^https?:\/\//);
+    expect((await fails(guestSale("knowledge.article.get", { id: closed }))).code).toBe("not_found");
+    await t.c.db.db.execute(sql`/*scope:system*/ UPDATE files SET deleted_at = now() WHERE id = ${fid}::uuid`);
+    expect((await find(userA2, open, word)).cover_url).toBeNull();
+  });
+
+  it("the MCP knowledge tools return cover_url", async () => {
+    const word = `mcp${uniq()}`;
+    const id = await publish(userA1, { title: `Bài mcp ${word}`, body: withImage("https://anh.vidu.vn/m.png") });
+    const tk = await activeToken(t, org.userA2.id, [], { menus: { knowledge: "read" }, name: "claude-bia" });
+    const call = async (name: string, args: Record<string, unknown>) => (await t.app.inject({ method: "POST", url: "/mcp", headers: { authorization: `Bearer ${tk.token}` }, payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } })).json().result.structuredContent; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((await call("knowledge_search", { q: word })).items[0].cover_url).toBe("https://anh.vidu.vn/m.png");
+    expect((await call("knowledge_get", { id })).cover_url).toBe("https://anh.vidu.vn/m.png");
   });
 });

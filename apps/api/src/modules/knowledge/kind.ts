@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, idToPath } from "@soe/shared";
-import { BODY_MAX_BYTES, extractText, fromMarkdown, isDoc, toMarkdown } from "../publish/tiptap";
+import { BODY_MAX_BYTES, extractText, firstImageSrc, fromMarkdown, isDoc, toMarkdown } from "../publish/tiptap";
 import { findSecrets, hasEmail, hasPhone } from "../publish/secrets";
 import { registerKind } from "../publish/kinds";
 import type { CheckResult, PostIssue, PostKind } from "../publish/types";
@@ -15,6 +15,8 @@ export const SUMMARY_MAX = 300;
 export const BODY_MIN_CHARS = 200;
 export const MAX_FILES = 10;
 export const SIMILAR_TITLE = 0.6;
+/** Image types a cover may have (design module8 3.1). */
+export const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Stored content of an article (design module8 3.1). A draft may be incomplete: the rules in `check` decide when it may be sent. */
 export interface ArticleContent {
@@ -27,6 +29,8 @@ export interface ArticleContent {
   tags: string[];
   for_sale: boolean;
   file_ids: string[];
+  /** Cover image: id of a file of the author (jpg/png/webp). Null = the first image of the body, else a drawn cover. */
+  cover: string | null;
 }
 
 /** The fields an author sends. Every one is optional: a patch over the current content. `body` is a Tiptap document or Markdown text. */
@@ -39,10 +43,11 @@ export const ArticleFields = {
   tags: z.array(z.string().max(60)).max(10).optional(),
   for_sale: z.boolean().optional(),
   file_ids: z.array(z.uuid()).max(MAX_FILES).optional(),
+  cover: z.uuid().nullable().optional(),
 };
 const Patch = z.strictObject(ArticleFields);
 
-const empty = (): ArticleContent => ({ title: "", summary: "", body: null, category: null, type: null, tags: [], for_sale: false, file_ids: [] });
+const empty = (): ArticleContent => ({ title: "", summary: "", body: null, category: null, type: null, tags: [], for_sale: false, file_ids: [], cover: null });
 
 export function normTags(tags: string[]): string[] {
   const seen = new Set<string>();
@@ -71,6 +76,8 @@ function parse(input: unknown, current: ArticleContent | null): ArticleContent {
   if (p.tags !== undefined) out.tags = normTags(p.tags);
   if (p.for_sale !== undefined) out.for_sale = p.for_sale;
   if (p.file_ids !== undefined) out.file_ids = [...new Set(p.file_ids)];
+  if (p.cover !== undefined) out.cover = p.cover;
+  out.cover ??= null; // content saved before covers existed
   return out;
 }
 
@@ -97,6 +104,12 @@ async function check(ctx: Parameters<PostKind<ArticleContent>["check"]>[0], c: A
     const ok = new Set((r.rows as { id: string }[]).map((x) => x.id));
     for (const f of c.file_ids) if (!ok.has(f)) errors.push(issue("attachment_invalid", "file_ids", `File ${f} không có, chưa tải xong hoặc không phải của tác giả.`, "Tải file lên bằng file.upload.init rồi đính lại.", { file_id: f }));
   }
+  if (c.cover) {
+    const r = await ctx.db.execute(sql`SELECT content_type FROM files WHERE /*scope:system*/ id = ${c.cover}::uuid AND owner_id = ${ctx.authorId}::uuid AND status = 'ready' AND deleted_at IS NULL`);
+    const f = r.rows[0] as { content_type: string } | undefined;
+    if (!f) errors.push(issue("cover_invalid", "cover", "Ảnh bìa không có, chưa tải xong hoặc không phải của tác giả.", "Tải ảnh lên bằng file.upload.init rồi chọn lại, hoặc gỡ ảnh bìa.", { file_id: c.cover }));
+    else if (!COVER_TYPES.includes(f.content_type)) errors.push(issue("cover_not_image", "cover", `Ảnh bìa phải là jpg, png hoặc webp (file này là ${f.content_type}).`, "Chọn một ảnh jpg, png hoặc webp.", { file_id: c.cover }));
+  }
   if (c.title) {
     const r = await ctx.db.execute(sql`SELECT id, live_title, similarity(soe_unaccent(lower(live_title)), soe_unaccent(lower(${c.title}))) AS sim FROM posts
       WHERE /*scope:system*/ kind = 'article' AND status = 'published' AND archived_at IS NULL AND deleted_at IS NULL ${ctx.postId ? sql`AND id <> ${ctx.postId}::uuid` : sql``}
@@ -118,7 +131,7 @@ const article: PostKind<ArticleContent> = {
   perms: { read: "knowledge:article:read", post: "knowledge:article:post", review: "knowledge:article:review" },
   guestFacet: "for_sale",
   parse,
-  summarize: (c) => ({ title: c.title, summary: c.summary, tags: c.tags, text: extractText(c.body), facets: { category: c.category, type: c.type, for_sale: c.for_sale } }),
+  summarize: (c) => ({ title: c.title, summary: c.summary, tags: c.tags, text: extractText(c.body), facets: { category: c.category, type: c.type, for_sale: c.for_sale, cover_file: c.cover ?? null, cover_src: c.cover ? null : firstImageSrc(c.body) } }),
   check,
   webPath: (id) => `/knowledge/${idToPath(id)}`,
   markdown: (c) => {

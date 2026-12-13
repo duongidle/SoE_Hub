@@ -35,6 +35,7 @@ export interface SearchInput extends UpdatedFilter {
 const card = (x: Raw) => ({
   id: x.id, title: x.live_title, summary: x.live_summary, tags: x.live_tags, category: x.live_facets?.category ?? null, type: x.live_facets?.type ?? null, for_sale: x.live_facets?.for_sale === true,
   author: { id: x.author_id, name: x.author_name }, published_at: iso(x.first_published_at), updated_at: iso(x.live_at), view_count: x.view_count,
+  cover_file: x.live_facets?.cover_file ?? null, cover_src: x.live_facets?.cover_src ?? null, // turned into cover_url by withCovers (cover.ts)
 });
 
 /**

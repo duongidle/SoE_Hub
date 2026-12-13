@@ -31173,7 +31173,7 @@
       "get": {
         "operationId": "knowledge.article.search",
         "summary": "Tìm và lọc bài Knowledge đã xuất bản: tìm toàn văn (không dấu, sai chính tả nhẹ vẫn ra), lọc danh mục, loại, thẻ, tác giả, cho sale; sắp theo độ khớp, mới cập nhật (updated_desc; newest là tên cũ), cũ nhất (updated_asc), xem nhiều. updated_within: 7d, 6m, 9m, 12m hoặc custom (kèm updated_from/updated_to, YYYY-MM-DD); cập nhật = lần xuất bản gần nhất.",
-        "description": "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>).",
+        "description": "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>) và cover_url (ảnh bìa: ảnh tác giả chọn, không có thì ảnh đầu tiên trong nội dung, không có ảnh nào thì null; link ảnh bìa tải lên có hạn khoảng 1 giờ).",
         "tags": [
           "knowledge"
         ],
