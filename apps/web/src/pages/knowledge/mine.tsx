@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/states";
 import { api, fmtTime } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SkillUploadDialog } from "../aihub/upload";
+import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { CATEGORY_LABEL, ChipTabs, ColorChip, GROUP_LABEL, SearchBox, StateBadge } from "../library/common";
 
 export interface MineItem {
@@ -84,12 +85,11 @@ export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedd
         </div>
       )}
       {all.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="rounded-lg border border-border-soft bg-card p-1">
+        <FilterCard>
             <ChipTabs label="Trạng thái" value={tab} onChange={setTab} items={[...statesHere.map((s) => ({ value: s as string, label: `${STATE_NAME[s]} (${count(s)})` })), { value: "", label: `Tất cả (${all.length})` }]} />
-          </div>
-          <div className="w-full sm:w-80"><SearchBox value={term} onChange={setTerm} onSubmit={() => undefined} placeholder={isArticle ? "Tìm tiêu đề, mô tả…" : "Tìm mã skill, mô tả hoặc thẻ…"} label="Tìm trong danh sách" testid="mine-search" /></div>
-        </div>
+          <FilterSpacer />
+          <div className="w-64 shrink-0"><SearchBox value={term} onChange={setTerm} onSubmit={() => undefined} placeholder={isArticle ? "Tìm tiêu đề, mô tả…" : "Tìm mã skill, mô tả hoặc thẻ…"} label="Tìm trong danh sách" testid="mine-search" /></div>
+        </FilterCard>
       )}
       <ErrorText error={q.error ?? act.error} />
       {q.data?.length === 0 && <EmptyState title={isArticle ? "Chưa có bài nào" : "Chưa có skill nào"} hint={isArticle ? "Viết bài đầu tiên: bài được kiểm tra tự động rồi gửi duyệt." : "Tải lên gói skill đầu tiên: gói được kiểm tra tự động rồi gửi duyệt."} />}

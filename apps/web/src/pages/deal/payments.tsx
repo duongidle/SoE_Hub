@@ -9,6 +9,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Textarea } from "@/components/ui/form";
 import { SubBarTabs } from "@/components/ui/sub-bar";
 import { StatusDot } from "@/components/ui/v2";
+import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -218,7 +219,7 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
   });
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <FilterCard>
         {!dealId && (
           <Segmented role="pressed" label="Chế độ xem" value={view} onChange={setView} items={DOT_VIEWS.map((v) => ({ value: v.value, label: v.label, testid: `dot-view-${v.value}` }))} />
         )}
@@ -229,11 +230,14 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
         )}
         {!rowsQ.isLoading && !rowsQ.error && <span className="text-xs text-muted-foreground" data-testid="dot-count">{formatNumber(total)} đợt</span>}
         {manager && deals && (
-          <Button className="ml-auto" data-testid="open-schedule" onClick={() => setScheduling(true)}>
-            <Plus size={16} aria-hidden /> Lập lịch cho deal
-          </Button>
+          <>
+            <FilterSpacer />
+            <Button className="shrink-0" data-testid="open-schedule" onClick={() => setScheduling(true)}>
+              <Plus size={16} aria-hidden /> Lập lịch cho deal
+            </Button>
+          </>
         )}
-      </div>
+      </FilterCard>
       {rowsQ.isLoading || s.q.isLoading ? (
         <Skeleton className="h-48 w-full" />
       ) : rowsQ.error ? (
@@ -607,7 +611,7 @@ function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: str
   const del = useMutation({ mutationFn: (v: { payment_id: string; person_id: string; amount: number; reason: string }) => adjustCommission(v), onSuccess: () => { setAdj(null); refreshAll(qc); notify.ok("Đã ghi điều chỉnh com"); } });
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <FilterCard>
         <Segmented role="pressed" label="Phạm vi" value={mine ? "mine" : "all"} onChange={(v) => { setMine(v === "mine"); setPeriodRaw(""); setPage(1); }} items={[
           { value: "mine", label: "Com của tôi", testid: "ledger-mine" },
           { value: "all", label: "Tất cả trong phạm vi", testid: "ledger-all" },
@@ -616,7 +620,7 @@ function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: str
           <option value="">Mọi kỳ</option>
           {periods.map((p) => <option key={p} value={p}>Tháng {p.slice(5)}/{p.slice(0, 4)}</option>)}
         </Select>
-      </div>
+      </FilterCard>
       {q.isLoading || s.q.isLoading ? <Skeleton className="h-40 w-full" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được Sổ com" /> : rows.length === 0 ? <EmptyState title="Chưa có dòng com" hint="Com tạm tính xuất hiện khi Manager xác nhận tiền về của một đợt." /> : (
         <Table fill>
           <thead><tr><th>Kỳ</th><th>Người</th><th>Deal</th><th className={TH_NUM}>% com</th><th className={TH_NUM}>Com</th><th>Trạng thái</th><th>Lý do</th>{manager && <th />}</tr></thead>

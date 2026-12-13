@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ChevronDown, ListFilter, Plus, Sparkles, Tag } from "lucide-react";
+import { ChevronDown, Plus, Sparkles, Tag } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
+import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { ChipTabs, CLIENT_LABEL, GROUP_LABEL, SearchBox, Snippet } from "../library/common";
 import { SkillDrawer } from "./detail";
 import { SkillUploadDialog } from "./upload";
@@ -85,21 +86,22 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
       >
         AI Hub
       </PageTitle>
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterCard>
         <ChipTabs label="Dùng với" value={f.client} onChange={(v) => set({ client: v })} items={[{ value: "", label: "Tất cả" }, ...Object.entries(CLIENT_LABEL).map(([value, label]) => ({ value, label }))]} />
-        <div className="min-w-0 flex-1 basis-60 lg:max-w-[300px]"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm skill" testid="ah-search" /></div>
-        <div className="ml-auto flex items-center gap-1">
+        <FilterSpacer />
+        <div className="w-64 shrink-0"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm skill" testid="ah-search" /></div>
+        <div className="flex shrink-0 items-center gap-1">
           <UpdatedFilter value={f.upd} onChange={(v) => set({ upd: v })} />
           {tagMenu}
           <Menu trigger={<Button variant="ghost" aria-label="Nhóm">{f.group ? GROUP_LABEL[f.group] : "Mọi nhóm"}<ChevronDown size={14} aria-hidden /></Button>}>
             <MenuCheckItem checked={!f.group} onSelect={() => set({ group: "" })}>Nhóm: tất cả</MenuCheckItem>
             {Object.entries(GROUP_LABEL).map(([k, v]) => <MenuCheckItem key={k} checked={f.group === k} onSelect={() => set({ group: k })}>{v}</MenuCheckItem>)}
           </Menu>
-          <Menu trigger={<Button variant="ghost" aria-label="Sắp xếp"><ListFilter size={14} aria-hidden />{SORT_LABEL[sortNow] ?? "Mới cập nhật"}</Button>}>
+          <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label="Sắp xếp"><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sortNow] ?? "Mới cập nhật"}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
             {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || f.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortNow === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
           </Menu>
         </div>
-      </div>
+      </FilterCard>
       {showBlocks && <WeekBlock title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.display_name || s.name, sub: s.display_name ? s.name : undefined, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
       {showBlocks && <WeekBlock title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.display_name || s.name, sub: s.display_name ? s.name : undefined, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
       <ErrorText error={q.error} />

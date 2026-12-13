@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { formatRelative } from "@soe/shared";
-import { ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, Globe, ListFilter, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, ChevronDown, Globe, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
 import { StatStrip, type StatItem } from "@/components/ui/v2";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterCard, FilterSearch, FilterSpacer } from "@/components/ui/filter-bar";
 import { LIST_HEAD_CLS, useListView } from "@/components/ui/list-parts";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -270,9 +270,9 @@ export function FormListPage() {
                 { value: "closed", label: "Đã đóng", count: cnt(closed.length) },
                 { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn" },
               ]} />
-              <FilterDivider />
+              <FilterSpacer />
               <FilterSearch value={search} onChange={setSearch} placeholder="Tìm form hoặc tên bảng…" label="Tìm form hoặc tên bảng" />
-              <Menu trigger={<Button variant="ghost" className="lg:ml-auto" aria-label={`Sắp xếp: ${SORT_LABEL[sort]}`}><ListFilter size={14} aria-hidden /> Sắp xếp: {SORT_LABEL[sort]}</Button>}>
+              <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label={`Sắp xếp: ${SORT_LABEL[sort]}`}><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sort]}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
                 {(Object.keys(SORT_LABEL) as Sort[]).map((k) => <MenuCheckItem key={k} checked={sort === k} onSelect={() => setSort(k)}>{SORT_LABEL[k]}</MenuCheckItem>)}
               </Menu>
               <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[

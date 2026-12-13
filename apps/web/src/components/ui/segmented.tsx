@@ -1,6 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import * as React from "react";
 import type { ComponentType, ReactNode } from "react";
+import { FilterStripContext } from "@/components/ui/filter-bar";
 import { cn } from "@/lib/utils";
+
+/** Base style (V1-U22): inside a FilterCard strip the items stand loose, the chosen one a pale tint, a count a small pill badge. */
+const BADGE_ON: Record<string, string> = { accent: "bg-primary/15 text-primary", info: "bg-info/15 text-info", ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/15 text-bad", muted: "bg-foreground/10 text-foreground" };
 
 export type SegmentedTone = "accent" | "info" | "ok" | "warn" | "bad" | "muted";
 
@@ -53,24 +58,25 @@ export function Segmented<T extends string>({ items, value, onChange, role = "ra
   className?: string;
   testid?: string;
 }) {
+  const base = React.useContext(FilterStripContext);
   const groupRole = role === "radio" ? "radiogroup" : role === "tab" ? "tablist" : "group";
   return (
-    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("no-scrollbar max-w-full items-center gap-0.5 overflow-x-auto overflow-y-hidden rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex", className)}>
+    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("no-scrollbar max-w-full items-center overflow-x-auto overflow-y-hidden", base ? "gap-1 shrink-0" : "gap-0.5 rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex", className)}>
       {items.map((it) => {
         const on = value === it.value;
-        const itemTone = it.tone ?? (tone === "accent" ? "accent" : undefined);
+        const itemTone = it.tone ?? (tone === "accent" || base ? "accent" : undefined);
         const cls = cn(
           "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-[130ms] disabled:cursor-not-allowed disabled:opacity-50",
           "min-h-11 rounded-lg px-[11px] text-xs sm:min-h-7",
           fill && "flex-1",
-          on ? cn("font-medium shadow-[0_1px_2px_rgba(30,27,58,0.1)]", itemTone ? TONE_ON[itemTone] : "bg-card text-foreground") : "text-muted-foreground hover:text-foreground",
+          on ? cn("font-medium", !base && "shadow-[0_1px_2px_rgba(30,27,58,0.1)]", itemTone ? TONE_ON[itemTone] : "bg-card text-foreground") : base ? "text-muted-foreground hover:bg-muted hover:text-foreground" : "text-muted-foreground hover:text-foreground",
         );
         const iconSize = 14;
         const inner = (
           <>
             {it.icon && <it.icon size={iconSize} aria-hidden className={cn("shrink-0", it.iconClassName)} />}
             {it.label != null && <span className={it.labelClassName}>{it.label}</span>}
-            {it.count != null && <span className="text-[11px] font-normal tabular-nums text-faint">{it.count}</span>}
+            {it.count != null && (base ? <span className={cn("rounded-full px-1.5 text-xs font-normal tabular-nums", on ? BADGE_ON[itemTone ?? "accent"] : "bg-muted text-muted-foreground")}>{it.count}</span> : <span className="text-[11px] font-normal tabular-nums text-faint">{it.count}</span>)}
           </>
         );
         if (it.link) {

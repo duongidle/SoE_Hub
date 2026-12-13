@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ListFilter, PenLine, RefreshCw, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PenLine, RefreshCw, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
 import { SidePanel } from "@/components/ui/side-panel";
@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { formatRelative } from "@soe/shared";
+import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { CATEGORY_LABEL, ColorChip, SearchBox, Snippet, TYPE_LABEL } from "../library/common";
 import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
 
@@ -121,18 +122,18 @@ export function KnowledgeHomePage() {
       <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6">
           {mine ? <MineList kind="article" embedded /> : (
             <>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="min-w-0 flex-1 basis-72 lg:max-w-[420px]"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm bài viết, câu hỏi, từ khoá" testid="kn-search" /></div>
+              <FilterCard>
+                <div className="w-72 shrink-0"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm bài viết, câu hỏi, từ khoá" testid="kn-search" /></div>
                 {tagList.length > 0 && (
                   <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={s.tag ? `Thẻ: #${s.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {s.tag ? `#${s.tag}` : "Thẻ"}</Button>}>
                     {tagList.map((x) => <MenuCheckItem key={x} checked={s.tag === x} onSelect={() => pickTag(s.tag === x ? "" : x)}>#{x}</MenuCheckItem>)}
                   </Menu>
                 )}
-                <span className="ml-auto"><UpdatedFilter value={s.upd} onChange={(v) => set({ upd: v })} /></span>
-                <Menu trigger={<Button variant="ghost" aria-label="Sắp xếp"><ListFilter size={14} aria-hidden /> {SORT_LABEL[sortOf(s)] ?? "Mới cập nhật"}</Button>}>
+                <FilterSpacer /><span className="shrink-0"><UpdatedFilter value={s.upd} onChange={(v) => set({ upd: v })} /></span>
+                <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label="Sắp xếp"><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sortOf(s)] ?? "Mới cập nhật"}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
                   {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || s.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortOf(s) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
                 </Menu>
-              </div>
+              </FilterCard>
               {showWeek && <WeekBlock title="Mới trong tuần" testid="kn-week" to="/knowledge/$id" items={week.data?.map((a) => ({ id: a.id, title: a.title, meta: `${a.author.name} · ${a.updated_at && a.published_at && new Date(a.updated_at).getTime() - new Date(a.published_at).getTime() > 60_000 ? "Cập nhật" : "Mới"} ${formatRelative(a.updated_at ?? a.published_at ?? "")}` }))} />}
               <ErrorText error={res.error} />
               {total === 0 && <EmptyState title="Không có bài nào khớp" hint="Thử bỏ bớt bộ lọc hoặc đổi từ khoá." icon={FolderOpen} />}

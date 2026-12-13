@@ -19,6 +19,10 @@ export type PageChrome = {
   addTabs: (delta: number) => void;
   /** The node the page-level tabs are portaled into (left of the sub bar). */
   tabsEl: HTMLElement | null;
+  /** Called with +1 / -1 while a page has a filter strip (the strip under the top bar shows while it has one). */
+  addStrip: (delta: number) => void;
+  /** The node the filter strip is portaled into (under the top bar). */
+  stripEl: HTMLElement | null;
 };
 
 export const PageChromeContext = React.createContext<PageChrome | null>(null);

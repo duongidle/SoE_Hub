@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, iconButtonClass, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterCard, FilterSearch, FilterSpacer } from "@/components/ui/filter-bar";
 import { LIST_HEAD_CLS, SectionTitle, useListView } from "@/components/ui/list-parts";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
@@ -153,9 +153,9 @@ export function DatahubListPage() {
             { value: "shared", label: "Được chia sẻ", count: q.data ? shared.length : undefined },
             { value: "pinned", label: "Đã ghim", count: q.data && starred.length > 0 ? starred.length : undefined },
           ]} />
-          <FilterDivider />
+          <FilterSpacer />
           <FilterSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" className="lg:w-[280px]" />
-          <Segmented role="pressed" label="Kiểu xem" className="lg:ml-auto" value={view} onChange={setView} items={[
+          <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
             { value: "grid", label: "Lưới", ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
             { value: "list", label: "Danh sách", ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
           ]} />

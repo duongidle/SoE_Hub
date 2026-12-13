@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ErrorText, iconButtonClass, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
+import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -365,13 +366,13 @@ export function NotificationsPage() {
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <PageTitle items={items}>Thông báo</PageTitle>
       <section aria-label="Danh sách thông báo" className="min-w-0 overflow-hidden rounded-card bg-card shadow-surface">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border-soft px-4 py-3">
+        <FilterCard>
           <Segmented<PageTab> role="tab" label="Nhóm thông báo" value={tab} onChange={(v) => setU({ tab: v })} items={[
             { value: "action", label: "Cần xử lý", count: waiting > 0 ? waiting : undefined, testid: "tab-action" },
             { value: "all", label: "Tất cả", count: unread > 0 ? unread : undefined, testid: "tab-all" },
             { value: "done", label: "Đã xong", testid: "tab-done" },
           ]} />
-          <div className="flex-1" />
+          <FilterSpacer />
           <Popover trigger={<button type="button" aria-label="Lọc thông báo" data-testid="notification-filter" className={cn(iconButtonClass, (!!search || unreadOnly) && "text-primary")}><SlidersHorizontal size={16} /></button>} label="Lọc thông báo" align="end" width="w-72">
             <div className="grid gap-3 p-3">
               <div className="relative">
@@ -386,7 +387,7 @@ export function NotificationsPage() {
             {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
           <Button variant="ghost" disabled={unread === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })}><Check size={14} aria-hidden /> Đánh dấu đã đọc hết</Button>
-        </div>
+        </FilterCard>
         <ErrorText error={q.error ?? mark.error} />
         {rows.length === 0 && !q.isLoading ? (
           filtered ? <EmptyState title="Không có thông báo nào khớp" cta={{ label: "Xoá bộ lọc", onClick: () => { setUnreadOnly(false); setCategory(""); setTerm(""); } }} />

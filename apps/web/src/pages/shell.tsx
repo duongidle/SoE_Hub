@@ -234,6 +234,8 @@ export function Shell() {
   const [actionCount, setActionCount] = useState(0);
   const [tabsEl, setTabsEl] = useState<HTMLElement | null>(null);
   const [tabCount, setTabCount] = useState(0);
+  const [stripEl, setStripEl] = useState<HTMLElement | null>(null);
+  const [stripCount, setStripCount] = useState(0);
   const [actionsOpenPath, setActionsOpenPath] = useState<string | null>(null);
   const actionsOpen = actionsOpenPath === path;
   // The actions are portalled in by the page, so React does not bubble their clicks to the panel: listen on the DOM node.
@@ -243,7 +245,7 @@ export function Shell() {
     actionsEl.addEventListener("click", close);
     return () => actionsEl.removeEventListener("click", close);
   }, [actionsEl]);
-  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl, addTabs: (d: number) => setTabCount((c) => c + d), tabsEl }), [actionsEl, tabsEl, setLeaf]);
+  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl, addTabs: (d: number) => setTabCount((c) => c + d), tabsEl, addStrip: (d: number) => setStripCount((c) => c + d), stripEl }), [actionsEl, tabsEl, stripEl, setLeaf]);
   // While the session is being closed the signed-in screens leave first, so no page, focus refetch or live stream goes out with the dying session (stray 401).
   useLiveUpdates(!!me && !closing);
   useSearchHotkey();
@@ -420,6 +422,8 @@ export function Shell() {
                 </Button>
               </div>
             </header>
+            {/* The filter strip of a list page (V1-U22): FilterCard portals into it; it stays while the page scrolls. */}
+            <div ref={setStripEl} data-testid="filter-strip" className={cn("no-scrollbar relative z-10 h-12 shrink-0 items-center gap-3 overflow-x-auto border-b border-border-soft bg-card px-4 sm:px-6", stripCount > 0 ? "flex" : "hidden")} />
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
               <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? (shown.startsWith("/workhub") || sideBar ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/knowledge" ? "flex w-full flex-1 flex-col" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>

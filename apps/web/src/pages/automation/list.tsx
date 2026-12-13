@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import type { AutomationKind } from "@soe/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, errorMessage, PageTitle } from "@/components/ui/form";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { FilterCard, FilterDivider, FilterSearch, FilterSpacer } from "@/components/ui/filter-bar";
 import { LIST_HEAD_CLS } from "@/components/ui/list-parts";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -83,6 +83,7 @@ export function AutomationListPage() {
         ]} />
         <FilterDivider />
         <Segmented role="tab" label="Trạng thái" value={url.status} onChange={(status) => setUrl({ status })} items={[{ value: "all", label: "Mọi trạng thái" }, { value: "active", label: "Đang chạy" }, { value: "paused", label: "Tạm dừng" }, { value: "draft", label: "Nháp" }]} />
+        <FilterSpacer />
         <FilterSearch value={url.q} onChange={(q) => setUrl({ q })} placeholder="Tìm automation" label="Tìm automation" />
       </FilterCard>
       {list.isLoading ? (
