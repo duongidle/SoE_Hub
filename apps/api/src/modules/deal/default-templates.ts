@@ -107,6 +107,8 @@ export const LEGACY_FORMULAS = {
   ledgerCom: '=IF([Trạng thái]="Tạm tính",IF([Com sale]="","",[Com sale]*[% com]),[Com cố định])',
   kpiTong: "=[KPI Software]+[KPI Non-software]",
   doanhThuTong: (): string => "=" + sumTypes(GROUPS[0]!.types.filter((t) => t !== "Data"), "Doanh thu tính cho tôi", "Ngày tiền về"),
+  doanhThuTeam: (): string => `=SUMIFS(${DOT("Số tiền về (chưa VAT)")},${DOT_MONTH("Ngày tiền về")})`,
+  doanhThuTeamDescription: "Tiền về của mọi deal bạn thấy, mỗi deal một lần (không nhân % chia).",
   doanhThuTongNew: (): string => "=" + sumTypes([...GROUPS[0]!.types, "Data"], "Doanh thu tính cho tôi", "Ngày tiền về"),
 };
 export const TI_LE_COM_SALE =
@@ -315,6 +317,10 @@ const QUARTER_START = "DATE(YEAR([Tháng]),(QUARTER([Tháng])-1)*3+1,1)";
 const QUARTER_RANGE = (col: string) => `[Deals].[${col}],">="&${QUARTER_START},[Deals].[${col}],"<"&EDATE(${QUARTER_START},3)`;
 const sumTypes = (types: string[], valueCol: string, dateCol: string): string => types.map((t) => `SUMIFS(${DOT(valueCol)},${DOT("Loại deal")},"${t}",${DOT_MONTH(dateCol)})`).join("+");
 /** Index columns that read the payments (made after every table of the set exists, so they are late columns): revenue by the day the money arrived, forecast, Winrate of the quarter. */
+/** The revenue of the people of the team in the month, from the table of the people (Dương 14/12/2026): the same source as `Đã đạt` of Probation KPI. A deal split between two teams counts once in the tree; an instalment not confirmed yet has no row, so it is not counted. */
+const REVENUE_OF_PEOPLE = (col: string) => `[Doanh thu theo người].[${col}]`;
+export const DOANH_THU_TEAM = `=SUMIFS(${REVENUE_OF_PEOPLE("Doanh thu")},${REVENUE_OF_PEOPLE("Ngày tiền về")},">="&[Tháng],${REVENUE_OF_PEOPLE("Ngày tiền về")},"<"&EDATE([Tháng],1))`;
+export const DOANH_THU_TEAM_DESCRIPTION = "Doanh thu của những người bạn thấy (team của Leader, cả cây của Manager) theo ngày tiền về, từ bảng Doanh thu theo người. Đợt chưa xác nhận chưa tính.";
 function indexLateColumns(): DefaultColumn[] {
   const cols: DefaultColumn[] = [];
   const f = (name: string, formula: string, result: string, extra: Partial<DefaultColumn> = {}): void => {
@@ -331,7 +337,7 @@ function indexLateColumns(): DefaultColumn[] {
   const qn = (status: string | null, dateCol: string) => pod.map((t) => `COUNTIFS([Deals].[Loại deal],"${t}",${QUARTER_RANGE(dateCol)}${status ? `,[Deals].[Status],"${status}"` : ""},[Deals].[Tính vào số deal của tôi],TRUE)`).join("+");
   f("Winrate quý", `IF((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})=0,"",(${qn("Won", "Closing date")})/((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})))`, "percent", { description: "Won đóng trong quý ÷ Qualified nhận trong quý (như sheet Index)." });
   const team = { layer: "role" as const, layer_roles: ["leader", "manager"] as ("leader" | "manager")[] };
-  f("Doanh thu Tổng (team)", `SUMIFS(${DOT("Số tiền về (chưa VAT)")},${DOT_MONTH("Ngày tiền về")})`, "number", { ...team, description: "Tiền về của mọi deal bạn thấy, mỗi deal một lần (không nhân % chia)." });
+  f("Doanh thu Tổng (team)", DOANH_THU_TEAM.slice(1), "number", { ...team, description: DOANH_THU_TEAM_DESCRIPTION });
   return cols;
 }
 

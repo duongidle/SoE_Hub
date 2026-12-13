@@ -275,3 +275,33 @@ describe("Forecast đã ký reads up to the end of the quarter (match to_end)", 
     expect((await timeOf()).time.match).toBeUndefined();
   });
 });
+
+/** Runs last: it adds a deal and a payment that the numbers of the tests above must not include. */
+describe("Index team: revenue of the people (Doanh thu theo người), Dương 14/12/2026", () => {
+  it("a deal split between two teams counts once in the tree (the teams add up to the tree); an instalment not confirmed is not counted", async () => {
+    const d2 = await mgrA("datahub.row.create", {
+      table_id: tables["Deals"]!,
+      data: { ...dealData("Công ty Chia Hai"), "Ngày dự kiến chốt": "2026-08-01", "Người tham gia": [person(org.userA1.id, { vai_tro: "Leading", ty_le_com: 0.1, ty_le_dt: 0.6 }), person(org.userA2.id, { vai_tro: "Associate", ty_le_com: 0.05, ty_le_dt: 0.4 })] },
+    });
+    const sched = await mgrA("payment.schedule", { deal_id: d2.id, payments: [{ legal_entity: "CT Gamma", amount: 50_000_000, due: "2026-08-01" }, { legal_entity: "CT Gamma 2", amount: 20_000_000, due: "2026-08-20" }] });
+    await settle();
+    await mgrA("payment.confirm", { received_on: "2026-08-05", receipt: { amount: 50_000_000 }, allocations: [{ payment_id: sched.payments[0].id, amount: 50_000_000 }] });
+    // the second instalment has a money date and amount typed in (as an import does) but no receipt: no row of the people, so no revenue
+    const second = sched.payments[1].id as string;
+    const cur = await mgrA("datahub.row.get", { table_id: tables["Đợt thanh toán"]!, row_id: second });
+    await mgrA("datahub.row.update", { table_id: tables["Đợt thanh toán"]!, row_id: second, version: cur.version, data: { "Ngày tiền về": "2026-08-21", "Số tiền về (chưa VAT)": 20_000_000 } });
+    await settle();
+    const idx = async (call: ReturnType<typeof as>) => {
+      const my = (await call("datahub.template.list")).find((x: { name: string }) => x.name === "Index").my_table_id as string;
+      const made = await call("datahub.row.create", { table_id: my, data: { Tháng: "2026-08-01" } });
+      await settle();
+      return row(call, my, made.id);
+    };
+    const [l, m] = [await idx(leaderA), await idx(mgrA)];
+    expect(l["Doanh thu Tổng (team)"]).toBe(30_000_000); // LeaderA's team = UserA1 only: his share, not the deal's 50M
+    expect(m["Doanh thu Tổng (team)"]).toBe(50_000_000); // the tree: each deal once, the unconfirmed 20M not counted
+    // UserA2 (no Leader) earned the other 20M: LeaderA's team + UserA2 = the tree
+    expect((l["Doanh thu Tổng (team)"] as number) + 20_000_000).toBe(m["Doanh thu Tổng (team)"]);
+  });
+});
+

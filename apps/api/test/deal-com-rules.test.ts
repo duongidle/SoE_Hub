@@ -209,7 +209,14 @@ describe("a tree built before gets the com rules", () => {
     for (const tb of old) {
       tb.columns = tb.columns.filter((c) => !(c.role && drop.has(c.role)) && c.name !== "KPI Data");
       tb.late_columns = tb.late_columns?.filter((c) => c.name !== "Doanh thu Data");
-      for (const c of tb.late_columns ?? []) if (tb.role_set === "index" && c.name === "Doanh thu Tổng") (c.config as { formula: string }).formula = (await import("../src/modules/deal/default-templates")).LEGACY_FORMULAS.doanhThuTong();
+      for (const c of tb.late_columns ?? []) {
+        const L = (await import("../src/modules/deal/default-templates")).LEGACY_FORMULAS;
+        if (tb.role_set === "index" && c.name === "Doanh thu Tổng") (c.config as { formula: string }).formula = L.doanhThuTong();
+        if (tb.role_set === "index" && c.name === "Doanh thu Tổng (team)") {
+          (c.config as { formula: string }).formula = L.doanhThuTeam();
+          c.description = L.doanhThuTeamDescription;
+        }
+      }
       for (const c of tb.columns) {
         const cfg = c.config as { formula?: string; attrs?: Record<string, unknown>[] } | undefined;
         if (tb.role_set === "deals" && c.role === "tran_com" && cfg) cfg.formula = (await import("../src/modules/deal/default-templates")).LEGACY_FORMULAS.tranCom();
@@ -228,7 +235,7 @@ describe("a tree built before gets the com rules", () => {
     const ctx = systemCtx(t.c.db.db, workerEmit(t.c.db.db), org.mgrB.id);
     const first = await ensureComRulesForTree(ctx, org.mgrB.id);
     expect(first.columns).toBe(6); // four on Deals, KPI Data, Doanh thu Data
-    expect(first.formulas).toBe(5); // Trần % com, Tỉ lệ com sale, Com (Sổ com), KPI tổng, Doanh thu Tổng (Index)
+    expect(first.formulas).toBe(6); // Trần % com, Tỉ lệ com sale, Com (Sổ com), KPI tổng, Doanh thu Tổng và Doanh thu Tổng (team) (Index)
     await drainOutbox(t);
     const dealsB = (await tplOf(mgrB, "Deals")).master_table_id;
     const after = await keys(mgrB, dealsB);
@@ -242,6 +249,7 @@ describe("a tree built before gets the com rules", () => {
     const idxCopy = (await tplOf(as(t, org.userB1.id), "Index")).my_table_id as string;
     const cc = (await as(t, org.userB1.id)("datahub.table.get", { table_id: idxCopy })).columns as { name: string; config: { formula?: string } }[];
     expect(cc.find((c) => c.name === "Doanh thu Tổng")!.config.formula).toContain('"Data"');
+    expect(cc.find((c) => c.name === "Doanh thu Tổng (team)")?.config.formula ?? "").toContain("Doanh thu theo người");
     // a second run changes nothing (columns are not doubled, formulas are already the new ones)
     expect(await ensureComRulesForTree(ctx, org.mgrB.id)).toEqual({ columns: 0, formulas: 0 });
   });

@@ -10,7 +10,7 @@ import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/templ
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { writeSetting } from "../notification/due-engine";
 import { ensureDealDashboardForTree, patchForecastMatchForAllTrees } from "./default-dashboard";
-import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, KPI_DATA_COLUMN, KPI_TONG, LEDGER_COM, LEGACY_FORMULAS, TI_LE_COM_SALE, TRAN_COM, type DefaultTable, type DefaultTableSchema } from "./default-templates";
+import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, KPI_DATA_COLUMN, KPI_TONG, DOANH_THU_TEAM, DOANH_THU_TEAM_DESCRIPTION, LEDGER_COM, LEGACY_FORMULAS, TI_LE_COM_SALE, TRAN_COM, type DefaultTable, type DefaultTableSchema } from "./default-templates";
 import { COM_CAP_ROLE, COM_FIXED_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE, COM_WARN_ROLE } from "./com-cap";
 import { displayConfig, OwnerIndex } from "../datahub/computed";
 import { updateColumn } from "../datahub/columns";
@@ -310,7 +310,7 @@ export async function ensureExternalIdForAllTrees(db: Db, only?: string): Promis
 // The com rules of 13/12/2026 for trees that exist (module4 4.1 mục 17e-17f, 4.5, 6, 9): the Deals columns, the formulas, the KPI Data column
 // ------------------------------------------------------------------------------------------------
 
-const comRulesMarker = (tableId: string): string => `deal.com_rules_v2:${tableId}`;
+const comRulesMarker = (tableId: string): string => `deal.com_rules_v3:${tableId}`;
 const squash = (s: string): string => s.replace(/\s+/g, "");
 
 interface TplRef {
@@ -411,6 +411,11 @@ export async function ensureComRulesForTree(ctx: Ctx, managerId: string): Promis
     if (col) columns += await addMissingColumns(ctx, managerId, index, "index", [DefaultColumnSchema.parse(col)]);
     // "Doanh thu Tổng" includes Data, like "KPI tổng" (Opus 13/12/2026)
     if (await patchColumn(ctx, index, { name: "Doanh thu Tổng" }, { legacyFormula: LEGACY_FORMULAS.doanhThuTong(), formula: LEGACY_FORMULAS.doanhThuTongNew() })) formulas++;
+    // The team figure reads "Doanh thu theo người" (Dương 14/12/2026); only a tree whose column is still the old one of the set (and a tree that has the table).
+    if (await tplOfRoleSet(ctx.db, managerId, "revenue")) {
+      const changed = await patchColumn(ctx, index, { name: "Doanh thu Tổng (team)" }, { legacyFormula: LEGACY_FORMULAS.doanhThuTeam(), formula: DOANH_THU_TEAM, legacyDescription: LEGACY_FORMULAS.doanhThuTeamDescription, description: DOANH_THU_TEAM_DESCRIPTION });
+      if (changed) formulas++;
+    }
   }
   return { columns, formulas };
 }
@@ -433,7 +438,7 @@ async function patchAttrCap(ctx: Ctx, ref: TplRef): Promise<boolean> {
 /** Every Deals template not caught up yet gets the com rules once, then the marker is set (a column the Manager removed later does not come back). Returns the trees touched. */
 export async function ensureComRulesForAllTrees(db: Db, only?: string): Promise<number> {
   const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
-    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_v2:' || t.master_table_id::text)`);
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_v3:' || t.master_table_id::text)`);
   let n = 0;
   for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
     await columnTx(db, async (tx) => {
