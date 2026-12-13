@@ -4,9 +4,8 @@ import { UnderlineTabs } from "@/components/ui/v2";
 import { usePageChrome } from "@/lib/page-chrome";
 
 /**
- * The page-level tabs of a module, shown on the LEFT of the sub bar under the top bar (the strip is in the shell, full width, fixed while the page scrolls).
- * The RIGHT side holds the links and actions of the page: `PageTitle`'s `actions` / `items` go there. A page with neither shows no strip.
- * Outside the shell (no chrome) the tabs stay where they are written.
+ * The page-level tabs of a module, shown in the top bar INSTEAD of the page title (V1-U20; the sub bar is gone): the tabs go into the `top-tabs` slot of the shell.
+ * The actions of the page stay at the right of the top bar (`PageTitle`'s `actions` / `items`). Outside the shell (no chrome) the tabs stay where they are written.
  */
 export function SubBarTabs<T extends string>({ testid, ...props }: React.ComponentProps<typeof UnderlineTabs<T>> & { testid?: string }) {
   const chrome = usePageChrome();
@@ -16,7 +15,7 @@ export function SubBarTabs<T extends string>({ testid, ...props }: React.Compone
     add(1);
     return () => add(-1);
   }, [add]);
-  const inner = <UnderlineTabs {...props} variant={chrome?.tabsEl ? "pill" : props.variant} className={chrome?.tabsEl ? "h-full" : props.className} />;
-  const tabs = testid ? <div data-testid={testid} className="h-full">{inner}</div> : inner;
+  const inner = <UnderlineTabs {...props} variant={chrome?.tabsEl ? "pill" : props.variant} className={props.className} />;
+  const tabs = testid ? <div data-testid={testid} className="flex min-w-0">{inner}</div> : inner;
   return chrome?.tabsEl ? createPortal(tabs, chrome.tabsEl) : tabs;
 }

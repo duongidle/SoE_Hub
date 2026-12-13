@@ -370,54 +370,56 @@ export function Shell() {
                   })()}</span>
                   <span className="ml-1 hidden shrink-0 text-[13px] text-faint sm:inline">{dateLine(new Date())}</span>
                 </p>
-              ) : title ? (
-              <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[14px]">
+              ) : (
+              <>
                 {back && (
                   <Link to={back.to} data-testid="crumb-back" title={`Về ${back.label}`} className="inline-flex min-h-[30px] max-w-28 shrink-0 items-center gap-0.5 rounded-lg pl-1 pr-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-40">
-                    <ChevronLeft size={15} aria-hidden className="shrink-0" /><span className="truncate">{back.label}</span>
+                    <ChevronLeft size={15} aria-hidden className="shrink-0" /><span className="truncate max-sm:hidden">{back.label}</span>
                   </Link>
                 )}
+                {/* A page with tabs shows them here instead of its title (SubBarTabs portals into this slot). */}
+                <div ref={setTabsEl} data-testid="top-tabs" className={cn("no-scrollbar flex min-w-0 items-center overflow-x-auto", tabCount > 0 && "flex-1")} />
+                {title && tabCount === 0 && (
+              <nav aria-label="Vị trí" className="flex min-w-0 items-center text-[14px]">
                 <span className="flex min-w-0 items-center">
                   {leafRename && title.label === leaf ? <RenameCrumb name={title.label} onSave={leafRename} /> : <span title={title.label} className="truncate font-semibold text-foreground" aria-current="page">{title.label}</span>}
                 </span>
               </nav>
-              ) : null}
+                )}
+              </>
+              )}
               {leafChip && <Badge tone={leafChip.tone} className="ml-1 shrink-0 whitespace-nowrap max-sm:hidden" data-testid="leaf-chip">{leafChip.label}</Badge>}
               <SaveStatus className="ml-1" />
-              <div className="ml-auto flex items-center gap-1">
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {actionCount > 0 && (
+                  <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>
+                    <Ellipsis size={20} aria-hidden />
+                  </Button>
+                )}
+                {/* Wide: a row before the bell. Narrow: a panel under the bar, opened by the "..." button (a click on a button inside closes it). */}
+                <div
+                  id="topbar-actions"
+                  ref={setActionsEl}
+                  className={cn(
+                    "items-center gap-2 sm:flex sm:shrink-0 sm:[&_a]:whitespace-nowrap sm:[&_button]:whitespace-nowrap",
+                    actionsOpen ? "fixed inset-x-2 top-14 z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
+                  )}
+                />
+                {actionCount > 0 && <span aria-hidden className="mx-1.5 hidden h-5 w-px shrink-0 bg-border-soft sm:block" />}
                 <button type="button" className={iconButtonClass} aria-label="Tìm và chạy lệnh" title="Tìm và chạy lệnh (Ctrl+K)" onClick={openPalette} data-testid="palette-btn">
                   <Search size={16} aria-hidden />
                 </button>
-                <HelpButton />
+                <span className={cn(tabCount > 0 ? "hidden sm:contents" : "contents")}><HelpButton /></span>
                 <BellButton me={me} />
                 <Link to="/tai-khoan" className="ml-1.5 inline-flex min-h-[30px] items-center gap-2 rounded-lg px-1 text-[13px] hover:bg-primary-soft" aria-label="Tài khoản của tôi">
                   <span aria-hidden className="inline-flex size-[26px] items-center justify-center rounded-full bg-primary-soft text-[9px] font-semibold text-primary-hover">{initials || <UserRound size={14} />}</span>
                   <span className="hidden max-w-32 truncate sm:inline">{me.user.full_name}</span>
                 </Link>
-                <Button variant="ghost" onClick={logout} aria-label="Đăng xuất" className="!px-2 lg:hidden">
+                <Button variant="ghost" onClick={logout} aria-label="Đăng xuất" className={cn("!px-2 lg:hidden", tabCount > 0 && "max-sm:hidden")}>
                   <LogOut size={18} aria-hidden />
                 </Button>
               </div>
             </header>
-            <div data-testid="sub-bar" className={cn("relative z-20 h-11 shrink-0 items-center gap-3 border-b border-border-soft bg-card px-4 sm:px-6", actionCount > 0 || tabCount > 0 ? "flex" : "hidden")}>
-              <div ref={setTabsEl} className="no-scrollbar flex h-full min-w-0 flex-1 items-stretch overflow-x-auto" />
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-          {actionCount > 0 && (
-            <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>
-              <Ellipsis size={20} aria-hidden />
-            </Button>
-          )}
-          {/* Wide: a row before the bell. Narrow: a panel under the bar, opened by the "..." button (a click on a button inside closes it). */}
-          <div
-            id="topbar-actions"
-            ref={setActionsEl}
-            className={cn(
-              "items-center gap-2 sm:flex sm:shrink-0 sm:[&_a]:whitespace-nowrap sm:[&_button]:whitespace-nowrap",
-              actionsOpen ? "fixed inset-x-2 top-[6.25rem] z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
-            )}
-          />
-              </div>
-            </div>
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
               <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? (shown.startsWith("/workhub") || sideBar ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/knowledge" ? "flex w-full flex-1 flex-col" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
