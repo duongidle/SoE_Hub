@@ -211,6 +211,30 @@ describe("Việc theo deal", () => {
     expect(mine.open).toBe(1);
   });
 
+  it("deal head: a column the caller may not see gives null, and Leading is not given when the people column is hidden", async () => {
+    const alpha = rid["Công ty Alpha"]!;
+    const head = async (who: typeof mgrA) => {
+      const r = (await who("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([alpha]) })) as { deals?: Record<string, { stage: string | null; revenue: number | null; leading: string[] | null }>; extra?: { deals?: Record<string, { stage: string | null; revenue: number | null; leading: string[] | null }> } };
+      return (r.deals ?? r.extra?.deals)![alpha]!;
+    };
+    const roles = ["trang_thai", "doanh_thu", "nguoi_tham_gia"];
+    const setLayer = (on: boolean) => t.c.db.db.execute(on
+      ? sql`UPDATE dh_columns SET layer = 'role', layer_roles = '{manager}' WHERE /*scope:system*/ table_id = ${dealsTable}::uuid AND role = ANY(${`{${roles.join(",")}}`}::text[])`
+      : sql`UPDATE dh_columns SET layer = 'basic', layer_roles = NULL WHERE /*scope:system*/ table_id = ${dealsTable}::uuid AND role = ANY(${`{${roles.join(",")}}`}::text[])`);
+    expect((await head(userA1)).stage).toBe("Processing");
+    await setLayer(true);
+    try {
+      // UserA1 still sees the deal (the row rule), but none of the three columns: nothing about them is given.
+      expect(await head(userA1)).toEqual({ stage: null, revenue: null, leading: null });
+      // The Manager sees every layer.
+      const m = await head(mgrA);
+      expect(m.stage).toBe("Processing");
+      expect(m.leading).toEqual([org.userA1.id]);
+    } finally {
+      await setLayer(false);
+    }
+  });
+
   it("refuses a table that is not Deals, and more than 500 deals", async () => {
     const own = await makeTable(userA1, { columns: [{ name: "Tên", type: "text" }] });
     expect((await fails(userA1("workspace.deal.tasks", { table_id: own.tableId, row_ids: JSON.stringify([randomUUID()]) }))).details.reason).toBe("not_deals_table");
