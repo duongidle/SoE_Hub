@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { DATAHUB_ICONS, DhNameSchema, formatCount, SHARE_PERMISSION_LABELS } from "@soe/shared";
-import { ChevronDown, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Download } from "lucide-react";
+import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, iconButtonClass, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
@@ -156,8 +156,8 @@ export function DatahubListPage() {
           <FilterSpacer />
           <FilterSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" className="lg:w-[280px]" />
           <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
-            { value: "grid", label: "Lưới", ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
-            { value: "list", label: "Danh sách", ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+            { value: "grid", icon: LayoutGrid, ariaLabel: "Lưới", title: "Lưới" },
+            { value: "list", icon: List, ariaLabel: "Danh sách", title: "Danh sách" },
           ]} />
         </FilterCard>
 
