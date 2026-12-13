@@ -4,7 +4,7 @@ import type { NodeType } from "@soe/shared";
 import { Button, Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import type { Catalog } from "./api";
-import { GROUP_ICON, groupLabel, NodeIcon, toneOf } from "./meta";
+import { GROUP_ICON, NodeIcon, toneOf } from "./meta";
 
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 
@@ -27,7 +27,7 @@ export function StepList({ catalog, triggers, onPick, exclude }: { catalog: Cata
           const GI = GROUP_ICON[g.key];
           return (
             <section key={g.key} className="flex flex-col">
-              <h4 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-semibold text-muted-foreground">{GI && <GI size={13} aria-hidden />}{groupLabel(g.key, g.label)}</h4>
+              <h4 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-semibold text-muted-foreground">{GI && <GI size={13} aria-hidden />}{g.label}</h4>
               {nodes.filter((n) => n.group === g.key).map((n) => {
                 return (
                   <button key={n.type} type="button" data-testid={`pick-${n.type}`} onClick={() => onPick(n.type)} className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-primary-soft">

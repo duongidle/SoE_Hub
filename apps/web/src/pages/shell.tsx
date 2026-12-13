@@ -214,9 +214,9 @@ export function Shell() {
     queryKey: ["automation", "attention"],
     enabled: !!me && !closing && canAny(me, "automation:automation:use") && !me.user.roles.includes("guest"),
     staleTime: 60_000,
-    queryFn: () => api<{ runs: unknown[]; paused: unknown[] }>("GET", "/automation-attention?limit=200"),
+    queryFn: () => api<{ groups: unknown[]; paused: unknown[] }>("GET", "/automation-attention?limit=200"),
   });
-  const attnCount = attn.data ? attn.data.runs.length + attn.data.paused.length : 0;
+  const attnCount = attn.data ? attn.data.groups.length + attn.data.paused.length : 0;
   // The narrow-screen menu closes by itself when the page changes: it is "open" only for the path it was opened on.
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = openPath === path;

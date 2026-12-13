@@ -58,9 +58,11 @@ export function AutomationListPage() {
   const hasTree = tree || all.some((a) => a.kind === "tree");
   const needle = fold(url.q.trim());
   const shown = all.filter((a) => (url.scope === "all" || (url.scope === "tree" ? a.kind === "tree" : a.kind === "personal")) && (url.status === "all" || a.status === url.status) && (!needle || fold(a.name).includes(needle)));
-  const sentences = useTriggerSentences(shown.slice(0, SHOW_SENTENCES).map((a) => a.id), catalog);
+  const sentences = useTriggerSentences(shown.slice(0, SHOW_SENTENCES), catalog);
   const cnt = (n: number) => (list.data ? n : undefined);
-  const cols = "grid-cols-[minmax(0,1fr)_64px_40px] md:grid-cols-[minmax(0,1fr)_110px_56px_140px_70px_40px]";
+  // The "Loại" column only exists for a person who has automations of a deal tree too (otherwise every row says "Của tôi").
+  const showKind = all.some((a) => a.kind === "tree");
+  const cols = showKind ? "grid-cols-[minmax(0,1fr)_64px_40px] md:grid-cols-[minmax(0,1fr)_110px_56px_140px_70px_40px]" : "grid-cols-[minmax(0,1fr)_64px_40px] md:grid-cols-[minmax(0,1fr)_56px_140px_70px_40px]";
   const create = (
     <>
       <input ref={file} type="file" accept="application/json,.json" className="sr-only" aria-label="Chọn tệp JSON để nhập" data-testid="import-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer.mutate(f); }} />
@@ -94,7 +96,7 @@ export function AutomationListPage() {
       ) : (
         <div role="table" aria-label="Danh sách automation" data-testid="automation-list" className="overflow-hidden rounded-card bg-card shadow-surface">
           <div role="row" className={cn(LIST_HEAD_CLS, cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
-            <span role="columnheader">Tên</span><span role="columnheader" className="max-md:hidden">Loại</span><span role="columnheader">Bật</span><span role="columnheader" className="max-md:hidden">Lần chạy gần nhất</span><span role="columnheader" className="max-md:hidden">Lỗi 24 giờ</span><span />
+            <span role="columnheader">Tên</span>{showKind && <span role="columnheader" className="max-md:hidden">Loại</span>}<span role="columnheader">Bật</span><span role="columnheader" className="max-md:hidden">Lần chạy gần nhất</span><span role="columnheader" className="max-md:hidden">Lỗi 24 giờ</span><span />
           </div>
           {shown.map((a) => {
             const failed = a.failed_24h;
@@ -110,7 +112,7 @@ export function AutomationListPage() {
                     <span className="block truncate text-xs text-muted-foreground" title={segs ? plain(segs) : undefined}>{segs ? <Describe segs={segs} /> : a.node_count === 0 ? "Chưa chọn khi nào chạy" : "…"}</span>
                   </Link>
                 </div>
-                <span role="cell" className="max-md:hidden"><Badge tone={a.kind === "tree" ? "info" : "muted"}>{KIND_LABEL[a.kind]}</Badge></span>
+                {showKind && <span role="cell" className="max-md:hidden"><Badge tone={a.kind === "tree" ? "info" : "muted"}>{KIND_LABEL[a.kind]}</Badge></span>}
                 <span role="cell" className="relative z-10">
                   {a.published_version ? (
                     <Switch checked={a.status === "active"} onChange={() => toggle.mutate(a)} disabled={toggle.isPending} label={<span className="sr-only">{a.status === "active" ? "Đang chạy" : "Tạm dừng"}: {a.name}</span>} testid="row-switch" className="!min-h-0 !py-0 !gap-0" />

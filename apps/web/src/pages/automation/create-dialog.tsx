@@ -99,7 +99,7 @@ export function CreateDialog({ initialKind, onClose }: { initialKind: Automation
             <div className="grid gap-2 sm:grid-cols-2" data-testid="template-cards">
               {(tpl.data ?? []).map((t) => (
                 <button key={t.key} type="button" disabled={busy} data-testid={`from-${t.key}`} onClick={() => fromTemplate.mutate(t.key)} className="flex items-start gap-3 rounded-[12px] border border-border-soft bg-card p-3 text-left transition-colors hover:border-primary-border hover:bg-primary-soft/40 disabled:opacity-60">
-                  <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary"><LayoutTemplate size={18} /></span>
+                  <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", toneOf("trigger").tile)}>{t.trigger_type ? <NodeIcon type={t.trigger_type} group="trigger" size={18} /> : <LayoutTemplate size={18} />}</span>
                   <span className="min-w-0">
                     <span className="block text-[13px] font-semibold">{t.name}</span>
                     <span className="line-clamp-2 block text-xs text-muted-foreground">{t.description}</span>

@@ -24,6 +24,7 @@ const LABELS: Record<string, string> = {
   due_at: "Hạn", template_id: "Mẫu list", task_id: "Mã việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
   method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC (cần chọn Kết nối)",
   response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Giới hạn thời gian (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
+  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Mã đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp khi có nhiều thông báo", over: "Gộp khi nhiều hơn (thông báo)",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
   "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
 };
@@ -33,7 +34,7 @@ const ENUM_LABELS: Record<string, string> = {
   hourly: "Mỗi giờ", daily: "Mỗi ngày", weekly: "Mỗi tuần", monthly: "Mỗi tháng", list: "Một danh sách", count: "Số lần cố định", duration: "Chờ một khoảng", until: "Chờ tới một giờ", succeeded: "Thành công",
   failed: "Thất bại", open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "Được duyệt", returned: "Bị trả lại", none: "Không có", json: "JSON", form: "Form",
   rules: "Bộ lọc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người trong cột Người dùng", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
-  deal_leader: "Leader của deal", leader: "Leader của người chạy", manager: "Manager",
+  deal_leader: "Leader của deal", deal_payment: "Đợt thanh toán", leader: "Leader của người chạy", manager: "Manager",
 };
 /** Fields that hold a name or a fixed format, never a variable. */
 const NO_VARS = new Set(["idempotency_field", "at_time", "time"]);

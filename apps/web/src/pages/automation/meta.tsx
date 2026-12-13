@@ -12,9 +12,6 @@ export const GROUP_TONE: Record<string, { dot: string; chip: string; tile: strin
   external: { dot: "bg-pink-dot", chip: "bg-pink-bg text-pink", tile: "bg-pink-bg text-pink" },
   code: { dot: "bg-gray-dot", chip: "bg-gray-bg text-gray", tile: "bg-gray-bg text-gray" },
 };
-/** The group names people read (the catalog's own labels are technical: "Khởi chạy", "Logic"). */
-export const GROUP_LABEL: Record<string, string> = { trigger: "Khi nào chạy", data: "Dữ liệu", deal: "Quản lý Deal", workhub: "Workhub", form: "Form", notify: "Thông báo", logic: "Điều kiện và lặp", external: "Bên ngoài", code: "Mã JavaScript", operation: "Thao tác khác" };
-export const groupLabel = (key: string, fallback = ""): string => GROUP_LABEL[key] ?? fallback;
 
 export const toneOf = (group: string) => GROUP_TONE[group] ?? GROUP_TONE.logic!;
 

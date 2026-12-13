@@ -72,6 +72,17 @@ describe("words from the server (13F-C 1)", () => {
   });
 });
 
+describe("check messages in Vietnamese (13F-C)", () => {
+  it("a step with nothing filled says so in words, never in zod's English", async () => {
+    const a = await userA1("automation.automation.create", { kind: "personal", name: "Chưa điền", flow: { nodes: [node("t1", "trigger.manual", {}), node("n1", "notify.send", {})], edges: [edge("t1", "n1")] } });
+    const c = await userA1("automation.automation.publish_check", { id: a.id });
+    const msgs = (c.issues as { message: string }[]).map((x) => x.message);
+    expect(msgs.length).toBeGreaterThan(0);
+    for (const m of msgs) expect(m).not.toMatch(/Invalid|expected|received|Too small/);
+    expect(msgs).toContain("Ô này chưa điền.");
+  });
+});
+
 describe("a run in words (13F-C 2, 3, 6)", () => {
   it("names the failed step by its type when it has no name, the row by its title, and counts the steps", async () => {
     const m = await table(userA1);
@@ -114,6 +125,12 @@ describe("a run in words (13F-C 2, 3, 6)", () => {
 });
 
 describe("list and connections (13F-C 4, 5)", () => {
+  it("a template says which trigger it starts with", async () => {
+    const items = (await userA1("automation.template.list", {})).items as { key: string; trigger_type: string | null }[];
+    expect(items.find((x) => x.key === "row_created_notify")!.trigger_type).toBe("trigger.row.created");
+    for (const x of items) expect(x.trigger_type).toMatch(/^trigger\./);
+  });
+
   it("the summary carries the trigger of the running version, or of the draft before publishing", async () => {
     const m = await table(userA1);
     const draft = await userA1("automation.automation.create", { kind: "personal", name: "Chỉ nháp", flow: { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId })], edges: [] } });

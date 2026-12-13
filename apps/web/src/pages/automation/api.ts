@@ -27,6 +27,8 @@ export interface AutoSummary {
   last_run_at: string | null;
   failed_24h: number;
   runs_24h: number;
+  /** The trigger of the running version (the draft before it is published); the list prints its sentence from this. */
+  trigger: { id: string; type: string; config: Record<string, unknown> } | null;
 }
 export interface AutoDetail extends AutoSummary {
   settings: AutomationSettings;
@@ -73,7 +75,8 @@ export interface Catalog {
   groups: { key: string; label: string }[];
   limits: { max_nodes: number };
   nodes: CatalogNode[];
-  operations: { name: string; summary: string; kind: string }[];
+  /** `label` and `group_label` are Vietnamese, made by the server (the menu the operation belongs to). */
+  operations: { name: string; summary: string; kind: string; label: string; group: string; group_label: string }[];
   operation_detail?: { name: string; summary: string; input_schema: JsonSchema | null; output_schema: JsonSchema | null } | null;
   output_fields?: OutputField[] | null;
 }
@@ -130,6 +133,7 @@ export interface TemplateInfo {
   description: string;
   to_fill: string[];
   node_count: number;
+  trigger_type: string | null;
 }
 export interface ConnectionBrief {
   id: string;
@@ -142,6 +146,9 @@ export interface ConnectionBrief {
   owner_name: string | null;
   /** The value of the key is never sent back: this is always true. */
   has_secret: true;
+  /** Automations that use it. */
+  used_by: number;
+  created_at: string;
   version: number;
 }
 export interface RunOut {
@@ -158,6 +165,11 @@ export interface RunOut {
   started_at: string | null;
   finished_at: string | null;
   dismissed: boolean;
+  /** What started it as a sentence and the name in it to set in bold (both from the server). */
+  event_text: string;
+  event_subject: string | null;
+  steps_done: number;
+  steps_total: number;
 }
 export interface RunStepOut {
   node_id: string;
@@ -182,8 +194,17 @@ export interface PausedBrief {
   paused_reason: string | null;
   updated_at: string;
 }
+/** Failed runs of one automation, one step and one error, as one item. */
+export interface AttentionGroup {
+  key: string;
+  count: number;
+  run_ids: string[];
+  latest: RunOut;
+  step_name: string | null;
+  error_code: string | null;
+}
 export interface Attention {
-  runs: RunOut[];
+  groups: AttentionGroup[];
   paused: PausedBrief[];
 }
 export interface WebhookInfo {
@@ -220,7 +241,7 @@ export const useConnections = () => useQuery({ queryKey: auKeys.connections, que
 /** "Cần xử lý": failed runs not yet dismissed and automations that were paused. The count on the menu is both lists together. */
 export const useAttention = (enabled = true) =>
   useQuery({ queryKey: auKeys.attention, enabled, staleTime: 60_000, queryFn: () => api<Attention>("GET", `/automation-attention${qs({ limit: 200 })}`) });
-export const attentionCount = (a: Attention | undefined): number => (a ? a.runs.length + a.paused.length : 0);
+export const attentionCount = (a: Attention | undefined): number => (a ? a.groups.length + a.paused.length : 0);
 
 /** One datahub list with its tables (names for the pickers and the node summaries). */
 export const useDatahubTables = () =>

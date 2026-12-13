@@ -13,11 +13,10 @@ import { FailedCard, PausedCard } from "./attention";
 import { CreateDialog } from "./create-dialog";
 import { AutomationNav } from "./nav";
 import { RUN_LABEL } from "./status";
-import { durationText, RunStatusIcon, useEventText } from "./run-text";
+import { durationText, EventText, RunStatusIcon } from "./run-text";
 import { TemplateCard } from "./templates";
 
 function RecentRuns({ runs }: { runs: RunOut[] }) {
-  const eventText = useEventText();
   return (
     <ul className="overflow-hidden rounded-card bg-card shadow-surface" data-testid="overview-runs">
       {runs.map((r) => (
@@ -26,7 +25,7 @@ function RecentRuns({ runs }: { runs: RunOut[] }) {
             <RunStatusIcon status={r.status} label={RUN_LABEL[r.status] ?? r.status} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold">{r.automation_name}</span>
-              <span className="block truncate text-xs text-muted-foreground">{eventText(r.trigger)}</span>
+              <span className="block truncate text-xs text-muted-foreground"><EventText run={r} /></span>
             </span>
             <span className="shrink-0 text-right text-xs text-muted-foreground">{formatWhen(r.started_at ?? r.created_at)}<span className="block">{durationText(r.started_at, r.finished_at)}</span></span>
           </Link>
@@ -49,7 +48,7 @@ export function OverviewPage() {
   const runs24 = list.data ? list.data.reduce((n, a) => n + a.runs_24h, 0) : null;
   const active = list.data ? list.data.filter((a) => a.status === "active").length : null;
   const need = att.data ? attentionCount(att.data) : null;
-  const items = att.data ? [...att.data.paused.map((a) => ({ key: a.id, node: <PausedCard a={a} /> })), ...att.data.runs.map((r) => ({ key: r.id, node: <FailedCard run={r} compact /> }))] : [];
+  const items = att.data ? [...att.data.paused.map((a) => ({ key: a.id, node: <PausedCard a={a} /> })), ...att.data.groups.map((g) => ({ key: g.key, node: <FailedCard group={g} compact /> }))] : [];
   const empty = !!list.data && list.data.length === 0;
   const create = <Button onClick={() => setCreating(true)} data-testid="auto-create"><FilePlus2 size={14} aria-hidden /> Tạo automation</Button>;
   return (

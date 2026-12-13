@@ -134,6 +134,10 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   );
 }
 
+/** The text of a step is never smaller than this (a flow that does not fit is scrolled, not shrunk). */
+const MIN_ZOOM = 0.8;
+/** Width kept free on the left for the zoom buttons. */
+const GUTTER = 56;
 const nodeTypes = { step: StepCard, end: EndPill };
 const edgeTypes = { plus: PlusEdge };
 
@@ -144,23 +148,51 @@ function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusReque
   const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null } })), [links]);
   const numbers = useMemo(() => { const m = new Map<string, number>(); let n = 0; for (const p of placed) if (p.kind === "step") m.set(p.id, n++); return m; }, [placed]);
   const count = api.flow.nodes.length;
-  const first = useRef(true);
+  const fitted = useRef(false);
+  const lastCount = useRef(count);
+  // The picture is fitted again when the number of steps or the side panel changes. Text is never shrunk below 80% to make a long flow fit (it opens at 100%, the first
+  // step at the top, the rest a scroll away). The left strip (GUTTER) is kept free for the zoom buttons. When only the side panel opened or closed the picture keeps its
+  // zoom and height (the chosen step stays where the person sees it) and is only centred again in the new width; a chosen step is always brought into the frame.
+  const selectedRef = useRef(api.selected);
+  useEffect(() => { selectedRef.current = api.selected; }, [api.selected]);
   useEffect(() => {
     const tm = setTimeout(() => {
       const el = wrap.current;
       const nodesNow = rf.getNodes();
-      const duration = first.current ? 0 : 200;
+      const initial = !fitted.current;
+      fitted.current = true;
+      const duration = initial ? 0 : 200;
+      const sameSteps = !initial && lastCount.current === count;
+      lastCount.current = count;
       if (!el || nodesNow.length === 0) { void rf.fitView({ duration, maxZoom: 1, padding: 0.15 }); return; }
       const b = rf.getNodesBounds(nodesNow);
       const w = el.clientWidth;
       const h = el.clientHeight;
-      const whole = Math.min((w - 60) / b.width, (h - 60) / b.height);
-      if (whole >= 0.65) { void rf.fitView({ duration, maxZoom: 1, minZoom: 0.65, padding: 0.15 }); return; }
-      // A long flow is not shrunk until it cannot be read: the width fits and the top of the flow shows, the rest is a scroll away.
-      const zoom = Math.max(0.6, Math.min(1, (w - 60) / b.width));
-      void rf.setViewport({ x: w / 2 - (b.x + b.width / 2) * zoom, y: 32 - b.y * zoom, zoom }, { duration });
+      const room = w - GUTTER - 24;
+      const whole = Math.min(room / b.width, (h - 60) / b.height);
+      const fitW = room / b.width;
+      const cur = rf.getViewport();
+      let zoom: number;
+      let y: number;
+      if (whole >= MIN_ZOOM) {
+        zoom = Math.min(1, whole);
+        y = Math.max(24, (h - b.height * zoom) / 2) - b.y * zoom;
+      } else {
+        zoom = sameSteps ? cur.zoom : fitW >= MIN_ZOOM ? Math.min(1, fitW) : 1;
+        y = sameSteps ? cur.y : 32 - b.y * zoom;
+      }
+      const top = nodesNow.find((n) => n.type === "step") ?? nodesNow[0]!;
+      const cx = b.width * zoom <= room ? b.x + b.width / 2 : top.position.x + NODE_W / 2;
+      const x = GUTTER + 12 + room / 2 - cx * zoom;
+      const sel = selectedRef.current ? nodesNow.find((n) => n.id === selectedRef.current) : undefined;
+      if (sel) {
+        const topPx = sel.position.y * zoom + y;
+        const bottomPx = topPx + NODE_H * zoom;
+        if (topPx < 24) y += 24 - topPx;
+        else if (bottomPx > h - 24) y -= bottomPx - (h - 24);
+      }
+      void rf.setViewport({ x, y, zoom }, { duration });
     }, 30);
-    first.current = false;
     return () => clearTimeout(tm);
   }, [count, fitKey, rf, wrap]);
   useEffect(() => {

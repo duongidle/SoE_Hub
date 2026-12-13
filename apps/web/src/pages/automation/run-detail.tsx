@@ -17,7 +17,7 @@ import { triggerOf } from "./model";
 import { describeNode, stepName, useLookups, type Lookups } from "./describe";
 import { IoTable, StepError } from "./io-table";
 import { RunBadge } from "./run-list";
-import { durationText, useEventText } from "./run-text";
+import { durationText, EventText } from "./run-text";
 import { RUN_LABEL } from "./status";
 
 const noop = () => undefined;
@@ -99,7 +99,6 @@ export function RunDetailPage() {
   });
   const run = q.data;
   const flow: Flow | null = run?.flow && Array.isArray((run.flow as Flow).nodes) ? run.flow : null;
-  const eventText = useEventText();
   const marks = useMemo(() => marksOfRun(run?.steps ?? []), [run?.steps]);
   const lk = useLookups(flow ? [flow] : [], catalogQ.data, { system: run?.kind === "tree" });
   if (q.isLoading) return <div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px]" /></div>;
@@ -124,7 +123,7 @@ export function RunDetailPage() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
         <Link to="/automation/$id" params={{ id: run.automation_id }} className="text-[15px] font-semibold text-primary hover:underline" data-testid="run-automation">{run.automation_name}</Link>
         <RunBadge run={run} />
-        <span className="text-muted-foreground">{eventText(run.trigger)}</span>
+        <span className="text-muted-foreground" data-testid="run-event"><EventText run={run} /></span>
         {run.version && <span className="text-muted-foreground">Phiên bản {run.version}</span>}
         <span className="text-muted-foreground">{formatWhen(run.started_at ?? run.created_at)}</span>
         {run.finished_at && <span className="text-muted-foreground">Chạy trong {durationText(run.started_at, run.finished_at)}</span>}

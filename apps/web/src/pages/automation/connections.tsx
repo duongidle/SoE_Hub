@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { AutomationKind } from "@soe/shared";
@@ -11,10 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
-import { auKeys, getAutomation, listAutomations, useConnections, type ConnectionBrief } from "./api";
+import { auKeys, useConnections, type ConnectionBrief } from "./api";
 import { AutomationNav } from "./nav";
 import { PersonPicker } from "./pickers";
 
@@ -68,19 +69,6 @@ function ConnectionDialog({ edit, initialKind, onClose }: { edit: ConnectionBrie
 const URL_DEFAULT = { scope: "all" };
 const AUTH_ICON = { api_key_header: KeyRound, bearer: ShieldCheck, basic: UserRound } as const;
 
-/** How many automations use each connection: counted from the drafts of the automations in the list (the server sends no count). */
-function useConnectionUsage(): Map<string, number> {
-  const list = useQuery({ queryKey: auKeys.list("all"), queryFn: () => listAutomations("all") });
-  const details = useQueries({ queries: (list.data ?? []).slice(0, 200).map((a) => ({ queryKey: auKeys.one(a.id), staleTime: 60_000, refetchOnWindowFocus: false, queryFn: () => getAutomation(a.id) })) });
-  const m = new Map<string, number>();
-  for (const d of details) {
-    const ids = new Set<string>();
-    for (const n of d.data?.draft?.nodes ?? []) { const c = (n.config as Record<string, unknown>).connection_id; if (typeof c === "string" && c) ids.add(c); }
-    for (const id of ids) m.set(id, (m.get(id) ?? 0) + 1);
-  }
-  return m;
-}
-
 /** "Kết nối": the keys the HTTP step uses. The list shows that a key is saved, never the key. */
 export function ConnectionsPage() {
   const qc = useQueryClient();
@@ -98,8 +86,7 @@ export function ConnectionsPage() {
   const all = q.data ?? [];
   const hasTree = tree || all.some((c) => c.kind === "tree");
   const shown = all.filter((c) => url.scope === "all" || c.kind === url.scope);
-  const usage = useConnectionUsage();
-  const cols = "grid-cols-[minmax(0,1fr)_40px] md:grid-cols-[minmax(0,1fr)_110px_90px_130px_130px_40px]";
+  const cols = "grid-cols-[minmax(0,1fr)_40px] md:grid-cols-[minmax(0,1fr)_110px_110px_120px_110px_110px_40px]";
   return (
     <div className="flex flex-col gap-4">
       <PageTitle actions={<Button onClick={() => setDialog({ edit: null })} data-testid="conn-add"><Plus size={14} aria-hidden /> Thêm kết nối</Button>}>Kết nối</PageTitle>
@@ -124,11 +111,11 @@ export function ConnectionsPage() {
       ) : (
         <div role="table" aria-label="Danh sách kết nối" data-testid="connection-list" className="overflow-hidden rounded-card bg-card shadow-surface">
           <div role="row" className={cn(LIST_HEAD_CLS, cols, "max-md:[&>:nth-child(n+3)]:hidden")}>
-            <span role="columnheader">Tên</span><span role="columnheader" className="max-md:hidden">Phạm vi</span><span role="columnheader" className="max-md:hidden">Đang dùng</span><span role="columnheader" className="max-md:hidden">Chủ</span><span role="columnheader" className="max-md:hidden">Khoá</span><span />
+            <span role="columnheader">Tên</span><span role="columnheader" className="max-md:hidden">Phạm vi</span><span role="columnheader" className="max-md:hidden">Đang dùng</span><span role="columnheader" className="max-md:hidden">Chủ</span><span role="columnheader" className="max-md:hidden">Ngày tạo</span><span role="columnheader" className="max-md:hidden">Khoá</span><span />
           </div>
           {shown.map((c) => {
             const Icon = AUTH_ICON[c.auth_kind];
-            const n = usage.get(c.id) ?? 0;
+            const n = c.used_by;
             return (
               <div key={c.id} role="row" data-testid="connection-row" className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0", cols)}>
                 <span role="cell" className="flex min-w-0 items-center gap-3">
@@ -138,6 +125,7 @@ export function ConnectionsPage() {
                 <span role="cell" className="max-md:hidden"><Badge tone={c.kind === "tree" ? "info" : "muted"}>{KIND_LABEL[c.kind]}</Badge></span>
                 <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden">{n === 0 ? "Chưa dùng" : `${n} automation`}</span>
                 <span role="cell" className="truncate text-xs text-muted-foreground max-md:hidden">{c.owner_name ?? "—"}</span>
+                <span role="cell" className="text-xs text-muted-foreground max-md:hidden">{formatWhen(c.created_at)}</span>
                 <span role="cell" className="text-xs tracking-wider text-muted-foreground max-md:hidden">Đã lưu ••••</span>
                 <span role="cell">
                   <RowMenu label={`Tuỳ chọn cho ${c.name}`} items={[{ key: "edit", label: "Sửa", onClick: () => setDialog({ edit: c }) }, { key: "del", label: "Xoá", danger: true, onClick: () => setDel(c) }]} />

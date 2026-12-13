@@ -330,7 +330,12 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <MenuItem danger disabled={!canEdit} onSelect={() => setDeleting(true)}><Trash2 size={16} aria-hidden /> Xoá automation</MenuItem>
       </Menu>
       {!readOnly && <Button variant="secondary" onClick={() => setTestOpen(true)} disabled={!trig} data-testid="auto-test"><Play size={14} aria-hidden /> Chạy thử</Button>}
-      {!readOnly && (issues.length > 0 && trig ? <CheckButton issues={issues} onJump={jumpTo} /> : <Button onClick={() => pub.mutate()} loading={pub.isPending} disabled={!trig} data-testid="auto-publish">Phát hành</Button>)}
+      {!readOnly && (issues.length > 0 && trig ? <CheckButton issues={issues} onJump={jumpTo} /> : !unpublished && cur.published_version ? <span className="px-2 text-[13px] text-faint" data-testid="auto-published-state">Đã phát hành</span> : (
+        <Button onClick={() => pub.mutate()} loading={pub.isPending} disabled={!trig} data-testid="auto-publish" className="relative">
+          Phát hành
+          {unpublished && cur.status !== "draft" && <span role="img" aria-label="Có thay đổi chưa phát hành" title="Có thay đổi chưa phát hành" data-testid="auto-unpublished" className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-card bg-warn-dot" />}
+        </Button>
+      ))}
     </>
   );
   const panelNode = node && wide && !(picker && !readOnly) ? node : null;
@@ -344,7 +349,6 @@ function Builder({ detail }: { detail: AutoDetail }) {
       <div className="flex items-end justify-between gap-4 border-b border-border-soft">
         <UnderlineTabs className="!border-b-0" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.label, testid: `tab-${t.value}` }))} />
         <div className="flex items-center gap-3 pb-1.5">
-          {unpublished && cur.status !== "draft" && <Badge tone="warn" data-testid="auto-unpublished">Có thay đổi chưa phát hành</Badge>}
           {cur.status !== "draft" && <Switch checked={cur.status === "active"} onChange={(v) => status.mutate(v ? "active" : "paused")} disabled={readOnly || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Tạm dừng"} testid="auto-switch" className="!min-h-0 !items-center !py-0 !gap-2.5" />}
         </div>
       </div>

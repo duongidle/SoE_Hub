@@ -14,7 +14,7 @@ import { formatWhen } from "@/lib/format-date";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { auKeys, listAutomations, type RunOut } from "./api";
-import { RunStatusIcon, durationText, useEventText } from "./run-text";
+import { RunStatusIcon, durationText, EventText } from "./run-text";
 import { RUN_LABEL, RUN_TONE } from "./status";
 
 export function RunBadge({ run }: { run: Pick<RunOut, "status" | "dismissed"> }) {
@@ -59,8 +59,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
   });
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   const filtered = url.status !== "all" || url.range !== "all" || !!url.auto || url.nomatch === "1";
-  const cols = "grid-cols-[44px_minmax(0,1fr)_110px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1.4fr)_110px_150px]";
-  const eventText = useEventText();
+  const cols = "grid-cols-[44px_minmax(0,1fr)_110px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1.4fr)_90px_110px_150px]";
   return (
     <div className="flex flex-col gap-3" data-testid="runs-list">
       <FilterCard>
@@ -91,16 +90,17 @@ export function RunsList({ automationId }: { automationId?: string }) {
       ) : (
         <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="overflow-hidden rounded-card bg-card shadow-surface">
           <div role="row" className={cn(LIST_HEAD_CLS, cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
-            <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Thời gian chạy</span><span role="columnheader">Bắt đầu</span>
+            <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Số bước</span><span role="columnheader" className="max-md:hidden">Thời gian chạy</span><span role="columnheader">Bắt đầu</span>
           </div>
           {items.map((r) => (
             <Link key={r.id} to="/automation/luot-chay/$runId" params={{ runId: r.id }} role="row" data-testid="run-row" data-status={r.status} className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0 hover:bg-primary-soft/40", cols)}>
               <span role="cell" className="flex items-center gap-2"><RunStatusIcon status={r.status} label={RUN_LABEL[r.status] ?? r.status} /><span className="text-xs max-md:hidden">{RUN_LABEL[r.status] ?? r.status}{r.status === "failed" && r.dismissed ? " · đã xử lý" : ""}</span></span>
               <span role="cell" className="min-w-0">
-                <span className="block truncate font-semibold">{automationId ? eventText(r.trigger) : r.automation_name}</span>
-                {!automationId && <span className="block truncate text-xs text-muted-foreground">{eventText(r.trigger)}</span>}
+                <span className="block truncate font-semibold">{automationId ? <EventText run={r} /> : r.automation_name}</span>
+                {!automationId && <span className="block truncate text-xs text-muted-foreground"><EventText run={r} /></span>}
               </span>
               <span role="cell" className="min-w-0 truncate text-xs text-muted-foreground max-md:hidden" title={r.reason ?? undefined}>{r.reason ?? ""}</span>
+              <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden" data-testid="run-steps">{r.steps_total ? `${r.steps_done} / ${r.steps_total}` : "—"}</span>
               <span role="cell" className="text-xs tabular-nums text-muted-foreground max-md:hidden">{durationText(r.started_at, r.finished_at)}</span>
               <span role="cell" className="text-xs text-muted-foreground">{formatWhen(r.started_at ?? r.created_at)}</span>
             </Link>

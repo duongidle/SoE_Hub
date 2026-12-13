@@ -1,20 +1,19 @@
-import { useQueries } from "@tanstack/react-query";
-import { triggerOf } from "./model";
-import { auKeys, getAutomation, type Catalog } from "./api";
+import type { Flow, FlowNode } from "@soe/shared";
+import type { AutoSummary, Catalog } from "./api";
 import { describeNode, useLookups, type Seg } from "./describe";
 
-/** The trigger of each automation of a list, in a sentence ("Khi có dòng mới ở Danh sách khách"), read from the drafts; nothing until a draft arrives. */
-export function useTriggerSentences(ids: string[], catalog: Catalog | undefined): { segs: Map<string, Seg[]>; type: Map<string, string> } {
-  const qs = useQueries({ queries: ids.map((id) => ({ queryKey: auKeys.one(id), staleTime: 60_000, refetchOnWindowFocus: false, queryFn: () => getAutomation(id) })) });
-  // Only the trigger of each draft is described here, so only its table is looked up.
-  const flows = qs.flatMap((q) => { const d = q.data?.draft; const t = d && Array.isArray(d.nodes) ? triggerOf(d) : null; return d && t ? [{ ...d, nodes: [t], edges: [] }] : []; });
+const triggerNode = (a: AutoSummary): FlowNode | null => (a.trigger ? ({ id: a.trigger.id, type: a.trigger.type, label: "", config: a.trigger.config } as FlowNode) : null);
+
+/** The trigger of each automation of a list, in a sentence ("Khi có dòng mới ở Danh sách khách"), from the trigger the server sends with each row (no draft is loaded). */
+export function useTriggerSentences(rows: AutoSummary[], catalog: Catalog | undefined): { segs: Map<string, Seg[]>; type: Map<string, string> } {
+  const flows: Flow[] = [];
+  for (const a of rows) { const n = triggerNode(a); if (n) flows.push({ nodes: [n], edges: [] } as unknown as Flow); }
   const lk = useLookups(flows, catalog, { system: true });
   const segs = new Map<string, Seg[]>();
   const type = new Map<string, string>();
-  qs.forEach((q, i) => {
-    const flow = q.data?.draft;
-    const t = flow && Array.isArray(flow.nodes) ? triggerOf(flow) : null;
-    if (flow && t) { segs.set(ids[i]!, describeNode(t, flow, lk, { short: true })); type.set(ids[i]!, t.type); }
-  });
+  for (const a of rows) {
+    const n = triggerNode(a);
+    if (n) { segs.set(a.id, describeNode(n, { nodes: [n], edges: [] } as unknown as Flow, lk, { short: true })); type.set(a.id, n.type); }
+  }
   return { segs, type };
 }

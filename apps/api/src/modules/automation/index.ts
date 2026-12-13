@@ -469,9 +469,14 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       permission: PERM,
       aiAllowed: true,
       input: z.object({}),
-      output: z.object({ items: z.array(z.object({ key: z.enum(TEMPLATE_KEYS), name: z.string(), description: z.string(), to_fill: z.array(z.string()), node_count: z.number().int() })) }),
+      output: z.object({ items: z.array(z.object({ key: z.enum(TEMPLATE_KEYS), name: z.string(), description: z.string(), to_fill: z.array(z.string()), node_count: z.number().int(), trigger_type: z.string().nullable() })) }),
       http: { method: "GET", path: "/automation-templates" },
-      handler: async (ctx) => ({ items: AUTOMATION_TEMPLATES.map((x) => ({ key: x.key, name: x.name, description: x.description, to_fill: x.to_fill, node_count: x.build(ctx.actor.userId ?? "").nodes.length })) }),
+      handler: async (ctx) => ({
+        items: AUTOMATION_TEMPLATES.map((x) => {
+          const nodes = x.build(ctx.actor.userId ?? "").nodes;
+          return { key: x.key, name: x.name, description: x.description, to_fill: x.to_fill, node_count: nodes.length, trigger_type: nodes.find((n) => n.type.startsWith("trigger."))?.type ?? null };
+        }),
+      }),
     }),
 
     defineCommand({

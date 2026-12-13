@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { auKeys, type Catalog, type FlowIssue, type TestStep, type WebhookInfo } from "./api";
 import { stepName, type Lookups } from "./describe";
 import { IoTable, StepError } from "./io-table";
-import { groupLabel, NodeIcon, toneOf } from "./meta";
+import { NodeIcon, toneOf } from "./meta";
 import { ConfigForm } from "./schema-form";
 import { ScopeContext } from "./variables";
 
@@ -106,7 +106,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
         <header className="flex items-start gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">{groupLabel(group, catalog?.groups.find((g) => g.key === group)?.label)} · {def?.label ?? ""}</p>
+            <p className="text-xs text-muted-foreground">{catalog?.groups.find((g) => g.key === group)?.label ?? ""} · {def?.label ?? ""}</p>
             <input value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="-ml-1 mt-0.5 w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[15px] font-semibold outline-none hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
           </div>
           <Button variant="ghost" className="!px-2" aria-label="Đóng cấu hình" onClick={onClose}><X size={18} aria-hidden /></Button>

@@ -10,7 +10,7 @@ import { TableSchema } from "../datahub/table-schema";
 import { userIdsOf } from "../datahub/user-values";
 import { peopleOfRow } from "../deal/due";
 import { evaluateCondition, getPath, resolveDeep, resolveTemplate, resolveValue, type ConditionSpec, type StepData, type ValueSpec } from "./expressions";
-import { nodeDef, stepName } from "./node-catalog";
+import { nodeDef, stepName, viIssue } from "./node-catalog";
 import { runAsUser, type FlowTree, type RunTrigger } from "./run-model";
 import { findVariables } from "@soe/shared";
 import { batchCounts } from "./group";
@@ -621,6 +621,6 @@ export function stepConfig(node: FlowNode): Record<string, unknown> {
   const def = nodeDef(node.type);
   if (!def) throw new StepError("unknown_node", `Loại bước "${node.type}" không có trong danh mục.`);
   const r = def.config.safeParse(node.config);
-  if (!r.success) throw new StepError("invalid_config", `Cấu hình bước "${stepName(node)}" không hợp lệ: ${r.error.issues[0]?.message ?? "sai dữ liệu"}.`);
+  if (!r.success) throw new StepError("invalid_config", `Cấu hình bước "${stepName(node)}" không hợp lệ: ${r.error.issues[0] ? viIssue(r.error.issues[0]) : "sai dữ liệu"}.`);
   return r.data as Record<string, unknown>;
 }

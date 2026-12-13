@@ -98,15 +98,11 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined, opts: { 
   }, [catalog, tables.data, lists.data, forms.data, templates.data, conns.data, people, sig, idsKey, opts.system]);
 }
 
-// ---- operations: the group and the name in Vietnamese from the catalog -------------------------------------------------------------------
+// ---- operations: the name and the group come from the catalog (the server makes them) --------------------------------------------------
 
-const MODULE_LABEL: Record<string, string> = { workspace: "Workhub", datahub: "Datahub", table: "Datahub", deal: "Quản lý Deal", form: "Form", notification: "Thông báo", knowledge: "Knowledge", ai: "AI Hub", org: "Tổ chức", dashboard: "Dashboard", metric: "Dashboard", onboarding: "Onboarding", payment: "Quản lý Deal", file: "Tệp", system: "Hệ thống", account: "Tài khoản", auth: "Tài khoản" };
 export function opInfo(name: string, cat: Catalog | undefined): { group: string; title: string } | null {
   const op = cat?.operations.find((o) => o.name === name);
-  if (!op) return null;
-  const first = op.summary.split(/(?<=[.!?])\s/)[0] ?? op.summary;
-  const title = first.replace(/\.$/, "").replace(/\s*\(.*?\)/g, "").slice(0, 70);
-  return { group: MODULE_LABEL[name.split(".")[0] ?? ""] ?? "Hệ thống", title };
+  return op ? { group: op.group_label, title: op.label } : null;
 }
 
 // ---- values and variables ----------------------------------------------------------------------------------------------------------------

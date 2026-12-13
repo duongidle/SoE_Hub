@@ -1,31 +1,13 @@
 import { CircleCheck, CircleX, Clock, Loader, MinusCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useDatahubTables } from "./api";
+import type { RunOut } from "./api";
 
-const EVENT: Record<string, string> = {
-  "row.created": "Có dòng mới",
-  "row.updated": "Có dòng được sửa",
-  "row.changed": "Có dòng thay đổi",
-  "row.deleted": "Có dòng bị xoá",
-  schedule: "Chạy theo lịch",
-  manual: "Chạy tay",
-  webhook: "Hệ thống ngoài gọi vào",
-  date_offset: "Đến mốc theo ngày",
-  "deal.status_changed": "Deal đổi trạng thái",
-};
-
-/** What started a run, in words ("Có dòng mới ở Danh sách khách"); a kind this list does not know is shown as a plain sentence, never as the code. */
-export function useEventText(): (trigger: unknown) => string {
-  const tables = useDatahubTables();
-  return (t) => {
-    const o = t && typeof t === "object" ? (t as { kind?: unknown; table_id?: unknown }) : {};
-    const kind = typeof o.kind === "string" ? o.kind : "";
-    const base = EVENT[kind] ?? "Lượt chạy tự động";
-    const tid = typeof o.table_id === "string" ? o.table_id : null;
-    if (!tid) return base;
-    const name = tables.data?.find((x) => x.id === tid)?.name;
-    return `${base} ở ${name ?? "…"}`;
-  };
+/** What started a run, as the server wrote it ("Dòng ACME được thêm"), with the name in bold. */
+export function EventText({ run }: { run: Pick<RunOut, "event_text" | "event_subject"> }) {
+  const { event_text: text, event_subject: s } = run;
+  const at = s ? text.indexOf(s) : -1;
+  if (!s || at < 0) return <>{text}</>;
+  return <>{text.slice(0, at)}<b className="font-medium text-foreground">{s}</b>{text.slice(at + s.length)}</>;
 }
 
 const RUN_ICON = { succeeded: [CircleCheck, "text-ok"], failed: [CircleX, "text-bad"], waiting: [Clock, "text-warn"], running: [Loader, "text-info"], queued: [Clock, "text-faint"], skipped: [MinusCircle, "text-faint"], cancelled: [MinusCircle, "text-faint"] } as const;

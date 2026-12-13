@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AUTOMATION_MAX_NODES, findVariables, FlowSchema, isTriggerType, type Flow, type FlowNode } from "@soe/shared";
 import type { Operation } from "../../core/types";
 import { checkFormula, formulaNodeIds } from "./expressions";
-import { nodeDef, NO_VARIABLE_KEYS } from "./node-catalog";
+import { nodeDef, NO_VARIABLE_KEYS, viIssue } from "./node-catalog";
 import { isOperationAllowedForAutomation } from "./policy";
 
 /** One problem of a flow. `node_id` is null for a problem of the whole flow; `path` points into the node config (`values.c_ab12`). */
@@ -31,7 +31,7 @@ export function parseFlowStructure(raw: unknown): { ok: true; flow: Flow } | { o
     }
     return issues.length ? { ok: false, issues } : { ok: true, flow: p.data };
   }
-  return { ok: false, issues: p.error.issues.map((i) => issue(null, "invalid_flow", i.message, i.path.join("."))) };
+  return { ok: false, issues: p.error.issues.map((i) => issue(null, "invalid_flow", viIssue(i), i.path.join("."))) };
 }
 
 /** Every variable and formula reference written in a config: [node id, where]. Code and samples are not scanned. */
@@ -114,7 +114,7 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     const d = nodeDef(n.type);
     if (!d) continue;
     const cfg = d.config.safeParse(n.config);
-    if (!cfg.success) for (const i of cfg.error.issues) issues.push(issue(n.id, "config_invalid", i.message, i.path.join(".")));
+    if (!cfg.success) for (const i of cfg.error.issues) issues.push(issue(n.id, "config_invalid", viIssue(i), i.path.join(".")));
     if (n.on_error?.mode === "retry" && !d.retryable) issues.push(issue(n.id, "retry_not_allowed", "Bước ghi dữ liệu không tự thử lại; chọn Dừng hoặc Bỏ qua."));
     if (n.on_error && !d.onError) issues.push(issue(n.id, "on_error_not_allowed", "Bước khởi chạy không có mục Khi lỗi."));
     for (const r of referencesOf(n.config)) {

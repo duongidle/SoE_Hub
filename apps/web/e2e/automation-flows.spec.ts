@@ -126,11 +126,11 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   await expect
     .poll(async () => JSON.stringify(await usr.call("GET", "/notifications?limit=100")).split(`Có dòng mới ${RUN}`).length - 1, { timeout: 20_000 })
     .toBeGreaterThanOrEqual(4);
-  // A change of the draft after publishing shows the badge "Có thay đổi chưa phát hành" (it reads the published version through the version list).
+  // A change of the draft after publishing shows the dot "Có thay đổi chưa phát hành" on the publish button (it reads the published version through the version list).
   const cur2 = await usr.call<AutoOut>("GET", `/automations/${id}`);
   await usr.call("PUT", `/automations/${id}/draft`, { etag: cur2.draft_etag, flow: { nodes: [node("t1", "trigger.row.created", { table_id: tin.id }), node("n1", "notify.send", { recipients: [{ kind: "user", user_id: ids[email("usr")] }], title: `Có dòng mới ${RUN}`, body: "Đổi sau phát hành" })], edges: [edge("t1", "n1")] } });
   await page.goto(`/automation/${id}`);
-  await expect(page.getByText("Có thay đổi chưa phát hành")).toBeVisible();
+  await expect(page.getByTestId("auto-unpublished")).toBeVisible(); // a dot on the "Phát hành" button
   // The list shows the last run time and the number: no failure.
   await page.goto("/automation");
   const row = page.getByTestId("automation-row").filter({ hasText: `Dòng mới thì báo ${RUN}` });
