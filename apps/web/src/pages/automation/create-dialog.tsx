@@ -64,7 +64,7 @@ export function CreateDialog({ initialKind, onClose }: { initialKind: Automation
       <div className="flex flex-col gap-4">
         {tree && (
           <div className="flex flex-wrap items-center gap-3">
-            <Segmented role="radio" label="Loại automation" value={kind} onChange={(k) => { setKind(k); if (k === "tree") setTab("trigger"); }} items={[{ value: "personal", label: "Của tôi" }, { value: "tree", label: "Quản lý Deal" }]} />
+            <Segmented role="radio" label="Loại automation" value={kind} onChange={(k) => { setKind(k); if (k === "tree") setTab("trigger"); }} items={[{ value: "personal", label: "Cá nhân" }, { value: "tree", label: "Quản lý Deal" }]} />
             {needManager && <div className="w-64"><PersonPicker value={manager} onChange={setManager} label="Manager chủ cây" /></div>}
           </div>
         )}
