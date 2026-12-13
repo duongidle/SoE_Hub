@@ -79,6 +79,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 
 - Theo chuẩn **Agent Skills** (Anthropic): một thư mục có `SKILL.md` ở gốc, đầu file YAML có `name` và `description`; kèm `references/`, `scripts/`, `assets/` nếu cần.
 - Tải lên bằng file zip hoặc kéo thả cả thư mục (web); AI gửi danh sách file (đường dẫn + nội dung) qua MCP/API.
+- **Tên hiển thị** (thêm 14/12/2026, Dương): tiếng Việt có dấu, tối đa 80 ký tự, nhập khi tải lên (AI gửi qua MCP/API). Thẻ và trang skill hiện tên hiển thị làm tiêu đề, tên skill (`name` trong `SKILL.md`, dạng `tinh-com-du-kien`) nhỏ bên dưới. Skill chưa có tên hiển thị thì tiêu đề là tên skill. Tìm kiếm khớp cả hai tên.
 - Thông tin thêm: nhóm (Sales, Data, Tài liệu, Lập trình, Khác), thẻ, client dùng được (Claude Code, Claude Desktop, claude.ai, khác), phiên bản (`1.0.0`), ghi chú thay đổi.
 - Trang skill: hiện `SKILL.md`, cây file (xem nội dung file chữ), cách cài, lịch sử phiên bản, số lượt tải.
 - Danh sách skill (thêm 13/12/2026, GitHub issue #4): lọc **Thời gian cập nhật** và sắp xếp **mới cập nhật / cũ nhất / tải nhiều** như Knowledge (mục 3.2); đầu trang có khối **Mới trong tuần** (skill mới và skill lên phiên bản trong 7 ngày) và **Dùng nhiều** (lượt tải; gộp "xem nhiều" và "tải nhiều" thành một khối cho gọn).
