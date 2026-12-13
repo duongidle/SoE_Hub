@@ -1101,3 +1101,15 @@ Một lượt e2e desktop cả bộ cho đợt Giao diện v1 (lượt đầu: 2
 - **Spec lệch giao diện v1 (giữ điều kiện kiểm):** tab view (`tab` + nút "Tuỳ chọn view", view mặc định hiện "Tất cả"), nút Chuyển tiếp thành menu, nhóm kết quả chốt kỳ phải mở mới thấy mục, "Thông báo" mở ở tab "Cần xử lý" (mã nằm ở "Tất cả"), nhật ký không còn giây, số dòng ở chân bảng ("N / M dòng"), tab Mô-đun thông báo đóng lại sau tải lại, hạn hiện hai bản (ẩn theo cỡ màn hình), việc có form không tick được (thêm việc không form), "Xem tất cả" ở Thông báo chung, link "Deals" trùng tên với tab dashboard Deals.
 - **Chập chờn (nguyên nhân thật, không nới thời gian):** `Session.login` trả về ngay sau khi bấm, spec `goto` tiếp làm huỷ POST đăng nhập (ERR_ABORTED): helper chờ rời trang đăng nhập hoặc thấy lỗi. Spec lưu `cold_days` chờ toast trước khi rời trang. Toast giữa chân trang che dòng "+ Thêm dòng": `clickAddRow` bấm sát bên trái.
 - Không đổi chức năng, quyền, số liệu.
+
+### V1-R1
+
+Workhub lõi làm lại theo mockup (so ảnh 1440px). Lệch mockup, có lý do:
+- Không có nút Danh sách/Kanban/Lịch ở Hôm nay, 7 ngày tới…: Kanban và Lịch cần ListDetail (trường, nhóm) của một list, màn thông minh gộp nhiều list nên chưa dựng được; cần Opus quyết.
+- Số đếm cạnh list (Task list): ListBrief chưa có số việc, cần lệnh server; chưa làm. Số của danh sách thông minh lấy total của chính truy vấn màn đó (limit=1, include_total).
+- Bộ lọc (tìm tên, ưu tiên, trạng thái, nâng cao) và Chọn nhiều vào icon lọc (popover) và menu sắp xếp; không còn hàng riêng.
+- Tag thành chip phẳng đường/dẫn, bỏ kéo thả lồng tag (đổi tag cha qua menu ⋯ của chip).
+- Icon list thành chấm màu (emoji không hiện ở thanh trái), thư mục dùng icon lucide.
+- Cột chi tiết: màn việc tự chọn việc đầu tiên một lần khi mở (từ 1280px, trừ Inbox); danh sách rỗng hoặc đã đóng chi tiết thì hiện khung "Chọn một việc".
+- Avatar luôn hiện người nhận (kể cả mình), màu theo tên.
+- Các trường sửa tại chỗ của chi tiết (List, Người nhận…) giữ ô điều khiển, không là chữ trơn như mockup.

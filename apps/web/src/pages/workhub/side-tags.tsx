@@ -40,7 +40,7 @@ export function SideTags({ activeId, onPick }: { activeId: string | null; onPick
         <span>Tag</span>
         <button type="button" onClick={() => setManaging(true)} aria-label="Quản lý tag" title="Quản lý tag" data-testid="tag-manage" className="grid size-6 place-items-center rounded-md hover:bg-muted hover:text-foreground"><Plus size={15} aria-hidden /></button>
       </div>
-      <div className="contain-scroll-y flex max-h-[30dvh] flex-wrap gap-1.5 overflow-y-auto px-2 py-0.5">
+      <div className="contain-scroll-y flex max-h-[20dvh] flex-wrap gap-1.5 overflow-y-auto px-2 py-0.5">
         {items.map((t, i) => <Chip key={t.id} tag={t} tone={CHIP_TONES[i % CHIP_TONES.length]!} active={activeId === t.id} onPick={() => onPick(t.id)} actions={actions} />)}
       </div>
       {actions.dialogs}

@@ -1,13 +1,13 @@
 import type { FilterNode } from "@soe/shared";
 import { Check, CheckCheck, ChevronDown, ListChecks, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, ErrorText, Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { FilterSearch } from "@/components/ui/filter-bar";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { useInboxPrefs, useListNames, useSavedViews, useTaskPages } from "./api";
-import { useRegisterOrder } from "./actions-context";
+import { useOpenTaskId, useRegisterOrder } from "./actions-context";
 import { AdvancedChip, AdvancedFilter } from "./filters";
 import { InboxProcess } from "./inbox-process";
 import { useTaskMoves } from "./list-views/moves";
@@ -17,7 +17,7 @@ import { PathIcon, PATHS } from "./mock-icons";
 import { quickFilter } from "./filter-model";
 import { groupByDue, PRIORITY_LABEL, vnToday, type Group } from "./model";
 import { TaskRowsSkeleton } from "./row-skeleton";
-import { usePhone } from "./docked";
+import { useDocked, usePhone } from "./docked";
 import { QuickAdd, type QuickDefaults } from "./quick-add";
 import { TaskRow } from "./task-row";
 import { InboxCells, InboxHeader } from "./inbox-cells";
@@ -117,6 +117,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const [opened, setOpened] = useState(false);
   // On a phone a tap on an Inbox row opens the sheet that classifies it (Xử lý Inbox, that task first), not the detail.
   const phone = usePhone();
+  const docked = useDocked();
   const [sheetFirst, setSheetFirst] = useState<string | null>(null);
   const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : onOpen;
   const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
@@ -145,7 +146,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const total = rows.length + waitingRows.length;
   return (
     <TaskActions me={me} tasks={[...rows, ...waitingRows]} moves={moves} onOpen={onOpen}>
-    <Order ids={order} />
+    <Order ids={order} autoPick={docked && !spec.inbox && !processing} onPick={onOpen} />
     <div className="flex min-h-0 flex-1 flex-col" data-testid={`screen-${spec.id}`}>
       <header className="flex flex-wrap items-center gap-2.5 px-4 pb-2.5 pt-4 sm:px-6">
         <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
@@ -223,7 +224,15 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
 }
 
 /** Tells the selection the order the rows are shown in (it needs the context of TaskActions, so it is a child). */
-function Order({ ids }: { ids: string[] }) {
+function Order({ ids, autoPick, onPick }: { ids: string[]; autoPick: boolean; onPick: (id: string) => void }) {
   useRegisterOrder(ids);
+  const open = useOpenTaskId();
+  const done = useRef(false);
+  // The detail column is never empty on a wide screen (the mockup): the first task of the screen is chosen once, when the rows arrive.
+  useEffect(() => {
+    if (!autoPick || done.current || ids.length === 0) return;
+    done.current = true;
+    if (!open) onPick(ids[0]!);
+  }, [ids, autoPick, open, onPick]);
   return null;
 }

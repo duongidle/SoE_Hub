@@ -8,7 +8,10 @@ import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { OpenTaskCtx, shownTaskOrder } from "./actions-context";
-import { useInboxCount, useInboxPrefs, useSavedViews, useTags } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { apiList, qs } from "@/lib/api";
+import { useInboxCount, useInboxPrefs, useSavedViews, useTags, WS } from "./api";
+import type { Task } from "./types";
 import { useDocked, useWideNav } from "./docked";
 import { PathIcon, PATHS } from "./mock-icons";
 import { SideViews } from "./saved-views";
@@ -39,6 +42,24 @@ const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "", td: "" };
 
 const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", meetings: "Họp", lists: "Các list", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
 const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, meetings: Video, lists: LayoutList, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
+
+/** The number beside a smart list: the total the server sends for the same query as the screen (open tasks, one row asked). */
+function useSmartCounts(me: string, today: string): Partial<Record<View, number>> {
+  const defs: [View, Record<string, string>][] = [
+    ["today", { assignee_id: me, due_to: today }],
+    ["week", { assignee_id: me, due_from: today, due_to: addDays(today, 7) }],
+    ["mine", { assignee_id: me }],
+    ["assigned", { assigner_id: me }],
+    ["meetings", { assignee_id: me, kind: "meeting" }],
+  ];
+  const q = useQuery({
+    queryKey: [WS, "smart-counts", me, today],
+    enabled: !!me,
+    staleTime: 30_000,
+    queryFn: async () => Object.fromEntries(await Promise.all(defs.map(async ([v, p]) => [v, (await apiList<Task>(`/workspace/tasks${qs({ ...p, status: "open", limit: 1, include_total: true })}`)).total ?? 0] as const))) as Partial<Record<View, number>>,
+  });
+  return q.data ?? {};
+}
 
 /** The screens fed by one task query; `me` is the signed-in person. */
 function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpec {
@@ -130,6 +151,7 @@ export function WorkhubPage() {
   const canStaff = roles.includes("leader") || roles.includes("manager");
   const isManager = roles.includes("manager");
   const today = vnToday();
+  const counts = useSmartCounts(uid, today);
 
   // "?them=1" (the palette's "Thêm việc" from another page) opens the add box; "?xl=1" opens Xử lý Inbox (TaskScreen); closing either clears the address.
   const addOpen = adding || u.them === "1";
@@ -187,7 +209,7 @@ export function WorkhubPage() {
       <PageTitle>Workhub</PageTitle>
       <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5">
         {wideNav && <ToolIcons items={tools} view={view} onGo={go} />}
-        {SMART.map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} path={PATHS[v as keyof typeof PATHS]} tone={TONE[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
+        {SMART.map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} path={PATHS[v as keyof typeof PATHS]} tone={TONE[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : counts[v]} onClick={() => go(v)} />)}
         {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
         <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
         <div className="hidden lg:block"><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>

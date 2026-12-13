@@ -6,7 +6,6 @@ import { ConfirmDialog } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { del, put, useAct, useFolders, useMyLists } from "./api";
 import { carries, LIST_MIME, readIds, TASKS_MIME, useSideDrops } from "./drag-tasks";
-import { ListIconView } from "./list-icons";
 import { FolderDialog, MoveToFolderDialog, NewListDialog } from "./list-dialogs";
 import { DuplicateListDialog, TemplatesDialog } from "./templates";
 import type { FolderBrief, ListBrief } from "./types";
@@ -15,7 +14,6 @@ const SHUT_KEY = "workhub-folders-shut";
 const readShut = (): Set<string> => {
   try { return new Set(JSON.parse(localStorage.getItem(SHUT_KEY) ?? "[]") as string[]); } catch { return new Set(); }
 };
-const hasEmoji = (s: string | null): s is string => !!s && (/\p{Extended_Pictographic}/u.test(s) || s.startsWith("lucide:"));
 
 function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: ListBrief; active: boolean; depth: number; onPick: (id: string) => void; onMove: (l: ListBrief) => void; onDuplicate: (l: ListBrief) => void }) {
   const act = useAct();
@@ -30,7 +28,7 @@ function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: List
       <button type="button" draggable onDragStart={(e) => { e.dataTransfer.setData(LIST_MIME, l.id); e.dataTransfer.effectAllowed = "move"; }} onClick={() => onPick(l.id)} aria-current={active ? "page" : undefined} data-testid="nav-list" title={l.name} style={{ paddingLeft: 8 + depth * 14 }}
         className={cn("flex h-[34px] min-w-0 flex-1 items-center gap-2.5 truncate rounded-lg pr-2 text-left text-[13px]", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
         <span className="grid w-[18px] shrink-0 place-items-center">
-          {hasEmoji(l.icon ?? null) ? <ListIconView icon={l.icon} size={14} className="shrink-0" style={l.color ? { color: l.color } : undefined} /> : <span aria-hidden className="size-2 rounded-[3px] bg-faint" style={l.color ? { background: l.color } : undefined} />}
+          <span aria-hidden className="size-2 rounded-[3px] bg-faint" style={l.color ? { background: l.color } : undefined} />
         </span>
         {l.pinned && <Pin size={11} aria-hidden className="shrink-0 text-faint" />}
         <span className="truncate">{l.name}</span>
@@ -90,7 +88,7 @@ export function SideLists({ listId, onPick, canShared, onOverview, overviewActiv
           onDrop={(e) => { setOverFolder(null); const id = e.dataTransfer.getData(LIST_MIME); if (id) { e.preventDefault(); void drops.toFolder(id, f); } }}>
         <button type="button" onClick={() => toggle(f.id)} aria-expanded={open} title={f.name} style={{ paddingLeft: 8 + depth * 14 }} className="flex h-[34px] min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg pr-2 text-left text-[13px] text-foreground hover:bg-muted">
           <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-          {hasEmoji(f.icon) ? <ListIconView icon={f.icon} size={14} className="shrink-0" style={f.color ? { color: f.color } : undefined} /> : <Icon size={14} aria-hidden className="shrink-0" style={f.color ? { color: f.color } : undefined} />}
+          <Icon size={14} aria-hidden className="shrink-0 text-muted-foreground" style={f.color ? { color: f.color } : undefined} />
           <span className="truncate font-medium">{f.name}</span>
           <span className="sr-only">{f.scope === "personal" ? "thư mục riêng" : "thư mục chung"}</span>
         </button>
@@ -138,7 +136,7 @@ export function SideLists({ listId, onPick, canShared, onOverview, overviewActiv
         </span>
       </div>
       {!pinned.length && !folders.data?.length && !loose.length && <p className="px-3 py-1 text-xs text-faint">Chưa có list nào.</p>}
-      <div className="contain-scroll-y flex max-h-[50dvh] flex-col gap-0.5 overflow-y-auto">
+      <div className="contain-scroll-y flex max-h-[34dvh] flex-col gap-0.5 overflow-y-auto">
         {pinned.length > 0 && <>{head("Đã ghim")}{pinned.map((l) => <ListButton key={l.id} l={l} active={listId === l.id} depth={0} onPick={onPick} onMove={setMoving} onDuplicate={setDup} />)}</>}
         {shared.length > 0 && <>{head("Thư mục chung")}{shared.map((f) => renderFolder(f, 0))}</>}
         {personal.length > 0 && <>{head("Thư mục của tôi")}{personal.map((f) => renderFolder(f, 0))}</>}
