@@ -349,6 +349,7 @@ Admin cài trong Cài đặt giới hạn, mặc định cho mọi người và 
 | Datahub mỗi người | 5 | Admin đặt |
 | Bảng mỗi datahub | 10 | Admin đặt |
 | Cột mỗi bảng | **70** | **200** |
+| Cột mỗi bảng có form ghi vào (Module 7 mục 1.1a; cài đặt `form.table_max_columns`) | **150** (lấy mức lớn hơn giữa giới hạn của người và mức này) | **200** |
 | Dòng | Không giới hạn | — |
 | Dung lượng file | Theo Module 0 | — |
 
