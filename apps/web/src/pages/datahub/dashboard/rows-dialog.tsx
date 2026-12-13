@@ -72,7 +72,7 @@ export function RowsDialog({ chartId, title, series, group, filters, onClose }: 
       headerActions={
         d?.source && (
           <Link
-            to="/datahub/bang/$tableId"
+            {...(d.source.deal ? { to: "/quan-ly-deal/$tableId" } : { to: "/datahub/bang/$tableId" })}
             params={{ tableId: d.source.table_id }}
             aria-label={`Mở bảng ${d.source.name}`}
             title={`Mở bảng ${d.source.name}`}

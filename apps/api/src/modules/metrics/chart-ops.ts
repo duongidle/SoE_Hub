@@ -65,7 +65,7 @@ const RowsOut = z.object({
   total_visible: z.number().int().describe("Số dòng người xem thấy trong con số này."),
   total_owner: z.number().int().describe("Số dòng tạo nên con số (theo quyền của chủ dashboard)."),
   note: z.string().describe('Ví dụ "Bạn thấy 12/40 dòng tạo nên con số này."'),
-  source: z.object({ table_id: Id, name: z.string() }).nullable().describe("Bảng nguồn của con số (người xem đã có quyền xem bảng này); null với Guest."),
+  source: z.object({ table_id: Id, name: z.string(), deal: z.boolean().describe("Bảng thuộc datahub Quản lý Deal: mở ở /quan-ly-deal/<id>.") }).nullable().describe("Bảng nguồn của con số (người xem đã có quyền xem bảng này); null với Guest."),
 });
 
 /** The rows behind a number, in the reader's own scope, plus how many of the owner's rows make it up. */
@@ -212,7 +212,8 @@ export const chartOperations = [
     handler: async (ctx, i) => {
       const r = await rowsOf(ctx, i.chart_id, i.series, i.group ?? [], i.filters, i.limit, i.offset);
       ctx.audit({ type: "dashboard", id: r.dash.row.id as string, details: { datahub_id: r.dash.datahubId, chart_id: i.chart_id, viewed_rows: r.items.length, visible: r.total_visible, of: r.total_owner } });
-      const source = r.dash.role === "guest" ? null : { table_id: r.access.table.id, name: r.access.table.name };
+      const deal = r.dash.role === "guest" ? false : ((await ctx.db.execute(sql`/*scope:system*/ SELECT system_key FROM dh_datahubs WHERE id = ${r.access.table.datahubId}::uuid`)).rows[0] as { system_key: string | null } | undefined)?.system_key === "deal";
+      const source = r.dash.role === "guest" ? null : { table_id: r.access.table.id, name: r.access.table.name, deal };
       return { columns: r.columns, items: r.items, total_visible: r.total_visible, total_owner: r.total_owner, note: rowsNote(r.total_visible, r.total_owner), source };
     },
   }),
