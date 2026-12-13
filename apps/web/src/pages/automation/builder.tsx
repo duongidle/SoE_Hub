@@ -357,7 +357,17 @@ function Builder({ detail }: { detail: AutoDetail }) {
       {!canEdit && <p className="rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="readonly-note">{detail.kind === "tree" ? "Chỉ Admin hoặc chủ cây sửa được." : "Chỉ người tạo sửa được."}</p>}
       {tab === "flow" && (
         <div className="flex min-h-0 flex-1 gap-3">
-          <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
+          <div className="flex min-h-[420px] min-w-0 flex-1 flex-col gap-2">
+            {result && (
+              <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-primary-soft/50 px-3 py-2 text-[13px]" data-testid="test-banner" role="status">
+                <Badge tone="primary">Chạy thử</Badge>
+                <span className="text-muted-foreground">Không lưu dữ liệu</span>
+                <span className={cn("font-medium", result.status === "failed" ? "text-bad" : "text-ok")}>{testText}</span>
+                {result.reason && <span className="min-w-0 truncate text-muted-foreground" title={result.reason}>{result.reason}</span>}
+                <Button variant="ghost" className="ml-auto !min-h-8" onClick={() => { setResult(null); setPanelTab("setup"); }} data-testid="test-close">Đóng chạy thử</Button>
+              </div>
+            )}
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
             {trig ? (
               <FlowCanvas api={canvasApi} focus={jump} fitKey={String(sidePanel)} />
             ) : (
@@ -369,15 +379,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
                 )}
               </div>
             )}
-            {result && (
-              <div className="absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-3 py-2 text-[13px] shadow-md" data-testid="test-banner" role="status">
-                <Badge tone="primary">Chạy thử</Badge>
-                <span className="text-muted-foreground">Không lưu dữ liệu</span>
-                <span className={cn("font-medium", result.status === "failed" ? "text-bad" : "text-ok")}>{testText}</span>
-                {result.reason && <span className="min-w-0 truncate text-muted-foreground" title={result.reason}>{result.reason}</span>}
-                <Button variant="ghost" className="ml-auto !min-h-8" onClick={() => { setResult(null); setPanelTab("setup"); }} data-testid="test-close">Đóng chạy thử</Button>
-              </div>
-            )}
+          </div>
           </div>
           {picker && !readOnly ? (
             <PickerPanel

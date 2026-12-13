@@ -8,6 +8,8 @@ const pretty = (v: unknown): string => {
 };
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 
+const GENERIC: Record<string, string> = { skipped: "Bỏ qua khi chạy thử", ok: "Thành công", status: "Trạng thái", count: "Số lượng", id: "Mã", row_id: "Dòng", message: "Nội dung" };
+
 const cell = (x: unknown): string => {
   if (x == null || x === "") return "(trống)";
   if (typeof x === "boolean") return x ? "Có" : "Không";
@@ -23,7 +25,8 @@ function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookup
   return Object.entries(v).flatMap(([k, val]) => {
     const path = prefix + k;
     if (isObj(val) && depth < 2 && Object.keys(val).length > 0) return rowsOf(val, nodeId, flow, lk, path + ".", depth + 1);
-    const label = nodeId && flow && lk ? varLabel(flow, lk, nodeId, path).field : k;
+    const raw = nodeId && flow && lk ? varLabel(flow, lk, nodeId, path).field : k;
+    const label = GENERIC[raw] ?? raw;
     return [{ label, value: cell(val) }];
   });
 }

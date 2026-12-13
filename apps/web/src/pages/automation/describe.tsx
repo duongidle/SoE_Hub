@@ -70,14 +70,15 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
   const people = usePeopleByIds([...peopleIds]);
   const ids = [...tableIds].sort();
   const idsKey = ids.join();
-  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "columns", id], staleTime: 60_000, queryFn: () => getTable(id).then((tb) => tb.columns) })) });
+  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "table-meta", id], staleTime: 60_000, queryFn: () => getTable(id).then((tb) => ({ name: tb.name, columns: tb.columns })) })) });
   const sig = cols.map((c) => c.dataUpdatedAt).join();
   return useMemo(() => {
     const pick = (loaded: boolean, name: string | undefined, gone: string) => (name ? name : loaded ? gone : PENDING);
-    const colMap = new Map(ids.map((id, i) => [id, cols[i]?.data] as const));
+    const colMap = new Map(ids.map((id, i) => [id, cols[i]?.data?.columns] as const));
+    const metaName = new Map(ids.map((id, i) => [id, cols[i]?.data?.name] as const));
     return {
       catalog,
-      table: (id) => (!isId(id) ? PENDING : pick(!!tables.data, tables.data?.find((x) => x.id === id)?.name, "bảng đã xoá")),
+      table: (id) => (!isId(id) ? PENDING : pick(!!tables.data && !cols[ids.indexOf(id)]?.isFetching, tables.data?.find((x) => x.id === id)?.name ?? metaName.get(id), "bảng đã xoá")),
       column: (tid, key) => {
         const cs = typeof tid === "string" ? colMap.get(tid) : undefined;
         if (!cs) return PENDING;

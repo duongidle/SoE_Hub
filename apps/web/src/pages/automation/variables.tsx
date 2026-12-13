@@ -149,9 +149,10 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
       label="Chọn biến"
       width="w-80"
       trigger={
-        <button type="button" data-testid="var-insert" aria-label="Chèn biến" title="Chèn biến" onMouseDown={(e) => e.preventDefault()} className="inline-flex size-6 items-center justify-center rounded-md text-primary hover:bg-primary-soft">
+        // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
+        <span role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn biến" title="Chèn biến" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Braces size={14} aria-hidden />
-        </button>
+        </span>
       }
     >
       <div className="flex flex-col gap-2">

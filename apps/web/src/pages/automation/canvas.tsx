@@ -1,7 +1,7 @@
 import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, Handle, getSmoothStepPath, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { ClipboardPaste, Copy, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
@@ -137,7 +137,7 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
 const nodeTypes = { step: StepCard, end: EndPill };
 const edgeTypes = { plus: PlusEdge };
 
-function Inner({ api, focus, fitKey }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string }) {
+function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string; wrap: RefObject<HTMLDivElement | null> }) {
   const rf = useReactFlow();
   const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog), [api.flow, api.catalog]);
   const nodes: Node[] = useMemo(() => placed.map((p) => ({ id: p.id, type: p.kind, position: { x: p.x, y: p.y }, data: {}, draggable: false, selectable: false, connectable: false, ...(p.kind === "step" ? { style: { width: NODE_W } } : {}) })), [placed]);
@@ -146,10 +146,23 @@ function Inner({ api, focus, fitKey }: { api: CanvasApi; focus: FocusRequest | n
   const count = api.flow.nodes.length;
   const first = useRef(true);
   useEffect(() => {
-    const tm = setTimeout(() => void rf.fitView({ duration: first.current ? 0 : 200, maxZoom: 1, minZoom: 0.5, padding: 0.15 }), 30);
+    const tm = setTimeout(() => {
+      const el = wrap.current;
+      const nodesNow = rf.getNodes();
+      const duration = first.current ? 0 : 200;
+      if (!el || nodesNow.length === 0) { void rf.fitView({ duration, maxZoom: 1, padding: 0.15 }); return; }
+      const b = rf.getNodesBounds(nodesNow);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const whole = Math.min((w - 60) / b.width, (h - 60) / b.height);
+      if (whole >= 0.65) { void rf.fitView({ duration, maxZoom: 1, minZoom: 0.65, padding: 0.15 }); return; }
+      // A long flow is not shrunk until it cannot be read: the width fits and the top of the flow shows, the rest is a scroll away.
+      const zoom = Math.max(0.6, Math.min(1, (w - 60) / b.width));
+      void rf.setViewport({ x: w / 2 - (b.x + b.width / 2) * zoom, y: 32 - b.y * zoom, zoom }, { duration });
+    }, 30);
     first.current = false;
     return () => clearTimeout(tm);
-  }, [count, fitKey, rf]);
+  }, [count, fitKey, rf, wrap]);
   useEffect(() => {
     if (focus) void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1, padding: 1.4 });
   }, [focus, rf]);
@@ -186,10 +199,11 @@ export interface FocusRequest {
   n: number;
 }
 export function FlowCanvas({ api, focus, fitKey = "" }: { api: CanvasApi; focus: FocusRequest | null; /** A change of this value fits the picture again (the side panel opens or closes). */ fitKey?: string }): ReactNode {
+  const wrap = useRef<HTMLDivElement>(null);
   return (
-    <div className="h-full min-h-[420px] w-full" data-testid="flow-canvas">
+    <div ref={wrap} className="h-full min-h-[420px] w-full" data-testid="flow-canvas">
       <ReactFlowProvider>
-        <Inner api={api} focus={focus} fitKey={fitKey} />
+        <Inner api={api} focus={focus} fitKey={fitKey} wrap={wrap} />
       </ReactFlowProvider>
     </div>
   );
