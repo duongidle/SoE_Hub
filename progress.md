@@ -14,6 +14,8 @@ Cập nhật: 12/12/2026
 
 ## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
 
+**Đã gộp về `dev` (800e721, 13/12), migration 0066–0068 đã chạy trên DB dev (8 automation mẫu: 2 nhắc hạn bật, 6 nháp).** Test sau gộp: vitest automation/journal/notify 179 pass; e2e automation-builder/runs/flows 16 pass.
+
 Thiết kế: `design/module13-automation.md` (chốt 12/12). Làm song song với V1 trên `dev`: chỉ commit trên nhánh `automation`; vitest dùng DB test riêng `TEST_DB_NAME=soe_hub_test_auto`; **không** chạy migration lên DB dev. Migration mới đánh số tiếp theo (đổi số khi gộp về `dev` nếu trùng). Test tối giản (CLAUDE.md).
 
 - [x] 13A-1 server xong 12/12 (mã: xem commit "13A-1" trên nhánh `automation`). Bảng + migration `0066_automation`, actor `chainDepth`/`runId` (tuỳ chọn, qua `toActorRef`), quyền cây/cá nhân, 14 lệnh `automation.*`, danh mục node 39 loại, bộ giải biến/công thức, `TEST_DB_NAME`. Test: `pnpm typecheck`, `pnpm lint` sạch; `TEST_DB_NAME=soe_hub_test_auto pnpm exec vitest run` `automation-model` 27 pass, `automation-expressions` 15 pass, `ai-connections` 12 pass, `journal` pass, 15 file module dùng actor/outbox (auth, org, feedback, files, notify, workspace-*, onboarding-workhub, permissions, tokens…) 329 pass / 0 fail / 0 skip. Còn đỏ nhưng **không phải của 13A-1**: `ban-do-code` (dòng 654 `components/ui/v2.tsx` do V1-A trên `dev`), `openapi` "Bruno covers every endpoint" (thiếu Bruno của V1-S1/S2 trên `dev` và 14 lệnh `automation.*`: để 13E / V1-T). OpenAPI `docs/api/openapi.json` đã sinh lại. Quyết định: `design/module13-quyet-dinh-khi-code.md` mục 13A-1. Bản đồ: `design/ban-do-code.md` mục Module 13.
