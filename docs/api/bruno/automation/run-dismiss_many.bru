@@ -1,0 +1,30 @@
+meta {
+  name: automation.run.dismiss_many
+  type: http
+  seq: 33
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-runs/dismiss-many
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Đánh dấu nhiều lượt lỗi là đã xử lý một lượt (dùng cho một nhóm lỗi ở Cần xử lý).
+  Quyền: `automation:automation:use`.
+}

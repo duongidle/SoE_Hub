@@ -13,7 +13,7 @@ import { columnTypeDef } from "../datahub/column-types";
 import { type StepData } from "./expressions";
 import { isOperationAllowedForAutomation } from "./policy";
 import { markIndexDirty } from "./matcher";
-import { nodeDef } from "./node-catalog";
+import { nodeDef, stepName } from "./node-catalog";
 import { MAX_ITERATION, STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
 import { evaluateCondition, type ConditionSpec } from "./expressions";
 import { MAX_STEPS_PER_RUN, STALE_RUN_MS, setRunnerWaker, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
@@ -215,7 +215,7 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
             data[nodeId] = { error: error.message };
             return walkChildren(node, iteration, undefined);
           }
-          end = { status: "failed", reason: `Bước "${node.label || node.id}" lỗi: ${err.message}`, steps };
+          end = { status: "failed", reason: `Bước "${stepName(node)}" lỗi: ${err.message}`, steps };
           return false;
         }
       }
@@ -245,7 +245,7 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
     for (let i = 0; i < total; i++) {
       const inner = iteration * 1000 + i + 1;
       if (inner > MAX_ITERATION) {
-        end = { status: "failed", reason: `Vòng lặp "${node.label || node.id}" lồng quá sâu.`, steps };
+        end = { status: "failed", reason: `Vòng lặp "${stepName(node)}" lồng quá sâu.`, steps };
         return false;
       }
       data[node.id] = { item: items[i], index: i, total };
@@ -288,6 +288,16 @@ async function labelled(db: Executor, actor: Actor, tableId: string, values: Rec
   return out;
 }
 
+/** The name of a row as people call it: the company name of a deal, else the first text column that has a value (only cells the automation can read are in `row`). Cut to 80 characters. */
+async function rowTitle(db: Executor, tableId: string, row: Record<string, unknown>): Promise<string | null> {
+  const cols = (await db.execute(sql`SELECT key FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL AND (type = 'text' OR role = 'ten_cong_ty') ORDER BY (role IS NOT DISTINCT FROM 'ten_cong_ty') DESC, position, id`)).rows as { key: string }[];
+  for (const c of cols) {
+    const v = row[c.key];
+    if (typeof v === "string" && v.trim()) return v.trim().slice(0, 80);
+  }
+  return null;
+}
+
 /**
  * The first node: reads the row of the trigger as the automation (its rights), waits for the formulas of the write (`consistent_after`), then checks the condition of
  * the trigger and "only when it becomes true". A string back = the run ends as skipped with that reason.
@@ -307,7 +317,7 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
     if (!tableId && rowId) tableId = ((await env.db.execute(sql`SELECT table_id FROM dh_rows WHERE /*scope:system*/ id = ${rowId}::uuid`)).rows[0] as { table_id: string } | undefined)?.table_id;
     if (!tableId || !rowId) return {};
     const call = (op: string, input: Record<string, unknown>) => env.call(op, input, { node: node.id, iteration: 0, tag: op });
-    let out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> };
+    let out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown>; row_title?: string | null };
     try {
       if (t.kind === "row.deleted") {
         const old = Object.fromEntries(Object.entries(t.changes ?? {}).map(([k, c]) => [k, c.old]));
@@ -326,6 +336,7 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
       if (e instanceof StepError && (e.code === "not_found" || e.code === "forbidden")) return NO_ACCESS_REASON;
       throw e;
     }
+    out.row_title = await rowTitle(env.db, tableId, out.row);
     if (t.needs_match && f.mode === "real" && cfg.condition) {
       const now = evaluateCondition(cfg.condition, { [node.id]: out }, env.now);
       if (!now.ok) throw new StepError("formula_error", now.error.message, now.error);
@@ -383,7 +394,7 @@ async function dateVn(env: StepEnv, tableId: string, row: Record<string, unknown
   return vnShow(day);
 }
 
-async function richTriggerOutput(env: StepEnv, t: RunTrigger, D: Record<string, unknown>, tableId: string, out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown> }): Promise<unknown> {
+async function richTriggerOutput(env: StepEnv, t: RunTrigger, D: Record<string, unknown>, tableId: string, out: { row_id: string; row: Record<string, unknown>; changes: Record<string, unknown>; row_title?: string | null }): Promise<unknown> {
   if (t.kind === "date_offset") return { ...out, due_at: t.due_at ?? null, offset_index: t.offset_index ?? 0, date_vn: await dateVn(env, tableId, out.row), ...(await dealOfRow(env, tableId, out)) };
   if (t.kind.startsWith("deal.")) {
     const base = { ...out, deal_id: out.row_id, deal_name: (await dealOfRow(env, tableId, out)).deal_name, deal: out.row };

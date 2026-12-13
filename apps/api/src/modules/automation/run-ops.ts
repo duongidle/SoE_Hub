@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, FilterSchema } from "@soe/shared";
-import { automationRuns, automations, automationRunSteps, automationVersions, newId, type AutomationRow, type Db } from "@soe/db";
+import { automationRuns, automations, automationRunSteps, automationVersions, newId, type AutomationRow, type Db, type Executor } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import type { OperationExecutor } from "../../core/executor";
 import { defineCommand, defineQuery, type Registry } from "../../core/registry";
@@ -11,9 +11,10 @@ import { loadTableAccess } from "../datahub/access";
 import { listRows } from "../datahub/rows-read";
 import { TableSchema } from "../datahub/table-schema";
 import { load, visibleSql, who, type Ctx } from "./access";
-import { nodeDef } from "./node-catalog";
+import { nodeDef, stepName } from "./node-catalog";
 import { parseFlowStructure } from "./publish-check";
 import { NO_MATCH_REASON, runFlow, triggerStart, type FlowResult } from "./runner";
+import { runExtras } from "./run-view";
 import { buildTree, parseFlow, type RunTrigger, type TriggerKind } from "./run-model";
 
 /** Module 13 (13A-2): reading and handling runs, running by hand, the trial run. Design `module13-automation.md` 4, 5, 8.5. */
@@ -42,9 +43,19 @@ const RunOut = z.object({
   started_at: z.string().nullable(),
   finished_at: z.string().nullable(),
   dismissed: z.boolean(),
+  /** What started it, as a sentence ("Dòng ACME được thêm"), and the name in it to set in bold. */
+  event_text: z.string(),
+  event_subject: z.string().nullable(),
+  /** Steps that ran and succeeded of the steps in the flow. */
+  steps_done: z.number().int(),
+  steps_total: z.number().int(),
 });
 type RunRowJoined = { run: typeof automationRuns.$inferSelect; name: string; kind: string; versionNo: number | null };
-const runOut = (r: RunRowJoined) => ({
+const runOuts = async (db: Executor, rows: RunRowJoined[]) => {
+  const extras = await runExtras(db, rows.map((r) => ({ id: r.run.id, trigger: r.run.trigger, createdAt: r.run.createdAt })));
+  return rows.map((r) => ({ ...runBase(r), ...extras.get(r.run.id)! }));
+};
+const runBase = (r: RunRowJoined) => ({
   id: r.run.id, automation_id: r.run.automationId, automation_name: r.name, kind: r.kind as "tree" | "personal", status: r.run.status as z.infer<typeof RUN_STATUS>, reason: r.run.reason, trigger: r.run.trigger,
   chain_depth: r.run.chainDepth, version: r.versionNo, created_at: iso(r.run.createdAt)!, started_at: iso(r.run.startedAt), finished_at: iso(r.run.finishedAt), dismissed: !!r.run.dismissedAt,
 });
@@ -77,6 +88,8 @@ function decodeCursor(c: string): { t: string; id: string } {
 
 const KIND_OF: Record<string, TriggerKind> = { "trigger.row.created": "row.created", "trigger.row.updated": "row.updated", "trigger.row.changed": "row.changed", "trigger.row.deleted": "row.deleted", "trigger.schedule": "schedule", "trigger.manual": "manual" };
 const MANUAL_MAX = 1000;
+/** Runs one "many" command or one attention list takes up. */
+const MANY_MAX = 1000;
 
 /** Throws out of the trial transaction so it rolls back, carrying the result. */
 class Rollback extends Error {
@@ -126,7 +139,7 @@ export const automationRunOperations = (registry: () => Registry) => [
         .limit(i.limit + 1);
       const page = rows.slice(0, i.limit);
       const last = page[page.length - 1];
-      return { items: page.map(runOut), nextCursor: rows.length > i.limit && last ? encodeCursor(last.run.createdAt, last.run.id) : null };
+      return { items: await runOuts(ctx.db, page), nextCursor: rows.length > i.limit && last ? encodeCursor(last.run.createdAt, last.run.id) : null };
     },
   }),
 
@@ -143,7 +156,7 @@ export const automationRunOperations = (registry: () => Registry) => [
       const steps = await ctx.db.select().from(automationRunSteps).where(and(systemScope(), eq(automationRunSteps.runId, i.id))).orderBy(automationRunSteps.startedAt, automationRunSteps.id);
       const [v] = r.run.versionId ? await ctx.db.select({ flow: automationVersions.flow }).from(automationVersions).where(and(systemScope(), eq(automationVersions.id, r.run.versionId))).limit(1) : [];
       return {
-        ...runOut(r),
+        ...(await runOuts(ctx.db, [r]))[0]!,
         steps: steps.map((s) => ({ node_id: s.nodeId, iteration: s.iteration, status: s.status, input: s.input, output: s.output, error: s.error, attempts: s.attempts, started_at: iso(s.startedAt), finished_at: iso(s.finishedAt) })),
         flow: v?.flow ?? null,
       };
@@ -207,13 +220,69 @@ export const automationRunOperations = (registry: () => Registry) => [
     },
   }),
 
+  defineCommand({
+    name: "automation.run.retry_many",
+    summary: "Chạy lại nhiều lượt lỗi, bị huỷ hoặc bị bỏ qua một lượt (dùng cho một nhóm lỗi ở Cần xử lý). Mỗi lượt theo đúng luật của Chạy lại một lượt.",
+    description: "Lượt không chạy lại được (đã kết thúc tốt, không khớp điều kiện, automation đang tắt) được bỏ qua và đếm ở `skipped`. Tối đa 1.000 lượt một lần.",
+    permission: PERM,
+    aiAllowed: false,
+    input: z.object({ ids: z.array(Id).min(1).max(MANY_MAX) }),
+    output: z.object({ retried: z.number().int(), skipped: z.number().int() }),
+    http: { method: "POST", path: "/automation-runs/retry-many", status: 201 },
+    handler: async (ctx, i) => {
+      const retry = registry().get("automation.run.retry")!;
+      let retried = 0;
+      let skipped = 0;
+      for (const id of new Set(i.ids)) {
+        try {
+          await retry.handler(ctx as never, { id });
+          retried++;
+        } catch (e) {
+          if (e instanceof AppError && (e.code === "conflict" || e.code === "not_found")) skipped++;
+          else throw e;
+        }
+      }
+      return { retried, skipped };
+    },
+  }),
+
+  defineCommand({
+    name: "automation.run.dismiss_many",
+    summary: "Đánh dấu nhiều lượt lỗi là đã xử lý một lượt (dùng cho một nhóm lỗi ở Cần xử lý).",
+    description: "Lượt không phải lỗi được bỏ qua và đếm ở `skipped`. Tối đa 1.000 lượt một lần.",
+    permission: PERM,
+    aiAllowed: true,
+    input: z.object({ ids: z.array(Id).min(1).max(MANY_MAX) }),
+    output: z.object({ dismissed: z.number().int(), skipped: z.number().int() }),
+    http: { method: "POST", path: "/automation-runs/dismiss-many" },
+    handler: async (ctx, i) => {
+      const dismiss = registry().get("automation.run.dismiss")!;
+      let dismissed = 0;
+      let skipped = 0;
+      for (const id of new Set(i.ids)) {
+        try {
+          await dismiss.handler(ctx as never, { id });
+          dismissed++;
+        } catch (e) {
+          if (e instanceof AppError && (e.code === "conflict" || e.code === "not_found")) skipped++;
+          else throw e;
+        }
+      }
+      return { dismissed, skipped };
+    },
+  }),
+
   defineQuery({
     name: "automation.attention.list",
-    summary: "Cần xử lý: lượt lỗi chưa đánh dấu đã xử lý (90 ngày gần đây) và automation đang tạm dừng.",
+    summary: "Cần xử lý: lượt lỗi chưa đánh dấu đã xử lý (90 ngày gần đây) gộp theo automation + bước lỗi + mã lỗi, và automation đang tạm dừng.",
+    description: "Mỗi nhóm có `count`, mọi `run_ids` của nhóm (tối đa 1.000) và lượt mới nhất (`latest`). Chạy lại hoặc đánh dấu cả nhóm bằng `automation.run.retry_many` / `automation.run.dismiss_many`.",
     permission: PERM,
     aiAllowed: true,
     input: z.object({ limit: z.coerce.number().int().min(1).max(200).default(100) }),
-    output: z.object({ runs: z.array(RunOut), paused: z.array(z.object({ id: Id, name: z.string(), kind: z.enum(["tree", "personal"]), paused_reason: z.string().nullable(), updated_at: z.string() })) }),
+    output: z.object({
+      groups: z.array(z.object({ key: z.string(), count: z.number().int(), run_ids: z.array(Id), latest: RunOut, step_name: z.string().nullable(), error_code: z.string().nullable() })),
+      paused: z.array(z.object({ id: Id, name: z.string(), kind: z.enum(["tree", "personal"]), paused_reason: z.string().nullable(), updated_at: z.string() })),
+    }),
     http: { method: "GET", path: "/automation-attention" },
     handler: async (ctx, i) => {
       const w = await who(ctx);
@@ -224,9 +293,31 @@ export const automationRunOperations = (registry: () => Registry) => [
         .leftJoin(automationVersions, eq(automationVersions.id, automationRuns.versionId))
         .where(and(systemScope(), isNull(automations.deletedAt), visibleSql(w), eq(automationRuns.status, "failed"), isNull(automationRuns.dismissedAt), sql`${automationRuns.createdAt} > now() - interval '90 days'`))
         .orderBy(desc(automationRuns.createdAt), desc(automationRuns.id))
-        .limit(i.limit);
+        .limit(MANY_MAX);
+      // The step that failed and its error code, one query for all (a run that failed outside a step has neither: it is grouped by its reason).
+      const why = new Map<string, { node_id: string; code: string | null; node: { type: string; label?: string; id: string } | null }>();
+      if (failed.length) {
+        const r = await ctx.db.execute(sql`SELECT DISTINCT ON (s.run_id) s.run_id, s.node_id, s.error ->> 'code' AS code,
+            (SELECT n FROM jsonb_array_elements(v.flow -> 'nodes') n WHERE n ->> 'id' = s.node_id LIMIT 1) AS node
+          FROM automation_run_steps s JOIN automation_runs r ON r.id = s.run_id LEFT JOIN automation_versions v ON v.id = r.version_id
+          WHERE /*scope:system*/ s.run_id = ANY(${`{${failed.map((x) => x.run.id).join(",")}}`}::uuid[]) AND s.status = 'failed' ORDER BY s.run_id, s.started_at DESC`);
+        for (const x of r.rows as { run_id: string; node_id: string; code: string | null; node: { type: string; label?: string; id: string } | null }[]) why.set(x.run_id, x);
+      }
+      const groups = new Map<string, { key: string; rows: RunRowJoined[]; step_name: string | null; error_code: string | null }>();
+      for (const r of failed) {
+        const y = why.get(r.run.id);
+        const key = `${r.run.automationId}|${y ? `${y.node_id}|${y.code ?? ""}` : `reason|${r.run.reason ?? ""}`}`;
+        const g = groups.get(key);
+        if (g) g.rows.push(r);
+        else groups.set(key, { key, rows: [r], step_name: y?.node ? stepName(y.node) : null, error_code: y?.code ?? null });
+      }
+      const top = [...groups.values()].slice(0, i.limit);
+      const latest = await runOuts(ctx.db, top.map((g) => g.rows[0]!));
       const paused = await ctx.db.select().from(automations).where(and(systemScope(), isNull(automations.deletedAt), visibleSql(w), eq(automations.status, "paused"))).orderBy(desc(automations.updatedAt)).limit(i.limit);
-      return { runs: failed.map(runOut), paused: paused.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "tree" | "personal", paused_reason: a.pausedReason, updated_at: iso(a.updatedAt)! })) };
+      return {
+        groups: top.map((g, n) => ({ key: g.key, count: g.rows.length, run_ids: g.rows.map((x) => x.run.id), latest: latest[n]!, step_name: g.step_name, error_code: g.error_code })),
+        paused: paused.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "tree" | "personal", paused_reason: a.pausedReason, updated_at: iso(a.updatedAt)! })),
+      };
     },
   }),
 

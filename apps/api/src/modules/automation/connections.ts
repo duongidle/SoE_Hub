@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, toActorRef } from "@soe/shared";
 import { automationConnections, softDelete, versionedUpdate, type Executor } from "@soe/db";
@@ -33,6 +33,8 @@ const Out = z.object({
   tree_manager_id: Id.nullable(),
   owner_name: z.string().nullable(),
   has_secret: z.literal(true),
+  /** Automations (not deleted) whose draft has an HTTP step that uses this connection. */
+  used_by: z.number().int(),
   version: z.number().int(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -40,10 +42,17 @@ const Out = z.object({
 type Row = typeof automationConnections.$inferSelect;
 
 async function toOut(db: Executor, rows: Row[]) {
+  const used = new Map<string, number>();
+  if (rows.length) {
+    const r = await db.execute(sql`SELECT c.id, count(a.id)::int AS n FROM automation_connections c
+      JOIN automations a ON a.deleted_at IS NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(a.draft -> 'nodes', '[]'::jsonb)) nd WHERE nd -> 'config' ->> 'connection_id' = c.id::text)
+      WHERE /*scope:system*/ c.id = ANY(${`{${rows.map((x) => x.id).join(",")}}`}::uuid[]) GROUP BY c.id`);
+    for (const x of r.rows as { id: string; n: number }[]) used.set(x.id, x.n);
+  }
   const names = await namesOf(db, [...new Set(rows.map((r) => r.ownerUserId ?? r.treeManagerId).filter((x): x is string => !!x))]);
   return rows.map((r) => ({
     id: r.id, kind: r.kind as "tree" | "personal", name: r.name, auth_kind: r.authKind as (typeof AUTH_KINDS)[number], header_name: ((r.meta as { header_name?: string } | null)?.header_name) ?? null,
-    owner_user_id: r.ownerUserId, tree_manager_id: r.treeManagerId, owner_name: names.get((r.ownerUserId ?? r.treeManagerId)!)?.full_name ?? null, has_secret: true as const,
+    owner_user_id: r.ownerUserId, tree_manager_id: r.treeManagerId, owner_name: names.get((r.ownerUserId ?? r.treeManagerId)!)?.full_name ?? null, has_secret: true as const, used_by: used.get(r.id) ?? 0,
     version: r.version, created_at: iso(r.createdAt)!, updated_at: iso(r.updatedAt)!,
   }));
 }

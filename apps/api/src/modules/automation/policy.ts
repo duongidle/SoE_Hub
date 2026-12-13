@@ -1,4 +1,5 @@
 import type { Operation } from "../../core/types";
+import { MENU_LABELS, type MenuRef } from "../../core/ai-policy";
 
 /**
  * What an automation may call (design module13 3, "Luật cứng"). ONE function: `publish_check` uses it to refuse a flow that calls a closed
@@ -23,3 +24,15 @@ export function isOperationAllowedForAutomation(op: Pick<Operation, "name" | "ai
   if (op.ai.forbidden) return { allowed: false, reason: "forbidden_group", message: `Thao tác ${op.name} thuộc nhóm bị cấm với automation.` };
   return { allowed: true };
 }
+
+/**
+ * The name of an operation as people read it in "Gọi thao tác" (13F-C): the first clause of its summary, before a colon, a bracket or the first full stop, cut at 70 characters.
+ * "Sửa biểu đồ (gửi lại cả JSON mới…). Chỉ chủ datahub." reads "Sửa biểu đồ". One place, so no screen invents its own.
+ */
+export function operationLabel(summary: string): string {
+  const first = (summary.split(/\.(?:\s|$)|[:(—]/)[0] ?? "").trim().replace(/[.,;`]+$/, "");
+  const cut = first.length > 70 ? `${first.slice(0, 69).trimEnd()}…` : first;
+  return cut ? cut[0]!.toUpperCase() + cut.slice(1) : summary.slice(0, 70);
+}
+/** The group of an operation = the menu it belongs to ("Quản lý Deal", "Datahub", "Workspace"…). */
+export const operationGroupLabel = (menu: MenuRef): string => (menu === "none" ? "Khác" : menu === "by_target" ? MENU_LABELS.datahub : MENU_LABELS[menu]);

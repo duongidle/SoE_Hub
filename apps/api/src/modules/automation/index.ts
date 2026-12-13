@@ -13,7 +13,7 @@ import { readSetting } from "../system/settings-catalog";
 import { AUTOMATION_SETTINGS } from "./settings";
 import { canManage, load, visibleSql, who, type Ctx, type Who } from "./access";
 import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-catalog";
-import { isOperationAllowedForAutomation } from "./policy";
+import { isOperationAllowedForAutomation, operationGroupLabel, operationLabel } from "./policy";
 import { checkFlow, FlowIssueSchema, parseFlowStructure, type FlowIssue } from "./publish-check";
 import { ensureWebhooks } from "./webhooks";
 import { AUTOMATION_TEMPLATES, TEMPLATE_KEYS } from "./templates";
@@ -104,15 +104,23 @@ const Summary = z.object({
   failed_24h: z.number().int(),
   /** Runs of the last 24 hours (hidden "no match" runs are not counted). */
   runs_24h: z.number().int(),
+  /** The trigger of the running version (the draft when it was never published): the list prints its sentence without loading each draft. */
+  trigger: z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) }).nullable(),
 });
 const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
 
-async function publishedNumbers(db: Executor, rows: AutomationRow[]): Promise<Map<string, number>> {
+type TriggerOut = { id: string; type: string; config: Record<string, unknown> };
+async function publishedNumbers(db: Executor, rows: AutomationRow[]): Promise<Map<string, { version: number; trigger: TriggerOut | null }>> {
   const ids = rows.map((r) => r.publishedVersionId).filter((x): x is string => !!x);
   if (!ids.length) return new Map();
-  const r = await db.execute(sql`SELECT id, version FROM automation_versions WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
-  return new Map((r.rows as { id: string; version: number }[]).map((x) => [x.id, x.version]));
+  const r = await db.execute(sql`SELECT id, version, (SELECT jsonb_build_object('id', n ->> 'id', 'type', n ->> 'type', 'config', coalesce(n -> 'config', '{}'::jsonb)) FROM jsonb_array_elements(flow -> 'nodes') n WHERE n ->> 'type' LIKE 'trigger.%' LIMIT 1) AS trigger
+    FROM automation_versions WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
+  return new Map((r.rows as { id: string; version: number; trigger: TriggerOut | null }[]).map((x) => [x.id, { version: x.version, trigger: x.trigger }]));
 }
+const draftTrigger = (a: AutomationRow): TriggerOut | null => {
+  const n = ((a.draft as Flow | null)?.nodes ?? []).find((x) => x.type.startsWith("trigger."));
+  return n ? { id: n.id, type: n.type, config: (n.config ?? {}) as Record<string, unknown> } : null;
+};
 const nodeCount = (a: AutomationRow): number => ((a.draft as Flow | null)?.nodes?.length ?? 0);
 async function summaries(db: Executor, rows: AutomationRow[]) {
   const nums = await publishedNumbers(db, rows);
@@ -121,7 +129,8 @@ async function summaries(db: Executor, rows: AutomationRow[]) {
   return rows.map((a) => ({
     id: a.id, kind: a.kind as "tree" | "personal", name: a.name, description: a.description, status: a.status as "draft" | "active" | "paused", paused_reason: a.pausedReason,
     owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, owner_name: names.get((a.ownerUserId ?? a.treeManagerId)!)?.full_name ?? null,
-    node_count: nodeCount(a), published_version: a.publishedVersionId ? (nums.get(a.publishedVersionId) ?? null) : null, version: a.version,
+    node_count: nodeCount(a), published_version: a.publishedVersionId ? (nums.get(a.publishedVersionId)?.version ?? null) : null, version: a.version,
+    trigger: (a.publishedVersionId ? nums.get(a.publishedVersionId)?.trigger : null) ?? draftTrigger(a),
     created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
     last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0, runs_24h: stats.get(a.id)?.runs ?? 0,
   }));
@@ -506,7 +515,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
           groups: NODE_GROUPS.map((g) => ({ key: g, label: NODE_GROUP_LABELS[g] })),
           limits: { max_nodes: AUTOMATION_MAX_NODES },
           nodes: allNodeDefs().map((d) => ({ type: d.type, group: d.group, label: d.label, description: d.description, handles: d.handles, on_error: d.onError, retryable: d.retryable, config_schema: schema(d.config, "input"), output_fields: d.outputSchema({}) })),
-          operations: ops.map((o) => ({ name: o.name, summary: o.summary, kind: o.kind })),
+          operations: ops.map((o) => ({ name: o.name, summary: o.summary, kind: o.kind, label: operationLabel(o.summary), group: o.ai?.menu ?? "none", group_label: operationGroupLabel(o.ai?.menu ?? "none") })),
           operation_detail: picked && isOperationAllowedForAutomation(picked).allowed ? { name: picked.name, summary: picked.summary, description: picked.description ?? null, kind: picked.kind, input_schema: schema(picked.input, "input"), output_schema: schema(picked.output, "output") } : null,
           output_fields: outFor ?? null,
         };

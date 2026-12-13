@@ -1,0 +1,30 @@
+meta {
+  name: automation.run.retry_many
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-runs/retry-many
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Chạy lại nhiều lượt lỗi, bị huỷ hoặc bị bỏ qua một lượt (dùng cho một nhóm lỗi ở Cần xử lý). Mỗi lượt theo đúng luật của Chạy lại một lượt.
+  Quyền: `automation:automation:use`.
+}

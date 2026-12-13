@@ -277,9 +277,9 @@ describe("permissions of a run", () => {
     expect(d.steps.find((s) => s.node_id === "n1")!.error.code).toMatch(/not_found|forbidden/);
     expect(((await t.c.db.db.execute(sql`SELECT count(*)::int AS n FROM dh_rows WHERE /*scope:system*/ table_id = ${theirs.tableId}::uuid`)).rows[0] as { n: number }).n).toBe(0);
     expect((await inbox(userA1)).some((n) => n.type === "automation.run_failed")).toBe(true);
-    expect((await userA1("automation.attention.list")).runs.map((r: { id: string }) => r.id)).toContain(run!.id);
+    expect((await userA1("automation.attention.list")).groups.flatMap((g: { run_ids: string[] }) => g.run_ids)).toContain(run!.id);
     await userA1("automation.run.dismiss", { id: run!.id });
-    expect((await userA1("automation.attention.list")).runs.map((r: { id: string }) => r.id)).not.toContain(run!.id);
+    expect((await userA1("automation.attention.list")).groups.flatMap((g: { run_ids: string[] }) => g.run_ids)).not.toContain(run!.id);
   });
 
   it("an automation never ticks a task only a person may tick (human_only)", async () => {

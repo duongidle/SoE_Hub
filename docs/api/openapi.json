@@ -34537,6 +34537,37 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "trigger": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "config": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "type",
+                                  "config"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -34556,7 +34587,8 @@
                           "updated_at",
                           "last_run_at",
                           "failed_24h",
-                          "runs_24h"
+                          "runs_24h",
+                          "trigger"
                         ],
                         "additionalProperties": false
                       }
@@ -34858,6 +34890,37 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trigger": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -34920,6 +34983,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "trigger",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35158,6 +35222,37 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trigger": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35220,6 +35315,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "trigger",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -35524,6 +35620,37 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trigger": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -35586,6 +35713,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "trigger",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -36030,6 +36158,37 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trigger": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -36092,6 +36251,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "trigger",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -37613,6 +37773,37 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trigger": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -37675,6 +37866,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "trigger",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -38084,6 +38276,37 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trigger": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -38146,6 +38369,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "trigger",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -38479,6 +38703,11 @@
                             "type": "boolean",
                             "const": true
                           },
+                          "used_by": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -38501,6 +38730,7 @@
                           "tree_manager_id",
                           "owner_name",
                           "has_secret",
+                          "used_by",
                           "version",
                           "created_at",
                           "updated_at"
@@ -38735,6 +38965,11 @@
                           "type": "boolean",
                           "const": true
                         },
+                        "used_by": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -38757,6 +38992,7 @@
                         "tree_manager_id",
                         "owner_name",
                         "has_secret",
+                        "used_by",
                         "version",
                         "created_at",
                         "updated_at"
@@ -38994,6 +39230,11 @@
                           "type": "boolean",
                           "const": true
                         },
+                        "used_by": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -39016,6 +39257,7 @@
                         "tree_manager_id",
                         "owner_name",
                         "has_secret",
+                        "used_by",
                         "version",
                         "created_at",
                         "updated_at"
@@ -39793,6 +40035,25 @@
                           },
                           "dismissed": {
                             "type": "boolean"
+                          },
+                          "event_text": {
+                            "type": "string"
+                          },
+                          "event_subject": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "steps_done": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "steps_total": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -39808,7 +40069,11 @@
                           "created_at",
                           "started_at",
                           "finished_at",
-                          "dismissed"
+                          "dismissed",
+                          "event_text",
+                          "event_subject",
+                          "steps_done",
+                          "steps_total"
                         ],
                         "additionalProperties": false
                       }
@@ -39999,6 +40264,25 @@
                         "dismissed": {
                           "type": "boolean"
                         },
+                        "event_text": {
+                          "type": "string"
+                        },
+                        "event_subject": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "steps_done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "steps_total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "steps": {
                           "type": "array",
                           "items": {
@@ -40066,6 +40350,10 @@
                         "started_at",
                         "finished_at",
                         "dismissed",
+                        "event_text",
+                        "event_subject",
+                        "steps_done",
+                        "steps_total",
                         "steps",
                         "flow"
                       ],
@@ -40624,10 +40912,345 @@
         ]
       }
     },
+    "/api/v1/automation-runs/retry-many": {
+      "post": {
+        "operationId": "automation.run.retry_many",
+        "summary": "Chạy lại nhiều lượt lỗi, bị huỷ hoặc bị bỏ qua một lượt (dùng cho một nhóm lỗi ở Cần xử lý). Mỗi lượt theo đúng luật của Chạy lại một lượt.",
+        "description": "Lượt không chạy lại được (đã kết thúc tốt, không khớp điều kiện, automation đang tắt) được bỏ qua và đếm ở `skipped`. Tối đa 1.000 lượt một lần.",
+        "tags": [
+          "automation"
+        ],
+        "x-command-name": "automation.run.retry_many",
+        "x-ai-allowed": false,
+        "x-permission": "automation:automation:use",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "retried": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "skipped": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "retried",
+                        "skipped"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automation-runs/dismiss-many": {
+      "post": {
+        "operationId": "automation.run.dismiss_many",
+        "summary": "Đánh dấu nhiều lượt lỗi là đã xử lý một lượt (dùng cho một nhóm lỗi ở Cần xử lý).",
+        "description": "Lượt không phải lỗi được bỏ qua và đếm ở `skipped`. Tối đa 1.000 lượt một lần.",
+        "tags": [
+          "automation"
+        ],
+        "x-command-name": "automation.run.dismiss_many",
+        "x-ai-allowed": true,
+        "x-permission": "automation:automation:use",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "dismissed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "skipped": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "dismissed",
+                        "skipped"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/automation-attention": {
       "get": {
         "operationId": "automation.attention.list",
-        "summary": "Cần xử lý: lượt lỗi chưa đánh dấu đã xử lý (90 ngày gần đây) và automation đang tạm dừng.",
+        "summary": "Cần xử lý: lượt lỗi chưa đánh dấu đã xử lý (90 ngày gần đây) gộp theo automation + bước lỗi + mã lỗi, và automation đang tạm dừng.",
+        "description": "Mỗi nhóm có `count`, mọi `run_ids` của nhóm (tối đa 1.000) và lượt mới nhất (`latest`). Chạy lại hoặc đánh dấu cả nhóm bằng `automation.run.retry_many` / `automation.run.dismiss_many`.",
         "tags": [
           "automation"
         ],
@@ -40661,100 +41284,165 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "runs": {
+                        "groups": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                              },
-                              "automation_id": {
-                                "type": "string",
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                              },
-                              "automation_name": {
+                              "key": {
                                 "type": "string"
                               },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "tree",
-                                  "personal"
-                                ]
-                              },
-                              "status": {
-                                "type": "string",
-                                "enum": [
-                                  "queued",
-                                  "running",
-                                  "waiting",
-                                  "succeeded",
-                                  "failed",
-                                  "skipped",
-                                  "cancelled"
-                                ]
-                              },
-                              "reason": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "trigger": {},
-                              "chain_depth": {
+                              "count": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
-                              "version": {
-                                "anyOf": [
-                                  {
+                              "run_ids": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                              },
+                              "latest": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "automation_id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "automation_name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "tree",
+                                      "personal"
+                                    ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "queued",
+                                      "running",
+                                      "waiting",
+                                      "succeeded",
+                                      "failed",
+                                      "skipped",
+                                      "cancelled"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "trigger": {},
+                                  "chain_depth": {
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
-                                  {
-                                    "type": "null"
+                                  "version": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "created_at": {
+                                    "type": "string"
+                                  },
+                                  "started_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "finished_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "dismissed": {
+                                    "type": "boolean"
+                                  },
+                                  "event_text": {
+                                    "type": "string"
+                                  },
+                                  "event_subject": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "steps_done": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "steps_total": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
-                                ]
+                                },
+                                "required": [
+                                  "id",
+                                  "automation_id",
+                                  "automation_name",
+                                  "kind",
+                                  "status",
+                                  "reason",
+                                  "trigger",
+                                  "chain_depth",
+                                  "version",
+                                  "created_at",
+                                  "started_at",
+                                  "finished_at",
+                                  "dismissed",
+                                  "event_text",
+                                  "event_subject",
+                                  "steps_done",
+                                  "steps_total"
+                                ],
+                                "additionalProperties": false
                               },
-                              "created_at": {
-                                "type": "string"
-                              },
-                              "started_at": {
+                              "step_name": {
                                 "type": [
                                   "string",
                                   "null"
                                 ]
                               },
-                              "finished_at": {
+                              "error_code": {
                                 "type": [
                                   "string",
                                   "null"
                                 ]
-                              },
-                              "dismissed": {
-                                "type": "boolean"
                               }
                             },
                             "required": [
-                              "id",
-                              "automation_id",
-                              "automation_name",
-                              "kind",
-                              "status",
-                              "reason",
-                              "trigger",
-                              "chain_depth",
-                              "version",
-                              "created_at",
-                              "started_at",
-                              "finished_at",
-                              "dismissed"
+                              "key",
+                              "count",
+                              "run_ids",
+                              "latest",
+                              "step_name",
+                              "error_code"
                             ],
                             "additionalProperties": false
                           }
@@ -40801,7 +41489,7 @@
                         }
                       },
                       "required": [
-                        "runs",
+                        "groups",
                         "paused"
                       ],
                       "additionalProperties": false

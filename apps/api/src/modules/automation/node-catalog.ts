@@ -8,16 +8,17 @@ import { isTriggerType, NODE_TYPES, type EdgeHandle, type NodeType } from "@soe/
  */
 export const NODE_GROUPS = ["trigger", "logic", "data", "deal", "workhub", "notify", "operation", "external", "code"] as const;
 export type NodeGroup = (typeof NODE_GROUPS)[number];
+/** The group names people read (design module13-giao-dien 1): the web shows these as they are. */
 export const NODE_GROUP_LABELS: Record<NodeGroup, string> = {
-  trigger: "Khởi chạy",
-  logic: "Logic",
+  trigger: "Khi nào chạy",
+  logic: "Điều kiện và lặp",
   data: "Dữ liệu",
   deal: "Quản lý Deal",
   workhub: "Workhub",
   notify: "Thông báo",
-  operation: "Gọi thao tác",
+  operation: "Thao tác khác",
   external: "Bên ngoài",
-  code: "JavaScript",
+  code: "Mã JavaScript",
 };
 
 export type OutputType = "text" | "number" | "boolean" | "date" | "datetime" | "json" | "list" | "person";
@@ -86,6 +87,7 @@ const f = (path: string, label: string, type: OutputType, extra: Partial<OutputF
 const tableId = (c: Record<string, unknown>): string | null => (typeof c.table_id === "string" ? c.table_id : null);
 const rowFields = (c: Record<string, unknown>): OutputField[] => [
   f("row_id", "Mã dòng", "text"),
+  f("row_title", "Tên dòng", "text"),
   f("row", "Dòng", "json", { dynamic: { kind: "table_columns", table_id: tableId(c) } }),
 ];
 const changeFields = (c: Record<string, unknown>): OutputField[] => [
@@ -418,6 +420,8 @@ def("code.js", "code", {
 
 for (const t of NODE_TYPES) if (!defs.has(t)) throw new Error(`Danh mục node thiếu ${t}.`);
 
+/** What a person calls a step in a sentence: the name they gave it, else the name of its type ("Gửi thông báo"), never its id. */
+export const stepName = (node: { label?: string | null; type: string; id: string }): string => node.label?.trim() || nodeDef(node.type)?.label || node.id;
 export const nodeDef = (type: string): NodeTypeDef | undefined => defs.get(type as NodeType);
 export const allNodeDefs = (): NodeTypeDef[] => NODE_TYPES.map((t) => defs.get(t)!);
 export { isTriggerType };
