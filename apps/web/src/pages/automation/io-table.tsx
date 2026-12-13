@@ -14,6 +14,7 @@ const cell = (x: unknown): string => {
   if (x == null || x === "") return "(trống)";
   if (typeof x === "boolean") return x ? "Có" : "Không";
   if (typeof x === "number") return x.toLocaleString("vi-VN");
+  if (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x) && !Number.isNaN(Date.parse(x))) return new Date(x).toLocaleString("vi-VN");
   if (typeof x === "string") return x.length > 140 ? x.slice(0, 140) + "…" : x;
   if (Array.isArray(x)) return x.length === 0 ? "(danh sách trống)" : `${x.length} mục`;
   return "…";

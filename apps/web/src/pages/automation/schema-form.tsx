@@ -277,6 +277,21 @@ function ColumnsInput({ tableId, value, onChange }: { tableId: string; value: st
     </div>
   );
 }
+/** The value of a column in a row: a fixed value (it takes variables) or a formula; the corner link switches between the two. Older drafts hold a bare text: it is a fixed value. */
+function CellInput({ value, onChange, label }: { value: unknown; onChange: (v: unknown) => void; label: string }) {
+  const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const cell = value && typeof value === "object" && !Array.isArray(value) ? (value as Obj) : null;
+  const formula = cell?.mode === "formula";
+  const shown = formula ? text(cell?.formula) : cell ? text(cell.value) : text(value);
+  return (
+    <div className="flex flex-col gap-1">
+      {!ro && <button type="button" onClick={() => onChange(formula ? { mode: "fixed", value: shown } : { mode: "formula", formula: shown })} className="self-end text-xs font-medium text-primary hover:underline">{formula ? "Nhập giá trị" : "Dùng công thức"}</button>}
+      <VarInput value={shown} bracket={formula} onChange={(x) => onChange(formula ? { mode: "formula", formula: x } : { mode: "fixed", value: x })} label={label} placeholder={formula ? "Công thức" : "Giá trị"} />
+    </div>
+  );
+}
+
 const useColumnsOf = (tableId: string) => (useTableColumns(tableId || null).data ?? []);
 
 /** Values of the columns of a row: one line per column, the value takes variables. */
@@ -296,7 +311,7 @@ function ValuesInput({ value, onChange, tableId }: { value: Obj; onChange: (v: O
             <span className="min-w-0 truncate text-xs font-semibold">{cols.find((c) => c.key === k)?.name ?? k}</span>
             {!ro && <Button variant="ghost" className="!px-2" aria-label={`Bỏ cột ${cols.find((c) => c.key === k)?.name ?? k}`} onClick={() => { const n = { ...value }; delete n[k]; onChange(n); }}><Trash2 size={14} aria-hidden /></Button>}
           </div>
-          <VarInput value={text(v)} onChange={(x) => onChange({ ...value, [k]: x })} label={`Giá trị cột ${cols.find((c) => c.key === k)?.name ?? k}`} />
+          <CellInput value={v} onChange={(x) => onChange({ ...value, [k]: x })} label={`Giá trị cột ${cols.find((c) => c.key === k)?.name ?? k}`} />
         </div>
       ))}
       {!ro && tableId && (

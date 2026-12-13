@@ -369,7 +369,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
             )}
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
             {trig ? (
-              <FlowCanvas api={canvasApi} focus={jump} fitKey={String(sidePanel)} />
+              <FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}`} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center" style={{ backgroundImage: "radial-gradient(var(--color-border) 1.2px, transparent 1.2px)", backgroundSize: "18px 18px" }}>
                 {readOnly ? <p className="rounded-[10px] bg-card px-4 py-3 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p> : (
