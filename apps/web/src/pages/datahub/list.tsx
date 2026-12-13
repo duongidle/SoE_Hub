@@ -234,7 +234,7 @@ function DatahubCard({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions
   const rows = dh.tables.reduce((n, t) => n + t.row_count, 0);
   const updated = updatedText(dh.updated_at);
   return (
-    <div className="relative flex h-full flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-[border-color,box-shadow] duration-150 hover:shadow-surface-hover hover:shadow-surface-hover">
+    <div className="relative flex h-full flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-[border-color,box-shadow] duration-150 hover:shadow-surface-hover">
       <Link to="/datahub/$datahubId" params={{ datahubId: dh.id }} className="flex min-w-0 flex-1 flex-col gap-2 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở datahub ${dh.name}`}>
         <span className="flex items-center gap-3">
           <DhIcon icon={dh.icon} />

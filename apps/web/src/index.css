@@ -130,12 +130,12 @@
   --shadow-card: 0 4px 20px -4px rgba(30, 27, 58, 0.05), 0 1px 3px rgba(30, 27, 58, 0.03);
   --shadow-md: 0 10px 30px -8px rgba(30, 27, 58, 0.16), 0 2px 6px rgba(30, 27, 58, 0.06);
   --shadow-lg: 0 24px 60px -12px rgba(30, 27, 58, 0.22), 0 4px 12px rgba(30, 27, 58, 0.06);
-  /* Buttons (mockup Khuon chung): primary has a soft coloured drop and a 1px light top edge; secondary is a 1px inset ring, not a border. */
-  --shadow-btn-primary: 0 1px 2px color-mix(in srgb, var(--primary) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  /* Buttons (mockup Khuon chung): primary has a neutral 1px drop (no coloured glow, V1.2-U9) and a 1px light top edge; secondary is a 1px inset ring, not a border. */
+  --shadow-btn-primary: 0 1px 2px rgba(30, 27, 58, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   --shadow-btn-secondary: inset 0 0 0 1px var(--border), 0 1px 2px rgba(30, 27, 58, 0.04);
   /* Surfaces (mockup): a card is a 1px ring (no border) plus a 1px drop, not a border and a wide soft shadow. */
   --shadow-surface: 0 0 0 1px var(--border-soft), 0 1px 2px rgba(30, 27, 58, 0.04);
-  --shadow-surface-hover: 0 0 0 1px var(--primary-border), 0 2px 8px -2px rgba(30, 27, 58, 0.08);
+  --shadow-surface-hover: 0 0 0 1px var(--primary-border), 0 1px 2px rgba(30, 27, 58, 0.04);
   /* Floating layers (V1-S2): a menu, popover, picker or tooltip = 1px ring + one soft drop, radius 14; a dialog or side panel = the same ring + the big drop, radius 20. No border-border on a layer. */
   --radius-pop: 14px;
   --shadow-pop: 0 0 0 1px var(--border-soft), 0 12px 32px -8px rgba(30, 27, 58, 0.18), 0 2px 6px rgba(30, 27, 58, 0.05);

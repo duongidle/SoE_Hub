@@ -247,7 +247,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
   if (!extended) {
     return (
       <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
-        <div className="flex h-10 items-center gap-2.5 rounded-[10px] border border-transparent bg-muted px-3 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]">
+        <div className="flex h-10 items-center gap-2.5 rounded-[10px] border border-transparent bg-muted px-3 focus-within:border-primary">
           <Plus size={18} aria-hidden className="shrink-0 text-primary" />
           {field}
           {!text && <span className="hidden shrink-0 whitespace-nowrap text-[11px] text-muted-foreground sm:inline">~ list · @ người · $ deal</span>}
