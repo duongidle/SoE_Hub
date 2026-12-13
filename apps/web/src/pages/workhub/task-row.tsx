@@ -94,7 +94,7 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
         </span>
         {task.kind === "meeting" && <Badge tone="ai" className={PILL}>Họp</Badge>}
         {task.status === "review" && <Badge tone="warn" className={PILL}>Chờ duyệt</Badge>}
-        {task.status === "doing" && <Badge tone="info" className={PILL}>Đang làm</Badge>}
+        {task.status === "doing" && <Badge tone="info" className={cn(PILL, "max-sm:hidden")}>Đang làm</Badge>}
         {!open && task.status !== "done" && <Badge className={PILL}>{STATUS_LABEL[task.status]}</Badge>}
         {!!task.child_total && <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground"><ListChecks size={12} aria-hidden />{task.child_done ?? 0}/{task.child_total}</span>}
         {task.recurrence_id && <Repeat size={12} className="shrink-0 text-muted-foreground" aria-label="Việc lặp" />}
@@ -103,7 +103,7 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
         {!missing && task.priority && <span className="sr-only">Ưu tiên {PRIORITY_LABEL[task.priority]}</span>}
         {!missing && listName && <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground sm:inline">{listName}</span>}
         {!missing && <span className="hidden min-w-[70px] justify-end sm:inline-flex"><DueChip task={task} today={today} /></span>}
-        {!missing && who && <PersonDot name={who} />}
+        {!missing && who && <span className="max-sm:hidden"><PersonDot name={who} /></span>}
         {!missing && showAssignee && !task.assignee_name && <Users size={14} className="shrink-0 text-faint" aria-label="Chưa có người nhận" />}
       </button>
       {trailing}

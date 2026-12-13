@@ -17,5 +17,5 @@ export function DialogHead({ title, subtitle }: { title: string; subtitle?: stri
 
 /** The foot of a dialog: a pale band, the quiet button on the left, the main one on the right. */
 export function DialogFoot({ children }: { children: React.ReactNode }) {
-  return <div className="-mx-5 -my-3 flex flex-wrap items-center justify-between gap-2 bg-sidebar px-5 py-3">{children}</div>;
+  return <div className="-mx-6 -my-3.5 flex flex-wrap items-center justify-between gap-2 bg-sidebar px-6 py-3.5">{children}</div>;
 }

@@ -1,5 +1,6 @@
 import { useCommands } from "@/components/command-palette";
-import { Check, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
+import { usePhone } from "./docked";
+import { Check, ChevronDown, ChevronLeft, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input } from "@/components/ui/form";
@@ -92,7 +93,21 @@ function approvalSourceText(src: string, listName?: string): string {
 }
 
 /** The frame of the detail: a fixed column (from 1280px) or the drawer. `foot` is the box to write a comment, pinned at the bottom. */
-function PanelFrame({ docked, title, onClose, head, tabs, foot, pinned, children }: { docked?: boolean; title: string; onClose: () => void; /** The row of the tick, the deadline and the priority: the top of the fixed column (inside the scroll of a drawer). */ head?: React.ReactNode; tabs?: React.ReactNode; foot?: React.ReactNode; /** Pinned to the bottom on a phone (Báo xong). */ pinned?: React.ReactNode; children: React.ReactNode }) {
+function PanelFrame({ docked, phone, title, onClose, head, tabs, foot, pinned, children }: { docked?: boolean; /** A phone: a page of its own (back arrow on top, the buttons pinned to the bottom) instead of a drawer. */ phone?: boolean; title: string; onClose: () => void; /** The row of the tick, the deadline and the priority: the top of the fixed column (inside the scroll of a drawer). */ head?: React.ReactNode; tabs?: React.ReactNode; foot?: React.ReactNode; /** Pinned to the bottom on a phone (Báo xong). */ pinned?: React.ReactNode; children: React.ReactNode }) {
+  if (!docked && phone) {
+    return (
+      <div role="dialog" aria-label={title} data-testid="task-page" className="fixed inset-0 z-[45] flex flex-col bg-card pt-[env(safe-area-inset-top)]">
+        <div className="flex items-center gap-1 border-b border-border-soft px-1.5 py-2">
+          <Button variant="ghost" onClick={onClose} aria-label="Quay lại" data-testid="task-back" className="shrink-0 !px-2"><ChevronLeft size={20} aria-hidden /></Button>
+          <div className="min-w-0 flex-1">{head}</div>
+        </div>
+        {tabs}
+        <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+        {foot && <div className="border-t border-border-soft px-4 py-2">{foot}</div>}
+        {pinned}
+      </div>
+    );
+  }
   if (!docked) return <Drawer title={title} open onClose={onClose} wide subHeader={tabs} footer={foot || pinned ? <>{foot}{pinned}</> : undefined}>{children}</Drawer>;
   return (
     <aside aria-label="Chi tiết việc" data-testid="task-dock" className="flex min-h-0 w-full flex-col border-t border-border-soft bg-card lg:w-[400px] lg:shrink-0 lg:border-l lg:border-t-0">
@@ -107,6 +122,7 @@ function PanelFrame({ docked, title, onClose, head, tabs, foot, pinned, children
 
 /** The detail of one task (design 3.1–3.7, 3.10–3.12), a drawer on the right; the full screen on a phone. */
 export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: string; me: string; /** Opened from this Datahub row. */ rowId?: string; /** A fixed column of the Workhub page instead of a drawer. */ docked?: boolean; onClose: () => void; onOpenTask: (id: string) => void }) {
+  const phone = usePhone();
   const q = useTask(id, rowId);
   const t = q.data;
   const act = useAct();
@@ -131,12 +147,12 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
 
   if (q.isError) {
     return (
-      <PanelFrame docked={docked} title="Việc" onClose={onClose}>
+      <PanelFrame docked={docked} phone={phone} title="Việc" onClose={onClose}>
         <ErrorState error={q.error} onRetry={() => void q.refetch()} title={q.error instanceof ApiError && q.error.status === 404 ? "Việc không còn hoặc bạn không có quyền xem" : "Không tải được việc"} />
       </PanelFrame>
     );
   }
-  if (!t) return <PanelFrame docked={docked} title="Việc" onClose={onClose}><div className="flex flex-col gap-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-40 w-full" /></div></PanelFrame>;
+  if (!t) return <PanelFrame docked={docked} phone={phone} title="Việc" onClose={onClose}><div className="flex flex-col gap-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-40 w-full" /></div></PanelFrame>;
 
   const open = isOpenStatus(t.status);
   const can = t.can;
@@ -206,14 +222,17 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   );
 
   return (
-    <PanelFrame docked={docked} title={t.name} onClose={onClose} head={docked ? head : undefined} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined} pinned={open && t.assignee_id === me && t.status !== "review" ? (
-      <Button className="mt-2 !h-12 w-full text-[15px] sm:hidden" onClick={() => void writes.current.then(() => tick(t))} data-testid="task-done-pinned"><Check size={18} aria-hidden />{t.kind === "meeting" ? "Báo đã họp" : "Báo xong"}</Button>
+    <PanelFrame docked={docked} phone={phone} title={t.name} onClose={onClose} head={docked || phone ? head : undefined} tabs={tabs} foot={tab === "detail" ? <div ref={setComposer} data-testid="comment-slot" /> : undefined} pinned={open && (t.assignee_id === me || phone) ? (
+      <div className="flex gap-2 border-t border-border-soft px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+        <Button variant="secondary" className="!h-12 flex-1 text-[15px]" data-testid="task-focus-pinned" onClick={() => void focusActions.start({ kind: lastKind(), task_id: t.id })}>Focus</Button>
+        {t.assignee_id === me && t.status !== "review" && <Button className="!h-12 flex-[2] text-[15px]" onClick={() => void writes.current.then(() => tick(t))} data-testid="task-done-pinned"><Check size={18} aria-hidden />{t.kind === "meeting" ? "Báo đã họp" : "Báo xong"}</Button>}
+      </div>
     ) : undefined}>
       {tab === "history" ? (
         history.isLoading ? <Skeleton className="h-24 w-full" /> : <HistoryList items={history.data?.items ?? []} />
       ) : (
         <div className="flex flex-col gap-4" data-testid="task-panel">
-          {!docked && head}
+          {!docked && !phone && head}
           <div className="flex items-start gap-2">
             <Input defaultValue={t.name} key={`${t.id}-${t.version}`} aria-label="Tên việc" readOnly={!ownEdit} maxLength={200} className="!h-auto !min-h-0 min-w-0 flex-1 !border-transparent !bg-transparent !px-0 !py-0 text-[17px] font-semibold leading-snug" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void upd({ name: v }); else e.target.value = t.name; }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
             {t.kind === "meeting" && <Badge tone="ai" className="mt-0.5 shrink-0 border-transparent px-2 text-[11px]">Họp</Badge>}

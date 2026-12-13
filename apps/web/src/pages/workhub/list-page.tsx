@@ -1,5 +1,5 @@
 import type { FilterNode } from "@soe/shared";
-import { MoreHorizontal, Pin, PinOff, Settings } from "lucide-react";
+import { MoreHorizontal, Pin, PinOff, Settings, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Select } from "@/components/ui/form";
@@ -156,6 +156,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
         </span>
         <FlagChips flags={list.flags} idleDays={list.idle_days} />
         <span className="ml-auto flex items-center gap-1">
+          {tab === "tl" && <Button className="mr-1" data-testid="docs-upload" onClick={() => document.querySelector<HTMLInputElement>("[data-testid=docs-file-input]")?.click()}><Upload size={15} aria-hidden />Tải tài liệu lên</Button>}
           <Tip label={list.pinned ? "Bỏ ghim" : "Ghim lên đầu thanh bên"}><span><Button variant="ghost" className="!px-2" aria-label={list.pinned ? "Bỏ ghim list" : "Ghim list"} onClick={() => void act(() => put(`/workspace/lists/${list.id}/pin`, { pinned: !list.pinned }))}>{list.pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</Button></span></Tip>
           <Tip label="Cài đặt list"><span><Button variant="ghost" className="!px-2" aria-label="Cài đặt list" data-testid="list-settings-btn" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button></span></Tip>
           {list.can.manage && (
@@ -166,7 +167,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
           )}
         </span>
       </header>
-      <UnderlineTabs label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
+      <UnderlineTabs label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
 
       {tab === "tq" ? (
         <ListOverview list={list} tasks={base.rows} />

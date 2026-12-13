@@ -34,6 +34,8 @@ export function NewListDialog({ onClose, onCreated }: { onClose: () => void; onC
   const [folder, setFolder] = useState("");
   const [from, setFrom] = useState("");
   const [color, setColor] = useState("");
+  const [icon, setIcon] = useState("");
+  const [iconOpen, setIconOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const shared = (folders.data ?? []).filter((f) => f.scope === "shared");
   const tpl = (templates.data ?? []).find((t) => t.id === from);
@@ -42,7 +44,7 @@ export function NewListDialog({ onClose, onCreated }: { onClose: () => void; onC
     if (tpl) { setMake(true); return; }
     setBusy(true);
     try {
-      const r = await act(() => post<{ id: string }>("/workspace/lists", { name: name.trim(), kind, ...(color ? { color } : {}), ...(kind === "team" && folder ? { folder_id: folder } : {}) }));
+      const r = await act(() => post<{ id: string }>("/workspace/lists", { name: name.trim(), kind, ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(kind === "team" && folder ? { folder_id: folder } : {}) }));
       if (r) { onClose(); onCreated(r.id); }
     } finally { setBusy(false); }
   };
@@ -65,7 +67,15 @@ export function NewListDialog({ onClose, onCreated }: { onClose: () => void; onC
           </Field>
           {kind === "team" && shared.length > 0 && !tpl && <Field label="Thư mục chung"><Select value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Thư mục chung"><option value="">Không nằm trong thư mục</option>{shared.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select></Field>}
           </div>
-        {kind === "team" && !tpl && <Field label="Màu"><ColorPick value={color} onChange={setColor} /></Field>}
+        {kind === "team" && !tpl && (
+          <Field label="Màu và icon">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <ColorPick value={color} onChange={setColor} />
+              <Button type="button" variant="secondary" aria-expanded={iconOpen} data-testid="new-list-icon-btn" onClick={() => setIconOpen((x) => !x)}>{icon ? "Đổi icon" : "Chọn icon"}</Button>
+            </div>
+            {iconOpen && <div className="mt-2"><IconPick value={icon} onChange={setIcon} /></div>}
+          </Field>
+        )}
       </form>
       {make && tpl && <CreateFromTemplateDialog template={{ ...tpl, name: name.trim() || tpl.name }} onClose={() => setMake(false)} onCreated={(id) => { setMake(false); onClose(); onCreated(id); }} />}
     </Modal>

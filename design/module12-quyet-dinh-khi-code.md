@@ -1180,3 +1180,7 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - Chốt kỳ: nút "Xuất XLSX bảng com" chuyển vào cột phải; ba số Doanh thu/Com/Deal Won và loại "Deal Won thiếu Leading" không làm (số tiền/kiểm mới, chờ Dương).
 - Chia sẻ datahub: rộng 600px, dòng chủ sở hữu bỏ dòng trống.
 - Không có trang tương ứng trong app: KhuonChung, KhuonChungV2 (trang mẫu khuôn chung), Bang (bảng Workhub, của R2), DealGridThaoTac (thao tác hàng loạt đã dời). ChiaSeBang, ChiaSeQuyen là bước con của hộp Chia sẻ, chỉ chụp hộp chính.
+- V1-R1 (vòng cuối): điện thoại (dưới 640px) chi tiết việc là trang riêng (`PanelFrame phone`, `data-testid="task-page"`, nút `task-back`, đáy ghim Focus + Báo xong); dòng việc ẩn chấm người nhận và nhãn Đang làm. Từ 640px trở lên vẫn ngăn trượt.
+- V1-R1: phím `?` mở bảng phím tắt bình thường (lần thử trước dùng Shift+/ của Playwright nên không ra phím "?", không phải lỗi). `help.tsx` theo mockup: dòng phụ, chân trang băng (Đổi phím tắt, Đóng).
+- V1-R1: List mới có nút Chọn icon mở `IconPick` (dùng lại của Cài đặt list); gửi `icon` khi tạo.
+- V1-R1: trang list: thứ tự tab Việc, Tổng quan, Tài liệu; nút "Tải tài liệu lên" ở tiêu đề khi ở tab Tài liệu (bấm ô nhập file của `docs-tab.tsx`, đã bỏ nút trùng trong tab); khung "Chọn một việc" 400px không hiện ở tab Tổng quan và Tài liệu.
