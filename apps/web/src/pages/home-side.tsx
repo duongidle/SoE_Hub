@@ -42,17 +42,17 @@ export function agoLabel(iso: string, now = new Date()): string {
 
 function Side({ title, action, children, testid, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; testid: string; className?: string }) {
   return (
-    <section className={cn("min-w-0 rounded-card bg-card p-4 shadow-surface", className)} data-testid={testid}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+    <section className={cn("min-w-0 rounded-card bg-card px-[18px] py-4 shadow-surface", className)} data-testid={testid}>
+      <div className="flex items-center justify-between gap-2.5">
+        <h2 className="text-sm font-semibold">{title}</h2>
         {action}
       </div>
-      <div className="mt-2">{children}</div>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
 
-const linkCls = "inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline";
+const linkCls = "inline-flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[13px] text-foreground transition-colors hover:bg-primary-soft";
 
 /** Only for a person whose onboarding plan is running (the plan of someone else is not shown here). */
 export function OnboardingSide() {
@@ -106,11 +106,11 @@ function RecentRow({ e }: { e: RecentItem }) {
     <li>
       <Link to={link.to as never} params={link.params as never} className="flex min-w-0 items-center gap-2.5 rounded-control p-2 hover:bg-muted" data-testid="recent-item">
         <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-control", TYPE_TONE[e.type])}>
-          <Icon size={16} />
+          <Icon size={18} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{e.name}</span>
-          <span className="block truncate text-xs text-faint">{TYPE_LABEL[e.type]} · {agoLabel(e.at)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{TYPE_LABEL[e.type]} · {agoLabel(e.at)}</span>
         </span>
       </Link>
     </li>
@@ -137,7 +137,7 @@ export function RecentSide() {
           ) : null}
         </div>
       ) : (
-        <ul className="grid gap-x-3 gap-y-1 sm:grid-cols-2" aria-label="Mở gần đây">{items.map((e) => <RecentRow key={`${e.type}:${e.id}`} e={e} />)}</ul>
+        <ul className="-mx-2 -mb-1 grid gap-1 sm:grid-cols-2" aria-label="Mở gần đây">{items.map((e) => <RecentRow key={`${e.type}:${e.id}`} e={e} />)}</ul>
       )}
     </Side>
   );

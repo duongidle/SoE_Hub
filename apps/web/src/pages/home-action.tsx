@@ -10,7 +10,7 @@ import type { NotificationRow } from "./notify/inbox";
 
 /** How many rows the home block shows; the rest is behind "Xem tất cả". */
 const SHOWN = 5;
-const linkCls = "text-sm font-medium text-primary hover:underline";
+const linkCls = "inline-flex h-8 items-center rounded-[9px] px-3 text-[13px] text-foreground transition-colors hover:bg-primary-soft";
 
 /** The moment a snoozed item comes back: in an hour, or 08:00 tomorrow (Vietnam time). */
 const laterIso = (kind: "hour" | "tomorrow") => (kind === "hour" ? new Date(Date.now() + 3_600_000).toISOString() : `${addDays(todayVn(), 1)}T08:00:00+07:00`);
