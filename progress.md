@@ -13,6 +13,8 @@ Cập nhật: 14/12/2026
 - **Sửa 05/12 (lỗi 500 danh sách phản hồi form >50 câu):** `dataSelect` (`rows-read.ts`) dùng một `jsonb_build_object` cho mọi cột chọn, Postgres giới hạn 100 đối số (50 cặp) nên form Work+ Advanced (~125 cột) lỗi; nay chia từng 50 cặp rồi nối `||`. Lỗi có từ trước 39a26a3. Test `form-quiz` (60 câu): `form-quiz` + `form` 45 pass, typecheck, lint sạch.
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.2.md`; giao diện → `design/stage12.md`.
 
+- **V1.2-U2 (14/12, chỉ web):** trang danh sách Automation: nhãn "Của tôi" đổi thành "Cá nhân" (nhóm lọc và huy hiệu Loại); nhóm lọc loại chỉ hiện khi người dùng thấy cả hai loại (có automation Quản lý Deal hoặc là Admin/chủ cây), ngược lại ẩn cả nhóm và vạch ngăn, lọc `scope` trên URL bị bỏ qua. `apps/web/src/pages/automation/list.tsx`. Test: typecheck, lint sạch; không e2e (chưa chụp ảnh).
+
 ## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
 
 **Đã gộp về `dev` (800e721, 13/12), migration 0066–0068 đã chạy trên DB dev (8 automation mẫu: 2 nhắc hạn bật, 6 nháp).** Test sau gộp: vitest automation/journal/notify 179 pass; e2e automation-builder/runs/flows 16 pass.

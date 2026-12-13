@@ -25,7 +25,7 @@ import { AutomationNav } from "./nav";
 import { useTriggerSentences } from "./trigger-sentences";
 import { downloadExport, importFile } from "./transfer";
 
-const KIND_LABEL: Record<AutomationKind, string> = { personal: "Của tôi", tree: "Quản lý Deal" };
+const KIND_LABEL: Record<AutomationKind, string> = { personal: "Cá nhân", tree: "Quản lý Deal" };
 const fold = (v: string) => v.normalize("NFC").toLowerCase();
 const URL_DEFAULT = { scope: "all", status: "all", q: "" };
 const SHOW_SENTENCES = 80;
@@ -49,15 +49,17 @@ export function AutomationListPage() {
     onError: (e) => notify.error(errorMessage(e)),
   });
   const importer = useMutation({
-    mutationFn: (f: File) => importFile(f, url.scope === "tree" && tree && !admin ? "tree" : "personal"),
+    mutationFn: (f: File) => importFile(f, scope === "tree" && tree && !admin ? "tree" : "personal"),
     onSuccess: (d) => { notify.ok("Đã nhập thành bản nháp"); void nav({ to: "/automation/$id", params: { id: d.id } }); },
     onError: (e) => notify.error(errorMessage(e)),
   });
 
   const all = list.data ?? [];
   const hasTree = tree || all.some((a) => a.kind === "tree");
+  // Scope group (personal / deal tree) only makes sense for a person who sees both kinds; a stale URL value is ignored otherwise.
+  const scope = hasTree ? url.scope : "all";
   const needle = fold(url.q.trim());
-  const shown = all.filter((a) => (url.scope === "all" || (url.scope === "tree" ? a.kind === "tree" : a.kind === "personal")) && (url.status === "all" || a.status === url.status) && (!needle || fold(a.name).includes(needle)));
+  const shown = all.filter((a) => (scope === "all" || (scope === "tree" ? a.kind === "tree" : a.kind === "personal")) && (url.status === "all" || a.status === url.status) && (!needle || fold(a.name).includes(needle)));
   const sentences = useTriggerSentences(shown.slice(0, SHOW_SENTENCES), catalog);
   const cnt = (n: number) => (list.data ? n : undefined);
   // The "Loại" column only exists for a person who has automations of a deal tree too (otherwise every row says "Của tôi").
@@ -76,12 +78,16 @@ export function AutomationListPage() {
       <PageTitle actions={create}>Automation</PageTitle>
       <AutomationNav />
       <FilterCard>
-        <Segmented role="tab" label="Lọc automation" value={url.scope} onChange={(scope) => setUrl({ scope })} items={[
-          { value: "all", label: "Tất cả", count: cnt(all.length) },
-          { value: "personal", label: "Của tôi", count: cnt(all.filter((a) => a.kind === "personal").length) },
-          ...(hasTree ? [{ value: "tree", label: "Quản lý Deal", count: cnt(all.filter((a) => a.kind === "tree").length) }] : []),
-        ]} />
-        <FilterDivider />
+        {hasTree && (
+          <>
+            <Segmented role="tab" label="Lọc automation" value={scope} onChange={(s) => setUrl({ scope: s })} items={[
+              { value: "all", label: "Tất cả", count: cnt(all.length) },
+              { value: "personal", label: "Cá nhân", count: cnt(all.filter((a) => a.kind === "personal").length) },
+              { value: "tree", label: "Quản lý Deal", count: cnt(all.filter((a) => a.kind === "tree").length) },
+            ]} />
+            <FilterDivider />
+          </>
+        )}
         <Segmented role="tab" label="Trạng thái" value={url.status} onChange={(status) => setUrl({ status })} items={[{ value: "all", label: "Mọi trạng thái" }, { value: "active", label: "Đang chạy" }, { value: "paused", label: "Tạm dừng" }, { value: "draft", label: "Nháp" }]} />
         <FilterSpacer />
         <FilterSearch value={url.q} onChange={(q) => setUrl({ q })} placeholder="Tìm automation" label="Tìm automation" />
@@ -136,7 +142,7 @@ export function AutomationListPage() {
           })}
         </div>
       )}
-      {creating && <CreateDialog initialKind={url.scope === "tree" && tree ? "tree" : "personal"} onClose={() => setCreating(false)} />}
+      {creating && <CreateDialog initialKind={scope === "tree" && tree ? "tree" : "personal"} onClose={() => setCreating(false)} />}
       {del && <ConfirmDialog title="Xoá automation" message={`Xoá "${del.name}"? Các lượt chạy cũ vẫn còn trong lịch sử.`} confirmLabel="Xoá" busy={rm.isPending} onConfirm={() => rm.mutate(del)} onClose={() => setDel(null)} />}
     </div>
   );
