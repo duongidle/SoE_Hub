@@ -4,6 +4,7 @@ import { Fragment, type ComponentType, type ReactNode } from "react";
 import { Button } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
+import { SlideTabs } from "@/components/ui/slide-tabs";
 
 /** Building blocks of the v1 interface (module 12 V1). Calm: one surface, thin lines, accent colour only where it matters. */
 
@@ -150,20 +151,8 @@ export function ListRow({ lead, title, meta, trailing, action, menu, onClick, te
 /** Tabs of a page body: plain text with a line under the open one (the page tabs of a list, of Nhân viên của tôi). */
 export function UnderlineTabs<T extends string>({ items, value, onChange, label, className, variant = "line" }: { variant?: "line" | "pill"; items: { value: T; label: ReactNode; count?: number | string; testid?: string }[]; value: T; onChange: (v: T) => void; label: string; className?: string }) {
   if (variant === "pill") {
-    // Base style (V1-U18): loose text items, the open one a pale tint with the accent text, the count a small pill badge.
-    return (
-      <div role="tablist" aria-label={label} className={cn("no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto overflow-y-hidden", className)}>
-        {items.map((it) => {
-          const on = it.value === value;
-          return (
-            <button key={it.value} type="button" role="tab" aria-selected={on} data-testid={it.testid} onClick={() => onChange(it.value)}
-              className={cn("inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] transition-colors", on ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-              {it.label}{it.count != null && <span className={cn("rounded-full px-1.5 text-xs font-normal tabular-nums", on ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>{it.count}</span>}
-            </button>
-          );
-        })}
-      </div>
-    );
+    // The top bar tabs (V1.2-U12): one grey pill that slides under the open tab.
+    return <SlideTabs items={items} value={value} onChange={onChange} label={label} className={className} />;
   }
   return (
     <div role="tablist" aria-label={label} className={cn("no-scrollbar flex shrink-0 items-center gap-[22px] overflow-x-auto overflow-y-hidden border-b border-border-soft", className)}>
