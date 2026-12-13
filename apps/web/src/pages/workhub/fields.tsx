@@ -108,7 +108,8 @@ export function DuePicker({ trigger, date, time, onApply, label, clearable = tru
   );
 }
 
-const PRI_ITEMS = (["high", "medium", "low"] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }));
+const PRI_TONE = { high: "bad", medium: "warn", low: "info" } as const;
+const PRI_ITEMS = (["high", "medium", "low"] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p], tone: PRI_TONE[p] }));
 /** Priority: three values, or none; picking the same value again clears it. */
 export function PriorityPicker({ value, onChange, disabled, className }: { value: string | null; onChange: (v: "high" | "medium" | "low" | null) => void; disabled?: boolean; className?: string }) {
   return (
