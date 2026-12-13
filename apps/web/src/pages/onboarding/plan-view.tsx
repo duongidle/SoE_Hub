@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, CheckCircle2, ListChecks } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Ban, CalendarDays, CheckCircle2, CircleStop, ListChecks } from "lucide-react";
 import { idToPath } from "@soe/shared";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,7 +12,10 @@ import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { Segmented } from "@/components/ui/segmented";
+import { SubBarTabs } from "@/components/ui/sub-bar";
+import { PageActionBar } from "@/components/ui/page-actions";
+import { usePageChrome } from "@/lib/page-chrome";
+import type { PageAction } from "@/lib/page-actions";
 import { CP_TONE, OPS, OpenTaskContext, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
 import { JourneyTab } from "./journey";
 import { FormRequiredDialog, formNeededOf, type FormNeeded } from "../workhub/form-required";
@@ -234,9 +238,19 @@ function StopDialog({ plan, onClose, refresh }: { plan: PlanFull; onClose: () =>
 const VIEWS = { muc: "journey" };
 
 /** The plan ended with Workhub tasks still open: the Leader may cancel them all (the default is to keep them). */
-function CancelOpenTasks({ planId, refresh }: { planId: string; refresh: () => Promise<unknown> }) {
-  const m = useMutation({ mutationFn: () => api<{ cancelled: number }>("POST", `/onboarding/plans/${planId}/cancel-open-tasks`, {}), onSuccess: async (r) => { await refresh(); notify.ok(r.cancelled > 0 ? `Đã huỷ ${r.cancelled} việc còn mở.` : "Không còn việc mở."); }, onError: (e) => notify.error(e instanceof Error ? e.message : "Không huỷ được.") });
-  return <Button variant="secondary" loading={m.isPending} onClick={() => m.mutate()} data-testid="plan-cancel-open">Huỷ việc còn mở</Button>;
+/** The actions of the plan in the top bar (V1.2-U20): the page's own slot, or inline when the page has no shell. */
+function PlanTopActions({ items }: { items: readonly PageAction[] }) {
+  const chrome = usePageChrome();
+  const add = chrome?.addActions;
+  const has = items.length > 0;
+  useLayoutEffect(() => {
+    if (!add || !has) return;
+    add(1);
+    return () => add(-1);
+  }, [add, has]);
+  if (!has) return null;
+  const node = <PageActionBar items={items} />;
+  return chrome?.actionsEl ? createPortal(node, chrome.actionsEl) : <div className="flex flex-wrap items-center justify-end gap-2">{node}</div>;
 }
 
 /** One person's plan: Journey, Today, My results (a segmented control kept in the URL). `manage` adds what a Leader/Manager does on the same page. */
@@ -253,6 +267,8 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const [formNeed, setFormNeed] = useState<FormNeeded | null>(null);
   const tick = useMutation({ mutationFn: (v: { id: string; done: boolean }) => api("POST", `/onboarding/occurrences/${v.id}/tick`, { done: v.done }), onSuccess: refresh, onError: (e) => { const f = formNeededOf(e); if (f) setFormNeed(f); else notify.error(e instanceof Error ? e.message : "Không lưu được."); } });
   const brk = useMutation({ mutationFn: (v: { week_no: number; is_break: boolean }) => api("POST", `/onboarding/plans/${planId}/week-break`, v), onSuccess: refresh, onError: (e) => notify.error(e instanceof Error ? e.message : "Không lưu được.") });
+  const navigate = useNavigate();
+  const cancelOpen = useMutation({ mutationFn: () => api<{ cancelled: number }>("POST", `/onboarding/plans/${planId}/cancel-open-tasks`, {}), onSuccess: async (r) => { await refresh(); notify.ok(r.cancelled > 0 ? `Đã huỷ ${r.cancelled} việc còn mở.` : "Không còn việc mở."); }, onError: (e) => notify.error(e instanceof Error ? e.message : "Không huỷ được.") });
   if (plan.isLoading) return <div className="flex flex-col gap-4" aria-busy="true"><Skeleton className="h-9 w-72" /><Skeleton className="h-40 w-full" /><Skeleton className="h-72 w-full" /><p className="sr-only">Đang tải...</p></div>;
   if (plan.error) return <ErrorState error={plan.error} onRetry={() => void plan.refetch()} />;
   const p = plan.data;
@@ -260,26 +276,25 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const active = p.status === "active";
   const canTick = !manage && active;
   const onTick = (id: string, done: boolean) => tick.mutate({ id, done });
+  // Top bar (V1.2-U20): one primary, the list link icon-only, the rest in the "..." menu (Dừng is danger there).
+  const actions: PageAction[] = [];
+  if (p.list_id) actions.push({ key: "list", label: "Mở list trong Workhub", icon: ListChecks, priority: "secondary", testid: "plan-list-link", onClick: () => void navigate({ to: "/workhub", search: { list: idToPath(p.list_id!) } }) });
+  if (manage && p.can_edit && !active && (p.status === "stopped" || p.status === "completed")) actions.push({ key: "cancel-open", label: "Huỷ việc còn mở", icon: Ban, priority: "menu", testid: "plan-cancel-open", loading: cancelOpen.isPending, onClick: () => cancelOpen.mutate() });
+  if (manage && p.can_edit && active) {
+    actions.push({ key: "stop", label: "Dừng", icon: CircleStop, priority: "menu", danger: true, testid: "plan-stop", onClick: () => setDlg("stop") });
+    actions.push({ key: "finish", label: "Chốt đánh giá cuối", priority: "primary", testid: "plan-finish", onClick: () => setDlg("finish") });
+  }
   return (
     <OpenTaskContext.Provider value={setOpenTask}>
     <div data-testid="onb-plan-view" className="flex flex-col gap-4">
       {formNeed && <FormRequiredDialog form={formNeed} onClose={() => setFormNeed(null)} onReturn={refresh} />}
+      <SubBarTabs label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} />
+      <PlanTopActions items={actions} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{p.name}</h2>
           <Pill tone={p.status === "completed" ? "ok" : p.status === "active" ? "info" : p.status === "stopped" ? "bad" : "neutral"}><span aria-hidden className="size-1.5 rounded-full bg-current" />{PLAN_STATUS[p.status] ?? p.status}</Pill>
           {p.start_date && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays size={14} aria-hidden />Bắt đầu {fmtDate(p.start_date)}/{p.start_date.slice(0, 4)}</span>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {p.list_id && <Link to="/workhub" search={{ list: idToPath(p.list_id) }} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline" data-testid="plan-list-link"><ListChecks size={15} aria-hidden />Mở list trong Workhub</Link>}
-          {manage && p.can_edit && !active && (p.status === "stopped" || p.status === "completed") && <CancelOpenTasks planId={p.id} refresh={refresh} />}
-          {manage && p.can_edit && active && (
-            <>
-              <Button variant="secondary" onClick={() => setDlg("stop")} data-testid="plan-stop">Dừng</Button>
-              <Button onClick={() => setDlg("finish")} data-testid="plan-finish">Chốt đánh giá cuối</Button>
-            </>
-          )}
-          <Segmented role="tab" label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} />
         </div>
       </div>
       {p.status === "stopped" && p.stop_reason && <p className="text-sm text-muted-foreground">Lý do dừng: {p.stop_reason}</p>}
