@@ -110,7 +110,9 @@ function CardMenu({ record, index, datahubId, filters, pick, owner, onEdit, onDu
  * One dashboard: the grid of charts, the common filters, cross filtering, the rows behind a number, and (for the owner) editing.
  * `mode = "viewer"` is for a person it was shared with, or a Guest: the same page without any editing.
  */
-export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, filterSlot }: {
+export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, looseKpi, filterSlot }: {
+  /** KPI cards as separate cards (not one band). */
+  looseKpi?: boolean;
   dh?: DatahubBrief;
   dashboardId: string;
   mode?: "owner" | "viewer";
@@ -377,7 +379,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
       ) : (
         <>
           <h2 className="sr-only">Các biểu đồ</h2>
-          <KpiSizeProvider><DashboardGrid cards={cards} onCommit={commit} readOnly={!owner} /></KpiSizeProvider>
+          <KpiSizeProvider><DashboardGrid cards={cards} onCommit={commit} readOnly={!owner} looseKpi={looseKpi} /></KpiSizeProvider>
         </>
       )}
       {owner && editing && dh && <ChartConfigPanel key={editing.key} dh={dh} dashboardId={dashboardId} record={editing.record} startType={editing.type} siblings={d.charts} onClose={() => { setEditing(null); refresh(); }} />}

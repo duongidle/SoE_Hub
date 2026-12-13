@@ -125,7 +125,6 @@ function ClosePanel() {
         </Field>
         {valid && review.data && <Badge tone="ok" data-testid="period-state">{closed ? "Đã chốt" : "Đang mở"}</Badge>}
         <div className="ml-auto flex flex-wrap gap-2">
-          {valid && <Button variant="secondary" data-testid="export-com" onClick={() => setExportMonth(month)}>Xuất XLSX bảng com</Button>}
           {closed ? (
             <Button variant="secondary" data-testid="reopen-period" onClick={() => setReopen(true)}>Mở lại kỳ</Button>
           ) : (
@@ -169,6 +168,7 @@ function ClosePanel() {
                 {total > 0 && <p className="text-center text-xs text-muted-foreground" data-testid="close-reason">Còn {total} mục chưa xử lý. Vẫn chốt được, hệ thống sẽ hỏi lại.</p>}
               </>
             )}
+            <Button variant="ghost" className="w-full" data-testid="export-com" onClick={() => setExportMonth(month)}>Xuất XLSX bảng com</Button>
           </aside>
         </div>
       )}

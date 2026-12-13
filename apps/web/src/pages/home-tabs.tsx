@@ -22,9 +22,9 @@ import { can, useMe } from "@/lib/session";
 import { DashboardView } from "@/pages/datahub/dashboard/dashboard-view";
 
 /** The dashboard glyph of the mockup (four bars on a base line). */
-function BarsIcon({ size = 14 }: { size?: number }) {
+function BarsIcon({ size = 14, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cn("shrink-0", className)}>
       <path d="M3 20h18M6 16V10M11 16V5M16 16v-8M21 16v-3" />
     </svg>
   );
@@ -107,7 +107,7 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem
             {g.items.map((d) => {
               const body = (
                 <>
-                  <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+                  <BarsIcon size={16} className="shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{d.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{d.role === "owner" ? d.datahub_name : `Của ${d.owner_name ?? "người khác"} · ${d.datahub_name}`}</span>

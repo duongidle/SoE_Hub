@@ -255,7 +255,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
       {list.length === 0 ? (
         first.isPending || (!trash.data && !trash.error) ? <Skeleton className="h-64 w-full" /> : <EmptyState title="Chưa có dashboard" hint="Tạo dashboard để vẽ biểu đồ từ dữ liệu của datahub này." action={<Button onClick={() => setDialog({ kind: "new" })}><Plus size={16} aria-hidden /> Dashboard mới</Button>} />
       ) : current ? (
-        <DashboardView key={current.id} dh={dh} dashboardId={current.id} filterSlot={filterSlot} />
+        <DashboardView looseKpi key={current.id} dh={dh} dashboardId={current.id} filterSlot={filterSlot} />
       ) : (
         <Skeleton className="h-64 w-full" />
       )}

@@ -9,7 +9,7 @@ import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 /** The width of both share boxes (datahub and dashboard). */
-export const SHARE_WIDTH = "max-w-[560px]";
+export const SHARE_WIDTH = "max-w-[600px]";
 
 /** The frame of both share boxes (datahub and dashboard): fixed header, the body scrolls as a whole, sections stacked. */
 export function ShareFrame({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -136,7 +136,6 @@ export function OwnerRow({ id, name }: { id: string; name?: string | null }) {
     <li className={cn(ROW, "hover:bg-transparent")} data-testid="share-owner">
       <div className="min-w-0 flex-1">
         <PersonChip person={{ id, full_name: full }} avatarClassName="size-7" className="text-[13px] font-medium" />
-        <div className="pl-9 text-xs">&nbsp;</div>
       </div>
       <span className="ml-auto shrink-0 px-2 text-[13px] text-muted-foreground">Chủ sở hữu</span>
     </li>

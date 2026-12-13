@@ -100,6 +100,7 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
       {/* 12H-20: no frame around the cards; the head card of the dashboard and the chart cards sit straight on the page. */}
       <div data-testid="deal-dashboard-canvas">
         <DashboardView
+          looseKpi
           key={idQ.data}
           dashboardId={idQ.data}
           mode={isManager ? "owner" : "viewer"}

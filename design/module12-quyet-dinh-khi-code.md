@@ -1174,3 +1174,9 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - Dashboard Deal: ô forecast bỏ viền, thêm nhãn Đã ký/Pipeline/Tổng; "Thêm biểu đồ" thành nút Phụ (dùng chung mọi dashboard Datahub); breadcrumb lưới và dashboard Deal có lá qua `useCrumbs`.
 - Hộp thoại `Modal` chung: tiêu đề 17px, bỏ viền đầu hộp, bóng thay viền, nút đóng nhỏ và xám.
 - Không đổi (lệch mockup, ghi lại): độ cao dòng và pill của lưới canvas (độ cao dòng là cấu hình view đã lưu của người dùng, đổi mặc định làm đổi hành vi); biểu đồ cột/ngang Datahub dùng dải màu gradient của renderer ECharts, mockup tô màu đặc; dải KPI Datahub là một khối, mockup là bốn thẻ rời; "Đóng deal" trong mockup là ngăn dòng deal có tab Việc (phần Workhub của R2), không đụng.
+- (đợt 3) Biểu đồ cột/ngang và vùng đường: bỏ gradient, tô màu đặc (`barFill` trả màu `--primary` cho chuỗi đầu, màu bảng màu cho chuỗi sau; vùng đường là màu nhạt đặc), mọi dashboard theo. Heatmap vẫn có dải màu liên tục vì đó là thang giá trị.
+- KPI dashboard Datahub và Deal là thẻ rời (`looseKpi` của `DashboardView`/`DashboardGrid`), Tổng quan và dashboard chia sẻ giữ một khối.
+- Ngăn dòng deal (`datahub/row-panel.tsx`): tab "Dữ liệu" đổi thành "Thông tin" theo mockup; "Lịch sử thay đổi" giữ nguyên chữ (e2e `stage2c1` dùng tên tab này). Chip số dòng không xuống dòng. Tab Việc dùng nguyên component Workhub, không đổi.
+- Chốt kỳ: nút "Xuất XLSX bảng com" chuyển vào cột phải; ba số Doanh thu/Com/Deal Won và loại "Deal Won thiếu Leading" không làm (số tiền/kiểm mới, chờ Dương).
+- Chia sẻ datahub: rộng 600px, dòng chủ sở hữu bỏ dòng trống.
+- Không có trang tương ứng trong app: KhuonChung, KhuonChungV2 (trang mẫu khuôn chung), Bang (bảng Workhub, của R2), DealGridThaoTac (thao tác hàng loạt đã dời). ChiaSeBang, ChiaSeQuyen là bước con của hộp Chia sẻ, chỉ chụp hộp chính.

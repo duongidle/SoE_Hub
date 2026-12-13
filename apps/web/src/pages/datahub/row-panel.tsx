@@ -83,10 +83,10 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   const tabs = (
     <>
       {session.table.kind === "merged" && session.table.access === "owner" && <OriginLink tableId={session.table.id} rowId={rowId} />}
-      <div role="tablist" aria-label="Chi tiết dòng" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border-soft px-5">
+      <div role="tablist" aria-label="Chi tiết dòng" className="no-scrollbar flex gap-[22px] overflow-x-auto border-b border-border-soft px-6">
         {(hasWork ? (["data", "tasks", "comments", "history"] as const) : (["data", "history"] as const)).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm sm:py-2", tab === t ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground")}>
-            {t === "data" ? "Dữ liệu" : t === "history" ? "Lịch sử thay đổi" : t === "tasks" ? "Việc" : "Bình luận"}
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 py-3 text-sm sm:py-2.5", tab === t ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground")}>
+            {t === "data" ? "Thông tin" : t === "history" ? "Lịch sử thay đổi" : t === "tasks" ? "Việc" : "Bình luận"}
             {t === "tasks" && openTasks > 0 && <span className="ml-1.5 text-xs tabular-nums text-muted-foreground" data-testid="row-tasks-count">{openTasks}</span>}
             {t === "comments" && !!commentsQ.data?.total && <span className="ml-1.5 text-xs tabular-nums text-muted-foreground" data-testid="row-comments-count">{commentsQ.data.total}</span>}
           </button>
@@ -105,7 +105,7 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   return (
     <Drawer
       title={row?.row_no ? `Dòng #${row.row_no}` : "Chi tiết dòng"}
-      titleNode={row?.row_no ? <><RowChip className="bg-primary-soft font-medium text-primary tabular-nums">#{row.row_no}</RowChip>{mainText && <RowChip className="min-w-0 max-w-[16rem] border border-border-soft bg-card text-foreground"><span className="truncate">{mainText}</span></RowChip>}</> : undefined}
+      titleNode={row?.row_no ? <><RowChip className="shrink-0 whitespace-nowrap bg-primary-soft font-medium text-primary tabular-nums">#{row.row_no}</RowChip>{mainText && <RowChip className="min-w-0 max-w-[16rem] border border-border-soft bg-card text-foreground"><span className="truncate">{mainText}</span></RowChip>}</> : undefined}
       open
       onClose={onClose}
       headerExtra={headerExtra}

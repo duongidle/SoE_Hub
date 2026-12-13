@@ -35,7 +35,7 @@ interface Drag {
  * corner (or the arrow keys on it). While dragging, the rest of the cards are pushed down so nothing overlaps; the final layout is
  * handed to `onCommit`, which saves it. Below 640px the cards stack in one column and do not move.
  */
-export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]; onCommit: (items: Item[]) => void; readOnly?: boolean }) {
+export function DashboardGrid({ cards, onCommit, readOnly, looseKpi }: { cards: GridCard[]; onCommit: (items: Item[]) => void; readOnly?: boolean; /** KPI cards stay separate cards instead of one shared band (Datahub and Deal dashboards). */ looseKpi?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -96,7 +96,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   }
   // Neighbouring KPI cards (a row with no other card beside them) share ONE surface split by thin lines, like the stat strip of the other pages (V1-D).
   const bands = new Map<number, Item[]>();
-  if (wide) {
+  if (wide && !looseKpi) {
     for (const it of shown) {
       if (!compactOf.get(it.id)) continue;
       if (shown.some((o) => !compactOf.get(o.id) && o.y < it.y + it.h && o.y + o.h > it.y)) continue;
