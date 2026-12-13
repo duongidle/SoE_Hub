@@ -67,7 +67,7 @@ export function SettingsLayout({ me, path, children }: { me: Me; path: string; c
         </div>
       </nav>
       <div className={cn("min-w-0 flex-1 md:overflow-y-auto md:px-6 md:pb-6 md:pt-6", atList && "hidden md:block")}>
-        <div className={cn("w-full", wide ? "" : "max-w-[720px]")}>
+        <div className={cn("mx-auto w-full", wide ? "" : "max-w-[720px]")}>
           {!atList && (
             <Link to="/cai-dat" className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm text-primary md:hidden">
               <ChevronLeft size={16} aria-hidden /> Cài đặt
