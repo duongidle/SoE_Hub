@@ -35,9 +35,28 @@ export class JsPool {
   private queue: Job[] = [];
   private nextId = 1;
   private closed = false;
+  private target: number;
 
   constructor(size = Math.min(4, Math.max(2, Math.floor(cpus().length / 2)))) {
-    this.slots = Array.from({ length: Math.min(4, Math.max(2, size)) }, () => ({ worker: null, job: null, timer: null }));
+    this.target = Math.min(4, Math.max(1, size));
+    this.slots = Array.from({ length: this.target }, () => ({ worker: null, job: null, timer: null }));
+  }
+
+  /** Changes the number of threads (the Admin setting): more start at once, fewer go when they are idle. */
+  setSize(size: number): void {
+    this.target = Math.min(4, Math.max(1, Math.floor(size)));
+    while (this.slots.length < this.target) this.slots.push({ worker: null, job: null, timer: null });
+    this.trim();
+    this.pump();
+  }
+
+  private trim(): void {
+    for (let i = this.slots.length - 1; i >= 0 && this.slots.length > this.target; i--) {
+      const s = this.slots[i]!;
+      if (s.job) continue;
+      this.slots.splice(i, 1);
+      void s.worker?.terminate();
+    }
   }
 
   run(code: string, input: unknown, timeoutMs = JS_DEFAULT_TIMEOUT_MS): Promise<JsResult> {
@@ -74,6 +93,7 @@ export class JsPool {
     slot.timer = null;
     slot.job = null;
     job?.resolve(r);
+    this.trim();
     this.pump();
   }
 
@@ -109,6 +129,7 @@ export class JsPool {
 let shared: JsPool | null = null;
 /** The pool of this process, started at first use. */
 export const jsPool = (): JsPool => (shared ??= new JsPool());
+export const setJsPoolSize = (n: number): void => jsPool().setSize(n);
 export async function closeJsPool(): Promise<void> {
   const p = shared;
   shared = null;

@@ -68,6 +68,8 @@ export interface RunState {
   /** Outputs of the steps done, `<node id>#<iteration>` -> output. */
   out?: Record<string, unknown>;
   steps?: number;
+  /** Which queue the run waits in: `http` = its next step is a "Gọi HTTP" (the HTTP lanes take it); absent = the internal lanes (13G). */
+  lane?: "http";
 }
 
 export type Run = Omit<AutomationRunRow, "trigger" | "state"> & { trigger: RunTrigger; state: RunState };

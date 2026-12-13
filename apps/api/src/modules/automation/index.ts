@@ -27,12 +27,12 @@ export { canManage };
 export { automationMatcher } from "./matcher";
 export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
 import { NO_MATCH_REASON } from "./runner";
-export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type RunnerDeps } from "./runner";
+export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type LaneSizes, type RunnerDeps } from "./runner";
 export { ensureTreeSamples, ensureTreeSamplesForAllTrees } from "./samples";
 export { purgeRuns, runScheduleTick, runDateOffsetTick } from "./maintenance";
 export { automationConnectionOperations } from "./connections";
 export { automationWebhookOperations, registerHookRoutes } from "./webhooks";
-export { closeJsPool } from "./js-pool";
+export { closeJsPool, setJsPoolSize } from "./js-pool";
 
 const PERM = "automation:automation:use" as const;
 const Id = z.uuid();
