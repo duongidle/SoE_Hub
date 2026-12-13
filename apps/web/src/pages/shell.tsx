@@ -304,7 +304,7 @@ export function Shell() {
 
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
   // The pages with the left bar of tables and dashboards (a datahub, Quản lý Deal) run edge to edge: the bar has its own padding.
-  const sideBar = (shown.startsWith("/datahub/") && shown !== "/datahub/thung-rac") || /^\/quan-ly-deal(\/(?!template|thanh-toan|chot-ky)[^/]+)?$/.test(shown);
+  const sideBar = shown === "/knowledge" || (shown.startsWith("/datahub/") && shown !== "/datahub/thung-rac") || /^\/quan-ly-deal(\/(?!template|thanh-toan|chot-ky)[^/]+)?$/.test(shown);
   const wide = shown === "/knowledge" || shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || /^\/quan-ly-deal(?!\/(?:chot-ky)(?:\/|$))/.test(shown) || /^\/automation\/(?!(?:tong-quan|can-xu-ly|luot-chay|mau|ket-noi)$)[^/]+$|^\/automation\/luot-chay\/[^/]+$/.test(shown);
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
   const settingsPage = isSettingsPath(shown);
