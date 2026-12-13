@@ -287,7 +287,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
                 aria-labelledby="for-sale-label"
                 onClick={() => set({ for_sale: !form.for_sale })}
                 data-testid="f-for-sale"
-                className={cn("relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none", form.for_sale ? "bg-primary" : "bg-border")}
+                className={cn("relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none", form.for_sale ? "bg-primary" : "bg-border")}
               >
                 <span aria-hidden className={cn("absolute top-0.5 left-0.5 size-5 rounded-full bg-knob shadow-sm transition-transform", form.for_sale && "translate-x-4")} />
               </button>

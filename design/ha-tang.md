@@ -38,6 +38,8 @@ Tất cả chạy bằng Docker Compose trên một VPS. Chỉ mở cổng 80, 4
 | File | Đồng bộ bucket file sang bucket backup (nếu dùng MinIO trên VPS) | Hằng đêm | Theo bucket |
 | Cấu hình | File `.env` lưu ở nơi an toàn ngoài VPS (password manager) | Khi đổi | — |
 
+Sau khi triển khai V1.2-K1 (ảnh bìa Knowledge): production chạy `apps/api/src/scripts/backfill-article-covers.sql` một lần (`psql "$DATABASE_URL" -f ...`, idempotent).
+
 Mỗi quý thử khôi phục một lần lên máy dev. Backup chưa từng khôi phục thử thì chưa coi là có backup.
 
 ## 4. Đăng nhập Google (External)

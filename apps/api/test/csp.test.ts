@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cspDirectives } from "../src/http/csp";
+import { cspDirectives, storageImgOrigins } from "../src/http/csp";
 import { makeApp, type TestApp } from "./helpers";
 
 describe("CSP of the API", () => {
@@ -19,6 +19,24 @@ describe("CSP of the API", () => {
     expect(d.connectSrc).toEqual(["'self'", "https://*.googleapis.com"]);
     expect(d.frameAncestors).toEqual(["'none'"]);
     expect(d.upgradeInsecureRequests).toEqual([]);
+  });
+});
+
+describe("CSP img-src and the file store (cover images)", () => {
+  it("opens exactly the origins of the configured S3 store, never https:", () => {
+    const path = storageImgOrigins({ STORAGE_DRIVER: "s3", S3_ENDPOINT: "https://abc.r2.cloudflarestorage.com", S3_BUCKET: "soe", S3_FORCE_PATH_STYLE: true });
+    expect(path).toEqual(["https://abc.r2.cloudflarestorage.com"]);
+    const host = storageImgOrigins({ STORAGE_DRIVER: "s3", S3_ENDPOINT: "https://abc.r2.cloudflarestorage.com", S3_BUCKET: "soe", S3_FORCE_PATH_STYLE: false });
+    expect(host).toEqual(["https://abc.r2.cloudflarestorage.com", "https://soe.abc.r2.cloudflarestorage.com"]);
+    const d = cspDirectives({ isProduction: true, googlePicker: false, storageOrigins: path });
+    expect(d.imgSrc).toEqual(["'self'", "data:", "https://abc.r2.cloudflarestorage.com"]);
+    expect(JSON.stringify(d.imgSrc)).not.toContain('"https:"');
+  });
+  it("adds nothing without an S3 store (local driver, no bucket, bad endpoint)", () => {
+    expect(storageImgOrigins({ STORAGE_DRIVER: "local" })).toEqual([]);
+    expect(storageImgOrigins({ STORAGE_DRIVER: "s3" })).toEqual([]);
+    expect(storageImgOrigins({ STORAGE_DRIVER: "s3", S3_BUCKET: "b", S3_ENDPOINT: "khong-phai-url" })).toEqual([]);
+    expect(cspDirectives({ isProduction: false, googlePicker: false, storageOrigins: [] }).imgSrc).toEqual(["'self'", "data:"]);
   });
 });
 

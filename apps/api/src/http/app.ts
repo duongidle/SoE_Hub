@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import fastifyCookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
-import { cspDirectives } from "./csp.js";
+import { cspDirectives, storageImgOrigins } from "./csp.js";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import scalar from "@scalar/fastify-api-reference";
@@ -83,7 +83,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(helmet, {
     hsts: config.isProduction ? { maxAge: 31536000, includeSubDomains: true } : false,
     contentSecurityPolicy: {
-      directives: cspDirectives({ isProduction: config.isProduction, googlePicker: !!(config.GOOGLE_API_KEY && config.GOOGLE_APP_ID) }),
+      directives: cspDirectives({ isProduction: config.isProduction, googlePicker: !!(config.GOOGLE_API_KEY && config.GOOGLE_APP_ID), storageOrigins: storageImgOrigins(config) }),
     },
   });
   app.addHook("onSend", async (req, reply, payload) => {
