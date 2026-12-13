@@ -47,7 +47,7 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
   const meQ = useMe();
   const me = meQ.data;
   const current = home.tables.find((t) => t.id === tableId);
-  useCrumbs(dashboard ? "Dashboard" : current?.name);
+  useCrumbs(dashboard ? "Deals" : current?.name); // the default dashboard of every tree is named "Deals" (DEAL_DASHBOARD_NAME on the server)
   const canTemplate = can(me, "datahub:template:write");
   const roles = me?.user.roles ?? [];
   // "Cho phép leader sửa deal của tôi" matters to someone who has a Leader (a User, or a Leader with a Manager).

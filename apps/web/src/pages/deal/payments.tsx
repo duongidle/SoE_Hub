@@ -112,7 +112,6 @@ export function PaymentsPage() {
       <PageTitle actions={<>
         {manager && <Link to="/quan-ly-deal/chot-ky" className={buttonClass({ variant: "ghost" })} data-testid="open-period-page"><CalendarCheck size={14} aria-hidden /> Chốt kỳ</Link>}
         {can(me, "datahub:template:write") && <Link to="/quan-ly-deal/template" className={buttonClass({ variant: "ghost" })} data-testid="open-template-page"><Settings2 size={14} aria-hidden /> Mẫu</Link>}
-        <Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>
       </>}>Thanh toán và com</PageTitle>
       <SubBarTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
       {sp.deal && tab !== "match" && <DealFocusBar dealId={sp.deal} onClear={() => setSp({ deal: "" })} />}

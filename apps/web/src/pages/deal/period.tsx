@@ -5,7 +5,7 @@ import { formatCurrency, formatDate, formatDateTime, formatPercent } from "@soe/
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Textarea } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Textarea } from "@/components/ui/form";
 import { SubBarTabs } from "@/components/ui/sub-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
@@ -40,7 +40,7 @@ export function PeriodPage() {
   if (!manager) return <NoAccessState title="Chỉ Manager chốt kỳ" hint="Chốt kỳ, mở lại kỳ và snapshot dự báo là việc của Manager trên cây của mình." />;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="period-page">
-      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>}>Chốt kỳ và dự báo</PageTitle>
+      <PageTitle>Chốt kỳ và dự báo</PageTitle>
       <SubBarTabs label="Chốt kỳ và dự báo" value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng" }, { value: "snapshot", label: "Snapshot dự báo" }]} />
       {tab === "close" ? <ClosePanel /> : <SnapshotPanel />}
     </div>

@@ -129,8 +129,8 @@ function crumbs(path: string): Crumb[] {
   return [{ label: BRAND_NAME, to: "/" }];
 }
 
-/** Pages whose parent is already in the left bar of the page (Quản lý Deal dashboards, Thanh toán và com): no "back" button. Chốt kỳ and Mẫu are deep. */
-const NO_BACK = /^\/quan-ly-deal(?!\/(?:chot-ky|template)(?:\/|$))/;
+/** Pages whose parent is already in the left bar of the page (Quản lý Deal dashboards and tables): no "back" button. Thanh toán và com, Chốt kỳ and Mẫu are deep. */
+const NO_BACK = /^\/quan-ly-deal(?!\/(?:chot-ky|template|thanh-toan)(?:\/|$))/;
 /** Module roots whose sub bar tabs already name the page: the top bar shows no title. */
 const NO_TITLE = new Set(["Automation", "Workhub", "Knowledge", "AI Hub", "Tổng quan"]);
 

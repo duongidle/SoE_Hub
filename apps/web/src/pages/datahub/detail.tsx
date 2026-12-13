@@ -14,6 +14,7 @@ import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { createTable, deleteTable, dhKeys, getDatahub, getTable, restoreTable, updateTable } from "@/lib/datahub/api";
 import { dashKeys, getDashboard, listDashboards } from "@/lib/dashboard/api";
+import { useCrumbs } from "@/lib/page-chrome";
 import type { PageAction } from "@/lib/page-actions";
 import type { DatahubBrief, TableBrief } from "@/lib/datahub/types";
 import { nameError } from "./list";
@@ -66,6 +67,8 @@ export function DatahubPage() {
 }
 
 function DatahubBody({ dh, tableId, current, dashboard }: { dh: DatahubBrief; tableId?: string; current?: TableBrief; dashboard: { id?: string } | null }) {
+  const dashQ = useQuery({ queryKey: dashKeys.one(dashboard?.id ?? ""), queryFn: () => getDashboard(dashboard!.id!), enabled: !!dashboard?.id });
+  useCrumbs(dashboard ? dashQ.data?.name : null); // a dashboard names the top bar, not the datahub
   const [sharing, setSharing] = useState(false);
   const [importing, setImporting] = useState(false);
   // What a person may import into: the owner any normal table; a member only tables they edit and where the owner allows adding rows in bulk.
