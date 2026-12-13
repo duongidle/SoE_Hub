@@ -21,7 +21,7 @@ import { QuickAddModal } from "./quick-add";
 import { ApplyTemplateDialog } from "./templates";
 import { TaskRow } from "./task-row";
 import { useTick } from "./use-tick";
-import type { DealCandidate } from "./types";
+import type { DealCandidate, Task } from "./types";
 
 /** Where Việc theo deal keeps its own period (design 5.1, Opus 11/12: "Tất cả" at first, remembered). */
 export const DEAL_PERIOD_KEY = "workhub.deal.period";
@@ -83,11 +83,6 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Lọc theo trạng thái" className="flex gap-2">
-          {([["open", "Đang mở"], ["closed", "Đã đóng"], ["all", "Tất cả"]] as [Status, string][]).map(([v, l]) => (
-            <button key={v} type="button" role="radio" aria-checked={status === v} onClick={() => setStatus(v)} className={cn("h-7 rounded-full px-3 text-[13px] transition-colors", status === v ? "bg-primary-soft font-medium text-primary" : "bg-muted text-foreground hover:bg-selected")}>{l}</button>
-          ))}
-        </div>
         <span className="flex-1" />
         <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         {mode === "view" ? (
@@ -107,8 +102,13 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
             </Popover>
           </div>
         )}
-        <Popover label="Lọc thêm" open={more} onOpenChange={setMore} width="w-[18rem]" trigger={<Button variant="secondary" data-testid="deal-more">Lọc{kind || listId || assignee ? " ·" : ""}</Button>}>
+        <Popover label="Lọc thêm" open={more} onOpenChange={setMore} width="w-[18rem]" trigger={<Button variant="secondary" data-testid="deal-more">Lọc{filtered ? " ·" : ""}</Button>}>
           <div className="flex flex-col gap-2 p-3">
+            <div role="radiogroup" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+              {([["open", "Đang mở"], ["closed", "Đã đóng"], ["all", "Tất cả"]] as [Status, string][]).map(([v, l]) => (
+                <button key={v} type="button" role="radio" aria-checked={status === v} onClick={() => setStatus(v)} className={cn("h-7 rounded-full px-3 text-[13px] transition-colors", status === v ? "bg-primary-soft font-medium text-primary" : "bg-muted text-foreground hover:bg-selected")}>{l}</button>
+              ))}
+            </div>
             <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
               <option value="">Việc và họp</option>
               <option value="task">Việc</option>
@@ -125,8 +125,8 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
       {counts && ready && (
         <div className="flex flex-wrap gap-2 text-[13px]" data-testid="deal-counts">
           {([["Đang mở", counts.open, "open"], ["Chưa có việc tiếp theo", counts.no_next_task, "next"], ["Có việc quá hạn", overdueDeals, "late"], ["Sắp chốt trong 7 ngày", counts.closing_soon, "soon"]] as [string, number, string][]).map(([l, n, k]) => (
-            <span key={k} data-testid={`deal-count-${k}`} className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3", k === "late" && n > 0 ? "bg-bad-bg text-bad" : k === "soon" && n > 0 ? "bg-warn-bg text-warn" : "bg-muted text-muted-foreground")}>
-              {l}<b className="font-semibold tabular-nums">{n}</b>
+            <span key={k} data-testid={`deal-count-${k}`} className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3", k === "open" ? "bg-primary-soft font-medium text-primary" : "bg-lane text-foreground")}>
+              {l}<span className={cn("tabular-nums", k === "open" ? "text-primary" : "text-muted-foreground")}>{n}</span>
             </span>
           ))}
         </div>
@@ -142,7 +142,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           <EmptyState title={filtered ? "Không có việc nào khớp bộ lọc" : "Các deal này chưa có việc"} />
         ) : (
           <>
-            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
+            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me} next={nextOf(g.rows)}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
             {q.hasNextPage && <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
           </>
         )}
@@ -152,19 +152,30 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   );
 }
 
+const OPEN = ["todo", "doing", "review"];
+/** "Việc tiếp theo": the open task of the deal that is due first (a task with no date goes last); none open says so. */
+function nextOf(rows: Task[]): { text: string; late: boolean } {
+  const open = rows.filter((t) => OPEN.includes(t.status)).sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  const t = open[0];
+  if (!t) return { text: "Chưa có việc tiếp theo", late: true };
+  const day = t.due_date ? ` · ${t.due_date.slice(8, 10)}/${t.due_date.slice(5, 7)}` : "";
+  return { text: `Việc tiếp theo: ${t.name}${day}`, late: isOverdue(t) };
+}
+
 /** One deal: its name and count, "Áp mẫu" and "+" (a task stuck to this deal) at the head, then its tasks. */
-function DealGroup({ label, count, deal, me, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; children: React.ReactNode }) {
+function DealGroup({ label, count, deal, me, next, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; next: { text: string; late: boolean }; children: React.ReactNode }) {
   const [shut, setShut] = useState(false);
   const [applying, setApplying] = useState(false);
   const [adding, setAdding] = useState(false);
   return (
-    <section aria-label={label} data-testid="deal-group" className="overflow-hidden rounded-2xl border border-border-soft bg-card">
+    <section aria-label={label} data-testid="deal-group" className="shrink-0 overflow-hidden rounded-2xl border border-border-soft bg-card">
       <div className="flex items-center gap-2 bg-workspace pr-3">
         <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-4 text-left">
           <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-faint transition-transform", shut && "-rotate-90")} />
           <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{label}</span>
           <span className="text-xs tabular-nums text-faint">{count}</span>
         </button>
+        <span data-testid="deal-next" className={cn("min-w-0 truncate text-xs", next.late ? "text-bad" : "text-muted-foreground")}>{next.text}</span>
         {deal && <button type="button" data-testid="deal-apply" onClick={() => setApplying(true)} className="flex h-7 items-center gap-1 rounded-lg border border-border-soft bg-card px-2.5 text-xs hover:bg-muted"><LayoutTemplate size={13} aria-hidden />Áp mẫu</button>}
         {deal && <button type="button" aria-label={`Thêm việc cho ${label}`} data-testid="deal-add-task" onClick={() => setAdding(true)} className="grid size-7 place-items-center rounded-lg border border-border-soft bg-card text-primary hover:bg-primary-soft"><Plus size={14} aria-hidden /></button>}
       </div>
