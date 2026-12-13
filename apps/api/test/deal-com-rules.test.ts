@@ -61,6 +61,8 @@ beforeAll(async () => {
   await mgrA("datahub.row.create", { table_id: tables["Chính sách com"]!, data: { "Hiệu lực từ": "2026-01-01", "Nguồn lead": "ML", Level: "Level 1", Performance: "KPI", "Tỉ lệ": 0.2 } });
   await mgrA("datahub.row.create", { table_id: tables["Tham số com"]!, data: { "Hiệu lực từ": "2026-01-01", "Tên tham số": "Tỉ lệ SoE", "Giá trị": 0.2 } });
   await mgrA("datahub.row.create", { table_id: tables["Tham số com"]!, data: { "Hiệu lực từ": "2026-01-01", "Tên tham số": "Com POD Express", "Giá trị": 4_000_000 } });
+  // a later version of the same parameter: the amount follows the day the money arrived (= the Closing date), not the expected closing date
+  await mgrA("datahub.row.create", { table_id: tables["Tham số com"]!, data: { "Hiệu lực từ": "2026-11-01", "Tên tham số": "Com POD Express", "Giá trị": 6_000_000 } });
   await settle();
 }, 120_000);
 afterAll(async () => {
@@ -142,12 +144,22 @@ describe("Data counts toward KPI and earns commission like POD", () => {
     expect(await cell(tables["Probation KPI"]!, k.id, "KPI tổng")).toBe(175_000_000);
     expect(await cell(tables["Probation KPI"]!, k.id, "Đã đạt")).toBeGreaterThanOrEqual(40_000_000);
     expect(keyOf[tables["Index"]!]!["Doanh thu Data"]).toBeTruthy();
+    // Index: Doanh thu Tổng has the same definition as KPI tổng, so it includes Data
+    const a1 = as(t, org.userA1.id);
+    const my = (await tplOf(a1, "Index")).my_table_id as string;
+    const made = await a1("datahub.row.create", { table_id: my, data: { Tháng: "2026-09-01" } });
+    await settle();
+    const ix = (await a1("datahub.row.get", { table_id: my, row_id: made.id })).data;
+    const ik = await keys(a1, my);
+    expect(ix[ik["Doanh thu Data"]!]).toBe(40_000_000);
+    expect(ix[ik["Doanh thu Tổng"]!]).toBe(40_000_000);
+    expect(ix[ik["Doanh thu POD"]!]).toBe(0);
   });
 });
 
 describe("POD Express: one fixed commission line for the Leading when the deal is won", () => {
   it("makes ONE line (Com POD Express), confirming the next payment adds none, unconfirm removes it, a second confirmation brings it back once", async () => {
-    const d = await deal({ "Loại deal": "POD Express" }, [0.0]);
+    const d = await deal({ "Loại deal": "POD Express", "Ngày dự kiến chốt": "2026-10-01" }, [0.0]);
     await settle();
     expect(await cell(tables["Deals"]!, d, "Com cố định")).toBe(4_000_000);
     const p = await mgrA("payment.schedule", { deal_id: d, payments: [{ amount: 30_000_000, due: "2026-10-01" }, { amount: 30_000_000, due: "2026-11-01" }] }).then((r: { payments: { id: string }[] }) => r.payments.map((x) => x.id));
@@ -170,6 +182,14 @@ describe("POD Express: one fixed commission line for the Leading when the deal i
     await confirm(p[0]!, "2026-10-03", 30_000_000);
     await settle();
     expect((await ledgerOf(d)).filter((l) => l.reason === "Com cố định theo deal")).toHaveLength(1);
+    // the amount is the version in force on the received date: expected closing in October (4M), money arrives in November (6M)
+    const late = await deal({ "Loại deal": "POD Express", "Ngày dự kiến chốt": "2026-10-15" }, [0.0]);
+    await settle();
+    expect(await cell(tables["Deals"]!, late, "Com cố định")).toBe(4_000_000);
+    const [pl] = await sched(late, 20_000_000, "2026-10-20");
+    await confirm(pl!, "2026-11-05", 20_000_000);
+    await settle();
+    expect((await ledgerOf(late)).find((l) => l.reason === "Com cố định theo deal")).toMatchObject({ com: 6_000_000, fixed: 6_000_000 });
     // a POD deal gets no fixed line
     const pod = await deal({}, [0.2]);
     await settle();
@@ -189,6 +209,7 @@ describe("a tree built before gets the com rules", () => {
     for (const tb of old) {
       tb.columns = tb.columns.filter((c) => !(c.role && drop.has(c.role)) && c.name !== "KPI Data");
       tb.late_columns = tb.late_columns?.filter((c) => c.name !== "Doanh thu Data");
+      for (const c of tb.late_columns ?? []) if (tb.role_set === "index" && c.name === "Doanh thu Tổng") (c.config as { formula: string }).formula = (await import("../src/modules/deal/default-templates")).LEGACY_FORMULAS.doanhThuTong();
       for (const c of tb.columns) {
         const cfg = c.config as { formula?: string; attrs?: Record<string, unknown>[] } | undefined;
         if (tb.role_set === "deals" && c.role === "tran_com" && cfg) cfg.formula = (await import("../src/modules/deal/default-templates")).LEGACY_FORMULAS.tranCom();
@@ -207,7 +228,7 @@ describe("a tree built before gets the com rules", () => {
     const ctx = systemCtx(t.c.db.db, workerEmit(t.c.db.db), org.mgrB.id);
     const first = await ensureComRulesForTree(ctx, org.mgrB.id);
     expect(first.columns).toBe(6); // four on Deals, KPI Data, Doanh thu Data
-    expect(first.formulas).toBe(4);
+    expect(first.formulas).toBe(5); // Trần % com, Tỉ lệ com sale, Com (Sổ com), KPI tổng, Doanh thu Tổng (Index)
     await drainOutbox(t);
     const dealsB = (await tplOf(mgrB, "Deals")).master_table_id;
     const after = await keys(mgrB, dealsB);
@@ -217,6 +238,10 @@ describe("a tree built before gets the com rules", () => {
     expect(col.find((c) => c.name === "Tỉ lệ com sale")!.config.formula).toContain('[Loại deal]="Data"');
     expect(col.find((c) => c.name === "Người tham gia")!.config.attrs!.some((a) => a.cap_param)).toBe(false);
     expect(Object.keys(await keys(mgrB, (await tplOf(mgrB, "Probation KPI")).master_table_id))).toContain("KPI Data");
+    // the Index of a person (a copy of the personal template) got the new formula too: a copy is not rewritten by the sync, so the patch walks the copies
+    const idxCopy = (await tplOf(as(t, org.userB1.id), "Index")).my_table_id as string;
+    const cc = (await as(t, org.userB1.id)("datahub.table.get", { table_id: idxCopy })).columns as { name: string; config: { formula?: string } }[];
+    expect(cc.find((c) => c.name === "Doanh thu Tổng")!.config.formula).toContain('"Data"');
     // a second run changes nothing (columns are not doubled, formulas are already the new ones)
     expect(await ensureComRulesForTree(ctx, org.mgrB.id)).toEqual({ columns: 0, formulas: 0 });
   });

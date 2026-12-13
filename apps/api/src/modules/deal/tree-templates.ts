@@ -14,6 +14,8 @@ import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID
 import { COM_CAP_ROLE, COM_FIXED_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE, COM_WARN_ROLE } from "./com-cap";
 import { displayConfig, OwnerIndex } from "../datahub/computed";
 import { updateColumn } from "../datahub/columns";
+import { loadTableAccess } from "../datahub/access";
+import type { DhColumn } from "../datahub/types";
 import { TableSchema } from "../datahub/table-schema";
 import type { z } from "zod";
 
@@ -276,7 +278,7 @@ export async function ensureExternalIdForAllTrees(db: Db, only?: string): Promis
 // The com rules of 13/12/2026 for trees that exist (module4 4.1 mục 17e-17f, 4.5, 6, 9): the Deals columns, the formulas, the KPI Data column
 // ------------------------------------------------------------------------------------------------
 
-const comRulesMarker = (tableId: string): string => `deal.com_rules_filled:${tableId}`;
+const comRulesMarker = (tableId: string): string => `deal.com_rules_v2:${tableId}`;
 const squash = (s: string): string => s.replace(/\s+/g, "");
 
 interface TplRef {
@@ -319,6 +321,22 @@ async function patchColumn(ctx: Ctx, ref: TplRef, find: { role?: string; name?: 
   const schema = await TableSchema.load(ctx.db, acc);
   const col = schema.alive.find((c) => (find.role ? c.role === find.role : c.name.trim().toLowerCase() === find.name!.trim().toLowerCase()));
   if (!col) return false;
+  const changed = await patchOne(ctx, acc, col, change);
+  // A personal template (Index) has one copy per person, and the sync does not rewrite a formula of a copy: each copy is patched by the same rule (an edited copy stays).
+  if (tpl.kind === "personal") {
+    const copies = await ctx.db.execute(sql`SELECT c.id, c.table_id, d.owner_id FROM dh_columns c /*scope:system*/ JOIN dh_tables t ON t.id = c.table_id JOIN dh_datahubs d ON d.id = t.datahub_id WHERE c.template_column_id = ${col.id}::uuid AND c.deleted_at IS NULL`);
+    for (const r of copies.rows as { id: string; table_id: string; owner_id: string }[]) {
+      const cctx = systemCtx(ctx.db, ctx.emit as Emit, r.owner_id);
+      const cacc = await loadTableAccess(cctx, r.table_id, "owner");
+      const ccol = (await TableSchema.load(ctx.db, cacc)).alive.find((c) => c.id === r.id);
+      if (ccol) await patchOne(cctx, cacc, ccol, change);
+    }
+  }
+  return changed;
+}
+
+/** One column: the formula changes only when it is still the old one of the set; the description likewise. */
+async function patchOne(ctx: Ctx, acc: Awaited<ReturnType<typeof masterAccess>>, col: DhColumn, change: { legacyFormula?: string; formula?: string; legacyDescription?: string; description?: string }): Promise<boolean> {
   const input: { config?: Record<string, unknown>; description?: string } = {};
   if (change.formula && change.legacyFormula && col.type === "formula") {
     const shown = displayConfig(col, await OwnerIndex.load(ctx.db, acc.datahub.ownerId)).formula;
@@ -359,6 +377,8 @@ export async function ensureComRulesForTree(ctx: Ctx, managerId: string): Promis
   if (index) {
     const col = BUILTIN_DEFAULT_SET.find((t) => t.role_set === "index")!.late_columns?.find((c) => c.name === "Doanh thu Data");
     if (col) columns += await addMissingColumns(ctx, managerId, index, "index", [DefaultColumnSchema.parse(col)]);
+    // "Doanh thu Tổng" includes Data, like "KPI tổng" (Opus 13/12/2026)
+    if (await patchColumn(ctx, index, { name: "Doanh thu Tổng" }, { legacyFormula: LEGACY_FORMULAS.doanhThuTong(), formula: LEGACY_FORMULAS.doanhThuTongNew() })) formulas++;
   }
   return { columns, formulas };
 }
@@ -381,7 +401,7 @@ async function patchAttrCap(ctx: Ctx, ref: TplRef): Promise<boolean> {
 /** Every Deals template not caught up yet gets the com rules once, then the marker is set (a column the Manager removed later does not come back). Returns the trees touched. */
 export async function ensureComRulesForAllTrees(db: Db, only?: string): Promise<number> {
   const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
-    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_filled:' || t.master_table_id::text)`);
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_v2:' || t.master_table_id::text)`);
   let n = 0;
   for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
     await columnTx(db, async (tx) => {

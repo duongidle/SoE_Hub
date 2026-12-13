@@ -1,5 +1,6 @@
 import { assertComCap, assertComTotal, peopleCell, peopleIds, participantsOf, type Participant } from "./participants";
-import { COM_FIXED_REASON, COM_FIXED_ROLE } from "./com-cap";
+import { COM_FIXED_PARAM, COM_FIXED_REASON, COM_FIXED_ROLE } from "./com-cap";
+import { capFor } from "../datahub/people-caps";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, businessDate } from "@soe/shared";
@@ -205,10 +206,13 @@ async function unlinkLedger(ctx: Ctx, tree: Tree, dealIds: string[], gone: Set<s
  * `ly_do` = `Com cố định theo deal`. The mark is how a second confirmation finds it: the line is made once. `payment.unconfirm` removes it as any `Tạm tính` line.
  * No amount, no Leading (and more than one person): no line. `Already` lists the deals handled earlier in the same batch (their lines are not written yet).
  */
-async function fixedComOps(ctx: Ctx, tree: Tree, dealId: string, deal: RowData, dotId: string, already: Set<string>, parts?: Participant[]): Promise<RowOp[]> {
+async function fixedComOps(ctx: Ctx, tree: Tree, dealId: string, deal: RowData, dotId: string, receivedOn: string | null, already: Set<string>, parts?: Participant[]): Promise<RowOp[]> {
   if (already.has(dealId) || !roleCol(tree.deals, COM_FIXED_ROLE, false)) return [];
-  const amount = cellOf(tree.deals, deal, COM_FIXED_ROLE);
-  if (typeof amount !== "number" || amount <= 0) return [];
+  // The deal column says WHETHER the deal has a fixed commission (a number > 0); the amount is the parameter in force on the day the money arrived = the Closing date of the deal (Opus 13/12).
+  const gate = cellOf(tree.deals, deal, COM_FIXED_ROLE);
+  if (typeof gate !== "number" || gate <= 0 || !receivedOn) return [];
+  const amount = await capFor(ctx.db, tree.deals.acc.datahub.id, COM_FIXED_PARAM, receivedOn);
+  if (amount === null || amount <= 0) return [];
   const dealCol = roleCol(tree.ledger, "deal", false);
   const reasonCol = roleCol(tree.ledger, "ly_do", false);
   if (!dealCol || !reasonCol) return [];
@@ -403,7 +407,7 @@ export async function confirmReceivedBatch(ctx: Ctx, tree: Tree, rows: RowData[]
       ledgerOps.push({ op: "create", data: cells(tree.ledger, [["nguoi", e.id], ["dot", [r.id] as Stored], ["deal", [d] as Stored], ["ty_le_com", Number(e.attrs[COM_ATTR])], ["trang_thai_com", temp!]]) });
       ledgerDeal.push(d);
     }
-    const fixed = deals.get(d) ? await fixedComOps(ctx, tree, d, deals.get(d)!, r.id, fixedDone, partsOf.get(d)) : [];
+    const fixed = deals.get(d) ? await fixedComOps(ctx, tree, d, deals.get(d)!, r.id, dateOf(cellOf(tree.dots, r, "ngay_tien_ve")), fixedDone, partsOf.get(d)) : [];
     for (const op of fixed) {
       ledgerOps.push(op);
       ledgerDeal.push(d);
@@ -722,7 +726,7 @@ export const paymentOperations = [
               ["trang_thai_com", optionNamed(tree.ledger, "trang_thai_com", "Tạm tính")],
             ]),
           }));
-        ops.push(...(await fixedComOps(ctx, tree, dealId, deal, a.payment_id, fixedDone, partsOf.get(dealId))));
+        ops.push(...(await fixedComOps(ctx, tree, dealId, deal, a.payment_id, i.received_on, fixedDone, partsOf.get(dealId))));
         if (ops.length) {
           const made = (await write(ctx, tree.ledger, ops)).map((r) => r.id);
           ledgerIds.push(...made);

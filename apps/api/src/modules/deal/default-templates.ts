@@ -106,6 +106,8 @@ export const LEGACY_FORMULAS = {
   tranCom: (): string => `=IF([Nhóm dịch vụ]="PS",${capParam("Trần chia PS")},${capParam(COM_CAP_PARAM)})`,
   ledgerCom: '=IF([Trạng thái]="Tạm tính",IF([Com sale]="","",[Com sale]*[% com]),[Com cố định])',
   kpiTong: "=[KPI Software]+[KPI Non-software]",
+  doanhThuTong: (): string => "=" + sumTypes(GROUPS[0]!.types.filter((t) => t !== "Data"), "Doanh thu tính cho tôi", "Ngày tiền về"),
+  doanhThuTongNew: (): string => "=" + sumTypes([...GROUPS[0]!.types, "Data"], "Doanh thu tính cho tôi", "Ngày tiền về"),
 };
 export const TI_LE_COM_SALE =
   `=IF(OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM",[Loại deal]="Data"),IF(OR([Nguồn lead]="",[Level BC]="",[Performance BC]=""),"",` +
@@ -311,18 +313,20 @@ const DOT = (col: string) => `[Đợt thanh toán].[${col}]`;
 const DOT_MONTH = (col: string) => `${DOT(col)},">="&[Tháng],${DOT(col)},"<"&EDATE([Tháng],1)`;
 const QUARTER_START = "DATE(YEAR([Tháng]),(QUARTER([Tháng])-1)*3+1,1)";
 const QUARTER_RANGE = (col: string) => `[Deals].[${col}],">="&${QUARTER_START},[Deals].[${col}],"<"&EDATE(${QUARTER_START},3)`;
+const sumTypes = (types: string[], valueCol: string, dateCol: string): string => types.map((t) => `SUMIFS(${DOT(valueCol)},${DOT("Loại deal")},"${t}",${DOT_MONTH(dateCol)})`).join("+");
 /** Index columns that read the payments (made after every table of the set exists, so they are late columns): revenue by the day the money arrived, forecast, Winrate of the quarter. */
 function indexLateColumns(): DefaultColumn[] {
   const cols: DefaultColumn[] = [];
   const f = (name: string, formula: string, result: string, extra: Partial<DefaultColumn> = {}): void => {
     cols.push({ name, type: "formula", config: { formula: `=${formula}`, result_type: result }, ...extra });
   };
-  const sumOf = (types: string[], valueCol: string, dateCol: string) => types.map((t) => `SUMIFS(${DOT(valueCol)},${DOT("Loại deal")},"${t}",${DOT_MONTH(dateCol)})`).join("+");
-  for (const g of GROUPS) f(`Doanh thu ${g.name}`, sumOf(g.types, "Doanh thu tính cho tôi", "Ngày tiền về"), "number");
+  const sumOf = sumTypes;
+  // "Doanh thu Tổng" has the same definition as "KPI tổng": Data is a group of it (Opus 13/12/2026). The counts of deals (Nhận, Won, winrate) still leave Data out.
+  for (const g of GROUPS) f(`Doanh thu ${g.name}`, sumOf(g.name === "Tổng" ? [...g.types, "Data"] : g.types, "Doanh thu tính cho tôi", "Ngày tiền về"), "number");
   const pod = GROUPS[0]!.types;
   f("Forecast đã ký", sumOf(pod, "Chờ về tính cho tôi", "Hạn"), "number", { description: "Đợt chưa về có hạn trong tháng của deal đã có lịch, phần của mình (module4 11)." });
   f("Forecast chưa ký", pod.map((t) => `SUMIFS([Deals].[Dự kiến chưa ký tính cho tôi],[Deals].[Loại deal],"${t}",${MONTH("Ngày dự kiến chốt")})`).join("+"), "number", { description: "Doanh thu dự kiến của deal đang mở chưa có lịch, có Ngày dự kiến chốt trong tháng (module4 11)." });
-  f("Doanh thu Data", sumOf(["Data"], "Doanh thu tính cho tôi", "Ngày tiền về"), "number", { description: "Doanh thu Data (phí dịch vụ Data thuần) theo ngày tiền về. Không nằm trong Doanh thu Tổng của file mẫu; tiến độ KPI (Đã đạt) đã tính Data." });
+  f("Doanh thu Data", sumOf(["Data"], "Doanh thu tính cho tôi", "Ngày tiền về"), "number", { description: "Doanh thu Data (phí dịch vụ Data thuần) theo ngày tiền về. Doanh thu Tổng đã gồm Data (cùng định nghĩa với KPI tổng)." });
   f("Forecast Tổng", "[Forecast đã ký]+[Forecast chưa ký]", "number");
   const qn = (status: string | null, dateCol: string) => pod.map((t) => `COUNTIFS([Deals].[Loại deal],"${t}",${QUARTER_RANGE(dateCol)}${status ? `,[Deals].[Status],"${status}"` : ""},[Deals].[Tính vào số deal của tôi],TRUE)`).join("+");
   f("Winrate quý", `IF((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})=0,"",(${qn("Won", "Closing date")})/((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})))`, "percent", { description: "Won đóng trong quý ÷ Qualified nhận trong quý (như sheet Index)." });
