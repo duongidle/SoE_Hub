@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronRight, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
+import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronLeft, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
@@ -128,6 +128,11 @@ function crumbs(path: string): Crumb[] {
   if (path.startsWith("/thong-bao")) return [{ label: "Thông báo", to: "/thong-bao" }];
   return [{ label: BRAND_NAME, to: "/" }];
 }
+
+/** Pages whose parent is already in the left bar of the page (Quản lý Deal dashboards, Thanh toán và com): no "back" button. Chốt kỳ and Mẫu are deep. */
+const NO_BACK = /^\/quan-ly-deal(?!\/(?:chot-ky|template)(?:\/|$))/;
+/** Module roots whose sub bar tabs already name the page: the top bar shows no title. */
+const NO_TITLE = new Set(["Automation", "Workhub", "Knowledge", "AI Hub", "Tổng quan"]);
 
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
@@ -305,6 +310,11 @@ export function Shell() {
   const reviewActive = shown === "/duyet" ? (reviewKind() === "skill" ? "/ai-hub" : "/knowledge") : null;
   // A name the menu does not know (datahub, form...) ends the breadcrumb; settings pages already carry their label.
   const trail = !leaf || isSettingsPath(shown) || baseTrail.some((t) => t.label === leaf) ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
+  // Top bar (V1-U19): only the open object's name; a deep page gets "‹ parent" in front; a module root whose sub bar already names it shows nothing.
+  const last = trail[trail.length - 1];
+  const parent = trail.length > 1 ? trail[trail.length - 2] : null;
+  const back = parent?.to && !isSettingsPath(shown) && !NO_BACK.test(shown) ? { label: parent.label, to: parent.to } : null;
+  const title = !last || (trail.length === 1 && NO_TITLE.has(last.label)) ? null : last;
   const initials = initialsOf(me.user.full_name);
   return (
     <div className="h-dvh">
@@ -360,23 +370,18 @@ export function Shell() {
                   })()}</span>
                   <span className="ml-1 hidden shrink-0 text-[13px] text-faint sm:inline">{dateLine(new Date())}</span>
                 </p>
-              ) : (
+              ) : title ? (
               <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[14px]">
-                {trail.map((t, i) => {
-                  const last = i === trail.length - 1;
-                  return (
-                    <span key={t.label} className={cn("flex items-center gap-1.5", last ? "min-w-0" : "max-w-40 shrink-0")}>
-                      {i > 0 && <ChevronRight size={13} aria-hidden className="shrink-0 text-faint" />}
-                      {!last && t.to ? (
-                        <Link to={t.to} className="truncate rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.label}</Link>
-                      ) : (
-                        last && leafRename && t.label === leaf ? <RenameCrumb name={t.label} onSave={leafRename} /> : <span className={cn("truncate", last ? "font-semibold text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
-                      )}
-                    </span>
-                  );
-                })}
+                {back && (
+                  <Link to={back.to} data-testid="crumb-back" title={`Về ${back.label}`} className="inline-flex min-h-[30px] max-w-28 shrink-0 items-center gap-0.5 rounded-lg pl-1 pr-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-40">
+                    <ChevronLeft size={15} aria-hidden className="shrink-0" /><span className="truncate">{back.label}</span>
+                  </Link>
+                )}
+                <span className="flex min-w-0 items-center">
+                  {leafRename && title.label === leaf ? <RenameCrumb name={title.label} onSave={leafRename} /> : <span title={title.label} className="truncate font-semibold text-foreground" aria-current="page">{title.label}</span>}
+                </span>
               </nav>
-              )}
+              ) : null}
               {leafChip && <Badge tone={leafChip.tone} className="ml-1 shrink-0 whitespace-nowrap max-sm:hidden" data-testid="leaf-chip">{leafChip.label}</Badge>}
               <SaveStatus className="ml-1" />
               <div className="ml-auto flex items-center gap-1">
