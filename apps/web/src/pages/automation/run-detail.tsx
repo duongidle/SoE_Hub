@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopAction } from "@/components/ui/top-action";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Ban, CheckCheck, RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Flow } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, PageTitle } from "@/components/ui/form";
@@ -112,8 +113,8 @@ export function RunDetailPage() {
   const canRetry = ["failed", "cancelled", "skipped"].includes(run.status);
   const actions = (
     <>
-      {live && <Button variant="secondary" onClick={() => setAsking("cancel")} data-testid="run-cancel"><Ban size={14} aria-hidden /> Huỷ</Button>}
-      {run.status === "failed" && !run.dismissed && <Button variant="secondary" onClick={() => dismiss.mutate()} loading={dismiss.isPending} data-testid="run-dismiss"><CheckCheck size={14} aria-hidden /> Đánh dấu đã xử lý</Button>}
+      {live && <TopAction op="cancel" label="Huỷ lượt chạy" onClick={() => setAsking("cancel")} testid="run-cancel" />}
+      {run.status === "failed" && !run.dismissed && <TopAction op="resolve" onClick={() => dismiss.mutate()} loading={dismiss.isPending} testid="run-dismiss" />}
       {canRetry && <Button onClick={() => retry.mutate()} loading={retry.isPending} data-testid="run-retry"><RotateCcw size={14} aria-hidden /> Chạy lại</Button>}
     </>
   );

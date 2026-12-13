@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopNavLink } from "@/components/ui/top-action";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Bell, ChevronDown, Inbox, ListFilter, Plus, Route } from "lucide-react";
 import { useState } from "react";
-import { Button, buttonClass, PageTitle } from "@/components/ui/form";
+import { Button, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { FilterSearch } from "@/components/ui/filter-bar";
 import { Avatar } from "@/components/ui/person";
@@ -80,7 +81,7 @@ export function OverviewBody() {
     <div className="flex flex-col gap-5">
       <PageTitle actions={a.manage ? (
         <>
-          <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })} data-testid="onb-open-plans"><Route size={14} aria-hidden />Lộ trình</Button>
+          <TopNavLink to="/onboarding/lo-trinh" icon={Route} testid="onb-open-plans">Lộ trình</TopNavLink>
           <Button onClick={() => setAssign(true)} data-testid="onb-assign"><Plus size={14} aria-hidden />Gắn lộ trình</Button>
         </>
       ) : undefined}>Tổng quan</PageTitle>
@@ -203,7 +204,7 @@ export function StaffPage() {
   const { planId } = useParams({ strict: false }) as { planId: string };
   return (
     <div>
-      <PageTitle actions={<Link to="/onboarding/theo-doi" className={buttonClass({ variant: "secondary" })}>Về Tổng quan</Link>}>Nhân sự onboarding</PageTitle>
+      <PageTitle actions={<TopNavLink to="/onboarding/theo-doi">Về Tổng quan</TopNavLink>}>Nhân sự onboarding</PageTitle>
       <PlanView planId={planId} manage />
     </div>
   );

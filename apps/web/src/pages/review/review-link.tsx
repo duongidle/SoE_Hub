@@ -13,7 +13,7 @@ export function ReviewLink({ kind }: { kind: "article" | "skill" }) {
   if (!allowed) return null;
   const n = q.data?.length ?? 0;
   return (
-    <Link to="/duyet" search={{ kind } as never} className={buttonClass({ variant: "secondary" })} data-testid="open-review">
+    <Link to="/duyet" search={{ kind } as never} className={buttonClass({ variant: "ghost" })} data-testid="open-review">
       <ClipboardCheck size={14} aria-hidden className="text-muted-foreground" />
       {kind === "article" ? "Duyệt bài" : "Duyệt skill"}
       {n > 0 && <span className="num min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" data-testid="review-count">{n}</span>}

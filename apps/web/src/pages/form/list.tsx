@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopAction } from "@/components/ui/top-action";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { formatRelative } from "@soe/shared";
 import { ArrowLeft, ClipboardCheck, Copy, FilePlus2, FileText, ChevronDown, Globe, LayoutGrid, List, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
@@ -13,7 +14,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { Tip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { homeKeys, listPins, savePins } from "@/lib/home";
 import { cn } from "@/lib/utils";
@@ -245,7 +245,7 @@ export function FormListPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle actions={<><Tip label="Thùng rác"><button type="button" onClick={() => setMode(trash ? "live" : "trash")} aria-label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} aria-pressed={trash} data-testid="form-trash" className={`relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted ${trash ? "bg-muted" : ""}`}><Trash2 size={16} aria-hidden />{trashN > 0 && <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-card">{trashN}</span>}</button></Tip><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
+      <PageTitle actions={<><TopAction op="trash" label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} hint="Thùng rác" pressed={trash} onClick={() => setMode(trash ? "live" : "trash")} testid="form-trash" badge={trashN > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-card">{trashN}</span> : null} /><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
       <ErrorText error={clone.error ?? rm.error ?? restore.error} />
       {trash ? (
         <section className="flex flex-col gap-4">

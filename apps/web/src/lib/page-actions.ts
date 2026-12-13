@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { ActionOp } from "@/components/ui/action-icons";
 
 /** One action of a page for the top bar. The bar shows at most one Chính and two Phụ; the rest, and every danger or "menu" action, go to the "..." menu. */
 export interface PageAction {
@@ -16,6 +17,10 @@ export interface PageAction {
   disabledReason?: string;
   loading?: boolean;
   testid?: string;
+  /** Operation key of the shared icon table (`components/ui/action-icons.ts`): gives the icon when `icon` is not set. */
+  op?: ActionOp;
+  /** A link to another page of the same module: the one secondary button that keeps its text. */
+  nav?: boolean;
 }
 
 export const MAX_SECONDARY = 2;

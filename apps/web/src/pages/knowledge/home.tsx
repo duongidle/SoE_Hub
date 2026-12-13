@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { TopNavLink } from "@/components/ui/top-action";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PenLine, RefreshCw, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
@@ -108,7 +109,7 @@ export function KnowledgeHomePage() {
   const tagList = (tags.data?.items ?? []).map((x) => x.tag);
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <PageTitle actions={<>{canPost && <Link to="/knowledge" search={{ muc: "cua-toi" } as never} className={buttonClass({ variant: "ghost" })} data-testid="kn-mine-link">Bài viết của tôi</Link>}<ReviewLink kind="article" />{canPost && <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>}</>}>Knowledge</PageTitle>
+      <PageTitle actions={<>{canPost && <TopNavLink to="/knowledge" search={{ muc: "cua-toi" }} testid="kn-mine-link">Bài viết của tôi</TopNavLink>}<ReviewLink kind="article" />{canPost && <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>}</>}>Knowledge</PageTitle>
       <SidePanel className="max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6" data-testid="kn-tree">
         <div className="flex flex-col gap-4 lg:sticky lg:top-0">
           <nav aria-label="Danh mục" className="flex flex-col gap-0.5">

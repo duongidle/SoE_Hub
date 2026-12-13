@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopNavLink } from "@/components/ui/top-action";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { formatCurrency, formatDate, formatNumber } from "@soe/shared";
@@ -6,7 +7,7 @@ import { ArrowUpRight, CalendarCheck, Plus, Settings2, Trash2, X } from "lucide-
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
-import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Textarea } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Textarea } from "@/components/ui/form";
 import { SubBarTabs } from "@/components/ui/sub-bar";
 import { StatusDot } from "@/components/ui/v2";
 import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
@@ -111,8 +112,8 @@ export function PaymentsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="payments-page">
       <PageTitle actions={<>
-        {manager && <Link to="/quan-ly-deal/chot-ky" className={buttonClass({ variant: "ghost" })} data-testid="open-period-page"><CalendarCheck size={14} aria-hidden /> Chốt kỳ</Link>}
-        {can(me, "datahub:template:write") && <Link to="/quan-ly-deal/template" className={buttonClass({ variant: "ghost" })} data-testid="open-template-page"><Settings2 size={14} aria-hidden /> Mẫu</Link>}
+        {manager && <TopNavLink to="/quan-ly-deal/chot-ky" icon={CalendarCheck} testid="open-period-page">Chốt kỳ</TopNavLink>}
+        {can(me, "datahub:template:write") && <TopNavLink to="/quan-ly-deal/template" icon={Settings2} testid="open-template-page">Mẫu</TopNavLink>}
       </>}>Thanh toán và com</PageTitle>
       <SubBarTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
       {sp.deal && tab !== "match" && <DealFocusBar dealId={sp.deal} onClear={() => setSp({ deal: "" })} />}

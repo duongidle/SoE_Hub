@@ -42,7 +42,7 @@ export function AppearancePage() {
     save.mutate(next);
   };
   const accent = ACCENTS[theme.accent].light.primary;
-  const items: PageAction[] = [{ key: "reset", label: "Về mặc định (Classic)", priority: "secondary", disabled: same(theme, DEFAULT_THEME), onClick: () => set(DEFAULT_THEME), testid: "theme-reset" }];
+  const items: PageAction[] = [{ key: "reset", label: "Về mặc định (Classic)", op: "reset", priority: "secondary", disabled: same(theme, DEFAULT_THEME), onClick: () => set(DEFAULT_THEME), testid: "theme-reset" }];
   return (
     <div className="flex max-w-[720px] flex-col gap-5" data-testid="appearance">
       <PageTitle items={items}>Giao diện</PageTitle>

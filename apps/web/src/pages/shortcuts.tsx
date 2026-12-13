@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { TopAction } from "@/components/ui/top-action";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, PageTitle } from "@/components/ui/form";
 import { Kbd } from "@/components/command-palette";
@@ -36,7 +36,7 @@ export function ShortcutsPage() {
   const changed = Object.keys(overrides).length > 0;
   return (
     <div className="mx-auto flex max-w-[720px] flex-col gap-4" data-testid="shortcuts-page">
-      <PageTitle actions={<Button variant="secondary" disabled={!changed} onClick={() => { setProblem(null); save({}).catch(setFailed); }} data-testid="keys-reset"><RotateCcw size={15} aria-hidden /> Về mặc định</Button>}>Phím tắt</PageTitle>
+      <PageTitle actions={<TopAction op="reset" disabled={!changed} onClick={() => { setProblem(null); save({}).catch(setFailed); }} testid="keys-reset" />}>Phím tắt</PageTitle>
       <ErrorText error={failed} />
       <Card>
         <CardHeader><CardTitle>Workhub</CardTitle></CardHeader>

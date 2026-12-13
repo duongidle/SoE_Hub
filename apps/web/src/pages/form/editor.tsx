@@ -1,9 +1,10 @@
 // The form editor (design module7 2, module12 2): three columns (outline, the form sheet, properties), four steps on the bar
 // (Thiết kế, Thiết lập, Chia sẻ, Phản hồi), autosave, preview and publish. No drag and drop: the "+" between blocks inserts, the arrows of the chosen block move.
+import { TopAction } from "@/components/ui/top-action";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReportSave } from "@/lib/save-status";
 import { useParams } from "@tanstack/react-router";
-import { Check, Eye, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
+import { Check, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
@@ -163,8 +164,8 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const topActions = (
     <>
       <Badge tone={STATUS_TONE[d.state]} data-testid="form-state">{STATUS_LABEL[d.state] ?? d.state}</Badge>
-      {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
-      <Button variant="ghost" onClick={() => { setStep("design"); setPreviewOpen(true); }} title="Xem trước form" data-testid="preview-toggle"><Eye size={14} aria-hidden />Xem trước</Button>
+      {showUnpub && <TopAction op="discard" onClick={() => setDiscard(true)} testid="discard-draft" />}
+      <TopAction op="preview" hint="Xem trước form" onClick={() => { setStep("design"); setPreviewOpen(true); }} testid="preview-toggle" />
       <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
     </>
   );

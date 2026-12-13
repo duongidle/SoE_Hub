@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopAction } from "@/components/ui/top-action";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CircleAlert, Copy, Download, MoreHorizontal, Play, Plus, Trash2 } from "lucide-react";
+import { CircleAlert, Copy, Download, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_FLOW, type Flow, type FlowNode, type NodeType } from "@soe/shared";
 import { Badge } from "@/components/ui/badge";
@@ -329,7 +330,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <MenuSeparator />
         <MenuItem danger disabled={!canEdit} onSelect={() => setDeleting(true)}><Trash2 size={16} aria-hidden /> Xoá automation</MenuItem>
       </Menu>
-      {!readOnly && <Button variant="secondary" onClick={() => setTestOpen(true)} disabled={!trig} data-testid="auto-test"><Play size={14} aria-hidden /> Chạy thử</Button>}
+      {!readOnly && <TopAction op="test" onClick={() => setTestOpen(true)} disabled={!trig} testid="auto-test" />}
       {!readOnly && (issues.length > 0 && trig ? <CheckButton issues={issues} onJump={jumpTo} /> : !unpublished && cur.published_version ? <span className="px-2 text-[13px] text-faint" data-testid="auto-published-state">Đã phát hành</span> : (
         <Button onClick={() => pub.mutate()} loading={pub.isPending} disabled={!trig} data-testid="auto-publish" className="relative">
           Phát hành

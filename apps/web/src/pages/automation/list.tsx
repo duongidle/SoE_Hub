@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopAction } from "@/components/ui/top-action";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FilePlus2, Upload, Workflow } from "lucide-react";
+import { FilePlus2, Workflow } from "lucide-react";
 import { useRef, useState } from "react";
 import type { AutomationKind } from "@soe/shared";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +69,7 @@ export function AutomationListPage() {
   const create = (
     <>
       <input ref={file} type="file" accept="application/json,.json" className="sr-only" aria-label="Chọn tệp JSON để nhập" data-testid="import-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer.mutate(f); }} />
-      <Button variant="secondary" onClick={() => file.current?.click()} loading={importer.isPending} data-testid="auto-import"><Upload size={14} aria-hidden /> Nhập JSON</Button>
+      <TopAction op="importJson" onClick={() => file.current?.click()} loading={importer.isPending} testid="auto-import" />
       <Button onClick={() => setCreating(true)} data-testid="auto-create"><FilePlus2 size={14} aria-hidden /> Tạo automation</Button>
     </>
   );

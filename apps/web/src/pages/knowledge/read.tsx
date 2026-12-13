@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopAction } from "@/components/ui/top-action";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { JSONContent } from "@tiptap/react";
-import { Eye, Link2, MoreHorizontal } from "lucide-react";
+import { Eye, MoreHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/person";
-import { Button, buttonClass, ConfirmDialog, ErrorText, Input, PageTitle } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, Input, PageTitle } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -154,8 +155,8 @@ export function ArticlePage() {
   return (
     <div className="mx-auto max-w-[1210px]">
       <PageTitle actions={<>
-        <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(window.location.href).then(() => notify.ok("Đã sao chép link")); }} data-testid="copy-link"><Link2 size={14} aria-hidden /> Sao chép link</Button>
-        {a.is_author && <Link to="/knowledge/soan/$id" params={{ id }} className={buttonClass({ variant: "secondary" })}>Sửa bài</Link>}
+        <TopAction op="copyLink" onClick={() => { void navigator.clipboard?.writeText(window.location.href).then(() => notify.ok("Đã sao chép link")); }} testid="copy-link" />
+        {a.is_author && <TopAction op="edit" label="Sửa bài" to={`/knowledge/soan/${id}`} />}
         {(a.can_review || a.is_author) && (
           <Menu trigger={<Button variant="ghost" aria-label="Thao tác khác" className="!px-2"><MoreHorizontal size={18} aria-hidden /></Button>}>
             {a.can_review && <MenuItem onSelect={() => setConfirm("unpublish")} data-testid="unpublish">Gỡ xuất bản</MenuItem>}

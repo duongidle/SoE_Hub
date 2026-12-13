@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { TopNavLink } from "@/components/ui/top-action";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronDown, Plus, Sparkles, Tag } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -77,7 +78,7 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
             <ReviewLink kind="skill" />
             {can(me, "aihub:skill:post") && (
               <>
-                <Link to="/ai-hub/cua-toi" className={buttonClass({ variant: "ghost" })}>Skill của tôi</Link>
+                <TopNavLink to="/ai-hub/cua-toi">Skill của tôi</TopNavLink>
                 <button type="button" className={buttonClass()} data-testid="upload-skill" onClick={() => setUploading({})}><Plus size={14} aria-hidden />Tải lên skill</button>
               </>
             )}

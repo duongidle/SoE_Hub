@@ -58,9 +58,9 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
   const nav = useNavigate();
   const go = (to: string) => () => void nav({ to });
   const items: PageAction[] = [
-    ...(home.tables.some((t) => t.role_set === "payments") ? [{ key: "payments", label: "Thanh toán và com", icon: Wallet, priority: "secondary" as const, to: "/quan-ly-deal/thanh-toan", onClick: go("/quan-ly-deal/thanh-toan"), testid: "open-payments-page" }] : []),
-    ...(can(me, "deal:payment:write") ? [{ key: "period", label: "Chốt kỳ", icon: CalendarCheck, priority: "secondary" as const, to: "/quan-ly-deal/chot-ky", onClick: go("/quan-ly-deal/chot-ky"), testid: "open-period-page" }] : []),
-    ...(canTemplate ? [{ key: "template", label: "Mẫu", icon: Settings2, priority: "secondary" as const, to: "/quan-ly-deal/template", onClick: go("/quan-ly-deal/template"), testid: "open-template-page" }] : []),
+    ...(home.tables.some((t) => t.role_set === "payments") ? [{ key: "payments", label: "Thanh toán và com", icon: Wallet, priority: "secondary" as const, nav: true, to: "/quan-ly-deal/thanh-toan", onClick: go("/quan-ly-deal/thanh-toan"), testid: "open-payments-page" }] : []),
+    ...(can(me, "deal:payment:write") ? [{ key: "period", label: "Chốt kỳ", icon: CalendarCheck, priority: "secondary" as const, nav: true, to: "/quan-ly-deal/chot-ky", onClick: go("/quan-ly-deal/chot-ky"), testid: "open-period-page" }] : []),
+    ...(canTemplate ? [{ key: "template", label: "Mẫu", icon: Settings2, priority: "secondary" as const, nav: true, to: "/quan-ly-deal/template", onClick: go("/quan-ly-deal/template"), testid: "open-template-page" }] : []),
   ];
   const scope: PeriodScope = dashboard ? "dashboard" : role === "deals" || role === "index" || role === "kpi" ? role : "other";
   return (

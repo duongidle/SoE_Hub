@@ -216,7 +216,7 @@ function DueRules() {
 export function NotificationSettingsPage() {
   const me = useMe().data;
   const { q, save } = useSettings();
-  const items: PageAction[] = [{ key: "open", label: "Xem thông báo", to: "/thong-bao", priority: "secondary" }];
+  const items: PageAction[] = [{ key: "open", label: "Xem thông báo", to: "/thong-bao", nav: true, priority: "secondary" }];
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
       <PageTitle items={items}>Thông báo</PageTitle>

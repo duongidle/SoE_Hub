@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TopAction } from "@/components/ui/top-action";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { PERMISSIONS, SERVICE_ACCOUNT_PERMISSIONS, type Permission } from "@soe/shared";
@@ -511,7 +512,7 @@ export function AuditLogPage() {
   const set = (k: keyof AuditFilters) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle actions={<Button variant="secondary" onClick={exportCsv}>Xuất CSV</Button>}>Nhật ký hệ thống</PageTitle>
+      <PageTitle actions={<TopAction op="export" label="Xuất CSV" onClick={exportCsv} />}>Nhật ký hệ thống</PageTitle>
       <p className="text-sm text-muted-foreground">Chỉ thêm, không sửa hay xoá. Giữ tối thiểu 730 ngày. Giá trị của dữ liệu riêng (dòng datahub) không được ghi ở đây. Việc xem và xuất nhật ký cũng được ghi lại.</p>
       <form onSubmit={apply} className="grid gap-3 rounded-lg border border-border-soft bg-card p-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Bộ lọc nhật ký">
         <Field label="Từ lúc">
