@@ -26,18 +26,19 @@ export interface SideEntry {
 const KEY = "soe.sidenav.collapsed";
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
 
-function useCollapsed() {
+/** The collapsed state of a left panel, kept in localStorage under `key` (Datahub and Quản lý Deal share the default key). */
+export function useCollapsed(key: string = KEY) {
   // A narrow window starts collapsed (the panel then opens over the page).
   const [c, setC] = useState(() => {
     try {
-      const v = localStorage.getItem(KEY);
+      const v = localStorage.getItem(key);
       if (v !== null) return v === "1";
     } catch { /* no storage: the choice does not survive a reload */ }
     return typeof window !== "undefined" && window.innerWidth < 768;
   });
   const set = (v: boolean) => {
     setC(v);
-    try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* ignore */ }
+    try { localStorage.setItem(key, v ? "1" : "0"); } catch { /* ignore */ }
   };
   return [c, set] as const;
 }

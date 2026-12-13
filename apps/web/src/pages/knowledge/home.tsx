@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { TopNavLink } from "@/components/ui/top-action";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PenLine, Tag, type LucideIcon } from "lucide-react";
+import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PanelLeftClose, PanelLeftOpen, PenLine, Tag, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
 import { SidePanel } from "@/components/ui/side-panel";
+import { useCollapsed } from "../datahub/side-nav";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { MineList } from "./mine";
 import { cn } from "@/lib/utils";
@@ -131,6 +132,7 @@ function TreeItem({ label, count, active, onClick, testid, icon: Icon }: { label
 }
 
 export function KnowledgeHomePage() {
+  const [collapsed, setCollapsed] = useCollapsed("soe.knowledge.sidenav.collapsed");
   const me = useMe().data;
   const [s, set] = useUrlState(DEFAULTS);
   const mine = s.muc === "cua-toi";
@@ -158,10 +160,15 @@ export function KnowledgeHomePage() {
   const rows = landing ? items.slice(lead ? 5 : 0) : items;
   const tagList = (tags.data?.items ?? []).map((x) => x.tag);
   return (
-    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row lg:overflow-hidden">
       <PageTitle actions={<>{canPost && <TopNavLink to="/knowledge" search={{ muc: "cua-toi" }} testid="kn-mine-link">Bài viết của tôi</TopNavLink>}<ReviewLink kind="article" />{canPost && <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>}</>}>Knowledge</PageTitle>
-      <SidePanel className="max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6" data-testid="kn-tree">
-        <div className="flex flex-col gap-4 lg:sticky lg:top-0">
+      {collapsed && mine && <FilterCard><button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button></FilterCard>}
+      <SidePanel className={cn("max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6", collapsed && "lg:hidden")} data-testid="kn-tree">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between max-lg:hidden">
+            <span className="pl-2.5 text-xs font-semibold text-muted-foreground">Danh mục</span>
+            <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
+          </div>
           <nav aria-label="Danh mục" className="flex flex-col gap-0.5">
             <TreeItem icon={BookOpen} label="Tất cả bài viết" count={c?.total} active={all} onClick={() => set({ category: "", type: "", muc: "" })} testid="kn-tree-all" />
             {canPost && <TreeItem icon={FileText} label="Bài viết của tôi" count={c?.mine.total} active={mine} onClick={() => set({ muc: "cua-toi", q: "", tag: "" })} testid="kn-tree-mine" />}
@@ -170,10 +177,11 @@ export function KnowledgeHomePage() {
           </nav>
         </div>
       </SidePanel>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
           {mine ? <MineList kind="article" embedded /> : (
             <>
               <FilterCard>
+                {collapsed && <button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button>}
                 <div className="w-72 shrink-0"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm bài viết, câu hỏi, từ khoá" testid="kn-search" /></div>
                 {tagList.length > 0 && (
                   <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={s.tag ? `Thẻ: #${s.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {s.tag ? `#${s.tag}` : "Thẻ"}</Button>}>
