@@ -58,13 +58,14 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   // The templates of the tree are the Manager's sample and the Leader's own; only the Leader's keeps the forms the Leader can see, so wait for THAT one (the worker builds them one after another).
   const leadId = ((await leadApi.call<{ user: { id: string } }>("GET", "/auth/me")).user.id);
   await expect.poll(async () => (await leadApi.call<{ owner_id: string }[]>("GET", "/onboarding/plans?scope=template")).some((x) => x.owner_id === leadId), { timeout: 150_000, intervals: [3000] }).toBe(true);
-  const ownIndex = (await leadApi.call<{ owner_id: string }[]>("GET", "/onboarding/plans?scope=template")).findIndex((x) => x.owner_id === leadId);
+  // Pick the row by the plan id, not by its position: the worker may add the Manager's sample later and move the rows (that clone would have no forms).
+  const ownPlanId = (await leadApi.call<{ id: string; owner_id: string }[]>("GET", "/onboarding/plans?scope=template")).find((x) => x.owner_id === leadId)!.id;
 
   const lp = lead.page;
   // Clone the sample (it keeps the forms, no new tables), then assign the clone from the same tab.
   await lp.goto("/onboarding/lo-trinh");
   await lp.getByRole("button", { name: "Mẫu", exact: true }).click();
-  await lp.getByTestId("plan-row").nth(ownIndex).getByTestId("plan-clone").click();
+  await lp.getByTestId("plan-row").filter({ has: lp.locator(`a[href$="/${toShort(ownPlanId)}"]`) }).getByTestId("plan-clone").click();
   await expect(lp.getByTestId("onb-editor")).toBeVisible();
   await lp.goto("/onboarding/lo-trinh");
   await lp.getByRole("button", { name: "Mẫu", exact: true }).click(); // a clone of a template is a template

@@ -145,7 +145,9 @@ test("Bảng: tổng cột số do server cộng theo đúng bộ lọc", async 
   await page.getByRole("checkbox", { name: "Ước lượng" }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("table-totals")).toContainText("150");
+  await page.getByTestId("adv-filter-btn").click(); // V1-R1: the priority filter lives in the popover of the filter icon
   await chooseOption(page.getByLabel("Lọc theo ưu tiên"), { label: "Ưu tiên cao" });
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("table-totals")).toContainText("105");
   await mgrS.shot("table-totals");
 });
@@ -206,12 +208,14 @@ test("Xử lý Inbox: từng việc một, Alt+1 đặt ưu tiên, chọn hạn 
 test("tag nhiều tầng: #a/b/c khi nhập nhanh, cây ở thanh bên, lọc theo tag cha gồm con", async () => {
   const page = mgrS.page;
   await page.goto(url());
-  await page.getByLabel("Thêm việc").first().fill(`${T("Gặp ngân hàng")} #khách/ngân-hàng/kỳ-1`);
-  await page.getByRole("button", { name: "Thêm", exact: true }).click();
+  await page.getByTestId("quick-add").getByLabel("Thêm việc").fill(`${T("Gặp ngân hàng")} #khách/ngân-hàng/kỳ-1`);
+  await page.getByTestId("quick-add").getByRole("button", { name: "Thêm", exact: true }).click(); // the docked task pane has its own "Thêm" buttons
   await expect(row(page, T("Gặp ngân hàng"))).toBeVisible();
   const tree = page.getByTestId("side-tags");
-  await expect(tree.getByTestId("side-tag").filter({ hasText: "khách" })).toBeVisible();
-  await tree.getByTestId("side-tag").filter({ hasText: "khách" }).first().click();
+  // V1-R1: the tags are flat chips with their full path (title), no nested tree: pick the parent chip by its path
+  const parentTag = tree.locator('[data-testid="side-tag"][title="khách"]');
+  await expect(parentTag).toBeVisible();
+  await parentTag.click();
   await expect(page.getByTestId("screen-title")).toContainText("#khách");
   await expect(row(page, T("Gặp ngân hàng"))).toBeVisible();
   await mgrS.shot("tag-tree");

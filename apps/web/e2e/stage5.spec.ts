@@ -86,7 +86,8 @@ test("Admin duyệt bớt quyền: bỏ menu Quản lý Deal", async () => {
   await d.getByLabel("Quản lý Deal").uncheck();
   await d.getByRole("button", { name: "Duyệt với quyền này" }).click();
   await page.getByRole("tab", { name: "Đang dùng" }).click();
-  const active = page.getByRole("row", { name: new RegExp(`Claude Code ${p}`) });
+  // stage1 already left an active "Claude Code" token of another user: pick the row of this spec's owner
+  const active = page.getByRole("row", { name: new RegExp(`Claude Code ${p}`) }).filter({ hasText: `Thành viên 5 ${p}` });
   await expect(active).toContainText("Datahub: Sửa");
   await expect(active).not.toContainText("Quản lý Deal");
   expect(await callWhoami(), "đã duyệt dùng được").toBe(true);

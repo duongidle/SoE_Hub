@@ -118,11 +118,11 @@ test("Danh sách nhóm theo trường, lọc theo giá trị; Kanban theo trư�
   await lead.call("PUT", `/workspace/tasks/${taskB}/fields`, { values: { [khach.id]: fpt.id } });
   const page = leadS.page;
   await page.goto(`/workhub?list=${listId}`);
+  await page.getByTestId("adv-filter-btn").click(); // V1-R1: status, group and the advanced conditions are in one popover of the filter icon
   await chooseOption(page.getByLabel("Lọc theo trạng thái"), { label: "Tất cả" });
   await chooseOption(page.getByLabel("Nhóm theo"), { label: "Nhóm theo Khách" });
   await expect(page.getByTestId(`group-${vng.id}`)).toContainText(T("Làm demo A"));
   await expect(page.getByTestId(`group-${fpt.id}`)).toContainText(T("Làm demo B"));
-  await page.getByTestId("adv-filter-btn").click();
   await page.getByRole("button", { name: "Thêm điều kiện" }).click();
   await chooseOption(page.getByLabel("Cột"), { label: "Khách" });
   await chooseOption(page.getByRole("combobox", { name: "Giá trị" }), { label: "FPT" });
@@ -131,7 +131,8 @@ test("Danh sách nhóm theo trường, lọc theo giá trị; Kanban theo trư�
   await leadS.shot("wf-list-grouped-desktop");
 
   await page.goto(`/workhub?list=${listId}&xem=board`);
-  await page.getByRole("radio", { name: "Theo trường" }).click();
+  await page.getByTestId("board-by").click(); // V1-R2: the column choice is the menu "Cột: …"
+  await page.getByRole("menuitem", { name: "Trường: Khách" }).click();
   await expect(page.getByTestId(`col-fld|${fpt.id}`)).toContainText(T("Làm demo B"));
   const card = page.getByTestId("board-card").filter({ hasText: T("Làm demo B") });
   const from = (await card.boundingBox())!;

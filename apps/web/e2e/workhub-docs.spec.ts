@@ -103,7 +103,7 @@ test("tìm theo nội dung không dấu: đoạn trích có từ khoá in đậm
   await page.getByTestId("docs-search").fill("");
   await chooseOption(page.getByLabel("Lọc theo loại"), "drive");
   await expect(page.getByText("Không có kết quả phù hợp")).toBeVisible();
-  await chooseOption(page.getByLabel("Lọc theo loại"), { label: "Mọi loại" });
+  await chooseOption(page.getByLabel("Lọc theo loại"), { label: "Loại" } /* V1-R2: the empty option reads "Loại" */);
   await expect(page.getByTestId("doc-row")).toHaveCount(3);
 });
 
@@ -154,7 +154,7 @@ test("chặn tải: người khác chỉ xem trước, cả ở đính kèm củ
   // the other person
   const u = userS.page;
   await tab(userS);
-  await expect(u.getByTestId("doc-source").filter({ hasText: "Đính kèm ở việc" })).toBeVisible();
+  await expect(u.getByTestId("doc-source").filter({ hasText: "Việc:" })).toBeVisible(); // V1-R2: an attachment names its task as a link "Việc: tên"
   await u.getByRole("button", { name: "Mở mat.txt" }).click();
   await expect(u.getByTestId("doc-preview-text")).toContainText("Nội dung nội bộ");
   await expect(u.getByTestId("doc-blocked")).toBeVisible();

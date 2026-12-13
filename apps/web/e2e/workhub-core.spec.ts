@@ -198,6 +198,7 @@ test("375px: Hôm nay, nút +, nhập nhanh và chi tiết việc không tràn n
   const box = await dlg.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(375);
   await page.keyboard.press("Escape");
+  await page.getByTestId("phone-menu").click(); // V1-R1: under 640px the categories fold into the ☰ button
   await page.getByTestId("nav-mine").click();
   await page.getByTestId("task-row").first().getByRole("button", { name: /Mở việc/ }).click();
   const panel = page.getByTestId("task-panel");

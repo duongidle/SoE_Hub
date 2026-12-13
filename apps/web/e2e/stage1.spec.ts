@@ -213,7 +213,7 @@ test("tài khoản hệ thống: tạo, cấp token (hiện một lần), dùng,
   await d.getByRole("checkbox", { name: new RegExp(nameOf("manager")) }).check();
   await d.getByRole("button", { name: "Lưu" }).click();
   await expect(d).toBeHidden();
-  const card = admin.page.locator("div.rounded-xl", { hasText: `Hệ thống ngoài ${p}` });
+  const card = admin.page.locator("div.rounded-card", { hasText: `Hệ thống ngoài ${p}` });
   await expect(card).toBeVisible();
   await expect(card).toContainText(nameOf("manager"));
   await card.getByRole("button", { name: "Cấp token" }).click();

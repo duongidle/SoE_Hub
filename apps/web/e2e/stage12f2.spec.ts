@@ -72,7 +72,10 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   const up = user().page;
   await up.goto("/knowledge");
   await expect(up.getByTestId("kn-search")).toBeVisible();
-  await expect(up.getByTestId("popular-tags")).toContainText("#đối soát");
+  // V1-R4: the popular tags are a "Thẻ" menu next to the search box
+  await up.getByTestId("popular-tags").click();
+  await expect(up.getByRole("menu")).toContainText("#đối soát");
+  await up.keyboard.press("Escape");
   // V1-F: with no filter the newest article is the dark featured card, the others are cards.
   await expect(up.locator('[data-testid="article-card"], [data-testid="kn-featured"]').filter({ hasText: TOKEN() })).toHaveCount(2);
   await shot(user(), "knowledge-home");
@@ -80,7 +83,8 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(1);
   await expect(up).toHaveURL(/category=business/);
   await up.getByRole("navigation", { name: "Danh mục" }).getByRole("button", { name: /^Tất cả bài viết/ }).click();
-  await up.getByTestId("popular-tags").getByRole("button", { name: "#đối soát" }).click();
+  await up.getByTestId("popular-tags").click();
+  await up.getByRole("menu").getByText("#đối soát").click();
   await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(2);
   await up.getByTestId("article-card").filter({ hasText: TITLE() }).getByRole("link", { name: TITLE() }).click();
   await expect(up.getByTestId("article-title")).toHaveText(TITLE());
@@ -98,15 +102,15 @@ test("AI Hub: thẻ skill có lệnh cài; Xem mở ngăn kéo có cách cài, c
   const card = up.getByTestId("skill-card").filter({ hasText: SKILL() });
   await expect(card).toBeVisible();
   await expect(card).toContainText("Chấm BANT");
-  await expect(card.getByRole("button", { name: "Sao chép lệnh cài" })).toBeVisible();
   await shot(user(), "aihub-list");
   await up.getByRole("tab", { name: "Claude Desktop" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toHaveCount(0);
   await up.getByRole("tab", { name: "Claude Code" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toBeVisible();
-  await up.getByTestId("skill-card").filter({ hasText: SKILL() }).getByRole("link", { name: "Xem" }).click();
+  await up.getByTestId("skill-card").filter({ hasText: SKILL() }).getByRole("link", { name: SKILL() }).click(); // V1-R4: the card name opens the drawer, the copy button moved to the drawer footer
   await expect(up.getByTestId("skill-name")).toHaveText(SKILL());
   await expect(up.getByTestId("install-cmd")).toContainText(`~/.claude/skills/${SKILL()}`);
+  await expect(up.getByRole("button", { name: "Sao chép lệnh cài" })).toBeVisible();
   await expect(up).toHaveURL(/client=claude_code/); // the filters stay while the drawer is open
   await up.waitForTimeout(500);
   await shot(user(), "aihub-drawer");
