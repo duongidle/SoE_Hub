@@ -44,7 +44,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 | Tiêu đề | Bắt buộc, tối đa 150 ký tự |
 | Tóm tắt | Bắt buộc, tối đa 300 ký tự; hiện ở thẻ bài và kết quả tìm |
 | Nội dung | Tiptap: đề mục, danh sách, đậm/nghiêng, link, ảnh, bảng, khối code, khối ghi chú |
-| Danh mục | **Ứng dụng Base** / **Nghiệp vụ** (brief mục 11) |
+| Danh mục | **Ứng dụng Base** / **Nghiệp vụ** (brief mục 11) / **Cập nhật tính năng** (changelog sản phẩm; Dương thêm 13/12/2026 theo góp ý của Khuê) |
 | Loại bài | **Hướng dẫn** / **Use case**. (Bài học deal, Hỏi đáp: để sau) |
 | Thẻ | Tự do, gợi ý thẻ đã có khi gõ |
 | Cho sale | Bật thì Guest mẫu Sale đọc được |
