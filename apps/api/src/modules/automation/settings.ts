@@ -13,10 +13,24 @@ export const AUTOMATION_SETTINGS = {
   } satisfies SettingDef<number>,
   maxConcurrent: {
     key: "automation.max_concurrent",
-    label: "Số lượt automation chạy cùng lúc",
-    description: "Số lượt chạy automation tối đa chạy đồng thời trên toàn hệ thống; các lượt khác xếp hàng.",
+    label: "Làn nội bộ của automation",
+    description: "Số lượt chạy automation tối đa chạy đồng thời (mọi bước trừ \"Gọi HTTP\"); các lượt khác xếp hàng, xoay vòng giữa các automation.",
     schema: z.number().int().min(1).max(16),
     default: 4,
+  } satisfies SettingDef<number>,
+  httpLanes: {
+    key: "automation.http_lanes",
+    label: "Làn HTTP của automation",
+    description: "Số bước \"Gọi HTTP\" chạy cùng lúc. Bước HTTP chậm hoặc treo chỉ chiếm làn này, không chiếm làn nội bộ.",
+    schema: z.number().int().min(1).max(8),
+    default: 2,
+  } satisfies SettingDef<number>,
+  jsThreads: {
+    key: "automation.js_threads",
+    label: "Luồng chạy JavaScript của automation",
+    description: "Số luồng chạy bước JavaScript cùng lúc (mỗi luồng một bước).",
+    schema: z.number().int().min(1).max(4),
+    default: 2,
   } satisfies SettingDef<number>,
   httpEnabled: {
     key: "automation.http_enabled",
@@ -28,4 +42,6 @@ export const AUTOMATION_SETTINGS = {
 };
 registerSettings(AUTOMATION_SETTINGS.maxPersonal);
 registerSettings(AUTOMATION_SETTINGS.maxConcurrent);
+registerSettings(AUTOMATION_SETTINGS.httpLanes);
+registerSettings(AUTOMATION_SETTINGS.jsThreads);
 registerSettings(AUTOMATION_SETTINGS.httpEnabled);

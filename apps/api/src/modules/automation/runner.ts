@@ -13,10 +13,11 @@ import { columnTypeDef } from "../datahub/column-types";
 import { type StepData } from "./expressions";
 import { isOperationAllowedForAutomation } from "./policy";
 import { markIndexDirty } from "./matcher";
+import { setJsPoolSize } from "./js-pool";
 import { nodeDef, stepName } from "./node-catalog";
 import { MAX_ITERATION, STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
 import { evaluateCondition, type ConditionSpec } from "./expressions";
-import { MAX_STEPS_PER_RUN, STALE_RUN_MS, setRunnerWaker, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
+import { MAX_STEPS_PER_RUN, STALE_RUN_MS, setRunnerWaker, wakeRunner, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
 
 /**
  * The runner (design module13 8.2, steps 3-6, 8.3). A run is a row of `automation_runs`; the table is the queue: `claimRun` takes the oldest `queued` run whose
@@ -85,10 +86,12 @@ const NO_RETRY = new Set(["js_error", "js_timeout", "js_memory", "js_output_too_
 
 export interface FlowResult {
   /** `waiting`: a Delay step was reached; the run sleeps until `resumeAt` and then goes on (the steps above are kept). */
-  status: "succeeded" | "failed" | "skipped" | "waiting";
+  status: "succeeded" | "failed" | "skipped" | "waiting" | "yield";
   reason: string | null;
   steps: StepRecord[];
   resumeAt?: Date;
+  /** `yield`: the run leaves this lane and waits in the queue of `toLane` (13G); what it did is kept in `state.out`. */
+  toLane?: "internal" | "http";
 }
 
 export interface FlowRun {
@@ -100,6 +103,8 @@ export interface FlowRun {
   mode: "real" | "test";
   /** The step to stop after (a trial run of one node: only the path to it runs). */
   until?: string;
+  /** The lane this walk runs in (13G): a real run in the internal lane leaves it before an HTTP step, and one in the HTTP lane leaves it right after. Absent = no lanes (trial runs, tests). */
+  lane?: "internal" | "http";
   /** Done steps taken from an earlier try of this run: `<node id>#<iteration>` -> output and branch. */
   saved?: Record<string, { output: unknown; handle?: EdgeHandle | null }>;
   /** Called after each step: false = stop (the run was cancelled). */
@@ -174,6 +179,10 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
       // The list of a loop is not kept: read it again (the same steps above gave the same outputs).
       if (node.type === "logic.loop") outcome.items = (await STEP_FUNCTIONS["logic.loop"]!(env, node, stepConfig(node), iteration)).items;
     } else {
+      if (node.type === "http.request" && f.mode === "real" && f.lane === "internal") {
+        end = { status: "yield", reason: null, steps, toLane: "http" };
+        return false;
+      }
       const def = nodeDef(node.type);
       const policy = node.on_error ?? { mode: "stop" as const, retries: 3 };
       const maxTries = policy.mode === "retry" && def?.retryable ? 1 + policy.retries : 1;
@@ -209,10 +218,15 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
             continue;
           }
           const error = { code: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) };
-          const cont = await record(node, iteration, started, attempt, "failed", input, null, error, null);
+          const inHttpLane = f.lane === "http" && node.type === "http.request";
+          const cont = await record(node, iteration, started, attempt, "failed", input, null, error, inHttpLane && policy.mode === "skip" ? { key, output: { error: error.message }, handle: null } : null);
           if (!cont) throw CANCELLED;
           if (policy.mode === "skip") {
             data[nodeId] = { error: error.message };
+            if (inHttpLane) {
+              end = { status: "yield", reason: null, steps, toLane: "internal" };
+              return false;
+            }
             return walkChildren(node, iteration, undefined);
           }
           end = { status: "failed", reason: `Bước "${stepName(node)}" lỗi: ${err.message}`, steps };
@@ -224,6 +238,10 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
       const big = JSON.stringify(outcome.output ?? null).length > STATE_OUT_MAX_CHARS;
       const cont = await record(node, iteration, started, attempt, "succeeded", input, outcome.output, null, big ? null : { key, output: outcome.output, handle: outcome.handle });
       if (!cont) throw CANCELLED;
+      if (f.lane === "http" && node.type === "http.request" && !big) {
+        end = { status: "yield", reason: null, steps, toLane: "internal" };
+        return false;
+      }
     }
     if (outcome.stop) {
       end = { status: outcome.stop.status, reason: outcome.stop.reason, steps };
@@ -416,11 +434,28 @@ async function richTriggerOutput(env: StepEnv, t: RunTrigger, D: Record<string, 
 
 // ---- queue --------------------------------------------------------------------------------------------------------------------------------
 
-/** Takes the oldest queued run that may start: due, and with no earlier run of the same automation and record still queued or running. */
-export async function claimRun(db: Db): Promise<Run | null> {
+/**
+ * Takes the next queued run that may start: due, and with no earlier run of the same automation and record still queued or running.
+ * Fair (13G): with a `round` (kept by the loop) it takes the oldest run of an automation that has not had its turn in this round; when every automation with work
+ * has had one the round starts again. One automation with thousands of runs waiting so does not keep the others behind it. Runs wait in one of two queues: the HTTP
+ * lanes take the runs whose next step is an HTTP call (`state.lane = 'http'`), the internal lanes take the others.
+ */
+export async function claimRun(db: Db, lane: "internal" | "http" = "internal", round?: Set<string>): Promise<Run | null> {
+  let run = round?.size ? await claimOnce(db, lane, [...round]) : null;
+  if (!run) {
+    round?.clear();
+    run = await claimOnce(db, lane, []);
+  }
+  if (run) round?.add(run.automationId);
+  return run;
+}
+
+async function claimOnce(db: Db, lane: "internal" | "http", exclude: string[]): Promise<Run | null> {
+  const laneSql = lane === "http" ? sql`q.state->>'lane' = 'http'` : sql`coalesce(q.state->>'lane', '') <> 'http'`;
+  const skipSql = exclude.length ? sql`AND NOT (q.automation_id = ANY(${`{${exclude.join(",")}}`}::uuid[]))` : sql``;
   return db.transaction(async (tx) => {
     // A `waiting` run (a Delay step) is taken up like a queued one once its time has come.
-    const r = await tx.execute(sql`SELECT q.id FROM automation_runs q WHERE /*scope:system*/ q.status IN ('queued', 'waiting') AND q.available_at <= now()
+    const r = await tx.execute(sql`SELECT q.id FROM automation_runs q WHERE /*scope:system*/ q.status IN ('queued', 'waiting') AND q.available_at <= now() AND ${laneSql} ${skipSql}
       AND NOT EXISTS (SELECT 1 FROM automation_runs o WHERE o.automation_id = q.automation_id AND q.record_key IS NOT NULL AND o.record_key = q.record_key AND o.id <> q.id
         AND (o.status = 'running' OR (o.status IN ('queued', 'waiting') AND o.available_at <= now() AND (o.created_at, o.id) < (q.created_at, q.id))))
       ORDER BY q.created_at, q.id LIMIT 1 FOR UPDATE OF q SKIP LOCKED`);
@@ -507,9 +542,11 @@ export async function executeRun(deps: RunnerDeps, run: Run): Promise<void> {
     const flow: Flow = parseFlow(row.flow);
     const tree = buildTree(flow);
     const base = { deps, db: deps.db as Executor, auto, run: { id: run.id, chainDepth: run.chainDepth, trigger: run.trigger }, tree, mode: "real" as const };
+    const lane = run.state?.lane === "http" ? ("http" as const) : ("internal" as const);
     let overCap = 0;
     const out = await runFlow({
       ...base,
+      lane,
       saved: ((run.state?.out ?? {}) as Record<string, { output: unknown; handle?: EdgeHandle | null }>),
       start: async (env) => {
         const r = await triggerStart(base)(env);
@@ -533,6 +570,13 @@ export async function executeRun(deps: RunnerDeps, run: Run): Promise<void> {
       return void (await pauseOverCap(deps, auto, run, settings.hourly_cap, overCap));
     }
     if (out.status === "skipped" && out.reason === "Đã huỷ.") return;
+    if (out.status === "yield") {
+      // Changes lane (13G): the run goes back to the queue (same age, so it keeps its place among older runs) with the steps done kept in `state.out`.
+      const patch = out.toLane === "http" ? sql`jsonb_set(state, '{lane}', '"http"')` : sql`state - 'lane'`;
+      await deps.db.execute(sql`UPDATE automation_runs SET status = 'queued', state = ${patch}, heartbeat_at = now() WHERE /*scope:system*/ id = ${run.id}::uuid AND status = 'running'`);
+      wakeRunner();
+      return;
+    }
     if (out.status === "waiting") {
       // A Delay step: the run sleeps until its time (`available_at`); the steps above are in `state.out` and are not run again.
       await deps.db.execute(sql`UPDATE automation_runs SET status = 'waiting', available_at = ${out.resumeAt!.toISOString()}::timestamptz, heartbeat_at = now() WHERE /*scope:system*/ id = ${run.id}::uuid AND status = 'running'`);
@@ -555,25 +599,49 @@ function autoOf(r: Record<string, unknown>): AutomationRow {
   } as AutomationRow;
 }
 
-/** Runs queued runs one after the other until none can start now (tests and the `--once` use; the worker uses the loop). */
+/** Runs queued runs one after the other until none can start now (tests and the `--once` use; the worker uses the loop). Returns the number of runs (a run that changes lane counts once). */
 export async function processQueuedRuns(deps: RunnerDeps, max = 10_000): Promise<number> {
-  let n = 0;
-  for (; n < max; n++) {
-    const run = await claimRun(deps.db);
+  const seen = new Set<string>();
+  const rounds = { internal: new Set<string>(), http: new Set<string>() };
+  for (let i = 0; i < max * 3; i++) {
+    const run = (await claimRun(deps.db, "internal", rounds.internal)) ?? (await claimRun(deps.db, "http", rounds.http));
     if (!run) break;
+    seen.add(run.id);
     await executeRun(deps, run);
   }
-  return n;
+  return seen.size;
 }
 
-/** The worker loop: up to `concurrency()` runs at once (design 8.2), polled every `pollMs`; a run left running by a dead worker is queued again at start and every minute. */
-export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrency: () => Promise<number>) {
+export interface LaneSizes {
+  /** Runs at once in the internal lanes (every step but the HTTP call). */
+  internal: number;
+  /** HTTP steps at once. */
+  http: number;
+  /** Threads of the JavaScript step. */
+  js?: number;
+}
+
+/**
+ * The worker loop (design 8.2, 13G): up to `lanes().internal` runs at once in the internal lanes and `lanes().http` in the HTTP lanes, polled every `pollMs`; each lane takes
+ * runs in turns between automations. A run left running by a dead worker is queued again at start and every minute. A plain number = internal lanes only.
+ */
+export function startAutomationLoop(deps: RunnerDeps, pollMs: number, lanes: () => Promise<LaneSizes | number>) {
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   let lastResume = 0;
-  const active = new Set<Promise<void>>();
+  const active = { internal: new Set<Promise<void>>(), http: new Set<Promise<void>>() };
+  const rounds = { internal: new Set<string>(), http: new Set<string>() };
+  let sizes: { at: number; v: LaneSizes } | null = null;
   let ticking = false;
   let again = false;
+  const sizesNow = async (): Promise<LaneSizes> => {
+    if (sizes && Date.now() - sizes.at < 5000) return sizes.v;
+    const raw = await lanes();
+    const v = typeof raw === "number" ? { internal: raw, http: 2 } : raw;
+    sizes = { at: Date.now(), v };
+    if (v.js !== undefined) setJsPoolSize(v.js);
+    return v;
+  };
   const tick = async (): Promise<void> => {
     if (stopped) return;
     if (ticking) {
@@ -587,15 +655,17 @@ export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrenc
         const n = await resumeStaleRuns(deps.db);
         if (n > 0) deps.logger.warn({ runs: n }, "automation runs queued again after a stalled worker");
       }
-      const max = await concurrency();
-      while (!stopped && active.size < max) {
-        const run = await claimRun(deps.db);
-        if (!run) break;
-        const p: Promise<void> = executeRun(deps, run).finally(() => {
-          active.delete(p);
-          if (!stopped) void tick();
-        });
-        active.add(p);
+      const max = await sizesNow();
+      for (const lane of ["internal", "http"] as const) {
+        while (!stopped && active[lane].size < max[lane]) {
+          const run = await claimRun(deps.db, lane, rounds[lane]);
+          if (!run) break;
+          const p: Promise<void> = executeRun(deps, run).finally(() => {
+            active[lane].delete(p);
+            if (!stopped) void tick();
+          });
+          active[lane].add(p);
+        }
       }
     } catch (e) {
       deps.logger.error({ err: e }, "automation loop failed");
@@ -617,7 +687,7 @@ export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrenc
       stopped = true;
       setRunnerWaker(null);
       if (timer) clearTimeout(timer);
-      await Promise.all([...active]);
+      await Promise.all([...active.internal, ...active.http]);
     },
   };
 }
