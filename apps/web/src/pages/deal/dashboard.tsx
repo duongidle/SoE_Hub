@@ -75,7 +75,7 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
     <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto pt-3.5">
     <div className="flex flex-col gap-3.5 pb-2">
       {can(me, "deal:forecast:read") && <ForecastPanel periodButton={periodButton} from={all ? "1900-01-01" : info.data.from} to={all ? "2200-12-31" : info.data.to} name={all ? "Toàn bộ thời gian" : rangeName(period.value!.range, info.data.fiscal_start_month)} />}
-      <section aria-label="Mốc cohort chín" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border-soft bg-card px-4 py-3 text-sm">
+      <section aria-label="Mốc cohort chín" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card px-4 py-3 text-sm shadow-surface">
         <label className="flex items-center gap-2">
           <span className="font-medium">Mốc cohort chín</span>
           <Select aria-label="Mốc cohort chín" data-testid="cycle-milestone" className="!w-auto" value={milestone} onChange={(e) => pick(e.target.value as CycleMilestone)}>
@@ -124,7 +124,7 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
   const f = q.data;
   const money = (v: number) => formatValue(v, "money");
   return (
-    <section aria-label="Forecast của team" className="rounded-card border border-border-soft bg-card p-4" data-testid="forecast-panel">
+    <section aria-label="Forecast của team" className="rounded-card bg-card p-4 shadow-surface" data-testid="forecast-panel">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-[15px] font-semibold" title={name}>Forecast của team trong kỳ</h2>
         {periodButton}
@@ -132,21 +132,21 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
       {q.isLoading ? <Skeleton className="mt-3 h-20 w-full" /> : q.error || !f ? <p className="mt-2 text-sm text-bad">Không tải được forecast.</p> : (
         <>
           <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-ok-border bg-ok-bg px-4 py-3">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Đã ký, chờ tiền về</dt>
+            <div className="rounded-xl bg-ok-bg px-4 py-3">
+              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Đã ký, chờ tiền về<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Đã ký</span></dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-ok" data-testid="forecast-signed">{money(f.signed)}</dd>
             </div>
-            <div className="rounded-xl border border-warn-border bg-warn-bg px-4 py-3">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Chưa ký</dt>
+            <div className="rounded-xl bg-warn-bg px-4 py-3">
+              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Chưa ký<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Pipeline</span></dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-warn" data-testid="forecast-unsigned">{money(f.unsigned)}</dd>
             </div>
-            <div className="rounded-xl border border-info-border bg-info-bg px-4 py-3">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Tổng</dt>
+            <div className="rounded-xl bg-info-bg px-4 py-3">
+              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Tổng<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Tổng</span></dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-info" data-testid="forecast-total">{money(f.signed + f.unsigned)}</dd>
             </div>
           </dl>
           {f.by_type.length > 0 && (
-            <div className="mt-3 overflow-x-auto rounded-xl border border-border-soft">
+            <div className="mt-3 overflow-x-auto rounded-xl bg-card shadow-[0_0_0_1px_var(--border-soft)]">
               <table className="w-full min-w-max border-collapse text-sm">
                 <thead><tr className="bg-muted text-left text-xs text-muted-foreground"><th scope="col" className="px-3 py-2 font-medium">Loại deal</th><th scope="col" className="px-3 py-2 text-right font-medium">Đã ký</th><th scope="col" className="px-3 py-2 text-right font-medium">Chưa ký</th></tr></thead>
                 <tbody>{f.by_type.map((t, i) => (

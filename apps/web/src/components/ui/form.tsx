@@ -155,7 +155,7 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
   const panel = !!headerNode || !!footer || !!fixedHeader;
   const closeBtn = (
     <Button variant="ghost" onClick={tryClose} aria-label="Đóng" className="shrink-0 !px-2">
-      <X size={20} aria-hidden />
+      <X size={18} aria-hidden className="text-muted-foreground" />
     </Button>
   );
   const askBar = asking && (
@@ -175,15 +175,15 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
           aria-describedby={undefined}
           onEscapeKeyDown={(e) => { if (suggestMenuOpen()) e.preventDefault(); }}
           className={cn(
-            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-[20px] border border-border bg-card shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]",
+            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-[20px] bg-card shadow-[0_0_0_1px_var(--border-soft),0_24px_60px_-12px_rgba(30,27,58,0.28)] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]",
             panel ? "flex flex-col overflow-hidden" : "contain-scroll-y overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
             maxWidth ?? (wide ? "max-w-2xl" : "max-w-lg"),
           )}
         >
           {panel ? (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-border-soft px-5 py-4">
-                <Dialog.Title className="min-w-0 flex-1 text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
+              <div className="flex items-center justify-between gap-2 px-6 pb-2 pt-5">
+                <Dialog.Title className="min-w-0 flex-1 text-[17px] font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
                   {headerNode ? (
                     <>
                       <span className="sr-only">{title}</span>
@@ -194,14 +194,14 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
                 {headerActions}
                 {closeBtn}
               </div>
-              <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+              <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
               {askBar}
-              {footer && <div className="border-t border-border-soft px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
+              {footer && <div className="border-t border-border-soft px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">{footer}</div>}
             </>
           ) : (
             <>
               <div className="mb-4 flex items-center justify-between gap-2">
-                <Dialog.Title className="text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Dialog.Title>
+                <Dialog.Title className="text-[17px] font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Dialog.Title>
                 {closeBtn}
               </div>
               {children}

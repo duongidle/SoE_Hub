@@ -337,7 +337,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   const trailing = (
     <>
       {owner && (
-        <Menu trigger={<Button data-testid="add-chart" className="!rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
+        <Menu trigger={<Button variant="secondary" data-testid="add-chart" className="!px-2.5 !text-xs sm:!min-h-8 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
           {CHART_TYPES.map((t) => (
             <MenuItem key={t} onSelect={() => setEditing({ record: null, type: t as ChartType, key: Date.now() })}>{TYPE_LABELS[t]}</MenuItem>
           ))}

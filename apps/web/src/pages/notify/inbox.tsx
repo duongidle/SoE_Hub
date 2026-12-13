@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Check, CheckCheck, ChevronDown, Pin, Plus, Search, Settings, Undo2 } from "lucide-react";
+import { Bell, Check, CheckCheck, ChevronDown, Pin, Plus, Search, Settings, SlidersHorizontal, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, ErrorText, iconButtonClass, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
@@ -375,19 +375,23 @@ export function NotificationsPage() {
         <div className="flex flex-wrap items-center gap-2 border-b border-border-soft px-4 py-3">
           <Segmented<PageTab> role="tab" label="Nhóm thông báo" value={tab} onChange={(v) => setU({ tab: v })} items={[
             { value: "action", label: "Cần xử lý", count: waiting > 0 ? waiting : undefined, testid: "tab-action" },
-            { value: "all", label: "Tất cả", testid: "tab-all" },
+            { value: "all", label: "Tất cả", count: unread > 0 ? unread : undefined, testid: "tab-all" },
             { value: "done", label: "Đã xong", testid: "tab-done" },
           ]} />
           <div className="flex-1" />
-          <div className="relative w-full sm:w-52">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-            <Input className="pl-8" aria-label="Tìm thông báo" placeholder="Tìm thông báo" maxLength={100} value={term} onChange={(e) => setTerm(e.target.value)} />
-          </div>
+          <Popover trigger={<button type="button" aria-label="Lọc thông báo" data-testid="notification-filter" className={cn(iconButtonClass, (!!search || unreadOnly) && "text-primary")}><SlidersHorizontal size={16} /></button>} label="Lọc thông báo" align="end" width="w-72">
+            <div className="grid gap-3 p-3">
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+                <Input className="pl-8" aria-label="Tìm thông báo" placeholder="Tìm thông báo" maxLength={100} value={term} onChange={(e) => setTerm(e.target.value)} />
+              </div>
+              {tab === "all" && <UnreadToggle on={unreadOnly} count={unread} onClick={() => setUnreadOnly((v) => !v)} />}
+            </div>
+          </Popover>
           <Select aria-label="Nhóm" className="!w-40" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">Mọi module</option>
             {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
-          {tab === "all" && <UnreadToggle on={unreadOnly} count={unread} onClick={() => setUnreadOnly((v) => !v)} />}
           <Button variant="ghost" disabled={unread === 0 || mark.isPending} onClick={() => mark.mutate({ all: true })}><Check size={14} aria-hidden /> Đánh dấu đã đọc hết</Button>
         </div>
         <ErrorText error={q.error ?? mark.error} />

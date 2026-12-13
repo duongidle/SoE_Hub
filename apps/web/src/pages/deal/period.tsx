@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Textarea } from "@/components/ui/form";
-import { SectionTitle, UnderlineTabs } from "@/components/ui/v2";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -119,11 +119,11 @@ function ClosePanel() {
   const errorOf = (e: unknown): unknown => (e instanceof ApiError && e.details?.reason === "period_already_closed" ? new Error(`Kỳ ${monthLabel(month)} đã được chốt rồi. Tải lại trang để xem kết quả, hoặc mở lại kỳ nếu cần sửa.`) : e);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="period-toolbar">
+      <div className={cn("flex flex-wrap items-end gap-3", working && "hidden")} data-testid="period-toolbar">
         <Field label="Tháng">
           <Input type="month" aria-label="Tháng chốt kỳ" data-testid="period-month" value={month} onChange={(e) => { setMonth(e.target.value); setPerson(null); close.reset(); confirmClose.reset(); setDone(null); }} className="!w-44" />
         </Field>
-        {valid && review.data && <Badge tone={closed ? "ok" : "warn"} data-testid="period-state">{closed ? "Đã chốt" : "Đang mở"}</Badge>}
+        {valid && review.data && <Badge tone="ok" data-testid="period-state">{closed ? "Đã chốt" : "Đang mở"}</Badge>}
         <div className="ml-auto flex flex-wrap gap-2">
           {valid && <Button variant="secondary" data-testid="export-com" onClick={() => setExportMonth(month)}>Xuất XLSX bảng com</Button>}
           {closed ? (
@@ -153,15 +153,16 @@ function ClosePanel() {
       {valid && !working && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <section aria-label="Cần xử lý trước khi chốt" className="flex min-w-0 flex-col gap-2" data-testid="period-review">
-            <SectionTitle>Cần xử lý trước khi chốt{review.data ? ` (${total})` : ""}</SectionTitle>
             {review.isLoading ? <Skeleton className="h-24 w-full" /> : review.error ? <ErrorState error={review.error} onRetry={() => void review.refetch()} title="Không tải được danh sách cần xử lý" /> : total === 0 ? (
               <p className="text-sm text-muted-foreground">Không còn mục nào.</p>
             ) : (
-              <ReviewList items={review.data!.items} onProcess={setWorking} />
+              <ReviewList items={review.data!.items} total={total} onProcess={setWorking} />
             )}
           </section>
-          <aside className="flex h-fit flex-col items-center gap-3 rounded-card border border-border-soft bg-card p-5 lg:sticky lg:top-2" data-testid="period-side">
-            <ProgressRing cleared={KINDS.length - (review.data ? KINDS.filter((k) => review.data!.items.some((i) => i.kind === k)).length : KINDS.length)} of={KINDS.length} />
+          <aside className="flex h-fit flex-col items-center gap-3 rounded-card bg-card p-5 shadow-surface lg:sticky lg:top-2" data-testid="period-side">
+            <div className="w-full text-[13px] text-muted-foreground">{closed ? "Kỳ đã chốt" : "Kỳ đang mở"}</div>
+            <div className="w-full text-[26px] font-semibold leading-tight tracking-[-0.5px]">Tháng {Number(month.slice(5, 7))}/{month.slice(0, 4)}</div>
+            <ProgressRing cleared={KINDS.length - (review.data ? KINDS.filter((k) => review.data!.items.some((i) => i.kind === k)).length : KINDS.length)} of={KINDS.length} total={total} />
             {!closed && (
               <>
                 <Button className={cn("w-full", total > 0 && "opacity-60")} data-testid="close-period" disabled={!valid || review.isLoading} loading={close.isPending} onClick={() => setConfirm("close")}>Chốt kỳ {monthLabel(month)}</Button>
@@ -223,38 +224,56 @@ function RowLink({ item }: { item: ReviewItem }) {
 
 const KINDS = Object.keys(KIND_LABEL) as ReviewKind[];
 
-function ProgressRing({ cleared, of }: { cleared: number; of: number }) {
-  const r = 38;
+function ProgressRing({ cleared, of, total }: { cleared: number; of: number; total: number }) {
+  const r = 56;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative size-24" role="img" aria-label={`${cleared} trên ${of} loại đã xử lý xong`} data-testid="period-ring">
-      <svg viewBox="0 0 96 96" className="size-full -rotate-90">
-        <circle cx="48" cy="48" r={r} fill="none" strokeWidth="8" className="stroke-muted" />
-        <circle cx="48" cy="48" r={r} fill="none" strokeWidth="8" strokeLinecap="round" className="stroke-primary" strokeDasharray={c} strokeDashoffset={c * (1 - cleared / of)} />
+    <div className="relative size-32" role="img" aria-label={`${cleared} trên ${of} loại đã xử lý xong`} data-testid="period-ring">
+      <svg viewBox="0 0 128 128" className="size-full -rotate-90">
+        <circle cx="64" cy="64" r={r} fill="none" strokeWidth="8" className="stroke-primary-soft" />
+        <circle cx="64" cy="64" r={r} fill="none" strokeWidth="8" strokeLinecap="round" className="stroke-bad-dot" strokeDasharray={c} strokeDashoffset={c * (1 - cleared / of)} />
       </svg>
-      <div className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums">{cleared}/{of}</div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-[28px] font-semibold leading-none tabular-nums" data-testid="period-ring-count">{total}</span><span className="mt-1 text-xs text-muted-foreground">mục còn lại</span><span className="sr-only">{cleared}/{of}</span></div>
     </div>
   );
 }
 
-function ReviewList({ items, onProcess }: { items: ReviewItem[]; onProcess: (k: ReviewKind) => void }) {
+const KIND_HINT: Partial<Record<ReviewKind, string>> = {
+  overdue_payment: "Xác nhận tiền về hoặc dời hạn từng đợt",
+  unmatched_receipt: "Ghép vào đúng đợt thanh toán",
+  unchecked_source: "Mở và xác nhận số liệu",
+  com_cap_mismatch: "Xem lại tỉ lệ com của deal",
+};
+const KIND_TONE: Record<ReviewKind, string> = {
+  overdue_payment: "bg-bad-bg text-bad",
+  received_unconfirmed: "bg-warn-bg text-warn",
+  unmatched_receipt: "bg-warn-bg text-warn",
+  com_cap_mismatch: "bg-bad-bg text-bad",
+  com_blank: "bg-bad-bg text-bad",
+  unchecked_source: "bg-ai-bg text-ai",
+  stale_processing: "bg-warn-bg text-warn",
+};
+
+function ReviewList({ items, total, onProcess }: { items: ReviewItem[]; total: number; onProcess: (k: ReviewKind) => void }) {
   const [open, setOpen] = useState<Set<ReviewKind>>(new Set());
   const [more, setMore] = useState<Set<ReviewKind>>(new Set());
   const flip = (s: Set<ReviewKind>, k: ReviewKind) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; };
   return (
-    <div className="flex flex-col rounded-card border border-border-soft bg-card">
+    <div className="flex flex-col rounded-card bg-card shadow-surface">
+      <div className="flex items-center gap-2 px-6 py-5"><h2 className="text-[15px] font-semibold">Cần xử lý trước khi chốt</h2><span className="text-[13px] text-muted-foreground">{total} mục</span></div>
       {KINDS.map((k) => {
         const rows = items.filter((i) => i.kind === k);
         const isOpen = open.has(k) && rows.length > 0;
         const shown = more.has(k) ? rows : rows.slice(0, 4);
         return (
-          <div key={k} className="border-b border-border-soft last:border-b-0" data-testid="review-group">
-            <div className="flex items-center gap-3 px-4 py-3">
+          <div key={k} className="border-t border-border-soft" data-testid="review-group">
+            <div className="flex items-center gap-3 px-6 py-3.5">
+              <span aria-hidden className={cn("grid size-[30px] shrink-0 place-items-center rounded-lg text-xs font-semibold tabular-nums", rows.length === 0 ? "bg-muted text-muted-foreground" : KIND_TONE[k])}>{rows.length}</span>
               <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm" aria-expanded={isOpen} disabled={rows.length === 0} onClick={() => setOpen((s) => flip(s, k))}>
                 <ChevronRight size={15} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90", rows.length === 0 && "opacity-30")} />
-                <span className={cn("min-w-0 [overflow-wrap:anywhere]", rows.length === 0 && "text-muted-foreground")}>{KIND_LABEL[k]}</span>
+                <span className="min-w-0"><span className={cn("block font-medium [overflow-wrap:anywhere]", rows.length === 0 && "font-normal text-muted-foreground")}>{KIND_LABEL[k]}</span>{KIND_HINT[k] && rows.length > 0 && <span className="block text-xs font-normal text-muted-foreground">{KIND_HINT[k]}</span>}</span>
               </button>
-              <span className={cn("shrink-0 text-sm tabular-nums", rows.length === 0 ? "text-muted-foreground" : "font-semibold")} data-testid="review-count">{rows.length}</span>
+              <span className="sr-only" data-testid="review-count">{rows.length}</span>
               {rows.length > 0 && PROCESSABLE.includes(k) && <Button variant="secondary" className="!min-h-8" data-testid="review-process" onClick={() => onProcess(k)}>Xử lý</Button>}
             </div>
             {isOpen && (

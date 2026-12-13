@@ -235,9 +235,9 @@ export function ImportDialog({ target, onClose, onImported }: { target: ImportTa
             )}
             <ErrorText error={analyze.error} />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-soft pt-4">
-              <Button variant="secondary" onClick={onClose}>Huỷ</Button>
+              <Button variant="ghost" onClick={onClose}>Huỷ</Button>
               <Button onClick={() => analyze.mutate()} loading={analyze.isPending} disabled={(tab === "file" && !file) || (tab === "link" && !link.trim()) || (tab === "text" && !text.trim())}>
-                <Upload size={16} aria-hidden /> Đọc dữ liệu
+                Đọc dữ liệu
               </Button>
             </div>
           </>

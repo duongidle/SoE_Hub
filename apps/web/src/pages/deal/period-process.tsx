@@ -124,14 +124,14 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
     <section aria-label={`Xử lý: ${label}`} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="period-process">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" className="!min-h-8" data-testid="process-back" onClick={onClose}><ArrowLeft size={15} aria-hidden /> Quay lại danh sách</Button>
-        <h2 className="text-base font-semibold">{label}</h2>
-        <span className="text-sm text-muted-foreground" data-testid="process-left">Còn {left} / {items.length}</span>
+        <span className="ml-auto text-[13px] text-muted-foreground" data-testid="process-left">Còn {left} / {items.length}</span>
       </div>
       <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <ul className="flex max-h-[60vh] flex-col overflow-y-auto rounded-card border border-border-soft bg-card" data-testid="process-list">
+        <ul className="flex max-h-[70vh] flex-col overflow-y-auto rounded-card bg-card shadow-surface" data-testid="process-list">
+          <li className="sticky top-0 z-10 border-b border-border-soft bg-card px-4 py-3 text-[13px]"><span className="font-semibold">{label}</span> <span className="text-muted-foreground">{items.length - left}/{items.length} xong</span></li>
           {items.map((it, i) => (
             <li key={keyOf(it)}>
-              <button type="button" onClick={() => setIdx(i)} aria-current={i === idx ? "true" : undefined} data-testid="process-item" className={cn("flex w-full items-center gap-2 border-b border-border-soft px-3 py-2.5 text-left text-sm last:border-b-0 hover:bg-muted", i === idx && "bg-primary-soft", done.has(keyOf(it)) && "text-muted-foreground")}>
+              <button type="button" onClick={() => setIdx(i)} aria-current={i === idx ? "true" : undefined} data-testid="process-item" className={cn("flex w-full items-center gap-2 border-b border-l-2 border-b-border-soft border-l-transparent px-3 py-2.5 text-left text-sm last:border-b-0 hover:bg-muted", i === idx && "border-l-primary bg-primary-soft", done.has(keyOf(it)) && "text-muted-foreground")}>
                 {done.has(keyOf(it)) ? <Check size={14} className="shrink-0 text-ok" aria-hidden /> : <span className="size-3.5 shrink-0" aria-hidden />}
                 <span className="min-w-0 flex-1 truncate font-medium">{it.deal_name ?? str(it.detail.payer) ?? "Không gắn deal"}</span>
                 <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatCurrency(num(it.detail.planned) ?? num(it.detail.amount))}</span>
@@ -140,7 +140,7 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
           ))}
         </ul>
         {cur && (
-          <div className="flex flex-col gap-4 rounded-card border border-border-soft bg-card p-5" data-testid="process-detail">
+          <div className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-surface" data-testid="process-detail">
             <div>
               <div className="text-lg font-semibold [overflow-wrap:anywhere]">{cur.deal_name ?? (str(d.payer) || "Không gắn deal")}</div>
               <div className="mt-1 text-sm text-muted-foreground">

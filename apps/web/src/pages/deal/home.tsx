@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useCrumbs } from "@/lib/page-chrome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { CalendarCheck, ChevronDown, ChevronUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2, Wallet } from "lucide-react";
@@ -43,6 +44,7 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
   const meQ = useMe();
   const me = meQ.data;
   const current = home.tables.find((t) => t.id === tableId);
+  useCrumbs(dashboard ? "Dashboard" : current?.name);
   const canTemplate = can(me, "datahub:template:write");
   const roles = me?.user.roles ?? [];
   // "Cho phép leader sửa deal của tôi" matters to someone who has a Leader (a User, or a Leader with a Manager).
