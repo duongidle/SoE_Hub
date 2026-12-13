@@ -49,7 +49,6 @@ export function OrgPage() {
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
-  const [zoom, setZoom] = useState<TreeZoom | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const members = useMembers(tab === "list" ? search : "", tab === "list" ? status : "");
   const all = useMembers("", "");
@@ -97,14 +96,6 @@ export function OrgPage() {
         )}
         <div className="flex-1" />
         <Segmented role="tab" value={tab} onChange={setTab} label="Cách xem" items={[{ value: "tree", label: "Cây" }, { value: "list", label: "Danh sách" }]} />
-        {tab === "tree" && zoom && (
-          <div className="flex items-center gap-0.5 rounded-[10px] border border-border bg-card p-0.5" role="toolbar" aria-label="Phóng to thu nhỏ">
-            <Button variant="ghost" className="!px-2" aria-label="Thu nhỏ" disabled={zoom.scale <= MIN_ZOOM} onClick={zoom.out}><Minus size={14} aria-hidden /></Button>
-            <span className="w-10 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">{Math.round(zoom.scale * 100)}%</span>
-            <Button variant="ghost" className="!px-2" aria-label="Phóng to" disabled={zoom.scale >= MAX_ZOOM} onClick={zoom.in}><Plus size={14} aria-hidden /></Button>
-            <Button variant="ghost" onClick={zoom.fit}><Maximize2 size={14} aria-hidden />Vừa khung</Button>
-          </div>
-        )}
       </div>
       {tab === "list" ? (
         <>
@@ -159,7 +150,7 @@ export function OrgPage() {
           </Table>
         </>
       ) : (
-        <OrgTree meId={me?.user.id ?? ""} matches={matches} writable={writable} onOpen={open} onEdit={(id) => { const r = all.data?.find((x) => x.id === id); if (r) setEditing(r); }} onZoom={setZoom} />
+        <OrgTree meId={me?.user.id ?? ""} matches={matches} writable={writable} onOpen={open} onEdit={(id) => { const r = all.data?.find((x) => x.id === id); if (r) setEditing(r); }} />
       )}
       {editing && <MemberForm row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
       {detail && <MemberDetail row={detail} onClose={() => setDetail(null)} />}
@@ -248,10 +239,7 @@ function OrgBranch({ n, ctx, depth = 0 }: { n: TNode; ctx: TreeCtx; depth?: numb
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 
-/** What the page needs to draw the zoom buttons that sit in its toolbar. */
-interface TreeZoom { scale: number; in: () => void; out: () => void; fit: () => void }
-
-function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: string; matches: Set<string> | null; writable: boolean; onOpen: (id: string) => void; onEdit: (id: string) => void; onZoom: (z: TreeZoom) => void }) {
+function OrgTree({ meId, matches, writable, onOpen, onEdit }: { meId: string; matches: Set<string> | null; writable: boolean; onOpen: (id: string) => void; onEdit: (id: string) => void }) {
   const q = useQuery({ queryKey: ["org", "tree"], queryFn: () => api<{ trees: { manager: TreeNode; leaders: TreeNode[]; direct: TreeNode[] }[]; outside: TreeNode[] }>("GET", "/org/tree") });
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [scale, setScale] = useState(1);
@@ -277,9 +265,6 @@ function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: st
   };
   const fitRef = useRef(fit);
   useEffect(() => { fitRef.current = fit; });
-  useEffect(() => {
-    onZoom({ scale, in: () => setScale((s) => clamp(s + 0.1)), out: () => setScale((s) => clamp(s - 0.1)), fit: () => fitRef.current() });
-  }, [scale, onZoom]);
   useLayoutEffect(() => {
     if (inner.current) setSize({ w: inner.current.offsetWidth, h: inner.current.offsetHeight });
   }, [q.data, closed]);
@@ -310,6 +295,7 @@ function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: st
     <div className="flex flex-col gap-4">
       <ErrorText error={q.error} />
       {roots.length > 0 && (
+        <div className="relative">
         <div
           ref={frame}
           className="otree-dots max-h-[calc(100vh-200px)] min-h-[360px] cursor-grab touch-pan-x touch-pan-y overflow-auto rounded-card active:cursor-grabbing shadow-surface"
@@ -331,6 +317,13 @@ function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: st
               ))}
             </div>
           </div>
+        </div>
+        <div className="absolute bottom-4 right-4 flex items-center gap-0.5 rounded-[10px] border border-border bg-card p-0.5 shadow-md" role="toolbar" aria-label="Phóng to thu nhỏ">
+          <Button variant="ghost" className="!px-2" aria-label="Thu nhỏ" disabled={scale <= MIN_ZOOM} onClick={() => setScale((s) => clamp(s - 0.1))}><Minus size={14} aria-hidden /></Button>
+          <span className="w-10 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">{Math.round(scale * 100)}%</span>
+          <Button variant="ghost" className="!px-2" aria-label="Phóng to" disabled={scale >= MAX_ZOOM} onClick={() => setScale((s) => clamp(s + 0.1))}><Plus size={14} aria-hidden /></Button>
+          <Button variant="ghost" className="!px-2" aria-label="Vừa khung" title="Vừa khung" onClick={fit}><Maximize2 size={14} aria-hidden /></Button>
+        </div>
         </div>
       )}
       {q.data && q.data.outside.length > 0 && (
