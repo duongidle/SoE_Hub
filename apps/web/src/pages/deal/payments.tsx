@@ -1,20 +1,20 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
-import { formatCurrency, formatDate } from "@soe/shared";
+import { formatCurrency, formatDate, formatNumber } from "@soe/shared";
 import { ArrowUpRight, Plus, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Pagination } from "@/components/ui/pagination";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Textarea } from "@/components/ui/form";
 import { StatusDot, UnderlineTabs } from "@/components/ui/v2";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { fetchRows, fetchRowsByIds, getTable, lookupPeople, relationLabels } from "@/lib/datahub/api";
+import { fetchGroups, fetchRows, fetchRowsByIds, getTable, lookupPeople, relationLabels } from "@/lib/datahub/api";
 import { dealKeys, getDealHome, type DealTable } from "@/lib/datahub/deal-api";
 import { adjustCommission, confirmPayments, matchCandidates, schedulePayments, unconfirmPayments, type Allocation, type MatchCandidate, type ScheduleItem } from "@/lib/datahub/payment-api";
-import type { Page } from "@/lib/api";
 import type { Column, Row, TableDetail } from "@/lib/datahub/types";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
@@ -57,6 +57,16 @@ const STATUS_TONE: Record<string, Tone> = { "Đã về": "ok", "Về thiếu": "
 const dotTone = (t: Tone) => (t === "info" || t === "ai" ? "primary" : t);
 const toneOf = (s: string): Tone => STATUS_TONE[s] ?? "muted";
 const TH_NUM = "text-right";
+
+/** The page asked is past the end (rows were removed since): read the last page that exists instead of showing an empty table. */
+async function lastPageIfPast(res: { data: Row[]; total?: number }, size: number, page: number, read: (offset: number) => Promise<{ data: Row[]; total?: number }>): Promise<{ rows: Row[]; total: number }> {
+  const total = res.total ?? res.data.length;
+  if (res.data.length === 0 && total > 0 && page > 1) {
+    const last = await read((Math.ceil(total / size) - 1) * size);
+    return { rows: last.data, total: last.total ?? total };
+  }
+  return { rows: res.data, total };
+}
 const TD_NUM = "text-right tabular-nums";
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -102,7 +112,7 @@ export function PaymentsPage() {
       <UnderlineTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
       {sp.deal && tab !== "match" && <DealFocusBar dealId={sp.deal} onClear={() => setSp({ deal: "" })} />}
       {tab === "dot" && <InstalmentsTab manager={manager} dealId={sp.deal} onMatch={() => setTab("match")} />}
-      {tab === "match" && manager && <MatchTab receiptsTable={receipts} prefill={prefill} onDone={() => setPrefill(null)} onPick={(id) => setPrefill({ receiptId: id })} />}
+      {tab === "match" && manager && <div className="min-h-0 flex-1 overflow-y-auto"><MatchTab receiptsTable={receipts} prefill={prefill} onDone={() => setPrefill(null)} onPick={(id) => setPrefill({ receiptId: id })} /></div>}
       {tab === "ledger" && ledger && <LedgerTab manager={manager} myId={me?.user.id ?? ""} dealId={sp.deal} />}
       {tab === "ledger" && !ledger && <EmptyState title="Chưa có Sổ com" hint="Bảng Sổ com chưa được dựng cho cây của bạn." />}
     </div>
@@ -159,35 +169,39 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
   const qc = useQueryClient();
   const { dots, deals } = usePaymentTables();
   const s = useSchema(dots?.id);
-  const [view, setView] = useState<DotView>("pending");
-  const [period, setPeriod] = useState<DotPeriod>("this_month");
+  const [view, setViewRaw] = useState<DotView>("pending");
+  const [period, setPeriodRaw] = useState<DotPeriod>("this_month");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(50);
+  // A change of view or period starts again from the first page.
+  const setView = (v: DotView) => { setViewRaw(v); setPage(1); };
+  const setPeriod = (p: DotPeriod) => { setPeriodRaw(p); setPage(1); };
   const [scheduling, setScheduling] = useState(false);
   const [undo, setUndo] = useState<Row | null>(null);
   const focus = useDealFocus(dealId);
   const ngay = s.key("ngay_tien_ve");
   const han = s.key("han");
-  const rowsQ = useInfiniteQuery({
-    queryKey: ["pay-rows", dots?.id, view, period, dealId, (focus.data?.dotIds ?? []).join(",")],
+  const rowsQ = useQuery({
+    queryKey: ["pay-rows", dots?.id, view, period, dealId, (focus.data?.dotIds ?? []).join(","), page, size],
     enabled: !!dots && !!s.table && (!dealId || !!focus.data),
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }): Promise<Page<Row>> => {
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ rows: Row[]; total: number }> => {
       // One deal in focus: all of its instalments, whatever their status (a deal has a handful, the views are for the whole list).
-      if (dealId) return { data: focus.data!.dotIds.length ? await fetchRowsByIds(dots!.id, focus.data!.dotIds) : [], next_cursor: null };
-      const filter = view === "pending" ? { field: ngay, op: "is_empty" } : view === "month" ? { field: ngay, op: period } : undefined;
+      if (dealId) {
+        const rows = focus.data!.dotIds.length ? await fetchRowsByIds(dots!.id, focus.data!.dotIds) : [];
+        return { rows: [...rows].sort((x, y) => (num(x.data[s.key("dot_so")]) ?? 0) - (num(y.data[s.key("dot_so")]) ?? 0)), total: rows.length };
+      }
+      const filter = view === "pending" ? { field: ngay, op: "is_empty" } : view === "month" ? { field: ngay, op: period }
+        : { and: [{ field: s.key("nguon_nhap"), op: "eq", value: "AI" }, { field: s.key("da_kiem"), op: "neq", value: true }] };
       // Chờ tiền về: the server orders by the due date, earliest first. An unpaid instalment due before today is the overdue one, so overdue comes first without a name check.
       const sort = view === "pending" ? JSON.stringify([{ field: han, dir: "asc", nulls: "last" }]) : undefined;
-      return fetchRows(dots!.id, { filter, sort, limit: 200, cursor: pageParam });
+      const res = await fetchRows(dots!.id, { filter, sort, limit: size, offset: (page - 1) * size, includeTotal: true });
+      return lastPageIfPast(res, size, page, (offset) => fetchRows(dots!.id, { filter, sort, limit: size, offset, includeTotal: true }));
     },
-    getNextPageParam: (p) => p.next_cursor,
   });
   const statusCol = s.table?.columns.find((c) => c.name === "Trạng thái" && c.type === "formula");
-  const rows = useMemo(() => {
-    const all = rowsQ.data?.pages.flatMap((p) => p.data) ?? [];
-    if (dealId) return [...all].sort((a, b) => (num(a.data[s.key("dot_so")]) ?? 0) - (num(b.data[s.key("dot_so")]) ?? 0));
-    // Chờ tiền về comes sorted by the server (due date ascending).
-    if (view !== "ai") return all;
-    return all.filter((r) => optionName(s.col("nguon_nhap"), r.data[s.key("nguon_nhap")]) === "AI" && r.data[s.key("da_kiem")] !== true);
-  }, [rowsQ.data, view, s, dealId]);
+  const rows = rowsQ.data?.rows ?? [];
+  const total = rowsQ.data?.total ?? 0;
   const dealKey = s.key("deal");
   const labels = useRelationLabels(dots?.id, dealKey, rows.flatMap((r) => idsOf(r.data[dealKey])));
   const un = useMutation({
@@ -199,8 +213,8 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
     },
   });
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         {!dealId && (
           <Segmented role="pressed" label="Chế độ xem" value={view} onChange={setView} items={DOT_VIEWS.map((v) => ({ value: v.value, label: v.label, testid: `dot-view-${v.value}` }))} />
         )}
@@ -209,7 +223,7 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
             {DOT_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </Select>
         )}
-        {!rowsQ.isLoading && !rowsQ.error && <span className="text-xs text-muted-foreground" data-testid="dot-count">{rows.length}{rowsQ.hasNextPage ? "+" : ""} đợt</span>}
+        {!rowsQ.isLoading && !rowsQ.error && <span className="text-xs text-muted-foreground" data-testid="dot-count">{formatNumber(total)} đợt</span>}
         {manager && deals && (
           <Button className="ml-auto" data-testid="open-schedule" onClick={() => setScheduling(true)}>
             <Plus size={16} aria-hidden /> Lập lịch cho deal
@@ -223,7 +237,7 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
       ) : rows.length === 0 ? (
         <EmptyState title="Không có đợt nào" hint={view === "pending" ? "Chưa có đợt nào đang chờ tiền về." : view === "month" ? "Kỳ này chưa có đợt nào về." : "Không có đợt nào do AI nhập mà chưa kiểm."} />
       ) : (
-        <Table>
+        <Table fill>
           <thead>
             <tr>
               <th>Deal</th><th className={TH_NUM}>Đợt</th><th>Pháp nhân</th><th>Hạn</th><th className={TH_NUM}>Dự kiến (chưa VAT)</th><th>Ngày tiền về</th><th className={TH_NUM}>Đã về (chưa VAT)</th><th>Trạng thái</th>{manager && <th />}
@@ -255,7 +269,7 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
           </tbody>
         </Table>
       )}
-      {rowsQ.hasNextPage && <Button variant="secondary" className="self-center" loading={rowsQ.isFetchingNextPage} onClick={() => void rowsQ.fetchNextPage()} data-testid="dot-more">Tải thêm</Button>}
+      {!dealId && !rowsQ.isLoading && !rowsQ.error && total > 0 && <Pagination page={Math.min(page, Math.max(1, Math.ceil(total / size)))} pageSize={size} total={total} onPage={setPage} onPageSize={(n) => { setSize(n); setPage(1); }} />}
       {undo && (
         <>
           <ConfirmDialog
@@ -537,7 +551,6 @@ function UnmatchedReceipts({ receiptsTable, onPick }: { receiptsTable?: DealTabl
 // ---- commission ledger ------------------------------------------------------------------------------------------------------
 
 /** The Sổ com is read page by page (500 lines each) up to this many pages; past that the tab says so instead of silently dropping lines. */
-const LEDGER_MAX_PAGES = 20;
 
 function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: string; dealId?: string }) {
   const qc = useQueryClient();
@@ -545,45 +558,53 @@ function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: str
   const s = useSchema(ledger?.id);
   // From a deal row the person wants every line of that deal they may see, not only their own.
   const [mine, setMine] = useState(!dealId);
-  const [period, setPeriod] = useState("");
+  const [period, setPeriodRaw] = useState("");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(50);
   const [adj, setAdj] = useState<Row | null>(null);
+  // A change of scope or month starts again from the first page.
+  const setPeriod = (p: string) => { setPeriodRaw(p); setPage(1); };
   const personKey = s.key("nguoi");
   const dealKeyAll = s.key("deal");
   // The deal and "Com của tôi" cuts are made by the server (a filter on the relation / person column), so a line is never missing because it sits past the first page.
-  const ledgerFilter = (() => {
-    const conds = [...(mine ? [{ field: personKey, op: "eq", value: myId }] : []), ...(dealId ? [{ field: dealKeyAll, op: "eq", value: dealId }] : [])];
-    return conds.length === 0 ? undefined : conds.length === 1 ? conds[0] : { and: conds };
-  })();
+  const scopeConds = [...(mine ? [{ field: personKey, op: "eq", value: myId }] : []), ...(dealId ? [{ field: dealKeyAll, op: "eq", value: dealId }] : [])];
+  const kyKey = s.key("ky");
+  // The month is a filter of the server too (the page must hold lines of that month only, the total counts them).
+  const monthCond = period ? (() => { const [y, m] = period.split("-").map(Number); return [{ field: kyKey, op: "between", value: [`${period}-01`, `${period}-${String(new Date(y!, m!, 0).getDate()).padStart(2, "0")}`] }]; })() : [];
+  const conds = [...scopeConds, ...monthCond];
+  const ledgerFilter = conds.length === 0 ? undefined : conds.length === 1 ? conds[0] : { and: conds };
   const q = useQuery({
-    queryKey: ["pay-rows", ledger?.id, "ledger", mine ? myId : "", dealId],
+    queryKey: ["pay-rows", ledger?.id, "ledger", mine ? myId : "", dealId, period, page, size],
     enabled: !!ledger && !!s.table && (!mine || !!myId),
+    placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.rows.some((r) => (r.pending?.length ?? 0) > 0) ? 1500 : false),
     queryFn: async () => {
-      const out: Row[] = [];
-      let cursor: string | null = null;
-      for (let page = 0; page < LEDGER_MAX_PAGES; page++) {
-        const res = await fetchRows(ledger!.id, { filter: ledgerFilter, limit: 500, cursor });
-        out.push(...res.data);
-        cursor = res.next_cursor;
-        if (!cursor) return { rows: out, more: false };
-      }
-      return { rows: out, more: true };
+      const res = await fetchRows(ledger!.id, { filter: ledgerFilter, limit: size, offset: (page - 1) * size, includeTotal: true });
+      return lastPageIfPast(res, size, page, (offset) => fetchRows(ledger!.id, { filter: ledgerFilter, limit: size, offset, includeTotal: true }));
     },
   });
-  const kyKey = s.key("ky");
+  // The months to choose from: one group per day of "Kỳ" inside the scope (without the month cut), read by the server.
+  const monthsQ = useQuery({
+    queryKey: ["pay-rows", ledger?.id, "ledger-months", mine ? myId : "", dealId],
+    enabled: !!ledger && !!s.table && (!mine || !!myId),
+    queryFn: async () => {
+      const g = await fetchGroups(ledger!.id, { filter: scopeConds.length === 0 ? undefined : scopeConds.length === 1 ? scopeConds[0] : { and: scopeConds }, group: [{ field: kyKey, dir: "desc" }] });
+      return [...new Set(g.groups.map((x) => String(x.path[0] ?? "").slice(0, 7)).filter(Boolean))].sort().reverse();
+    },
+  });
+  const periods = monthsQ.data ?? [];
+  const rows = q.data?.rows ?? [];
+  const total = q.data?.total ?? 0;
   const personOf = (r: Row) => idsOf(r.data[personKey])[0] ?? "";
-  const all = q.data?.rows ?? [];
-  const periods = [...new Set(all.map((r) => str(r.data[kyKey]).slice(0, 7)).filter(Boolean))].sort().reverse();
-  const rows = all.filter((r) => !period || str(r.data[kyKey]).slice(0, 7) === period);
   const names = usePeopleNames(rows.map(personOf).filter(Boolean));
   const dotKey = s.key("dot");
   const dealKey = s.key("deal");
   const dealLabels = useRelationLabels(ledger?.id, dealKey, rows.flatMap((r) => idsOf(r.data[dealKey])));
   const del = useMutation({ mutationFn: (v: { payment_id: string; person_id: string; amount: number; reason: string }) => adjustCommission(v), onSuccess: () => { setAdj(null); refreshAll(qc); notify.ok("Đã ghi điều chỉnh com"); } });
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented role="pressed" label="Phạm vi" value={mine ? "mine" : "all"} onChange={(v) => setMine(v === "mine")} items={[
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Segmented role="pressed" label="Phạm vi" value={mine ? "mine" : "all"} onChange={(v) => { setMine(v === "mine"); setPeriodRaw(""); setPage(1); }} items={[
           { value: "mine", label: "Com của tôi", testid: "ledger-mine" },
           { value: "all", label: "Tất cả trong phạm vi", testid: "ledger-all" },
         ]} />
@@ -592,9 +613,8 @@ function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: str
           {periods.map((p) => <option key={p} value={p}>Tháng {p.slice(5)}/{p.slice(0, 4)}</option>)}
         </Select>
       </div>
-      {q.data?.more && <Notice>Đang hiện {LEDGER_MAX_PAGES * 500} dòng đầu. Chọn một kỳ hoặc "Com của tôi" để thu hẹp.</Notice>}
       {q.isLoading || s.q.isLoading ? <Skeleton className="h-40 w-full" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được Sổ com" /> : rows.length === 0 ? <EmptyState title="Chưa có dòng com" hint="Com tạm tính xuất hiện khi Manager xác nhận tiền về của một đợt." /> : (
-        <Table>
+        <Table fill>
           <thead><tr><th>Kỳ</th><th>Người</th><th>Deal</th><th className={TH_NUM}>% com</th><th className={TH_NUM}>Com</th><th>Trạng thái</th><th>Lý do</th>{manager && <th />}</tr></thead>
           <tbody>
             {rows.map((r) => {
@@ -615,6 +635,7 @@ function LedgerTab({ manager, myId, dealId = "" }: { manager: boolean; myId: str
           </tbody>
         </Table>
       )}
+      {!q.isLoading && !q.error && total > 0 && <Pagination page={Math.min(page, Math.max(1, Math.ceil(total / size)))} pageSize={size} total={total} onPage={setPage} onPageSize={(n) => { setSize(n); setPage(1); }} />}
       {adj && <AdjustDialog paymentId={idsOf(adj.data[dotKey])[0] ?? ""} personId={personOf(adj)} personName={names.data?.get(personOf(adj)) ?? ""} busy={del.isPending} error={del.error} onSave={(v) => del.mutate(v)} onClose={() => { setAdj(null); del.reset(); }} />}
     </div>
   );

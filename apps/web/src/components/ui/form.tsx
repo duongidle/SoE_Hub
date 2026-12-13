@@ -134,9 +134,10 @@ export function PageTitle({ children, actions, items }: { children: React.ReactN
 }
 
 /** Horizontal scroll on small screens instead of squashing columns. */
-export function Table({ children }: { children: React.ReactNode }) {
+/** `fill`: the table is the one scroll area of a page that has the height of the screen (both ways), the header row stays on top while the rows scroll. */
+export function Table({ children, fill }: { children: React.ReactNode; fill?: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-card bg-card shadow-surface">
+    <div className={cn("rounded-card bg-card shadow-surface", fill ? "min-h-0 flex-1 overflow-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-10" : "overflow-x-auto")}>
       <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-4 [&_td]:py-2.5 [&_th]:bg-table-head [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_td.num]:text-right [&_td.num]:tabular-nums [&_th.num]:text-right [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
     </div>
   );
