@@ -1,15 +1,16 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
-import { useState } from "react";
-import { Button, ErrorText, Modal } from "@/components/ui/form";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight, Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button, ErrorText, Modal, buttonClass } from "@/components/ui/form";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { getChartCsv, getChartRows } from "@/lib/dashboard/api";
-import type { RowsResult, ViewFilters } from "@/lib/dashboard/types";
+import type { ViewFilters } from "@/lib/dashboard/types";
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent } from "@soe/shared";
 
-const PAGE = 50;
 /** One cell as the Datahub grid writes it (same shared formatters), by column type: 9.999.999.999.999, 12,5%, 2026-01-10 as a date. */
 const cell = (v: unknown, type: string): string => {
   if (v === null || v === undefined || v === "") return "";
@@ -42,9 +43,16 @@ export function downloadText(name: string, text: string, type: string) {
  * and the note says how many ("Bạn thấy 12/40 dòng tạo nên con số này.").
  */
 export function RowsDialog({ chartId, title, series, group, filters, onClose }: { chartId: string; title: string; series: number; group: (string | number | boolean | null)[]; filters?: ViewFilters; onClose: () => void }) {
-  const [pages, setPages] = useState<RowsResult[]>([]);
-  const first = useQuery({ queryKey: ["mt-rows", chartId, series, JSON.stringify(group), JSON.stringify(filters ?? {})], queryFn: () => getChartRows(chartId, series, group, filters, 0, PAGE), retry: false });
-  const more = useMutation({ mutationFn: () => getChartRows(chartId, series, group, filters, PAGE * (pages.length + 1), PAGE), onSuccess: (r) => setPages((p) => [...p, r]) });
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(50);
+  const scroller = useRef<HTMLDivElement>(null);
+  const first = useQuery({
+    queryKey: ["mt-rows", chartId, series, JSON.stringify(group), JSON.stringify(filters ?? {}), page, size],
+    queryFn: () => getChartRows(chartId, series, group, filters, (page - 1) * size, size),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+  useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [page, size]);
   const csv = useMutation({
     mutationFn: () => getChartCsv(chartId, series, group, filters),
     onSuccess: (r) => {
@@ -53,10 +61,37 @@ export function RowsDialog({ chartId, title, series, group, filters, onClose }: 
     },
   });
   const d = first.data;
-  const all = d ? [d, ...pages] : [];
-  const items = all.flatMap((p) => p.items);
+  const items = d?.items ?? [];
   return (
-    <Modal title={`Các dòng của “${title}”`} open onClose={onClose} wide>
+    <Modal
+      title={`Các dòng của “${title}”`}
+      open
+      onClose={onClose}
+      wide
+      fixedHeader
+      headerActions={
+        d?.source && (
+          <Link
+            to="/datahub/bang/$tableId"
+            params={{ tableId: d.source.table_id }}
+            aria-label={`Mở bảng ${d.source.name}`}
+            title={`Mở bảng ${d.source.name}`}
+            className={buttonClass({ variant: "ghost", className: "shrink-0 !px-2 !text-muted-foreground" })}
+            data-testid="rows-open-table"
+          >
+            <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        )
+      }
+      footer={
+        d && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {d.total_visible > 0 ? <Pagination className="!bg-transparent !px-0 !shadow-none" page={Math.min(page, Math.max(1, Math.ceil(d.total_visible / size)))} pageSize={size} total={d.total_visible} onPage={setPage} onPageSize={(n) => { setSize(n); setPage(1); }} /> : <span />}
+            <Button variant="secondary" loading={csv.isPending} onClick={() => csv.mutate()} data-testid="rows-csv"><Download size={16} aria-hidden /> Xuất CSV</Button>
+          </div>
+        )
+      }
+    >
       {first.isLoading ? (
         <Skeleton className="h-40 w-full" aria-busy="true" aria-label="Đang tải các dòng" />
       ) : first.error || !d ? (
@@ -67,7 +102,7 @@ export function RowsDialog({ chartId, title, series, group, filters, onClose }: 
           {items.length === 0 ? (
             <p className="text-sm text-muted-foreground">Không có dòng nào để hiện.</p>
           ) : (
-            <div className="contain-scroll max-h-[50dvh] overflow-auto rounded-md border border-border" data-testid="rows-table">
+            <div ref={scroller} className="contain-scroll max-h-[50dvh] overflow-auto rounded-md border border-border" data-testid="rows-table">
               <table className="w-max min-w-full border-collapse text-sm">
                 <thead className="sticky top-0 bg-card">
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
@@ -86,14 +121,7 @@ export function RowsDialog({ chartId, title, series, group, filters, onClose }: 
               </table>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Đang hiện {formatNumber(items.length)}/{formatNumber(d.total_visible)} dòng.</span>
-            <div className="flex gap-2">
-              {items.length < d.total_visible && <Button variant="secondary" loading={more.isPending} onClick={() => more.mutate()}>Tải thêm</Button>}
-              <Button variant="secondary" loading={csv.isPending} onClick={() => csv.mutate()} data-testid="rows-csv"><Download size={16} aria-hidden /> Xuất CSV</Button>
-            </div>
-          </div>
-          <ErrorText error={more.error ?? csv.error} />
+          <ErrorText error={csv.error} />
         </div>
       )}
     </Modal>

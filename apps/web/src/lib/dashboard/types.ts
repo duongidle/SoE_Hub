@@ -245,6 +245,8 @@ export interface RowsResult {
   total_visible: number;
   total_owner: number;
   note: string;
+  /** The table the number counts rows of; null for a Guest (no table page to open). */
+  source: { table_id: string; name: string } | null;
 }
 
 export interface SavedMetric {
