@@ -174,7 +174,7 @@ export function OverviewBody() {
             )}
         </div>
         {inUse.length > 0 && (
-          <aside className="flex flex-col gap-3 rounded-card border border-border bg-card p-5 shadow-card" data-testid="onb-plans-in-use">
+          <aside className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-5 shadow-card" data-testid="onb-plans-in-use">
             <div className="flex items-baseline gap-2"><h2 className="text-[15px] font-semibold">Lộ trình đang dùng</h2><span className="text-xs text-muted-foreground">{inUse.length} lộ trình</span>{a.manage && <Link to="/onboarding/lo-trinh" className="ml-auto text-[13px] font-medium text-foreground hover:text-primary">Xem tất cả</Link>}</div>
             <ul className="flex flex-col gap-1">
               {inUse.map(([name, n], i) => {

@@ -189,7 +189,7 @@ function Editor({ p }: { p: PlanFull }) {
         </div>
 
         {board && (
-          <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_260px]" data-testid="ed-board-section">
+          <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]" data-testid="ed-board-section">
             <h2 className="sr-only">Giai đoạn, tuần, công việc</h2>
             <div className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">

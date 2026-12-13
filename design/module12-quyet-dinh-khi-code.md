@@ -1113,3 +1113,15 @@ Workhub lõi làm lại theo mockup (so ảnh 1440px). Lệch mockup, có lý do
 - Cột chi tiết: màn việc tự chọn việc đầu tiên một lần khi mở (từ 1280px, trừ Inbox); danh sách rỗng hoặc đã đóng chi tiết thì hiện khung "Chọn một việc".
 - Avatar luôn hiện người nhận (kể cả mình), màu theo tên.
 - Các trường sửa tại chỗ của chi tiết (List, Người nhận…) giữ ô điều khiển, không là chữ trơn như mockup.
+
+### V1-R4
+- Form danh sách: bỏ khối "Truy cập nhanh form gần đây" (mockup không vẽ; form gần đây vẫn tìm bằng ô tìm và sắp xếp "Mới cập nhật"). Thùng rác giữ nút icon (xám) ở top bar.
+- Form trình soạn: thanh bước chỉ còn các bước (trái) và công tắc Nhận phản hồi (phải); Xuất bản, Xem trước, Bỏ thay đổi, trạng thái lên top bar (như mockup). Bước Phản hồi rộng 1312px, Chia sẻ 1120px (trước đó 768px làm chữ đáp án rớt từng từ).
+- Phản hồi: bỏ vòng tròn % ở thẻ câu hỏi (số "% đúng" đã ở đầu thẻ, mockup không vẽ vòng). Số câu hỏi chuyển thành dòng phụ của ô Phản hồi. Sparkline trong dải chỉ số không làm: server không có chuỗi theo ngày.
+- Onboarding Tổng quan: tab trạng thái có số (Đang onboarding / Đã xong / Tất cả); các lọc còn lại (Tôi theo dõi, Trễ, Đã dừng, team) gom vào menu "Lọc", lộ trình là menu "Mọi lộ trình". Hàng trễ dùng "Nhắc Leader" (giữ chữ Leader, không đổi thành Mentor); nút Xem của hàng trễ nằm trong menu ⋯. Dòng phụ của người là tên lộ trình (ngày bắt đầu ở tooltip).
+- Sửa lộ trình: cột tuần co theo chiều rộng (min 236px), cột thông tin 320px. Chưa chuyển ô Tên lộ trình vào cột phải như mockup.
+- Knowledge trang chủ: bỏ khối "Xem nhiều" (đã có sắp xếp "Xem nhiều") và hàng thẻ phổ biến (thành menu "Thẻ" cạnh ô tìm); không có "Đã lưu" vì chưa có tính năng lưu bài; thẻ bài hiện lượt xem thay "N phút đọc" (không có dữ liệu ở danh sách).
+- Knowledge đọc bài: bỏ khung thẻ trắng, mục lục "Trong bài" có vạch trái, Sao chép link / Sửa bài / ⋯ (Gỡ xuất bản, Lưu trữ) lên top bar, tóm tắt vẫn hiện dưới tên tác giả, thẻ tag xuống cuối bài; "N phút đọc" tính ở web từ chữ trong bài (200 từ/phút). Không có nút Lưu bài (chưa có tính năng).
+- AI Hub: thẻ skill còn icon, tên, lượt tải/phiên bản/nhóm, mô tả (bỏ nút Sao chép lệnh cài và Xem trên thẻ, bấm cả thẻ mở drawer; hai nút nằm ở chân drawer). Drawer có tab gạch chân, bảng Người tạo / Phiên bản / Dùng cho. Nhóm, thẻ, sắp xếp là menu ghost bên phải. Nút "Tải gói zip" đổi thành "Tải về".
+- Sơ đồ tổ chức: giữ như cũ (trang nằm trong khung Cài đặt theo V1-G, khung chấm nền và nút Vừa khung giữ vì có tác dụng).
+- Mockup Mobile, MobileKhac là màn Workhub (Hôm nay, Inbox, chi tiết việc): thuộc R1/R2, không làm ở R4. Ba trang của R4 ở 375px chỉ sửa tràn của cột "Lộ trình đang dùng".
