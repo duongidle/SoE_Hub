@@ -30506,7 +30506,8 @@
                         "type": "string",
                         "enum": [
                           "base_app",
-                          "business"
+                          "business",
+                          "changelog"
                         ]
                       },
                       {
@@ -30733,7 +30734,8 @@
                         "type": "string",
                         "enum": [
                           "base_app",
-                          "business"
+                          "business",
+                          "changelog"
                         ]
                       },
                       {
@@ -31180,7 +31182,8 @@
               "type": "string",
               "enum": [
                 "base_app",
-                "business"
+                "business",
+                "changelog"
               ]
             }
           },

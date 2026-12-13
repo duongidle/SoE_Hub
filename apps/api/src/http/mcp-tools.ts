@@ -604,7 +604,7 @@ const knowledgeSearch: ToolDef = {
   description: "Search published Knowledge articles (accent-insensitive). Without q: newest. Returns id, title, summary, tags, snippet.",
   inputSchema: OBJ({
     q: { type: "string" },
-    category: { type: "string", enum: ["base_app", "business"] },
+    category: { type: "string", enum: ["base_app", "business", "changelog"] },
     type: { type: "string", enum: ["guide", "use_case"] },
     tag: { type: "string" },
     for_sale: { type: "boolean" },
@@ -641,7 +641,7 @@ const knowledgeSubmit: ToolDef = {
     title: { type: "string", description: "Max 150 chars." },
     summary: { type: "string", description: "Max 300 chars." },
     body: { type: "string", description: "Markdown, at least 200 letters. No keys or tokens." },
-    category: { type: "string", enum: ["base_app", "business"] },
+    category: { type: "string", enum: ["base_app", "business", "changelog"] },
     type: { type: "string", enum: ["guide", "use_case"] },
     tags: { type: "array", items: { type: "string" } },
     for_sale: { type: "boolean" },

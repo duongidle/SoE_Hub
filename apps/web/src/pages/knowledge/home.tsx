@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ListFilter, PenLine, RefreshCw, Tag, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ListFilter, PenLine, RefreshCw, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
@@ -42,7 +42,7 @@ const qs = (s: Search, limit: number) => {
 export const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 
 const shortDateShort = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
-const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green" };
+const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green", changelog: "purple" };
 const TYPE_COLOR: Record<string, string> = { guide: "purple", use_case: "orange" };
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
@@ -91,7 +91,7 @@ function TreeItem({ label, count, active, onClick, testid, icon: Icon }: { label
   );
 }
 
-const CAT_ICON: Record<string, LucideIcon> = { base_app: CheckSquare, business: Briefcase, guide: RefreshCw, use_case: Users };
+const CAT_ICON: Record<string, LucideIcon> = { base_app: CheckSquare, business: Briefcase, changelog: Sparkles, guide: RefreshCw, use_case: Users };
 
 export function KnowledgeHomePage() {
   const me = useMe().data;

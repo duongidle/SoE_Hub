@@ -6,7 +6,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { listDashboards, listSharedDashboards } from "@/lib/dashboard/api";
 import { formatCompact, formatValue } from "@/lib/dashboard/format";
 import { dhKeys, getDatahub, resolveTimeRange } from "@/lib/datahub/api";
-import { CYCLE_MILESTONES, dealCycleKeys, getCycle, getForecast, type CycleMilestone, type DealHome } from "@/lib/datahub/deal-api";
+import { CYCLE_MILESTONES, dealCycleKeys, getCycle, getForecast, type CycleMilestone, type DealCycle, type DealHome } from "@/lib/datahub/deal-api";
 import type { useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { rangeName } from "@/lib/datahub/time-ui";
 import type { TimeRange } from "@soe/shared";
@@ -75,25 +75,19 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
     <div className="contain-scroll-y flex min-h-0 flex-1 flex-col overflow-y-auto pt-3.5">
     <div className="flex flex-col gap-3.5 pb-2">
       {can(me, "deal:forecast:read") && <ForecastPanel periodButton={periodButton} from={all ? "1900-01-01" : info.data.from} to={all ? "2200-12-31" : info.data.to} name={all ? "Toàn bộ thời gian" : rangeName(period.value!.range, info.data.fiscal_start_month)} />}
-      <section aria-label="Mốc cohort chín" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card px-4 py-3 text-sm shadow-surface">
+      <section aria-label="Chu kỳ deal" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card px-4 py-3 text-sm shadow-surface">
         <label className="flex items-center gap-2">
-          <span className="font-medium">Mốc cohort chín</span>
-          <Select aria-label="Mốc cohort chín" data-testid="cycle-milestone" className="!w-auto" value={milestone} onChange={(e) => pick(e.target.value as CycleMilestone)}>
+          <span className="font-medium">Chu kỳ deal</span>
+          <Select aria-label="Chu kỳ deal" data-testid="cycle-milestone" className="!w-auto" value={milestone} onChange={(e) => pick(e.target.value as CycleMilestone)}>
             {CYCLE_MILESTONES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </Select>
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4" data-testid="cycle-cut" checked={cut} onChange={(e) => setCut(e.target.checked)} />
-          Chỉ tính cohort đã chín
+          Ẩn các tháng còn nhiều deal đang xử lý
         </label>
         <p className="min-w-0 flex-1 basis-72 border-l border-border-soft pl-4 text-xs leading-relaxed text-muted-foreground max-sm:border-l-0 max-sm:pl-0" data-testid="cycle-note">
-          {cycle.isLoading ? "Đang tính mốc…" : cycle.error || !c ? "Không tính được mốc cohort." : (
-            <>
-              Đang dùng mốc <b>{label}</b>: {c.days === 0 ? "không chờ" : `chờ ${c.days} ngày sau cuối tháng nhận`}
-              {c.defaulted ? ` (mặc định, vì dưới 10 deal Won trong 12 tháng; hiện có ${c.won_count})` : ` (từ ${c.won_count} deal Won trong 12 tháng)`}
-              {c.mature_month ? `. Cohort tới tháng ${c.mature_month} đã chín; các tháng sau là tạm tính.` : ". Chưa có cohort nào chín."}
-            </>
-          )}
+          {cycle.isLoading ? "Đang tính chu kỳ…" : cycle.error || !c ? "Không tính được chu kỳ deal." : cycleNote(c, label)}
         </p>
         {!can(me, "deal:forecast:read") && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{periodButton}</div>}
       </section>
@@ -165,4 +159,19 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
       )}
     </section>
   );
+}
+
+/** "MM/YYYY" of the first month after `month` ("YYYY-MM"): the first month that is not yet ripe. */
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m) return month;
+  return m === 12 ? `01/${y + 1}` : `${String(m + 1).padStart(2, "0")}/${y}`;
+}
+
+function cycleNote(c: DealCycle, label: string): string {
+  if (c.days === 0) return "Không chờ: tính ngay mọi tháng.";
+  const base = `Tính theo ${label}: deal Won sau ${c.days} ngày kể từ cuối tháng nhận`;
+  const src = c.defaulted ? `(mặc định, vì dưới 10 deal Won trong 12 tháng; hiện có ${c.won_count})` : `(${c.won_count} deal Won trong 12 tháng)`;
+  const tail = c.mature_month ? `Từ tháng ${nextMonth(c.mature_month)} còn nhiều deal đang xử lý, Win rate đang tạm tính.` : "Chưa có tháng nào đủ số liệu; Win rate đang tạm tính.";
+  return `${base} ${src}. ${tail}`;
 }

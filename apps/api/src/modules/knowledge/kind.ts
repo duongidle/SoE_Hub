@@ -6,9 +6,9 @@ import { findSecrets, hasEmail, hasPhone } from "../publish/secrets";
 import { registerKind } from "../publish/kinds";
 import type { CheckResult, PostIssue, PostKind } from "../publish/types";
 
-export const CATEGORIES = ["base_app", "business"] as const;
+export const CATEGORIES = ["base_app", "business", "changelog"] as const;
 export const ARTICLE_TYPES = ["guide", "use_case"] as const;
-export const CATEGORY_LABEL: Record<(typeof CATEGORIES)[number], string> = { base_app: "Ứng dụng Base", business: "Nghiệp vụ" };
+export const CATEGORY_LABEL: Record<(typeof CATEGORIES)[number], string> = { base_app: "Ứng dụng Base", business: "Nghiệp vụ", changelog: "Cập nhật tính năng" };
 export const TYPE_LABEL: Record<(typeof ARTICLE_TYPES)[number], string> = { guide: "Hướng dẫn", use_case: "Use case" };
 export const TITLE_MAX = 150;
 export const SUMMARY_MAX = 300;

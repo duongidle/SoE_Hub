@@ -29,7 +29,10 @@ export function DealHomePage({ dashboard = false }: { dashboard?: boolean } = {}
   const home = q.data;
 
   useEffect(() => {
-    if (home && !dashboard && !tableId && home.tables[0]) void nav({ to: "/quan-ly-deal/$tableId", params: { tableId: home.tables[0].id }, replace: true });
+    if (!home || dashboard || tableId) return;
+    // The way in is the Deals dashboard (V1-U5); a person without it lands on the first table as before.
+    if (home.tables.some((t) => t.role_set === "deals")) void nav({ to: "/quan-ly-deal/dashboard", replace: true });
+    else if (home.tables[0]) void nav({ to: "/quan-ly-deal/$tableId", params: { tableId: home.tables[0].id }, replace: true });
   }, [home, tableId, nav, dashboard]);
 
   if (q.isLoading) return <div className="flex flex-col gap-3 p-6" aria-busy="true" aria-label="Đang tải"><Skeleton className="h-8 w-64" /><Skeleton className="h-9 w-full max-w-xl" /><Skeleton className="h-64 w-full" /></div>;
@@ -171,6 +174,7 @@ function DealSide({ home, currentId, dashboard }: { home: { datahub_id: string |
         dashboards={dashboards}
         tableId={currentId}
         dashboardId={dashboard ? "deals-dashboard" : undefined}
+        dashboardsFirst
         onReorderTables={(ids) => { const first = home.tables.find((t) => t.id === ids[0]); if (first) reorder(first, ids); }}
         tableAdd={home.datahub_id ? <button type="button" aria-label="Thêm bảng" title="Thêm bảng" className={SIDE_ADD_BTN} onClick={() => setDialog({ kind: "add" })}><Plus size={14} aria-hidden /></button> : undefined}
       />

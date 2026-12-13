@@ -1188,6 +1188,12 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - V1-R1: cột chi tiết: dạng Danh sách chọn sẵn việc đầu (`FirstPick`), cột "Chọn một việc" chỉ hiện ở dạng Danh sách; đổi sang dạng khác thì bỏ việc đang mở (toàn chiều rộng), bấm thẻ mới mở. Tiêu đề nhóm trong list chữ thường đậm, danh sách không bọc thẻ viền (`list-views/list-view.tsx`, `field-list.tsx`). Popover Lọc ở tab Tài liệu canh lề phải.
 
 
+### V1-U5
+
+- **Chu kỳ deal** (13/12): thanh cohort ở `deal/dashboard.tsx` đổi chữ: "Chu kỳ deal", "Ẩn các tháng còn nhiều deal đang xử lý"; dòng giải thích dựng ở `cycleNote` (tháng chưa chín = tháng sau `mature_month`, định dạng MM/YYYY; "Không chờ" và "không có tháng chín" có câu riêng); `no-mature-cohort` viết lại. Testid giữ. Mô tả trường ở API/MCP không đổi. Nhãn "Tạm tính, chưa chín" trên biểu đồ giữ nguyên.
+- **Quản lý Deal mở Dashboard trước**: `SideNav` nhận `dashboardsFirst` (tab "Dashboard | Bảng", chưa mở gì thì tab Dashboard); Quản lý Deal bật prop này, Datahub không. `/quan-ly-deal` chuyển tới `/quan-ly-deal/dashboard` nếu người đó có bảng role `deals` (có dashboard Deals), không thì bảng đầu như cũ; URL tới bảng giữ nguyên.
+- **Knowledge, danh mục `changelog` "Cập nhật tính năng"**: `CATEGORIES`/`CATEGORY_LABEL` ở `knowledge/kind.ts` (zod ở `ops.ts` lấy từ `CATEGORIES`), enum hai tool MCP ở `mcp-tools.ts`, `CATEGORY_LABEL` ở web (`library/common.tsx`), màu tím + icon Sparkles ở `knowledge/home.tsx`. Danh mục lưu trong JSON `facets`/nội dung bài, không có CHECK/enum DB nên **không có migration**. Test: `knowledge.test.ts` ca "category changelog".
+
 ### V1-U4
 
 Sửa 5 lỗi từ góp ý nội bộ (13/12). Quyết định nhỏ:

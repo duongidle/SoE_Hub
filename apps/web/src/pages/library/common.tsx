@@ -113,7 +113,7 @@ export function headingsOf(doc: JSONContent | null): { level: number; text: stri
 
 export const GROUP_LABEL: Record<string, string> = { sales: "Sales", data: "Data", docs: "Tài liệu", dev: "Lập trình", other: "Khác" };
 export const CLIENT_LABEL: Record<string, string> = { claude_code: "Claude Code", claude_desktop: "Claude Desktop", claude_ai: "claude.ai", other: "Khác" };
-export const CATEGORY_LABEL: Record<string, string> = { base_app: "Ứng dụng Base", business: "Nghiệp vụ" };
+export const CATEGORY_LABEL: Record<string, string> = { base_app: "Ứng dụng Base", business: "Nghiệp vụ", changelog: "Cập nhật tính năng" };
 export const TYPE_LABEL: Record<string, string> = { guide: "Hướng dẫn", use_case: "Use case" };
 
 export function TagChips({ tags }: { tags: string[] }) {

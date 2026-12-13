@@ -180,3 +180,11 @@ describe("review through MCP", () => {
   });
 });
 void drainOutbox;
+
+describe("category changelog", () => {
+  it("accepts the category `changelog` (Cập nhật tính năng) from save to publish", async () => {
+    const id = await publish(userA1, { category: "changelog", title: `Cập nhật tính năng ${uniq()}`, type: "guide" });
+    const got = await userA1("knowledge.article.get", { id });
+    expect(got.content?.category ?? got.category).toBe("changelog");
+  });
+});

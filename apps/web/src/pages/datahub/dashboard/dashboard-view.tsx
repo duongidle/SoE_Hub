@@ -310,7 +310,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
           />
         ),
         body: filtersFor(r.chart) === null ? (
-          <p className="px-1 text-sm text-muted-foreground" data-testid="no-mature-cohort">Chưa có cohort nào của kỳ này đã chín theo mốc đang chọn. Bỏ chọn "Chỉ tính cohort đã chín" để xem số tạm tính.</p>
+          <p className="px-1 text-sm text-muted-foreground" data-testid="no-mature-cohort">Các tháng của kỳ này còn nhiều deal đang xử lý. Bỏ chọn "Ẩn các tháng còn nhiều deal đang xử lý" để xem số tạm tính.</p>
         ) : (
           <ChartBody
             chart={r.chart}

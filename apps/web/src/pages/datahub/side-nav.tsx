@@ -86,7 +86,7 @@ function Group({ title, items, currentId, onReorder, dragOn }: { title: string; 
  * a drag inside each list (the mouse drags after 5px; the host's row menu has "Chuyển lên / xuống" for the keyboard), and a collapse to a 52px strip.
  * Replaces the "Dữ liệu | Dashboard" switch and the strip of tabs. `dashboards` null: the person has no dashboards here (no tabs, only the tables and their "+").
  */
-export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTables, onReorderDashboards, tableAdd, dashAdd, first }: {
+export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTables, onReorderDashboards, tableAdd, dashAdd, first, dashboardsFirst }: {
   tables: SideEntry[];
   dashboards: SideEntry[] | null;
   tableId?: string;
@@ -97,6 +97,8 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   dashAdd?: React.ReactNode;
   /** Where the two icons of the collapsed strip go when nothing is open. */
   first?: { table?: SideEntry; dashboard?: SideEntry };
+  /** Quản lý Deal: the tabs read "Dashboard | Bảng" and nothing open starts on Dashboard. */
+  dashboardsFirst?: boolean;
 }) {
   const [collapsed, setCollapsed] = useCollapsed();
   const [q, setQ] = useState("");
@@ -105,7 +107,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   const tl = pick(tables);
   const dl = dashboards ? pick(dashboards) : null;
   const hasDash = dl !== null;
-  const [tab, setTab] = useState<"tables" | "dashboards">(dashboardId ? "dashboards" : "tables");
+  const [tab, setTab] = useState<"tables" | "dashboards">(dashboardId || (dashboardsFirst && !tableId) ? "dashboards" : "tables");
   // The tab follows the page when the open kind changes (set during render, not in an effect).
   const openKind = dashboardId ? "dashboards" : tableId ? "tables" : null;
   const [seenKind, setSeenKind] = useState(openKind);
@@ -135,7 +137,9 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
           <div className="flex items-center gap-1.5 pt-1">
             {hasDash ? (
               <Segmented<"tables" | "dashboards"> label="Bảng hoặc dashboard" role="tab" fill className="min-w-0 flex-1" value={tab} onChange={setTab}
-                items={[{ value: "tables", label: "Bảng", count: tl.length, testid: "side-tab-tables" }, { value: "dashboards", label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }]} />
+                items={dashboardsFirst
+                  ? [{ value: "dashboards", label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }, { value: "tables", label: "Bảng", count: tl.length, testid: "side-tab-tables" }]
+                  : [{ value: "tables", label: "Bảng", count: tl.length, testid: "side-tab-tables" }, { value: "dashboards", label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }]} />
             ) : <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">Bảng</span>}
             {shownTab === "tables" ? tableAdd : dashAdd}
           </div>
