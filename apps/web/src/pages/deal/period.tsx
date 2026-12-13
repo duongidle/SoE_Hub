@@ -6,7 +6,9 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Textarea } from "@/components/ui/form";
-import { SubBarTabs } from "@/components/ui/sub-bar";
+import { DealModuleTabs } from "./deal-tabs";
+import { FilterCard } from "@/components/ui/filter-bar";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -41,7 +43,10 @@ export function PeriodPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="period-page">
       <PageTitle>Chốt kỳ và dự báo</PageTitle>
-      <SubBarTabs label="Chốt kỳ và dự báo" value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng" }, { value: "snapshot", label: "Snapshot dự báo" }]} />
+      <DealModuleTabs active="period" />
+      <FilterCard testid="period-subtabs">
+        <Segmented role="tab" label="Chốt kỳ và dự báo" value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng", testid: "period-tab-close" }, { value: "snapshot", label: "Snapshot dự báo", testid: "period-tab-snapshot" }]} />
+      </FilterCard>
       {tab === "close" ? <ClosePanel /> : <SnapshotPanel />}
     </div>
   );

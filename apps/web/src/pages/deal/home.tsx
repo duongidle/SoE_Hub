@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { useCrumbs } from "@/lib/page-chrome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CalendarCheck, ChevronDown, ChevronUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2, Wallet } from "lucide-react";
+import { ChevronDown, ChevronUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Menu, MenuCheckItem, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Button, ConfirmDialog, ErrorText, PageTitle } from "@/components/ui/form";
@@ -20,6 +20,7 @@ import { TableView } from "../datahub/table-view";
 import { SharedPeriodContext, SharedPeriodControlContext, TableMenuExtraContext, useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { PeriodButton, type PeriodScope } from "./period-bar";
 import { DealDashboard } from "./dashboard";
+import { dealExtraTabs } from "./deal-tabs";
 
 /** `/quan-ly-deal/:tableId`: the tables of the menu Quản lý Deal (template tables first, then your own) and the open one. Module 4 mục 1.1, 16. */
 export function DealHomePage({ dashboard = false }: { dashboard?: boolean } = {}) {
@@ -58,9 +59,7 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
   const nav = useNavigate();
   const go = (to: string) => () => void nav({ to });
   const items: PageAction[] = [
-    ...(home.tables.some((t) => t.role_set === "payments") ? [{ key: "payments", label: "Thanh toán và com", icon: Wallet, priority: "secondary" as const, nav: true, to: "/quan-ly-deal/thanh-toan", onClick: go("/quan-ly-deal/thanh-toan"), testid: "open-payments-page" }] : []),
-    ...(can(me, "deal:payment:write") ? [{ key: "period", label: "Chốt kỳ", icon: CalendarCheck, priority: "secondary" as const, nav: true, to: "/quan-ly-deal/chot-ky", onClick: go("/quan-ly-deal/chot-ky"), testid: "open-period-page" }] : []),
-    ...(canTemplate ? [{ key: "template", label: "Mẫu", icon: Settings2, priority: "secondary" as const, nav: true, to: "/quan-ly-deal/template", onClick: go("/quan-ly-deal/template"), testid: "open-template-page" }] : []),
+    ...(canTemplate ? [{ key: "template", label: "Mẫu", icon: Settings2, priority: "menu" as const, to: "/quan-ly-deal/template", onClick: go("/quan-ly-deal/template"), testid: "open-template-page" }] : []),
   ];
   const scope: PeriodScope = dashboard ? "dashboard" : role === "deals" || role === "index" || role === "kpi" ? role : "other";
   return (
@@ -70,7 +69,7 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
     <div className="flex min-h-0 flex-1" data-testid="deal-body">
       {/* The three pages next to the tables: the first two are quiet buttons of the top bar, Template goes into the "..." menu (the page has no main button of its own: the table brings "Thêm dòng"). Bảng and Dashboard are in the left bar (V1-D). */}
       <PageTitle items={items}>Quản lý Deal</PageTitle>
-      <DealSide home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} />
+      <DealSide extraTabs={dealExtraTabs(home.tables, me)} home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} />
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", dashboard || home.tables.length === 0 || !current ? "gap-3 px-4 py-3 sm:px-6" : "")}>
         {dashboard ? (
           period.loading ? <Skeleton className="h-64 w-full" /> : <DealDashboard home={home} period={period} periodButton={<PeriodButton state={period} scope={scope} showRule={false} />} />
@@ -110,7 +109,7 @@ function LeaderEditMenuItem() {
 }
 
 /** The left bar of Quản lý Deal (V1-D, shared with Datahub): template tables first (ordered by their owner), then your own; the default Deals dashboard under "Dashboard". */
-function DealSide({ home, currentId, dashboard }: { home: { datahub_id: string | null; tables: DealTable[] }; currentId?: string; dashboard: boolean }) {
+function DealSide({ home, currentId, dashboard, extraTabs }: { extraTabs: ReturnType<typeof dealExtraTabs>; home: { datahub_id: string | null; tables: DealTable[] }; currentId?: string; dashboard: boolean }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [dialog, setDialog] = useState<{ kind: "add" } | { kind: "rename"; t: DealTable } | { kind: "delete"; t: DealTable } | null>(null);
@@ -175,6 +174,7 @@ function DealSide({ home, currentId, dashboard }: { home: { datahub_id: string |
         tableId={currentId}
         dashboardId={dashboard ? "deals-dashboard" : undefined}
         dashboardsFirst
+        extraTabs={extraTabs}
         onReorderTables={(ids) => { const first = home.tables.find((t) => t.id === ids[0]); if (first) reorder(first, ids); }}
         tableAdd={home.datahub_id ? <button type="button" aria-label="Thêm bảng" title="Thêm bảng" className={SIDE_ADD_BTN} onClick={() => setDialog({ kind: "add" })}><Plus size={14} aria-hidden /></button> : undefined}
       />

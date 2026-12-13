@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { BarChart3, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
 import { useState } from "react";
 import { SubBarTabs } from "@/components/ui/sub-bar";
@@ -87,7 +87,7 @@ function Group({ title, items, currentId, onReorder, dragOn }: { title: string; 
  * a drag inside each list (the mouse drags after 5px; the host's row menu has "Chuyển lên / xuống" for the keyboard), and a collapse to a 52px strip.
  * Replaces the "Dữ liệu | Dashboard" switch and the strip of tabs. `dashboards` null: the person has no dashboards here (no tabs, only the tables and their "+").
  */
-export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTables, onReorderDashboards, tableAdd, dashAdd, first, dashboardsFirst }: {
+export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTables, onReorderDashboards, tableAdd, dashAdd, first, dashboardsFirst, extraTabs }: {
   tables: SideEntry[];
   dashboards: SideEntry[] | null;
   tableId?: string;
@@ -100,7 +100,10 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   first?: { table?: SideEntry; dashboard?: SideEntry };
   /** Quản lý Deal: the tabs read "Dashboard | Bảng" and nothing open starts on Dashboard. */
   dashboardsFirst?: boolean;
+  /** More tabs after Dashboard | Bảng that open another page of the module (Quản lý Deal: Thanh toán và com, Chốt kỳ). */
+  extraTabs?: { value: string; label: string; to: string; testid?: string }[];
 }) {
+  const nav = useNavigate();
   const [collapsed, setCollapsed] = useCollapsed();
   const [q, setQ] = useState("");
   const term = fold(q.trim());
@@ -118,14 +121,16 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   const iconLink = "inline-flex size-9 items-center justify-center rounded-[9px] text-muted-foreground hover:bg-muted hover:text-foreground";
   const tableLink = tables.find((t) => t.id === tableId) ?? first?.table ?? tables[0];
   const dashLink = dashboards?.find((t) => t.id === dashboardId) ?? first?.dashboard ?? dashboards?.[0];
-  const tabItems = dl
+  const extra = extraTabs ?? [];
+  const baseItems = dl
     ? dashboardsFirst
       ? [{ value: "dashboards" as const, label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }, { value: "tables" as const, label: "Bảng", count: tl.length, testid: "side-tab-tables" }]
       : [{ value: "tables" as const, label: "Bảng", count: tl.length, testid: "side-tab-tables" }, { value: "dashboards" as const, label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }]
-    : [];
+    : extra.length ? [{ value: "tables" as const, label: "Bảng", count: tl.length, testid: "side-tab-tables" }] : [];
+  const tabItems: { value: string; label: string; count?: number; testid?: string }[] = [...baseItems, ...extra.map((e) => ({ value: e.value, label: e.label, testid: e.testid }))];
   return (
     <div className={cn("relative shrink-0", collapsed ? "w-[52px]" : "w-[228px] max-md:w-[52px]")} data-testid="side-nav" data-collapsed={collapsed ? "true" : "false"}>
-      {hasDash && <SubBarTabs label="Bảng hoặc dashboard" value={shownTab} onChange={(v) => { setTab(v); setCollapsed(false); }} items={tabItems} />}
+      {(hasDash || extra.length > 0) && <SubBarTabs label="Bảng hoặc dashboard" value={shownTab as string} onChange={(v) => { const e = extra.find((x) => x.value === v); if (e) { void nav({ to: e.to }); return; } setTab(v as "tables" | "dashboards"); setCollapsed(false); }} items={tabItems} />}
       {collapsed ? (
         <aside aria-label="Bảng và dashboard" className="flex h-full w-[52px] flex-col items-center gap-1 border-r border-border-soft bg-card py-3">
           <button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className={iconLink} data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button>
