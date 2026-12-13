@@ -1,0 +1,20 @@
+meta {
+  name: notification.action_summary
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/api/v1/notifications/action-summary
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Số thông báo Cần xử lý của mình theo nhóm (`category`), cho các thẻ đếm ở Tổng quan.
+  Quyền: `notification:read`.
+}
