@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { BarChart3, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
 import { useState } from "react";
-import { Segmented } from "@/components/ui/segmented";
+import { SubBarTabs } from "@/components/ui/sub-bar";
 import { SidePanel } from "@/components/ui/side-panel";
 import { cn } from "@/lib/utils";
 import { SortableItem, SortableRoot, splitRuns } from "./sortable";
@@ -118,8 +118,14 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   const iconLink = "inline-flex size-9 items-center justify-center rounded-[9px] text-muted-foreground hover:bg-muted hover:text-foreground";
   const tableLink = tables.find((t) => t.id === tableId) ?? first?.table ?? tables[0];
   const dashLink = dashboards?.find((t) => t.id === dashboardId) ?? first?.dashboard ?? dashboards?.[0];
+  const tabItems = dl
+    ? dashboardsFirst
+      ? [{ value: "dashboards" as const, label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }, { value: "tables" as const, label: "Bảng", count: tl.length, testid: "side-tab-tables" }]
+      : [{ value: "tables" as const, label: "Bảng", count: tl.length, testid: "side-tab-tables" }, { value: "dashboards" as const, label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }]
+    : [];
   return (
     <div className={cn("relative shrink-0", collapsed ? "w-[52px]" : "w-[228px] max-md:w-[52px]")} data-testid="side-nav" data-collapsed={collapsed ? "true" : "false"}>
+      {hasDash && <SubBarTabs label="Bảng hoặc dashboard" value={shownTab} onChange={(v) => { setTab(v); setCollapsed(false); }} items={tabItems} />}
       {collapsed ? (
         <aside aria-label="Bảng và dashboard" className="flex h-full w-[52px] flex-col items-center gap-1 border-r border-border-soft bg-card py-3">
           <button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className={iconLink} data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button>
@@ -136,12 +142,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
             <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
           </div>
           <div className="flex items-center gap-1.5 pt-1">
-            {hasDash ? (
-              <Segmented<"tables" | "dashboards"> label="Bảng hoặc dashboard" role="tab" fill className="min-w-0 flex-1" value={tab} onChange={setTab}
-                items={dashboardsFirst
-                  ? [{ value: "dashboards", label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }, { value: "tables", label: "Bảng", count: tl.length, testid: "side-tab-tables" }]
-                  : [{ value: "tables", label: "Bảng", count: tl.length, testid: "side-tab-tables" }, { value: "dashboards", label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }]} />
-            ) : <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">Bảng</span>}
+            <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">{shownTab === "tables" ? "Bảng" : "Dashboard"}</span>
             {shownTab === "tables" ? tableAdd : dashAdd}
           </div>
           {shownTab === "tables" ? <Group title="Bảng" items={tl} currentId={tableId} onReorder={onReorderTables} dragOn={!term} /> : dl && <Group title="Dashboard" items={dl} currentId={dashboardId} onReorder={onReorderDashboards} dragOn={!term} />}
