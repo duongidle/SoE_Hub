@@ -73,7 +73,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const labels = useRowLabels(deals.id, q.rows.map((t) => t.row_id ?? ""));
   const names = useListNames(q.rows.map((t) => t.list_id));
   // The server pages BY DEAL: every deal of the choice comes with its head, a deal with no task has an empty group (design 5.1, Opus 13/12).
-  const pages = (q.data?.pages ?? []) as unknown as { deal_order?: string[]; deals?: Record<string, DealHead> }[];
+  const pages = useMemo(() => (q.data?.pages ?? []) as unknown as { deal_order?: string[]; deals?: Record<string, DealHead> }[], [q.data]);
   const dealOrder = useMemo(() => pages.flatMap((p) => p.deal_order ?? []), [pages]);
   const heads = useMemo(() => Object.assign({}, ...pages.map((p) => p.deals ?? {})) as Record<string, DealHead>, [pages]);
   const groups = useMemo(() => {
