@@ -133,7 +133,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
           {dashLink && <L to={dashLink.to} params={dashLink.params} aria-label="Dashboard" title="Dashboard" className={cn(iconLink, dashboardId && "bg-primary-soft text-primary")}><BarChart3 size={16} aria-hidden /></L>}
         </aside>
       ) : (
-        <SidePanel aria-label="Bảng và dashboard" className="h-full max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-lg">
+        <SidePanel aria-label="Bảng và dashboard" className="h-full gap-0.5 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-lg">
           <div className="flex items-center gap-1.5">
             <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
               <Search size={14} aria-hidden className="shrink-0" />
@@ -141,7 +141,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
             </label>
             <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
           </div>
-          <div className="flex items-center gap-1.5 pt-1">
+          <div className="flex min-h-[38px] items-center gap-1.5 pb-1 pr-1 pt-2.5">
             <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">{shownTab === "tables" ? "Bảng" : "Dashboard"}</span>
             {shownTab === "tables" ? tableAdd : dashAdd}
           </div>
