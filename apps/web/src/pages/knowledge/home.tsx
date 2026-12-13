@@ -105,17 +105,19 @@ export function KnowledgeHomePage() {
   const total = res.data?.length;
   const tagList = (tags.data?.items ?? []).map((x) => x.tag);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <PageTitle actions={<>{canPost && <Link to="/knowledge" search={{ muc: "cua-toi" } as never} className={buttonClass({ variant: "ghost" })} data-testid="kn-mine-link">Bài viết của tôi</Link>}<ReviewLink kind="article" />{canPost && <Link to="/knowledge/soan" className={buttonClass()} data-testid="new-article"><PenLine size={14} aria-hidden />Viết bài</Link>}</>}>Knowledge</PageTitle>
-      <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-2" data-testid="kn-tree">
+      <SidePanel className="max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6" data-testid="kn-tree">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-0">
           <nav aria-label="Danh mục" className="flex flex-col gap-0.5">
             <TreeItem icon={BookOpen} label="Tất cả bài viết" count={c?.total} active={all} onClick={() => set({ category: "", type: "", muc: "" })} testid="kn-tree-all" />
             {canPost && <TreeItem icon={FileText} label="Bài viết của tôi" count={c?.mine.total} active={mine} onClick={() => set({ muc: "cua-toi", q: "", tag: "" })} testid="kn-tree-mine" />}
             {Object.entries(CATEGORY_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_category[v] ?? 0} active={!mine && s.category === v && !s.type} onClick={() => set({ category: v, type: "", muc: "" })} />)}
             {Object.entries(TYPE_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_type[v] ?? 0} active={!mine && s.type === v && !s.category} onClick={() => set({ type: v, category: "", muc: "" })} />)}
           </nav>
-        </aside>
+        </div>
+      </SidePanel>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6">
         <div className="flex min-w-0 flex-col gap-4">
           {mine ? <MineList kind="article" embedded /> : (
             <>
