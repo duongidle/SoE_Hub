@@ -8,6 +8,8 @@ import { Check, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2,
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
+import { FilterCard } from "@/components/ui/filter-bar";
+import { Stepper } from "@/components/ui/stepper";
 import { Button, ConfirmDialog, ErrorText, Modal, PageTitle } from "@/components/ui/form";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -152,17 +154,15 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
 
   const showUnpub = published && hasUnpub;
   const bar = (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 lg:px-6" data-testid="publish-bar">
-      <Segmented role="tab" label="Các bước" value={step} onChange={setStep}
-        items={STEPS.map((s, n) => ({ value: s.value, label: <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn("num grid size-[18px] place-items-center rounded-full text-[11px]", step === s.value ? "bg-primary text-primary-foreground" : "bg-border text-muted-foreground")}>{n + 1}</span><span className="sr-only">{n + 1}. </span>{s.label}</span>, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
-      <div className="ml-auto flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-        {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
-        {step === "responses" && <AcceptToggle form={d} reload={refetch} />}
-      </div>
-    </div>
+    <FilterCard testid="publish-bar">
+      <Stepper label="Các bước" value={step} onChange={setStep} className={step === "design" ? "lg:pr-[320px] xl:pr-[360px]" : undefined}
+        items={STEPS.map((s) => ({ value: s.value, label: s.label, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
+    </FilterCard>
   );
   const topActions = (
     <>
+      {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
+      {step === "responses" && <AcceptToggle form={d} reload={refetch} />}
       <Badge tone={STATUS_TONE[d.state]} data-testid="form-state">{STATUS_LABEL[d.state] ?? d.state}</Badge>
       {showUnpub && <TopAction op="discard" onClick={() => setDiscard(true)} testid="discard-draft" />}
       <TopAction op="preview" hint="Xem trước form" onClick={() => { setStep("design"); setPreviewOpen(true); }} testid="preview-toggle" />
@@ -208,7 +208,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       <ErrorText error={makeColumns.error ?? dropDraft.error} />
       {step === "design" && (
         <div className="flex min-h-0 flex-col lg:flex-1 lg:flex-row">
-          <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-6 lg:px-8")} aria-label="Form" data-testid="canvas">
+          <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-5 lg:px-8")} aria-label="Form" data-testid="canvas">
               <div className={cn("mx-auto w-full pb-24", WIDTHS[cfg.appearance?.width ?? "medium"])}>
                 <div className="overflow-hidden rounded-card bg-card shadow-surface">
                   <div className="h-1" style={{ background: `linear-gradient(90deg, ${accent}, #34d399)` }} aria-hidden />
