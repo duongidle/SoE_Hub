@@ -15,6 +15,7 @@ import { uploadError } from "@/pages/datahub/attachment-field";
 import { del, post, put, taskPath, useAct, usePeopleByIds, WS } from "./api";
 import { DocDialog } from "./docs/doc-dialog";
 import { RegionEditor } from "./region-editor";
+import { DialogFoot, DialogHead } from "./choice-chip";
 import { FIELD_LABEL, PRIORITY_LABEL, recurrenceText, STATUS_LABEL, vnDateOf, vnStamp, weekdayName } from "./model";
 import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent, DriveItem } from "./types";
 
@@ -24,10 +25,8 @@ import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef,
  */
 export function TaskDialog({ title, subtitle, onClose, children, actions }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; actions: React.ReactNode }) {
   return (
-    <Modal title={title} open onClose={onClose} maxWidth="max-w-[340px]">
-      {subtitle && <p className="-mt-1 mb-3 text-xs text-muted-foreground" data-testid="dialog-subtitle">{subtitle}</p>}
+    <Modal title={title} open onClose={onClose} maxWidth="max-w-[340px]" headerNode={<DialogHead title={title} subtitle={subtitle} />} footer={<DialogFoot>{actions}</DialogFoot>}>
       <div className="flex flex-col gap-3">{children}</div>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">{actions}</div>
     </Modal>
   );
 }

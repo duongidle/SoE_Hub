@@ -11,6 +11,7 @@ import { post, put, quickParse, taskPath, useAct, useMyLists, useTags, WS } from
 import { DuePicker, PersonSelect } from "./fields";
 import { dueText, estimateText, nameWithout, PRIORITY_LABEL, recurrenceText, tagName, vnTime } from "./model";
 import { DealChip, DealSearch, dealText } from "./row-bits";
+import { DialogHead } from "./choice-chip";
 import type { DealCandidate, QuickParse, QuickToken, RecurrenceRule, Task } from "./types";
 import { apiList, qs } from "@/lib/api";
 
@@ -311,32 +312,32 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
         </Menu>
       </div>
       {chips}
-      <div className="flex flex-col gap-2.5 border-t border-border-soft pt-3 text-[13px]">
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Lịch làm</span>
+      <div className="grid grid-cols-1 gap-3 border-t border-border-soft pt-3 text-[13px] sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Lịch làm</span>
           <span className="flex flex-wrap items-center gap-2">
             <Input type="datetime-local" aria-label="Bắt đầu" className="!w-auto" value={manual.planStart ?? ""} onChange={(e) => patchManual({ planStart: e.target.value ? `${e.target.value}:00+07:00` : undefined })} />
             <Input type="datetime-local" aria-label="Kết thúc" className="!w-auto" disabled={!manual.planStart} value={manual.planEnd ?? ""} onChange={(e) => patchManual({ planEnd: e.target.value ? `${e.target.value}:00+07:00` : undefined })} />
           </span>
         </div>
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Cần duyệt</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Cần duyệt</span>
           <Select aria-label="Cần duyệt" value={manual.approval ?? ""} onChange={(e) => setManual((c) => ({ ...c, approval: (e.target.value || undefined) as Manual["approval"] }))}>
             <option value="">Theo cấp trên</option><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option>
           </Select>
         </div>
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Người theo dõi</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Người theo dõi</span>
           <span className="flex flex-wrap items-center gap-1.5">
             {(manual.watchers ?? []).map((w) => <span key={w.id} className="inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs">{w.full_name}<button type="button" aria-label={`Bỏ ${w.full_name}`} className="grid size-5 place-items-center rounded-full hover:bg-muted" onClick={() => patchManual({ watchers: (manual.watchers ?? []).filter((x) => x.id !== w.id) })}><X size={11} aria-hidden /></button></span>)}
             <PersonSelect label="Thêm người theo dõi" excludeIds={(manual.watchers ?? []).map((w) => w.id)} onPick={(x) => x && patchManual({ watchers: [...(manual.watchers ?? []), { id: x.id, full_name: x.full_name }] })} trigger={<Slot icon={Plus} label="Thêm người" />} />
           </span>
         </div>
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Việc cha</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Việc cha</span>
           <ParentPick value={manual.parent ?? null} onPick={(x) => patchManual({ parent: x })} />
         </div>
-        <label className="flex flex-col gap-1"><span className="text-muted-foreground">Mô tả</span>
+        <label className="flex flex-col gap-1 sm:col-span-2"><span className="text-xs font-medium">Mô tả</span>
           <Textarea rows={3} maxLength={4000} aria-label="Mô tả" placeholder="Xong thì có gì? Việc từ đâu, ai yêu cầu? Cần file nào?" value={manual.description ?? ""} onChange={(e) => patchManual({ description: e.target.value })} />
         </label>
       </div>
@@ -382,7 +383,7 @@ function ParentPick({ value, onPick }: { value: { id: string; name: string } | n
 export function QuickAddModal({ open, onClose, defaults }: { open: boolean; onClose: () => void; defaults?: QuickDefaults }) {
   if (!open) return null;
   return (
-    <Modal title="Thêm việc" open onClose={onClose} wide>
+    <Modal title="Thêm việc" open onClose={onClose} wide headerNode={<DialogHead title="Thêm việc" subtitle="Phím N ở mọi màn · Enter để tạo" />}>
       <QuickAdd extended autoFocus defaults={defaults} onCreated={onClose} onCancel={onClose} />
     </Modal>
   );

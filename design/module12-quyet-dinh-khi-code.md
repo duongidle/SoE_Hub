@@ -1151,3 +1151,8 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - `UnderlineTabs` thêm `shrink-0`: trong cột flex, hàng tab bị ép cao 1px nên tab Thanh toán, Chốt kỳ không hiện.
 - Cài đặt thông báo: hàng "Cả ngày yên lặng" (stack) bị `basis-56` làm cao hàng 224px; bảng "Theo module" tràn thẻ (thêm `table-fixed`).
 - Chưa so/chỉnh ở lượt này: Datahub dashboard, Bảng gộp, Chia sẻ, Nhập dữ liệu, Đóng deal, Chốt kỳ xử lý, Tổng quan ghim, lưới Deal (pill trạng thái, độ cao dòng 45, icon cột vẽ trong canvas).
+- V1-R1 (vòng 2): màn thông minh có Danh sách/Kanban/Lịch; Kanban cột theo Trạng thái hệ thống, Lịch theo Hạn, dùng chung `Board`/`Calendar` của list qua nguồn "chỉ trường hệ thống" (`SYSTEM_SOURCE` trong `screens.tsx`), không sửa file của R2. Lý do: Opus quyết, không nhân đôi thành phần.
+- V1-R1: số việc mở cạnh list lấy từ server (`open_count` trong `workspace.list.list`, cùng điều kiện `taskVisibleSql`). Lý do: không tự đếm ở web vì phạm vi quyền.
+- V1-R1: các trường List, Cần duyệt, Giờ ước lượng ở chi tiết việc hiện như chữ thường, bấm mở danh sách chọn (`PlainPick`); các trường Người nhận, Hạn, Lịch làm giữ bộ chọn cũ. Lý do: giống mockup mà vẫn sửa được.
+- V1-R1: hộp thoại Thêm việc, Xử lý Inbox, Huỷ/Xin dời hạn/Trả lại dùng `headerNode` (tiêu đề + dòng phụ) và băng chân trang (`choice-chip.tsx`: `ChoiceChip`, `DialogHead`, `DialogFoot`). Mockup chọn bằng chip; chip tô primary khi đang chọn.
+- V1-R1: chưa làm lại hộp List mới (chân trang băng, hàng màu và icon), Các list, Cài đặt list, mẫu/áp mẫu, bộ lọc, trạng thái, phím tắt: còn khác mockup ở khoảng cách và chân trang; `Các list` thuộc R2.

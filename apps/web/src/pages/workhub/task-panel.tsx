@@ -2,7 +2,7 @@ import { useCommands } from "@/components/command-palette";
 import { CalendarClock, Check, ChevronDown, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, Input, Select } from "@/components/ui/form";
+import { Button, Input } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/drawer";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
@@ -31,6 +31,15 @@ import { lastKind, useFocusActions } from "./focus/use-focus";
 import { FocusTotal } from "./focus/task-focus";
 
 const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+
+/** A value that reads as plain text; a click opens the list of choices (the faint background on hover tells it can be changed). */
+function PlainPick({ label, text, options, onPick }: { label: string; text: string; options: { value: string; label: string }[]; onPick: (v: string) => void }) {
+  return (
+    <Menu align="start" trigger={<button type="button" aria-label={label} className="-ml-2 inline-flex min-h-8 max-w-full items-center rounded-lg px-2 text-left text-[13px] hover:bg-muted"><span className="truncate">{text}</span></button>}>
+      {options.map((o) => <MenuItem key={o.value} onSelect={() => onPick(o.value)}>{o.label}</MenuItem>)}
+    </Menu>
+  );
+}
 
 function Row({ label, children, testid }: { label: string; children: React.ReactNode; testid?: string }) {
   return (
@@ -296,11 +305,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             <Row label="Lịch làm"><PlanPicker t={t} disabled={!(ownEdit || asgEdit)} onApply={(a, b) => void upd({ plan_start: a, plan_end: b })} /></Row>
             <Row label="List">
               {listEditable ? (
-                <Select value={t.list_id ?? ""} onChange={(e) => void upd({ list_id: e.target.value || null, section_id: null })} aria-label="List">
-                  <option value="">Chưa chọn (vào Inbox)</option>
-                  {t.list_id && !(lists.data ?? []).some((l) => l.id === t.list_id) && <option value={t.list_id}>{listName ?? "List hiện tại"}</option>}
-                  {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                </Select>
+                <PlainPick label="List" text={listName ?? (t.list_id ? "List hiện tại" : "Chưa chọn (vào Inbox)")} options={[{ value: "", label: "Chưa chọn (vào Inbox)" }, ...(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))]} onPick={(v) => void upd({ list_id: v || null, section_id: null })} />
               ) : <span>{listName ?? (t.list_id ? "Một list" : t.parent_id ? "Theo việc cha" : "Chưa chọn")}</span>}
             </Row>
             {(t.row_id || rowEditable) && (
@@ -311,9 +316,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             {t.kind !== "meeting" && <Row label="Lặp"><RecurrenceEditor task={t} editable={ownEdit && open} /></Row>}
             <Row label="Cần duyệt" testid="field-approval">
               {can.set_approval && t.kind !== "meeting" ? (
-                <Select value={info.own ?? ""} onChange={(e) => void act(() => put(taskPath(t.id, "/approval"), { approval: e.target.value || null, version: t.version }))} aria-label="Cần duyệt">
-                  <option value="">Theo cấp trên</option><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option>
-                </Select>
+                <PlainPick label="Cần duyệt" text={info.own === "required" ? "Cần duyệt" : info.own === "none" ? "Không cần duyệt" : "Theo cấp trên"} options={[{ value: "", label: "Theo cấp trên" }, { value: "required", label: "Cần duyệt" }, { value: "none", label: "Không cần duyệt" }]} onPick={(v) => void act(() => put(taskPath(t.id, "/approval"), { approval: v || null, version: t.version }))} />
               ) : null}
               <span className="text-xs text-muted-foreground">{info.source === "meeting" ? "Việc Họp không cần duyệt" : `${info.effective === "required" ? "Cần duyệt" : "Không cần duyệt"}, ${approvalSourceText(info.source, listName)}`}</span>
             </Row>
@@ -334,11 +337,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             {t.kind !== "meeting" && (
               <Row label="Giờ ước lượng">
                 {ownEdit || asgEdit ? (
-                  <Select value={t.estimate_min ? String(t.estimate_min) : ""} onChange={(e) => void upd({ estimate_min: e.target.value ? Number(e.target.value) : null })} aria-label="Giờ ước lượng">
-                    <option value="">Chưa ước</option>
-                    {t.estimate_min && !ESTIMATES.includes(t.estimate_min) && <option value={t.estimate_min}>{estimateText(t.estimate_min)}</option>}
-                    {ESTIMATES.map((m) => <option key={m} value={m}>{estimateText(m)}</option>)}
-                  </Select>
+                  <PlainPick label="Giờ ước lượng" text={t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"} options={[{ value: "", label: "Chưa ước" }, ...ESTIMATES.map((m) => ({ value: String(m), label: estimateText(m) }))]} onPick={(v) => void upd({ estimate_min: v ? Number(v) : null })} />
                 ) : <span>{t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"}</span>}
                 <FocusTotal focus={t.focus} />
               </Row>
