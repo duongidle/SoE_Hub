@@ -258,3 +258,23 @@ Bản 13F-B đạt hướng (câu tiếng người, chip biến, panel Thiết l
 11. Danh sách: ẩn cột Loại khi người xem không có automation của cây.
 12. Thẻ Mẫu dùng icon nhóm của trigger mẫu.
 13. Chụp và tự xem thêm: người **không phải chủ cây** mở automation của cây (chỉ xem thật, không phải màn hẹp), Tổng quan người dùng chưa có automation, Cần xử lý đã gộp, Kiểm tra bước có giờ.
+
+## 13F-C hoàn thiện giao diện Automation (13/12, Sonnet; 13 điểm Opus rà 13F-B)
+
+Server (mọi số và câu tính một nơi, web chỉ in):
+1. Nhãn thao tác: không viết tay 358 nhãn; `operationLabel` lấy mệnh đề đầu của `summary` (cắt 70 ký tự). Nhóm lấy từ `ai.menu` ("none" thành "Khác", "by_target" thành Datahub). Nhãn nhóm node là tiếng người (Khi nào chạy, Điều kiện và lặp, Dữ liệu...).
+2. Lý do lỗi dùng tên bước (`stepName`: nhãn đặt, rồi nhãn loại node, rồi id). Lỗi zod đổi sang tiếng Việt (`viIssue`) ở kiểm tra phát hành và lúc chạy.
+3. Đầu ra trigger có `row_title` (cột vai trò `ten_cong_ty`, không có thì cột text đầu có giá trị, cắt 80 ký tự). Câu sự kiện của lượt do `eventSentence` dựng ("Dòng ACME được thêm", "Webhook lúc 09:12 ngày 12/12"...).
+4. `AutoSummary.trigger` lấy từ bản phát hành, chưa có thì bản nháp; danh sách không còn tải từng bản nháp.
+5. `ConnectionBrief.used_by` (đếm automation có node dùng kết nối, tính trên bản nháp) và `created_at`.
+6. `RunOut.steps_done` (số node khác nhau đã Xong) / `steps_total` (số node của phiên bản chạy); cột "Số bước".
+7. `attention.list` gộp theo automation + node lỗi + mã lỗi; thêm `retry_many` / `dismiss_many` (tối đa 1.000 id, `aiAllowed` false, lượt xung đột hoặc không thấy tính vào `skipped`). Trường `runs` cũ bỏ; web và `shell.tsx` (đếm chuông) đổi sang `groups`.
+- `template.list` thêm `trigger_type` để thẻ mẫu dùng đúng biểu tượng trigger.
+
+Web:
+8. Canvas: không thu nhỏ dưới 80%; mở ở 100% neo vào trigger (luồng nhỏ vừa khung thì căn giữa); bật/tắt panel giữ zoom và y, chỉ căn lại x; node đang chọn được đưa vào khung bằng dịch dọc tối thiểu; nút zoom không đè thẻ.
+9. Nút Phát hành: không có thay đổi chưa phát hành thì hiện chữ nhạt "Đã phát hành"; có thay đổi thì nút chính kèm chấm (`auto-unpublished`). Bỏ Badge cảnh báo.
+10. Hộp Tạo: bỏ ngoặc kỹ thuật, mỗi mô tả một câu ngắn. 11. Cột "Loại" ẩn khi người xem không có automation của cây. 12. Thẻ mẫu dùng biểu tượng nhóm trigger.
+13. Ảnh chụp tự xem: Tổng quan, Cần xử lý gộp (và hộp xác nhận chạy lại cả nhóm), Lượt chạy có "Số bước", Kiểm tra bước có giờ, hộp Tạo, Mẫu, Kết nối, canvas lớn (55 node).
+- Phát hiện: "người không phải chủ cây mở automation của cây ở chế độ chỉ xem" không xảy ra: server trả 404 cho ai không phải Admin hay chủ cây (`canManage`, `visibleSql`). Chỉ xem thật chỉ có ở màn hẹp (dưới 1024). Ảnh `m-tree-notowner` là màn 404 chung (đang hiện khung tải khi chụp). Nếu Dương muốn người khác xem được thì đó là đổi quy định quyền: cần Opus và Dương quyết.
+- Tiện thể sửa: nhãn trường `notify.send` và vài trường kỹ thuật trong `schema-form.tsx` (action, object_type, mandatory, group...).

@@ -797,7 +797,16 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 
 **Giao diện Automation (13F-B)**, thư mục `apps/web/src/pages/automation/`:
 - `describe.tsx`: **một nơi dịch mọi thứ sang tiếng Việt**: `describeNode` (câu của node), `useLookups` (tên bảng/cột/list/form/mẫu/kết nối/người), `opInfo` (thao tác "Nhóm › tên"), `stepName`, `varLabel`. Luật cấm: không in mã bước/cột/thao tác ở bất kỳ màn nào; cần tên mới thì thêm vào đây, không viết bản dịch riêng trong từng màn.
-- `meta.tsx` (biểu tượng, màu, `GROUP_LABEL` của nhóm, `NodeIcon`), `canvas.tsx` (thẻ, "+", nhánh, vừa khung), `step-picker.tsx` (danh sách bước ở bảng phải), `node-panel.tsx` (bảng phải: Thiết lập, Kiểm tra), `io-table.tsx` (`IoTable` đầu vào/ra dạng bảng, `StepError`), `variables.tsx` (`VarInput` ô chữ có chip, `VarPicker` nút { }), `schema-form.tsx` (form sinh từ schema, `RulesInput`, `CellInput`, `OperationPicker`).
+- `meta.tsx` (biểu tượng, màu, nhóm lấy nhãn từ `node_catalog` (không còn `GROUP_LABEL`), `NodeIcon`), `canvas.tsx` (thẻ, "+", nhánh, vừa khung), `step-picker.tsx` (danh sách bước ở bảng phải), `node-panel.tsx` (bảng phải: Thiết lập, Kiểm tra), `io-table.tsx` (`IoTable` đầu vào/ra dạng bảng, `StepError`), `variables.tsx` (`VarInput` ô chữ có chip, `VarPicker` nút { }), `schema-form.tsx` (form sinh từ schema, `RulesInput`, `CellInput`, `OperationPicker`).
 - `builder.tsx` (trình dựng: tự lưu bản nháp, Chạy thử, Phát hành, tab Luồng/Lượt chạy/Phiên bản/Cài đặt), `create-dialog.tsx` (hộp Tạo: thẻ trigger, mẫu), `trigger-sentences.ts` (câu trigger cho danh sách), `run-text.tsx` (`useEventText`, `RunStatusIcon`, `durationText`), `nav.tsx` (thanh tab), các trang `overview/list/run-list/attention/templates/connections/run-detail/settings-tab`.
 - Đổi tên ngay trên breadcrumb: `lib/page-chrome.tsx` `useCrumbs(name, rename)` + `pages/shell.tsx` `RenameCrumb`. `components/ui/select.tsx` có `searchable`.
 - Test: `apps/web/e2e/automation-builder.spec.ts`, `automation-runs.spec.ts`, `automation-flows.spec.ts`.
+
+**13F-C (nhãn, câu sự kiện, gộp lỗi)**
+- Nhãn thao tác và nhóm: `policy.ts` `operationLabel` (mệnh đề đầu của `summary`, cắt 70 ký tự), `operationGroupLabel`; `node_catalog` trả `label`, `group_label`, nhãn nhóm node (`NODE_GROUP_LABELS`). Web chỉ in.
+- Tên bước trong lý do lỗi: `node-catalog.ts` `stepName`; lỗi zod tiếng Việt: `viIssue` (dùng ở `steps.ts`, `publish-check.ts`).
+- Câu sự kiện, số bước của lượt: `run-view.ts` `eventSentence`, `runExtras` (một truy vấn); `run-ops.ts` `runOuts` làm giàu `RunOut` (`event_text`, `event_subject`, `steps_done`, `steps_total`). Đầu ra trigger có `row_title` (`runner.ts` `rowTitle`).
+- Cần xử lý gộp: `attention.list` trả `groups` + `paused`; `automation.run.retry_many`, `automation.run.dismiss_many` (tối đa 1.000 id, lượt không hợp lệ tính vào `skipped`).
+- `AutoSummary.trigger` (danh sách), `ConnectionBrief.used_by`, `template.list[].trigger_type`.
+- Web: `run-text.tsx` `EventText`; `attention.tsx` `FailedCard({group})`; `canvas.tsx` quy tắc khung nhìn (`MIN_ZOOM` 0,8; mở ở 100% neo vào trigger; bật/tắt panel giữ nguyên zoom).
+- Test: `apps/api/test/automation-13fc.test.ts`.

@@ -38014,6 +38014,12 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "trigger_type": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -38021,7 +38027,8 @@
                               "name",
                               "description",
                               "to_fill",
-                              "node_count"
+                              "node_count",
+                              "trigger_type"
                             ],
                             "additionalProperties": false
                           }
