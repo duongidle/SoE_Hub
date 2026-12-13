@@ -12594,6 +12594,130 @@
         ]
       }
     },
+    "/api/v1/notifications/action-summary": {
+      "get": {
+        "operationId": "notification.action_summary",
+        "summary": "Số thông báo Cần xử lý của mình theo nhóm (`category`): cho các thẻ đếm ở Tổng quan. Cùng điều kiện với tab Cần xử lý (chưa Xong, không đang hoãn); chỉ đếm thông báo của chính người gọi.",
+        "tags": [
+          "notification"
+        ],
+        "x-command-name": "notification.action_summary",
+        "x-ai-allowed": true,
+        "x-permission": "notification:read",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "category": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "category",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "groups"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/notifications/read": {
       "post": {
         "operationId": "notification.mark_read",
@@ -47708,6 +47832,13 @@
                       "additionalProperties": false,
                       "description": "Số deal đang mở trong phạm vi, số deal có việc quá hạn, số deal chưa có việc tiếp theo và số deal dự kiến chốt trong 7 ngày tới."
                     },
+                    "deal_order": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Các deal của trang này theo thứ tự view (phân trang theo deal: limit = số deal, cursor = số deal đã trả). Deal chưa có việc vẫn có mặt."
+                    },
                     "deals": {
                       "type": "object",
                       "propertyNames": {
@@ -47716,10 +47847,34 @@
                       "additionalProperties": {
                         "type": "object",
                         "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "stage": {
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "stage_color": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "stage_index": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "revenue": {
@@ -47743,13 +47898,16 @@
                           }
                         },
                         "required": [
+                          "name",
                           "stage",
+                          "stage_color",
+                          "stage_index",
                           "revenue",
                           "leading"
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Đầu thẻ deal của các deal trong trang: giai đoạn, doanh thu, người Leading. Null khi người gọi không xem được cột đó."
+                      "description": "Đầu thẻ deal của các deal trong trang: tên, giai đoạn (kèm màu và vị trí của lựa chọn), doanh thu, người Leading. Null khi người gọi không xem được cột đó."
                     }
                   }
                 }
