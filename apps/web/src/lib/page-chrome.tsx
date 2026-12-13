@@ -15,6 +15,10 @@ export type PageChrome = {
   addActions: (delta: number) => void;
   /** The node the actions are portaled into (null until the shell has mounted it). */
   actionsEl: HTMLElement | null;
+  /** Called with +1 / -1 while a page has page-level tabs in the sub bar (the strip shows while it has tabs or actions). */
+  addTabs: (delta: number) => void;
+  /** The node the page-level tabs are portaled into (left of the sub bar). */
+  tabsEl: HTMLElement | null;
 };
 
 export const PageChromeContext = React.createContext<PageChrome | null>(null);

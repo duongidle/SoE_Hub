@@ -227,6 +227,8 @@ export function Shell() {
   const [leafChip, setChip] = useState<LeafChip | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const [actionCount, setActionCount] = useState(0);
+  const [tabsEl, setTabsEl] = useState<HTMLElement | null>(null);
+  const [tabCount, setTabCount] = useState(0);
   const [actionsOpenPath, setActionsOpenPath] = useState<string | null>(null);
   const actionsOpen = actionsOpenPath === path;
   // The actions are portalled in by the page, so React does not bubble their clicks to the panel: listen on the DOM node.
@@ -236,7 +238,7 @@ export function Shell() {
     actionsEl.addEventListener("click", close);
     return () => actionsEl.removeEventListener("click", close);
   }, [actionsEl]);
-  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl }), [actionsEl, setLeaf]);
+  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl, addTabs: (d: number) => setTabCount((c) => c + d), tabsEl }), [actionsEl, tabsEl, setLeaf]);
   // While the session is being closed the signed-in screens leave first, so no page, focus refetch or live stream goes out with the dying session (stray 401).
   useLiveUpdates(!!me && !closing);
   useSearchHotkey();
@@ -378,21 +380,6 @@ export function Shell() {
               {leafChip && <Badge tone={leafChip.tone} className="ml-1 shrink-0 whitespace-nowrap max-sm:hidden" data-testid="leaf-chip">{leafChip.label}</Badge>}
               <SaveStatus className="ml-1" />
               <div className="ml-auto flex items-center gap-1">
-                {actionCount > 0 && (
-                  <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>
-                    <Ellipsis size={20} aria-hidden />
-                  </Button>
-                )}
-                {/* Wide: a row before the bell. Narrow: a panel under the bar, opened by the "..." button (a click on a button inside closes it). */}
-                <div
-                  id="topbar-actions"
-                  ref={setActionsEl}
-                  className={cn(
-                    "items-center gap-2 sm:flex sm:shrink-0 sm:[&_a]:whitespace-nowrap sm:[&_button]:whitespace-nowrap",
-                    actionsOpen ? "fixed inset-x-2 top-14 z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
-                  )}
-                />
-                <span aria-hidden className="mx-1.5 hidden h-5 w-px shrink-0 bg-border-soft sm:block" />
                 <button type="button" className={iconButtonClass} aria-label="Tìm và chạy lệnh" title="Tìm và chạy lệnh (Ctrl+K)" onClick={openPalette} data-testid="palette-btn">
                   <Search size={16} aria-hidden />
                 </button>
@@ -407,6 +394,25 @@ export function Shell() {
                 </Button>
               </div>
             </header>
+            <div data-testid="sub-bar" className={cn("relative z-20 h-11 shrink-0 items-center gap-3 border-b border-border-soft bg-card px-4 sm:px-6", actionCount > 0 || tabCount > 0 ? "flex" : "hidden")}>
+              <div ref={setTabsEl} className="no-scrollbar flex h-full min-w-0 flex-1 items-stretch overflow-x-auto" />
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+          {actionCount > 0 && (
+            <Button variant="ghost" className="shrink-0 !px-2 sm:hidden" aria-label="Thao tác của trang" aria-expanded={actionsOpen} onClick={() => setActionsOpenPath(actionsOpen ? null : path)}>
+              <Ellipsis size={20} aria-hidden />
+            </Button>
+          )}
+          {/* Wide: a row before the bell. Narrow: a panel under the bar, opened by the "..." button (a click on a button inside closes it). */}
+          <div
+            id="topbar-actions"
+            ref={setActionsEl}
+            className={cn(
+              "items-center gap-2 sm:flex sm:shrink-0 sm:[&_a]:whitespace-nowrap sm:[&_button]:whitespace-nowrap",
+              actionsOpen ? "fixed inset-x-2 top-[6.25rem] z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
+            )}
+          />
+              </div>
+            </div>
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
               <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? (shown.startsWith("/workhub") || sideBar ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/knowledge" ? "flex w-full flex-1 flex-col" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>

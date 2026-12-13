@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Textarea } from "@/components/ui/form";
-import { UnderlineTabs } from "@/components/ui/v2";
+import { SubBarTabs } from "@/components/ui/sub-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -41,7 +41,7 @@ export function PeriodPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="period-page">
       <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>}>Chốt kỳ và dự báo</PageTitle>
-      <UnderlineTabs label="Chốt kỳ và dự báo" value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng" }, { value: "snapshot", label: "Snapshot dự báo" }]} />
+      <SubBarTabs label="Chốt kỳ và dự báo" value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng" }, { value: "snapshot", label: "Snapshot dự báo" }]} />
       {tab === "close" ? <ClosePanel /> : <SnapshotPanel />}
     </div>
   );

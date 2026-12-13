@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { UnderlineTabs } from "@/components/ui/v2";
+import { SubBarTabs } from "@/components/ui/sub-bar";
 import { attentionCount, useAttention } from "./api";
 
 const ITEMS = [
@@ -20,13 +20,12 @@ export function AutomationNav() {
   const n = attentionCount(att.data);
   const value: Section = ITEMS.find((i) => i.to !== "/automation" && (path === i.to || path.startsWith(`${i.to}/`)))?.value ?? "list";
   return (
-    <div data-testid="automation-nav">
-      <UnderlineTabs
+    <SubBarTabs
+      testid="automation-nav"
         label="Các mục của Automation"
         value={value}
         onChange={(v) => void nav({ to: ITEMS.find((i) => i.value === v)!.to })}
         items={ITEMS.map((i) => ({ value: i.value, label: i.label, testid: `anav-${i.value}`, ...(i.value === "attention" && n > 0 ? { count: n > 99 ? "99+" : n } : {}) }))}
-      />
-    </div>
+    />
   );
 }

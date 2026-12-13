@@ -95,6 +95,7 @@ Giới hạn khi dùng skill trong dự án này:
 - Form dài (bài test, khảo sát) tự lưu nháp và có thanh tiến độ.
 - **Thanh trái điều hướng** (danh mục, thư mục, menu cài đặt): dùng khung chung `SidePanel` (`components/ui/side-panel.tsx`): cột sát mép trái vùng nội dung, cao hết chiều cao, nền `bg-card`, viền phải `border-border-soft`, rộng 228px, `px-2.5 py-3`; mục đang chọn nền `bg-primary-soft` chữ `text-primary`. Trang bỏ padding của `main` để cột đứng sát mép (ví dụ `/knowledge` trong `shell.tsx`). Điện thoại: xếp trên nội dung hoặc ẩn như từng trang đã làm. Không để thanh trái nằm trơn trên nền trang.
 - **Thanh ứng dụng dọc bên trái** (rail: Tổng quan, Datahub, Workhub…, Cài đặt): mục đang chọn và hover chỉ tô nền ô viên thuốc quanh icon (40×28px, `bg-primary-soft`); chữ bên dưới không có nền, đang chọn thì màu nhấn và đậm (`shell.tsx` `railDisc`).
+- **Dải phụ dưới top bar** (V1-U16): top bar chỉ còn breadcrumb và nhóm toàn cục (tìm, ?, chuông, tài khoản). Tab cấp trang của module và liên kết/thao tác của trang nằm trong một dải phụ cao 44px, rộng hết vùng nội dung, nền card, viền dưới `border-soft`, đứng yên khi nội dung cuộn (`shell.tsx`, `data-testid="sub-bar"`). TRÁI = tab gạch chân: dùng `SubBarTabs` (`components/ui/sub-bar.tsx`), không tự dựng `UnderlineTabs` ở đầu nội dung. PHẢI = `actions`/`items` của `PageTitle` (nút ghost có icon; nút chính ở cuối). Trang không có tab lẫn thao tác thì dải tự ẩn. 375px: tab cuộn ngang, thao tác dồn vào nút "•••".
 
 ## Bảng, số liệu, biểu đồ
 

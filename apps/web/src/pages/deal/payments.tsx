@@ -2,12 +2,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { formatCurrency, formatDate, formatNumber } from "@soe/shared";
-import { ArrowUpRight, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Textarea } from "@/components/ui/form";
-import { StatusDot, UnderlineTabs } from "@/components/ui/v2";
+import { SubBarTabs } from "@/components/ui/sub-bar";
+import { StatusDot } from "@/components/ui/v2";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -108,8 +109,12 @@ export function PaymentsPage() {
   const items: { value: Tab; label: string }[] = [{ value: "dot", label: "Đợt thanh toán" }, ...(manager ? [{ value: "match" as const, label: "Ghép tiền về" }] : []), { value: "ledger", label: "Sổ com" }];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="payments-page">
-      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>}>Thanh toán và com</PageTitle>
-      <UnderlineTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
+      <PageTitle actions={<>
+        {manager && <Link to="/quan-ly-deal/chot-ky" className={buttonClass({ variant: "ghost" })} data-testid="open-period-page"><CalendarCheck size={14} aria-hidden /> Chốt kỳ</Link>}
+        {can(me, "datahub:template:write") && <Link to="/quan-ly-deal/template" className={buttonClass({ variant: "ghost" })} data-testid="open-template-page"><Settings2 size={14} aria-hidden /> Mẫu</Link>}
+        <Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>
+      </>}>Thanh toán và com</PageTitle>
+      <SubBarTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
       {sp.deal && tab !== "match" && <DealFocusBar dealId={sp.deal} onClear={() => setSp({ deal: "" })} />}
       {tab === "dot" && <InstalmentsTab manager={manager} dealId={sp.deal} onMatch={() => setTab("match")} />}
       {tab === "match" && manager && <div className="min-h-0 flex-1 overflow-y-auto"><MatchTab receiptsTable={receipts} prefill={prefill} onDone={() => setPrefill(null)} onPick={(id) => setPrefill({ receiptId: id })} /></div>}
