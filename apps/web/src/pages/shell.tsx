@@ -381,7 +381,7 @@ export function Shell() {
                   </Link>
                 )}
                 {/* A page with tabs shows them here instead of its title (SubBarTabs portals into this slot). */}
-                <div ref={setTabsEl} data-testid="top-tabs" className={cn("no-scrollbar flex min-w-0 items-center overflow-x-auto", tabCount > 0 && "flex-1")} />
+                <div ref={setTabsEl} data-testid="top-tabs" className={cn("no-scrollbar flex min-w-0 items-stretch self-stretch overflow-x-auto", tabCount > 0 && "flex-1")} />
                 {title && tabCount === 0 && (
               <nav aria-label="Vị trí" className="flex min-w-0 items-center text-[14px]">
                 <span className="flex min-w-0 items-center">

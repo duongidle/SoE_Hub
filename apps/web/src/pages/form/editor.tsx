@@ -155,7 +155,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const showUnpub = published && hasUnpub;
   const bar = (
     <FilterCard testid="publish-bar">
-      <Stepper label="Các bước" value={step} onChange={setStep} className={step === "design" ? "lg:pr-[320px] xl:pr-[360px]" : undefined}
+      <Stepper label="Các bước" value={step} onChange={setStep}
         items={STEPS.map((s) => ({ value: s.value, label: s.label, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
     </FilterCard>
   );
