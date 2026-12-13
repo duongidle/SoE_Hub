@@ -13,6 +13,10 @@ import { InboxProcess } from "./inbox-process";
 import { useTaskMoves } from "./list-views/moves";
 import { NameDialog, useViewActions } from "./saved-views";
 import { SelectMenuItem, TaskActions } from "./task-actions";
+import { Segmented } from "@/components/ui/segmented";
+import { Board } from "./list-views/board";
+import { Calendar } from "./list-views/calendar";
+import type { ListDetail } from "./types";
 import { PathIcon, PATHS } from "./mock-icons";
 import { quickFilter } from "./filter-model";
 import { groupByDue, PRIORITY_LABEL, vnToday, type Group } from "./model";
@@ -52,6 +56,13 @@ export interface ScreenSpec {
 }
 
 type Status = "open" | "closed" | "all";
+type Mode = "list" | "board" | "calendar";
+
+/**
+ * The Kanban and the calendar of a screen that gathers tasks of many lists use only the system fields (status, deadline): this is the "list" they are given,
+ * with no groups of its own and always open for moves (what a person may move is decided by the commands, as in a list).
+ */
+const SYSTEM_SOURCE = { sections: [], status: "active" } as unknown as ListDetail;
 
 function groupRows(rows: Task[], g: Grouping, now: Date): Group<Task>[] {
   if (g === "due") return groupByDue(rows, now);
@@ -121,6 +132,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const [sheetFirst, setSheetFirst] = useState<string | null>(null);
   const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : onOpen;
   const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
+  const [mode, setMode] = useState<Mode>("list");
   const inboxPrefs = useInboxPrefs();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -152,6 +164,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
         {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{spec.id === "today" ? `${todayLabel(now)} · ` : ""}{total}{q.hasNextPage ? "+" : ""} việc{spec.inbox ? " chưa đủ thông tin" : ""}</span>}
         <span className="flex-1" />
+        {!spec.inbox && <Segmented label="Dạng xem" role="tab" size="sm" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }, { value: "calendar", label: "Lịch", testid: "mode-calendar" }]} />}
         {spec.inbox && <Button onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
         {!spec.noAdv && (
           <AdvancedFilter iconOnly otherActive={!!(f.q || f.priority || (!spec.inbox && f.status !== "open"))} value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs}
@@ -199,6 +212,11 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách việc" />
         ) : (
+          mode === "board" ? (
+            <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={onOpen} by="status" onBy={() => undefined} />
+          ) : mode === "calendar" ? (
+            <Calendar list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} moves={moves} onOpen={onOpen} />
+          ) : (
           <>
             {spec.inbox && rows.length > 0 && <InboxHeader />}
             {waitingRows.length > 0 && (
@@ -210,6 +228,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
               <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>
             )}
           </>
+          )
         )}
       </div>
       <ErrorText error={q.isError ? null : q.error} />
