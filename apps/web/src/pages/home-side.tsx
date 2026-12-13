@@ -150,7 +150,13 @@ export function RemindersSide() {
   const q = useQuery({ queryKey: ["reminders", "upcoming"], queryFn: () => api<Reminder[]>("GET", "/reminders?status=upcoming"), enabled: allowed });
   if (!allowed) return null;
   const now = new Date();
-  const items = q.data ?? [];
+  const all = q.data ?? [];
+  // The server also sends reminders already fired and not yet marked done (on purpose). The card shows the next ones; the old ones are one line at the bottom.
+  const items = all.filter((r) => new Date(r.due_at).getTime() >= now.getTime()).sort((a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime());
+  const pastCount = all.length - items.length;
+  const pastLine = pastCount > 0 && (
+    <Link to="/thong-bao" className="mt-2.5 block text-xs text-bad/80 hover:underline" data-testid="home-reminders-past">{pastCount} nhắc hẹn đã qua giờ, chưa bấm Xong</Link>
+  );
   return (
     <Side
       title="Nhắc hẹn sắp tới"
@@ -166,24 +172,23 @@ export function RemindersSide() {
         <div className="flex flex-col items-start gap-2 text-sm">
           <p className="text-muted-foreground">Chưa có nhắc hẹn nào sắp tới.</p>
           <Button variant="secondary" onClick={() => setCreating(true)}><BellPlus size={16} aria-hidden /> Tạo nhắc hẹn</Button>
+          {pastLine}
         </div>
       ) : (
         <ul className="space-y-2.5 text-sm">
           {items.slice(0, 3).map((r, i) => {
-            // A reminder past its time stays in the list in red until it is dealt with.
-            const late = new Date(r.due_at).getTime() < now.getTime();
             return (
               <li key={r.id} className="flex gap-2.5" data-testid="home-reminder">
-                <span className={cn("w-20 shrink-0 tabular-nums", late ? "font-medium text-bad" : i === 0 ? "font-semibold text-primary" : "text-muted-foreground")}>{whenLabel(r.due_at, now)}</span>
-                <span className={cn("min-w-0 [overflow-wrap:anywhere]", i > 0 && !late && "text-muted-foreground")}>
+                <span className={cn("w-20 shrink-0 tabular-nums", i === 0 ? "font-semibold text-primary" : "text-muted-foreground")}>{whenLabel(r.due_at, now)}</span>
+                <span className={cn("min-w-0 [overflow-wrap:anywhere]", i > 0 && "text-muted-foreground")}>
                   {r.content}
-                  {late && <span className="block text-xs text-bad">Đã qua giờ hẹn</span>}
                 </span>
               </li>
             );
           })}
         </ul>
       )}
+      {items.length > 0 && pastLine}
       <Modal title="Nhắc mới" open={creating} onClose={() => setCreating(false)}>
         <ReminderForm onDone={() => setCreating(false)} />
       </Modal>

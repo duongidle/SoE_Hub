@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { formatCurrency, formatDate } from "@soe/shared";
@@ -14,6 +14,7 @@ import { notify } from "@/components/ui/toast";
 import { fetchRows, fetchRowsByIds, getTable, lookupPeople, relationLabels } from "@/lib/datahub/api";
 import { dealKeys, getDealHome, type DealTable } from "@/lib/datahub/deal-api";
 import { adjustCommission, confirmPayments, matchCandidates, schedulePayments, unconfirmPayments, type Allocation, type MatchCandidate, type ScheduleItem } from "@/lib/datahub/payment-api";
+import type { Page } from "@/lib/api";
 import type { Column, Row, TableDetail } from "@/lib/datahub/types";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
@@ -164,28 +165,29 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
   const [undo, setUndo] = useState<Row | null>(null);
   const focus = useDealFocus(dealId);
   const ngay = s.key("ngay_tien_ve");
-  const rowsQ = useQuery({
+  const han = s.key("han");
+  const rowsQ = useInfiniteQuery({
     queryKey: ["pay-rows", dots?.id, view, period, dealId, (focus.data?.dotIds ?? []).join(",")],
     enabled: !!dots && !!s.table && (!dealId || !!focus.data),
-    queryFn: async () => {
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }): Promise<Page<Row>> => {
       // One deal in focus: all of its instalments, whatever their status (a deal has a handful, the views are for the whole list).
-      if (dealId) return focus.data!.dotIds.length ? await fetchRowsByIds(dots!.id, focus.data!.dotIds) : [];
+      if (dealId) return { data: focus.data!.dotIds.length ? await fetchRowsByIds(dots!.id, focus.data!.dotIds) : [], next_cursor: null };
       const filter = view === "pending" ? { field: ngay, op: "is_empty" } : view === "month" ? { field: ngay, op: period } : undefined;
-      return (await fetchRows(dots!.id, { filter, limit: 500 })).data;
+      // Chờ tiền về: the server orders by the due date, earliest first. An unpaid instalment due before today is the overdue one, so overdue comes first without a name check.
+      const sort = view === "pending" ? JSON.stringify([{ field: han, dir: "asc", nulls: "last" }]) : undefined;
+      return fetchRows(dots!.id, { filter, sort, limit: 200, cursor: pageParam });
     },
+    getNextPageParam: (p) => p.next_cursor,
   });
   const statusCol = s.table?.columns.find((c) => c.name === "Trạng thái" && c.type === "formula");
   const rows = useMemo(() => {
-    const all = rowsQ.data ?? [];
+    const all = rowsQ.data?.pages.flatMap((p) => p.data) ?? [];
     if (dealId) return [...all].sort((a, b) => (num(a.data[s.key("dot_so")]) ?? 0) - (num(b.data[s.key("dot_so")]) ?? 0));
-    // Chờ tiền về: Quá hạn đứng đầu, rồi theo hạn gần nhất.
-    if (view === "pending") {
-      const late = (r: Row) => (statusCol && str(r.data[statusCol.key]) === "Quá hạn" ? 0 : 1);
-      return [...all].sort((a, b) => late(a) - late(b) || str(a.data[s.key("han")]).localeCompare(str(b.data[s.key("han")])));
-    }
+    // Chờ tiền về comes sorted by the server (due date ascending).
     if (view !== "ai") return all;
     return all.filter((r) => optionName(s.col("nguon_nhap"), r.data[s.key("nguon_nhap")]) === "AI" && r.data[s.key("da_kiem")] !== true);
-  }, [rowsQ.data, view, s, dealId, statusCol]);
+  }, [rowsQ.data, view, s, dealId]);
   const dealKey = s.key("deal");
   const labels = useRelationLabels(dots?.id, dealKey, rows.flatMap((r) => idsOf(r.data[dealKey])));
   const un = useMutation({
@@ -207,7 +209,7 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
             {DOT_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </Select>
         )}
-        {!rowsQ.isLoading && !rowsQ.error && <span className="text-xs text-muted-foreground" data-testid="dot-count">{rows.length} đợt</span>}
+        {!rowsQ.isLoading && !rowsQ.error && <span className="text-xs text-muted-foreground" data-testid="dot-count">{rows.length}{rowsQ.hasNextPage ? "+" : ""} đợt</span>}
         {manager && deals && (
           <Button className="ml-auto" data-testid="open-schedule" onClick={() => setScheduling(true)}>
             <Plus size={16} aria-hidden /> Lập lịch cho deal
@@ -253,6 +255,7 @@ function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; d
           </tbody>
         </Table>
       )}
+      {rowsQ.hasNextPage && <Button variant="secondary" className="self-center" loading={rowsQ.isFetchingNextPage} onClick={() => void rowsQ.fetchNextPage()} data-testid="dot-more">Tải thêm</Button>}
       {undo && (
         <>
           <ConfirmDialog

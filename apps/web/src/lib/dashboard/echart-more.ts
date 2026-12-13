@@ -301,7 +301,7 @@ export function cohortOption(v: CohortView, format: FormatName | null): Record<s
 }
 
 // ---- gauge ----
-export function gaugeOption(args: { value: number; min: number; max: number; percent: boolean; format: FormatName | null }): Record<string, unknown> {
+export function gaugeOption(args: { value: number; min: number; max: number; percent: boolean; format: FormatName | null; /** A small tile: no axis labels (they would run into the number), a smaller number. */ compact?: boolean }): Record<string, unknown> {
   const t = base();
   const text = (x: number) => (args.percent ? `${formatValue(x, "number")}%` : fmt(x, args.format));
   // The number in the middle must fit inside the arc: a long number is shortened ("12,6 tỷ") and drawn smaller, always on the centre line.
@@ -318,14 +318,14 @@ export function gaugeOption(args: { value: number; min: number; max: number; per
         min: args.min,
         max: args.max,
         radius: "92%",
-        progress: { show: true, width: 14, itemStyle: { color: PALETTE[0] } },
-        axisLine: { lineStyle: { width: 14, color: [[1, token("--muted")]] } },
+        progress: { show: true, width: args.compact ? 10 : 14, itemStyle: { color: PALETTE[0] } },
+        axisLine: { lineStyle: { width: args.compact ? 10 : 14, color: [[1, token("--muted")]] } },
         pointer: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: axisText(), distance: 18, fontSize: 10, formatter: (x: number) => (args.percent ? `${formatValue(x, "number")}%` : formatValue(x, "compact")) },
+        axisLabel: { show: !args.compact, color: axisText(), distance: 18, fontSize: 10, formatter: (x: number) => (args.percent ? `${formatValue(x, "number")}%` : formatValue(x, "compact")) },
         anchor: { show: false },
-        detail: { valueAnimation: false, fontSize: long ? 20 : 24, fontWeight: 600, width: 120, align: "center", offsetCenter: [0, "8%"], color: t.text, formatter: (x: number) => centre(x) },
+        detail: { valueAnimation: false, fontSize: args.compact ? (long ? 12 : 15) : long ? 20 : 24, fontWeight: 600, width: 120, align: "center", offsetCenter: [0, args.compact ? "38%" : "30%"], color: t.text, formatter: (x: number) => centre(x) },
         data: [{ value: args.value }],
       },
     ],

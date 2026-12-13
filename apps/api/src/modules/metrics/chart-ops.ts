@@ -277,6 +277,7 @@ export const chartOperations = [
         fields: await dashFields(cctx, v.datahubId, charts.map((c) => c.chart as unknown as ChartDef)),
         owner_name: v.ownerName,
         datahub_name: v.datahubName,
+        as_viewer: !!v.config.as_viewer,
       } satisfies z.output<typeof DashFull>;
     },
   }),

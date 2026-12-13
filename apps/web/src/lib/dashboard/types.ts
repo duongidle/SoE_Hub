@@ -141,6 +141,8 @@ export interface DashboardFull extends DashboardBrief {
   fields: FilterField[];
   owner_name: string | null;
   datahub_name: string;
+  /** Numbers are computed with the viewer's own rights (not the owner's). */
+  as_viewer?: boolean;
 }
 
 export interface SharedDashboard {

@@ -90,6 +90,7 @@ describe("sharing with a person", () => {
     const v = await c("metrics.dashboard.view", { dashboard_id: dashId });
     expect(v.role).toBe("shared");
     expect(v.owner_name).toContain("UserA1");
+    expect(v.as_viewer).toBe(false); // a plain shared dashboard is computed with the owner's rights
     expect(v.charts).toHaveLength(1);
     // what they get of the chart is how to draw it, not how it is computed
     expect(JSON.stringify(v.charts[0].chart)).not.toContain(metricId);

@@ -123800,6 +123800,10 @@
                         },
                         "datahub_name": {
                           "type": "string"
+                        },
+                        "as_viewer": {
+                          "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -124785,6 +124789,10 @@
                         },
                         "datahub_name": {
                           "type": "string"
+                        },
+                        "as_viewer": {
+                          "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -128717,6 +128725,10 @@
                         },
                         "datahub_name": {
                           "type": "string"
+                        },
+                        "as_viewer": {
+                          "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -130618,6 +130630,10 @@
                         },
                         "datahub_name": {
                           "type": "string"
+                        },
+                        "as_viewer": {
+                          "description": "Dashboard tính số theo quyền của chính người xem (không phải của chủ).",
+                          "type": "boolean"
                         }
                       },
                       "required": [

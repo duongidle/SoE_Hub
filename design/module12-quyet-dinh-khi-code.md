@@ -1188,6 +1188,15 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - V1-R1: cột chi tiết: dạng Danh sách chọn sẵn việc đầu (`FirstPick`), cột "Chọn một việc" chỉ hiện ở dạng Danh sách; đổi sang dạng khác thì bỏ việc đang mở (toàn chiều rộng), bấm thẻ mới mở. Tiêu đề nhóm trong list chữ thường đậm, danh sách không bọc thẻ viền (`list-views/list-view.tsx`, `field-list.tsx`). Popover Lọc ở tab Tài liệu canh lề phải.
 
 
+### V1-U4
+
+Sửa 5 lỗi từ góp ý nội bộ (13/12). Quyết định nhỏ:
+- **Chờ tiền về**: server sắp theo cột hạn tăng dần (`sort` JSON, `nulls: last`), trang 200 dòng bằng `useInfiniteQuery` + nút "Tải thêm" (`dot-more`); đếm hiện "N+" khi còn trang. Không còn sort ở web và không còn so tên cột "Trạng thái" để đưa Quá hạn lên đầu (đợt chưa về có hạn nhỏ nhất chính là quá hạn). Cột "Trạng thái" chỉ còn để hiển thị.
+- **Nhắc hẹn sắp tới** (Tổng quan): web lọc `due_at >= now`, tối đa 3 cái gần nhất; nhắc đã qua giờ chưa bấm Xong gom thành một dòng đỏ nhạt (link `/thong-bao`). Server không đổi.
+- **Các dòng của …**: bảng `w-max min-w-full`, tiêu đề không xuống dòng, ô `max-w-64` + truncate + title.
+- **Chú thích dashboard chia sẻ**: `metrics.dashboard.view` trả thêm `as_viewer` (boolean, optional trong `DashExtras`); web ẩn dòng "Của X … theo quyền của họ" khi `as_viewer`. OpenAPI sinh lại; test `metrics-share-3c2` kiểm `as_viewer=false` ở dashboard chia sẻ thường.
+- **Đồng hồ**: `gaugeOption({compact})`; `GaugeBox` (chart-body) đo ô, compact khi cao <200 hoặc rộng <220: bỏ nhãn trục, vòng mỏng 10, số nhỏ hơn và lệch xuống (38%).
+
 ### V1-T3
 
 Một lượt e2e desktop cả bộ sau V1-R1…R4 (commit dda1263): 230 pass, 19 fail, 3 skip (36,6 phút). Sửa xong, chạy lại 18 file spec từng đỏ: 134 pass, 0 fail. Vitest `apps/web/test` 320 pass, `workspace-lists` + `workspace-rows` 31 pass; typecheck web và e2e, eslint sạch.

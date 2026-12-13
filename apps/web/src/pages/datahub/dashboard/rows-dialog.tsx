@@ -68,18 +68,18 @@ export function RowsDialog({ chartId, title, series, group, filters, onClose }: 
             <p className="text-sm text-muted-foreground">Không có dòng nào để hiện.</p>
           ) : (
             <div className="contain-scroll max-h-[50dvh] overflow-auto rounded-md border border-border" data-testid="rows-table">
-              <table className="w-full border-collapse text-sm">
+              <table className="w-max min-w-full border-collapse text-sm">
                 <thead className="sticky top-0 bg-card">
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th scope="col" className="px-2 py-1.5 font-medium">#</th>
-                    {d.columns.map((c) => <th key={c.key} scope="col" className="px-2 py-1.5 font-medium [overflow-wrap:anywhere]">{c.name}</th>)}
+                    {d.columns.map((c) => <th key={c.key} scope="col" className="whitespace-nowrap px-2 py-1.5 font-medium">{c.name}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((r) => (
                     <tr key={r.id} className="border-b border-border/60 last:border-0">
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-muted-foreground">{r.row_no}</td>
-                      {d.columns.map((c) => <td key={c.key} className="px-2 py-1.5 [overflow-wrap:anywhere]">{cell(r.data[c.key], c.type)}</td>)}
+                      {d.columns.map((c) => <td key={c.key} className="max-w-64 truncate px-2 py-1.5" title={cell(r.data[c.key], c.type)}>{cell(r.data[c.key], c.type)}</td>)}
                     </tr>
                   ))}
                 </tbody>

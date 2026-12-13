@@ -354,7 +354,8 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
       {!owner && header && d.charts.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
-          <span className="text-sm text-muted-foreground" data-testid="dash-owner">Của {d.owner_name ?? "người khác"} · {d.datahub_name}. Số liệu tính theo quyền của họ.</span>
+          {/* as_viewer: every number is the viewer's own, so "of the owner, by their rights" would mislead. */}
+          {!d.as_viewer && <span className="text-sm text-muted-foreground" data-testid="dash-owner">Của {d.owner_name ?? "người khác"} · {d.datahub_name}. Số liệu tính theo quyền của họ.</span>}
         </div>
       )}
       {(d.charts.length > 0 || owner) && (

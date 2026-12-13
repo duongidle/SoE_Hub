@@ -52,6 +52,7 @@ export const DashExtras = {
   fields: z.array(FilterFieldOut).describe("Các cột lọc được cho cả dashboard (gộp theo tên từ các bảng mà biểu đồ đọc)."),
   owner_name: z.string().nullable(),
   datahub_name: z.string(),
+  as_viewer: z.boolean().optional().describe("Dashboard tính số theo quyền của chính người xem (không phải của chủ)."),
 };
 export const DashFull = DashOut.extend({ charts: z.array(ChartOut), ...DashExtras });
 

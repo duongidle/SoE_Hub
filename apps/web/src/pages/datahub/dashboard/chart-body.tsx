@@ -160,7 +160,7 @@ function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough }: {
       const f = (x: number | string | null | undefined) => formatValue(x ?? null, format === "compact" ? "number" : format);
       return wrap(
         <>
-          {canvas(gaugeOption({ value, min, max, percent, format }), `${title}: ${formatValue(value, "number")}${percent ? "%" : ""}`, false)}
+          <GaugeBox>{(compact) => canvas(gaugeOption({ value, min, max, percent, format, compact }), `${title}: ${formatValue(value, "number")}${percent ? "%" : ""}`, false)}</GaugeBox>
           <A11yTable caption={title} head={["Chỉ số", "Giá trị", "Mục tiêu", "Đạt"]} rows={[[seriesLabel(chart.series[0], first, 0), f(row.value), hasTarget ? f(row.target) : "—", row.achieved === null || row.achieved === undefined ? "—" : formatPercent(row.achieved, { decimals: 1 })]]} />
         </>,
         cap,
@@ -404,4 +404,20 @@ function FitText({ text }: { text: string }) {
       <span ref={span} className="inline-block whitespace-nowrap font-semibold leading-tight tracking-[-0.5px] tabular-nums" style={{ fontSize: shared?.common ?? size }} data-testid="kpi-value">{unit ? <>{text.slice(0, text.length - unit.length)}<span className="ml-[3px] text-[15px] font-medium tracking-normal text-muted-foreground">{unit.trim()}</span></> : text}</span>
     </div>
   );
+}
+
+/** Tells its child whether the tile is small (the gauge then drops its axis labels). */
+function GaugeBox({ children }: { children: (compact: boolean) => React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => setCompact(el.clientHeight < 200 || el.clientWidth < 220);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return <div ref={ref} className="h-full w-full">{children(compact)}</div>;
 }
