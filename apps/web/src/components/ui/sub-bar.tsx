@@ -16,7 +16,7 @@ export function SubBarTabs<T extends string>({ testid, ...props }: React.Compone
     add(1);
     return () => add(-1);
   }, [add]);
-  const inner = <UnderlineTabs {...props} className={chrome?.tabsEl ? "h-full !border-b-0 items-stretch" : props.className} />;
+  const inner = <UnderlineTabs {...props} variant={chrome?.tabsEl ? "pill" : props.variant} className={chrome?.tabsEl ? "h-full" : props.className} />;
   const tabs = testid ? <div data-testid={testid} className="h-full">{inner}</div> : inner;
   return chrome?.tabsEl ? createPortal(tabs, chrome.tabsEl) : tabs;
 }
