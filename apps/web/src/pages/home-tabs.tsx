@@ -4,7 +4,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, PinOff, Plus, Users, Pin } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, PinOff, Plus, Users, Pin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, Input } from "@/components/ui/form";
 import { TOOL_ICON } from "@/pages/datahub/view-tools";
@@ -292,12 +292,11 @@ export function DashboardTabs() {
               {...(current.role === "owner" ? { to: "/datahub/dashboard/$dashboardId" } : { to: "/dashboard/$dashboardId" })}
               params={{ dashboardId: current.id }}
               aria-label="Mở dashboard"
-              title={`Mở ở ${current.datahub_name}`}
-              className={buttonClass({ variant: "ghost", className: "shrink-0 !gap-1.5 !px-2 !text-[13px] !text-muted-foreground" })}
+              title="Mở dashboard"
+              className={buttonClass({ variant: "ghost", className: "shrink-0 !px-2 !text-muted-foreground" })}
               data-testid="home-open-dashboard"
             >
-              <span className="max-lg:hidden">Mở ở {current.datahub_name}</span>
-              <ChevronRight size={14} aria-hidden />
+              <ArrowUpRight size={16} aria-hidden />
             </Link>
           )}
           {menu}
