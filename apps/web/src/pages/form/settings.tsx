@@ -25,7 +25,7 @@ const toIso = (t: string): string | null => parseVnDateTime(t)?.toISOString() ??
 
 /** A white card with a 14px/600 title; its rows are told apart by a 1px line. */
 const Card = ({ title, action, children, className, testid }: { title: string; action?: React.ReactNode; children?: React.ReactNode; className?: string; testid?: string }) => (
-  <section className={cn("rounded-card border border-border bg-card", className)} data-testid={testid}>
+  <section className={cn("rounded-card bg-card shadow-surface", className)} data-testid={testid}>
     <div className="flex min-h-9 items-center justify-between gap-3 px-5 pt-4 pb-1"><h2 className="text-sm font-semibold">{title}</h2>{action}</div>
     <div className="divide-y divide-border-soft px-5 pb-2">{children}</div>
   </section>
@@ -113,7 +113,7 @@ function FilledCard({ form }: { form: FormDetail }) {
   const pendingList = a?.people.filter((p) => !p.filled) ?? [];
   const recent = (a?.people.filter((p) => p.filled) ?? []).sort((x, y) => (y.last_at ?? "").localeCompare(x.last_at ?? "")).slice(0, 5);
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card" data-testid="filled-card" aria-label="Ai đã điền">
+    <section className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-surface" data-testid="filled-card" aria-label="Ai đã điền">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">Ai đã điền</h2>
         {a?.listed && (a.pending ?? 0) > 0 && (

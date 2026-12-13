@@ -160,7 +160,7 @@ function SharedPane({ open, onOpen, filterSlot }: { open: string; onOpen: (id: s
       <ul className="grid gap-2 md:grid-cols-2" data-testid="shared-dashboards">
         {q.data!.map((d) => (
           <li key={d.id}>
-            <button type="button" onClick={() => onOpen(d.id)} className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 text-left hover:border-primary-border hover:bg-primary-soft/40" data-testid="shared-dashboard">
+            <button type="button" onClick={() => onOpen(d.id)} className="flex w-full flex-wrap items-center gap-3 rounded-lg border border-border-soft bg-card p-3 text-left hover:border-primary-border hover:bg-primary-soft/40" data-testid="shared-dashboard">
               <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
                 <LayoutDashboard size={16} />
               </span>

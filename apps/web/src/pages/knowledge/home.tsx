@@ -46,7 +46,7 @@ const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green" 
 const TYPE_COLOR: Record<string, string> = { guide: "purple", use_case: "orange" };
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
-    <li className="flex flex-col gap-2.5 rounded-card border border-border bg-card p-[18px] shadow-card transition-shadow hover:shadow-md" data-testid="article-card">
+    <li className="flex flex-col gap-2.5 rounded-card bg-card p-[18px] shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="article-card">
       <div className="flex flex-wrap items-center gap-1.5">
         {a.category && <ColorChip index={0} color={CAT_COLOR[a.category]}>{CATEGORY_LABEL[a.category] ?? a.category}</ColorChip>}
         {a.type && <ColorChip index={1} color={TYPE_COLOR[a.type]}>{TYPE_LABEL[a.type] ?? a.type}</ColorChip>}

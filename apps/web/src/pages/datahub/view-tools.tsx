@@ -475,7 +475,7 @@ function ColorRules({ columns, saved, onChange }: { columns: Column[]; saved: Co
     <div className="flex flex-col gap-3">
       {rules.length === 0 && <p className="text-muted-foreground">Chưa có quy tắc. Dòng thoả điều kiện sẽ được tô màu nền; dòng khớp nhiều quy tắc lấy màu của quy tắc đầu tiên.</p>}
       {rules.map((r, i) => (
-        <div key={r.id} className="flex flex-col gap-2 rounded-md border border-border p-2">
+        <div key={r.id} className="flex flex-col gap-2 rounded-lg border border-border-soft p-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">Quy tắc {i + 1}</span>
             <span aria-hidden className="h-5 w-5 shrink-0 rounded border border-border" style={{ background: optionVar(r.color) }} />

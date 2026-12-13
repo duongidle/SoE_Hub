@@ -62,7 +62,7 @@ function HoursEditor({ value, set }: { value: HoursRule[]; set: (v: HoursRule[])
   return (
     <div className="flex flex-col gap-2" data-testid="workload-hours-table">
       {value.map((r, i) => (
-        <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-md border border-border p-2 sm:grid-cols-[minmax(0,2fr)_7rem_minmax(0,2fr)_minmax(0,2fr)_5rem_auto]" data-testid="workload-hours-row">
+        <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border-soft p-2 sm:grid-cols-[minmax(0,2fr)_7rem_minmax(0,2fr)_minmax(0,2fr)_5rem_auto]" data-testid="workload-hours-row">
           <Field label="Tên dòng"><Input value={r.name} onChange={(e) => upd(i, { name: e.target.value })} maxLength={80} aria-label={`Tên dòng ${i + 1}`} /></Field>
           <Field label="Loại"><Select value={r.kind} onChange={(e) => upd(i, { kind: e.target.value as HoursRule["kind"] })} aria-label={`Loại dòng ${i + 1}`}><option value="any">Mọi việc</option><option value="task">Việc</option><option value="meeting">Họp</option></Select></Field>
           <Field label="Từ khoá trong tên"><Input key={r.keywords.join("|")} defaultValue={r.keywords.join(", ")} onBlur={(e) => upd(i, { keywords: words(e.target.value) })} placeholder="setup, catch up" aria-label={`Từ khoá dòng ${i + 1}`} /></Field>

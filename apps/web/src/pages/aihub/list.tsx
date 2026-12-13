@@ -92,7 +92,7 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
       {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
         {q.data?.map((s, n) => (
-          <li key={s.id} className="relative flex flex-col gap-2.5 rounded-card border border-border bg-card p-[18px] shadow-card transition-colors hover:border-primary-border" data-testid="skill-card">
+          <li key={s.id} className="relative flex flex-col gap-2.5 rounded-card bg-card p-[18px] shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="skill-card">
             <div className="flex items-center gap-3">
               <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", TONES[n % TONES.length])}><Sparkles size={18} strokeWidth={1.8} /></span>
               <div className="min-w-0">

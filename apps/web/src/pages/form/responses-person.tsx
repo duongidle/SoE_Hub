@@ -75,7 +75,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
   const more = list.hasNextPage;
   return (
     <div className="flex flex-col gap-3" data-testid="resp-person">
-      <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-3 sm:p-4">
+      <div className="flex flex-col gap-3 rounded-card bg-card p-3 sm:p-4 shadow-surface">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex w-full items-center gap-2 sm:w-auto sm:min-w-72">
             <Select value={cur.row_id} onChange={(e) => { if (e.target.value === "__more") void list.fetchNextPage(); else setRowId(e.target.value); }} aria-label="Chọn người điền" className="min-w-0 flex-1" data-testid="person-pick">
@@ -122,7 +122,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
             const state = !quiz ? null : i.correct === true ? "ok" : i.correct === false ? "bad" : (i.max ?? 0) > 0 ? "warn" : null;
             return (
               <article key={i.question_id} data-testid="person-item"
-                className={cn("rounded-card border border-border bg-card px-4 py-3 sm:px-5", state && "border-l-2", state === "ok" && "border-l-ok-dot", state === "bad" && "border-l-bad-dot", state === "warn" && "border-l-warn-dot")}>
+                className={cn("rounded-card bg-card px-4 py-3 sm:px-5 shadow-surface", state && "border-l-2", state === "ok" && "border-l-ok-dot", state === "bad" && "border-l-bad-dot", state === "warn" && "border-l-warn-dot")}>
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-xs font-medium text-muted-foreground"><span className="tabular-nums text-primary">{codeOf(i.index, questionCount)}</span>{i.section ? ` · ${i.section}` : ""}</span>
                   {state && <Badge tone={state}>{state === "ok" ? "Đúng" : state === "bad" ? "Sai" : "Chờ chấm"}</Badge>}

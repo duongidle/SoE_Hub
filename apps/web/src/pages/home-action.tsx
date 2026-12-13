@@ -46,7 +46,7 @@ export function NeedsActionSide() {
             to="/thong-bao"
             search={{ tab: "action", ...(to ? { category: to } : {}) } as never}
             data-testid="home-action-card"
-            className="group flex min-w-0 items-center gap-3 rounded-xl border border-border-soft bg-muted/50 px-4 py-3.5 transition-colors hover:border-primary-border hover:bg-primary-soft/40"
+            className="group flex min-w-0 items-center gap-3 rounded-lg border border-border-soft bg-muted/50 px-4 py-3.5 transition-colors hover:border-primary-border hover:bg-primary-soft/40"
           >
             <span className={cn("grid size-10 shrink-0 place-items-center rounded-[10px]", c.tone)}><c.icon size={18} strokeWidth={1.8} aria-hidden /></span>
             <span className="min-w-0 flex-1">

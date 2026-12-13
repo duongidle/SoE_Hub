@@ -322,7 +322,7 @@ export function ColumnEditor({ table, column, onClose, adapter, confirmText, not
             </p>
             <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto">
               {impact.data.formulas.map((f) => (
-                <li key={f.column_id} className="rounded-md border border-border p-2">
+                <li key={f.column_id} className="rounded-lg border border-border-soft p-2">
                   <div className="font-medium [overflow-wrap:anywhere]">{f.table_name} › {f.column_name}</div>
                   <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Hiện tại: <code>{f.before}</code></div>
                   <div className="text-xs [overflow-wrap:anywhere]">Sau khi cập nhật: <code>{f.after}</code></div>
@@ -436,7 +436,7 @@ function AttrsEditor({ draft, set, error }: { draft: ColumnDraft; set: (p: Parti
       <p className="text-xs text-muted-foreground">Ví dụ vai trò (nhãn), tỉ lệ doanh thu (%). Để trống thì ô chỉ chứa người, không có thuộc tính. Tối đa 8.</p>
       <ul className="flex flex-col gap-3">
         {list.map((a, i) => (
-          <li key={i} className="flex flex-col gap-2 rounded-md border border-border p-2" data-testid="attr-row">
+          <li key={i} className="flex flex-col gap-2 rounded-lg border border-border-soft p-2" data-testid="attr-row">
             <div className="flex flex-wrap items-end gap-2">
               <Field label="Tên"><Input aria-label={`Tên thuộc tính ${i + 1}`} value={a.label} onChange={(e) => update(i, { label: e.target.value, ...(a.fresh && (a.key === "" || a.key === slugKey(a.label)) ? { key: slugKey(e.target.value) } : {}) })} /></Field>
               <Field label="Mã"><Input aria-label={`Mã thuộc tính ${i + 1}`} value={a.key} onChange={(e) => update(i, { key: e.target.value })} /></Field>
@@ -601,7 +601,7 @@ function ColumnModal({ title, formula, onClose, dirty, footer, children }: { tit
     <Dialog.Root open onOpenChange={(o) => !o && tryClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined} className="fade-up fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[660px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-2xl">
+        <Dialog.Content aria-describedby={undefined} className="fade-up fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[660px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-card shadow-dialog">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-soft px-6 py-4">
             <div className="flex min-w-0 items-center gap-3">
               <span aria-hidden className={cn("flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-primary-soft text-primary", formula && "text-[14px] font-bold")}>{formula ? "ƒx" : <Columns3 size={16} />}</span>

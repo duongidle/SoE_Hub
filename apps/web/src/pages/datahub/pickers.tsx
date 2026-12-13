@@ -51,7 +51,7 @@ export function SelectPicker({ options, value, multi, onChange, onDone, onCancel
   };
 
   return (
-    <div ref={ref} tabIndex={-1} onKeyDown={onKey} className="w-64 max-w-[calc(100vw-2rem)] fade-up rounded-[13px] border border-border bg-card p-2 text-[13px] shadow-xl outline-none">
+    <div ref={ref} tabIndex={-1} onKeyDown={onKey} className="w-64 max-w-[calc(100vw-2rem)] fade-up rounded-pop bg-card p-2 text-[13px] outline-none shadow-pop">
       {options.length > 8 && <Input aria-label="Tìm lựa chọn" placeholder="Tìm lựa chọn" value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} className="mb-2" autoFocus />}
       <div role="listbox" aria-multiselectable={multi} aria-label="Lựa chọn" className="contain-scroll-y flex max-h-60 flex-col gap-0.5 overflow-y-auto">
         {shown.length === 0 && <p className="px-2 py-3 text-muted-foreground">Không có lựa chọn nào khớp.</p>}
@@ -105,7 +105,7 @@ export function PersonPicker({ value, valueName, onDone, onCancel, autoFocus = t
     e.stopPropagation();
   };
   return (
-    <div onKeyDown={onKey} className="w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-card p-2 text-sm shadow-md">
+    <div onKeyDown={onKey} className="w-72 max-w-[calc(100vw-2rem)] rounded-pop bg-card p-2 text-sm shadow-pop">
       {value && <p className="mb-2 px-1 text-muted-foreground [overflow-wrap:anywhere]">Đang chọn: <span className="text-foreground">{valueName ?? "…"}</span></p>}
       <Input aria-label="Tìm người" placeholder="Gõ tên hoặc email" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus} />
       <div role="listbox" aria-label="Người" className="contain-scroll-y mt-2 flex max-h-56 flex-col gap-0.5 overflow-y-auto">
@@ -127,7 +127,7 @@ export function PersonPicker({ value, valueName, onDone, onCancel, autoFocus = t
 /** Rating: buttons for 1..max and a clear button. */
 export function RatingPicker({ value, max, onPick }: { value: number | null; max: number; onPick: (n: number | null) => void }) {
   return (
-    <div role="radiogroup" aria-label="Đánh giá" className="flex items-center gap-1 rounded-md border border-border bg-card p-1 shadow-md">
+    <div role="radiogroup" aria-label="Đánh giá" className="flex items-center gap-1 rounded-pop bg-card p-1 shadow-pop">
       {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
         <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} sao`} onClick={() => onPick(n)} className="flex h-11 w-11 items-center justify-center rounded hover:bg-muted sm:h-9 sm:w-9">
           <Star size={20} aria-hidden className={n <= (value ?? 0) ? "fill-warn text-warn" : "text-muted-foreground"} />

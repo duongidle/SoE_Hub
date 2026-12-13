@@ -26,7 +26,7 @@ export function SharedDashboardsPage() {
         <ul className="flex flex-col gap-2" data-testid="shared-dashboards">
           {q.data!.map((d) => (
             <li key={d.id}>
-              <Link to="/dashboard/$dashboardId" params={{ dashboardId: d.id }} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 hover:bg-muted" data-testid="shared-dashboard">
+              <Link to="/dashboard/$dashboardId" params={{ dashboardId: d.id }} className="flex flex-wrap items-center gap-3 rounded-lg border border-border-soft bg-card p-3 hover:bg-muted" data-testid="shared-dashboard">
                 <LayoutDashboard size={20} aria-hidden className="shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium [overflow-wrap:anywhere]">{d.name}</span>

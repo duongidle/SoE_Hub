@@ -217,7 +217,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
                 {link && from && fromRow !== undefined && <path d={`M${from.x + from.w} ${fromRow * ROW_H + ROW_H / 2} L${link.x} ${link.y}`} stroke="var(--primary)" strokeWidth={1.5} strokeDasharray="3 3" fill="none" />}
               </svg>
               {menu && (
-                <div data-gantt-menu className="absolute z-30 flex flex-col gap-1 rounded-lg border border-border bg-card p-2 text-xs shadow-lg" style={{ left: menu.x, top: menu.y }} data-testid="gantt-link-menu">
+                <div data-gantt-menu className="absolute z-30 flex flex-col gap-1 rounded-pop bg-card p-2 text-xs shadow-pop" style={{ left: menu.x, top: menu.y }} data-testid="gantt-link-menu">
                   {menu.warning && <p className="max-w-52 text-warn">Việc sau bắt đầu trước khi việc trước kết thúc.</p>}
                   <button type="button" className="min-h-9 rounded px-2 text-left hover:bg-muted" data-testid="gantt-link-remove" onClick={() => { const m = menu; setMenu(null); void moves.removeDep(m.before, m.after); }}>Bỏ phụ thuộc</button>
                 </div>

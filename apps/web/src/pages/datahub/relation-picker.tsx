@@ -83,7 +83,7 @@ export function RelationPicker({ tableId, column, selected, multiple, onToggle, 
   };
 
   return (
-    <div onKeyDown={onKey} className="w-80 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-card p-2 text-sm shadow-md">
+    <div onKeyDown={onKey} className="w-80 max-w-[calc(100vw-2rem)] rounded-pop bg-card p-2 text-sm shadow-pop">
       {selected.length > 0 && (
         <ul aria-label="Đã chọn" className="mb-2 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
           {selected.map((s) => (

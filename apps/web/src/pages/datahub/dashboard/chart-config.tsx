@@ -114,7 +114,7 @@ function CohortEditor({ cols, value, onChange }: { cols: Cols; value: CohortDef 
     onChange(next.start || next.event ? (next as CohortDef) : undefined);
   };
   return (
-    <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3" data-testid="cohort-editor">
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-border-soft p-3" data-testid="cohort-editor">
       <legend className="px-1 text-sm font-medium">Cohort</legend>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Cột ngày bắt đầu" required hint="Dòng thuộc cohort của kỳ chứa ngày này.">
@@ -227,7 +227,7 @@ function SeriesEditor({ dh, chart, index, series: s, metrics, sources, onChange,
   });
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3" data-testid={`series-${index}`}>
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-border-soft p-3" data-testid={`series-${index}`}>
       <legend className="px-1 text-sm font-medium">{chart.type === "combo" || allowsManySeries(chart.type) ? `Số liệu ${index + 1}` : "Số liệu"}</legend>
       {onRemove && (
         <Button variant="ghost" className="self-end !px-2" onClick={onRemove} aria-label={`Bỏ số liệu ${index + 1}`}><Trash2 size={16} aria-hidden /> Bỏ</Button>
@@ -545,7 +545,7 @@ export function ChartConfigPanel({ dh, dashboardId, record, startType, siblings,
       </p>
       {state.kind === "error" && <ErrorText error={state.error} />}
 
-      <div className="shrink-0 rounded-md border border-border p-2" style={{ height: 240 }} aria-label="Xem trước">
+      <div className="shrink-0 rounded-lg border border-border-soft p-2" style={{ height: 240 }} aria-label="Xem trước">
         {ready ? <ChartBody chart={preview} datahubId={dh.id} /> : <p className="flex h-full items-center justify-center px-3 text-center text-sm text-muted-foreground">Chọn nguồn dữ liệu để xem trước.</p>}
       </div>
 
@@ -575,7 +575,7 @@ export function ChartConfigPanel({ dh, dashboardId, record, startType, siblings,
             </Button>
           )}
 
-          <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3">
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-border-soft p-3">
             <legend className="px-1 text-sm font-medium">Hiển thị</legend>
             <Field label="Định dạng số">
               <Select value={o.format ?? ""} onChange={(e) => setOpt({ format: (e.target.value || undefined) as never })}>

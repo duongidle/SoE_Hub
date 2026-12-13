@@ -45,7 +45,7 @@ export function MergeDiagnosticsView({ d, onSeeDuplicates }: { d: MergeDiagnosti
 
 function DuplicateList({ groups, total, onMore }: { groups: MergeDuplicateGroup[]; total: number; onMore?: () => void }) {
   return (
-    <details className="rounded-md border border-border bg-card p-2" data-testid="merge-duplicates">
+    <details className="rounded-lg border border-border-soft bg-card p-2" data-testid="merge-duplicates">
       <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium sm:min-h-0 sm:py-0">Các nhóm trùng khoá ({total.toLocaleString("vi-VN")})</summary>
       <ul className="mt-2 flex flex-col gap-2">
         {groups.map((g, i) => (
@@ -115,7 +115,7 @@ export function MergeBar({ table }: { table: TableDetail }) {
   const info: MergeInfo | undefined = q.data;
 
   return (
-    <section aria-label="Trạng thái bảng gộp" className="flex flex-col gap-2 rounded-md border border-border bg-card p-3 text-sm" data-testid="merge-bar">
+    <section aria-label="Trạng thái bảng gộp" className="flex flex-col gap-2 rounded-lg border border-border-soft bg-card p-3 text-sm" data-testid="merge-bar">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="muted">Bảng gộp · chỉ đọc</Badge>
         {q.isLoading ? <Skeleton className="h-5 w-40" /> : q.error ? <span className="text-bad">Không tải được trạng thái đồng bộ.</span> : info && (

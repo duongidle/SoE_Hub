@@ -168,7 +168,7 @@ function PaletteDialog() {
           data-palette
           data-testid="palette"
           onCloseAutoFocus={(e) => { if (ran.current) e.preventDefault(); }}
-          className="fade-up fixed left-1/2 top-2 z-[70] flex max-h-[85dvh] w-[calc(100vw-1rem)] max-w-[640px] -translate-x-1/2 flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-lg sm:top-[12vh]"
+          className="fade-up fixed left-1/2 top-2 z-[70] flex max-h-[85dvh] w-[calc(100vw-1rem)] max-w-[640px] -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-card sm:top-[12vh] shadow-dialog"
         >
           <Dialog.Title className="sr-only">Bảng lệnh</Dialog.Title>
           <div className="flex items-center gap-2 border-b border-border-soft px-4">

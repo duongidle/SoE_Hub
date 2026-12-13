@@ -94,7 +94,7 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
             const bare = !q.options && !q.number && !q.latest;
             const o = isOpen(q) && !bare;
             return (
-              <section key={q.question_id} className="rounded-card border border-border bg-card" data-testid="question-summary">
+              <section key={q.question_id} className="rounded-card bg-card shadow-surface" data-testid="question-summary">
                 <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
                   <button type="button" className="flex min-w-0 flex-1 items-start gap-3 text-left" aria-expanded={o} onClick={() => setOpen((s) => ({ ...s, [q.question_id]: !o }))}>
                     <span className="num mt-0.5 shrink-0 whitespace-nowrap text-xs text-muted-foreground" title={codeOf(q.index, total)}>Câu {q.index}</span>

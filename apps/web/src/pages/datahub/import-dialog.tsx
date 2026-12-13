@@ -282,7 +282,7 @@ export function ImportDialog({ target, onClose, onImported }: { target: ImportTa
               </div>
             )}
             {preview.data.sheets.map((s) => (
-              <section key={s.sheet} className="flex flex-col gap-2 rounded-md border border-border p-3" data-testid="import-report-sheet">
+              <section key={s.sheet} className="flex flex-col gap-2 rounded-lg border border-border-soft p-3" data-testid="import-report-sheet">
                 <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">Sheet "{s.sheet}" → bảng {s.new_table ? "mới " : ""}"{s.table}"</h3>
                 <p className="text-sm">
                   <b className="tabular-nums">{s.rows_total.toLocaleString("vi-VN")}</b> dòng: <b className="tabular-nums text-ok">{s.valid.toLocaleString("vi-VN")}</b> hợp lệ
@@ -602,7 +602,7 @@ function RunReport({ reports, done, datahubId }: { reports: ImportSheetReport[];
     <div className="flex flex-col gap-3" data-testid="import-result">
       {done && <Notice>Đã nhập xong.</Notice>}
       {reports.map((r) => (
-        <section key={r.sheet} className="flex flex-col gap-1 rounded-md border border-border p-3">
+        <section key={r.sheet} className="flex flex-col gap-1 rounded-lg border border-border-soft p-3">
           <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">Sheet "{r.sheet}" → bảng "{r.table_name}"</h3>
           <p className="text-sm tabular-nums">
             Thêm {r.created.toLocaleString("vi-VN")}

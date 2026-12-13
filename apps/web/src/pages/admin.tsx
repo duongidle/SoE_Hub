@@ -513,7 +513,7 @@ export function AuditLogPage() {
     <div className="flex flex-col gap-4">
       <PageTitle actions={<Button variant="secondary" onClick={exportCsv}>Xuất CSV</Button>}>Nhật ký hệ thống</PageTitle>
       <p className="text-sm text-muted-foreground">Chỉ thêm, không sửa hay xoá. Giữ tối thiểu 730 ngày. Giá trị của dữ liệu riêng (dòng datahub) không được ghi ở đây. Việc xem và xuất nhật ký cũng được ghi lại.</p>
-      <form onSubmit={apply} className="grid gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Bộ lọc nhật ký">
+      <form onSubmit={apply} className="grid gap-3 rounded-lg border border-border-soft bg-card p-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Bộ lọc nhật ký">
         <Field label="Từ lúc">
           <DateTimeInput value={draft.from} onChange={(v) => setDraft((d) => ({ ...d, from: v }))} />
         </Field>
@@ -557,7 +557,7 @@ export function AuditLogPage() {
       {/* Phone: one card per row. From sm up: the table. */}
       <div className="flex flex-col gap-2 sm:hidden" data-testid="audit-cards">
         {q.data?.data.map((r) => (
-          <div key={r.id} className="rounded-lg border border-border bg-card p-3 text-sm">
+          <div key={r.id} className="rounded-lg border border-border-soft bg-card p-3 text-sm">
             <div className="flex items-start justify-between gap-2">
               <span className="font-mono text-xs break-all">{r.command}</span>
               <Badge tone={r.result === "success" ? "ok" : r.result === "denied" ? "warn" : "bad"}>{RESULT_LABELS[r.result]}</Badge>

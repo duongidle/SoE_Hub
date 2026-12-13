@@ -79,7 +79,7 @@ function Review({ id, version, onDone }: { id: string; version: number; onDone: 
     ? "Đã có skill xuất bản trùng tên. Trả lại để tác giả đổi tên, hoặc đánh dấu đây là phiên bản mới của skill đó."
     : decide.error;
   return (
-    <div className="rounded-card border border-border bg-card shadow-sm" data-testid="review-detail">
+    <div className="rounded-card bg-card shadow-surface" data-testid="review-detail">
       <ErrorText error={q.error} />
       {d && (
         <>
@@ -113,7 +113,7 @@ function Review({ id, version, onDone }: { id: string; version: number; onDone: 
             {d.live && (
               <div className="mt-4">
                 <Button variant="ghost" onClick={() => setShowLive((x) => !x)} data-testid="toggle-live">{showLive ? "Ẩn" : "Xem"} bản đang xuất bản (bản {d.live.version})</Button>
-                {showLive && <div className="mt-2 rounded-md border border-border p-3" data-testid="live-version"><Body kind={d.kind} c={d.live.content} /></div>}
+                {showLive && <div className="mt-2 rounded-lg border border-border-soft p-3" data-testid="live-version"><Body kind={d.kind} c={d.live.content} /></div>}
               </div>
             )}
             <ErrorText error={err} />

@@ -43,7 +43,7 @@ function CondEditor({ value, onChange, before }: { value?: Cond; onChange: (v: C
         const ops = opsFor(src.input);
         const op = ops.find((o) => o.op === c.op) ?? ops[0]!;
         return (
-          <div key={i} className="flex flex-wrap items-center gap-1 rounded-md border border-border p-2">
+          <div key={i} className="flex flex-wrap items-center gap-1 rounded-lg border border-border-soft p-2">
             <Select aria-label="Câu hỏi" className="min-w-0 flex-1" value={src.id} onChange={(e) => { const s = before.find((b) => b.id === e.target.value)!; edit(i, { field: s.id, op: opsFor(s.input)[0]!.op, value: undefined }); }}>{before.map((b) => <option key={b.id} value={b.id}>{b.label || b.id}</option>)}</Select>
             <Select aria-label="Phép so sánh" value={op.op} onChange={(e) => edit(i, { field: src.id, op: e.target.value, value: c.value })}>{ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}</Select>
             {!op.noValue && (isSelect(src.input) ? (
@@ -109,7 +109,7 @@ function Rubrics({ value, onChange }: { value: Rubric[]; onChange: (v: Rubric[])
     <div className="flex flex-col gap-2" data-testid="rubric-editor">
       <p className="text-[13px] font-medium">Phiếu chấm tiêu chí</p>
       {value.map((r, i) => (
-        <div key={r.id} className="grid grid-cols-2 gap-2 rounded-lg border border-border p-2.5">
+        <div key={r.id} className="grid grid-cols-2 gap-2 rounded-lg border border-border-soft p-2.5">
           <Input className="col-span-2" aria-label="Tiêu chí" placeholder="Tên tiêu chí" value={r.label} onChange={(e) => set(i, { label: e.target.value })} />
           <Field label="Thang từ"><Input type="number" value={r.min} onChange={(e) => set(i, { min: n(e.target.value) })} /></Field>
           <Field label="đến"><Input type="number" value={r.max} onChange={(e) => set(i, { max: n(e.target.value) })} /></Field>
@@ -259,7 +259,7 @@ function RevealEditor({ q, set, after }: { q: Question; set: Patch; after: Block
       {ruled.map((o) => {
         const cur = reveal[o.id!] ?? [];
         return (
-          <div key={o.id} className="flex flex-col gap-0.5 rounded-lg border border-border p-2.5" data-testid="reveal-rule">
+          <div key={o.id} className="flex flex-col gap-0.5 rounded-lg border border-border-soft p-2.5" data-testid="reveal-rule">
             <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-[13px] font-medium">Nếu chọn “{o.label || o.id}” thì hiện</span>
               <Button variant="ghost" aria-label="Bỏ quy tắc" onClick={() => { const n = { ...reveal }; delete n[o.id!]; put(n); }}><X size={14} aria-hidden /></Button></div>
             {after.map((b) => <Check key={b.id} checked={cur.includes(b.id)} onChange={(v) => { const list = v ? [...cur, b.id] : cur.filter((x) => x !== b.id); const n = { ...reveal }; if (list.length) n[o.id!] = list; else delete n[o.id!]; put(n); }}>{nameOf(b)}</Check>)}

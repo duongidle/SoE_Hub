@@ -170,7 +170,7 @@ export function SkillUploadDialog({ id: initialId, name, onClose, onDone }: { id
             {readErr && <p role="alert" className="mt-2 text-[13px] text-bad">{readErr}</p>}
           </div>
         </div>
-        <div className="flex flex-col gap-4 rounded-card border border-border bg-card p-4">
+        <div className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-surface">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nhóm" required>
               <Select value={form.group} onChange={(e) => set({ group: e.target.value })} data-testid="f-group">

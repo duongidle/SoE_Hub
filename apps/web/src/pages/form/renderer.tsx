@@ -172,7 +172,7 @@ interface Ctx extends RendererProps {
 
 const mix = (pct: number, to = "var(--card)") => `color-mix(in srgb, var(--form-accent) ${pct}%, ${to})`;
 /** The card look of the page (card, soft border, light shadow). */
-const CARD = "rounded-[16px] border border-border bg-card shadow-card";
+const CARD = "rounded-card bg-card shadow-surface";
 
 function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
   if (!visible.has(b.id)) return null;

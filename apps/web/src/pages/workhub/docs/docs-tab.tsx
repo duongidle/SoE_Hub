@@ -105,7 +105,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
       ) : items.length === 0 ? (
         searching || isFiltered(f) ? <FilteredEmptyState onClear={clear} /> : <EmptyState title="List này chưa có tài liệu" hint={open ? "Tải file lên hoặc kéo thả vào đây; file đính kèm ở việc tự vào đây." : undefined} />
       ) : (
-        <div className="shrink-0 overflow-hidden rounded-card border border-border-soft bg-card" data-testid="docs-table">
+        <div className="shrink-0 overflow-hidden rounded-card bg-card shadow-surface" data-testid="docs-table">
           <div className="hidden px-3 py-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_2.5rem_5.5rem_7.5rem] sm:gap-3" aria-hidden><span>Tài liệu</span><span>Nguồn</span><span>Bản</span><span>Người tải</span><span className="text-right">Cập nhật</span></div>
           <ul className="divide-y divide-border-soft border-t border-border-soft" data-testid="docs-list">
             {items.map((d) => <DocRow key={d.id} d={d} searching={searching} onOpen={() => onDoc(d.id)} onTask={onOpenTask} />)}

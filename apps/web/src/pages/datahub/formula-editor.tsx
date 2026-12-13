@@ -204,7 +204,7 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
         </ul>
       )}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/50 p-3.5 text-[13px]">
+      <div className="flex flex-col gap-3 rounded-lg border border-border-soft bg-muted/50 p-3.5 text-[13px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 text-[12px] font-semibold"><span aria-hidden className="size-2 rounded-full bg-ok" />Xem trước 5 dòng đầu</span>
           <label className="flex items-center gap-2 text-xs">

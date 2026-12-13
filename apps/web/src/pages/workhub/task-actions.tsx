@@ -71,7 +71,7 @@ function PickTag({ count, onDone, onClose }: { count: number; onDone: (add: stri
     <Modal title={`Tag cho ${count} việc`} open onClose={onClose}>
       <div className="flex flex-col gap-3">
         <Select value={mode} onChange={(e) => setMode(e.target.value as "add" | "remove")} aria-label="Gắn hay gỡ"><option value="add">Gắn tag</option><option value="remove">Gỡ tag</option></Select>
-        <fieldset className="contain-scroll-y flex max-h-60 flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
+        <fieldset className="contain-scroll-y flex max-h-60 flex-col gap-1 overflow-y-auto rounded-lg border border-border-soft p-2">
           <legend className="px-1 text-xs text-muted-foreground">Chọn tối đa 10 tag</legend>
           {(tags.data ?? []).length === 0 && <span className="text-muted-foreground">Chưa có tag nào.</span>}
           {(tags.data ?? []).map((t) => (

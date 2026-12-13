@@ -36,7 +36,7 @@ export function GuestDataPage() {
         <ul className="flex flex-col gap-2" data-testid="guest-tables">
           {tables.map((g) => (
             <li key={g.id}>
-              <Link to="/du-lieu-duoc-cap/$tableId" params={{ tableId: g.options!.table_id! }} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 hover:bg-muted" data-testid="guest-table">
+              <Link to="/du-lieu-duoc-cap/$tableId" params={{ tableId: g.options!.table_id! }} className="flex flex-wrap items-center gap-3 rounded-lg border border-border-soft bg-card p-3 hover:bg-muted" data-testid="guest-table">
                 <Table2 size={20} aria-hidden className="shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Bảng dữ liệu</span>

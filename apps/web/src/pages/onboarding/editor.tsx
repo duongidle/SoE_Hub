@@ -181,7 +181,7 @@ function Editor({ p }: { p: PlanFull }) {
       {readOnly && <p className="mb-3 rounded-md bg-muted p-3 text-sm">{ended ? "Lộ trình đã kết thúc, không sửa được." : "Chỉ Leader trực tiếp hoặc Manager sửa được lộ trình này."}</p>}
       <ErrorText error={e} />
       <fieldset disabled={readOnly} className="mt-3 flex flex-col gap-6">
-        <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-end gap-3 rounded-card border border-border bg-card/95 px-3 py-2 shadow-card backdrop-blur" data-testid="ed-toolbar">
+        <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-end gap-3 rounded-card bg-card/95 px-3 py-2 backdrop-blur shadow-surface" data-testid="ed-toolbar">
           <div className="min-w-48 flex-1 sm:max-w-sm"><Field label="Tên lộ trình" required error={issueAt(e, "name")}><Input value={name} onChange={(ev) => setName(ev.target.value)} data-testid="ed-name" /></Field></div>
           <Segmented role="tab" label="Phần của lộ trình" value={section} onChange={(v) => setUrl({ muc: v })} items={[{ value: "cau-truc", label: "Cấu trúc" }, { value: "checkpoint", label: `Checkpoint (${cps.length})` }]} />
           {section === "cau-truc" && <Segmented role="tab" label="Cách xem cấu trúc" value={board ? "tuan" : "danh-sach"} onChange={(v) => setView({ che: v })} items={[{ value: "tuan", label: "Theo tuần" }, { value: "danh-sach", label: "Danh sách" }]} />}
@@ -198,7 +198,7 @@ function Editor({ p }: { p: PlanFull }) {
               </div>
               {stages.length === 0 ? <p className="text-sm text-muted-foreground">Lộ trình chưa có giai đoạn.</p> : <PlanBoard stages={stages} setStages={setStages} si={stageNo} forms={formList} reload={reload} onNewForm={(cb) => setNewFor(() => cb)} err={e} readOnly={readOnly} />}
             </div>
-            <aside className="flex flex-col gap-4 rounded-card border border-border bg-card p-4 shadow-card" data-testid="ed-info">
+            <aside className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-surface" data-testid="ed-info">
               <h3 className="text-[15px] font-semibold">Thông tin lộ trình</h3>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
                 <dt className="text-muted-foreground">Trạng thái</dt><dd>{PLAN_STATUS[p.status] ?? p.status}</dd>
@@ -223,7 +223,7 @@ function Editor({ p }: { p: PlanFull }) {
           <h2 className="sr-only">Giai đoạn, tuần, công việc</h2>
           <div className="flex flex-col gap-4">
             {stages.map((s, si) => (
-              <div key={si} className="rounded-xl border border-border p-3" data-testid="ed-stage">
+              <div key={si} className="rounded-lg border border-border-soft p-3" data-testid="ed-stage">
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label={`Giai đoạn ${si + 1}`} required error={issueAt(e, `structure.stages.${si}.name`)}><Input value={s.name} onChange={(ev) => setStage(si, (x) => ({ ...x, name: ev.target.value }))} data-testid="ed-stage-name" /></Field>
                   <Button variant="ghost" onClick={() => setStages((a) => a.filter((_, i) => i !== si))}>Xoá giai đoạn</Button>
@@ -244,7 +244,7 @@ function Editor({ p }: { p: PlanFull }) {
                           const ik = `${si}-${wi}-${ii}`;
                           const isOpen = expanded.has(ik) || (!!it.need_form && !it.form_id) || !!issueAt(e, `${base}.until_week_no`) || !!issueAt(e, `${base}.due_time`) || !!issueAt(e, `${base}.remind_before_min`) || !!issueAt(e, `${base}.link`);
                           return (
-                            <li key={ii} className="rounded-lg border border-border bg-card p-3" data-testid="ed-item">
+                            <li key={ii} className="rounded-lg border border-border-soft bg-card p-3" data-testid="ed-item">
                               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] sm:items-end">
                                 <Field label="Tên công việc" required error={issueAt(e, `${base}.name`)}><Input value={it.name} onChange={(ev) => up({ name: ev.target.value })} data-testid="ed-item-name" /></Field>
                                 <Field label="Loại"><Select value={it.kind} onChange={(ev) => up({ kind: ev.target.value })}>{Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
@@ -296,7 +296,7 @@ function Editor({ p }: { p: PlanFull }) {
           <h2 className="sr-only">Checkpoint</h2>
           <div className="flex flex-col gap-3">
             {cps.map((c, ci) => (
-              <div key={ci} className="rounded-xl border border-border p-3" data-testid="ed-cp">
+              <div key={ci} className="rounded-lg border border-border-soft p-3" data-testid="ed-cp">
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Field label="Tên checkpoint" required error={issueAt(e, `checkpoints.${ci}.name`)}><Input value={c.name} onChange={(ev) => setCp(ci, { name: ev.target.value })} data-testid="ed-cp-name" /></Field>
                   <Field label="Thuộc" error={issueAt(e, `checkpoints.${ci}.week_no`)}>

@@ -28,11 +28,11 @@ export function PeopleAttrsEditor({ col, tableId, value, names, onSave, onCancel
   const setAttr = (i: number, a: PersonAttr, v: string | number | boolean | null) => setList((l) => l.map((e, k) => (k === i ? { ...e, attrs: { ...e.attrs, [a.key]: v } } : e)));
   const total = (a: PersonAttr) => list.reduce((s, e) => s + (typeof e.attrs[a.key] === "number" ? (e.attrs[a.key] as number) : 0), 0);
   return (
-    <div className="flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-md border border-border bg-card p-3 text-sm shadow-md" data-testid="people-attrs" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
+    <div className="flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-pop bg-card p-3 text-sm shadow-pop" data-testid="people-attrs" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
       {list.length === 0 && <p className="text-muted-foreground">Chưa có người nào.</p>}
       <ul className="flex flex-col gap-2">
         {list.map((e, i) => (
-          <li key={e.id} className="flex flex-col gap-1 rounded-md border border-border p-2" data-testid="people-entry">
+          <li key={e.id} className="flex flex-col gap-1 rounded-lg border border-border-soft p-2" data-testid="people-entry">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium [overflow-wrap:anywhere]">{nameOf(e.id)}</span>
               {!readonly && <Button variant="ghost" aria-label={`Bỏ ${nameOf(e.id)}`} className="!px-2 !text-bad" onClick={() => setList((l) => l.filter((_, k) => k !== i))}><Trash2 size={16} aria-hidden /></Button>}

@@ -121,7 +121,7 @@ function Road({ weeks, cps, curNo, who, self, onOpen }: { weeks: WeekInfo[]; cps
         })}
       </div>
       {hov && tipList && createPortal(
-        <div role="tooltip" data-testid="onb-flag-tip" className="pointer-events-none fixed z-50 flex w-[240px] flex-col gap-1 rounded-xl border border-border bg-card p-2 text-xs shadow-xl" style={{ left: Math.max(8, Math.min(window.innerWidth - 248, hov.x - 120)), top: Math.min(hov.y + 8, window.innerHeight - 24 - tipList.length * 24) }}>
+        <div role="tooltip" data-testid="onb-flag-tip" className="pointer-events-none fixed z-50 flex w-[240px] flex-col gap-1 rounded-pop bg-card p-2 text-xs shadow-pop" style={{ left: Math.max(8, Math.min(window.innerWidth - 248, hov.x - 120)), top: Math.min(hov.y + 8, window.innerHeight - 24 - tipList.length * 24) }}>
           <div className="text-[11px] font-medium text-muted-foreground">Tuần {weeks[hov.i]!.no} · {tipList.length} checkpoint</div>
           {tipList.map((c) => (
             <div key={c.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate font-medium">{c.name}</span><span className={cn("shrink-0 rounded-full border px-1.5 text-[11px] font-medium", FLAG_TONE[CP_TONE[c.status] ?? "neutral"])}>{CP_STATUS[c.status]?.label}</span></div>
@@ -220,7 +220,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
   const phase = focus ? (plan.stages[focus.stage]?.name ?? "") : "";
   const self = !manage;
 
-  if (N === 0) return <p className="rounded-card border border-border bg-card p-6 text-sm text-muted-foreground" data-testid="onb-journey">Lộ trình chưa có tuần nào.</p>;
+  if (N === 0) return <p className="rounded-card bg-card p-6 text-sm text-muted-foreground shadow-surface" data-testid="onb-journey">Lộ trình chưa có tuần nào.</p>;
   const passedAll = cps.filter((c) => isPassed(c.status)).length;
   const pastShown = (() => {
     const q = pastQ.trim().toLowerCase();
@@ -234,7 +234,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
 
   return (
     <div className="flex flex-col gap-4" data-testid="onb-journey">
-      <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border bg-card p-4 shadow-card sm:px-5" data-testid="onb-hero">
+      <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card bg-card p-4 sm:px-5 shadow-surface" data-testid="onb-hero">
         <div className="flex min-w-0 basis-80 items-center gap-4">
           <div aria-hidden className="flex size-12 shrink-0 flex-col items-center justify-center rounded-[13px] border border-primary-border bg-primary-soft text-primary">
             <span className="text-[11px] font-bold leading-none">TUẦN</span>
@@ -270,14 +270,14 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
         )}
       </section>
 
-      <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+      <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Hành trình {N} tuần</h2><Legend /></div>
         <Road weeks={weeks} cps={cps} curNo={curNo} who={manage ? (plan.staff_name ?? "") || "Nhân sự" : who} self={!manage} onOpen={setOpen} />
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         <div className="flex flex-col gap-4 lg:col-span-7">
-          <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-week-tasks">
+          <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-week-tasks">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="num text-[11px] font-bold tracking-wide text-primary">TUẦN {focusNo}{focus?.start && focus.end ? ` · ${fmtDate(focus.start)} – ${fmtDate(focus.end)}` : ""}</div>
@@ -287,12 +287,12 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
               {weekOcc.length > 0 && <Pill tone="info" className="num">{weekDone}/{weekOcc.length} việc</Pill>}
             </div>
             <div className="mt-3">
-              {weekOcc.length === 0 ? <p className="rounded-xl border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">{focus?.w.is_break ? "Tuần nghỉ, không có việc." : "Tuần này chưa có việc nào."}</p> : <DayGroups list={weekOcc} canTick={canTick} onTick={onTick} limit={6} boxed />}
+              {weekOcc.length === 0 ? <p className="rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">{focus?.w.is_break ? "Tuần nghỉ, không có việc." : "Tuần này chưa có việc nào."}</p> : <DayGroups list={weekOcc} canTick={canTick} onTick={onTick} limit={6} boxed />}
             </div>
           </section>
 
           {shortcuts.length > 0 && (
-            <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-shortcuts">
+            <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-shortcuts">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-[15px] font-semibold">Lối tắt hạng mục</h2>
                 <Pill tone={shortcutsDone === shortcuts.length ? "ok" : "info"} className="num">{shortcutsDone}/{shortcuts.length} hoàn tất</Pill>
@@ -314,11 +314,11 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
         </div>
 
         <div className="flex flex-col gap-4 lg:col-span-5">
-          <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+          <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface">
             <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Checkpoint tuần {focusNo}</h2><span className="num text-[11px] text-muted-foreground">{focusCps.length} mốc</span></div>
-            {focusCps.length === 0 ? <p className="mt-3 rounded-xl border border-border-soft bg-workspace px-3 py-3 text-xs text-muted-foreground">Tuần này không có checkpoint.</p> : <div className="mt-3 flex flex-col gap-4">{focusCps.map((c) => <CpWeekCard key={c.id} cp={c} plan={plan} />)}</div>}
+            {focusCps.length === 0 ? <p className="mt-3 rounded-lg border border-border-soft bg-workspace px-3 py-3 text-xs text-muted-foreground">Tuần này không có checkpoint.</p> : <div className="mt-3 flex flex-col gap-4">{focusCps.map((c) => <CpWeekCard key={c.id} cp={c} plan={plan} />)}</div>}
           </section>
-          <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-past">
+          <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-past">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[15px] font-semibold">Các mốc đã qua</h2>
               {past.length > 0 && <Pill tone={past.every((c) => isPassed(c.status)) ? "ok" : "info"} className="num">{past.filter((c) => isPassed(c.status)).length}/{past.length} Đạt</Pill>}

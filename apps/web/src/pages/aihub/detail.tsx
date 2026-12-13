@@ -156,7 +156,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
             {tab === "versions" && (
               <section>
                 <ul className="flex flex-col gap-1 text-sm" data-testid="versions">
-                  {versions.data?.items.map((v) => <li key={v.version} className="flex flex-wrap items-center gap-2 rounded-md border border-border-soft px-3 py-2">Bản {v.version}<StateBadge state={v.status} />{v.published_at && <span className="text-xs text-muted-foreground">{formatWhen(v.published_at)}</span>}</li>)}
+                  {versions.data?.items.map((v) => <li key={v.version} className="flex flex-wrap items-center gap-2 rounded-lg border border-border-soft px-3 py-2">Bản {v.version}<StateBadge state={v.status} />{v.published_at && <span className="text-xs text-muted-foreground">{formatWhen(v.published_at)}</span>}</li>)}
                 </ul>
                 {s.change_note && <p className="mt-2 text-sm text-muted-foreground">Ghi chú bản hiện tại: {s.change_note}</p>}
               </section>

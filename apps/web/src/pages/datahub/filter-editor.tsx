@@ -96,7 +96,7 @@ function GroupNode({ node, depth, columns, usable, names, idPrefix, onChange }: 
   const add = (child: DraftNode) => onChange(node.id, (n) => ({ ...(n as DraftGroup), children: [...(n as DraftGroup).children, child] }));
   const noColumns = usable.length === 0;
   return (
-    <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-md border border-border p-2")}>
+    <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-lg border border-border-soft p-2")}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Thoả</span>
         <Select aria-label="Cách ghép các điều kiện" className="!w-auto" value={node.mode} onChange={(e) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: e.target.value as "and" | "or" }))}>
@@ -193,7 +193,7 @@ function ValueInput({ col, kind, cond, names, set, onBlur, id }: { col: Column; 
     const options = optionsOf(col);
     if (LIST_OPS.has(cond.op)) {
       return (
-        <fieldset className="contain-scroll-y flex max-h-40 w-full flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
+        <fieldset className="contain-scroll-y flex max-h-40 w-full flex-col gap-1 overflow-y-auto rounded-lg border border-border-soft p-2">
           <legend className="px-1 text-xs text-muted-foreground">Chọn một hoặc nhiều</legend>
           {options.length === 0 && <span className="text-muted-foreground">Cột chưa có lựa chọn nào.</span>}
           {options.map((o) => (

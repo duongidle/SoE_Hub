@@ -47,7 +47,7 @@ function ValueBoxes({ col, cond, set, meId, names }: { col: AdvColumn; cond: Dra
     const options = optionsOf();
     if (need === "many") {
       return (
-        <fieldset className="contain-scroll-y flex max-h-40 w-full flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
+        <fieldset className="contain-scroll-y flex max-h-40 w-full flex-col gap-1 overflow-y-auto rounded-lg border border-border-soft p-2">
           <legend className="px-1 text-xs text-muted-foreground">Chọn một hoặc nhiều</legend>
           {options.length === 0 && <span className="text-muted-foreground">Chưa có lựa chọn nào.</span>}
           {options.map((o) => (
@@ -103,7 +103,7 @@ function CondRow({ cond, cols, onChange, meId, names }: { cond: DraftCond; cols:
 function GroupBox({ node, depth, cols, onChange, meId, names }: { node: DraftGroup; depth: number; cols: AdvColumn[]; onChange: Change; meId: string; names: Map<string, string> }) {
   const add = (child: DraftCond | DraftGroup) => onChange(node.id, (n) => ({ ...(n as DraftGroup), items: [...(n as DraftGroup).items, child] }));
   return (
-    <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-md border border-border p-2")} data-testid={depth > 0 ? "adv-subgroup" : "adv-group"}>
+    <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-lg border border-border-soft p-2")} data-testid={depth > 0 ? "adv-subgroup" : "adv-group"}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Thoả</span>
         <Segmented label="Cách ghép các điều kiện" role="radio" size="sm" value={node.mode} onChange={(m) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: m }))} items={[{ value: "and", label: "tất cả" }, { value: "or", label: "một trong" }]} />

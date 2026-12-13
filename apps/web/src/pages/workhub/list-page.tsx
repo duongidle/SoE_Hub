@@ -213,7 +213,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
         <>
         <FirstPick ids={shown.filter((t) => !t.parent_id).map((t) => t.id)} on={cur === "list"} onPick={onOpen} />
         <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="list-work">
-          {open ? <QuickAdd defaults={{ assigneeId: me, listId: list.id }} /> : <p className="rounded-card border border-border bg-muted px-4 py-2 text-sm text-muted-foreground" data-testid="list-closed">List {LIST_STATUS_LABEL[list.status].toLowerCase()}, không nhận việc mới.</p>}
+          {open ? <QuickAdd defaults={{ assigneeId: me, listId: list.id }} /> : <p className="rounded-card bg-muted px-4 py-2 text-sm text-muted-foreground shadow-surface" data-testid="list-closed">List {LIST_STATUS_LABEL[list.status].toLowerCase()}, không nhận việc mới.</p>}
           <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
           {tasks.isLoading ? (
             <TaskRowsSkeleton />

@@ -209,7 +209,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
         <div className="flex min-h-0 flex-col lg:flex-1 lg:flex-row">
           <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-6 lg:px-8")} aria-label="Form" data-testid="canvas">
               <div className={cn("mx-auto w-full pb-24", WIDTHS[cfg.appearance?.width ?? "medium"])}>
-                <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+                <div className="overflow-hidden rounded-card bg-card shadow-surface">
                   <div className="h-1" style={{ background: `linear-gradient(90deg, ${accent}, #34d399)` }} aria-hidden />
                   <div className="border-b border-border-soft px-6 pb-4 pt-5">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

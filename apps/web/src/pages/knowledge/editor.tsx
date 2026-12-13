@@ -183,7 +183,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
     <div className="mx-auto max-w-[1600px]">
       <PageTitle>{params.id ? "Sửa bài" : "Viết bài"}</PageTitle>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-card p-6 shadow-card">
+        <div className="flex min-w-0 flex-col gap-4 rounded-card bg-card p-6 shadow-surface">
           <div>
             {rowLabel("Tiêu đề", true, <span className={cn("num text-xs", over(form.title.length, 150))}>{form.title.length} / 150 ký tự</span>)}
             <Input aria-label="Tiêu đề" placeholder="Nhập tiêu đề bài viết rõ ràng, súc tích..." value={form.title} maxLength={1000} onChange={(e) => set({ title: e.target.value })} data-testid="f-title" />
@@ -214,7 +214,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
           </div>
         </div>
         <aside className="flex flex-col gap-4 lg:sticky lg:top-2">
-          <div className="flex flex-col gap-4 rounded-card border border-border bg-card p-5 shadow-card">
+          <div className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-surface">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">Thuộc tính</h2>
               <span className="text-xs text-muted-foreground">Bắt buộc (*)</span>
@@ -286,7 +286,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
               <IssueList check={check} path="file_ids" />
             </div>
           </div>
-          <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-5 shadow-card" aria-label="Kết quả kiểm tra">
+          <div className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-surface" aria-label="Kết quả kiểm tra">
             <IssueList check={otherIssues(check, FIELDS)} all />
             <ErrorText error={save.error ?? dry.error ?? upload.error ?? (issuesOf(send.error) ? null : send.error)} />
             {check && !check.errors.length && !check.warnings.length && <Notice>Đạt kiểm tra tự động.</Notice>}

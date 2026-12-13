@@ -187,7 +187,7 @@ function DueRules() {
       <div className="flex flex-col gap-4 px-[18px] py-3.5 text-sm">
         <Notice>Chạy 08:30 mỗi ngày. Người nhận chỉ nghe về deal họ được thấy.</Notice>
         {rules.map((r, i) => (
-          <div key={r.key} className="flex flex-col gap-2 rounded-md border border-border p-3" data-testid={`rule-${r.key}`}>
+          <div key={r.key} className="flex flex-col gap-2 rounded-lg border border-border-soft p-3" data-testid={`rule-${r.key}`}>
             <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={r.enabled} onChange={(e) => setRule(i, (x) => ({ ...x, enabled: e.target.checked }))} />{RULE_NAME[r.key]}</label>
             {r.milestones.map((m, k) => (
               <div key={k} className="flex flex-wrap items-center gap-2">

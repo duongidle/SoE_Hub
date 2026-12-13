@@ -150,7 +150,7 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
           }}
         />
         {options.length > 0 && (
-          <ul role="listbox" aria-label="Người được nhắc" data-testid="mention-list" className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-[10px] border border-border bg-card p-1 shadow-lg">
+          <ul role="listbox" aria-label="Người được nhắc" data-testid="mention-list" className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-pop bg-card p-1 shadow-pop">
             {options.map((p, i) => (
               <li key={p.id} role="option" aria-selected={i === hi}>
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)} className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left sm:min-h-9", i === hi && "bg-primary-soft")}><PersonOption person={p} /></button>
