@@ -333,7 +333,7 @@ Việc 1-3 là phần còn của 4.6E (Opus quyết ở mục trên), 4-7 là ph
 - **Một nơi đọc trần:** `participants.ts` `comCapOf` (cột vai trò `tran_com` của deal; cây cũ không có cột thì rơi về tham số `Tỉ lệ SoE`), dùng bởi `assertComCap`, `assertComTotal` (đổi tham số thứ tư từ `dealId` sang dòng deal) và rà soát kỳ. Ô người tham gia: thuộc tính `cap_role` (user-values.ts) thắng `cap_param`; `checkPeopleCaps` đọc giá trị cột đó trên dòng sắp lưu, chưa tính xong hoặc trống thì không chặn ở ô (lệnh thanh toán kiểm lại từ giá trị đã lưu).
 - Bảng `Đợt thanh toán` và `Chia com đợt này` không còn `cap_param` trên ô (không có nhóm riêng, chỉ lệnh ghi, đã kiểm trước).
 - `period.review` `com_cap_mismatch` (tổng % phải bằng trần) chỉ xét deal có trần bằng `Tỉ lệ SoE`; deal có trần khác (PS) bỏ qua vì % do PM thoả thuận.
-- Thiếu `Trần chia PS` thì cột trống và deal PS không bị chặn (không đoán). Cây đang chạy cần bù cột `Trần % com` và dòng `Trần chia PS = 1` (ghi ở `update_v1.md`).
+- Thiếu `Trần chia PS` thì cột trống và deal PS không bị chặn (không đoán). Cây đang chạy cần bù cột `Trần % com` và dòng `Trần chia PS = 1` (ghi ở `update_v1.2.md`).
 - Demo: deal PS một người Leading, % com = `ps_soe_share` (file chính sách ngoài repo), không Associate.
 
 ## Chốt kỳ làm tròn com về đồng (29/11/2026, lộ ra khi dựng dữ liệu hệ thống test)

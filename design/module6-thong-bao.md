@@ -1,7 +1,7 @@
 # Module 6 — Thông báo, nhắc hẹn, nhắc hạn
 
 > Trạng thái: **Đã chốt** · 21/11/2026 (vòng 1: 19/11, vòng 2 và chốt: 21/11)
-> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Web Push và giờ yên lặng làm ở Stage 10 cho mọi thông báo (gỡ khỏi `update_v1.md`); nhắc hạn đọc thêm bảng việc; bản tin thêm mục Workhub; nhắc hẹn gắn việc, "Tạo thành việc" (Module 10 mục 5.4, 7).
+> Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Web Push và giờ yên lặng làm ở Stage 10 cho mọi thông báo (gỡ khỏi `update_v1.2.md`); nhắc hạn đọc thêm bảng việc; bản tin thêm mục Workhub; nhắc hẹn gắn việc, "Tạo thành việc" (Module 10 mục 5.4, 7).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (outbox, pg-boss, SSE, file), [Module 1](module1-tai-khoan-phan-quyen.md) (mục 9 thông báo tối thiểu, phạm vi dữ liệu), [Module 2](module2-datahub.md) (cột ngày, bộ lọc, view), [Module 4](module4-quan-ly-deal.md) (Deals, Đợt thanh toán, vai trò cột, template theo lớp, hàng chờ BANT), [Module 5](module5-ket-noi-ai.md) (menu Thông báo cho AI, thao tác lớn).
 > Để module sau: loại thông báo của Form, Knowledge, AI Hub, Onboarding, Workspace do module đó đăng ký (mục 3.3). Chiến dịch nhắc trên bảng bất kỳ, gửi qua email, chat ngoài: để Automation.
 
@@ -316,7 +316,7 @@ Không còn. Đã chốt với Dương 21/11: Web Push ở Stage 6; nhắc hẹn
 
 ## 14. Phạm vi Stage 6 rút gọn (Dương chốt 22/11/2026)
 
-Rà theo `kinh-nghiem-quyet-dinh.md`; ước 20–25M (đủ thiết kế 45–55M). Mục này thắng các mục trên khi khác nhau. Phần dời ghi ở `design/update_v1.md`.
+Rà theo `kinh-nghiem-quyet-dinh.md`; ước 20–25M (đủ thiết kế 45–55M). Mục này thắng các mục trên khi khác nhau. Phần dời ghi ở `design/update_v1.2.md`.
 
 **Giữ:**
 - Một cửa vào `notify.send` + `defineNotification`, mở rộng `notifications` (mục 2.1, bỏ trường gom và `push_sent_at`), kiểm quyền người nhận và nội dung theo người nhận (5.4), không báo cho chính người gây ra, thông báo mã kích hoạt Stage 1 đi qua cửa này. Vòng đời 2.2 (dọn 90/180 ngày, hằng số).
@@ -329,6 +329,6 @@ Rà theo `kinh-nghiem-quyet-dinh.md`; ước 20–25M (đủ thiết kế 45–5
 - Giao diện (10): chuông + hộp 20 thông báo, trang Thông báo (lọc nhóm, keyset), trang Nhắc hẹn, nút "Nhắc tôi" ở chi tiết deal và chi tiết dòng, Cài đặt → Thông báo (tắt loại không bắt buộc, bật/tắt bản tin; Manager: 2 quy tắc nhắc hạn của cây), trang Thông báo chung; toast + hộp xác nhận trong ứng dụng thay 2 chỗ `window.confirm`, lint `no-alert`.
 - Kiểm thử: unit chọn người nhận + quyền, lặp nhắc hẹn (ngày 31, cuối tháng, giờ Việt Nam sát nửa đêm), job nhắc hạn chạy hai lần không trùng + chạy bù, Leader không gửi ngoài team, thu hồi, đếm đã đọc; e2e chuông, nhắc hẹn, thông báo chung; vitest cả bộ một lần.
 
-**Dời** (chi tiết `design/update_v1.md`): Web Push + giờ yên lặng; nhắc hạn tự dựng; đính kèm / hẹn giờ / sửa thông báo chung; gom 10 phút, giới hạn 20/giờ, tắt theo đối tượng; chọn giờ/ngày của bản tin; các loại thông báo còn lại; Admin chỉnh hạn và giới hạn.
+**Dời** (chi tiết `design/update_v1.2.md`): Web Push + giờ yên lặng; nhắc hạn tự dựng; đính kèm / hẹn giờ / sửa thông báo chung; gom 10 phút, giới hạn 20/giờ, tắt theo đối tượng; chọn giờ/ngày của bản tin; các loại thông báo còn lại; Admin chỉnh hạn và giới hạn.
 
 **Chia bước:** 6A1 cửa vào + loại thông báo + nhắc hẹn + MCP; 6A2 bản tin + nhắc hạn + thông báo chung; 6B giao diện, e2e, kiểm thử cuối stage. Mỗi agent tối đa khoảng 70 lượt.

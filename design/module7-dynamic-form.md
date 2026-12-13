@@ -440,7 +440,7 @@ Phần nối với Module 5 (menu Form, tool MCP) khớp Module 5 đã chốt 19
 
 ## 14. Phạm vi Stage 7 rút gọn (Dương chốt 22/11/2026)
 
-Rà theo `kinh-nghiem-quyet-dinh.md`; ước 45–50M (đủ thiết kế 80–100M). Mục này thắng các mục trên khi khác nhau. Phần dời ghi ở `design/update_v1.md`.
+Rà theo `kinh-nghiem-quyet-dinh.md`; ước 45–50M (đủ thiết kế 80–100M). Mục này thắng các mục trên khi khác nhau. Phần dời ghi ở `design/update_v1.2.md`.
 
 **Giữ:**
 - Form và bảng (1.1, 1.1a, 1.3): một bảng đích, mỗi câu một cột, tạo cột ngay trong trình soạn, luật chọn bảng đích, 150 cột (`form.table_max_columns`), xử lý khi bảng đổi cấu trúc.

@@ -1,6 +1,6 @@
 # Module 9 — Onboarding
 
-> Trạng thái: **Đã chốt** · 22/11/2026 (Opus đề xuất, Dương phản biện và chốt trong chat cùng ngày). Bổ sung 23/11/2026: chia sẻ lộ trình, xem bài nộp theo quyền lộ trình (mục 7, 8; làm ở `update_v1.md`).
+> Trạng thái: **Đã chốt** · 22/11/2026 (Opus đề xuất, Dương phản biện và chốt trong chat cùng ngày). Bổ sung 23/11/2026: chia sẻ lộ trình, xem bài nộp theo quyền lộ trình (mục 7, 8; làm ở `update_v1.2.md`).
 > Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): **Onboarding thành lớp hiển thị:** lộ trình là khuôn; mỗi việc onboard là một việc Workhub trong list "Onboarding – <tên>", cờ "chỉ người thật tick"; Hôm nay, Theo dõi, checkpoint đếm theo tick đọc từ Workhub; bỏ phần tự lưu hoàn thành và job nhắc riêng (Module 10 mục 5.2). Ghi chú này thắng mục 4 và mục 9 khi khác nhau.
 > Phụ thuộc: [Module 1](module1-tai-khoan-phan-quyen.md) (cây tổ chức, leader trực tiếp, chuyển giao), [Module 2](module2-datahub.md) (bảng, chia sẻ, khoá phân chia, cho phép sửa theo cột, view), [Module 3](module3-metric-dashboard.md) (engine chỉ số), [Module 5](module5-ket-noi-ai.md) (menu Onboarding, nhóm cấm), [Module 6](module6-thong-bao.md) (`notify.send`, job nhắc), [Module 7](module7-dynamic-form.md) (form nội bộ, bài kiểm tra, điền sẵn qua link).
 > Để module sau: Workspace (M10) nghe sự kiện của Onboarding nếu cần (mục 9).
@@ -28,7 +28,7 @@ Nguồn: brief mục Onboarding; `examples/Lộ trình onboard Dương.xlsx` (sh
 - Một form dùng cho **nhiều lộ trình** của cùng người tạo: kết quả mọi nhân sự nằm chung một bảng, lọc theo người (Dương chốt dùng chung; muốn tách thì lọc và lưu view như Lark Base).
 - Trong trình sửa lộ trình, ô chọn form có nút **"Tạo form mới"**: tạo sẵn form đúng loại (bài kiểm tra / phiếu chấm / form thường), mở trình soạn, xuất bản xong quay lại lộ trình với form đã gắn.
 - **Nhân bản lộ trình của mình dùng lại đúng các form đó, không sao form** (Opus sửa 23/11, khớp "một form dùng cho nhiều lộ trình" và bảng dùng chung Dương chốt): lộ trình mới gắn cùng form, kết quả mọi nhân sự vẫn chung một bảng. Muốn đề khác thì leader tự nhân bản form ở Dynamic Form rồi gắn. Nhân bản lộ trình của người khác: chép cấu trúc, form của người khác bỏ gắn, trình sửa báo "Chọn hoặc tạo form của bạn" (nhân bản form/bảng của người khác chờ update v1).
-- Đề bài test dài: leader nhờ AI dựng bằng `form_save` (Module 7), hoặc nhập JSON. Nhập đề từ Excel: để sau (`update_v1.md`).
+- Đề bài test dài: leader nhờ AI dựng bằng `form_save` (Module 7), hoặc nhập JSON. Nhập đề từ Excel: để sau (`update_v1.2.md`).
 - **Câu ẩn "Người điền"** (thêm vào Module 7): câu ẩn kiểu Người dùng tự điền người đang đăng nhập, ghi vào cột Người dùng. Form do Onboarding tạo luôn có câu này.
 - **Gắn lộ trình cho nhân sự** thì Onboarding tự:
   - thêm người đó vào "Chọn người" của mọi form gắn trong lộ trình;
@@ -63,7 +63,7 @@ Checkpoint **hoàn toàn tự đặt**, không có checkpoint viết cứng (l�
 - Bảng thu hoạch và Q&A có hai cột của leader: **"Nhận xét của leader"** (Văn bản dài) và **"Đánh giá"** (Một lựa chọn: Đúng / Cần sửa / Sai). Cho phép sửa theo cột: chỉ chủ bảng (leader) sửa hai cột này; nhân sự sửa cột câu trả lời.
 - Leader đổi hai cột này → người điền dòng đó nhận thông báo, bằng **tuỳ chọn chung của cột Datahub** (Dương chốt 22/11, làm ở Stage 9): trên một cột bất kỳ, chủ bảng bật "Khi cột này được sửa, báo cho người ở cột [cột Người dùng]". Mọi bảng dùng được (ví dụ báo sale khi Manager sửa ghi chú deal). Đi qua `notify.send` (kiểm quyền xem dòng, không báo cho chính người sửa, không chép giá trị ô vào nội dung đẩy); không báo khi thay đổi do công thức tính lại; gom theo dòng trong 10 phút.
 - "Đánh giá" đếm được, nên làm được checkpoint kiểu "không còn câu nào ở trạng thái Cần sửa". Lọc "Cần sửa" thành view để nhân sự biết câu nào phải làm lại.
-- Bình luận theo dòng cho Datahub: để sau (`update_v1.md`).
+- Bình luận theo dòng cho Datahub: để sau (`update_v1.2.md`).
 
 ## 6. Đánh giá cuối (thử việc)
 

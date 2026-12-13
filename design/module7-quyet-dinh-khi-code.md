@@ -19,7 +19,7 @@
 
 - Đạt. Cấu hình công khai lọc `column_id`, đáp án, điểm, `quiz`; gửi bài chỉ ghi cột của câu đang hiện và đã nối.
 - Giao 7A2: chuyển giao form theo datahub (mục 9, Module 1 mục 8); kiểm job xoá cứng thùng rác với bảng có form (khoá ngoại); thông báo chủ form khi cột nối câu bị xoá (mục 1.3, bắt buộc).
-- Báo chủ form khi bị spam: chỉ ghi nhật ký, không thông báo (dời, `update_v1.md`).
+- Báo chủ form khi bị spam: chỉ ghi nhật ký, không thông báo (dời, `update_v1.2.md`).
 
 ## 7A2 (22/11/2026, Sonnet)
 
@@ -70,7 +70,7 @@
 - **Xuất bản báo lỗi có cấu trúc:** `condition_option` (điều kiện trỏ lựa chọn không còn), `reveal_option`, `quiz_answer_invalid` (đáp án không phải lựa chọn của câu), cộng `option_missing` có sẵn (lựa chọn đã bị xoá khỏi cột).
 - **Hiển thị cho người:** `correct_answers` (người làm bài thấy khi form đóng) và `expected` của `form.grade.get` trả TÊN lựa chọn; `answers` của danh sách Phản hồi đã là tên (đọc bảng với `labels`).
 - **Trang điền `/f/<mã>`** (`pages/form/fill.tsx`): đứng riêng ngoài khung Shell (`shell.tsx` trả `<Outlet/>` trần cho đường `/f/`). Đã đăng nhập thì thử cửa nội bộ `GET /fill/:code`, `not_found` thì thử cửa công khai; chưa đăng nhập thì cửa công khai, không thấy thì hiện "Không tìm thấy form" kèm link đăng nhập (form nội bộ cũng trả không tìm thấy cho người chưa đăng nhập). Nháp: công khai ở `localStorage` (khoá `soe-form-draft:<mã>`, bọc try/catch), nội bộ `PUT /fill/:code/draft` sau 600 ms mỗi lần đổi. Điền sẵn: `?<param>=<giá trị>`; trường ẩn luôn lấy từ link, đè lên nháp. Lỗi theo câu hiện dưới câu và có thêm dải báo; hết giờ/đóng (`reason: form_*`) chuyển sang trang đóng; `rate_limited` hiện câu báo và giữ câu trả lời. Gửi lại ("Gửi phản hồi khác") tải lại form để lấy mã lượt mới; không hiện nút này ở bài kiểm tra.
-- **Tải file:** chỉ form công khai (`form.public.upload_*`); form nội bộ chưa có lệnh tải file nên ô Đính kèm hiện ghi chú (dời, `update_v1.md`).
+- **Tải file:** chỉ form công khai (`form.public.upload_*`); form nội bộ chưa có lệnh tải file nên ô Đính kèm hiện ghi chú (dời, `update_v1.2.md`).
 - **Sửa test cũ theo mã:** `form-quiz.test.ts` kỳ vọng `answer` của JSON/nhân bản là mã (`o_…`) thay vì tên.
 
 

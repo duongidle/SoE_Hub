@@ -14,7 +14,7 @@ Brief mục 16 đã có gần hết từ các module trước: đổi mật kh�
 1. Feedback (mục 1–3).
 2. Hai chỗ vá Cài đặt (mục 4).
 
-Không thêm cài đặt hệ thống mới. Hằng số còn viết cứng (giới hạn metric, giữ thông báo) vẫn ở `update_v1.md`.
+Không thêm cài đặt hệ thống mới. Hằng số còn viết cứng (giới hạn metric, giữ thông báo) vẫn ở `update_v1.2.md`.
 
 ## 1. Gửi feedback
 

@@ -38,10 +38,10 @@ Nguồn: brief mục 14 Workspace ("phân việc cho nhân viên, như một ứ
 | 11 | Deals có cột **Việc tiếp theo**, **Hạn việc tiếp theo** do hệ thống điền; view "Deal mở chưa có việc tiếp theo" | Khuê: bảng Deals không thêm cột |
 | 12 | Bảng việc là **nguồn của engine chỉ số** (dashboard, checkpoint) | Mới |
 | 13 | **Mẫu list** và **áp mẫu vào một dòng/deal** bằng tay; tự động theo sự kiện để Automation | Khuê dời mẫu |
-| 14 | **Web Push** kéo từ `update_v1.md` vào Stage 10 | Mới |
+| 14 | **Web Push** kéo từ `update_v1.2.md` vào Stage 10 | Mới |
 | 15 | Điện thoại: **Hôm nay, Inbox, nhập nhanh, chi tiết việc** phải chạy tốt ở 375px | Mới |
 | 16 | Không nhập việc từ công cụ khác (team đang làm tay); **AI qua MCP đủ để tự điền việc** (mục 10) | Mới |
-| 17 | Habit, Countdown, đồng soạn thời gian thực, lịch hai chiều: dời (`update_v1.md`) | Giữ dời |
+| 17 | Habit, Countdown, đồng soạn thời gian thực, lịch hai chiều: dời (`update_v1.2.md`) | Giữ dời |
 
 ## 1. Khái niệm
 
@@ -507,9 +507,9 @@ Nhắc hẹn gắn được vào một việc (`object_type = task`). Khi tạo 
 
 Đi qua registry. Module nguồn truyền tên và tuỳ chọn: người nhận, người giao, list, nhóm, ưu tiên, thời hạn, dòng gắn, loại, việc cha, cờ chỉ người thật tick, nguồn (module + link về đối tượng gốc); kèm `Idempotency-Key`. Thiếu thông tin thì việc vào Inbox (mục 2.1). Dùng cho Deal, Onboarding, Form, nhắc hẹn, AI, áp mẫu.
 
-## 6. Bình luận (phần chung, kéo từ `update_v1.md` vào Stage 10) · [Lõi] [Khó đảo]
+## 6. Bình luận (phần chung, kéo từ `update_v1.2.md` vào Stage 10) · [Lõi] [Khó đảo]
 
-Một engine cho mọi đối tượng: **việc**, **list**, **dòng Datahub** (kể cả Deals). Thay mục "Bình luận theo dòng cho Datahub" đang dời ở `update_v1.md` (Module 9 mục 5).
+Một engine cho mọi đối tượng: **việc**, **list**, **dòng Datahub** (kể cả Deals). Thay mục "Bình luận theo dòng cho Datahub" đang dời ở `update_v1.2.md` (Module 9 mục 5).
 
 - Bảng `comments` (đối tượng, tác giả, nội dung có định dạng đơn giản, đính kèm tối đa 5 file, cha, ngày sửa, `anchor`, `resolved`). Quyền xem = quyền xem đối tượng, kiểm lúc đọc (dòng Datahub theo khoá phân chia).
 - **Hai dạng comment trên việc:**
@@ -555,9 +555,9 @@ Loại thông báo (`defineNotification`, Module 6 mục 3.1):
 - **Bản tin 08:00** (Module 6 mục 5.5) thêm: số việc đến hạn hôm nay, số việc quá hạn, số việc chờ mình duyệt, số việc còn trong Inbox, họp hôm nay, số deal mình Leading đang mở mà chưa có việc tiếp theo.
 - **Họp:** nhắc trước giờ bắt đầu 15 phút (mục 3.12).
 - Thông báo về việc riêng tư chỉ tới chủ.
-- **Nhắc hạn việc** cần tổng quát hoá engine nhắc hạn của Module 6: hiện engine chỉ đọc bảng Deals/KPI theo `role_set` (`notification/catalog.ts`). Thêm nguồn là bảng việc, giữ chống gửi trùng và chạy bù. Chiến dịch nhắc tự dựng trên bảng bất kỳ vẫn để sau (`update_v1.md`).
+- **Nhắc hạn việc** cần tổng quát hoá engine nhắc hạn của Module 6: hiện engine chỉ đọc bảng Deals/KPI theo `role_set` (`notification/catalog.ts`). Thêm nguồn là bảng việc, giữ chống gửi trùng và chạy bù. Chiến dịch nhắc tự dựng trên bảng bất kỳ vẫn để sau (`update_v1.2.md`).
 
-**Web Push** (kéo từ `update_v1.md` vào Stage 10, Dương chốt 09/12): làm đúng Module 6 mục 1, 5.2, 8: VAPID, service worker, manifest để **cài SoE Hub như ứng dụng** (PWA), bảng `push_subscriptions`, danh sách thiết bị, gửi thử, giờ yên lặng. Áp cho **mọi** thông báo của hệ thống, không riêng Workhub. Không chạy offline. Dev thử trên Chrome (localhost được phép); iPhone cần cài lên màn hình chính và domain HTTPS, kiểm thật khi lên VPS.
+**Web Push** (kéo từ `update_v1.2.md` vào Stage 10, Dương chốt 09/12): làm đúng Module 6 mục 1, 5.2, 8: VAPID, service worker, manifest để **cài SoE Hub như ứng dụng** (PWA), bảng `push_subscriptions`, danh sách thiết bị, gửi thử, giờ yên lặng. Áp cho **mọi** thông báo của hệ thống, không riêng Workhub. Không chạy offline. Dev thử trên Chrome (localhost được phép); iPhone cần cài lên màn hình chính và domain HTTPS, kiểm thật khi lên VPS.
 
 ## 8. Workload và Google Calendar
 
@@ -837,7 +837,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, nhánh "xe
 - Postgres riêng cho load test, cấu hình như VPS 4 GB: `shared_buffers = 1GB`, `effective_cache_size = 2GB`, `work_mem = 4MB`, `max_parallel_workers_per_gather = 0` (mỗi truy vấn một nhân, như 2 vCPU đang bận).
 - **Ngưỡng trên máy dev bằng một phần ba ngưỡng VPS** để bù máy mạnh hơn: mọi màn chính dưới **100 ms** phía server, tìm kiếm dưới **150 ms**, mỗi lệnh ghi dưới **20 ms**. Chưa đạt thì chưa đóng Stage 10.
 - Script load test nằm trong repo (`apps/api/src/scripts/`), chạy lại được bằng một lệnh; kết quả và mã commit ghi vào `progress.md`.
-- **Chấp nhận ở v1** (Opus 11/12/2026, 500k việc, p95 60 lượt, đợt 2): Workload nhân viên một trang 20 người của Manager 286 ms (Leader 142 ms); Ctrl+K tìm từ khoá khớp cùng lúc tag, list và việc 172 ms; trang Các list sắp theo cờ của Manager có 1.000 list 186 ms (trang 1 mặc định 13 ms); bộ lọc nâng cao, đếm và tổng của Manager cả cây tới 135 ms. Nguồn chỉ số Việc khi cache lạnh: Manager 956 ms, Leader 267 ms, User 120 ms; ngưỡng 100 ms áp cho màn đọc việc, không áp cho tính chỉ số. Để `update_v1.md`: tính sẵn tiến độ list và Workload theo nhóm, bảng chỉ số tính sẵn của nguồn Việc.
+- **Chấp nhận ở v1** (Opus 11/12/2026, 500k việc, p95 60 lượt, đợt 2): Workload nhân viên một trang 20 người của Manager 286 ms (Leader 142 ms); Ctrl+K tìm từ khoá khớp cùng lúc tag, list và việc 172 ms; trang Các list sắp theo cờ của Manager có 1.000 list 186 ms (trang 1 mặc định 13 ms); bộ lọc nâng cao, đếm và tổng của Manager cả cây tới 135 ms. Nguồn chỉ số Việc khi cache lạnh: Manager 956 ms, Leader 267 ms, User 120 ms; ngưỡng 100 ms áp cho màn đọc việc, không áp cho tính chỉ số. Để `update_v1.2.md`: tính sẵn tiến độ list và Workload theo nhóm, bảng chỉ số tính sẵn của nguồn Việc.
 
 ## 13. Kiểm thử
 
@@ -914,7 +914,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, nhánh "xe
 
 ## 15. Không làm, để sau
 
-Ghi cùng ở `update_v1.md` mục Module 10.
+Ghi cùng ở `update_v1.2.md` mục Module 10.
 
 | Việc | Lý do / khi nào cần |
 |---|---|
@@ -970,11 +970,11 @@ Mỗi đợt chia bước con hai agent Sonnet như mọi stage; kế hoạch b�
 | Module 3: nguồn chỉ số là bảng Datahub | Thêm nguồn hệ thống "Việc" (chỉ việc công) | Module 3 (ghi chú đầu file) |
 | Module 4: không gắn việc; cột "Việc tiếp theo" gõ tay, không trong template | Mục Việc và Bình luận ở ngăn chi tiết deal; template có Việc tiếp theo, Hạn việc tiếp theo (hệ thống điền); view "Chưa có việc tiếp theo"; màn Việc theo deal | Module 4 (ghi chú đầu file) |
 | Module 5 mục 12: 7 tool chọn lọc | Thêm 6 tool Workhub (mục 10) | Module 5 (ghi chú đầu file) |
-| Module 6 mục 14: Web Push dời; nhắc hạn chỉ cho Deals/KPI; bản tin "sau này: việc đến hạn (M10)" | Web Push làm ở Stage 10 cho mọi thông báo; nhắc hạn đọc thêm bảng việc; bản tin thêm mục Workhub; nhắc hẹn gắn việc, "Tạo thành việc" | Module 6 (ghi chú đầu file), `update_v1.md` |
+| Module 6 mục 14: Web Push dời; nhắc hạn chỉ cho Deals/KPI; bản tin "sau này: việc đến hạn (M10)" | Web Push làm ở Stage 10 cho mọi thông báo; nhắc hạn đọc thêm bảng việc; bản tin thêm mục Workhub; nhắc hẹn gắn việc, "Tạo thành việc" | Module 6 (ghi chú đầu file), `update_v1.2.md` |
 | Module 7: form không tạo gì ngoài dòng phản hồi | Tuỳ chọn "Mỗi phiếu gửi tạo một việc" | Module 7 (ghi chú đầu file) |
 | Module 8: Knowledge dùng Tiptap riêng | Editor kiểu Notion của Workhub làm thành gói dùng chung, Knowledge chuyển sang dùng (đợt 2) | Module 8 (ghi chú đầu file) |
 | Module 9 mục 4, 9: Onboarding tự lưu hoàn thành, tự nhắc; "không làm sẵn gì ở Workspace" | Onboarding là lớp hiển thị; việc onboard là việc Workhub trong list "Onboarding – <tên>", cờ chỉ người thật tick | Module 9 (ghi chú đầu file) |
-| `update_v1.md`: Web Push, bình luận theo dòng Datahub dời | Gỡ khỏi `update_v1.md`, làm ở Stage 10; thêm mục Module 10 cho phần dời (mục 15) | `update_v1.md` |
+| `update_v1.2.md`: Web Push, bình luận theo dòng Datahub dời | Gỡ khỏi `update_v1.2.md`, làm ở Stage 10; thêm mục Module 10 cho phần dời (mục 15) | `update_v1.2.md` |
 | `CLAUDE.md` bảng Stage: M10 cần 4, 6; thiết kế "Chưa" | Cần 0, 1, 2, 3, 4, 5, 6, 7, 9; "Đã chốt" | `CLAUDE.md` |
 
 ## 18. Câu hỏi còn mở

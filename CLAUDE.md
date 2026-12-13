@@ -12,7 +12,7 @@ Quy mô: 15–20 người dùng thường xuyên, nhiều người dùng thỉnh
 | `examples/` | **Dữ liệu thật của Base** (deal, com, onboarding, chính sách). Mọi agent đọc tự do (Dương cho phép 18/11/2026). Không sửa. **Không bao giờ commit** file hay dữ liệu lấy từ đây (kể cả fixture, snapshot test), không đưa ra dịch vụ ngoài |
 | `design/moduleX-<ten>.md` | Thiết kế đã chốt của từng module; `moduleX-quyet-dinh-khi-code.md`: quyết định khi code (tra khi cần) |
 | `design/quy-dinh-chung.md` | Quy định đã chốt ảnh hưởng nhiều module (kiến trúc, phân quyền, Datahub, Deal, AI). Đọc khi thiết kế, hoặc khi code/rà việc chạm phân quyền, chia sẻ, công thức, Deal, AI |
-| `design/update_v1.md` | Phần thiết kế đã chốt nhưng dời khi rà phạm vi stage; làm thành update đầu tiên sau phiên bản đầu (Dương chốt 22/11/2026). Mỗi lần dời thì ghi vào đây |
+| `design/update_v1.2.md` | Phần thiết kế đã chốt nhưng dời; là phạm vi của v1.2 (đổi tên từ `update_v1.md` khi đóng v1, 14/12/2026). Mỗi lần dời thì ghi vào đây |
 | `design/stage12.md` | Việc giao diện Dương nêu khi dùng thử, gom để Stage 12 làm một lượt. Mỗi lần dời việc giao diện sang Stage 12 thì ghi vào đây |
 | `design/kinh-nghiem-quyet-dinh.md` | Kinh nghiệm ra quyết định (tiết kiệm token, gọn, linh hoạt): đọc trước khi thiết kế module và trước khi giao mỗi bước con |
 | `design/kiem-thu.md` | Chi tiết kiểm thử cuối stage, test chập chờn, điện thoại |
@@ -59,7 +59,8 @@ Mục đích: hết quota giữa chừng thì phiên mới đọc `progress.md` 
 ## Phiên bản
 
 - **v0.1** (hoàn thiện 05/12/2026, Dương chốt): bản đầu tiên để dùng thử (MVP), gồm Stage 0–9, 11, 12 và đợt sửa giao diện 12H. Mọi test cả bộ pass (vitest, e2e desktop, e2e điện thoại luồng điền form); số liệu và mã commit ở `progress.md`.
-- **v1** (update đầu tiên, đang làm): `design/update_v1.md` + Workhub (Module 10, Stage 10). Kết thúc bằng một lượt kiểm thử cả bộ như v0.1.
+- **v1** (đóng 14/12/2026, Dương chốt): Workhub (Module 10), Automation (Module 13), các việc dời của v0.1, sửa theo feedback nội bộ và đợt sửa giao diện V1-U (top bar một dải, dải lọc, thanh trái thống nhất). Kiểm thử cả bộ (vitest, e2e) chạy 13/12; sửa nhỏ sau đó Dương test tay. Đã push `dev` và `main`.
+- **v1.2** (tiếp theo): `design/update_v1.2.md`.
 - Mỗi phiên bản đóng gói việc kiểm thử: chỉ gọi là xong khi kiểm thử cả bộ pass, rồi push `dev` và `main`.
 
 ## Module và stage
@@ -78,10 +79,10 @@ Module sau chỉ dựa vào module trước nên code lần lượt; thiết k�
 | 7 | M7 `module7-dynamic-form.md` | 2, 3, 5, 6 | Builder kéo thả, form công khai, nháp, chấm điểm, nguồn dữ liệu, JSON | Đã chốt | Đã xong (bản rút gọn mục 14) |
 | 8 | M8 `module8-knowledge-aihub.md` | 1, 5, 6 | Đăng → kiểm tra → duyệt → xuất bản; Knowledge; AI Hub | Đã chốt | Đã xong |
 | 9 | M9 `module9-onboarding.md` | 1, 2, 3, 5, 6, 7 | Lộ trình, checkpoint bằng engine chỉ số, bài test và form, theo dõi chung | Đã chốt | Đã xong |
-| 10 | M10 `module10-workspace.md` | 0, 1, 2, 3, 4, 5, 6, 7, 9 | Workhub: giao việc, task list, việc theo deal, Web Push; Onboarding thành lớp hiển thị. **Thuộc v1**, ba đợt (mục 16) | Đã chốt | Chức năng ba đợt xong (12/12); chờ giao diện mới của Dương, rồi e2e Workhub một lượt |
+| 10 | M10 `module10-workspace.md` | 0, 1, 2, 3, 4, 5, 6, 7, 9 | Workhub: giao việc, task list, việc theo deal, Web Push; Onboarding thành lớp hiển thị. **Thuộc v1**, ba đợt (mục 16) | Đã chốt | Đã xong (v1) |
 | 11 | M11 `module11-cai-dat-feedback.md` | 0, 1, 5, 6, 12 | Feedback (nút "?", hộp Admin), trang Phân quyền bổ sung. **Code trước Stage 10** (Dương 28/11) | Đã chốt | Đã xong |
 | 12 | M12 `module12-giao-dien.md` | tất cả | Làm lại giao diện theo concept Luminous Bento, rà toàn bộ chuẩn giao diện | Đã chốt | Đã xong |
-| 13 | M13 `module13-automation.md` | 0, 1, 2, 4, 5, 6, 7, 10 | Automation: trigger, canvas, node (gồm JavaScript), webhook vào, HTTP ra, automation của Quản lý Deal (Admin hoặc chủ cây sửa) và cá nhân; nhắc hạn Deal thành automation mẫu. Làm trên nhánh `automation` | Đã chốt | Xong trên nhánh `automation` (13/12, 13A–13F), chờ Dương cho gộp về `dev` |
+| 13 | M13 `module13-automation.md` | 0, 1, 2, 4, 5, 6, 7, 10 | Automation: trigger, canvas, node (gồm JavaScript), webhook vào, HTTP ra, automation của Quản lý Deal (Admin hoặc chủ cây sửa) và cá nhân; nhắc hạn Deal thành automation mẫu. Đã gộp về `dev` | Đã chốt | Đã xong (v1, gộp `dev` 13/12) |
 
 **Bước con:** stage lớn chia bước con để giao việc. **Chia bước con to** (Dương chốt 20/11/2026): mỗi bước con là một khối chức năng trọn vẹn, làm bằng hai agent Sonnet (mục "Phân vai khi code"), không chia nhỏ theo từng màn hay từng lệnh; mỗi lần giao là một lần Sonnet đọc lại từ đầu. danh sách và trạng thái ở `progress.md` mục "Đang làm", cột "Code" ở bảng trên ghi bước đang làm. Xong một bước con thì cập nhật cả hai chỗ. **Mọi stage có giao diện kết thúc bằng một bước con kiểm thử riêng** (như 2E), không gộp với bước có code.
 

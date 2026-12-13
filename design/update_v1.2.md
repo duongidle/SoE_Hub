@@ -1,6 +1,6 @@
-# Update v1 — việc dời sau phiên bản đầu
+# Update v1.2 — việc dời sau v1
 
-> Tạo 22/11/2026 (Dương yêu cầu). Gom những phần **đã có trong thiết kế đã chốt nhưng dời** để Stage chạy nhanh. Ban đầu là đợt update đầu tiên sau v0.1. **v1 hoàn thiện 13/12/2026 (Dương chốt)**; các dòng còn lại dưới đây là việc sau v1. Rà lại 13/12/2026: bỏ dòng đã xong hoặc đã có cách khác (Automation, Workhub đợt 3, ⌘K).
+> Tạo 22/11/2026 (Dương yêu cầu). Gom những phần **đã có trong thiết kế đã chốt nhưng dời** để Stage chạy nhanh. Ban đầu là đợt update đầu tiên sau v0.1. **v1 đóng 14/12/2026 (Dương chốt); file đổi tên từ `update_v1.md` thành `update_v1.2.md`**: các dòng dưới đây là việc của v1.2 và sau. Rà lại 13/12/2026: bỏ dòng đã xong hoặc đã có cách khác (Automation, Workhub đợt 3, ⌘K).
 > Quy định: mỗi lần rà phạm vi mà dời một phần thiết kế, ghi vào đây (module, mục thiết kế gốc, lý do dời, lúc nào cần). Làm xong thì xoá dòng. Lỗi nhỏ, nợ kỹ thuật ngắn hạn vẫn ở `progress.md` "Còn nợ".
 
 ## Module 4 — Quản lý Deal
@@ -9,6 +9,7 @@
 |---|---|---|
 | Bù cột 4.7 còn lại cho cây đang chạy (cột team thành công thức) | Module 4, 4.7 | `Mã ngoài` (13B-2), `Trần % com` và quy tắc com 13/12 (V1-L1) đã bù; phần còn lại kiểm trước khi nhập dữ liệu thật |
 | Automation mẫu "BPM → Deals": webhook vào + `deal.upsert` (ánh xạ trường bằng biến), đổi nhãn vai trò/Loại deal bằng điều kiện hoặc công thức, lập lịch đợt (node `payment.schedule` hoặc `operation.call`), tìm đợt theo mã ngoài trước `payment.confirm` | Module 4 mục 14, Module 13 | Thay bảng ánh xạ BPM và key API của cây (Dương 13/12). Làm khi có body mẫu thật từ BPM và BPM gửi được webhook |
+| Index cá nhân `Doanh thu Tổng` đọc `Doanh thu theo người` như Index team (bỏ đợt chưa xác nhận) | Module 4 Index/KPI (Index team đổi 14/12) | Chờ Dương quyết; hiện cộng Index cá nhân của team có thể lớn hơn số team |
 | Đợt nối BPM: 1 pháp nhân = 1 deal, `Ngày hoàn thành meeting` (CR theo Meeting done), đồng bộ tiền về | Module 4 mục 14 (GitHub issue #2) | Đổi mô hình Deals một lần khi nối BPM |
 | Sinh lại snapshot drizzle còn thiếu (0021–0039, 0042, 0048, 0050–0052; migration viết tay) | — | Khi `drizzle-kit` chạy được; kiểm `db:generate` không sinh diff thừa |
 

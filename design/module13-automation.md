@@ -196,7 +196,7 @@ Timeout 10 giây; phản hồi ≤ 1 MB; chặn địa chỉ nội bộ/loopback
 ## 12. Google Sheet
 
 - Bản đầu: Apps Script `onEdit`/hẹn giờ → `UrlFetchApp` bắn vào webhook automation; automation → node HTTP gọi Apps Script Web App (`doPost`). Hướng dẫn kèm script mẫu ở `docs/automation-google-sheet.md`. Không tốn công làm thêm.
-- Node Google Sheet riêng làm sau: đã có kết nối Google của Workhub (`workspace/google/client.ts`), cần thêm quyền `spreadsheets`, node Đọc/Thêm/Sửa dòng, trigger "dòng mới" bằng hỏi định kỳ, và Google Cloud project của công ty (Dương lo). Ghi ở `update_v1.md`.
+- Node Google Sheet riêng làm sau: đã có kết nối Google của Workhub (`workspace/google/client.ts`), cần thêm quyền `spreadsheets`, node Đọc/Thêm/Sửa dòng, trigger "dòng mới" bằng hỏi định kỳ, và Google Cloud project của công ty (Dương lo). Ghi ở `update_v1.2.md`.
 
 ## 13. Không làm, để sau
 

@@ -89,4 +89,4 @@ function doPost(e) {
 
 - Mỗi webhook 60 lần mỗi phút. Nhiều dòng sửa cùng lúc thì gom lại trong Apps Script (một lần gửi một mảng, automation dùng bước **Lặp** đi từng phần tử, tối đa 500).
 - Secret và khoá Kết nối không nằm trong JSON xuất/nhập của automation.
-- Node Google Sheet riêng (đọc, thêm, sửa dòng, trigger "dòng mới") làm sau, xem `design/update_v1.md`.
+- Node Google Sheet riêng (đọc, thêm, sửa dòng, trigger "dòng mới") làm sau, xem `design/update_v1.2.md`.
