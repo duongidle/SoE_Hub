@@ -132,7 +132,7 @@ export interface DepartedItem { id: string; name: string; status: string; priori
 export interface DepartedPage { items: DepartedItem[]; total: number; page: number; page_size: number; people: DepartedPerson[] }
 export interface SourceColumn { key: string; name: string; kind: string; type_label: string | null; options: { id: string; name: string }[] | null }
 
-export interface ListBrief { id: string; name: string; kind: string; status: string; icon?: string | null; color?: string | null; pinned?: boolean; my_role?: string | null }
+export interface ListBrief { id: string; name: string; kind: string; status: string; icon?: string | null; color?: string | null; pinned?: boolean; my_role?: string | null; /** Open tasks in the list that this person may see. */ open_count?: number }
 
 export interface FolderBrief { id: string; name: string; scope: "shared" | "personal"; parent_id: string | null; icon: string | null; color: string | null; position: number; version: number; list_ids: string[]; can_change: boolean }
 

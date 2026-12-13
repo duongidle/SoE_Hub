@@ -31,7 +31,8 @@ function ListButton({ l, active, depth, onPick, onMove, onDuplicate }: { l: List
           <span aria-hidden className="size-2 rounded-[3px] bg-faint" style={l.color ? { background: l.color } : undefined} />
         </span>
         {l.pinned && <Pin size={11} aria-hidden className="shrink-0 text-faint" />}
-        <span className="truncate">{l.name}</span>
+        <span className="min-w-0 flex-1 truncate">{l.name}</span>
+        {!!l.open_count && <span className="shrink-0 text-xs tabular-nums text-faint">{l.open_count}</span>}
       </button>
       <Menu trigger={<button type="button" aria-label={`Thao tác với list ${l.name}`} className="absolute right-1 grid size-7 place-items-center rounded-md bg-card text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"><MoreHorizontal size={14} aria-hidden /></button>}>
         <MenuItem onSelect={() => void act(() => put(`/workspace/lists/${l.id}/pin`, { pinned: !l.pinned }))}>{l.pinned ? "Bỏ ghim" : "Ghim lên đầu"}</MenuItem>
