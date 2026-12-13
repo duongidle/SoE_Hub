@@ -361,6 +361,11 @@ export const onboardingOperations = [
         await ctx.db.execute(sql`INSERT INTO onb_weeks (id, plan_id, stage_id, week_no, name, goal, is_break) VALUES (${newId()}::uuid, ${pid}::uuid, ${stage}::uuid, ${i.week_no}::int, ${i.name ?? "Tuần nghỉ"}, NULL, true)`);
       }
       if (plan.staffId) {
+        // The occurrences of the weeks that moved move with them (date, and so the tick the person already gave), one by one from the far end so (item, date) never collides.
+        if (plan.startDate) {
+          const moving = (await ctx.db.execute(sql`/*scope:system*/ SELECT id FROM onb_occurrences WHERE plan_id = ${pid}::uuid AND ((on_date - ${plan.startDate}::date) / 7 + 1) >= ${from}::int ORDER BY on_date ${i.is_break ? sql`DESC` : sql`ASC`}`)).rows as { id: string }[];
+          for (const { id } of moving) await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_occurrences SET on_date = on_date + ${dir * 7}::int WHERE id = ${id}::uuid`);
+        }
         await syncOccurrences(ctx.db, plan);
         await syncTasks(ctx.db, plan);
         if (plan.status === "active") await materializePlan(ctx.db, plan, new Date(), ctx.requestId);

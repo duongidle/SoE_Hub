@@ -441,4 +441,22 @@ describe("onboarding 9C", () => {
     await leader("onboarding.plan.week_break", { plan_id: id, week_no: 2, is_break: false });
     expect(await dateOf("Việc 2")).toBe(before);
   });
+
+  it("a ticked item moves with its week: one occurrence, still done, on the new date (not a done one on the old date plus an open one on the new)", async () => {
+    const id = await runPlan([{ name: "W1", items: [{ name: "Việc 1", weekday: 1 }] }, { name: "W2", items: [{ name: "Việc 2", weekday: 1 }] }], []);
+    const of = async () => occurrences(await leader("onboarding.plan.get", { plan_id: id })).filter((o: any) => o.item === "Việc 2");
+    const [first] = await of();
+    await staff("onboarding.item.tick", { occurrence_id: first.id });
+    await leader("onboarding.plan.week_break", { plan_id: id, week_no: 2, is_break: true });
+    const moved = await of();
+    expect(moved).toHaveLength(1);
+    expect(moved[0].id).toBe(first.id);
+    expect(moved[0].done_at).not.toBeNull();
+    expect((new Date(`${moved[0].on_date}T00:00:00Z`).getTime() - new Date(`${first.on_date}T00:00:00Z`).getTime()) / 86400000).toBe(7);
+    await leader("onboarding.plan.week_break", { plan_id: id, week_no: 2, is_break: false });
+    const back = await of();
+    expect(back).toHaveLength(1);
+    expect(back[0].on_date).toBe(first.on_date);
+    expect(back[0].done_at).not.toBeNull();
+  });
 });
