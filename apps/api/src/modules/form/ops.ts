@@ -118,20 +118,10 @@ export const ListStats = z.object({
   drafts: z.number().int().describe("Số form còn là bản nháp."),
   quiz_forms: z.number().int().describe("Số form bài kiểm tra."),
   pending_grade: z.number().int().describe("Tổng phiếu chờ chấm của các form bài kiểm tra."),
-  avg_score: z.number().nullable().describe("Điểm trung bình của mọi phiếu đã chấm xong của các form bài kiểm tra (bản đã xuất bản), quy về thang 100. null khi chưa có phiếu nào chấm xong."),
 });
 
-/** Figures over ALL forms of the list scope (not a page): the strip on top of the list. The average is pooled over the graded sheets, with the same formula (`avgScoreSql`) as the cards and the Phản hồi tab. */
-export async function listStats(db: Executor, items: { id: string; state: string; response_count: number; responses_7d: number; is_quiz: boolean; pending_grade: number | null }[]): Promise<z.infer<typeof ListStats>> {
-  let avg: number | null = null;
-  if (items.length > 0) {
-    const r = await db.execute(sql`/*scope:system*/ SELECT ${avgScoreSql(sql`true`)} AS avg_score
-      FROM forms f JOIN form_versions fv ON fv.form_id = f.id AND fv.version = f.published_version AND coalesce(fv.config->'quiz'->>'enabled', 'false') = 'true'
-      JOIN form_scores s ON s.form_id = f.id AND s.row_id IN (SELECT id FROM dh_rows WHERE table_id = f.table_id AND deleted_at IS NULL)
-      WHERE f.id = ANY(${`{${items.map((f) => f.id).join(",")}}`}::uuid[])`);
-    const v = (r.rows[0] as Raw | undefined)?.avg_score;
-    avg = v === null || v === undefined ? null : round(Number(v));
-  }
+/** Figures over ALL forms of the list scope (not a page): the strip on top of the list. */
+export function listStats(items: { id: string; state: string; response_count: number; responses_7d: number; is_quiz: boolean; pending_grade: number | null }[]): z.infer<typeof ListStats> {
   return {
     open: items.filter((f) => f.state === "open").length,
     responses_7d: items.reduce((n, f) => n + f.responses_7d, 0),
@@ -139,7 +129,6 @@ export async function listStats(db: Executor, items: { id: string; state: string
     drafts: items.filter((f) => f.state === "draft").length,
     quiz_forms: items.filter((f) => f.is_quiz).length,
     pending_grade: items.reduce((n, f) => n + (f.pending_grade ?? 0), 0),
-    avg_score: avg,
   };
 }
 
@@ -500,7 +489,7 @@ export const formManageOperations = [
         const last = r.last_at ? new Date(r.last_at as string | Date).toISOString() : null;
         items.push(await summary(ctx.db, f, { responses: r.responses as number, last, tableName: (r.table_name as string | null) ?? null, datahubId: (r.table_datahub_id as string | null) ?? null, alive: r.table_alive === null ? true : !!r.table_alive, stats: stats.get(f.id)! }));
       }
-      return { items, nextCursor: null, total: items.length, extra: { stats: await listStats(ctx.db, items) } };
+      return { items, nextCursor: null, total: items.length, extra: { stats: listStats(items) } };
     },
   }),
 

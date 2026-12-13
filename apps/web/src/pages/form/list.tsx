@@ -97,7 +97,7 @@ type Sort = "updated" | "latest" | "most";
 const SORT_LABEL: Record<Sort, string> = { updated: "Mới cập nhật", latest: "Phản hồi mới nhất", most: "Nhiều phản hồi nhất" };
 const sortForms = (list: FormBrief[], s: Sort) => (s === "updated" ? list : [...list].sort((a, b) => (s === "most" ? b.response_count - a.response_count : (b.last_response_at ?? "").localeCompare(a.last_response_at ?? ""))));
 
-/** The four figures on top, only read from the server (`stats` of `form.form.list`, over all forms). Chờ chấm and Điểm TB only exist with a quiz form (without one they are replaced by Bản nháp and Tổng phản hồi). */
+/** The figures on top, only read from the server (`stats` of `form.form.list`, over all forms). Chờ chấm only exists with a quiz form (without one it is replaced by Bản nháp and Tổng phản hồi). */
 function FormStats({ stats, total }: { stats: FormListStats; total: number }) {
   const items: StatItem[] = [
     { label: "Đang nhận", value: stats.open, sub: `trên ${total} form`, testid: "form-stat-open" },
@@ -106,7 +106,6 @@ function FormStats({ stats, total }: { stats: FormListStats; total: number }) {
   if (stats.quiz_forms > 0) {
     items.push(
       { label: "Chờ chấm", value: stats.pending_grade, sub: `${stats.quiz_forms} bài kiểm tra`, testid: "form-stat-pending" },
-      { label: "Điểm trung bình", value: stats.avg_score === null ? "—" : <>{num(stats.avg_score)}<span className="ml-0.5 text-sm font-medium text-muted-foreground">/100</span></>, testid: "form-stat-avg" },
     );
   } else {
     items.push(

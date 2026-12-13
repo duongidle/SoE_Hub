@@ -252,8 +252,8 @@ export interface FormBrief {
 export interface FormDetail extends FormBrief { draft: FormConfig; published: FormConfig | null; disabled_question_ids: string[]; max_columns: number | null }
 export interface PublishIssue { code: string; message: string; block_id?: string; column?: string }
 export const formKeys = { list: (trashed: boolean) => ["forms", trashed] as const, one: (id: string) => ["form", id] as const, targets: ["form-targets"] as const };
-/** Figures of the strip on top of the list, over ALL forms of the scope (server: `listStats`). avg_score: pooled over graded sheets, scale 100, null when none. */
-export interface FormListStats { open: number; responses_7d: number; responses_total: number; drafts: number; quiz_forms: number; pending_grade: number; avg_score: number | null }
+/** Figures of the strip on top of the list, over ALL forms of the scope (server: `listStats`). */
+export interface FormListStats { open: number; responses_7d: number; responses_total: number; drafts: number; quiz_forms: number; pending_grade: number }
 export interface FormList { items: FormBrief[]; stats: FormListStats }
 export const listForms = async (trashed = false): Promise<FormList> => {
   const r = await apiList<FormBrief>(`/forms${trashed ? "?trashed=true" : ""}`);

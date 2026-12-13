@@ -100,15 +100,8 @@ describe("form list stats (one place: the server)", () => {
     });
     expect(stats.quiz_forms).toBe(2);
     expect(stats.responses_total).toBe(4);
-    // Pooled over the three graded sheets (66.67, 100, 100), not the mean of the two averages (83.33).
-    expect(stats.avg_score).toBeCloseTo(88.89, 1);
-    // Not by page: the same numbers from the Phản hồi tab of each quiz.
-    let sum = 0, n = 0;
-    for (const f of [quiz, quiz2]) { const s = (await leader("form.response.summary", { form_id: f.id })).quiz; sum += s.avg_score * s.graded; n += s.graded; }
-    expect(stats.avg_score).toBeCloseTo(sum / n, 1);
-    // No quiz graded yet: null.
+    // No quiz form: zero.
     const lone = await as(t, org.mgrA.id, "web")("form.form.list", {});
-    expect(lone.extra.stats.avg_score).toBeNull();
     expect(lone.extra.stats.quiz_forms).toBe(0);
   });
 });
