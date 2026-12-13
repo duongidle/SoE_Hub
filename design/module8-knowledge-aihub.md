@@ -46,6 +46,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 | Nội dung | Tiptap: đề mục, danh sách, đậm/nghiêng, link, ảnh, bảng, khối code, khối ghi chú |
 | Danh mục | **Ứng dụng Base** / **Nghiệp vụ** (brief mục 11) / **Cập nhật tính năng** (changelog sản phẩm; Dương thêm 13/12/2026 theo góp ý của Khuê) |
 | Loại bài | **Hướng dẫn** / **Use case**. (Bài học deal, Hỏi đáp: để sau) |
+| Ảnh bìa | Không bắt buộc (thêm 14/12/2026, Dương). Ảnh tải lên (Module 0 file, jpg/png/webp, cắt hiển thị 16:9). Không có thì lấy ảnh đầu tiên trong nội dung; bài không có ảnh nào thì hiện bìa tự dựng theo màu và icon của danh mục (không lưu ảnh) |
 | Thẻ | Tự do, gợi ý thẻ đã có khi gõ |
 | Cho sale | Bật thì Guest mẫu Sale đọc được |
 | File đính kèm | File thường (Module 0); ai đọc được bài thì tải được |
@@ -60,7 +61,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 ### 3.3 Đọc
 
 - Trang đọc có mục lục từ đề mục, dòng chữ 65–75 ký tự (chuẩn giao diện), bài liên quan (cùng thẻ, cùng danh mục).
-- Trang chủ Knowledge: ô tìm, lọc danh mục/loại, **Mới trong tuần** (bài xuất bản hoặc cập nhật trong 7 ngày gần nhất; thay khối "bài mới", 13/12/2026). Khối "bài xem nhiều" đã bỏ ở V1-R4 theo giao diện mới; "Xem nhiều" còn là một cách sắp xếp.
+- Trang chủ Knowledge **bố cục trang tin** (Dương 14/12/2026, thay lưới thẻ; tham khảo trang tin công nghệ): (1) khối đầu: một bài nổi bật lớn bên trái (ảnh bìa lớn, tiêu đề đậm, tóm tắt, tác giả, thời gian; bài ghim nếu có, không thì bài mới cập nhật nhất) và 3–4 bài kế tiếp bên phải (chỉ tiêu đề + thời gian, ngăn bằng vạch); (2) danh sách bên dưới mỗi bài một hàng: ảnh bìa nhỏ trái, nhãn danh mục nhỏ trên tiêu đề, tiêu đề, tóm tắt 2 dòng, tác giả · thời gian · lượt xem (bỏ hàng chip danh mục/loại trên thẻ cũ); (3) cột phải: **Chủ đề hot** (thẻ gắn nhiều nhất), **Mới trong tuần** (bài xuất bản/cập nhật trong 7 ngày), **Xem nhiều** (đưa lại khối đã bỏ ở V1-R4). Khi đang tìm hoặc lọc thì bỏ khối đầu và cột phải, chỉ còn danh sách hàng kết quả. 375px: một cột (bài nổi bật, rồi danh sách; cột phải xuống cuối).
 - Thẩm mỹ đầu tư thêm ở Stage 12 (chuẩn giao diện: Knowledge là một trong ba chỗ được làm đẹp hơn).
 
 ### 3.4 Kiểm tra tự động
