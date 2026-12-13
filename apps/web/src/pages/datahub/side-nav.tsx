@@ -47,6 +47,10 @@ const ADD_BTN = "inline-flex size-6 items-center justify-center rounded-[7px] te
 /** The class of a small "+" button of a group head: hosts pass the trigger themselves (a plain button, or the trigger of a menu). */
 export const SIDE_ADD_BTN = ADD_BTN;
 
+/** The collapsed left panel: a 52px strip of icons (same for every module), and one icon button of it. */
+export const SIDE_RAIL_CLASS = "flex h-full w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-border-soft bg-card py-3";
+export const SIDE_ICON_CLASS = "relative inline-flex size-9 shrink-0 items-center justify-center rounded-[9px] text-muted-foreground hover:bg-muted hover:text-foreground";
+
 /** The class of one row of a left panel (Datahub, Quản lý Deal, Knowledge): 34px, icon 16 + text 13px, the open row tinted. */
 export const sideRowClass = (on: boolean, extra?: string) => cn("flex h-[34px] items-center gap-2 rounded-[9px] px-2.5 text-[13px] transition-colors", extra, on ? "bg-primary-soft font-semibold text-primary" : "text-foreground hover:bg-muted");
 
@@ -145,7 +149,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   if (openKind !== seenKind) { setSeenKind(openKind); if (openKind) setTab(openKind); }
   const shownTab = hasDash ? tab : "tables";
   const L = Link as unknown as React.ComponentType<Record<string, unknown>>;
-  const iconLink = "inline-flex size-9 items-center justify-center rounded-[9px] text-muted-foreground hover:bg-muted hover:text-foreground";
+  const iconLink = SIDE_ICON_CLASS;
   const tableLink = tables.find((t) => t.id === tableId) ?? first?.table ?? tables[0];
   const dashLink = dashboards?.find((t) => t.id === dashboardId) ?? first?.dashboard ?? dashboards?.[0];
   const extra = extraTabs ?? [];
