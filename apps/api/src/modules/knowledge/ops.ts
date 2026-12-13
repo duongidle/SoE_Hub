@@ -5,6 +5,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { canReadLive, checkOnly, isReviewer, listMine, liveFilter, loadPost, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
 import { articleKind, ArticleFields, ARTICLE_TYPES, CATEGORIES } from "./kind";
 import { noteOpened } from "../home/recent";
+import { updatedFilterInput } from "../publish/listing";
 import { relatedArticles, searchArticles, suggestTags } from "./search";
 
 const Id = z.uuid();
@@ -83,7 +84,7 @@ export const knowledgeOperations = [
   }),
   defineQuery({
     name: "knowledge.article.search",
-    summary: "Tìm và lọc bài Knowledge đã xuất bản: tìm toàn văn (không dấu, sai chính tả nhẹ vẫn ra), lọc danh mục, loại, thẻ, tác giả, cho sale; sắp theo độ khớp, mới nhất, xem nhiều.",
+    summary: "Tìm và lọc bài Knowledge đã xuất bản: tìm toàn văn (không dấu, sai chính tả nhẹ vẫn ra), lọc danh mục, loại, thẻ, tác giả, cho sale; sắp theo độ khớp, mới cập nhật (updated_desc; newest là tên cũ), cũ nhất (updated_asc), xem nhiều. updated_within: 7d, 6m, 9m, 12m hoặc custom (kèm updated_from/updated_to, YYYY-MM-DD); cập nhật = lần xuất bản gần nhất.",
     description: "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>).",
     permission: "knowledge:article:read",
     aiAllowed: true,
@@ -95,7 +96,8 @@ export const knowledgeOperations = [
       tag: z.string().max(60).optional(),
       author_id: Id.optional(),
       for_sale: z.coerce.boolean().optional(),
-      sort: z.enum(["relevance", "newest", "views"]).default("relevance"),
+      sort: z.enum(["relevance", "newest", "updated_desc", "updated_asc", "views"]).default("relevance"),
+      ...updatedFilterInput,
       limit: z.coerce.number().int().min(1).max(50).default(20),
       cursor: z.string().max(20).optional(),
     }),

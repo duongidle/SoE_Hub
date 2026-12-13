@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Actor } from "@soe/shared";
 import type { HandlerCtx } from "../../core/types";
 import { liveFilter, viewerOf } from "../publish/engine";
+import { updatedOrder, updatedWhere, type UpdatedFilter } from "../publish/listing";
 import { articleKind } from "./kind";
 
 type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -19,14 +20,14 @@ export function tsQueryOf(q: string): string | null {
   return toks.length ? toks.map((t) => `${t}:*`).join(" & ") : null;
 }
 
-export interface SearchInput {
+export interface SearchInput extends UpdatedFilter {
   q?: string;
   category?: string;
   type?: string;
   tag?: string;
   author_id?: string;
   for_sale?: boolean;
-  sort: "relevance" | "newest" | "views";
+  sort: "relevance" | "newest" | "updated_desc" | "updated_asc" | "views";
   limit: number;
   offset: number;
 }
@@ -54,8 +55,10 @@ export async function searchArticles(ctx: HandlerCtx<Actor>, i: SearchInput): Pr
   if (i.tag) where.push(sql`${i.tag.trim().toLowerCase()} = ANY(p.live_tags)`);
   if (i.author_id) where.push(sql`p.author_id = ${i.author_id}::uuid`);
   if (i.for_sale !== undefined) where.push(i.for_sale ? sql`p.live_facets->>'for_sale' = 'true'` : sql`COALESCE(p.live_facets->>'for_sale', 'false') <> 'true'`);
+  const upd = updatedWhere(i);
+  if (upd) where.push(upd);
   const score = tsq ? sql`(ts_rank_cd(COALESCE(p.tsv, ''::tsvector), to_tsquery('soe_simple'::regconfig, ${tsq})) + 0.5 * word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(p.live_title))))` : sql`0`;
-  const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "views" ? sql`p.view_count DESC, p.live_at DESC, p.id` : sql`p.live_at DESC, p.id`;
+  const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "views" ? sql`p.view_count DESC, p.live_at DESC, p.id` : (updatedOrder(i.sort) ?? sql`p.live_at DESC, p.id`);
   const head = tsq ? sql`ts_headline('soe_simple'::regconfig, COALESCE(p.live_text, ''), to_tsquery('soe_simple'::regconfig, ${tsq}), ${`StartSel=${OPEN}, StopSel=${CLOSE}, MaxFragments=1, MaxWords=30, MinWords=12, ShortWord=2`})` : sql`NULL`;
   const r = await ctx.db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, u.full_name AS author_name, ${score} AS score, ${head} AS headline
     FROM posts p JOIN users u ON u.id = p.author_id WHERE /*scope:system*/ ${sql.join(where, sql` AND `)} ORDER BY ${order} LIMIT ${i.limit + 1} OFFSET ${i.offset}`);

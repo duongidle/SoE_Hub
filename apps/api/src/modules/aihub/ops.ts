@@ -5,6 +5,7 @@ import { AppError } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { checkOnly, liveFilter, listMine, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
+import { updatedFilterInput, updatedOrder, updatedWhere, type UpdatedFilter } from "../publish/listing";
 import { snippetHtml, tsQueryOf } from "../knowledge/search";
 import { CLIENTS, GROUPS, skillKind, SkillFields, skillMd } from "./kind";
 import type { SkillContent } from "./kind";
@@ -37,7 +38,7 @@ const card = (x: Raw) => ({
   author: { id: x.author_id, name: x.author_name }, published_at: iso(x.first_published_at), updated_at: iso(x.live_at), view_count: x.view_count, download_count: x.download_count,
 });
 
-export async function searchSkills(ctx: HandlerCtx<Actor>, i: { q?: string; group?: string; client?: string; tag?: string; author_id?: string; sort: string; limit: number; offset: number }) {
+export async function searchSkills(ctx: HandlerCtx<Actor>, i: UpdatedFilter & { q?: string; group?: string; client?: string; tag?: string; author_id?: string; sort: string; limit: number; offset: number }) {
   const v = await viewerOf(ctx);
   const q = (i.q ?? "").trim();
   const tsq = tsQueryOf(q);
@@ -50,8 +51,10 @@ export async function searchSkills(ctx: HandlerCtx<Actor>, i: { q?: string; grou
   if (i.client) where.push(sql`p.live_facets->'clients' @> ${JSON.stringify([i.client])}::jsonb`);
   if (i.tag) where.push(sql`${i.tag.trim().toLowerCase()} = ANY(p.live_tags)`);
   if (i.author_id) where.push(sql`p.author_id = ${i.author_id}::uuid`);
+  const upd = updatedWhere(i);
+  if (upd) where.push(upd);
   const score = tsq ? sql`(ts_rank_cd(COALESCE(p.tsv, ''::tsvector), to_tsquery('soe_simple'::regconfig, ${tsq})) + 0.5 * word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(p.live_title))))` : sql`0`;
-  const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "downloads" ? sql`p.download_count DESC, p.live_at DESC, p.id` : sql`p.live_at DESC, p.id`;
+  const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "downloads" || i.sort === "downloads_desc" ? sql`p.download_count DESC, p.live_at DESC, p.id` : (updatedOrder(i.sort) ?? sql`p.live_at DESC, p.id`);
   const head = tsq ? sql`ts_headline('soe_simple'::regconfig, COALESCE(p.live_text, ''), to_tsquery('soe_simple'::regconfig, ${tsq}), 'StartSel=⟦, StopSel=⟧, MaxFragments=1, MaxWords=30, MinWords=12, ShortWord=2')` : sql`NULL`;
   const r = await ctx.db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, p.download_count, u.full_name AS author_name, ${score} AS score, ${head} AS headline
     FROM posts p JOIN users u ON u.id = p.author_id WHERE /*scope:system*/ ${sql.join(where, sql` AND `)} ORDER BY ${order} LIMIT ${i.limit + 1} OFFSET ${i.offset}`);
@@ -138,7 +141,7 @@ export const aihubOperations = [
   }),
   defineQuery({
     name: "skill.package.search",
-    summary: "Tìm và lọc skill đã xuất bản: tìm toàn văn trên tên, mô tả, thẻ, SKILL.md (không dấu); lọc nhóm, client, thẻ, tác giả; sắp theo độ khớp, mới nhất, lượt tải.",
+    summary: "Tìm và lọc skill đã xuất bản: tìm toàn văn trên tên, mô tả, thẻ, SKILL.md (không dấu); lọc nhóm, client, thẻ, tác giả; sắp theo độ khớp, mới cập nhật (updated_desc; newest là tên cũ), cũ nhất (updated_asc), lượt tải (downloads_desc; downloads là tên cũ). updated_within: 7d, 6m, 9m, 12m hoặc custom (kèm updated_from/updated_to, YYYY-MM-DD); cập nhật = phiên bản gần nhất xuất bản.",
     description: "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>).",
     permission: "aihub:skill:read",
     aiAllowed: true,
@@ -149,7 +152,8 @@ export const aihubOperations = [
       client: z.enum(CLIENTS).optional(),
       tag: z.string().max(60).optional(),
       author_id: Id.optional(),
-      sort: z.enum(["relevance", "newest", "downloads"]).default("relevance"),
+      sort: z.enum(["relevance", "newest", "updated_desc", "updated_asc", "downloads", "downloads_desc"]).default("relevance"),
+      ...updatedFilterInput,
       limit: z.coerce.number().int().min(1).max(50).default(20),
       cursor: z.string().max(20).optional(),
     }),

@@ -27,6 +27,7 @@ export const QUICK_RANGES: QuickRange[] = [
   { id: "this_year", label: "Năm nay", value: { kind: "preset", preset: "this_year" } },
   { id: "last_year", label: "Năm trước", value: { kind: "preset", preset: "last_year" } },
   { id: "m6", label: "6 tháng gần nhất", value: { kind: "last_n_months", n: 6 } },
+  { id: "m9", label: "9 tháng gần nhất", value: { kind: "last_n_months", n: 9 } },
   { id: "m12", label: "12 tháng gần nhất", value: { kind: "last_n_months", n: 12 } },
 ];
 /** The quick ranges every server table understands (no "last N months", which only metrics know). */

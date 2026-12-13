@@ -31156,7 +31156,7 @@
     "/api/v1/knowledge/search": {
       "get": {
         "operationId": "knowledge.article.search",
-        "summary": "Tìm và lọc bài Knowledge đã xuất bản: tìm toàn văn (không dấu, sai chính tả nhẹ vẫn ra), lọc danh mục, loại, thẻ, tác giả, cho sale; sắp theo độ khớp, mới nhất, xem nhiều.",
+        "summary": "Tìm và lọc bài Knowledge đã xuất bản: tìm toàn văn (không dấu, sai chính tả nhẹ vẫn ra), lọc danh mục, loại, thẻ, tác giả, cho sale; sắp theo độ khớp, mới cập nhật (updated_desc; newest là tên cũ), cũ nhất (updated_asc), xem nhiều. updated_within: 7d, 6m, 9m, 12m hoặc custom (kèm updated_from/updated_to, YYYY-MM-DD); cập nhật = lần xuất bản gần nhất.",
         "description": "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>).",
         "tags": [
           "knowledge"
@@ -31236,8 +31236,43 @@
               "enum": [
                 "relevance",
                 "newest",
+                "updated_desc",
+                "updated_asc",
                 "views"
               ]
+            }
+          },
+          {
+            "name": "updated_within",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "6m",
+                "9m",
+                "12m",
+                "custom"
+              ]
+            }
+          },
+          {
+            "name": "updated_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "updated_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
             }
           },
           {
@@ -32718,7 +32753,7 @@
     "/api/v1/aihub/search": {
       "get": {
         "operationId": "skill.package.search",
-        "summary": "Tìm và lọc skill đã xuất bản: tìm toàn văn trên tên, mô tả, thẻ, SKILL.md (không dấu); lọc nhóm, client, thẻ, tác giả; sắp theo độ khớp, mới nhất, lượt tải.",
+        "summary": "Tìm và lọc skill đã xuất bản: tìm toàn văn trên tên, mô tả, thẻ, SKILL.md (không dấu); lọc nhóm, client, thẻ, tác giả; sắp theo độ khớp, mới cập nhật (updated_desc; newest là tên cũ), cũ nhất (updated_asc), lượt tải (downloads_desc; downloads là tên cũ). updated_within: 7d, 6m, 9m, 12m hoặc custom (kèm updated_from/updated_to, YYYY-MM-DD); cập nhật = phiên bản gần nhất xuất bản.",
         "description": "Không có q thì là danh sách. Kết quả có snippet (HTML đã thoát, từ khoá trong <b>).",
         "tags": [
           "skill"
@@ -32794,8 +32829,44 @@
               "enum": [
                 "relevance",
                 "newest",
-                "downloads"
+                "updated_desc",
+                "updated_asc",
+                "downloads",
+                "downloads_desc"
               ]
+            }
+          },
+          {
+            "name": "updated_within",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "6m",
+                "9m",
+                "12m",
+                "custom"
+              ]
+            }
+          },
+          {
+            "name": "updated_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "updated_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
             }
           },
           {

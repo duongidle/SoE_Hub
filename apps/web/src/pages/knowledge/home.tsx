@@ -14,6 +14,7 @@ import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { formatRelative } from "@soe/shared";
 import { CATEGORY_LABEL, ColorChip, SearchBox, Snippet, TYPE_LABEL } from "../library/common";
+import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
 
 export interface ArticleCard {
   id: string;
@@ -25,14 +26,17 @@ export interface ArticleCard {
   for_sale: boolean;
   author: { id: string; name: string };
   published_at: string | null;
+  updated_at: string | null;
   view_count: number;
   snippet?: string;
 }
-const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance", muc: "" };
+const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance", muc: "", upd: "" };
+/** `newest` is the old URL value of `updated_desc`. */
+const sortOf = (s: Search) => (s.sort === "newest" ? "updated_desc" : !s.q && s.sort === "relevance" ? "updated_desc" : s.sort);
 type Search = typeof DEFAULTS;
 /** Without a search text "độ khớp" means nothing: the list is the newest first. */
 const qs = (s: Search, limit: number) => {
-  const p = new URLSearchParams({ limit: String(limit), sort: s.q ? s.sort : s.sort === "relevance" ? "newest" : s.sort });
+  const p = new URLSearchParams({ limit: String(limit), sort: sortOf(s), ...updatedParams(s.upd) });
   if (s.q) p.set("q", s.q);
   if (s.category) p.set("category", s.category);
   if (s.type) p.set("type", s.type);
@@ -55,7 +59,7 @@ export function ArticleItem({ a }: { a: ArticleCard }) {
       <Link to="/knowledge/$id" params={{ id: a.id }} className="line-clamp-2 text-base leading-snug font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary">{a.title}</Link>
       {a.snippet ? <Snippet html={a.snippet} /> : <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{a.summary}</p>}
       <div className="mt-auto flex items-center justify-between gap-3 pt-1.5 text-xs text-muted-foreground">
-        <span className="flex min-w-0 items-center gap-2" title={a.author.name}><Avatar name={a.author.name} /><span className="sr-only">{a.author.name}</span>{a.published_at && <span className="shrink-0">{shortDateShort(a.published_at)}</span>}</span>
+        <span className="flex min-w-0 items-center gap-2" title={a.author.name}><Avatar name={a.author.name} /><span className="sr-only">{a.author.name}</span>{(a.updated_at ?? a.published_at) && <span className="shrink-0">Cập nhật {shortDateShort((a.updated_at ?? a.published_at)!)}</span>}</span>
         <span className="flex shrink-0 items-center gap-1 tabular-nums"><Eye size={14} aria-hidden />{a.view_count} lượt xem</span>
       </div>
     </li>
@@ -63,22 +67,8 @@ export function ArticleItem({ a }: { a: ArticleCard }) {
 }
 
 
-const SORT_LABEL: Record<string, string> = { relevance: "Độ khớp", newest: "Mới nhất", views: "Xem nhiều" };
+const SORT_LABEL: Record<string, string> = { relevance: "Độ khớp", updated_desc: "Mới cập nhật", updated_asc: "Cũ nhất", views: "Xem nhiều" };
 interface Counts { total: number; by_category: Record<string, number>; by_type: Record<string, number>; for_sale: number; mine: { total: number } }
-
-/** The newest article as a dark card, two columns wide on desktop; the next card sits beside it. */
-function Featured({ a }: { a: ArticleCard }) {
-  return (
-    <li className="xl:col-span-2">
-      <Link to="/knowledge/$id" params={{ id: a.id }} className="flex h-full min-h-56 flex-col justify-end gap-2 rounded-card bg-foreground p-6 text-background transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-primary" data-testid="kn-featured">
-        <span className="text-xs opacity-70">Mới cập nhật</span>
-        <span className="line-clamp-2 text-[22px] font-semibold leading-snug [overflow-wrap:anywhere]">{a.title}</span>
-        {a.summary && <span className="line-clamp-2 text-sm leading-relaxed opacity-80 [overflow-wrap:anywhere]">{a.summary}</span>}
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-xs opacity-80"><Avatar name={a.author.name} className="shrink-0 bg-card text-primary" /><span className="min-w-0 [overflow-wrap:anywhere]">{a.author.name}{a.published_at ? `, ${formatRelative(a.published_at)}` : ""}</span><span className="ml-auto flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
-      </Link>
-    </li>
-  );
-}
 
 function TreeItem({ label, count, active, onClick, testid, icon: Icon }: { label: string; count?: number; active: boolean; onClick: () => void; testid?: string; icon: LucideIcon }) {
   return (
@@ -110,8 +100,8 @@ export function KnowledgeHomePage() {
   const pickTag = (t: string) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "", muc: "" }); };
   const c = counts.data;
   const all = !mine && !s.category && !s.type;
-  const featured = !mine && !s.q && !s.tag && s.sort !== "views" && !s.category && !s.type ? res.data?.[0] : undefined;
-  const rest = featured ? res.data!.slice(1) : res.data;
+  const showWeek = !mine && !s.q && !s.tag && !s.category && !s.type && !s.upd;
+  const week = useQuery({ queryKey: ["knowledge", "week"], enabled: showWeek, queryFn: () => api<ArticleCard[]>("GET", "/knowledge/search?limit=6&sort=updated_desc&updated_within=7d") });
   const total = res.data?.length;
   const tagList = (tags.data?.items ?? []).map((x) => x.tag);
   return (
@@ -136,13 +126,15 @@ export function KnowledgeHomePage() {
                     {tagList.map((x) => <MenuCheckItem key={x} checked={s.tag === x} onSelect={() => pickTag(s.tag === x ? "" : x)}>#{x}</MenuCheckItem>)}
                   </Menu>
                 )}
-                <Menu trigger={<Button variant="ghost" className="ml-auto" aria-label="Sắp xếp"><ListFilter size={14} aria-hidden /> {SORT_LABEL[!s.q && s.sort === "relevance" ? "newest" : s.sort] ?? "Mới nhất"}</Button>}>
-                  {Object.entries(SORT_LABEL).map(([k, l]) => <MenuCheckItem key={k} checked={(!s.q && s.sort === "relevance" ? "newest" : s.sort) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
+                <span className="ml-auto"><UpdatedFilter value={s.upd} onChange={(v) => set({ upd: v })} /></span>
+                <Menu trigger={<Button variant="ghost" aria-label="Sắp xếp"><ListFilter size={14} aria-hidden /> {SORT_LABEL[sortOf(s)] ?? "Mới cập nhật"}</Button>}>
+                  {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || s.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortOf(s) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
                 </Menu>
               </div>
+              {showWeek && <WeekBlock title="Mới trong tuần" testid="kn-week" to="/knowledge/$id" items={week.data?.map((a) => ({ id: a.id, title: a.title, meta: `${a.author.name} · ${a.updated_at && a.published_at && new Date(a.updated_at).getTime() - new Date(a.published_at).getTime() > 60_000 ? "Cập nhật" : "Mới"} ${formatRelative(a.updated_at ?? a.published_at ?? "")}` }))} />}
               <ErrorText error={res.error} />
               {total === 0 && <EmptyState title="Không có bài nào khớp" hint="Thử bỏ bớt bộ lọc hoặc đổi từ khoá." icon={FolderOpen} />}
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="kn-results">{featured && <Featured a={featured} />}{rest?.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="kn-results">{res.data?.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>
             </>
           )}
         </div>

@@ -128,6 +128,39 @@ describe("AI Hub skills", () => {
     expect((await t.c.db.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM posts`)).rows[0]).toEqual(before);
   });
 
+  it("filters by update time, sorts by update and downloads (downloads_desc, old names kept); a new version moves a skill into the week", async () => {
+    const tag = `moc${uniq()}`;
+    const mk = async (n: string, o: Record<string, unknown> = {}) => {
+      const sent = await userA1("skill.package.submit", base(n, { tags: [tag], ...o }));
+      await mgrA("review.decide", { post_id: sent.post_id, decision: "approve" });
+      return sent.post_id as string;
+    };
+    const setAt = (id: string, days: number) => t.c.db.db.execute(sql`/*scope:system*/ UPDATE posts SET live_at = now() - (${days} || ' days')::interval WHERE id = ${id}::uuid`);
+    const fresh = await mk(`fresh-${uniq()}`);
+    const mid = await mk(`mid-${uniq()}`);
+    const old = await mk(`old-${uniq()}`);
+    await setAt(fresh, 2);
+    await setAt(mid, 7 * 30);
+    await setAt(old, 20 * 30);
+    await userA2("skill.package.download", { id: old });
+    await userA2("skill.package.download", { id: old });
+    await userA2("skill.package.download", { id: mid });
+    const ids = async (o: Record<string, unknown>) => ((await userA2("skill.package.search", { tag, ...o })).items as { id: string }[]).map((x) => x.id);
+    expect(await ids({ updated_within: "6m" })).toEqual([fresh]);
+    expect(await ids({ updated_within: "12m", sort: "updated_desc" })).toEqual([fresh, mid]);
+    expect(await ids({ sort: "updated_asc" })).toEqual([old, mid, fresh]);
+    expect(await ids({ sort: "newest" })).toEqual([fresh, mid, old]);
+    expect(await ids({ sort: "downloads_desc" })).toEqual([old, mid, fresh]);
+    expect(await ids({ sort: "downloads" })).toEqual([old, mid, fresh]);
+    const day = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
+    expect(await ids({ updated_within: "custom", updated_from: day(8 * 30), updated_to: day(6 * 30) })).toEqual([mid]);
+    // a new version published now lifts the old skill into the week
+    const name = (await userA2("skill.package.get", { id: old })).name as string;
+    const rev = await userA1("skill.package.submit", { id: old, ...base(name, { tags: [tag], version: "1.1.0", change_note: "Cập nhật mẫu." }) });
+    await mgrA("review.decide", { post_id: rev.post_id, decision: "approve" });
+    expect(await ids({ updated_within: "7d", sort: "updated_desc" })).toEqual([old, fresh]);
+  });
+
   it("a Guest cannot read AI Hub", async () => {
     expect((await fails(guestSale("skill.package.search", {}))).code).toBe("forbidden");
   });

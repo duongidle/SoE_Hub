@@ -142,6 +142,34 @@ describe("knowledge and the post engine", () => {
     expect((await fails(admin("knowledge.article.save", art()))).code).toBe("forbidden");
   });
 
+  it("filters by update time (6/9/12 months, custom) and sorts by update; `newest` still works; the week block is updated_within 7d", async () => {
+    const word = `moc${uniq()}`;
+    const setAt = (id: string, days: number) => t.c.db.db.execute(sql`/*scope:system*/ UPDATE posts SET live_at = now() - (${days} || ' days')::interval WHERE id = ${id}::uuid`);
+    const fresh = await publish(userA1, { title: `Bài mới ${word}`, tags: [word] });
+    const mid = await publish(userA1, { title: `Bài giữa ${word}`, tags: [word] });
+    const old = await publish(userA1, { title: `Bài cũ ${word}`, tags: [word] });
+    await setAt(fresh, 3);
+    await setAt(mid, 7 * 30); // about 7 months
+    await setAt(old, 20 * 30);
+    const ids = async (o: Record<string, unknown>) => ((await userA2("knowledge.article.search", { tag: word, ...o })).items as { id: string }[]).map((x) => x.id);
+    expect(await ids({ updated_within: "6m" })).toEqual([fresh]);
+    expect(await ids({ updated_within: "9m", sort: "updated_desc" })).toEqual([fresh, mid]);
+    expect(await ids({ updated_within: "12m" })).toEqual([fresh, mid]);
+    expect(await ids({ updated_within: "7d" })).toEqual([fresh]);
+    expect(await ids({ sort: "updated_asc" })).toEqual([old, mid, fresh]);
+    expect(await ids({ sort: "updated_desc" })).toEqual([fresh, mid, old]);
+    expect(await ids({ sort: "newest" })).toEqual([fresh, mid, old]);
+    const day = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
+    expect(await ids({ updated_within: "custom", updated_from: day(8 * 30), updated_to: day(6 * 30), sort: "updated_asc" })).toEqual([mid]);
+    expect(await ids({ updated_from: day(4) })).toEqual([fresh]);
+    expect((await fails(userA2("knowledge.article.search", { updated_within: "custom" }))).code).toBe("invalid_filter");
+    // a new version counts as an update: the revision, once approved, moves the old article into the week
+    await userA1("knowledge.article.save", { id: old, ...art({ title: `Bài cũ ${word}`, tags: [word], summary: "Đã cập nhật nội dung." }) });
+    await userA1("knowledge.article.submit", { id: old });
+    await mgrA("review.decide", { post_id: old, decision: "approve" });
+    expect(await ids({ updated_within: "7d", sort: "updated_desc" })).toEqual([old, fresh]);
+  });
+
   it("check_only runs the rules and creates nothing", async () => {
     const before = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM posts`)).rows[0] as { n: number };
     const bad = await userA1("knowledge.article.submit", { ...art({ title: "" }), check_only: true });

@@ -608,6 +608,10 @@ const knowledgeSearch: ToolDef = {
     type: { type: "string", enum: ["guide", "use_case"] },
     tag: { type: "string" },
     for_sale: { type: "boolean" },
+    updated_within: { type: "string", enum: ["7d", "6m", "9m", "12m", "custom"], description: "Only articles last published/updated within this time; custom uses updated_from/updated_to." },
+    updated_from: { type: "string", description: "YYYY-MM-DD, with updated_within=custom." },
+    updated_to: { type: "string", description: "YYYY-MM-DD, with updated_within=custom." },
+    sort: { type: "string", enum: ["relevance", "updated_desc", "updated_asc", "views"], description: "Default relevance (newest first without q)." },
     limit: { type: "integer", minimum: 1, maximum: 50 },
     cursor: { type: "string" },
   }),
@@ -615,7 +619,7 @@ const knowledgeSearch: ToolDef = {
   need: { menus: ["knowledge"], access: "read" },
   async run(ctx, a) {
     const input: Obj = {};
-    for (const k of ["q", "category", "type", "tag", "for_sale", "limit", "cursor"]) if (a[k] !== undefined) input[k] = a[k];
+    for (const k of ["q", "category", "type", "tag", "for_sale", "updated_within", "updated_from", "updated_to", "sort", "limit", "cursor"]) if (a[k] !== undefined) input[k] = a[k];
     const page = (await ctx.callRaw("knowledge.article.search", input)) as { items: Obj[]; nextCursor: string | null };
     return { items: page.items.map((x) => ({ id: x.id, title: x.title, summary: x.summary, tags: x.tags, category: x.category, type: x.type, snippet: x.snippet })), next_cursor: page.nextCursor };
   },
@@ -702,6 +706,10 @@ const skillSearch: ToolDef = {
     group: { type: "string", enum: ["sales", "data", "docs", "dev", "other"] },
     client: { type: "string", enum: ["claude_code", "claude_desktop", "claude_ai", "other"] },
     tag: { type: "string" },
+    updated_within: { type: "string", enum: ["7d", "6m", "9m", "12m", "custom"], description: "Only skills whose latest version was published within this time; custom uses updated_from/updated_to." },
+    updated_from: { type: "string", description: "YYYY-MM-DD, with updated_within=custom." },
+    updated_to: { type: "string", description: "YYYY-MM-DD, with updated_within=custom." },
+    sort: { type: "string", enum: ["relevance", "updated_desc", "updated_asc", "downloads_desc"], description: "Default relevance (newest first without q)." },
     limit: { type: "integer", minimum: 1, maximum: 50 },
     cursor: { type: "string" },
   }),
@@ -709,7 +717,7 @@ const skillSearch: ToolDef = {
   need: { menus: ["aihub"], access: "read" },
   async run(ctx, a) {
     const input: Obj = {};
-    for (const k of ["q", "group", "client", "tag", "limit", "cursor"]) if (a[k] !== undefined) input[k] = a[k];
+    for (const k of ["q", "group", "client", "tag", "updated_within", "updated_from", "updated_to", "sort", "limit", "cursor"]) if (a[k] !== undefined) input[k] = a[k];
     const page = (await ctx.callRaw("skill.package.search", input)) as { items: Obj[]; nextCursor: string | null };
     return { items: page.items.map((x) => ({ id: x.id, name: x.name, description: x.description, group: x.group, clients: x.clients, version: x.version, tags: x.tags, snippet: x.snippet })), next_cursor: page.nextCursor };
   },
