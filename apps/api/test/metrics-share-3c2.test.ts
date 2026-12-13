@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, fails, makeTable, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
+import { dashboardAudience } from "../src/modules/metrics/invalidate";
 import { makeApp, type TestApp } from "./helpers";
 
 /**
@@ -334,5 +335,17 @@ describe("a viewer cannot use filters to probe the source table", () => {
     const r = await owner("metrics.chart.data", { chart_id: id, filters: { conditions: [{ field: "Số tiền", op: "eq", value: 10 }] } });
     expect(r.notes).toEqual([]);
     expect((await owner("metrics.chart.data", { chart_id: id, filters: { conditions: [{ field: "Mã", op: "contains", value: "K" }] } })).series[0].rows.length).toBeGreaterThan(0);
+  });
+});
+
+describe("signal to open dashboards reaches the people a dashboard is shared with", () => {
+  it("a person shared one dashboard (no share of the datahub) is in the audience; after the share is removed, not", async () => {
+    const before = await dashboardAudience(t.c.db.db, dhId);
+    expect(before).toContain(org.userA1.id);
+    const s = await owner("metrics.dashboard.share.set", { dashboard_id: dashId, grantee_id: org.userA2.id });
+    expect(await dashboardAudience(t.c.db.db, dhId)).toContain(org.userA2.id);
+    expect(await dashboardAudience(t.c.db.db, dhId)).not.toContain(org.userB1.id);
+    await owner("metrics.dashboard.share.remove", { dashboard_id: dashId, share_id: s.id });
+    expect(await dashboardAudience(t.c.db.db, dhId)).not.toContain(org.userA2.id);
   });
 });

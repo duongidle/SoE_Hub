@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Db, OutboxRow } from "@soe/db";
+import type { Db, Executor, OutboxRow } from "@soe/db";
 import type { EventDef } from "../../core/events";
 import type { Subscriber } from "../../core/outbox-dispatcher";
 import type { SseSignal } from "../../http/sse";
@@ -25,10 +25,28 @@ export const metricsEvents: EventDef[] = [
     audience: async (p: { datahub_id: string | null; table_ids: string[] }, db) => {
       // Organization tree changes: who sees what changed for everyone, so every holder of the permission reloads.
       if (!p.datahub_id) return { permission: "datahub:datahub:use" };
-      return { users: await datahubAudience(db, p.datahub_id) };
+      return { users: await dashboardAudience(db, p.datahub_id) };
     },
   },
 ];
+
+/**
+ * Everyone who may look at a dashboard of this datahub and so has numbers to reload: who sees the datahub (owner, shares), the people a dashboard is shared with
+ * one by one (`mt_dashboard_shares`: they may have no share of the datahub), and Guests holding an active web grant of dashboards from the owner while a
+ * dashboard of the datahub is open to Guests. The signal carries no value, only the datahub id the dashboard they open already names.
+ */
+export async function dashboardAudience(db: Executor, datahubId: string): Promise<string[]> {
+  const base = await datahubAudience(db, datahubId);
+  const extra = await db.execute(sql`
+    SELECT s.grantee_id AS id FROM mt_dashboard_shares s JOIN mt_dashboards d ON d.id = s.dashboard_id
+      WHERE /*scope:system*/ d.datahub_id = ${datahubId}::uuid AND d.deleted_at IS NULL
+    UNION
+    SELECT g.guest_user_id FROM data_grants g JOIN dh_datahubs h ON h.owner_id = g.scope_manager_id
+      WHERE /*scope:system*/ h.id = ${datahubId}::uuid AND g.data_type = 'dashboard' AND 'web' = ANY(g.channels) AND g.revoked_at IS NULL AND g.deleted_at IS NULL
+        AND (g.expires_at IS NULL OR g.expires_at > now())
+        AND EXISTS (SELECT 1 FROM mt_dashboards d WHERE d.datahub_id = h.id AND d.deleted_at IS NULL AND d.config->>'guest_visible' = 'true')`);
+  return [...new Set([...base, ...(extra.rows as { id: string }[]).map((r) => r.id)])];
+}
 
 const MAX_PER_NOTIFY = 100; // pg_notify payloads are limited to 8000 bytes; a uuid is 38 bytes with quotes
 
