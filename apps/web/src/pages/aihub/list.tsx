@@ -1,18 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { TopNavLink } from "@/components/ui/top-action";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ChevronDown, Plus, Sparkles, Tag } from "lucide-react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Briefcase, ChevronDown, Code2, Database, FileText, Globe, Layers, Monitor, Sparkles, Tag, Terminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
+import { Button, ErrorText, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
-import { cn } from "@/lib/utils";
-import { ReviewLink } from "../review/review-link";
+import { useReviewQueue } from "../review/review-link";
+import { ACTION_OPS } from "@/components/ui/action-icons";
+import { useCollapsed } from "../datahub/side-nav";
+import { LibrarySide } from "../library/lib-side";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
-import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
-import { ChipTabs, CLIENT_LABEL, GROUP_LABEL, SearchBox, Snippet } from "../library/common";
+import { CLIENT_LABEL, GROUP_LABEL } from "../library/common";
+import { LibCard } from "../library/lib-card";
 import { SkillDrawer } from "./detail";
 import { SkillUploadDialog } from "./upload";
 import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
@@ -32,7 +33,6 @@ interface SkillCard {
   updated_at: string | null;
   snippet?: string;
 }
-const TONES = ["bg-primary-soft text-primary", "bg-ok-bg text-ok", "bg-ai-bg text-ai", "bg-warn-bg text-warn"];
 const DEFAULTS = { q: "", group: "", client: "", tag: "", sort: "relevance", upd: "" };
 const SORT_LABEL: Record<string, string> = { relevance: "Độ khớp", updated_desc: "Mới cập nhật", updated_asc: "Cũ nhất", downloads_desc: "Tải nhiều" };
 /** `newest` and `downloads` are the old URL values. */
@@ -70,58 +70,49 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
     </Menu>
   );
   const sortNow = sortOf(f);
+  const review = useReviewQueue("skill");
+  const canPost = can(me, "aihub:skill:post");
+  const [collapsed, setCollapsed] = useCollapsed("soe.aihub.sidenav.collapsed");
+  const CLIENT_ICON: Record<string, LucideIcon> = { claude_code: Terminal, claude_desktop: Monitor, claude_ai: Globe, other: Layers };
+  const GROUP_ICON: Record<string, LucideIcon> = { sales: Briefcase, data: Database, docs: FileText, dev: Code2, other: Layers };
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle
-        actions={
-          <>
-            <ReviewLink kind="skill" />
-            {can(me, "aihub:skill:post") && (
-              <>
-                <TopNavLink to="/ai-hub/cua-toi">Skill của tôi</TopNavLink>
-                <button type="button" className={buttonClass()} data-testid="upload-skill" onClick={() => setUploading({})}><Plus size={14} aria-hidden />Tải lên skill</button>
-              </>
-            )}
-          </>
-        }
-      >
-        AI Hub
-      </PageTitle>
-      <FilterCard>
-        <ChipTabs label="Dùng với" value={f.client} onChange={(v) => set({ client: v })} items={[{ value: "", label: "Tất cả" }, ...Object.entries(CLIENT_LABEL).map(([value, label]) => ({ value, label }))]} />
-        <FilterSpacer />
-        <div className="w-64 shrink-0"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm skill" placeholder="Tìm skill" testid="ah-search" /></div>
-        <div className="flex shrink-0 items-center gap-1">
-          <UpdatedFilter value={f.upd} onChange={(v) => set({ upd: v })} />
-          {tagMenu}
-          <Menu trigger={<Button variant="ghost" aria-label="Nhóm">{f.group ? GROUP_LABEL[f.group] : "Mọi nhóm"}<ChevronDown size={14} aria-hidden /></Button>}>
-            <MenuCheckItem checked={!f.group} onSelect={() => set({ group: "" })}>Nhóm: tất cả</MenuCheckItem>
-            {Object.entries(GROUP_LABEL).map(([k, v]) => <MenuCheckItem key={k} checked={f.group === k} onSelect={() => set({ group: k })}>{v}</MenuCheckItem>)}
-          </Menu>
-          <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label="Sắp xếp"><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sortNow] ?? "Mới cập nhật"}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
-            {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || f.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortNow === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
-          </Menu>
-        </div>
-      </FilterCard>
+    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <PageTitle>AI Hub</PageTitle>
+      <LibrarySide
+        collapsed={collapsed} setCollapsed={setCollapsed} label="Nền tảng và nhóm"
+        action={canPost ? { label: "Tải lên skill", testid: "upload-skill", onClick: () => setUploading({}) } : null}
+        search={{ value: text, onChange: setText, label: "Tìm skill", testid: "ah-search", onSubmit: submit }}
+        groups={[
+          { title: "Nền tảng", items: [
+            { key: "all", icon: Sparkles, label: "Tất cả", active: !f.client, onClick: () => set({ client: "" }), testid: "ah-client-all" },
+            ...Object.entries(CLIENT_LABEL).map(([v, l]) => ({ key: v, icon: CLIENT_ICON[v] ?? Layers, label: l, active: f.client === v, onClick: () => set({ client: f.client === v ? "" : v }) })),
+          ] },
+          { title: "Nhóm", items: Object.entries(GROUP_LABEL).map(([v, l]) => ({ key: v, icon: GROUP_ICON[v] ?? Layers, label: l, active: f.group === v, onClick: () => set({ group: f.group === v ? "" : v }) })) },
+          { title: "Của tôi", items: [
+            ...(canPost ? [{ key: "mine", icon: FileText, label: "Skill của tôi", to: "/ai-hub/cua-toi", testid: "ah-mine" }] : []),
+            ...(review.allowed ? [{ key: "review", icon: ACTION_OPS.review.icon, label: "Duyệt skill", badge: review.n, to: "/duyet", search: { kind: "skill" }, testid: "open-review" }] : []),
+          ] },
+        ]}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
       {showBlocks && <WeekBlock cards={<Sparkles size={16} strokeWidth={1.8} />} title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.display_name || s.name, desc: s.description, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
       {showBlocks && <WeekBlock cards={<Sparkles size={16} strokeWidth={1.8} />} title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.display_name || s.name, desc: s.description, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-testid="ah-tools">
+        <UpdatedFilter value={f.upd} onChange={(v) => set({ upd: v })} />
+        {tagMenu}
+        <Menu trigger={<Button variant="ghost" className="shrink-0 !gap-1.5 !px-2" aria-label="Sắp xếp"><span className="font-normal text-muted-foreground">Sắp xếp</span> <span className="font-semibold">{SORT_LABEL[sortNow] ?? "Mới cập nhật"}</span> <ChevronDown size={14} aria-hidden className="text-muted-foreground" /></Button>}>
+          {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || f.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortNow === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
+        </Menu>
+      </div>
       <ErrorText error={q.error} />
       {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
-        {q.data?.map((s, n) => (
-          <li key={s.id} className="relative flex flex-col gap-2.5 rounded-card bg-card p-[18px] shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="skill-card">
-            <div className="flex items-center gap-3">
-              <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", TONES[n % TONES.length])}><Sparkles size={18} strokeWidth={1.8} /></span>
-              <div className="min-w-0">
-                <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-card hover:text-primary">{s.display_name || s.name}</Link>
-                {s.display_name && <span className="block truncate font-mono text-[11px] text-muted-foreground" data-testid="skill-slug">{s.name}</span>}
-                <span className="text-xs text-muted-foreground">{s.download_count} lượt tải · v{s.version}{s.group ? ` · ${GROUP_LABEL[s.group] ?? s.group}` : ""}{s.updated_at ? ` · cập nhật ${shortDay(s.updated_at)}` : ""}</span>
-              </div>
-            </div>
-            <div className="line-clamp-2 min-h-10 text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{s.snippet ? <Snippet html={s.snippet} /> : s.description}</div>
-          </li>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
+        {q.data?.map((s) => (
+          <LibCard key={s.id} testid="skill-card" to="/ai-hub/$id" params={{ id: s.id }} slug={s.name} lines={2} icon={<Sparkles size={16} strokeWidth={1.8} />} title={s.display_name || s.name} desc={s.description}
+            meta={`${s.download_count} lượt tải · v${s.version}${s.group ? ` · ${GROUP_LABEL[s.group] ?? s.group}` : ""}${s.updated_at ? ` · cập nhật ${shortDay(s.updated_at)}` : ""}`} />
         ))}
       </ul>
+      </div>
       {uploading && <SkillUploadDialog id={uploading.id} onClose={() => { setUploading(null); if (upload) void nav({ to: "/ai-hub" }); }} />}
       {openId && <SkillDrawer key={openId} id={openId} onClose={() => goto(null)} />}
     </div>

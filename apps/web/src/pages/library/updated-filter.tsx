@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { LibCard } from "./lib-card";
 import type { ReactNode } from "react";
 import { TimeRangePicker } from "@/components/ui/time-range-picker";
 import type { PickerRange } from "@/lib/datahub/time-ui";
@@ -42,18 +43,7 @@ export function WeekBlock({ title, items, to, testid, single, cards }: { title: 
       <section aria-label={title} data-testid={testid} className="flex flex-col gap-2">
         <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((x) => (
-            <li key={x.id} className="min-w-0" data-testid="week-item">
-              <Link to={to} params={{ id: x.id }} search={(s: unknown) => s as never} className="flex h-full min-w-0 items-start gap-3 rounded-xl border border-border-soft bg-card p-4 transition-colors hover:bg-muted/40">
-                <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">{cards}</span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-sm font-semibold text-foreground">{x.title}</span>
-                  {x.desc && <span className="truncate text-[13px] text-muted-foreground">{x.desc}</span>}
-                  <span className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground">{x.meta}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
+          {items.map((x) => <LibCard key={x.id} to={to} params={{ id: x.id }} title={x.title} desc={x.desc} meta={x.meta} icon={cards} />)}
         </ul>
       </section>
     );
