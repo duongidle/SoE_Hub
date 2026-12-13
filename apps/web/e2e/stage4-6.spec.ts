@@ -154,8 +154,8 @@ test("hai người cùng deal thấy hai số Com dự kiến của tôi khác n
   // The card adds up every deal the reader is in: u1 = Omega 3tr + Unsigned 30tr x 20% x 20% = 1,2tr + Sigma 80tr x 20% x 15% = 2,4tr = 6,6tr; u2 = Omega 1tr + Sigma 0,8tr = 1,8tr.
   await openDashboard(u1S);
   await openDashboard(u2S);
-  await expect(card(u1S.page, "Com dự kiến của tôi").getByTestId("kpi-value")).toContainText("6.600.000");
-  await expect(card(u2S.page, "Com dự kiến của tôi").getByTestId("kpi-value")).toContainText("1.800.000");
+  await expect(card(u1S.page, "Com dự kiến của tôi").locator('[title*="₫"]').first()).toHaveAttribute("title", /6\.600\.000/); // the card shows a short amount; the full one is in the title
+  await expect(card(u2S.page, "Com dự kiến của tôi").locator('[title*="₫"]').first()).toHaveAttribute("title", /1\.800\.000/); // the card shows a short amount; the full one is in the title
   // The table of Deals gives the same two numbers (one table, two readers).
   expect((await dealRow(u1Api, OMEGA))?.["Com dự kiến của tôi"]).toBeCloseTo(3_000_000, 6);
   expect((await dealRow(u2Api, OMEGA))?.["Com dự kiến của tôi"]).toBeCloseTo(1_000_000, 6);
@@ -173,7 +173,7 @@ test("Leader và Manager thấy forecast của team; User không thấy bảng f
     await openDashboard(s);
     const panel = s.page.getByTestId("forecast-panel");
     await expect(panel, s.name).toBeVisible();
-    await expect(panel.getByTestId("forecast-signed"), s.name).toContainText("100.000.000"); // Omega's instalment, due 15 Dec
+    await expect(panel.getByTestId("forecast-signed"), s.name).toHaveAttribute("title", /100\.000\.000/); // Omega's instalment, due 15 Dec
     await expect(panel.getByTestId("forecast-unsigned"), s.name).toContainText(/\d/);
   }
   await expect(u1S.page.getByTestId("forecast-panel")).toHaveCount(0);
@@ -181,7 +181,7 @@ test("Leader và Manager thấy forecast của team; User không thấy bảng f
   const f = await mgrApi.call<{ signed: number; unsigned: number }>("GET", "/deal/forecast?from=2026-10-01&to=2026-12-31");
   expect(f.signed).toBe(100_000_000);
   expect(f.unsigned).toBeGreaterThan(0);
-  await expect(mgrS.page.getByTestId("forecast-total")).toContainText(String(f.signed + f.unsigned).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+  await expect(mgrS.page.getByTestId("forecast-total")).toHaveAttribute("title", new RegExp(String(f.signed + f.unsigned).replace(/\B(?=(\d{3})+(?!\d))/g, "\\.")));
 });
 
 test("Probation KPI: Đã đạt, Còn thiếu và % đạt đúng số tự dựng với mọi người đọc", async () => {
@@ -215,7 +215,7 @@ test("mốc cohort chín: đổi mốc thì dòng ghi chú đổi, ít hơn 10 d
   await expect(card(page, "CR2 (Winrate) theo cohort (tháng nhận)").getByTestId("no-mature-cohort").or(card(page, "CR2 (Winrate) theo cohort (tháng nhận)").getByTestId("chart-data"))).toBeAttached({ timeout: 20_000 });
   await page.getByTestId("cycle-cut").uncheck();
   await expect(card(page, "CR2 (Winrate) theo cohort (tháng nhận)").getByTestId("chart-data")).toBeAttached({ timeout: 20_000 });
-  await expect(card(page, "Com dự kiến của tôi").getByTestId("kpi-value")).toContainText("6.600.000");
+  await expect(card(page, "Com dự kiến của tôi").locator('[title*="₫"]').first()).toHaveAttribute("title", /6\.600\.000/); // the card shows a short amount; the full one is in the title
 });
 
 test("màn Đợt chọn kỳ: tháng trước hiện đợt đã về của tháng chưa chốt và huỷ xác nhận được", async () => {

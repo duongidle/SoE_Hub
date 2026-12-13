@@ -65,7 +65,7 @@ function TrashDialog({ dhId, onClose }: { dhId: string; onClose: () => void }) {
       {q.isLoading ? <Skeleton className="h-20 w-full" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data!.length === 0 ? <p className="text-sm text-muted-foreground">Thùng rác trống. Dashboard đã xoá được giữ 7 ngày.</p> : (
         <ul className="flex flex-col gap-2">
           {q.data!.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
+            <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-border-soft p-2">
               <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{d.name}</span>
               <Button variant="secondary" loading={restore.isPending && restore.variables?.d.id === d.id} onClick={() => restore.mutate({ d })} aria-label={`Khôi phục dashboard ${d.name}`}><RotateCcw size={16} aria-hidden /> Khôi phục</Button>
             </li>

@@ -90,7 +90,7 @@ test("Chuyển tiếp: người duyệt đổi sang Leader, chuỗi ghi lượt,
   await dlg.getByLabel("Ghi chú cho người nhận quyền duyệt").fill("Anh xem giúp");
   await page.getByRole("dialog").getByRole("button", { name: "Chuyển tiếp", exact: true }).click();
   await expect(block).toContainText(`Leader WJ ${RUN}`);
-  await expect(page.getByTestId("approval-steps")).toContainText("Chuyển tiếp → " + `Leader WJ ${RUN}`);
+  await expect(page.getByTestId("approval-steps")).toContainText("chuyển tiếp → " + `Leader WJ ${RUN}`);
   await expect(block.getByRole("button", { name: "Duyệt", exact: true })).toHaveCount(0);
   // The new holder sees the four buttons and approves.
   const lp = leadS.page;
@@ -111,7 +111,7 @@ test("Đổi người duyệt: người giao đổi người duyệt hiện tạ
   await page.getByTestId("reassign-approver").click();
   await pickPerson(page, page.getByTestId("forward-pick"), `Manager WJ ${RUN}`);
   await page.getByRole("dialog").getByRole("button", { name: "Đổi người duyệt", exact: true }).click();
-  await expect(page.getByTestId("approval-steps")).toContainText("Đổi người duyệt");
+  await expect(page.getByTestId("approval-steps")).toContainText("đổi người duyệt");
   await expect(page.getByTestId("approval-block").getByRole("button", { name: "Trả lại", exact: true })).toBeVisible();
 });
 
@@ -193,6 +193,7 @@ test("Nhân bản list từ cài đặt: có thể kèm việc mở; và các h�
   expect(open.length).toBeGreaterThan(0);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/workhub");
+  await page.getByTestId("phone-menu").click(); // V1-R1: under 640px the list picker folds into the ☰ button
   await page.getByRole("button", { name: "Tạo list từ mẫu" }).click();
   await expect(page.getByTestId("templates")).toBeVisible();
   await mgrS.shot("templates-375");

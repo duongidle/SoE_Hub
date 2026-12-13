@@ -59,7 +59,7 @@ export function DayGroups({ list, canTick, onTick, limit, boxed }: { list: FlatO
   return (
     <div className={cn("flex flex-col", boxed ? "gap-3" : "divide-y divide-border-soft")}>
       {shown.map(({ d, rows }) => (
-        <div key={d} className={boxed ? "rounded-xl border border-border-soft bg-workspace px-3 py-2" : "px-4 py-2"} data-testid="onb-day">
+        <div key={d} className={boxed ? "rounded-lg border border-border-soft bg-workspace px-3 py-2" : "px-4 py-2"} data-testid="onb-day">
           <div className={cn("mb-0.5 text-[11px] font-medium", d === todayVn() ? "text-primary" : "text-muted-foreground")}>{dayLabel(d).toUpperCase()}{d === todayVn() ? " · HÔM NAY" : ""}</div>
           <ul>{rows.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>
         </div>

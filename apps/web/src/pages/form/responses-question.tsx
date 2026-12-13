@@ -113,7 +113,7 @@ export function QuestionTab({ formId, sum, index, onIndex }: { formId: string; s
   const short = (s: string) => (s.length > 90 ? `${s.slice(0, 90)}…` : s);
   return (
     <div className="flex flex-col gap-3" data-testid="resp-question">
-      <div className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-card bg-card p-3 shadow-surface">
         <Select value={q.question_id} onChange={(e) => { const t = qs.find((x) => x.question_id === e.target.value); if (t) onIndex(t.index); }} aria-label="Chọn câu hỏi" className="w-full min-w-0 sm:w-auto sm:flex-1" data-testid="question-pick">
           {qs.map((x) => <option key={x.question_id} value={x.question_id}>{codeOf(x.index, total)}. {short(x.label)}</option>)}
         </Select>
@@ -129,7 +129,7 @@ export function QuestionTab({ formId, sum, index, onIndex }: { formId: string; s
         </div>
       </div>
 
-      <section className="rounded-card border border-border bg-card" data-testid="question-card">
+      <section className="rounded-card bg-card shadow-surface" data-testid="question-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <span className="shrink-0 rounded-md bg-primary-soft px-1.5 py-0.5 font-semibold tabular-nums text-primary">{codeOf(q.index, total)} / {total}</span>

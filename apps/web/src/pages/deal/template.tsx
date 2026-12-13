@@ -277,7 +277,7 @@ function TemplatePanel({ id, focusColumn, leaderName }: { id: string; focusColum
 
       {tpl.can_edit && <TemplateSettings tpl={tpl} master={masterQ.data} isManager={isManager} onSaved={refresh} />}
 
-      <section aria-label="Cột của bảng" className="overflow-hidden rounded-card border border-border bg-card shadow-2xs">
+      <section aria-label="Cột của bảng" className="overflow-hidden rounded-card bg-card shadow-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-[15px] font-semibold">Cột của bảng</h3>
@@ -329,7 +329,7 @@ function TemplateSettings({ tpl, master, isManager, onSaved }: { tpl: Template; 
   const keyNames = curKeys.map((k) => userCols.find((c) => c.key === k)?.name ?? k);
   const pill = "inline-flex h-7 items-center gap-1.5 rounded-[8px] border px-2.5 text-[11px] transition-colors duration-[130ms] disabled:cursor-not-allowed disabled:opacity-50";
   return (
-    <section aria-label="Quyền theo bảng" className="overflow-hidden rounded-card border border-border bg-card shadow-2xs" data-testid="template-settings">
+    <section aria-label="Quyền theo bảng" className="overflow-hidden rounded-card bg-card shadow-surface" data-testid="template-settings">
       <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold">
@@ -466,7 +466,7 @@ function ColumnFlow({ tpl, d, master, column, onClose, onSaved }: { tpl: Templat
             </Select>
           </Field>
           {storage === "person" && !column && sources.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-md border border-border p-3" data-testid="autofill-step">
+            <div className="flex flex-col gap-2 rounded-lg border border-border-soft p-3" data-testid="autofill-step">
               <Field label="Tự điền từ người tham gia (tuỳ chọn)" hint="Hệ thống điền cột này cho từng người từ thuộc tính của họ trong cột Người dùng của dòng; không ai sửa ô.">
                 <Select aria-label="Cột người tham gia" value={fillCol} onChange={(e) => { setFillCol(e.target.value); setFillAttr(""); setFillSum(""); }}>
                   <option value="">Không tự điền</option>

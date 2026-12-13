@@ -185,7 +185,7 @@ function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefObject<H
         onDragStart={(e) => beginBlockDrag(editor, at.pos, e)}
       ><GripVertical size={14} aria-hidden /></button>
       {menu && (
-        <div role="menu" aria-label="Khối" className="absolute left-5 top-0 z-20 w-40 rounded-[10px] border border-border bg-card p-1 shadow-lg">
+        <div role="menu" aria-label="Khối" className="absolute left-5 top-0 z-20 w-40 rounded-pop bg-card p-1 shadow-pop">
           <button type="button" role="menuitem" className={item} onClick={() => run(() => moveBlock(editor, at.pos, -1))}><MoveUp size={14} aria-hidden />Lên trên</button>
           <button type="button" role="menuitem" className={item} onClick={() => run(() => moveBlock(editor, at.pos, 1))}><MoveDown size={14} aria-hidden />Xuống dưới</button>
           <button type="button" role="menuitem" className={item} onClick={() => run(() => editor.chain().insertContentAt(at.pos + node.nodeSize, node.toJSON()).run())}><Copy size={14} aria-hidden />Nhân đôi</button>
@@ -253,7 +253,7 @@ export function NotionEditorView({ editor, view, hints, className }: { editor: E
           tippyOptions={{ duration: 100, maxWidth: "calc(100vw - 16px)", placement: "top" }}
           shouldShow={({ editor: e, state }) => (e.isEditable || view.canComment) && !state.selection.empty && !(state.selection as { node?: unknown }).node && !e.isActive("codeBlock")}
         >
-          <div role="toolbar" aria-label={editable ? "Định dạng chữ đã chọn" : "Chữ đã chọn"} className="flex max-w-[calc(100vw-16px)] flex-wrap items-center gap-0.5 rounded-[10px] border border-border bg-card p-1 shadow-lg" data-testid="bubble-menu" onMouseDown={(e) => e.preventDefault()}>
+          <div role="toolbar" aria-label={editable ? "Định dạng chữ đã chọn" : "Chữ đã chọn"} className="flex max-w-[calc(100vw-16px)] flex-wrap items-center gap-0.5 rounded-pop bg-card p-1 shadow-pop" data-testid="bubble-menu" onMouseDown={(e) => e.preventDefault()}>
             {editable && (
               <>
                 <button type="button" className={bubbleBtn} aria-pressed={editor.isActive("bold")} aria-label="In đậm" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={15} aria-hidden /></button>

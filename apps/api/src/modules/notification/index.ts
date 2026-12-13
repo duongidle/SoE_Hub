@@ -210,6 +210,24 @@ export const notificationOperations = [
     },
   }),
 
+  defineQuery({
+    name: "notification.action_summary",
+    summary: "Số thông báo Cần xử lý của mình theo nhóm (`category`): cho các thẻ đếm ở Tổng quan. Cùng điều kiện với tab Cần xử lý (chưa Xong, không đang hoãn); chỉ đếm thông báo của chính người gọi.",
+    permission: "notification:read",
+    aiAllowed: true,
+    input: z.object({}),
+    output: z.object({ total: z.number().int(), groups: z.array(z.object({ category: z.string(), count: z.number().int() })) }),
+    http: { method: "GET", path: "/notifications/action-summary" },
+    handler: async (ctx) => {
+      const rows = await ctx.db
+        .select({ category: notifications.category, count: sql<number>`count(*)::int` })
+        .from(notifications)
+        .where(and(ownedBy(notifications.userId, ctx.actor.userId), sql`${openNow}`))
+        .groupBy(notifications.category);
+      return { total: rows.reduce((s, r) => s + r.count, 0), groups: rows.map((r) => ({ category: r.category, count: r.count })) };
+    },
+  }),
+
   defineCommand({
     name: "notification.mark_read",
     summary: "Đánh dấu đã đọc: một số thông báo (`ids`) hoặc tất cả (`all: true`).",

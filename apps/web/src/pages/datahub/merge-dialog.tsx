@@ -139,7 +139,7 @@ export function MergeDialog({ datahubId, existing, onClose }: { datahubId: strin
           {sources.length === 0 && <p className="text-sm text-muted-foreground" data-testid="merge-no-source">Chưa chọn bảng nguồn nào. Chỉ chọn được bảng của chính bạn (không phải bảng gộp).</p>}
           <ol className="flex flex-col gap-2" data-testid="merge-sources">
             {sources.map((id, i) => (
-              <li key={id} className="flex items-center gap-2 rounded-md border border-border p-2" data-testid="merge-source">
+              <li key={id} className="flex items-center gap-2 rounded-lg border border-border-soft p-2" data-testid="merge-source">
                 <span className="w-5 shrink-0 text-center text-xs text-muted-foreground" aria-hidden>{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{labelOf(id)}</span>
                 <Button variant="ghost" aria-label={`Ưu tiên cao hơn: ${labelOf(id)}`} disabled={i === 0} onClick={() => move(i, i - 1)} className="!px-2"><ArrowUp size={16} aria-hidden /></Button>

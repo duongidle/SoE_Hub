@@ -98,7 +98,7 @@ function Preview({ id, d, vno }: { id: string; d: DocDetail; vno: number | null 
   if (!v.data) return <Skeleton className="h-64 w-full" />;
   const x = v.data;
   return (
-    <div className="min-h-40 rounded-card border border-border bg-muted p-2" data-testid="doc-preview" data-mode={x.mode}>
+    <div className="min-h-40 rounded-card bg-muted p-2 shadow-surface" data-testid="doc-preview" data-mode={x.mode}>
       {x.mode === "inline" && x.url ? (
         (x.content_type ?? "").startsWith("image/") ? <img src={storageAddress(x.url)} alt={x.filename ?? d.name} className="mx-auto max-h-[65vh] max-w-full object-contain" /> : <iframe title={`Xem trước ${x.filename ?? d.name}`} src={storageAddress(x.url)} className="h-[65vh] w-full rounded bg-card" />
       ) : x.mode === "text" ? (
@@ -120,7 +120,7 @@ function EditForm({ d, onDone }: { d: DocDetail; onDone: () => void }) {
   const [note, setNote] = useState(d.note ?? "");
   const [busy, setBusy] = useState(false);
   return (
-    <div className="flex flex-col gap-2 rounded-card border border-border-soft p-3" data-testid="doc-edit-form">
+    <div className="flex flex-col gap-2 rounded-card p-3 shadow-surface" data-testid="doc-edit-form">
       <Field label="Tên tài liệu"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} aria-label="Tên tài liệu" /></Field>
       <Field label="Ghi chú"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={2000} aria-label="Ghi chú" /></Field>
       <div className="flex justify-end gap-2">

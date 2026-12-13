@@ -184,7 +184,7 @@ function TopBar({ name, chip, progress, accent, startedAt }: { name: string; chi
 function Notice({ title, text, children, icon }: { title: string; text?: string | null; children?: React.ReactNode; icon?: React.ReactNode }) {
   return (
     <Shell bar={<TopBar name="SoE HUB" />}>
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-card border border-border bg-card p-6 text-center shadow-card sm:p-8" data-testid="fill-notice">
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-card bg-card p-6 text-center sm:p-8 shadow-surface" data-testid="fill-notice">
         {icon}
         <h1 className="text-lg font-semibold [overflow-wrap:anywhere]">{title}</h1>
         {text && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{text}</p>}
@@ -321,7 +321,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     const who = internal ? meQ.data?.user.full_name : null;
     return (
       <Shell accent={acc} bar={<TopBar name={cfg.title || view.name} accent={acc} />}>
-        <div className="mx-auto mt-4 max-w-[640px] overflow-hidden rounded-[20px] border border-border bg-card shadow-card sm:mt-8" data-testid="fill-notice">
+        <div className="mx-auto mt-4 max-w-[640px] overflow-hidden rounded-[20px] bg-card sm:mt-8 shadow-surface" data-testid="fill-notice">
           <div className="px-6 py-7 text-center text-white" style={{ background: `linear-gradient(125deg, ${acc} 0%, color-mix(in srgb, ${acc} 80%, #6366f1) 48%, color-mix(in srgb, ${acc} 45%, #0ea5e9) 100%)` }}>
             <span className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl border border-white/30 bg-white/20"><Check size={24} strokeWidth={2.5} aria-hidden /></span>
             <h1 className="text-[22px] font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-[25px]">{title}</h1>

@@ -142,8 +142,8 @@ export function FocusScreen({ me }: { me: string }) {
       <section className="rounded-2xl bg-workspace p-5">
         <div className="mb-3 flex items-center gap-2"><h3 className="flex-1 text-[15px] font-semibold">Phiên của tôi <span className="text-xs font-normal text-muted-foreground">14 ngày</span></h3><button type="button" onClick={() => setManual(true)} data-testid="focus-manual-open" className="h-8 rounded-lg bg-muted px-3 text-[13px] font-medium hover:bg-selected">Thêm phiên bù</button></div>
         <div className="mb-2 grid grid-cols-2 gap-3" data-testid="focus-summary">
-          <div className="rounded-xl border border-border-soft bg-card p-3"><div className="text-xs text-muted-foreground">Hôm nay</div><div className="num text-2xl font-bold tabular-nums">{hoursText(sum(todayRows))}</div><div className="text-xs text-muted-foreground">{todayRows.length} phiên</div></div>
-          <div className="rounded-xl border border-border-soft bg-card p-3"><div className="text-xs text-muted-foreground">14 ngày</div><div className="num text-2xl font-bold tabular-nums">{hoursText(sum(ended))}</div><div className="text-xs text-muted-foreground">{ended.length} phiên</div></div>
+          <div className="rounded-lg border border-border-soft bg-card p-3"><div className="text-xs text-muted-foreground">Hôm nay</div><div className="num text-2xl font-bold tabular-nums">{hoursText(sum(todayRows))}</div><div className="text-xs text-muted-foreground">{todayRows.length} phiên</div></div>
+          <div className="rounded-lg border border-border-soft bg-card p-3"><div className="text-xs text-muted-foreground">14 ngày</div><div className="num text-2xl font-bold tabular-nums">{hoursText(sum(ended))}</div><div className="text-xs text-muted-foreground">{ended.length} phiên</div></div>
         </div>
         {list.isLoading ? <div className="py-3"><Skeleton className="h-10 w-full" /></div>
           : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} />

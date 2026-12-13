@@ -28,7 +28,7 @@ export function Drawer({ title, titleNode, open, onClose, children, dirty, wide,
           tabIndex={-1}
           ref={panelRef}
           onOpenAutoFocus={(e) => { e.preventDefault(); panelRef.current?.focus({ preventScroll: true }); }}
-          className={cn("drawer-panel outline-none fixed bottom-3 right-3 top-3 z-50 flex w-[calc(100%-1.5rem)] max-w-[490px] flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-2xl", wide && "sm:max-w-[640px]", width ?? (wide ? "sm:w-[640px]" : "sm:w-[490px]"))}
+          className={cn("drawer-panel outline-none fixed bottom-3 right-3 top-3 z-50 flex w-[calc(100%-1.5rem)] max-w-[490px] flex-col overflow-hidden rounded-2xl bg-card shadow-dialog", wide && "sm:max-w-[640px]", width ?? (wide ? "sm:w-[640px]" : "sm:w-[490px]"))}
         >
           <div className="flex items-center justify-between gap-2 border-b border-border-soft bg-muted/50 px-5 py-3">
             <Dialog.Title className="min-w-0 flex-1 text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">

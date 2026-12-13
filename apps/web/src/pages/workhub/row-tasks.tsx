@@ -40,7 +40,7 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
       ) : q.rows.length === 0 ? (
         <EmptyState title="Dòng này chưa có việc" />
       ) : (
-        <div className="overflow-hidden rounded-card border border-border-soft bg-card" data-testid="row-task-list">
+        <div className="overflow-hidden rounded-card bg-card shadow-surface" data-testid="row-task-list">
           {open.length > 0 && <ul>{open.map(row)}</ul>}
           {done.length > 0 && (
             <>

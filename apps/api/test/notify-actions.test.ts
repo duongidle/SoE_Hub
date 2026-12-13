@@ -201,3 +201,21 @@ describe("deal payment due: Cần xử lý, settled by the confirmed money", () 
     expect((await list(a1, "done", NOTIFICATION_TYPES.dealDue)).map((n) => n.id)).toEqual([pay!.id]);
   });
 });
+
+describe("action_summary (cards of Tổng quan)", () => {
+  it("counts only the caller's own open notifications by group, with the same condition as the Cần xử lý tab", async () => {
+    type Sum = { total: number; groups: { category: string; count: number }[] };
+    const cnt = (s: Sum, c: string) => s.groups.find((g) => g.category === c)?.count ?? 0;
+    const b1 = (await a2("notification.action_summary")) as Sum;
+    const bOther = (await mgrA("notification.action_summary")) as Sum;
+    await send(org.userA2.id, NOTIFICATION_TYPES.formTaskFailed); // category form, open
+    const s1 = (await a2("notification.action_summary")) as Sum;
+    expect(s1.total).toBe(b1.total + 1);
+    expect(cnt(s1, "form")).toBe(cnt(b1, "form") + 1);
+    expect(s1.total).toBe((await a2("notification.unread_count")).action); // one number everywhere
+    expect(((await mgrA("notification.action_summary")) as Sum).total).toBe(bOther.total); // nobody sees another person's count
+    const [n] = (await list(a2, "action")).filter((x) => x.type === NOTIFICATION_TYPES.formTaskFailed);
+    await a2("notification.action.done", { ids: [n!.id] });
+    expect(((await a2("notification.action_summary")) as Sum).total).toBe(b1.total);
+  });
+});

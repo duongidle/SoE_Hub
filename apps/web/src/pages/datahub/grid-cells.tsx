@@ -132,7 +132,7 @@ const FilesEditor: ProvideEditorComponent<SoeCell> = ({ value, onChange, onFinis
   const make = (list: string[]) => ({ ...value, data: { ...d, ids: list }, copyData: `${list.length} tệp` });
   return (
     <Overlay target={target}>
-      <div className="w-80 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-card p-3 shadow-md" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onFinishedEditing(undefined); } }}>
+      <div className="w-80 max-w-[calc(100vw-2rem)] rounded-pop bg-card p-3 shadow-pop" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onFinishedEditing(undefined); } }}>
         <AttachmentField tableId={d.tableId} ids={ids} max={d.max} readonly={d.readonly} onChange={(list) => { setIds(list); onChange(make(list)); }} />
         <div className="mt-3 flex justify-end">
           <Button onClick={() => (d.readonly ? onFinishedEditing(undefined) : onFinishedEditing(make(ids), [0, 0]))}>{d.readonly ? "Đóng" : "Xong"}</Button>

@@ -129,17 +129,17 @@ export function DealChip({ name, onDrop }: { name: string; onDrop?: () => void }
  */
 export function RowField({ tableId, rowId, editable, onChange }: { tableId: string | null; rowId: string | null; editable: boolean; onChange: (row: { table_id: string; row_id: string } | null) => void }) {
   const [open, setOpen] = useState(false);
-  const chooser = (label: string) => (
-    <Popover label="Chọn deal" open={open} onOpenChange={setOpen} width="w-[20rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal" data-testid="row-attach">{label}</Button>}>
+  const chooser = (label: string, small?: boolean) => (
+    <Popover label="Chọn deal" open={open} onOpenChange={setOpen} width="w-[20rem]" modal trigger={<Button variant="ghost" className={small ? "!min-h-8 shrink-0 whitespace-nowrap !px-1.5 !text-xs !font-normal text-muted-foreground" : "!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal"} data-testid="row-attach">{label}</Button>}>
       <DealSearch autoFocus picked={rowId ? [rowId] : []} onPick={(d) => { setOpen(false); onChange({ table_id: d.table_id, row_id: d.row_id }); }} />
     </Popover>
   );
   if (!tableId || !rowId) return editable ? chooser("Gắn deal") : <span className="text-muted-foreground">Chưa gắn</span>;
   return (
-    <>
-      <RowLink tableId={tableId} rowId={rowId} />
-      {editable && chooser("Đổi")}
-      {editable && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onChange(null)} data-testid="row-detach">Gỡ</Button>}
-    </>
+    <div className="flex min-w-0 flex-1 items-center gap-0.5">
+      <RowLink tableId={tableId} rowId={rowId} className="!px-0 !text-[13px] shrink" />
+      {editable && chooser("Đổi", true)}
+      {editable && <Button variant="ghost" className="!min-h-8 shrink-0 whitespace-nowrap !px-1.5 !text-xs !font-normal text-muted-foreground" onClick={() => onChange(null)} data-testid="row-detach">Gỡ</Button>}
+    </div>
   );
 }

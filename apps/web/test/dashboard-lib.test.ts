@@ -86,6 +86,14 @@ describe("number formats", () => {
     expect(formatCompact(350_000_000)).toBe("350 tr");
     expect(formatCompact(-2_500_000)).toBe("-2,5 tr");
     expect(formatCompact(12_345)).toBe("12.345");
+    // money mode (KPI cards): 2 decimals for tỷ, 1 for tr, the whole amount below a million
+    expect(formatCompact(15_141_100_000, { money: true })).toBe("15,14 tỷ ₫");
+    expect(formatCompact(530_904_600, { money: true })).toBe("530,9 tr ₫");
+    expect(formatCompact(1_000_000_000, { money: true })).toBe("1 tỷ ₫");
+    expect(formatCompact(999_999, { money: true })).toBe("999.999 ₫");
+    expect(formatCompact(0, { money: true })).toBe("0 ₫");
+    expect(formatCompact(-2_500_000, { money: true })).toBe("-2,5 tr ₫");
+    expect(formatCompact(null, { money: true })).toBe("—");
     expect(formatValue(null, "money")).toBe("—");
     expect(formatValue(0.125, "percent")).toBe("12,5%");
     expect(formatValue(12_345_678_901_234, "number")).toBe("12.345.678.901.234");

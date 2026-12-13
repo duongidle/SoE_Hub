@@ -66,7 +66,7 @@ export function PlanListPage() {
       ) : (
         <ul className="flex flex-col gap-2" data-testid="plan-list">
           {rows.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border bg-card p-4 shadow-card" data-testid="plan-row" data-name={p.name}>
+            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card p-4 shadow-surface" data-testid="plan-row" data-name={p.name}>
               <div className="min-w-0 flex-1 basis-56">
                 <div className="font-medium [overflow-wrap:anywhere]">{p.name}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

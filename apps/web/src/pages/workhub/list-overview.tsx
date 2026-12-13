@@ -35,7 +35,7 @@ function ListNote({ list }: { list: ListDetail }) {
 }
 
 function Block({ title, count, right, className, children, testid }: { title: string; count?: number | string; right?: React.ReactNode; className?: string; children: React.ReactNode; testid?: string }) {
-  return <section className={cn("flex flex-col gap-3 rounded-2xl border border-border-soft bg-card p-4", className)} data-testid={testid}><SectionTitle as="h3" count={count} right={right}>{title}</SectionTitle>{children}</section>;
+  return <section className={cn("flex flex-col gap-3 rounded-card bg-card p-4 shadow-surface", className)} data-testid={testid}><SectionTitle as="h3" count={count} right={right}>{title}</SectionTitle>{children}</section>;
 }
 
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -94,7 +94,7 @@ export function ListOverview({ list, tasks }: { list: ListDetail; tasks: Task[] 
             <Block title="Đội ngũ" count={list.members.length} testid="ov-team">
               <ul className="flex flex-col gap-3">{list.members.map((m) => <li key={m.user_id} className="flex items-center gap-2.5 text-sm"><PersonChip name={m.full_name ?? "Chưa rõ"} size={24} /><span className="flex min-w-0 flex-col leading-tight"><span className="truncate">{m.full_name ?? "Chưa rõ"}</span><span className="text-xs text-muted-foreground">{ROLE_LABEL[m.role]}</span></span></li>)}</ul>
             </Block>
-            <section className="rounded-2xl border border-border-soft bg-card p-4" data-testid="ov-approval">
+            <section className="rounded-card bg-card p-4 shadow-surface" data-testid="ov-approval">
               <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
                 <dt className="text-muted-foreground">Duyệt</dt><dd>{list.approval === "required" ? "Cần duyệt" : "Không cần duyệt"}</dd>
                 {list.default_approver_id && <><dt className="text-muted-foreground">Người duyệt</dt><dd className="truncate">{people.get(list.default_approver_id)?.full_name ?? ""}</dd></>}

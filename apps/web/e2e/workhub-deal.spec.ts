@@ -115,7 +115,7 @@ test("$deal ở nhập nhanh: chọn deal thì việc được gắn dòng; bỏ
   await page.getByTestId("quick-deal-select").click();
   await page.getByRole("option").filter({ hasText: COMPANY }).click();
   await expect(page.getByTestId("deal-chip")).toContainText(COMPANY);
-  await page.getByRole("button", { name: "Thêm", exact: true }).click();
+  await page.getByTestId("quick-add").getByRole("button", { name: "Thêm", exact: true }).click(); // the docked task panel (first task auto-picked) has its own "Thêm" buttons
   const list = await waitFor(async () => {
     const r = await mgr.call<{ name: string; row_id: string | null }[]>("GET", `/workspace/rows/${dealsTable}/${dealId}/tasks`).catch(() => null);
     return r?.find((x) => x.name.startsWith(T("Gọi lại"))) ?? null;

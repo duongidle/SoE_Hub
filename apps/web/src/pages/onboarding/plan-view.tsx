@@ -41,7 +41,7 @@ function CpCard({ cp, plan, manual, canConfirm, onConfirm, busy }: { cp: Progres
   const pop = useJustPassed(cp.status);
   const links = cpLinks(plan, cp.id);
   return (
-    <li className={cn("rounded-card border border-border bg-card p-4 shadow-card", pop && "onb-pop")} data-testid="onb-cp">
+    <li className={cn("rounded-card bg-card p-4 shadow-surface", pop && "onb-pop")} data-testid="onb-cp">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium [overflow-wrap:anywhere]">{cp.name}</span>
         <Pill tone={CP_TONE[cp.status] ?? "neutral"}>{cp.status === "passed" ? "Đạt" : cp.status === "passed_late" ? "Đạt muộn" : cp.status === "failed" ? "Chưa đạt" : cp.status === "running" ? "Đang chạy" : "Chưa tới"}</Pill>
@@ -69,7 +69,7 @@ function TodayTab({ plan, canTick, onTick, goJourney, self }: { plan: PlanFull; 
   if (now.length === 0 && late.length === 0) {
     const done = all.filter((f) => f.occ.done_at).length;
     return (
-      <div className="flex flex-col items-start justify-between gap-4 rounded-card border border-border bg-card p-5 shadow-card sm:flex-row sm:items-center sm:p-6" data-testid="onb-today">
+      <div className="flex flex-col items-start justify-between gap-4 rounded-card bg-card p-5 sm:flex-row sm:items-center sm:p-6 shadow-surface" data-testid="onb-today">
         <div className="flex items-center gap-4">
           <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-ok-bg text-ok"><CheckCircle2 size={24} /></span>
           <div className="min-w-0">
@@ -83,18 +83,18 @@ function TodayTab({ plan, canTick, onTick, goJourney, self }: { plan: PlanFull; 
   }
   return (
     <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr] lg:items-start" data-testid="onb-today">
-      <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5">
+      <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[15px] font-semibold">Hôm nay ({fmtDate(today)})</h2>
           {now.length > 0 && <Pill tone={doneNow === now.length ? "ok" : "info"} className="num">{doneNow}/{now.length} xong</Pill>}
         </div>
         {now.length === 0 ? (
-          <div className="mt-3 flex flex-col items-start gap-2 rounded-xl border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground"><p>Hôm nay không có việc.</p><button type="button" className="font-medium text-primary" onClick={goJourney}>Xem hành trình để biết việc tuần này</button></div>
-        ) : <ul className="mt-3 divide-y divide-border-soft rounded-xl border border-border-soft bg-workspace px-3">{now.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
+          <div className="mt-3 flex flex-col items-start gap-2 rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground"><p>Hôm nay không có việc.</p><button type="button" className="font-medium text-primary" onClick={goJourney}>Xem hành trình để biết việc tuần này</button></div>
+        ) : <ul className="mt-3 divide-y divide-border-soft rounded-lg border border-border-soft bg-workspace px-3">{now.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
       </section>
-      <section className={cn("rounded-card border bg-card p-4 shadow-card sm:p-5", late.length ? "border-bad-border" : "border-border")} data-testid={late.length ? "onb-late" : undefined}>
+      <section className={cn("rounded-card bg-card p-4 shadow-surface sm:p-5", late.length && "ring-1 ring-bad-border")} data-testid={late.length ? "onb-late" : undefined}>
         <h2 className={cn("text-[15px] font-semibold", late.length > 0 && "text-bad")}>Việc trễ ({late.length})</h2>
-        {late.length === 0 ? <p className="mt-3 rounded-xl border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">Không có việc trễ.</p> : <ul className="mt-3 divide-y divide-border-soft rounded-xl border border-border-soft bg-workspace px-3">{late.map((f) => <TaskRow key={f.occ.id} f={f} showDate canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
+        {late.length === 0 ? <p className="mt-3 rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">Không có việc trễ.</p> : <ul className="mt-3 divide-y divide-border-soft rounded-lg border border-border-soft bg-workspace px-3">{late.map((f) => <TaskRow key={f.occ.id} f={f} showDate canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
       </section>
     </div>
   );
@@ -109,7 +109,7 @@ function MockupLinks({ plan }: { plan: PlanFull }) {
       <h2 className="mb-2 text-[15px] font-semibold">Link chấm mockup</h2>
       <ul className="flex flex-col gap-2">
         {items.map(({ i, no }) => (
-          <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card p-3 text-sm shadow-card">
+          <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-card bg-card p-3 text-sm shadow-surface">
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Tuần {no}: {i.name}</span>
             <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(url(i)).then(() => notify.ok("Đã sao chép link chấm."), () => notify.error("Không sao chép được."))}>Sao chép link</Button>
             <a className="text-primary underline" href={url(i)} target="_blank" rel="noreferrer">Mở</a>
@@ -147,7 +147,7 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
     const status: { tone: Tone; label: string } = cps.length === 0 ? (weeks.every((w) => w.state === "done") ? { tone: "ok", label: "Hoàn thành" } : weeks.some((w) => w.state === "future") && weeks.every((w) => w.state === "future") ? { tone: "neutral", label: "Chưa tới" } : { tone: "info", label: "Đang chạy" }) : cps.every((c) => isPassed(c.status)) ? { tone: "ok", label: "Đạt" } : cps.some((c) => c.status === "failed") ? { tone: "bad", label: "Chưa đạt" } : cps.some((c) => c.status === "running" || isPassed(c.status)) ? { tone: "info", label: "Đang chạy" } : { tone: "neutral", label: "Chưa tới" };
     return { ...s, name: plan.stages[s.si]?.name ?? "", score, status };
   });
-  const stat = (label: string, value: string, unit: string, tone?: string) => <div className="rounded-card border border-border bg-card p-4 shadow-card"><div className="text-xs font-medium text-muted-foreground">{label}</div><div className={cn("num mt-1 text-2xl font-bold", tone)}>{value} <span className="text-xs font-medium text-muted-foreground">{unit}</span></div></div>;
+  const stat = (label: string, value: string, unit: string, tone?: string) => <div className="rounded-card bg-card p-4 shadow-surface"><div className="text-xs font-medium text-muted-foreground">{label}</div><div className={cn("num mt-1 text-2xl font-bold", tone)}>{value} <span className="text-xs font-medium text-muted-foreground">{unit}</span></div></div>;
   return (
     <div className="flex flex-col gap-5" data-testid="onb-results">
       <section className="grid gap-4 sm:grid-cols-3">
@@ -156,7 +156,7 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
         {stat("Điểm trung bình các bài Test", testAvg === null ? "-" : fmtNum(testAvg), testAvg === null ? "chưa có bài test" : "/ 100 điểm")}
       </section>
       {stageRows.length > 0 && (
-        <section className="rounded-card border border-border bg-card p-4 shadow-card sm:p-5" data-testid="onb-stage-scores">
+        <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-stage-scores">
           <h2 className="text-[15px] font-semibold">Bảng điểm theo giai đoạn</h2>
           <ul className="mt-2 divide-y divide-border-soft text-[13px]">
             {stageRows.map((s) => (
@@ -174,7 +174,7 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
       </section>
       <section data-testid="onb-final">
         <h2 className="mb-2 text-[15px] font-semibold">Đánh giá cuối</h2>
-        <div className="rounded-card border border-border bg-card p-4 text-sm shadow-card sm:p-5">
+        <div className="rounded-card bg-card p-4 text-sm sm:p-5 shadow-surface">
           <p>{final.result === "passed" ? <Pill tone="ok" className="h-7 text-sm">Đạt</Pill> : final.result === "failed" ? <Pill tone="bad" className="h-7 text-sm">Không đạt</Pill> : <span className="text-muted-foreground">Chưa chốt. Leader chốt sau khi qua các mốc.</span>}</p>
           {final.result && final.note && <p className="mt-2 [overflow-wrap:anywhere]">{final.note}</p>}
         </div>

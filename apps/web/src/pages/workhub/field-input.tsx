@@ -1,5 +1,5 @@
 import { Download, Loader2, Paperclip, Star, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, Input, Select, Textarea } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
@@ -22,7 +22,8 @@ const valueRow = (value: unknown) => ({ id: "v", data: { v: value } }) as never;
  * files a file field downloads from (a dialog before the task is saved has none). `flagged`: the field is required and still empty, shown in red.
  */
 export function FieldInput({ f, value, files, taskId, editable, flagged, onCommit }: { f: FieldOut; value: unknown; files?: FieldFile[]; taskId?: string; editable: boolean; flagged?: boolean; onCommit: (v: unknown) => void | Promise<void> }) {
-  const id = `wf-${f.id}`;
+  const uid = useId(); // the same field can be on screen twice (docked task pane under a dialog): ids must stay unique so labels reach their own input
+  const id = `wf-${f.id}-${uid}`;
   const col = fieldColumn(f);
   const stored = editText(col, valueRow(value));
   const [draft, setDraft] = useState<string | null>(null);

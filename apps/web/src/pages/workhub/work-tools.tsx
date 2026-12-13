@@ -43,7 +43,7 @@ function FocusDock() {
   const onScreen = loc.pathname.startsWith("/workhub") && (loc.search as Record<string, unknown>).v === "focus";
   if ((!v.session && !v.brk) || onScreen || isFloating(floats, "focus")) return null;
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex max-w-[calc(100vw-2rem)] max-sm:bottom-24 items-center gap-2 rounded-card border border-border bg-card px-3 py-2 shadow-xl" data-testid="focus-dock">
+    <div className="fixed bottom-4 right-4 z-50 flex max-w-[calc(100vw-2rem)] max-sm:bottom-24 items-center gap-2 rounded-card bg-card px-3 py-2 shadow-pop" data-testid="focus-dock">
       <Timer size={16} className="shrink-0 text-primary" aria-hidden />
       <FocusPanel variant="dock" />
       <Button variant="ghost" className="!px-2" aria-label="Mở màn Focus" title="Mở màn Focus" data-testid="focus-dock-open" onClick={() => void nav({ href: "/workhub?v=focus" })}><Maximize2 size={14} aria-hidden /></Button>

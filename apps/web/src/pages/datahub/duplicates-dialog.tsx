@@ -148,7 +148,7 @@ function GroupCard({ table, group, onDone }: { table: TableDetail; group: Duplic
   const extra = group.count - group.ids.length;
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border p-3" data-testid="duplicate-group">
+    <div className="flex flex-col gap-2 rounded-lg border border-border-soft p-3" data-testid="duplicate-group">
       <div className="overflow-x-auto">
         <table className="w-full min-w-max text-left text-sm">
           <thead>

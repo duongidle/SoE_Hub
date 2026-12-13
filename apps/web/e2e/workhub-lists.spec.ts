@@ -92,6 +92,11 @@ const pickFlag = async (page: Session["page"], label: string) => {
   await expect(flag).toBeHidden();
 };
 
+/** V1-R1: nhóm và sắp xếp nằm trong hộp "Nhóm và sắp xếp" (popover lists-group-btn); mở hộp nếu đang đóng, chọn xong thì đóng lại. */
+const openGroupBox = async (page: Session["page"]) => { if (!(await page.getByTestId("lists-group").isVisible())) await page.getByTestId("lists-group-btn").click(); };
+const closeGroupBox = async (page: Session["page"]) => { if (await page.getByTestId("lists-group").isVisible()) await page.keyboard.press("Escape"); await expect(page.getByTestId("lists-group")).toBeHidden(); };
+const pickGroupBox = async (page: Session["page"], testid: "lists-group" | "lists-sort", option: string) => { await openGroupBox(page); await chooseOption(page.getByTestId(testid), option); await closeGroupBox(page); };
+
 const rowOf = (page: Session["page"], name: string) => page.getByTestId("lists-row").filter({ hasText: T(name) });
 
 test("Các list: mỗi list một dòng với tiến độ, cờ chỉ hiện cho người quản lý; lọc, tìm, sắp xếp, mở list", async () => {
@@ -121,7 +126,7 @@ test("Các list: mỗi list một dòng với tiến độ, cờ chỉ hiện ch
   await page.getByTestId("lists-search").fill(T("Tiến độ A"));
   await expect(page.getByTestId("lists-row")).toHaveCount(1);
   await page.getByTestId("lists-search").fill("");
-  await chooseOption(page.getByTestId("lists-sort"), "Sắp theo tiến độ");
+  await pickGroupBox(page, "lists-sort", "Sắp theo tiến độ");
   const names = await page.getByTestId("row-name").allInnerTexts();
   const at = (n: string) => names.indexOf(T(n));
   expect(at("Nhóm trễ C")).toBeLessThan(at("Tiến độ A"));
@@ -137,16 +142,18 @@ test("Các list: nhóm theo trạng thái và mức ưu tiên; Kanban kéo list 
   mgrS.allow(409, /\/workspace\/lists\//); // closing a list with open tasks asks first (the answer is a 409 on purpose)
   await page.goto("/workhub?v=lists");
   await page.getByTestId("lists-search").fill(RUN);
-  await chooseOption(page.getByTestId("lists-group"), "Nhóm theo mức ưu tiên");
+  await pickGroupBox(page, "lists-group", "Nhóm theo mức ưu tiên");
   const blocks = page.getByTestId("lists-group-block");
   await expect(blocks.first().locator("h3")).toContainText("Ưu tiên cao");
   await expect(blocks.first().getByTestId("lists-row").filter({ hasText: T("Tiến độ A") })).toHaveCount(1);
   await expect(blocks.last().locator("h3")).toContainText("Chưa đặt mức ưu tiên");
+  await openGroupBox(page);
   await expect(page.getByTestId("lists-sort")).toBeDisabled();
-  await chooseOption(page.getByTestId("lists-group"), "Nhóm theo trạng thái");
+  await closeGroupBox(page);
+  await pickGroupBox(page, "lists-group", "Nhóm theo trạng thái");
   await expect(blocks.first().locator("h3")).toContainText("Đang chạy");
   await mgrS.shot("lists-grouped");
-  await chooseOption(page.getByTestId("lists-group"), "Không nhóm");
+  await pickGroupBox(page, "lists-group", "Không nhóm");
 
   await page.getByTestId("lists-view-kanban").click();
   await expect(page.getByTestId("lists-kanban")).toBeVisible();

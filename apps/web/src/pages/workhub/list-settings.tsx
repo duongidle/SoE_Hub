@@ -171,7 +171,7 @@ function Rules({ list }: { list: ListDetail }) {
       </fieldset>
       <div className="flex flex-col gap-2 border-t border-border-soft pt-3" data-testid="settings-matrix">
         <h4 className="text-sm font-semibold">Quyền theo vai trò</h4>
-        <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-card border border-border-soft text-sm">
+        <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-card text-sm shadow-surface">
           <thead>
             <tr className="bg-muted text-left text-xs text-muted-foreground"><th scope="col" className="px-3 py-2 font-medium">Quyền</th><th scope="col" className="w-24 px-2 py-2 text-center font-medium">{ROLE_LABEL.manager}</th>{roles.map((r) => <th key={r} scope="col" className="w-24 px-2 py-2 text-center font-medium">{ROLE_LABEL[r]}</th>)}</tr>
           </thead>
@@ -203,7 +203,7 @@ export function ListSettings({ list, me, onClose, onGone }: { list: ListDetail; 
   return (
     <Modal title={`Cài đặt list · ${list.name}`} open onClose={onClose} wide>
       <div data-testid="list-settings">
-        {!list.can.manage && <p className="mb-3 rounded-card border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">Chỉ Quản lý list sửa được các mục này. Bạn vẫn ghim, đổi thư mục của tôi và rời list được.</p>}
+        {!list.can.manage && <p className="mb-3 rounded-card bg-muted px-3 py-2 text-sm text-muted-foreground shadow-surface">Chỉ Quản lý list sửa được các mục này. Bạn vẫn ghim, đổi thư mục của tôi và rời list được.</p>}
         <Tabs value={tab} onChange={setTab} items={items} />
         {tab === "info" && <Info list={list} onGone={onGone} onClose={onClose} />}
         {tab === "team" && <Team list={list} me={me} />}

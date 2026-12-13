@@ -10,7 +10,7 @@ import { fieldLabel } from "@/lib/dashboard/field-label";
 import { chartKey, runChartData, type ChartRef } from "@/lib/dashboard/api";
 import { cartesianOption, immatureCategories, pieOption, sparklineOption } from "@/lib/dashboard/echart-options";
 import { boxplotOption, bulletOption, cohortOption, funnelOption, gaugeOption, heatmapOption, histogramOption, QUADRANT_LABEL, rankingOption, scatterOption, waterfallOption } from "@/lib/dashboard/echart-more";
-import { formatValue } from "@/lib/dashboard/format";
+import { formatCompact, formatValue } from "@/lib/dashboard/format";
 import type { ChartDataResult, ChartDef, FormatName, PickInfo, QueryResult, SeriesDef, ViewFilters } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import type { ChartExport } from "./echart";
@@ -314,18 +314,21 @@ function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef
   void chart;
   const row = result.rows[0];
   if (!row) return <ChartMessage title="—" />;
-  const text = formatValue(row.value, format === "compact" ? "compact" : format);
+  const text = format === "money" && typeof row.value === "number" ? formatCompact(row.value, { money: true }) : formatValue(row.value, format === "compact" ? "compact" : format);
+  const exact = format === "money" ? formatValue(row.value, "money") : undefined; // the full amount on hover (V1-S2)
   const change = row.change_pct;
   const sp = spark?.rows ?? [];
   const known = change !== null && change !== undefined;
   return (
     <div className="flex h-full min-h-0 flex-col justify-center gap-1.5">
       {onOpenRows ? (
-        <button type="button" onClick={onOpenRows} className="w-full rounded text-left hover:bg-muted focus-visible:outline-2" aria-label={`${text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
+        <button type="button" onClick={onOpenRows} title={exact} className="w-full rounded text-left hover:bg-muted focus-visible:outline-2" aria-label={`${exact ?? text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
           <FitText text={text} />
         </button>
       ) : (
-        <FitText text={text} />
+        <div title={exact}>
+          <FitText text={text} />
+        </div>
       )}
       {result.rows.length > 1 && <p className="text-xs text-muted-foreground">Nhóm đầu tiên: {row.groups.map((g) => g.label).join(" · ")} (còn {result.rows.length - 1} nhóm)</p>}
       {row.previous !== undefined && (

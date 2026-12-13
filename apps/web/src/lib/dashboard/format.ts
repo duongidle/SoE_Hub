@@ -2,14 +2,19 @@ import { formatCurrency, formatNumber } from "@soe/shared";
 import type { FormatName } from "./types";
 
 /** "1,2 tỷ", "350 tr", "12,5 nghìn". Below a thousand the whole number. Used for axes and cards that ask for it; the tooltip always shows the exact number. */
-export function formatCompact(v: number | null | undefined): string {
+export function formatCompact(v: number | null | undefined, o: { money?: boolean } = {}): string {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
   const a = Math.abs(v);
   const sign = v < 0 ? "-" : "";
-  const one = (x: number) => formatNumber(Math.round(x * 10) / 10, { decimals: Number.isInteger(Math.round(x * 10) / 10) ? 0 : 1 });
-  if (a >= 1e9) return `${sign}${one(a / 1e9)} tỷ`;
-  if (a >= 1e6) return `${sign}${one(a / 1e6)} tr`;
-  return formatNumber(rounded(v, 2));
+  const digits = (x: number, d: number) => {
+    const r = Math.round(x * 10 ** d) / 10 ** d;
+    return formatNumber(r, { decimals: Number.isInteger(r) ? 0 : d });
+  };
+  // `money`: the KPI cards of the dashboards ("15,14 tỷ ₫", "530,9 tr ₫"); below one million the whole amount, as everywhere else.
+  const unit = o.money ? " ₫" : "";
+  if (a >= 1e9) return `${sign}${digits(a / 1e9, o.money ? 2 : 1)} tỷ${unit}`;
+  if (a >= 1e6) return `${sign}${digits(a / 1e6, 1)} tr${unit}`;
+  return o.money ? formatCurrency(v) : formatNumber(rounded(v, 2));
 }
 
 /** Display rounding of the dashboards (the engine keeps the exact value): `rounded(4.0555555556, 2)` is 4.06. */

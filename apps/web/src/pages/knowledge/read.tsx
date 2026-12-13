@@ -169,9 +169,9 @@ export function ArticlePage() {
             content={c}
             state={a.state}
             meta={
-              <div className="mt-4 flex items-center gap-3" data-testid="article-meta">
-                <Avatar name={a.author.name} size="md" className="!size-8" />
-                <span className="flex flex-col leading-snug"><span className="text-sm font-semibold">{a.author.name}</span><span className="text-[13px] text-muted-foreground">{a.updated_at ?? a.published_at ? `Cập nhật ${shortDate(a.updated_at ?? a.published_at)}, ` : ""}{readMinutes(c.body)} phút đọc</span></span>
+              <div className="mt-4 flex min-w-0 items-center gap-3" data-testid="article-meta">
+                <Avatar name={a.author.name} size="md" className="!size-8 shrink-0" />
+                <span className="flex min-w-0 flex-col leading-snug"><span className="text-sm font-semibold [overflow-wrap:anywhere]">{a.author.name}</span><span className="text-[13px] text-muted-foreground">{a.updated_at ?? a.published_at ? `Cập nhật ${shortDate(a.updated_at ?? a.published_at)}, ` : ""}{readMinutes(c.body)} phút đọc</span></span>
               </div>
             }
             foot={

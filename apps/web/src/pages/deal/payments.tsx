@@ -294,7 +294,7 @@ function DealPickerAndSchedule({ dealsTable, onClose }: { dealsTable: DealTable;
           const label = [str(r.data[codeKey]), str(r.data[nameKey])].filter(Boolean).join(" · ") || `Deal #${r.row_no ?? ""}`;
           return (
             <li key={r.id}>
-              <button type="button" data-testid="deal-option" className="w-full rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => setPicked({ id: r.id, label })}>{label}</button>
+              <button type="button" data-testid="deal-option" className="w-full rounded-lg border border-border-soft px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => setPicked({ id: r.id, label })}>{label}</button>
             </li>
           );
         })}
@@ -483,7 +483,7 @@ function MatchTab({ receiptsTable, prefill, onPick, onDone }: { receiptsTable?: 
           <div className="flex flex-col gap-2" data-testid="m-alloc">
             <h2 className="text-base font-semibold">Chia khoản này vào các đợt</h2>
             {picks.map((p, i) => (
-              <div key={p.c.payment_id} className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4" data-testid="m-alloc-row">
+              <div key={p.c.payment_id} className="grid gap-2 rounded-lg border border-border-soft p-3 sm:grid-cols-4" data-testid="m-alloc-row">
                 <div className="sm:col-span-4 text-sm font-medium">{p.c.deal_name}{p.c.seq !== null ? ` · đợt ${p.c.seq}` : ""}</div>
                 <Field label="Số tiền chưa VAT"><Input aria-label="Số tiền chưa VAT" inputMode="numeric" value={p.amount} onChange={(e) => setPick(i, { amount: e.target.value })} /></Field>
                 <Field label="Số tiền nhận (gồm VAT)"><Input aria-label="Số tiền nhận" inputMode="numeric" value={p.received} onChange={(e) => setPick(i, { received: e.target.value })} /></Field>
@@ -662,7 +662,7 @@ export function DealPaymentsPanel({ dealRow, dealsTableId }: { dealRow: Row; dea
   if (!dots) return null;
   const label = str(dealRow.data[ds.key("ma_deal")]) || str(dealRow.data[ds.key("ten_cong_ty")]) || `Deal #${dealRow.row_no ?? ""}`;
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-border-soft bg-card p-3" aria-label="Các đợt thanh toán" data-testid="deal-payments">
+    <section className="flex flex-col gap-2 rounded-lg border border-border-soft bg-card p-3" aria-label="Các đợt thanh toán" data-testid="deal-payments">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Các đợt thanh toán</h3>
         <div className="flex flex-wrap items-center gap-1">

@@ -185,7 +185,7 @@ function InlineWindow({ title, geo, collapsed, flush, onGeo, reason, onRetry, pi
     onDoubleClick: onBarDouble,
   };
   return (
-    <div ref={box} role="dialog" aria-label={title} data-testid="float-inline" style={{ left: pos.x, top: pos.y, width: geo.w, height: collapsed ? undefined : geo.h }} className={cn("fixed z-40 flex min-w-48 flex-col overflow-hidden rounded-card border border-border bg-card text-card-foreground shadow-xl", !collapsed && "min-h-20 resize")} data-collapsed={collapsed ?? false}>
+    <div ref={box} role="dialog" aria-label={title} data-testid="float-inline" style={{ left: pos.x, top: pos.y, width: geo.w, height: collapsed ? undefined : geo.h }} className={cn("fixed z-40 flex min-w-48 flex-col overflow-hidden rounded-card bg-card text-card-foreground shadow-pop", !collapsed && "min-h-20 resize")} data-collapsed={collapsed ?? false}>
       <Bar title={title} pinned={pinned} onPin={onPin} onClose={onClose} drag={drag} />
       {!collapsed && <div className={cn("min-h-0 flex-1 overflow-auto", !flush && "p-3")}>{children}</div>}
       {!collapsed && <div className="flex items-center gap-2 border-t border-border-soft px-3 py-1.5 text-[11px] leading-snug text-muted-foreground">{reason && <p className="min-w-0 flex-1" data-testid="float-reason">{reason}</p>}<button type="button" onClick={onRetry} data-testid="float-reopen" className="ml-auto shrink-0 rounded-md px-2 py-1 font-medium text-primary hover:bg-muted">Mở cửa sổ nổi</button></div>}

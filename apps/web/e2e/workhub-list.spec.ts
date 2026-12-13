@@ -93,8 +93,8 @@ test("Kanban: kéo thẻ sang cột nhóm và cột trạng thái", async () => 
   await drag(page, page.getByTestId("board-card").filter({ hasText: T("Việc C") }), page.getByTestId("col-sec|none"));
   await expect(page.getByTestId("col-sec|none").getByText(T("Việc C"))).toBeVisible();
   // dnd-kit nuốt cú nhấp đến trong ~50 ms sau khi thả (người thật không nhanh vậy): nhấp lại tới khi nhận.
-  const byStatus = page.getByRole("radio", { name: "Theo trạng thái" });
-  await expect(async () => { await byStatus.click(); await expect(byStatus).toBeChecked({ timeout: 800 }); }).toPass({ timeout: 8000 });
+  const by = page.getByTestId("board-by"); // V1-R2: the column choice is the menu "Cột: …"
+  await expect(async () => { await by.click(); await page.getByRole("menuitem", { name: "Trạng thái", exact: true }).click(); await expect(by).toContainText("Cột: Trạng thái", { timeout: 800 }); }).toPass({ timeout: 8000 });
   await drag(page, page.getByTestId("board-card").filter({ hasText: T("Việc C") }), page.getByTestId("col-st|doing"));
   await expect(page.getByTestId("col-st|doing").getByText(T("Việc C"))).toBeVisible();
 });
@@ -129,7 +129,9 @@ test("375px: chọn list, Kanban cuộn ngang, Lịch dạng Ngày", async () =>
   const page = leadS.page;
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/workhub?list=${listId}`);
+  await page.getByTestId("phone-menu").click(); // V1-R1: under 640px the list picker folds into the ☰ button
   await expect(page.getByTestId("mobile-lists")).toBeVisible();
+  await page.getByTestId("phone-menu").click();
   await page.getByTestId("view-board").click();
   await expect(page.getByTestId("board")).toBeVisible();
   await page.getByTestId("view-calendar").click();

@@ -92,7 +92,7 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
         <FilterSearch value={text} onChange={setText} placeholder="Tìm nhân viên" label="Tìm nhân viên" testid="staff-search" />
       </div>
       <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-      <div className="overflow-hidden rounded-2xl border border-border-soft bg-card">
+      <div className="overflow-hidden rounded-card bg-card shadow-surface">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
           : (staff.data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />

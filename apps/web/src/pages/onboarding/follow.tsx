@@ -112,7 +112,7 @@ export function OverviewBody() {
           {res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
             : res.isLoading ? <div className="flex flex-col gap-2" aria-busy="true"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><p className="sr-only">Đang tải...</p></div>
             : rows.length === 0 ? (filtered ? <FilteredEmptyState onClear={() => setF({ q: "", team: "", plan: "", status: "active", view: "all" })} /> : (
-              <div className="flex flex-col items-center rounded-card border border-border bg-card px-6 py-14 text-center shadow-card" data-testid="onb-empty">
+              <div className="flex flex-col items-center rounded-card bg-card px-6 py-14 text-center shadow-surface" data-testid="onb-empty">
                 <Inbox size={22} aria-hidden className="mb-3 text-faint" />
                 <h3 className="text-base font-semibold text-foreground">Chưa có nhân sự nào đang onboard</h3>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -124,7 +124,7 @@ export function OverviewBody() {
             ))
             : (
               <section aria-label={`Danh sách nhân sự Onboarding (${rows.length})`} data-testid="onb-follow-list">
-                <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
+                <div className="overflow-x-auto rounded-card bg-card shadow-surface">
                   <table className="w-full border-collapse text-left">
                     <thead><tr className="text-[13px] text-muted-foreground [&>th]:px-3 [&>th]:py-3 [&>th]:font-normal"><th>Người mới</th><th>Giai đoạn</th><th className="min-w-44">Tiến độ</th><th>Trạng thái</th><th>Leader</th><th aria-label="Thao tác" /></tr></thead>
                     <tbody className="[&>tr]:border-t [&>tr]:border-border-soft [&>tr>td]:px-3 [&>tr>td]:py-2.5">
@@ -174,7 +174,7 @@ export function OverviewBody() {
             )}
         </div>
         {inUse.length > 0 && (
-          <aside className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-5 shadow-card" data-testid="onb-plans-in-use">
+          <aside className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-5 shadow-surface" data-testid="onb-plans-in-use">
             <div className="flex items-baseline gap-2"><h2 className="text-[15px] font-semibold">Lộ trình đang dùng</h2><span className="text-xs text-muted-foreground">{inUse.length} lộ trình</span>{a.manage && <Link to="/onboarding/lo-trinh" className="ml-auto text-[13px] font-medium text-foreground hover:text-primary">Xem tất cả</Link>}</div>
             <ul className="flex flex-col gap-1">
               {inUse.map(([name, n], i) => {

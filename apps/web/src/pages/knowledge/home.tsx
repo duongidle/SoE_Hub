@@ -46,7 +46,7 @@ const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green" 
 const TYPE_COLOR: Record<string, string> = { guide: "purple", use_case: "orange" };
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
-    <li className="flex flex-col gap-2.5 rounded-card border border-border bg-card p-[18px] shadow-card transition-shadow hover:shadow-md" data-testid="article-card">
+    <li className="flex flex-col gap-2.5 rounded-card bg-card p-[18px] shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="article-card">
       <div className="flex flex-wrap items-center gap-1.5">
         {a.category && <ColorChip index={0} color={CAT_COLOR[a.category]}>{CATEGORY_LABEL[a.category] ?? a.category}</ColorChip>}
         {a.type && <ColorChip index={1} color={TYPE_COLOR[a.type]}>{TYPE_LABEL[a.type] ?? a.type}</ColorChip>}
@@ -74,7 +74,7 @@ function Featured({ a }: { a: ArticleCard }) {
         <span className="text-xs opacity-70">Mới cập nhật</span>
         <span className="line-clamp-2 text-[22px] font-semibold leading-snug [overflow-wrap:anywhere]">{a.title}</span>
         {a.summary && <span className="line-clamp-2 text-sm leading-relaxed opacity-80 [overflow-wrap:anywhere]">{a.summary}</span>}
-        <span className="mt-1 flex items-center gap-2 text-xs opacity-80"><Avatar name={a.author.name} className="bg-card text-primary" /><span>{a.author.name}{a.published_at ? `, ${formatRelative(a.published_at)}` : ""}</span><span className="ml-auto flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-xs opacity-80"><Avatar name={a.author.name} className="shrink-0 bg-card text-primary" /><span className="min-w-0 [overflow-wrap:anywhere]">{a.author.name}{a.published_at ? `, ${formatRelative(a.published_at)}` : ""}</span><span className="ml-auto flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
       </Link>
     </li>
   );

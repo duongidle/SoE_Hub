@@ -140,7 +140,7 @@ export function GradingPage() {
       <PageTitle>Chấm bài</PageTitle>
       {list.error ? <ErrorState error={list.error} /> : (
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className="flex flex-col overflow-hidden rounded-card border border-border bg-card shadow-card lg:max-h-[calc(100dvh-8rem)]">
+          <div className="flex flex-col overflow-hidden rounded-card bg-card lg:max-h-[calc(100dvh-8rem)] shadow-surface">
             <div className="flex flex-col gap-2 border-b border-border-soft p-3">
               <Segmented role="radio" fill label="Lọc" value={status} onChange={setStatus} items={[
                 { value: "pending", label: pendingN !== null ? `Chờ chấm (${pendingN})` : "Chờ chấm", testid: "grade-filter-pending" },
@@ -162,7 +162,7 @@ export function GradingPage() {
               ))}
             </ul>
           </div>
-          {wide ? <div className="min-h-[24rem] rounded-card border border-border bg-card shadow-card">{panel}</div> : <Drawer title="Chấm bài" open={!!cur} onClose={() => setCur(null)} wide>{panel}</Drawer>}
+          {wide ? <div className="min-h-[24rem] rounded-card bg-card shadow-surface">{panel}</div> : <Drawer title="Chấm bài" open={!!cur} onClose={() => setCur(null)} wide>{panel}</Drawer>}
         </div>
       )}
     </div>
@@ -187,7 +187,7 @@ function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
           {d.state === "open" && (!d.max_attempts || d.attempts_used < d.max_attempts) && <a className={buttonClass({ variant: "secondary" })} href={`/f/${code}`} data-testid="my-quiz-retry">Làm lại lượt {d.attempts_used + 1}</a>}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-card px-4 py-3 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-card px-4 py-3 shadow-surface">
           <div className="min-w-0">
             <h2 className="font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
             <p className="text-sm text-muted-foreground">Đã làm <b className="font-semibold text-foreground">{d.attempts_used}</b>{d.max_attempts ? ` / ${d.max_attempts}` : ""} lần{d.state === "closed" ? " · form đã đóng" : ""}</p>
@@ -197,7 +197,7 @@ function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
       )}
       {d.attempts.length === 0 && <p className="px-1 text-sm text-muted-foreground">Người ra đề chưa cho xem điểm.</p>}
       {[...d.attempts].reverse().map((a) => (
-        <section key={a.attempt} className="overflow-hidden rounded-card border border-border bg-card shadow-card" data-testid="my-quiz-attempt">
+        <section key={a.attempt} className="overflow-hidden rounded-card bg-card shadow-surface" data-testid="my-quiz-attempt">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <p className="font-medium">Lần {a.attempt}<span className="ml-3 text-lg font-semibold tabular-nums">{num(a.score)}/{num(a.max)}</span></p>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">{formatWhen(a.submitted_at)}<ResultChip result={a.pending ? null : a.result} /></span>
@@ -234,7 +234,7 @@ const pct = (l: { score: number; max: number }) => (l.max > 0 ? (l.score / l.max
 
 function MineStat({ label, tone, icon: Icon, children }: { label: string; tone: string; icon: typeof FileText; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-4 shadow-card">
+    <div className="flex items-center justify-between gap-3 rounded-card bg-card p-4 shadow-surface">
       <div className="min-w-0">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
         <p className="mt-1 text-[24px] font-bold leading-tight tabular-nums">{children}</p>
@@ -263,7 +263,7 @@ function MineList({ items }: { items: MineForm[] }) {
         <MineStat label="Đang chờ chấm điểm" tone="bg-warn-bg text-warn" icon={Clock}><span className="text-warn">{count("wait")}</span> <span className="text-xs font-medium text-muted-foreground">bài</span></MineStat>
       </div>
       <Segmented<MineFilter> label="Lọc theo kết quả" role="radio" value={filter} onChange={setFilter} className="self-start" items={chips.map(([value, label, n]) => ({ value, label, count: n }))} />
-      <div className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+      <div className="overflow-hidden rounded-card bg-card shadow-surface">
         <div className="hidden grid-cols-12 gap-4 border-b border-border-soft bg-muted/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
           <div className="col-span-5">Tên bài kiểm tra</div>
           <div className="col-span-3">Lượt làm và thời gian nộp</div>

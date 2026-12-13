@@ -193,7 +193,7 @@ function OrgCard({ n, collapsed, onToggle, onOpen, onEdit, mine, dim, hit }: { n
         title={`${n.p.full_name} · ${n.p.email} · ${roleText(n.p)}`}
         aria-label={`Chi tiết ${n.p.full_name}`}
         data-me={mine ? "true" : undefined}
-        className={cn("flex w-[200px] items-center gap-2.5 rounded-[14px] border bg-card px-3 py-2.5 text-left shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md", mine ? "border-primary ring-1 ring-primary" : hit ? "border-primary-border ring-1 ring-primary-border" : "border-border")}
+        className={cn("flex w-[200px] items-center gap-2.5 rounded-[14px] border bg-card px-3 py-2.5 text-left shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md", mine ? "border-primary ring-1 ring-primary" : hit ? "border-primary-border ring-1 ring-primary-border" : "border-border")}
       >
         <Avatar name={n.p.full_name} size="md" className="!size-[34px]" />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -312,7 +312,7 @@ function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: st
       {roots.length > 0 && (
         <div
           ref={frame}
-          className="otree-dots max-h-[calc(100vh-200px)] min-h-[360px] cursor-grab touch-pan-x touch-pan-y overflow-auto rounded-card border border-border active:cursor-grabbing"
+          className="otree-dots max-h-[calc(100vh-200px)] min-h-[360px] cursor-grab touch-pan-x touch-pan-y overflow-auto rounded-card active:cursor-grabbing shadow-surface"
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={endDrag}
@@ -334,7 +334,7 @@ function OrgTree({ meId, matches, writable, onOpen, onEdit, onZoom }: { meId: st
         </div>
       )}
       {q.data && q.data.outside.length > 0 && (
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
+        <section className="rounded-card bg-card p-4 shadow-surface">
           <div className="mb-3 text-[13px] font-medium">Ngoài cây (Admin, Guest tự đăng ký)</div>
           <div className="flex flex-wrap gap-3">
             {q.data.outside.map((p) => (
@@ -485,7 +485,7 @@ function MemberDetail({ row, onClose }: { row: Row; onClose: () => void }) {
   return (
     <Drawer title={row.full_name} open onClose={onClose} width="sm:w-[480px]">
       <div className="flex flex-col gap-4 text-sm">
-        <div className="flex items-start gap-3 rounded-xl border border-border-soft bg-muted p-3">
+        <div className="flex items-start gap-3 rounded-lg border border-border-soft bg-muted p-3">
           <Avatar name={row.full_name} size="md" />
           <div className="min-w-0">
           <div className="[overflow-wrap:anywhere]">{row.email}</div>
@@ -494,7 +494,7 @@ function MemberDetail({ row, onClose }: { row: Row; onClose: () => void }) {
           </div>
           </div>
         </div>
-        <section className="rounded-xl border border-border-soft p-3">
+        <section className="rounded-lg border border-border-soft p-3">
           <h3 className="mb-1 font-semibold">Quyền bổ sung</h3>
           {perms.data?.length === 0 && <p className="text-muted-foreground">Chưa có.</p>}
           <ul className="space-y-1">
@@ -528,7 +528,7 @@ function MemberDetail({ row, onClose }: { row: Row; onClose: () => void }) {
           )}
           <ErrorText error={grant.error ?? revoke.error} />
         </section>
-        <section className="rounded-xl border border-border-soft p-3">
+        <section className="rounded-lg border border-border-soft p-3">
           <h3 className="mb-1 font-semibold">Lịch sử vị trí trong cây</h3>
           <ul className="space-y-1">
             {history.data?.map((h, i) => (

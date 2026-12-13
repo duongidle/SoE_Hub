@@ -141,7 +141,7 @@ function FormMenu({ f, pinned, onPin, onClone, onDelete }: Actions & { f: FormBr
 
 function FormCard({ f, ...a }: Actions & { f: FormBrief }) {
   return (
-    <div data-testid="form-row" className="relative flex h-full flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-border hover:shadow-md">
+    <div data-testid="form-row" className="relative flex h-full flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-shadow duration-150 hover:shadow-surface-hover">
       <Link to="/form/$id" params={{ id: f.id }} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở form ${f.name}`}>
         <FormIcon f={f} />
         <span className="min-w-0 flex-1 pr-8">
@@ -166,7 +166,7 @@ function FormCard({ f, ...a }: Actions & { f: FormBrief }) {
 function FormTable({ items, actions, restore }: { items: FormBrief[]; actions?: (f: FormBrief) => Actions; restore?: (f: FormBrief) => void }) {
   const cols = "grid-cols-[minmax(0,1fr)_88px_40px] md:grid-cols-[minmax(0,1fr)_110px_80px_minmax(0,160px)_150px_40px]";
   return (
-    <div role="table" aria-label="Danh sách form" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+    <div role="table" aria-label="Danh sách form" className="overflow-hidden rounded-card bg-card shadow-surface">
       <div role="row" className={cn(LIST_HEAD_CLS, cols)}>
         <span role="columnheader">Form</span>
         <span role="columnheader">Trạng thái</span>
@@ -288,7 +288,7 @@ export function FormListPage() {
             ) : all.length === 0 ? (
               <EmptyState title="Chưa có form nào" hint="Tạo form đầu tiên để thu phản hồi vào một bảng Datahub." cta={{ label: "Tạo form", onClick: () => setCreating(true), icon: <FilePlus2 size={16} aria-hidden /> }} />
             ) : shown.length === 0 ? (
-              <div className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+              <div className="flex items-center gap-3 rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">
                 Không có form khớp
                 <Button variant="secondary" onClick={() => { setSearch(""); setTab("all"); }}>Xoá lọc</Button>
               </div>

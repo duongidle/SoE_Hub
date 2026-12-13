@@ -307,7 +307,8 @@ test("PiP thật mở từ ngăn việc", async ({ browser }) => {
   await expect(pop.getByTestId("sticky-font")).not.toHaveText(String(f1));
   // Pin on again from the browser window: the page asks for Picture-in-Picture from a click that is not its own, so the browser may refuse; the window then stays in the page and says so.
   await pop.getByTestId("float-pin").click();
-  await expect(s.page.getByTestId("float-inline").or(s.page.getByTestId("float-external")).first()).toBeVisible();
+  // The window must still exist: inline in the page when the browser refused, or in the Picture-in-Picture window when it agreed (that one is another document, so the page locator cannot see it).
+  await expect.poll(() => s.page.evaluate(`!!document.querySelector('[data-testid="float-inline"]') || !!${PIP}?.document.querySelector('[data-testid="float-external"]')`)).toBe(true);
 });
 
 test("Summary: số của tôi, đoạn văn sao chép được; tab Summary ở Nhân viên của tôi", async () => {

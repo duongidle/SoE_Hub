@@ -4,7 +4,7 @@ import { Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { listDashboards, listSharedDashboards } from "@/lib/dashboard/api";
-import { formatValue } from "@/lib/dashboard/format";
+import { formatCompact, formatValue } from "@/lib/dashboard/format";
 import { dhKeys, getDatahub, resolveTimeRange } from "@/lib/datahub/api";
 import { CYCLE_MILESTONES, dealCycleKeys, getCycle, getForecast, type CycleMilestone, type DealHome } from "@/lib/datahub/deal-api";
 import type { useSharedPeriodState } from "@/lib/datahub/deal-view";
@@ -124,6 +124,7 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
   if (!from || !to) return null;
   const f = q.data;
   const money = (v: number) => formatValue(v, "money");
+  const compactMoney = (v: number) => formatCompact(v, { money: true }); // the three cards; the table keeps the full amount
   return (
     <section aria-label="Forecast của team" className="rounded-card bg-card p-4 shadow-surface" data-testid="forecast-panel">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -135,15 +136,15 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
           <dl className="mt-3 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-ok-bg px-4 py-3">
               <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Đã ký, chờ tiền về<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Đã ký</span></dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums text-ok" data-testid="forecast-signed">{money(f.signed)}</dd>
+              <dd className="mt-1 text-xl font-semibold tabular-nums text-ok" data-testid="forecast-signed" title={money(f.signed)}>{compactMoney(f.signed)}</dd>
             </div>
             <div className="rounded-xl bg-warn-bg px-4 py-3">
               <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Chưa ký<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Pipeline</span></dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums text-warn" data-testid="forecast-unsigned">{money(f.unsigned)}</dd>
+              <dd className="mt-1 text-xl font-semibold tabular-nums text-warn" data-testid="forecast-unsigned" title={money(f.unsigned)}>{compactMoney(f.unsigned)}</dd>
             </div>
             <div className="rounded-xl bg-info-bg px-4 py-3">
               <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Tổng<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Tổng</span></dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums text-info" data-testid="forecast-total">{money(f.signed + f.unsigned)}</dd>
+              <dd className="mt-1 text-xl font-semibold tabular-nums text-info" data-testid="forecast-total" title={money(f.signed + f.unsigned)}>{compactMoney(f.signed + f.unsigned)}</dd>
             </div>
           </dl>
           {f.by_type.length > 0 && (

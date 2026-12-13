@@ -221,8 +221,8 @@ test("Lịch: họp Google [M] chỉ đọc, Gắn vào deal tạo việc Họp;
 
   // Workload: the real server says the calendar is not linked, so the reminder shows (it is shown only when the server has Google).
   await page.goto("/workhub?v=workload");
-  await expect(page.getByTestId("workload-no-calendar")).toContainText("Chưa nối lịch nên giờ họp chưa được tính");
-  await page.getByTestId("workload-no-calendar").getByRole("link", { name: "Nối Google Calendar" }).click();
+  await expect(page.getByTestId("workload-no-calendar")).toContainText("Giờ họp chưa được tính vì chưa nối Google Calendar");
+  await page.getByTestId("workload-no-calendar").getByRole("link", { name: "Nối lịch" }).click();
   await expect(page).toHaveURL(/\/tai-khoan$/);
   await leadS.shot("workload-no-calendar");
   state.g = { ...OFF };

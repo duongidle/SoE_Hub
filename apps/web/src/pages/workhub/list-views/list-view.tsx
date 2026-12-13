@@ -110,7 +110,7 @@ export function ListView({ list, rows, me, moves, onOpen }: { list: ListDetail; 
           </Group>
         );
       })}
-      <DragOverlay>{active ? <div className="rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-lg">{active.name}</div> : null}</DragOverlay>
+      <DragOverlay>{active ? <div className="rounded-pop bg-card px-3 py-2 text-sm shadow-pop">{active.name}</div> : null}</DragOverlay>
     </DndContext>
   );
 }

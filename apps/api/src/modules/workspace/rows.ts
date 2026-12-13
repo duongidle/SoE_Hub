@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, BUSINESS_TIMEZONE, filterParam, jsonParam, listParamsShape, TimeFilterSchema } from "@soe/shared";
+import { AppError, BUSINESS_TIMEZONE, filterParam, jsonParam, listParamsShape, MAX_PAGE_LIMIT, TimeFilterSchema } from "@soe/shared";
 import type { ListOutput } from "../../core/types";
 import { loadTableAccess } from "../datahub/access";
 import { dateOfCell, leadingOfRows } from "../deal/due";
@@ -114,7 +114,7 @@ export async function dealCounts(ctx: Ctx, v: Viewer, tableId: string, dealIds: 
   return { open: rows.length, overdue: rows.filter((r) => late.has(r.id)).length, no_next_task: rows.filter((r) => !busy.has(r.id)).length, closing_soon: rows.filter((r) => r.soon === true).length };
 }
 
-export interface DealInfo { stage: string | null; revenue: number | null; leading: string[] | null }
+export interface DealInfo { name: string | null; stage: string | null; /** Colour name and position of the stage option in the column, so the screen shows the chip the Deals table shows. */ stage_color: string | null; stage_index: number | null; revenue: number | null; leading: string[] | null }
 
 /**
  * The head of a deal card: stage (column role `trang_thai`), revenue (`doanh_thu`) and who is Leading. Read through the same table access and schema the Deals
@@ -128,17 +128,23 @@ async function dealInfos(ctx: Ctx, tableId: string, rowIds: string[]): Promise<R
   const col = (role: string) => schema.alive.find((c) => c.role === role);
   const status = col("trang_thai");
   const revenue = col("doanh_thu");
-  const keys = [status?.key, revenue?.key].filter((k): k is string => !!k);
-  const out: Record<string, DealInfo> = Object.fromEntries(rowIds.map((id) => [id, { stage: null, revenue: null, leading: null }]));
+  const nameCol = col("ten_cong_ty");
+  const keys = [status?.key, revenue?.key, nameCol?.key].filter((k): k is string => !!k);
+  const out: Record<string, DealInfo> = Object.fromEntries(rowIds.map((id) => [id, { name: null, stage: null, stage_color: null, stage_index: null, revenue: null, leading: null }]));
   if (keys.length > 0) {
     const page = await listRows(ctx.db, acc, schema, { filter: { field: "_id", op: "in", value: rowIds } as never, fields: keys.join(","), limit: rowIds.length });
-    const options = (status?.config as { options?: { id: string; name: string }[] } | undefined)?.options ?? [];
+    const options = (status?.config as { options?: { id: string; name: string; color?: string | null }[] } | undefined)?.options ?? [];
     for (const x of page.items) {
       const d = x.data as Record<string, unknown>;
       const cell = status ? d[status.key] : null;
       const info = out[x.id as string];
       if (!info) continue;
-      info.stage = typeof cell === "string" ? (options.find((o) => o.id === cell)?.name ?? null) : null;
+      const at = typeof cell === "string" ? options.findIndex((o) => o.id === cell) : -1;
+      info.stage = at >= 0 ? options[at]!.name : null;
+      info.stage_color = at >= 0 ? (options[at]!.color ?? null) : null;
+      info.stage_index = at >= 0 ? at : null;
+      const nm = nameCol ? d[nameCol.key] : null;
+      info.name = typeof nm === "string" && nm !== "" ? nm : null;
       const rev = revenue ? d[revenue.key] : null;
       info.revenue = typeof rev === "number" ? rev : null;
     }
@@ -150,15 +156,34 @@ async function dealInfos(ctx: Ctx, tableId: string, rowIds: string[]): Promise<R
   return out;
 }
 
-/** The screen "Việc theo deal": the tasks of one or many deals (or of a saved view of the Deals table), with the counters of the pills in `deal_counts`. */
+/** Tasks of one page of deals are read whole (a deal rarely has more than a few dozen); this caps a pathological page. */
+const MAX_PAGE_TASKS = 5000;
+
+/**
+ * The screen "Việc theo deal": EVERY deal of the choice (picked deals, or the rows of a saved view; the ones the caller sees, 500 at most), paged BY DEAL
+ * (`limit` deals a page, `cursor` = how many deals were given). Each deal has its head in `deals` and its tasks in `items` (a deal may have none: the screen
+ * shows it as "Chưa có việc tiếp theo"). `deal_order` is the order of the deals of this page. The counters of the pills (`deal_counts`) are over all the deals.
+ */
 export async function dealTasks(ctx: Ctx, i: z.output<typeof DealTasksInput>): Promise<ListOutput> {
   const v = await viewerOf(ctx);
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
   if (!i.row_ids && !i.row_filter && !i.row_time_filter && !i.row_search) throw new AppError("validation_error", "Chọn deal hoặc view cần xem.", { reason: "deals_required" });
   const deals = await pickedDeals(ctx, i);
-  const page = await listOfRows(ctx, v, i.table_id, deals, i);
-  const onPage = [...new Set((page.items as { row_id?: string | null }[]).map((t) => t.row_id).filter((x): x is string => !!x))];
-  return { ...page, extra: { ...page.extra, deal_counts: await dealCounts(ctx, v, i.table_id, deals), deals: await dealInfos(ctx, i.table_id, onPage) } };
+  const offset = i.cursor === undefined ? 0 : Number(i.cursor);
+  if (!Number.isInteger(offset) || offset < 0) throw new AppError("validation_error", "Con trỏ trang không đúng.", { reason: "bad_cursor" });
+  const pageDeals = deals.slice(offset, offset + i.limit);
+  const items: unknown[] = [];
+  let cursor: string | undefined;
+  do {
+    const part = await listOfRows(ctx, v, i.table_id, pageDeals, { ...i, limit: MAX_PAGE_LIMIT, cursor });
+    items.push(...part.items);
+    cursor = part.nextCursor ?? undefined;
+  } while (cursor && items.length < MAX_PAGE_TASKS);
+  return {
+    items,
+    nextCursor: offset + i.limit < deals.length ? String(offset + i.limit) : null,
+    extra: { deal_counts: await dealCounts(ctx, v, i.table_id, deals), deal_order: pageDeals, deals: await dealInfos(ctx, i.table_id, pageDeals) },
+  };
 }
 
 export interface DealCandidate {

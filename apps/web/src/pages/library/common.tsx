@@ -127,7 +127,7 @@ export const BackLink = ({ to, children }: { to: string; children: React.ReactNo
 /** The white card that opens a library page (mockup): title, one line of description and a count chip, then one search box, popular tags, tabs and filters (children). */
 export function LibraryHead({ title, desc, count, children }: { title: string; desc: string; count?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-2xs lg:p-5">
+    <div className="flex flex-col gap-3 rounded-card bg-card p-4 lg:p-5 shadow-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">{title}</h2>

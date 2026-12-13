@@ -30,7 +30,7 @@ const linkBtn = (primary: boolean) => cn("inline-flex h-8 items-center rounded-l
 
 function StatCard({ label, children, note, tile, icon }: { label: string; children: React.ReactNode; note?: React.ReactNode; tile: string; icon: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card px-5 py-4 shadow-card">
+    <div className="flex items-center justify-between gap-3 rounded-card bg-card px-5 py-4 shadow-surface">
       <div className="min-w-0">
         <div className="text-xs font-medium text-muted-foreground">{label}</div>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">{children}{note}</div>
@@ -84,7 +84,7 @@ export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedd
       )}
       {all.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="rounded-xl border border-border bg-card p-1">
+          <div className="rounded-lg border border-border-soft bg-card p-1">
             <ChipTabs label="Trạng thái" value={tab} onChange={setTab} items={[...statesHere.map((s) => ({ value: s as string, label: `${STATE_NAME[s]} (${count(s)})` })), { value: "", label: `Tất cả (${all.length})` }]} />
           </div>
           <div className="w-full sm:w-80"><SearchBox value={term} onChange={setTerm} onSubmit={() => undefined} placeholder={isArticle ? "Tìm tiêu đề, mô tả…" : "Tìm mã skill, mô tả hoặc thẻ…"} label="Tìm trong danh sách" testid="mine-search" /></div>
@@ -99,7 +99,7 @@ export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedd
           const ver = isArticle ? (p.live_version ? `v${p.live_version}` : "") : p.facets.version ? `v${p.facets.version}` : "";
           const edit = p.state !== "archived" && p.working?.status !== "pending";
           return (
-            <li key={p.id} data-testid="mine-item" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border bg-card px-5 py-4 text-sm shadow-card">
+            <li key={p.id} data-testid="mine-item" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card bg-card px-5 py-4 text-sm shadow-surface">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary" aria-hidden><Icon size={18} /></span>
               <div className="min-w-0 flex-1 basis-64">
                 <div className="flex flex-wrap items-center gap-2">

@@ -47,10 +47,11 @@ export function ReasonDialog({ title, subtitle, label, confirmLabel, required, d
 
 // ---- Mô tả / Kết quả -------------------------------------------------------------------------------------------------------------------------
 
-const HINTS = ["Xong thì có gì?", "Việc từ đâu, ai yêu cầu? (dán link)", "Cần file nào?", "Đã làm tới đâu?"];
+const HINTS = ["Xong thì có gì? · Việc từ đâu, ai yêu cầu? · Cần file nào? · Đã làm tới đâu?"];
+const MEETING_HINTS = ["Ghi biên bản họp. Gõ / để chèn checklist…"];
 
 /** The editor of one region of a task (Mô tả, Kết quả): the shared Notion-style editor (`RegionEditor`), files kept on the task. */
-export function RichField({ taskId, region, label, title, content, editable }: { taskId: string; region: "description" | "result"; label: string; /** The heading shown above the text (the format bar sits at its right). */ title?: string; content: TaskContent | undefined; editable: boolean }) {
+export function RichField({ taskId, region, label, title, content, editable, meeting }: { /** A meeting: the result region is the minutes. */ meeting?: boolean; taskId: string; region: "description" | "result"; label: string; /** The heading shown above the text (the format bar sits at its right). */ title?: string; content: TaskContent | undefined; editable: boolean }) {
   const qc = useQueryClient();
   const attach = {
     upload: async (file: File) => {
@@ -78,7 +79,7 @@ export function RichField({ taskId, region, label, title, content, editable }: {
       content={content?.content ?? null}
       version={content?.version ?? 0}
       editable={editable}
-      hints={region === "description" ? HINTS : undefined}
+      hints={region === "description" ? HINTS : meeting ? MEETING_HINTS : undefined}
       attach={attach}
       save={async (json, text, version) => (await put<{ version: number }>(taskPath(taskId, `/content/${region}`), { text, json, version })).version}
       reload={async () => {
@@ -183,9 +184,9 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
       {editable && (
         <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} data-testid={`file-input-${region}`} />
-          <Button variant="secondary" onClick={() => input.current?.click()}><Paperclip size={14} aria-hidden />Đính kèm file</Button>
-          {drive.available && <Button variant="secondary" loading={drive.busy} onClick={() => void chooseDrive()} data-testid={`drive-pick-${region}`}><HardDrive size={14} aria-hidden />Chọn từ Google Drive</Button>}
-          <Input value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void pasteLink(t); } }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pasteLink(paste); } }} placeholder="Dán link Google Drive" aria-label="Dán link Google Drive" className="!w-52" data-testid={`drive-paste-${region}`} />
+          <Button variant="ghost" className="!min-h-8 !px-2 !text-xs !font-normal text-muted-foreground" onClick={() => input.current?.click()}><Paperclip size={14} aria-hidden />Đính kèm file</Button>
+          {drive.available && <Button variant="ghost" className="!min-h-8 !px-2 !text-xs !font-normal text-muted-foreground" loading={drive.busy} onClick={() => void chooseDrive()} data-testid={`drive-pick-${region}`}><HardDrive size={14} aria-hidden />Chọn từ Google Drive</Button>}
+          <Input value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void pasteLink(t); } }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pasteLink(paste); } }} placeholder="Dán link Google Drive" aria-label="Dán link Google Drive" className="!h-8 !w-44 !text-xs" data-testid={`drive-paste-${region}`} />
         </div>
       )}
     </div>
@@ -349,7 +350,11 @@ function valueText(field: string, v: unknown, people: Map<string, { full_name: s
   if (field === "status") return STATUS_LABEL[String(v)] ?? String(v);
   if (field === "priority") return PRIORITY_LABEL[String(v)] ?? String(v);
   if (field === "assignee_id" || field === "assigner_id") return people.get(String(v))?.full_name ?? "một người";
-  if (field === "plan_start" || field === "plan_end" || field === "due_at") return vnStamp(String(v));
+  if (field === "plan_start" || field === "plan_end" || field === "due_at" || field === "completed_at") return vnStamp(String(v));
+  if (field === "is_private") return v === true ? "bật" : "tắt";
+  if (field === "current_approver_id") return people.get(String(v))?.full_name ?? "một người";
+  if (field === "row_id" || field === "row_table_id") return "một dòng";
+  if (Array.isArray(v)) return v.length === 0 ? "trống" : v.map((x) => (typeof x === "string" ? (people.get(x)?.full_name ?? (field === "watchers" ? "một người" : x)) : typeof x === "object" && x ? valueText(field, x, people) : String(x))).filter(Boolean).join(", ") || `${v.length} mục`;
   if (field === "estimate_min") return `${v} phút`;
   if (field === "approval") return v === "required" ? "Cần duyệt" : "Không cần duyệt";
   if (typeof v === "object") {
@@ -365,7 +370,7 @@ function valueText(field: string, v: unknown, people: Map<string, { full_name: s
 }
 
 export function HistoryList({ items }: { items: HistoryItem[] }) {
-  const ids = items.flatMap((h) => [h.actor_id, ...[h.old, h.new].flatMap((x) => (x && typeof x === "object" ? [(x as { user_id?: string }).user_id] : typeof x === "string" && (h.field === "assignee_id" || h.field === "assigner_id") ? [x] : []))]);
+  const ids = items.flatMap((h) => [h.actor_id, ...[h.old, h.new].flatMap((x) => (x && typeof x === "object" ? [(x as { user_id?: string }).user_id] : typeof x === "string" && (h.field === "assignee_id" || h.field === "assigner_id" || h.field === "current_approver_id") ? [x] : Array.isArray(x) && h.field === "watchers" ? (x as unknown[]).filter((y): y is string => typeof y === "string") : []))]);
   const people = usePeopleByIds(ids);
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Chưa có thay đổi nào.</p>;
   const list = [...items].reverse();

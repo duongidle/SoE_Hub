@@ -158,7 +158,7 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
         {health.data?.can_edit && <Button variant="ghost" className="!px-2" aria-label="Cài đặt list của cây" title="Số ngày để list bị cờ Nguội" data-testid="lists-settings" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button>}
       </div>
       {kanban ? <ListsKanban filters={{ q: q || undefined, kind: kind || undefined, my_role: role || undefined, flag: flag || undefined }} onOpen={onOpen} /> : <>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card">
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card bg-card shadow-surface">
         {res.isLoading || (grouped && res.isPlaceholderData) ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
           : res.isError ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
           : (d?.items ?? []).length === 0 ? <EmptyState title={filtered ? "Không có list nào khớp bộ lọc" : "Chưa có list nào"} />

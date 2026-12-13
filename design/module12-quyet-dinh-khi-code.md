@@ -1186,3 +1186,41 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - V1-R1: trang list: thứ tự tab Việc, Tổng quan, Tài liệu; nút "Tải tài liệu lên" ở tiêu đề khi ở tab Tài liệu (bấm ô nhập file của `docs-tab.tsx`, đã bỏ nút trùng trong tab); khung "Chọn một việc" 400px không hiện ở tab Tổng quan và Tài liệu.
 - V1-R1 (trang một list): tab Việc/Tổng quan/Tài liệu và dạng xem (Danh sách…Ma trận), icon lọc (tìm, ưu tiên, trạng thái, nhóm, sắp xếp, lọc nâng cao), View, Chọn nhiều cùng một hàng (`data-testid="list-toolbar"`; hẹp thì xuống dòng). `TaskActions` bọc cả trang để nút Chọn nhiều nằm ở hàng tab. Nút ghim, cài đặt, ⋯ cùng hàng tên list, kèm chấm thành viên (`list-members`, tối đa 4). Ô tìm, ưu tiên, trạng thái không còn nằm ngoài, e2e phải mở popover icon lọc.
 - V1-R1: cột chi tiết: dạng Danh sách chọn sẵn việc đầu (`FirstPick`), cột "Chọn một việc" chỉ hiện ở dạng Danh sách; đổi sang dạng khác thì bỏ việc đang mở (toàn chiều rộng), bấm thẻ mới mở. Tiêu đề nhóm trong list chữ thường đậm, danh sách không bọc thẻ viền (`list-views/list-view.tsx`, `field-list.tsx`). Popover Lọc ở tab Tài liệu canh lề phải.
+
+
+### V1-T3
+
+Một lượt e2e desktop cả bộ sau V1-R1…R4 (commit dda1263): 230 pass, 19 fail, 3 skip (36,6 phút). Sửa xong, chạy lại 18 file spec từng đỏ: 134 pass, 0 fail. Vitest `apps/web/test` 320 pass, `workspace-lists` + `workspace-rows` 31 pass; typecheck web và e2e, eslint sạch.
+
+- **Lỗi code thật (sửa tận gốc):**
+  - `field-input.tsx`: id `wf-<field>` trùng khi cùng một trường hiện hai nơi (ngăn chi tiết việc đang gắn bên phải, hộp "trường bắt buộc" phía trên) nên nhãn trỏ nhầm vào ô của ngăn; thêm `useId` vào id.
+  - Dải ngày của "Việc của tôi" (`MiniStrip`, `WorkloadStrip compact`): ở 1280px còn ~520px nên 14 cột rộng 31px, chữ ngày tràn đè nút ngày bên cạnh (không bấm được ngày 16/12). 14 cột chỉ từ 2xl, dưới đó 7 cột hai hàng; nhãn thứ/ngày xếp dọc, ẩn phần tràn.
+  - Knowledge: tên tác giả dài không dấu cách tràn thẻ nổi bật (`home.tsx`) và dòng tác giả ở trang đọc (`read.tsx`): `min-w-0`, `[overflow-wrap:anywhere]`, avatar `shrink-0` (test dữ liệu xấu nhất `stage12g2`).
+- **Spec lệch giao diện v1 (giữ điều kiện kiểm):**
+  - Thẻ `Card` đổi lớp `rounded-xl` thành `rounded-card` (stage1); hai token cùng tên "Claude Code" ở trang Duyệt kết nối AI nên dòng "Đang dùng" lọc thêm theo tên chủ (stage5).
+  - Knowledge: thẻ phổ biến thành menu "Thẻ" (stage12f2); AI Hub: thẻ skill mở bằng tên, nút Sao chép lệnh cài ở chân ngăn kéo (stage12f2).
+  - Điện thoại: danh mục, chọn list, nút "Tạo list từ mẫu" nằm sau ☰ `phone-menu` (workhub-core, -list, -templates).
+  - Nút "Thêm" của nhập nhanh phải chọn trong `quick-add` (ngăn chi tiết đang gắn có nút "Thêm" riêng): workhub-deal, -filters; ô nhập nhanh cũng chọn trong `quick-add` vì `fab-add` đứng trước trong DOM.
+  - Bộ lọc nằm trong popover icon lọc (`adv-filter-btn`): trạng thái, nhóm, ưu tiên (workhub-fields, -filters); "Nhóm và sắp xếp" của Các list là popover `lists-group-btn` (workhub-lists).
+  - Kanban "Cột:" là menu `board-by` (workhub-fields, -list). Tab Tài liệu: ô lọc loại có lựa chọn rỗng "Loại"; nguồn đính kèm là "Việc: tên" (workhub-docs). Tag là chip phẳng có `title` là đường dẫn, không còn cây lồng (workhub-filters). Chuỗi duyệt ghi "chuyển tiếp →", "đổi người duyệt →" chữ thường (workhub-templates). Workload cột hiện "12h05/8h" đỏ thay "+4h05"; nhắc nối lịch đổi chữ, link "Nối lịch" (workhub-workload, -google).
+- **PiP thật (workhub-focus):** khẳng định cuối đòi cửa sổ nằm trong trang (`float-inline`) hoặc trong cửa sổ PiP. Chrome thử nghiệm cho PiP mở lại (cửa sổ ở tài liệu khác), nên `getByTestId("float-external")` trên trang chính không bao giờ thấy. Đã chạy lại bằng mã nguồn T2c (9261df4): cũng đỏ, nên không do V1-R. Sửa khẳng định đọc cả hai nơi.
+- **Chập chờn:** `stage9` (Leader gắn lộ trình, tick việc có form) đỏ ở lượt đầu, không tái hiện được khi chạy riêng hoặc theo cặp. Nghi ngờ: spec chọn dòng mẫu của Leader bằng vị trí (`nth(ownIndex)`) tính trước khi worker thêm mẫu của Manager, nên thứ tự dòng đổi và nhân bản nhầm mẫu không có form. Đổi chọn dòng theo id lộ trình (link Sửa). Chưa chứng minh bằng tái hiện; nếu còn đỏ thì xem đây trước.
+- Các test đỏ khác ở lượt đầu mà chạy lại không đỏ nữa (`stage4-7` 4.7B1, `stage7` 7B1) là do spec đứng sau test hỏng nên chạy lại nguyên file không đổ; không có sửa riêng.
+
+### V1-S2
+- **Thẻ "Cần bạn xử lý":** số do `notification.action_summary` (nhóm theo `category` của thông báo Cần xử lý chưa hoãn của chính người gọi), nên số trên thẻ cộng lại bằng số ở chuông và tab Cần xử lý. Nhóm có thẻ: Deal, Form, Workhub, Onboarding, Knowledge và AI Hub, còn lại gộp "việc khác". Thẻ chỉ hiện khi số > 0 (người không có quyền module thì không nhận thông báo module đó). Lệch mockup: nhãn thẻ theo nhóm thông báo ("việc Deal, thanh toán") chứ không theo từng loại ("đợt thanh toán quá hạn"), vì server chỉ có số theo nhóm; tách theo loại cần định nghĩa số riêng, chưa có.
+- **Bỏ dòng tiền** "1,47 tỷ đ chưa xác nhận" trên thẻ thanh toán: server chưa có số đó (phần tiền Thanh toán đang gác).
+- **Danh sách việc cụ thể** không còn ở Tổng quan; "Mở Thông báo" và thẻ dẫn tới tab Cần xử lý (lọc theo nhóm, `category` nằm trong URL). Nút "Xong"/"Nhắc lại sau" vẫn ở trang Thông báo.
+- **Tiền KPI gọn:** `formatCompact(v, { money: true })`: tỷ 2 chữ số thập phân, triệu 1, dưới 1 triệu giữ số đủ; thẻ có `title` là số đầy đủ. Áp cho thẻ KPI dashboard (Tổng quan, Datahub, Deal) và 3 ô Forecast ở Dashboard Deal. Bảng, grid, export, trang Thanh toán giữ số đủ. Lệch: ô KPI vẫn chưa có đường xu hướng nhỏ như mockup (ngoài phạm vi bước này).
+- **Khung/viền/bóng:** thẻ dùng một công thức `rounded-card bg-card shadow-surface` (trước đó có 3 công thức: vòng soft, `border-border` + `shadow-card`, `rounded-2xl` + viền soft); popup một công thức `rounded-pop shadow-pop`; hộp thoại/ngăn `shadow-dialog`. Thay tự động theo chuỗi class ở `pages/**` và `components/**` (không đụng ngăn chi tiết việc Workhub, `deal-screen.tsx` của V1-S1). Còn viền riêng có lý do: sơ đồ tổ chức (viền theo trạng thái chọn), ô nhập/nút/chip (đúng quy tắc ô nhập).
+
+### V1-S1
+
+- **Chi tiết việc:** bố cục đã theo mockup ChiTiet từ V1-B; sửa phần lệch còn lại. Thông tin Họp (Khách, Địa điểm, Link họp) là chữ bấm để sửa (`inline-text.tsx` `InlineText`), trống hiện "Thêm khách…" mờ trong một dòng, dưới tiêu đề "Thông tin họp"; không còn ô nhập trống. Giữ đủ chức năng, lưu khi rời ô hoặc Enter, Esc bỏ.
+- Chip ưu tiên ở đầu ngăn chỉ ghi mức ("Cao", "Trung bình", "Thấp"; chưa đặt: "Ưu tiên") và không bị cắt chữ; mockup ghi "Ưu tiên: chưa đặt" nhưng ngăn 400px không đủ chỗ.
+- Hàng Đính kèm file / Dán link Drive nhẹ như chữ liên kết (nút ghost nhỏ), khớp mockup; ô dán link nhỏ lại.
+- Gợi ý ô Mô tả gộp một dòng như mockup ("Xong thì có gì? · …"); Biên bản của việc Họp có gợi ý riêng.
+- Việc Họp không hiện khối Việc con khi chưa có việc con (không thêm được việc con vào Họp); việc thường chưa có việc con hiện ô "+ Thêm việc con" gọn, nút Thêm chỉ hiện khi có chữ.
+- Dòng gắn: Đổi/Gỡ cùng dòng với link deal (trước đó tách dòng).
+- Lịch sử: thêm nhãn và cách đọc cho các trường server ghi mà web chưa dịch (`completed_at`, `watchers`, `tags`, `is_private`, `current_approver_id`, `row_id`, `attachments`…); trước đó hiện tên trường thô và "→" rỗng.
+- **Việc theo deal (Opus quyết 13/12):** nguyên nhân thân trang trống không phải lỗi số liệu mà do thiết kế cũ chỉ liệt kê việc rồi nhóm theo deal (view mặc định "Chưa có việc tiếp theo" gồm đúng các deal chưa có việc). Đổi: `workspace.deal.tasks` trả MỌI deal trong lựa chọn (view hoặc chọn tay, trong phạm vi xem được, tối đa 500), phân trang theo deal (`limit` = số deal, `cursor` = số deal đã trả, sai thì `bad_cursor`); `deal_order` + `deals` (thêm `name`, `stage_color`, `stage_index`; cột ẩn vẫn null) cho từng deal của trang; `items` là việc của các deal đó (đọc hết, trần 5000); `deal_counts` giữ nguyên (tính trên mọi deal). Web `deal-screen.tsx` dựng nhóm từ `deal_order`; deal không việc hiện "Chưa có việc tiếp theo" (đỏ), Áp mẫu, +; chip giai đoạn tô theo màu lựa chọn của cột (`optionChipVar`). Test `apps/api/test/workspace-rows.test.ts` (deal không việc vẫn trả, deal ngoài tầm nhìn không trả, phân trang theo deal).

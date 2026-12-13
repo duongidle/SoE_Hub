@@ -24,7 +24,7 @@ const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad-dot/
 export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDay[]; selected?: string; onSelect: (date: string) => void; compact?: boolean }) {
   if (!compact) return <WorkloadColumns days={days} selected={selected} onSelect={onSelect} />;
   return (
-    <ul className="grid grid-cols-7 gap-1.5 xl:grid-cols-[repeat(14,minmax(0,1fr))]" data-testid="workload-strip">
+    <ul className="grid grid-cols-7 gap-1.5 2xl:grid-cols-[repeat(14,minmax(0,1fr))]" data-testid="workload-strip">
       {days.map((d) => {
         const tone = dayTone(d);
         const l = dayLabel(d.date);
@@ -32,7 +32,7 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
           <li key={d.date}>
             <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
               className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-2 ring-primary/40")}>
-              <span className="flex flex-col text-[11px] leading-tight tabular-nums xl:flex-row xl:items-baseline xl:justify-between xl:gap-1"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
+              <span className="flex min-w-0 flex-col overflow-hidden text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${d.working ? d.fill_pct : 0}%` }} /></span>
               {!compact && <span className="whitespace-nowrap text-[10.5px] tracking-tight tabular-nums">{d.working ? fillText(d) : "Nghỉ"}</span>}
               {!compact && <span className="h-3.5 truncate text-[11px] font-medium tabular-nums" data-testid="workload-over">{overText(d)}</span>}
@@ -81,7 +81,7 @@ const hm = (iso: string): string => vnTime(iso);
 export function DayDetail({ day, onOpen, showPrivate }: { day: WDay; onOpen?: (id: string) => void; /** The one line "Việc riêng: X giờ" (reading another person: their private tasks have no names). */ showPrivate?: boolean }) {
   const l = dayLabel(day.date);
   return (
-    <section className="rounded-2xl border border-border-soft bg-card p-4" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
+    <section className="rounded-card bg-card p-4 shadow-surface" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
       <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
         <span>{l.weekday} {l.dm}</span>
         {day.working ? (
@@ -133,7 +133,7 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
     setBusy(null);
   };
   return (
-    <section className="rounded-card border border-border-soft bg-card p-4" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
+    <section className="rounded-card bg-card p-4 shadow-surface" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
       <h3 className="text-sm font-semibold">Đề xuất dời Lịch làm</h3>
       <ul className="mt-1 flex flex-col divide-y divide-border-soft">
         {data.suggestions.map((s) => (
@@ -158,7 +158,7 @@ function Counts({ data }: { data: WorkloadData }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Tổng hợp Workload" data-testid="workload-counts">
       {items.map((i) => (
-        <div key={i.label} data-testid={`workload-count-${i.label}`} className="rounded-2xl border border-border-soft bg-card p-4">
+        <div key={i.label} data-testid={`workload-count-${i.label}`} className="rounded-card bg-card p-4 shadow-surface">
           <div className="text-xs text-muted-foreground">{i.label}</div>
           <div className={cn("num text-2xl font-bold tabular-nums", i.n > 0 && i.tone)}>{i.n}</div>
           <div className="text-xs text-muted-foreground">{i.sub}</div>
