@@ -5,10 +5,7 @@ import { useState, type ReactNode } from "react";
 /** A block title of the page: a small coloured bar, 13px/600 capitals. */
 export function SectionTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">
-      <span aria-hidden className="h-4 w-1.5 rounded-full bg-primary" />
-      {children}
-    </h2>
+    <h2 className="text-[15px] font-semibold text-foreground">{children}</h2>
   );
 }
 

@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { DATAHUB_ICONS, DhNameSchema, formatCount, SHARE_PERMISSION_LABELS } from "@soe/shared";
-import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Upload } from "lucide-react";
+import { ChevronDown, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, ErrorText, Field, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
+import { Button, ErrorText, Field, iconButtonClass, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
 import { LIST_HEAD_CLS, SectionTitle, useListView } from "@/components/ui/list-parts";
@@ -104,8 +104,8 @@ export function DatahubListPage() {
       <PageTitle
         actions={
           <>
-            <Tip label="Thùng rác"><Link to="/datahub/thung-rac" aria-label="Thùng rác" className="relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg"><Trash size={16} aria-hidden /></Link></Tip>
-            {canCreate && <Button variant="secondary" onClick={() => setDialog({ kind: "import" })} disabled={full} title={full ? "Bạn đã dùng hết số datahub được tạo." : undefined}><Upload size={16} aria-hidden /> Nhập dữ liệu</Button>}
+            <Tip label="Thùng rác"><Link to="/datahub/thung-rac" aria-label="Thùng rác" className={iconButtonClass}><Trash size={16} aria-hidden /></Link></Tip>
+            {canCreate && <Button variant="ghost" onClick={() => setDialog({ kind: "import" })} disabled={full} title={full ? "Bạn đã dùng hết số datahub được tạo." : undefined}><Download size={15} aria-hidden /> Nhập dữ liệu</Button>}
             {canCreate && (
             <Tip label={full ? `Đã dùng hết hạn mức: ${limits.data?.used.datahubs}/${limits.data?.limits.datahubs} datahub. Xoá bớt hoặc nhờ Admin tăng giới hạn.` : limits.data ? `Đang dùng ${limits.data.used.datahubs}/${limits.data.limits.datahubs} datahub` : "Tạo datahub"}>
               <span className="inline-flex">
@@ -124,14 +124,14 @@ export function DatahubListPage() {
       {quick.length > 0 && (
         <section aria-label="Truy cập nhanh bảng gần đây" className="flex flex-col gap-3">
           <SectionTitle>Truy cập nhanh bảng gần đây</SectionTitle>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {quick.map(({ dh, t }) => (
               <li key={t.id}>
                 <Link
                   to="/datahub/bang/$tableId"
                   params={{ tableId: t.id }}
                   data-testid="dh-quick-table"
-                  className="group flex items-center gap-3 rounded-[14px] border border-border bg-card p-3 transition-[border-color,background-color] duration-150 hover:border-primary-border hover:bg-primary-soft/40"
+                  className="group flex items-center gap-3 rounded-[14px] bg-card p-3 shadow-surface transition-shadow duration-150 hover:shadow-surface-hover"
                 >
                   <DhIcon icon={dh.icon} box="size-9" size={16} />
                   <span className="min-w-0 flex-1">
@@ -151,13 +151,13 @@ export function DatahubListPage() {
             { value: "all", label: "Tất cả", count: q.data ? all.length : undefined },
             { value: "mine", label: "Của tôi", count: q.data ? mine.length : undefined },
             { value: "shared", label: "Được chia sẻ", count: q.data ? shared.length : undefined },
-            { value: "pinned", label: "Đã ghim", icon: Star, iconClassName: "fill-warn text-warn", count: q.data && starred.length > 0 ? starred.length : undefined },
+            { value: "pinned", label: "Đã ghim", count: q.data && starred.length > 0 ? starred.length : undefined },
           ]} />
           <FilterDivider />
-          <FilterSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" />
+          <FilterSearch value={search} onChange={setSearch} placeholder="Tìm datahub hoặc tên bảng…" label="Tìm datahub hoặc tên bảng" className="lg:w-[280px]" />
           <Segmented role="pressed" label="Kiểu xem" className="lg:ml-auto" value={view} onChange={setView} items={[
-            { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
-            { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+            { value: "grid", label: "Lưới", ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
+            { value: "list", label: "Danh sách", ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
           ]} />
         </FilterCard>
 
@@ -184,7 +184,7 @@ export function DatahubListPage() {
         ) : view === "list" ? (
           <DatahubTable items={shown} actions={rowActions} />
         ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((d) => (
               <li key={d.id}>
                 <DatahubCard dh={d} {...rowActions(d)} />
@@ -215,13 +215,13 @@ function CardMenu({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions & 
     return (
       <Tip label={pinned ? "Bỏ ghim" : "Ghim"}>
         <button type="button" aria-label={`${pinned ? "Bỏ ghim" : "Ghim"} ${dh.name}`} aria-pressed={pinned} onClick={onPin} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-          <Star size={16} aria-hidden className={pinned ? "fill-warn text-warn" : undefined} />
+          <Star size={16} aria-hidden className={pinned ? "text-warn-dot" : undefined} />
         </button>
       </Tip>
     );
   }
   return (
-    <Menu trigger={<Button variant="ghost" aria-label={`Tuỳ chọn cho ${dh.name}`} className="!px-2"><MoreHorizontal size={20} aria-hidden /></Button>}>
+    <Menu trigger={<button type="button" aria-label={`Tuỳ chọn cho ${dh.name}`} className={cn(iconButtonClass, "!text-faint")}><MoreHorizontal size={16} aria-hidden /></button>}>
       <MenuItem onSelect={onRename}><Pencil size={16} aria-hidden /> Đổi tên và icon</MenuItem>
       <MenuItem onSelect={onPin}>{pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />} {pinned ? "Bỏ ghim" : "Ghim"}</MenuItem>
       <MenuItem danger onSelect={onDelete}><Trash2 size={16} aria-hidden /> Xoá datahub</MenuItem>
@@ -235,12 +235,12 @@ function DatahubCard({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions
   return (
     <div className="relative flex h-full flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-[border-color,box-shadow] duration-150 hover:shadow-surface-hover hover:shadow-surface-hover">
       <Link to="/datahub/$datahubId" params={{ datahubId: dh.id }} className="flex min-w-0 flex-1 flex-col gap-2 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở datahub ${dh.name}`}>
-        <span className="flex items-start gap-3">
+        <span className="flex items-center gap-3">
           <DhIcon icon={dh.icon} />
           <span className="min-w-0 flex-1 pr-8">
             <span className="block text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
               {dh.name}
-              {pinned && mine && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
+              {pinned && mine && <Star size={13} aria-hidden className="ml-1.5 inline text-warn-dot" />}
             </span>
             {dh.description ? <span className="mt-0.5 line-clamp-2 block text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{dh.description}</span> : null}
           </span>
@@ -257,7 +257,7 @@ function DatahubCard({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions
           <Badge tone="muted">{dh.access === "view" ? SHARE_PERMISSION_LABELS.view : SHARE_PERMISSION_LABELS.edit_data}</Badge>
         </div>
       )}
-      <div className="absolute right-2 top-2 z-10">
+      <div className="absolute right-3 top-4 z-10">
         <CardMenu dh={dh} mine={mine} pinned={pinned} onPin={onPin} onRename={onRename} onDelete={onDelete} />
       </div>
     </div>
@@ -286,7 +286,7 @@ function DatahubTable({ items, actions }: { items: DatahubBrief[]; actions: (d: 
               <DhIcon icon={d.icon} box="size-8" size={16} />
               <span className="min-w-0 truncate text-[13px] font-semibold">
                 {d.name}
-                {a.pinned && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
+                {a.pinned && <Star size={13} aria-hidden className="ml-1.5 inline text-warn-dot" />}
               </span>
             </Link>
             <span role="cell" className="text-right text-[13px] tabular-nums">{d.tables.length}</span>
