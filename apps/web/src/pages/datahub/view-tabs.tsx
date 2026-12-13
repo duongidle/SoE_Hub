@@ -98,7 +98,7 @@ export function ViewSwitcher({ tableId, tableName, views, currentId, access, onS
               {visible.map((v) => {
                 const on = v.id === currentId;
                 return on ? (
-                  <div key={v.id} className={cn(TAB, "relative z-10 -mb-px rounded-t-[12px] bg-card pr-2 font-semibold text-foreground")}>
+                  <div key={v.id} className={cn(TAB, "relative z-10 -mb-px rounded-t-[12px] border border-b-0 border-border-soft bg-card pr-2 font-semibold text-foreground")}>
                     <button type="button" role="tab" aria-selected title={viewLabel(v)} aria-label={`Chọn view, đang ở ${viewLabel(v)}`} className="inline-flex max-w-48 items-center gap-1.5 truncate"><span className="truncate">{viewLabel(v)}</span>{!v.shared && <Badge tone="muted">Riêng</Badge>}</button>
                     {menu}
                   </div>
