@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { BarChart3, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
 import { useState } from "react";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { SortableItem, SortableRoot, splitRuns } from "./sortable";
 
@@ -59,14 +60,10 @@ function Row({ t, currentId, box }: { t: SideEntry; currentId?: string; box?: Re
   );
 }
 
-function Group({ title, add, items, currentId, onReorder, dragOn }: { title: string; add?: React.ReactNode; items: SideEntry[]; currentId?: string; onReorder?: (ids: string[], group: string) => void; dragOn: boolean }) {
+function Group({ title, items, currentId, onReorder, dragOn }: { title: string; items: SideEntry[]; currentId?: string; onReorder?: (ids: string[], group: string) => void; dragOn: boolean }) {
   const runs = splitRuns(items, (t) => `${dragOn && t.drag ? "1" : "0"}|${t.group ?? ""}`);
   return (
     <section aria-label={title} className="flex flex-col gap-px">
-      <div className="flex h-8 items-center gap-1.5 pl-2.5 pr-1 pt-2">
-        <h2 className="flex-1 text-xs font-semibold text-muted-foreground">{title}</h2>
-        {add}
-      </div>
       <ul className="flex flex-col gap-px">
         {runs.map((run) =>
           dragOn && run[0]!.drag && onReorder ? (
@@ -83,9 +80,11 @@ function Group({ title, add, items, currentId, onReorder, dragOn }: { title: str
 }
 
 /**
- * The left bar shared by Quản lý Deal and Datahub (V1-D): a search box over both groups, "Bảng" and "Dashboard" with a "+" each, the open one tinted,
- * a drag inside each group (the mouse drags after 5px; the host's row menu has "Chuyển lên / xuống" for the keyboard), and a collapse to a 52px strip.
- * Replaces the "Dữ liệu | Dashboard" switch and the strip of tabs. `dashboards` null: the person has no dashboards here (the group is not drawn).
+ * The left bar shared by Quản lý Deal and Datahub (V1-D, two tabs since V1-U3): a search box over both lists, then a "Bảng n | Dashboard n" switch with one "+" that
+ * adds the kind of the open tab (the count follows the search); only the list of the open tab is drawn, and pressing a tab does not navigate. The tab follows the page
+ * (a dashboard open: Dashboard, else Bảng). The open row is tinted,
+ * a drag inside each list (the mouse drags after 5px; the host's row menu has "Chuyển lên / xuống" for the keyboard), and a collapse to a 52px strip.
+ * Replaces the "Dữ liệu | Dashboard" switch and the strip of tabs. `dashboards` null: the person has no dashboards here (no tabs, only the tables and their "+").
  */
 export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTables, onReorderDashboards, tableAdd, dashAdd, first }: {
   tables: SideEntry[];
@@ -105,6 +104,13 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
   const pick = (l: SideEntry[]) => (term ? l.filter((t) => fold(t.name).includes(term)) : l);
   const tl = pick(tables);
   const dl = dashboards ? pick(dashboards) : null;
+  const hasDash = dl !== null;
+  const [tab, setTab] = useState<"tables" | "dashboards">(dashboardId ? "dashboards" : "tables");
+  // The tab follows the page when the open kind changes (set during render, not in an effect).
+  const openKind = dashboardId ? "dashboards" : tableId ? "tables" : null;
+  const [seenKind, setSeenKind] = useState(openKind);
+  if (openKind !== seenKind) { setSeenKind(openKind); if (openKind) setTab(openKind); }
+  const shownTab = hasDash ? tab : "tables";
   const L = Link as unknown as React.ComponentType<Record<string, unknown>>;
   const iconLink = "inline-flex size-9 items-center justify-center rounded-[9px] text-muted-foreground hover:bg-muted hover:text-foreground";
   const tableLink = tables.find((t) => t.id === tableId) ?? first?.table ?? tables[0];
@@ -126,9 +132,15 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
             </label>
             <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
           </div>
-          <Group title="Bảng" add={tableAdd} items={tl} currentId={tableId} onReorder={onReorderTables} dragOn={!term} />
-          {dl && <Group title="Dashboard" add={dashAdd} items={dl} currentId={dashboardId} onReorder={onReorderDashboards} dragOn={!term} />}
-          {term && tl.length === 0 && (dl?.length ?? 0) === 0 && <p className="px-2.5 py-3 text-xs text-muted-foreground">Không có mục nào khớp.</p>}
+          <div className="flex items-center gap-1.5 pt-1">
+            {hasDash ? (
+              <Segmented<"tables" | "dashboards"> label="Bảng hoặc dashboard" role="tab" fill className="min-w-0 flex-1" value={tab} onChange={setTab}
+                items={[{ value: "tables", label: "Bảng", count: tl.length, testid: "side-tab-tables" }, { value: "dashboards", label: "Dashboard", count: dl.length, testid: "side-tab-dashboards" }]} />
+            ) : <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">Bảng</span>}
+            {shownTab === "tables" ? tableAdd : dashAdd}
+          </div>
+          {shownTab === "tables" ? <Group title="Bảng" items={tl} currentId={tableId} onReorder={onReorderTables} dragOn={!term} /> : dl && <Group title="Dashboard" items={dl} currentId={dashboardId} onReorder={onReorderDashboards} dragOn={!term} />}
+          {term && (shownTab === "tables" ? tl.length === 0 : (dl?.length ?? 0) === 0) && <p className="px-2.5 py-3 text-xs text-muted-foreground">Không có mục nào khớp.</p>}
         </aside>
       )}
     </div>
