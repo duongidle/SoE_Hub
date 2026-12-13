@@ -96,5 +96,5 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 
 | Việc | Mục | Lý do / khi nào |
 |---|---|---|
-| Node Google Sheet (đọc/thêm/sửa dòng, trigger dòng mới) | Module 13 mục 12 | Bản đầu đi qua Apps Script ↔ webhook/HTTP; làm khi có Google Cloud project của công ty |
+| Node Google Sheet (đọc/thêm/sửa dòng, trigger dòng mới) | Module 13 mục 12 | Không còn chờ: project Google của công ty đã có trong `.env` (14/12). Dùng kết nối Google sẵn có của người chạy automation; chọn file bằng Google Picker nên quyền `drive.file` đủ, không xin thêm quyền. Dương bật Google Sheets API trong project. Bản đầu vẫn chạy qua Apps Script ↔ webhook/HTTP |
 | Node AI | Module 13 mục 13 | Dương 12/12: sau này |
