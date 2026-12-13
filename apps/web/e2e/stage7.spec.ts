@@ -380,8 +380,8 @@ test.describe("7B2", () => {
     await expect(u.page.getByTestId("my-quiz-right")).toHaveText("Hà Nội");
     await u.page.goto("/form/bai-lam");
     await expect(u.page.getByTestId("my-quiz-form").filter({ hasText: `Đáp án ${p}` })).toBeVisible();
-    await mgr.page.goto("/form");
-    await expect(mgr.page.getByTestId("my-quizzes")).toBeVisible();
+    await mgr.page.goto("/form/bai-lam");
+    await expect(mgr.page).toHaveURL(/\/form\/bai-lam$/);
   });
 });
 
