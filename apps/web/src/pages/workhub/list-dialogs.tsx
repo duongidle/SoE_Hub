@@ -13,8 +13,8 @@ import type { FolderBrief, ListBrief, ListDetail } from "./types";
 export function ColorPick({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-2" role="radiogroup" aria-label="Màu">
-      <button type="button" role="radio" aria-checked={!value} aria-label="Không màu" onClick={() => onChange("")} className={`grid size-7 place-items-center rounded-full border text-xs text-muted-foreground ${!value ? "border-primary ring-2 ring-primary/30" : "border-border"}`}>–</button>
-      {LIST_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={`Màu ${c}`} onClick={() => onChange(c)} style={{ background: c }} className={`size-7 rounded-full ${value === c ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""}`} />)}
+      <button type="button" role="radio" aria-checked={!value} aria-label="Không màu" onClick={() => onChange("")} className={`grid size-7 place-items-center rounded-full border text-xs text-muted-foreground ${!value ? "border-primary ring-1 ring-primary/30" : "border-border"}`}>–</button>
+      {LIST_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={`Màu ${c}`} onClick={() => onChange(c)} style={{ background: c }} className={`size-7 rounded-full ${value === c ? "ring-1 ring-primary" : ""}`} />)}
     </div>
   );
 }

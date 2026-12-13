@@ -96,7 +96,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
           role="combobox" aria-expanded={open} aria-controls="audience-options" aria-label="Thêm người, team hoặc nhóm" data-testid="audience-input"
           value={q} placeholder="Thêm người, team hoặc nhóm" autoComplete="off"
           onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
-          className="min-h-11 w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] outline-none transition-colors placeholder:text-faint hover:border-primary-border focus:border-primary focus:ring-2 focus:ring-primary/10 sm:min-h-9 sm:text-sm"
+          className="min-h-11 w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] outline-none transition-colors placeholder:text-faint hover:border-primary-border focus:border-primary sm:min-h-9 sm:text-sm"
         />
         {open && (
           <ul id="audience-options" role="listbox" className="contain-scroll-y absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-pop bg-card p-1 shadow-pop">

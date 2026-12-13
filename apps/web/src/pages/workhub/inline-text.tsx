@@ -14,7 +14,7 @@ export function InlineText({ label, value, placeholder, maxLength, disabled, onC
         defaultValue={value}
         aria-label={label}
         maxLength={maxLength}
-        className="-ml-2 h-8 min-w-0 flex-1 rounded-lg border border-border bg-card px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="-ml-2 h-8 min-w-0 flex-1 rounded-lg border border-border bg-card px-2 text-[13px] outline-none focus-visible:ring-1 focus-visible:ring-primary"
         onBlur={(e) => { setEditing(false); onCommit(e.target.value.trim()); }}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = value; e.currentTarget.blur(); } }}
       />

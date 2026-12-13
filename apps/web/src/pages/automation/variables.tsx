@@ -150,7 +150,7 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
       width="w-80"
       trigger={
         // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
-        <span role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn biến" title="Chèn biến" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn biến" title="Chèn biến" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
           <Braces size={14} aria-hidden />
         </span>
       }
@@ -301,7 +301,7 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
         onBlur={() => { remember(); onBlur?.(); }}
         onKeyDown={(e) => { if (e.key === "Enter" && !multiline) e.preventDefault(); }}
         onPaste={(e) => { e.preventDefault(); const txt = e.clipboardData.getData("text/plain"); document.execCommand("insertText", false, multiline ? txt : txt.replace(/\s*\n\s*/g, " ")); }}
-        className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] pr-9 text-[13px] leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary focus:ring-2 focus:ring-primary/10 data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
+        className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] pr-9 text-[13px] leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
       />
       {!disabled && <div className="absolute right-1.5 top-1.5"><VarPicker onPick={insert} /></div>}
     </div>

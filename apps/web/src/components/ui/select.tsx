@@ -126,7 +126,7 @@ export function Select({ className, children, value, defaultValue, onChange, dis
         if (open || disabled) return;
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); onOpenChange(true); }
       }}
-      className={cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-[9px] border border-border bg-card px-3 py-1.5 text-left text-[16px] outline-none transition-colors hover:border-primary-border focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-bad sm:min-h-9 sm:text-sm", className)}
+      className={cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-[9px] border border-border bg-card px-3 py-1.5 text-left text-[16px] outline-none transition-colors hover:border-primary-border focus:border-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-bad sm:min-h-9 sm:text-sm", className)}
       {...(rest as Record<string, unknown>)}
     >
       {leading != null && leading !== false && <span className="flex shrink-0 items-center text-muted-foreground" aria-hidden>{leading}</span>}
@@ -194,7 +194,7 @@ export function Select({ className, children, value, defaultValue, onChange, dis
               }}
               onKeyDown={onListKey}
               placeholder="Tìm…"
-              className="min-h-11 w-full rounded-[9px] border border-border bg-card py-1.5 pl-8 pr-2 text-[16px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 sm:min-h-8 sm:text-[13px]"
+              className="min-h-11 w-full rounded-[9px] border border-border bg-card py-1.5 pl-8 pr-2 text-[16px] outline-none focus:border-primary sm:min-h-8 sm:text-[13px]"
             />
           </div>
         )}

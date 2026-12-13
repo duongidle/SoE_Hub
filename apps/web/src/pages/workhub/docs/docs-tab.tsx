@@ -72,7 +72,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
 
   return (
     <div
-      className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-card", drag && "ring-2 ring-primary ring-offset-2")}
+      className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-card", drag && "ring-1 ring-primary")}
       data-testid="list-docs"
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}

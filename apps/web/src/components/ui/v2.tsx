@@ -100,7 +100,7 @@ export function LibraryCard({ icon: Icon, title, meta, status, figure, to, param
       )}
     </>
   );
-  const cls = "flex h-full min-h-[132px] w-full flex-col items-start gap-1.5 rounded-card bg-card p-4 text-left shadow-surface transition-colors hover:shadow-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const cls = "flex h-full min-h-[132px] w-full flex-col items-start gap-1.5 rounded-card bg-card p-4 text-left shadow-surface transition-colors hover:shadow-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary";
   return (
     <div className={cn("group relative", className)} data-testid={testid}>
       {to ? <Link to={to} params={params} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>}

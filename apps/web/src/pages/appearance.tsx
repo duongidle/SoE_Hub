@@ -54,7 +54,7 @@ export function AppearancePage() {
             const on = theme.mode === m;
             return (
               <button key={m} type="button" role="radio" aria-checked={on} aria-label={MODE_LABELS[m]} data-testid={`mode-${m}`} onClick={() => set({ mode: m })}
-                className={cn("flex flex-col gap-2 rounded-[14px] border p-2.5 text-left outline-offset-2 transition-colors focus-visible:outline-2 focus-visible:outline-ring", on ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary-border")}>
+                className={cn("flex flex-col gap-2 rounded-[14px] border p-2.5 text-left transition-colors focus-visible:outline-1 focus-visible:outline-primary", on ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary-border")}>
                 <span className="block h-24 overflow-hidden rounded-[10px] border border-border-soft">
                   {m === "system" ? (
                     <span className="flex h-full"><span className="w-1/2 overflow-hidden"><Preview {...PREVIEW.light} accent={accent} /></span><span className="w-1/2 overflow-hidden"><Preview {...PREVIEW.dark} accent={accent} /></span></span>
@@ -74,7 +74,7 @@ export function AppearancePage() {
               const on = theme.accent === id;
               return (
                 <button key={id} type="button" role="radio" aria-checked={on} aria-label={ACCENTS[id].label} title={ACCENTS[id].label} data-testid={`accent-${id}`} onClick={() => set({ accent: id })}
-                  className={cn("flex size-7 items-center justify-center rounded-full text-white outline-offset-2 transition-shadow focus-visible:outline-2 focus-visible:outline-ring", on && "ring-2 ring-border ring-offset-2 ring-offset-card")}
+                  className={cn("flex size-7 items-center justify-center rounded-full text-white transition-shadow focus-visible:outline-1 focus-visible:outline-primary", on && "ring-1 ring-border")}
                   style={{ background: ACCENTS[id].light.primary }}>
                   {on && <Check size={14} aria-hidden />}
                 </button>

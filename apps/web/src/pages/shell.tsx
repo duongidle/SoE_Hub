@@ -376,7 +376,7 @@ export function Shell() {
               ) : (
               <>
                 {back && (
-                  <Link to={back.to} data-testid="crumb-back" title={`Về ${back.label}`} aria-label={`Về ${back.label}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Link to={back.to} data-testid="crumb-back" title={`Về ${back.label}`} aria-label={`Về ${back.label}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                     <ChevronLeft size={18} aria-hidden className="shrink-0" />
                   </Link>
                 )}

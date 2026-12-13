@@ -42,7 +42,7 @@ function useCollapsed() {
   return [c, set] as const;
 }
 
-const ADD_BTN = "inline-flex size-6 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ADD_BTN = "inline-flex size-6 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary";
 /** The class of a small "+" button of a group head: hosts pass the trigger themselves (a plain button, or the trigger of a menu). */
 export const SIDE_ADD_BTN = ADD_BTN;
 
@@ -135,7 +135,7 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
       ) : (
         <SidePanel aria-label="Bảng và dashboard" className="h-full gap-0.5 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-lg">
           <div className="flex items-center gap-1.5">
-            <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+            <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-1 focus-within:ring-primary">
               <Search size={14} aria-hidden className="shrink-0" />
               <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm bảng hoặc dashboard" placeholder="Tìm kiếm" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" />
             </label>

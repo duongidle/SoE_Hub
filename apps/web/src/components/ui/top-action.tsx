@@ -9,7 +9,7 @@ import { ACTION_OPS, type ActionOp } from "./action-icons";
 type Icon = ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 
 /** The one look of a secondary top bar button: ghost, icon only, 32x32, no border (V1.2-U4). */
-export const topActionClass = "relative inline-grid size-8 min-h-8 min-w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+export const topActionClass = "relative inline-grid size-8 min-h-8 min-w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50";
 
 interface TopActionProps {
   /** The operation: icon and default name come from the shared table. */

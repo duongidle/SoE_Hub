@@ -13,8 +13,8 @@ export function StickyTools({ note, extra }: { note: Sticky; extra?: React.React
       <div className="flex items-center gap-0.5" role="group" aria-label="Màu note">
         {COLORS.map((c) => (
           <button key={c.value} type="button" aria-label={`Màu ${c.label}`} aria-pressed={note.color === c.value} data-testid={`sticky-color-${c.value}`} onClick={() => void a.update(note.id, { color: c.value })}
-            className={cn("grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
-            <span className={cn("size-3.5 rounded-full border border-foreground/20", c.dot, note.color === c.value && "ring-2 ring-foreground/60 ring-offset-1 ring-offset-transparent")} />
+            className={cn("grid size-6 place-items-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-primary")}>
+            <span className={cn("size-3.5 rounded-full border border-foreground/20", c.dot, note.color === c.value && "ring-1 ring-foreground/60")} />
           </button>
         ))}
       </div>

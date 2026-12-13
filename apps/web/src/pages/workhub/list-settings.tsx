@@ -62,8 +62,8 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
           <Field label="Icon"><Input value={f.icon} onChange={(e) => set("icon", e.target.value)} maxLength={8} placeholder="Emoji" aria-label="Icon (emoji)" /></Field>
           <Field label="Màu">
             <div className="flex min-h-9 flex-wrap items-center gap-2" role="radiogroup" aria-label="Màu list">
-              <button type="button" role="radio" aria-checked={!f.color} aria-label="Không màu" onClick={() => set("color", "")} className={`grid size-7 place-items-center rounded-full border text-xs text-muted-foreground ${!f.color ? "border-primary ring-2 ring-primary/30" : "border-border"}`}>–</button>
-              {LIST_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={f.color === c} aria-label={`Màu ${c}`} onClick={() => set("color", c)} style={{ background: c }} className={`size-7 rounded-full ${f.color === c ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""}`} />)}
+              <button type="button" role="radio" aria-checked={!f.color} aria-label="Không màu" onClick={() => set("color", "")} className={`grid size-7 place-items-center rounded-full border text-xs text-muted-foreground ${!f.color ? "border-primary ring-1 ring-primary/30" : "border-border"}`}>–</button>
+              {LIST_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={f.color === c} aria-label={`Màu ${c}`} onClick={() => set("color", c)} style={{ background: c }} className={`size-7 rounded-full ${f.color === c ? "ring-1 ring-primary" : ""}`} />)}
             </div>
           </Field>
         </div>

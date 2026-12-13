@@ -354,8 +354,8 @@ a {
 /* In the base layer so a utility class (outline-none on inputs, which draw their own ring) wins over it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: 1px solid var(--primary);
+    outline-offset: 0;
   }
 }
 
@@ -456,7 +456,7 @@ button, a, input, select, textarea { transition-duration: 130ms; }
 .tiptap-doc .task-mention { background: var(--color-muted); color: var(--color-foreground); }
 .tiptap-doc .comment-anchor { background: var(--color-warn-bg); border-bottom: 2px solid var(--color-warn-border); cursor: pointer; }
 .tiptap-doc .comment-anchor.is-active { background: var(--color-warn-border); }
-.tiptap-doc .ProseMirror-selectednode { outline: 2px solid var(--color-primary-border); outline-offset: 2px; border-radius: 6px; }
+.tiptap-doc .ProseMirror-selectednode { outline: 1px solid var(--color-primary-border); outline-offset: 0; border-radius: 6px; }
 .tiptap-doc pre .hljs-comment, .tiptap-doc pre .hljs-quote { color: var(--color-muted-foreground); font-style: italic; }
 .tiptap-doc pre .hljs-keyword, .tiptap-doc pre .hljs-selector-tag, .tiptap-doc pre .hljs-literal, .tiptap-doc pre .hljs-built_in { color: var(--color-primary); }
 .tiptap-doc pre .hljs-string, .tiptap-doc pre .hljs-attr, .tiptap-doc pre .hljs-regexp { color: var(--color-ok); }

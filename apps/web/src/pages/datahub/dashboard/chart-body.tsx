@@ -322,7 +322,7 @@ function KpiCard({ chart, result, spark, format, onOpenRows }: { chart: ChartDef
   return (
     <div className="flex h-full min-h-0 flex-col justify-center gap-1.5">
       {onOpenRows ? (
-        <button type="button" onClick={onOpenRows} title={exact} className="w-full rounded text-left hover:bg-muted focus-visible:outline-2" aria-label={`${exact ?? text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
+        <button type="button" onClick={onOpenRows} title={exact} className="w-full rounded text-left hover:bg-muted focus-visible:outline-1" aria-label={`${exact ?? text}: xem các dòng tạo nên con số này`} data-testid="kpi-rows">
           <FitText text={text} />
         </button>
       ) : (

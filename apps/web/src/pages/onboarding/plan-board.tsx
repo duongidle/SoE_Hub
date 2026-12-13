@@ -24,7 +24,7 @@ function Card({ it, onOpen, dragDisabled }: { it: Item; onOpen: () => void; drag
   const when = [it.repeat === "daily_workdays" ? "" : WEEKDAY_SHORT[it.weekday], REPEAT_SHORT[it.repeat], it.due_time ? it.due_time.slice(0, 5) : ""].filter(Boolean).join(" · ");
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("list-none", isDragging && "opacity-50")} data-testid="ed-item">
-      <button type="button" {...attributes} {...listeners} onClick={onOpen} className="flex w-full flex-col gap-1.5 rounded-lg bg-card p-3 text-left shadow-surface transition-shadow hover:shadow-surface-hover focus-visible:outline-2 focus-visible:outline-primary">
+      <button type="button" {...attributes} {...listeners} onClick={onOpen} className="flex w-full flex-col gap-1.5 rounded-lg bg-card p-3 text-left shadow-surface transition-shadow hover:shadow-surface-hover focus-visible:outline-1 focus-visible:outline-primary">
         <span className="flex items-start gap-2">
           <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[it.kind] ?? "bg-faint")} />
           <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug [overflow-wrap:anywhere]", !it.name && "text-muted-foreground")}>{it.name || "Việc chưa đặt tên"}</span>

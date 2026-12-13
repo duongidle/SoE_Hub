@@ -46,7 +46,7 @@ export function EmptyDashboard({ owner, dh, onPick }: { owner: boolean; dh?: Dat
         <ul className="grid w-full gap-3 text-left sm:grid-cols-2" aria-label="Gợi ý biểu đồ từ bảng đang có">
           {ideas.map((i) => (
             <li key={i.title}>
-              <button type="button" onClick={() => onPick(i.type)} className="flex min-h-11 w-full items-start gap-3 rounded-card border border-border-soft bg-card p-4 text-left shadow-sm transition-colors hover:border-primary-border hover:bg-primary-soft focus-visible:outline-2">
+              <button type="button" onClick={() => onPick(i.type)} className="flex min-h-11 w-full items-start gap-3 rounded-card border border-border-soft bg-card p-4 text-left shadow-sm transition-colors hover:border-primary-border hover:bg-primary-soft focus-visible:outline-1">
                 <span aria-hidden className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">{i.icon}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-medium [overflow-wrap:anywhere]">{i.title}</span>

@@ -34,7 +34,7 @@ export function Toggle({ checked, onChange, label, disabled, testid }: { checked
   return (
     <label className={cn("relative inline-block h-5 w-[34px] shrink-0", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
       <input type="checkbox" aria-label={label} className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testid} />
-      <span aria-hidden className="absolute inset-0 rounded-full bg-border transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-knob after:shadow-sm after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-[14px] peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2" />
+      <span aria-hidden className="absolute inset-0 rounded-full bg-border transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-knob after:shadow-sm after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-[14px] peer-focus-visible:ring-1 peer-focus-visible:ring-ring" />
     </label>
   );
 }

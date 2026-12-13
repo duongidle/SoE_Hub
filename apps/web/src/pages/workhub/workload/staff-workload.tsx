@@ -54,7 +54,7 @@ function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, on
           const text = `${dayLabel(d.date).weekday} ${dayLabel(d.date).dm}: ${hoursText(d.planned_minutes)} / ${hoursText(d.capacity_minutes)} (${HEAT_NAME[tone]})`;
           return (
             <button key={d.date} type="button" onClick={() => onPick(d.date)} title={text} aria-label={`${row.full_name}, ${text}`} data-testid="staff-heat-cell" data-tone={tone}
-              className={cn("flex h-10 min-w-0 items-center justify-center rounded-lg border text-xs font-medium tabular-nums", HEAT[tone], open && openDate === d.date && "ring-2 ring-primary")}>
+              className={cn("flex h-10 min-w-0 items-center justify-center rounded-lg border text-xs font-medium tabular-nums", HEAT[tone], open && openDate === d.date && "ring-1 ring-primary")}>
               {tone === "off" ? "–" : hoursText(d.planned_minutes)}
             </button>
           );

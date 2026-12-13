@@ -181,7 +181,7 @@ export function TagStrip({ tags, active, onPick }: { tags: string[]; active: str
       <span className="mr-1 text-[11px] font-medium text-muted-foreground">Thẻ phổ biến:</span>
       {tags.map((t, i) => (
         <button key={t} type="button" aria-pressed={active === t} onClick={() => onPick(active === t ? "" : t)}
-          className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80", active === t && "ring-2 ring-current/30")} style={optionChipVar(undefined, i)}>#{t}</button>
+          className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80", active === t && "ring-1 ring-current/30")} style={optionChipVar(undefined, i)}>#{t}</button>
       ))}
     </div>
   );

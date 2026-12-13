@@ -65,7 +65,7 @@ function StepCard({ id }: NodeProps) {
       style={{ width: NODE_W, height: NODE_H }}
       className={cn(
         "group relative flex cursor-pointer items-center gap-3 rounded-[14px] border bg-card px-3 py-2.5 shadow-surface transition-[border-color,box-shadow]",
-        c.selected === id ? "border-primary ring-2 ring-primary/20" : "border-border-soft hover:border-primary-border hover:shadow-surface-hover",
+        c.selected === id ? "border-primary ring-1 ring-primary" : "border-border-soft hover:border-primary-border hover:shadow-surface-hover",
         mark === "succeeded" && "!border-ok-border bg-ok-bg/50",
         mark === "failed" && "!border-bad-border bg-bad-bg/50",
         (mark === "skipped" || mark === "waiting") && "!border-border-soft opacity-60",

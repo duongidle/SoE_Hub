@@ -25,7 +25,7 @@ export function TaskRow({ f, canTick, onTick, showDate }: { f: FlatOcc; canTick:
       <span className="relative inline-flex size-5 shrink-0">
         <input type="checkbox" className="peer absolute -inset-2.5 size-10 cursor-pointer opacity-0 disabled:cursor-default" checked={done} disabled={!canTick} aria-label={`Xong: ${item.name}`}
           onChange={(e) => { setPop(e.target.checked); onTick(e.target.checked); }} data-testid="occ-tick" />
-        <span aria-hidden onAnimationEnd={() => setPop(false)} className={cn("pointer-events-none grid size-5 place-items-center rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40", done ? "border-ok-dot bg-ok-dot text-white" : "border-faint/60 bg-card", pop && "onb-pop")}>
+        <span aria-hidden onAnimationEnd={() => setPop(false)} className={cn("pointer-events-none grid size-5 place-items-center rounded-md border transition-colors peer-focus-visible:ring-1 peer-focus-visible:ring-primary/40", done ? "border-ok-dot bg-ok-dot text-white" : "border-faint/60 bg-card", pop && "onb-pop")}>
           {done && <Check size={13} strokeWidth={3} />}
         </span>
       </span>

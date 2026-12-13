@@ -31,7 +31,7 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
         return (
           <li key={d.date}>
             <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
-              className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-2 ring-primary/40")}>
+              className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-1 ring-primary/40")}>
               <span className="flex min-w-0 flex-col overflow-hidden text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${d.working ? d.fill_pct : 0}%` }} /></span>
               {!compact && <span className="whitespace-nowrap text-[10.5px] tracking-tight tabular-nums">{d.working ? fillText(d) : "Nghỉ"}</span>}
@@ -59,7 +59,7 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
         return (
           <li key={d.date} className="min-w-0 flex-1">
             <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${fillText(d)}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
-              className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
               <span className={cn("text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")}>{l.weekday} {l.dm}</span>
               <span className="relative flex flex-col justify-end overflow-hidden rounded-xl bg-workspace" style={{ height: H }}>
                 <span className={cn("block w-full", TONE_BAR[tone], used === 0 && "opacity-0")} style={{ height: (Math.min(used, top) / top) * H }} />

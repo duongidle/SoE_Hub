@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatNumber } from "@soe/shared";
 import { cn } from "@/lib/utils";
+import { Select } from "./select";
 
 export const PAGE_SIZES = [50, 100, 200] as const;
 
@@ -32,9 +33,9 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, classNam
       <span className="flex items-center gap-1">
         <label className="mr-2 flex items-center gap-1.5">
           <span className="max-sm:sr-only">Dòng mỗi trang</span>
-          <select aria-label="Số dòng mỗi trang" data-testid="page-size" value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))} className="h-8 rounded-lg border border-border bg-card px-1.5 text-[13px] text-foreground">
+          <Select aria-label="Số dòng mỗi trang" data-testid="page-size" value={String(pageSize)} onChange={(e) => onPageSize(Number(e.target.value))} className="!w-[72px] !min-h-8 !px-2.5 !text-[13px] text-foreground">
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </Select>
         </label>
         <button type="button" aria-label="Trang trước" data-testid="page-prev" disabled={page <= 1} onClick={() => onPage(page - 1)} className={btn}><ChevronLeft size={16} aria-hidden /></button>
         <span className="hidden items-center gap-0.5 sm:flex">

@@ -141,7 +141,7 @@ export function DashboardGrid({ cards, onCommit, readOnly, looseKpi }: { cards: 
             </button>
         );
         return (
-          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col", band ? "px-5 py-4" : cn("rounded-card bg-card shadow-surface", c.compact ? "px-5 py-4" : "p-5"), band && !bandFirst && "before:absolute before:-left-[7px] before:bottom-3 before:top-3 before:w-px before:bg-border-soft", dragging && "z-10 rounded-card ring-2 ring-ring")}>
+          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col", band ? "px-5 py-4" : cn("rounded-card bg-card shadow-surface", c.compact ? "px-5 py-4" : "p-5"), band && !bandFirst && "before:absolute before:-left-[7px] before:bottom-3 before:top-3 before:w-px before:bg-border-soft", dragging && "z-10 rounded-card ring-1 ring-primary")}>
             <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1.5" : "mb-3.5")}>
               {!c.compact && handle}
               <div className={cn("min-w-0 flex-1", c.compact ? "pr-10" : "flex items-baseline gap-2")}>

@@ -50,7 +50,7 @@ export function AppearancePanel({ cfg, change }: { cfg: FormConfig; change: (c: 
           <div role="radiogroup" aria-label="Màu nhấn" className="flex flex-wrap gap-2" data-testid="appearance-accent">
             {Object.entries(ACCENTS).map(([k, v]) => (
               <button key={k} type="button" role="radio" aria-checked={accent === k} aria-label={v.label} title={v.label} data-testid={`accent-${k}`} onClick={() => setAp({ accent: k })}
-                className={cn("size-7 cursor-pointer rounded-full ring-2 ring-offset-2 ring-offset-card transition-shadow", accent === k ? "ring-foreground/70" : "ring-transparent hover:ring-border")} style={{ background: v.hex }} />
+                className={cn("size-7 cursor-pointer rounded-full ring-1 transition-shadow", accent === k ? "ring-foreground/70" : "ring-transparent hover:ring-border")} style={{ background: v.hex }} />
             ))}
           </div>
         </div>

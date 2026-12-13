@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Copy, KeyRound, Play, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { Flow, FlowNode } from "@soe/shared";
-import { Button, ConfirmDialog, errorMessage, Field, Input } from "@/components/ui/form";
+import { Button, ConfirmDialog, errorMessage, Field, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
 import { UnderlineTabs } from "@/components/ui/v2";
@@ -139,9 +139,9 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
                     {onErr.mode === "retry" && (
                       <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         Số lần thử
-                        <select value={onErr.retries ?? 3} disabled={readOnly} onChange={(e) => onPatch({ on_error: { mode: "retry", retries: Number(e.target.value) } })} className="h-8 rounded-md border border-border bg-card px-2 text-[13px]" aria-label="Số lần thử lại">
+                        <Select value={String(onErr.retries ?? 3)} disabled={readOnly} onChange={(e) => onPatch({ on_error: { mode: "retry", retries: Number(e.target.value) } })} className="!w-[72px] !min-h-8 !px-2.5 !text-[13px]" aria-label="Số lần thử lại">
                           {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
-                        </select>
+                        </Select>
                       </label>
                     )}
                   </div>
