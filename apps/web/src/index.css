@@ -100,6 +100,7 @@
   --color-overlay: var(--overlay);
   --color-knob: var(--knob);
   --color-track: var(--track);
+  --color-table-head: var(--table-head);
   --color-grid-head: var(--grid-head);
   --color-selected: var(--selected);
   --color-calc: var(--calc);
@@ -224,6 +225,8 @@
   --knob: #ffffff;
   /* Track behind a segmented control (mockup #eef0f6). */
   --track: #eef0f6;
+  /* Header row of a read-only table (mockup #fbfbfd). */
+  --table-head: #fbfbfd;
 }
 
 /*
@@ -288,6 +291,7 @@
   --axis-line: #3a4058;
   --knob: #e6e8f2;
   --track: #232738;
+  --table-head: #1e2231;
   --opt-gray: oklch(0.34 0.01 260);
   --opt-blue: oklch(0.38 0.07 250);
   --opt-green: oklch(0.38 0.07 150);
