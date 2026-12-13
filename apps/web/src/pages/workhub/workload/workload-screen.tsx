@@ -24,7 +24,7 @@ const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad-dot/
 export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDay[]; selected?: string; onSelect: (date: string) => void; compact?: boolean }) {
   if (!compact) return <WorkloadColumns days={days} selected={selected} onSelect={onSelect} />;
   return (
-    <ul className="grid grid-cols-7 gap-1.5 xl:grid-cols-[repeat(14,minmax(0,1fr))]" data-testid="workload-strip">
+    <ul className="grid grid-cols-7 gap-1.5 2xl:grid-cols-[repeat(14,minmax(0,1fr))]" data-testid="workload-strip">
       {days.map((d) => {
         const tone = dayTone(d);
         const l = dayLabel(d.date);
@@ -32,7 +32,7 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
           <li key={d.date}>
             <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
               className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-2 ring-primary/40")}>
-              <span className="flex flex-col text-[11px] leading-tight tabular-nums xl:flex-row xl:items-baseline xl:justify-between xl:gap-1"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
+              <span className="flex min-w-0 flex-col overflow-hidden text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${d.working ? d.fill_pct : 0}%` }} /></span>
               {!compact && <span className="whitespace-nowrap text-[10.5px] tracking-tight tabular-nums">{d.working ? fillText(d) : "Nghỉ"}</span>}
               {!compact && <span className="h-3.5 truncate text-[11px] font-medium tabular-nums" data-testid="workload-over">{overText(d)}</span>}

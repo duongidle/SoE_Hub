@@ -74,7 +74,7 @@ function Featured({ a }: { a: ArticleCard }) {
         <span className="text-xs opacity-70">Mới cập nhật</span>
         <span className="line-clamp-2 text-[22px] font-semibold leading-snug [overflow-wrap:anywhere]">{a.title}</span>
         {a.summary && <span className="line-clamp-2 text-sm leading-relaxed opacity-80 [overflow-wrap:anywhere]">{a.summary}</span>}
-        <span className="mt-1 flex items-center gap-2 text-xs opacity-80"><Avatar name={a.author.name} className="bg-card text-primary" /><span>{a.author.name}{a.published_at ? `, ${formatRelative(a.published_at)}` : ""}</span><span className="ml-auto flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-xs opacity-80"><Avatar name={a.author.name} className="shrink-0 bg-card text-primary" /><span className="min-w-0 [overflow-wrap:anywhere]">{a.author.name}{a.published_at ? `, ${formatRelative(a.published_at)}` : ""}</span><span className="ml-auto flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}</span></span>
       </Link>
     </li>
   );
