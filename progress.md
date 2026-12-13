@@ -168,7 +168,6 @@ Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch,
 
 - Lỗi chưa rõ nguyên nhân (chập chờn chưa tái hiện): đã gác, ghi ở `design/chua-ro-nguyen-nhan.md`.
 - Việc giao diện để sau: tab đang chọn ở Onboarding rỗng; nhãn cột lưới cắt không có "…".
-- Bảng lệnh ⌘K: đã có trang + Workhub (10L-C); nguồn datahub, form, dashboard chưa có (thêm bằng `useSource`, cần tìm kiếm xuyên module). Ước 4–6M token.
 - Guest xem dashboard: cờ `guest_visible` theo dashboard có đúng ý Module 1 mục 5.2 không, hay cấp theo từng dashboard ở khung cấp dữ liệu? Nhật ký xem dashboard chỉ ghi lần mở.
 - Grid và trình đọc màn hình: có bắt buộc bảng DOM song song không. Cột Mã dòng `#<số>` hay uuid ở export/API.
 - Đối soát công thức: ngân sách 1.000.000 dòng/đêm, chờ 5 s là giá trị tự chọn.
