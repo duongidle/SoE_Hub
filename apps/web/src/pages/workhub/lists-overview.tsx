@@ -116,7 +116,7 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-lists">
       <div className="flex flex-wrap items-center gap-2">
-        {!kanban && <Segmented label="Trạng thái list" role="radio" size="sm" value={status} onChange={(v) => reset(setStatus)(v)} testid="lists-status" items={[{ value: "not_archived", label: "Tất cả" }, { value: "active", label: "Đang chạy" }, { value: "paused", label: "Tạm dừng" }, { value: "done", label: "Xong" }, { value: "archived", label: "Lưu trữ" }]} />}
+        {!kanban && <Segmented tone="accent" label="Trạng thái list" role="radio" value={status} onChange={(v) => reset(setStatus)(v)} testid="lists-status" items={[{ value: "not_archived", label: "Tất cả", tone: "accent" }, { value: "active", label: "Đang chạy", tone: "info" }, { value: "paused", label: "Tạm dừng", tone: "warn" }, { value: "done", label: "Xong", tone: "ok" }, { value: "archived", label: "Lưu trữ", tone: "muted" }]} />}
         <FilterSearch value={text} onChange={(v) => { setText(v); setPage(1); }} placeholder="Tìm list" label="Tìm list" testid="lists-search" />
         <Popover label="Lọc list" width="w-64" trigger={<Button variant="secondary" data-testid="lists-filter"><SlidersHorizontal size={15} aria-hidden />Lọc{kind || role || flag ? " (đang lọc)" : ""}</Button>}>
           <div className="flex flex-col gap-2">
@@ -154,7 +154,7 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
         </Select>}
           </div>
         </Popover>}
-        <Segmented className="ml-auto shrink-0" label="Dạng xem" value={view} onChange={(v) => setView(v)} testid="lists-view" items={[{ value: "rows", label: "Bảng", testid: "lists-view-rows" }, { value: "kanban", label: "Kanban", testid: "lists-view-kanban" }]} />
+        <Segmented tone="accent" className="ml-auto shrink-0" label="Dạng xem" value={view} onChange={(v) => setView(v)} testid="lists-view" items={[{ value: "rows", label: "Bảng", testid: "lists-view-rows" }, { value: "kanban", label: "Kanban", testid: "lists-view-kanban" }]} />
         {health.data?.can_edit && <Button variant="ghost" className="!px-2" aria-label="Cài đặt list của cây" title="Số ngày để list bị cờ Nguội" data-testid="lists-settings" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button>}
       </div>
       {kanban ? <ListsKanban filters={{ q: q || undefined, kind: kind || undefined, my_role: role || undefined, flag: flag || undefined }} onOpen={onOpen} /> : <>

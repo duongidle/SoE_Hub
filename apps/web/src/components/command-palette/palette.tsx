@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CornerDownLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isTypingTarget } from "@/lib/search-hotkey";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { useKeyOverrides } from "./keys";
 import { CHIPS, groupRank, styleOf } from "./filters";
@@ -188,12 +189,7 @@ function PaletteDialog() {
               className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
             />
           </div>
-          <div role="tablist" aria-label="Lọc nhanh" className="no-scrollbar mx-4 my-2.5 flex w-fit shrink-0 max-w-[calc(100%-2rem)] gap-0.5 overflow-x-auto rounded-[10px] bg-track p-[3px]" data-testid="palette-chips">
-            {CHIPS.map((c) => (
-              <button key={c.id} type="button" role="tab" tabIndex={-1} aria-selected={c.id === chip} data-testid={`palette-chip-${c.id}`} onClick={() => setChip(c.id)}
-                className={cn("h-7 shrink-0 rounded-lg px-3 text-xs transition-colors", c.id === chip ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(30,27,58,0.1)]" : "text-muted-foreground hover:text-foreground")}>{c.label}</button>
-            ))}
-          </div>
+          <Segmented label="Lọc nhanh" role="tab" itemTabIndex={-1} value={chip} onChange={setChip} testid="palette-chips" className="no-scrollbar mx-4 my-2.5 w-fit max-w-[calc(100%-2rem)] shrink-0" items={CHIPS.map((c) => ({ value: c.id, label: c.label, testid: `palette-chip-${c.id}` }))} />
           <div ref={list} id="palette-list" role="listbox" aria-label="Kết quả" className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-2" data-testid="palette-list">
             {rows.map((r, i) => {
               const h = header(i);

@@ -163,7 +163,7 @@ function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema:
   return (
     <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
       {consts.length <= 3 ? (
-        <Segmented role="radio" label={label} size="sm" fill value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: ENUM_LABELS[c] ?? c, disabled: !!scope?.readOnly }))} />
+        <Segmented role="radio" label={label} fill value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: ENUM_LABELS[c] ?? c, disabled: !!scope?.readOnly }))} />
       ) : (
         <Select value={picked} onChange={(e) => choose(e.target.value)} aria-label={label} disabled={!!scope?.readOnly}>
           {consts.map((c) => <option key={c} value={c}>{ENUM_LABELS[c] ?? c}</option>)}
@@ -191,7 +191,7 @@ function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => voi
   return (
     <div className="flex flex-col gap-2">
       {rules.length > 1 && (
-        <Segmented role="radio" size="sm" label="Cách khớp" value={any ? "any" : "all"} onChange={(m) => onChange({ ...value, match: m })} items={[{ value: "all", label: "Tất cả điều kiện đúng", disabled: ro }, { value: "any", label: "Một điều kiện đúng", disabled: ro }]} />
+        <Segmented role="radio" label="Cách khớp" value={any ? "any" : "all"} onChange={(m) => onChange({ ...value, match: m })} items={[{ value: "all", label: "Tất cả điều kiện đúng", disabled: ro }, { value: "any", label: "Một điều kiện đúng", disabled: ro }]} />
       )}
       {rules.map((r, i) => (
         <div key={i} className="flex flex-col gap-1.5" data-testid="rule">
@@ -373,7 +373,7 @@ function PersonOrVariable({ value, onChange, label }: { value: string; onChange:
   const [mode, setMode] = useState<"pick" | "var">(isVar ? "var" : "pick");
   return (
     <div className="flex flex-col gap-2">
-      <Segmented role="radio" label={`${label}: cách chọn`} size="sm" fill value={mode} onChange={(m) => { setMode(m); if (m === "pick" && isVar) onChange(undefined); }} items={[{ value: "pick", label: "Chọn người" }, { value: "var", label: "Dùng biến" }]} />
+      <Segmented role="radio" label={`${label}: cách chọn`} fill value={mode} onChange={(m) => { setMode(m); if (m === "pick" && isVar) onChange(undefined); }} items={[{ value: "pick", label: "Chọn người" }, { value: "var", label: "Dùng biến" }]} />
       {mode === "pick" ? <PersonPicker value={isVar ? "" : value} onChange={(v) => onChange(v || undefined)} label={label} /> : <VarInput value={value} onChange={(v) => onChange(v || undefined)} label={label} />}
     </div>
   );

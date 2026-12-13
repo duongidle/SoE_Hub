@@ -94,7 +94,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1" />
-        <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
+        <Segmented tone="accent" label="Cách chọn deal" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         {mode === "view" ? (
           <>
             <div className="w-44">
@@ -114,11 +114,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
         )}
         <Popover label="Lọc thêm" open={more} onOpenChange={setMore} width="w-[18rem]" trigger={<Button variant="secondary" data-testid="deal-more">Lọc{filtered ? " ·" : ""}</Button>}>
           <div className="flex flex-col gap-2 p-3">
-            <div role="radiogroup" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
-              {([["open", "Đang mở"], ["closed", "Đã đóng"], ["all", "Tất cả"]] as [Status, string][]).map(([v, l]) => (
-                <button key={v} type="button" role="radio" aria-checked={status === v} onClick={() => setStatus(v)} className={cn("h-7 rounded-full px-3 text-[13px] transition-colors", status === v ? "bg-primary-soft font-medium text-primary" : "bg-muted text-foreground hover:bg-selected")}>{l}</button>
-              ))}
-            </div>
+            <Segmented tone="accent" label="Lọc theo trạng thái" role="radio" fill value={status} onChange={setStatus} items={[{ value: "open", label: "Đang mở", tone: "info" }, { value: "closed", label: "Đã đóng", tone: "ok" }, { value: "all", label: "Tất cả", tone: "accent" }]} />
             <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
               <option value="">Việc và họp</option>
               <option value="task">Việc</option>

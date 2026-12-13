@@ -303,7 +303,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           <div className="flex flex-col" data-testid="fields">
             <Row label="Trạng thái">
               {open && t.status !== "review" && (can.edit_assignee_fields || ownEdit) ? (
-                <Segmented label="Trạng thái" role="radio" size="sm" value={t.status as "todo" | "doing"} onChange={(v) => void act(() => put(taskPath(t.id, "/status"), { status: v, version: t.version }))} items={[{ value: "todo", label: STATUS_LABEL.todo! }, { value: "doing", label: STATUS_LABEL.doing! }]} />
+                <Segmented tone="accent" label="Trạng thái" role="radio" value={t.status as "todo" | "doing"} onChange={(v) => void act(() => put(taskPath(t.id, "/status"), { status: v, version: t.version }))} items={[{ value: "todo", label: STATUS_LABEL.todo!, tone: "accent" }, { value: "doing", label: STATUS_LABEL.doing!, tone: "info" }]} />
               ) : (
                 <Badge tone={t.status === "done" ? "ok" : t.status === "review" ? "warn" : t.status === "cancelled" || t.status === "wont_do" ? "muted" : "info"} data-testid="status-badge">{STATUS_LABEL[t.status] ?? t.status}</Badge>
               )}

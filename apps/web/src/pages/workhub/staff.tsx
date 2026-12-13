@@ -71,7 +71,7 @@ export function StaffScreen({ me, onOpen }: { me: string; onOpen: (id: string) =
   const [tab, setTab] = useState<"tasks" | "workload" | "summary">("tasks");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-tabs">
-      <Segmented label="Tab" role="tab" size="sm" className="self-end" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
+      <Segmented tone="accent" label="Tab" role="tab" className="self-end" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
       {tab === "tasks" ? <StaffTasks me={me} onOpen={onOpen} /> : tab === "workload" ? <StaffWorkloadTab onOpen={onOpen} /> : <StaffSummary />}
     </div>
   );
@@ -88,7 +88,7 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff">
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented label="Lọc việc" role="radio" size="sm" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở" }, { value: "late", label: "Quá hạn" }, { value: "review", label: "Chờ duyệt" }, { value: "closed", label: `Đóng ${staff.data?.days ?? 30} ngày` }]} />
+        <Segmented tone="accent" label="Lọc việc" role="radio" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở", tone: "info" }, { value: "late", label: "Quá hạn", tone: "bad" }, { value: "review", label: "Chờ duyệt", tone: "warn" }, { value: "closed", label: `Đóng ${staff.data?.days ?? 30} ngày`, tone: "ok" }]} />
         <FilterSearch value={text} onChange={setText} placeholder="Tìm nhân viên" label="Tìm nhân viên" testid="staff-search" />
       </div>
       <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">

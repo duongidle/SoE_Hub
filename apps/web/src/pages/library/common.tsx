@@ -5,6 +5,7 @@ import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import { buildExtensions } from "@/components/rich-editor/extensions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { searchHotkeyProps } from "@/lib/search-hotkey";
@@ -186,16 +187,9 @@ export function TagStrip({ tags, active, onPick }: { tags: string[]; active: str
   );
 }
 
-/** Category tabs: one tap, the active one is a soft indigo chip. Scrolls sideways on a phone. */
+/** Category tabs: one tap, a segmented pill group. Scrolls sideways on a phone. */
 export function ChipTabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; label: string }) {
-  return (
-    <div role="tablist" aria-label={label} className="no-scrollbar flex max-w-full gap-1 overflow-x-auto">
-      {items.map((i) => (
-        <button key={i.value} type="button" role="tab" aria-selected={value === i.value} onClick={() => onChange(i.value)}
-          className={cn("min-h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs transition-colors", value === i.value ? "bg-primary-soft font-medium text-primary" : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground")}>{i.label}</button>
-      ))}
-    </div>
-  );
+  return <Segmented label={label} role="tab" value={value} onChange={onChange} items={items} />;
 }
 
 /** Copies a text; the label turns to "Đã chép" for a moment. `getText` may fetch it first. */

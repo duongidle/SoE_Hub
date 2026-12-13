@@ -106,7 +106,7 @@ function GroupBox({ node, depth, cols, onChange, meId, names }: { node: DraftGro
     <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-lg border border-border-soft p-2")} data-testid={depth > 0 ? "adv-subgroup" : "adv-group"}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Thoả</span>
-        <Segmented label="Cách ghép các điều kiện" role="radio" size="sm" value={node.mode} onChange={(m) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: m }))} items={[{ value: "and", label: "tất cả" }, { value: "or", label: "một trong" }]} />
+        <Segmented tone="accent" label="Cách ghép các điều kiện" role="radio" value={node.mode} onChange={(m) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: m }))} items={[{ value: "and", label: "tất cả" }, { value: "or", label: "một trong" }]} />
         <span className="text-muted-foreground">các điều kiện sau</span>
         {depth > 0 && <Button variant="ghost" className="ml-auto !px-2" aria-label="Xoá nhóm điều kiện" onClick={() => onChange(node.id, () => null)}><Trash2 size={16} aria-hidden /></Button>}
       </div>
@@ -194,7 +194,7 @@ export function AdvancedFilter({ value, onChange, fields, listId, status = "open
         : <Button variant="secondary" data-testid="adv-filter-btn"><Filter size={15} aria-hidden /> Bộ lọc nâng cao{used > 0 && <Badge tone="primary" className="ml-1 tabular-nums">{used}</Badge>}</Button>}>
       <div className="flex flex-col gap-3" data-testid="adv-filter">
         {head && <div className="flex flex-wrap items-center gap-2 border-b border-border-soft pb-3" data-testid="screen-tools">{head}</div>}
-        <Segmented label="Cách soạn bộ lọc" role="tab" size="sm" value={mode} onChange={(m) => { if (m === mode) return; if (m === "expr") void toExpr(); else toTree(); }} items={[{ value: "tree", label: "Điều kiện", testid: "adv-tab-tree" }, { value: "expr", label: "Biểu thức", testid: "adv-tab-expr" }]} className="self-start" />
+        <Segmented tone="accent" label="Cách soạn bộ lọc" role="tab" value={mode} onChange={(m) => { if (m === mode) return; if (m === "expr") void toExpr(); else toTree(); }} items={[{ value: "tree", label: "Điều kiện", testid: "adv-tab-tree" }, { value: "expr", label: "Biểu thức", testid: "adv-tab-expr" }]} className="self-start" />
         {mode === "tree" ? (
           <GroupBox node={draft} depth={0} cols={cols} onChange={change} meId={meId} names={names} />
         ) : (

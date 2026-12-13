@@ -164,7 +164,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
         {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{spec.id === "today" ? `${todayLabel(now)} · ` : ""}{total}{q.hasNextPage ? "+" : ""} việc{spec.inbox ? " chưa đủ thông tin" : ""}</span>}
         <span className="flex-1" />
-        {!spec.inbox && <Segmented label="Dạng xem" role="tab" size="sm" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }, { value: "calendar", label: "Lịch", testid: "mode-calendar" }]} />}
+        {!spec.inbox && <Segmented tone="accent" label="Dạng xem" role="tab" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }, { value: "calendar", label: "Lịch", testid: "mode-calendar" }]} />}
         {spec.inbox && <Button onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
         {!spec.noAdv && (
           <AdvancedFilter iconOnly otherActive={!!(f.q || f.priority || (!spec.inbox && f.status !== "open"))} value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs}

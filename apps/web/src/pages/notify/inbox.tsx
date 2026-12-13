@@ -139,17 +139,9 @@ function UnreadToggle({ on, onClick, count }: { on: boolean; onClick: () => void
 type BellTab = "all" | "reminder" | "announcement";
 const BELL_TABS: { value: BellTab; label: string }[] = [{ value: "all", label: "Tất cả" }, { value: "reminder", label: "Nhắc hẹn" }, { value: "announcement", label: "Thông báo chung" }];
 
-/** Segmented buttons: the active one is a raised white chip. */
+/** The bell tabs: all / reminders / general announcements. */
 function Segments({ value, onChange }: { value: BellTab; onChange: (v: BellTab) => void }) {
-  return (
-    <div role="tablist" aria-label="Nhóm thông báo" className="flex items-center gap-1 rounded-[10px] border border-border bg-muted p-1">
-      {BELL_TABS.map((t) => (
-        <button key={t.value} type="button" role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)} className={cn("rounded-[7px] px-2.5 py-1 text-xs transition-colors", value === t.value ? "bg-card font-semibold text-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-foreground")}>
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented label="Nhóm thông báo" role="tab" value={value} onChange={onChange} items={BELL_TABS} />;
 }
 
 /** The list of the bell: pinned announcements first, then the rest. */

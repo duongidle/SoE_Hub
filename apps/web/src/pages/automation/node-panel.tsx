@@ -129,7 +129,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
                   <div className="flex flex-col gap-2">
                     <Segmented
                       role="radio"
-                      size="sm"
+                     
                       fill
                       label="Khi lỗi"
                       value={onErr.mode}

@@ -110,13 +110,12 @@ export function DuePicker({ trigger, date, time, onApply, label, clearable = tru
 
 const PRI_ITEMS = (["high", "medium", "low"] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }));
 /** Priority: three values, or none; picking the same value again clears it. */
-export function PriorityPicker({ value, onChange, disabled, size = "sm", className }: { value: string | null; onChange: (v: "high" | "medium" | "low" | null) => void; disabled?: boolean; size?: "sm" | "md"; className?: string }) {
+export function PriorityPicker({ value, onChange, disabled, className }: { value: string | null; onChange: (v: "high" | "medium" | "low" | null) => void; disabled?: boolean; className?: string }) {
   return (
     <div className={cn(disabled && "pointer-events-none opacity-60", className)}>
-      <Segmented
+      <Segmented tone="accent"
         label="Ưu tiên"
         role="pressed"
-        size={size}
         items={PRI_ITEMS}
         value={value as "high" | "medium" | "low" | null}
         onChange={(v) => onChange(v === value ? null : v)}

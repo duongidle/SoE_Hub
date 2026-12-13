@@ -254,7 +254,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       )}
       <Modal title={`Xem trước: ${d.name}`} open={previewOpen} onClose={() => setPreviewOpen(false)} maxWidth="max-w-6xl">
         <div className="mb-4 flex justify-center">
-          <Segmented size="sm" label="Chế độ xem trước" value={view} onChange={setView}
+          <Segmented label="Chế độ xem trước" value={view} onChange={setView}
             items={[
               { value: "desktop", icon: Monitor, ariaLabel: "Xem trên máy tính", title: "Xem trên máy tính", testid: "view-desktop" },
               { value: "phone", icon: Smartphone, ariaLabel: "Xem trên điện thoại", title: "Xem trên điện thoại", testid: "view-phone" },

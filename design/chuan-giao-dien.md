@@ -58,7 +58,7 @@ Giới hạn khi dùng skill trong dự án này:
 - **Khoảng cách:** bội số 4px (4, 8, 12, 16, 24, 32, 48). Không dùng giá trị tuỳ tiện như `mt-[13px]`. Nhóm liên quan thì gần, phần khác nhau thì xa; khoảng trên tiêu đề lớn hơn khoảng dưới.
 - **Icon:** chỉ `lucide-react`, một độ dày nét, cỡ 16 hoặc 20px. Không dùng emoji hay ký tự Unicode thay icon. Icon trang trí cạnh chữ thì `aria-hidden`; nút chỉ có icon phải có `aria-label` và tooltip.
 - **Thành phần dùng chung** đặt ở `apps/web/src/components/ui` (kiểu shadcn). Không tự viết lại nút, ô nhập, hộp thoại, bảng ở từng trang. Cùng một hành động ("Lưu") phải trông giống nhau ở mọi nơi.
-- **Nút phân đoạn** (kiểu viên thuốc trong rãnh xám: chọn một giá trị, đổi chế độ xem, bước, lọc ít lựa chọn): chỉ dùng `Segmented` (`components/ui/segmented.tsx`), một kiểu giống thanh bước Dynamic Form (Dương chốt 29/11/2026). Không tự viết lại bằng `bg-muted p-*`. Tab gạch chân (`Tabs`, hàng tab bảng, tab panel phải) là kiểu khác, giữ; chip lọc nhiều lựa chọn (`ChipFilter`) cũng giữ.
+- **Nút phân đoạn** (kiểu viên thuốc trong rãnh xám: chọn một giá trị, đổi chế độ xem, bước, lọc ít lựa chọn): chỉ dùng `Segmented` (`components/ui/segmented.tsx`), một kiểu giống thanh bước Dynamic Form (Dương chốt 29/11/2026), **một cỡ duy nhất** (không còn prop `size`; V1-U1, Dương chốt 13/12/2026). Workhub bật `tone="accent"` cho mọi nhóm: viên đang chọn tô nhạt (`primary-soft` + chữ `primary`); nhóm là trạng thái thì mỗi item có `tone` theo màu trạng thái (info/ok/warn/bad/muted, cùng họ token với `Badge`). Bàn chuông thông báo, ⌘K (Lọc nhanh) và `ChipTabs` của thư viện (Knowledge, AI Hub) đã dùng `Segmented`. Không tự viết lại bằng `bg-muted p-*`. Tab gạch chân (`Tabs`, hàng tab bảng, tab panel phải) là kiểu khác, giữ; chip lọc nhiều lựa chọn (`ChipFilter`) cũng giữ.
 - **Khung, viền, bóng (V1-S2, một quy tắc cho mỗi loại; viết bằng class, không tự tạo công thức viền mới):**
   | Loại | Class | Ghi chú |
   | --- | --- | --- |
@@ -67,7 +67,7 @@ Giới hạn khi dùng skill trong dự án này:
   | Ô nhập, select, nút viền, chip | `rounded-[9px]` (ô nhập) hoặc `rounded-control` + `border border-border` | Nút phụ dùng `shadow-btn-secondary` (vòng `--border`) |
   | Menu, popover, picker, tooltip nổi | `rounded-pop bg-card shadow-pop` | Vòng `--border-soft` + một bóng mềm, không `border-border`, không `shadow-md/lg/xl` |
   | Hộp thoại, ngăn bên phải | `rounded-2xl bg-card shadow-dialog` (hộp thoại trên điện thoại bo hai góc trên) | Cùng vòng `--border-soft` + bóng lớn |
-  | Segmented | rãnh `bg-track` + nút chọn `bg-card` | Không viền (`Segmented`) |
+  | Segmented | rãnh `bg-track` + nút chọn `bg-card` (Workhub: nền nhạt theo `tone`) | Không viền, một cỡ (`Segmented`) |
   Token: `--radius-pop` 14px, `--shadow-pop`, `--shadow-dialog` (có bản tối) ở `index.css`. `shadow-card` không còn dùng cho thẻ.
 - **Không làm:** chữ gradient, hiệu ứng kính mờ để trang trí, viền màu dày bên trái thẻ, thẻ lồng thẻ, nhãn nhỏ phía trên tiêu đề, đánh số 01/02/03 cho mục, bóng đổ cứng không mờ.
 

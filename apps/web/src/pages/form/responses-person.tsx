@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { formatDateTime } from "@soe/shared";
 import { api, apiList, qs as qsOf, type Page } from "@/lib/api";
@@ -102,12 +103,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
         {d && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             {quiz && (
-              <div role="radiogroup" aria-label="Lọc câu" className="inline-flex gap-1">
-                {([["all", `Tất cả câu (${d.items.length})`], ["wrong", `Chỉ câu sai (${wrong})`]] as const).map(([v, l]) => (
-                  <button key={v} type="button" role="radio" aria-checked={only === v} onClick={() => setOnly(v)} data-testid={`person-filter-${v}`}
-                    className={cn("min-h-11 rounded-full border px-3 text-xs font-medium sm:min-h-8", only === v ? "border-primary-border bg-primary-soft text-primary" : "border-border text-muted-foreground hover:bg-muted")}>{l}</button>
-                ))}
-              </div>
+              <Segmented label="Lọc câu" role="radio" value={only} onChange={setOnly} items={[{ value: "all", label: `Tất cả câu (${d.items.length})`, testid: "person-filter-all" }, { value: "wrong", label: `Chỉ câu sai (${wrong})`, testid: "person-filter-wrong" }]} />
             )}
             <Input className="ml-auto w-full sm:w-64" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={`Lọc câu hỏi của ${nameOf(d.name)}`} aria-label="Lọc câu hỏi" />
           </div>

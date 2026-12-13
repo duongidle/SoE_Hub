@@ -124,7 +124,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="gantt">
       <div className="flex flex-wrap items-center justify-end gap-2.5 px-5 pb-2.5 pt-1">
         <button type="button" data-testid="gantt-today-btn" onClick={() => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, todayX - 80); }} className="h-7 rounded-lg bg-muted px-2.5 text-xs hover:bg-selected">Hôm nay</button>
-        <Segmented label="Mức thu phóng" role="radio" size="sm" value={zoom} onChange={setZoom} items={ZOOMS.map((z) => ({ value: z, label: ZOOM_LABEL[z], testid: `gantt-zoom-${z}` }))} />
+        <Segmented tone="accent" label="Mức thu phóng" role="radio" value={zoom} onChange={setZoom} items={ZOOMS.map((z) => ({ value: z, label: ZOOM_LABEL[z], testid: `gantt-zoom-${z}` }))} />
       </div>
       <div ref={scroller} className="contain-scroll-y min-h-0 flex-1 overflow-auto border-t border-border-soft bg-card" data-testid="gantt-scroll" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("[data-gantt-menu]")) setMenu(null); }}>
         <div className="relative flex" style={{ width: `max-content` }}>

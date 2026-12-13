@@ -2,6 +2,17 @@ import { Link } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+export type SegmentedTone = "accent" | "info" | "ok" | "warn" | "bad" | "muted";
+
+const TONE_ON: Record<SegmentedTone, string> = {
+  accent: "bg-primary-soft text-primary",
+  info: "bg-info-bg text-info",
+  ok: "bg-ok-bg text-ok",
+  warn: "bg-warn-bg text-warn",
+  bad: "bg-bad-bg text-bad",
+  muted: "bg-muted text-foreground",
+};
+
 export interface SegmentedItem<T extends string> {
   value: T;
   label?: ReactNode;
@@ -17,6 +28,8 @@ export interface SegmentedItem<T extends string> {
   /** Classes for the icon (to show it only on a wide screen, for example). */
   iconClassName?: string;
   /** A link item: the page is the value (navigation, not a choice). */
+  /** Color of this item when it is the chosen one (only used with a tone). Default: the group tone. */
+  tone?: SegmentedTone;
   link?: { to: string; params?: Record<string, string>; search?: Record<string, unknown> };
 }
 
@@ -25,28 +38,32 @@ export interface SegmentedItem<T extends string> {
  * role: "radio" picks a value (radiogroup), "tab" switches a view or step (tablist), "pressed" is a group of toggle buttons,
  * "nav" is a group of links (the open one has aria-current).
  */
-export function Segmented<T extends string>({ items, value, onChange, role = "radio", label, size = "md", fill, className, testid }: {
+export function Segmented<T extends string>({ items, value, onChange, role = "radio", label, tone = "neutral", fill, itemTabIndex, className, testid }: {
   items: SegmentedItem<T>[];
   value: T | null;
   onChange?: (v: T) => void;
   role?: "radio" | "tab" | "pressed" | "nav";
   label: string;
-  size?: "sm" | "md";
+  /** "accent": the chosen pill is tinted (its own item tone, else the accent color) instead of white. */
+  tone?: "neutral" | "accent";
   /** Items share the full width equally. */
   fill?: boolean;
+  /** Set to -1 to keep the pills out of the Tab order (a host that drives the keyboard itself, like the palette). */
+  itemTabIndex?: number;
   className?: string;
   testid?: string;
 }) {
   const groupRole = role === "radio" ? "radiogroup" : role === "tab" ? "tablist" : "group";
   return (
-    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] bg-track p-[3px]", size === "sm" && "rounded-[9px] p-0.5", fill ? "flex w-full" : "inline-flex", className)}>
+    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex", className)}>
       {items.map((it) => {
         const on = value === it.value;
+        const itemTone = it.tone ?? (tone === "accent" ? "accent" : undefined);
         const cls = cn(
           "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-[130ms] disabled:cursor-not-allowed disabled:opacity-50",
-          size === "sm" ? "min-h-10 rounded-[7px] px-2.5 text-xs sm:min-h-[22px]" : "min-h-11 rounded-lg px-[11px] text-xs sm:min-h-7",
+          "min-h-11 rounded-lg px-[11px] text-xs sm:min-h-7",
           fill && "flex-1",
-          on ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(30,27,58,0.1)]" : "text-muted-foreground hover:text-foreground",
+          on ? cn("font-medium shadow-[0_1px_2px_rgba(30,27,58,0.1)]", itemTone ? TONE_ON[itemTone] : "bg-card text-foreground") : "text-muted-foreground hover:text-foreground",
         );
         const iconSize = 14;
         const inner = (
@@ -61,7 +78,7 @@ export function Segmented<T extends string>({ items, value, onChange, role = "ra
           return <L key={it.value} {...it.link} aria-current={on ? "page" : undefined} aria-label={it.ariaLabel} title={it.title} data-testid={it.testid} className={cls}>{inner}</L>;
         }
         return (
-          <button key={it.value} type="button" disabled={it.disabled} aria-label={it.ariaLabel} title={it.title} data-testid={it.testid} onClick={() => onChange?.(it.value)} className={cls}
+          <button key={it.value} type="button" disabled={it.disabled} aria-label={it.ariaLabel} title={it.title} data-testid={it.testid} tabIndex={itemTabIndex} onClick={() => onChange?.(it.value)} className={cls}
             {...(role === "radio" ? { role: "radio", "aria-checked": on } : role === "tab" ? { role: "tab", "aria-selected": on } : { "aria-pressed": on })}>
             {inner}
           </button>

@@ -177,7 +177,7 @@ export function TimeRangePanel({ value, onChange, quick = QUICK_RANGES.map((q) =
         })}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {modes.length > 1 && <Segmented<PickerMode> size="sm" fill label="Loại khoảng" role="tab" value={mode} onChange={setMode} testid="time-modes" items={modes.map((m) => ({ value: m, label: MODE_LABEL[m], testid: `time-mode-${m}` }))} />}
+        {modes.length > 1 && <Segmented<PickerMode> fill label="Loại khoảng" role="tab" value={mode} onChange={setMode} testid="time-modes" items={modes.map((m) => ({ value: m, label: MODE_LABEL[m], testid: `time-mode-${m}` }))} />}
         {mode === "month" && (
           <div className="flex flex-col gap-2" data-testid="time-month-mode">
             <Nav title={String(year)} prevLabel="Năm trước" nextLabel="Năm sau" onPrev={() => setYear(year - 1)} onNext={() => setYear(year + 1)} />

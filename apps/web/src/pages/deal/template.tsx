@@ -281,7 +281,7 @@ function TemplatePanel({ id, focusColumn, leaderName }: { id: string; focusColum
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-[15px] font-semibold">Cột của bảng</h3>
-            <Segmented role="pressed" size="sm" label="Lọc cột theo lớp" value={layerTab} onChange={setLayerTab} items={([["all", "Tất cả", d.columns.length], ["basic", LAYER_LABEL.basic, count("basic")], ["role", LAYER_LABEL.role, count("role")], ["team", LAYER_LABEL.team, count("team")]] as const).map(([k, label, n]) => ({ value: k, label: `${label} (${n})` }))} />
+            <Segmented role="pressed" label="Lọc cột theo lớp" value={layerTab} onChange={setLayerTab} items={([["all", "Tất cả", d.columns.length], ["basic", LAYER_LABEL.basic, count("basic")], ["role", LAYER_LABEL.role, count("role")], ["team", LAYER_LABEL.team, count("team")]] as const).map(([k, label, n]) => ({ value: k, label: `${label} (${n})` }))} />
           </div>
           <div className="flex items-center gap-2">
             <label className="relative block w-44 sm:w-52">
