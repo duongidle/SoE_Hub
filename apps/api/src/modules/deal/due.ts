@@ -94,7 +94,7 @@ async function loadTree(db: Db, managerId: string): Promise<Tree | null> {
 }
 
 /** The Vietnam date of a stored date or datetime cell, as SQL. */
-const dateOfCell = (key: string): SQL =>
+export const dateOfCell = (key: string): SQL =>
   sql`(CASE WHEN length(data ->> ${key}::text) = 10 THEN (data ->> ${key}::text)::date ELSE ((data ->> ${key}::text)::timestamptz AT TIME ZONE ${BUSINESS_TIMEZONE}::text)::date END)`;
 
 const openCond = (tree: Tree, statusKey: string | null): SQL => (statusKey && tree.closed.length ? sql`coalesce(data ->> ${statusKey}::text, '') <> ALL(${`{${tree.closed.join(",")}}`}::text[])` : sql`true`);

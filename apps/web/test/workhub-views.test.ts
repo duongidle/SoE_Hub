@@ -76,7 +76,7 @@ describe("Gantt layout", () => {
     expect(links[0]).toMatchObject({ x1: 100, y1: ROW_H / 2, x2: 150, y2: ROW_H + ROW_H / 2, warning: false });
     expect(links[1]!.warning).toBe(true);
     expect(linkPath(100, 18, 150, 54)).toBe("M100 18 H110 V54 H150");
-    expect(linkPath(100, 18, 60, 90)).toContain("V36");
+    expect(linkPath(100, 18, 60, 90)).toContain(`V${18 + ROW_H / 2}`);
   });
   it("header: months and a mark per day, per Monday, or none", () => {
     const r = { origin: "2026-11-30", days: 14 };

@@ -107,7 +107,10 @@ export function StaffWorkloadTab({ onOpen }: { onOpen: (id: string) => void }) {
   const setShift = (userId: string, shift: Range | null) => void act(() => put("/workspace/workload/shift", { user_id: userId, shift }));
   const data: StaffWorkload | undefined = q.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
-  const dates = data?.people[0]?.days.map((d) => d.date) ?? [];
+  // Sat and Sun are hidden (mockup) unless somebody has planned work or capacity that day, so no data is lost.
+  const shown = new Set((data?.people ?? []).flatMap((p) => p.days).filter((d) => ![0, 6].includes(new Date(`${d.date}T00:00:00Z`).getUTCDay()) || d.planned_minutes > 0 || d.capacity_minutes > 0).map((d) => d.date));
+  const people = (data?.people ?? []).map((p) => ({ ...p, days: p.days.filter((d) => shown.has(d.date)) }));
+  const dates = people[0]?.days.map((d) => d.date) ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-workload">
       <div className="contain-scroll-y relative min-h-0 flex-1 overflow-auto rounded-card border border-border-soft bg-card"> {/* relative: the sr-only spans of the rows are absolute and would otherwise stretch the page, not this box */}
@@ -117,7 +120,7 @@ export function StaffWorkloadTab({ onOpen }: { onOpen: (id: string) => void }) {
             : (data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
             : <>
               <HeatHeader days={dates} />
-              {data!.people.map((r) => <PersonRow key={r.id} row={r} shifts={cfg.data?.shifts ?? []} fallback={cfg.data?.default_shift ?? r.shift} open={openId === r.id} openDate={openDate}
+              {people.map((r) => <PersonRow key={r.id} row={r} shifts={cfg.data?.shifts ?? []} fallback={cfg.data?.default_shift ?? r.shift} open={openId === r.id} openDate={openDate}
                 onPick={(date) => { setOpenId(r.id); setOpenDate(date); }} onToggle={() => { setOpenId(openId === r.id ? null : r.id); setOpenDate(null); }} onSet={setShift} onOpen={onOpen} />)}
               <HeatLegend />
             </>}

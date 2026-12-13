@@ -15,7 +15,7 @@ import { buildQuery } from "@/lib/datahub/view-config";
 import { cn } from "@/lib/utils";
 import { PersonSelect } from "./fields";
 import { useListNames, useMyLists, useTaskPages, WS } from "./api";
-import { groupByDeal, vnToday } from "./model";
+import { groupByDeal, isOverdue, vnToday } from "./model";
 import { DealChip, DealSearch, dealText, useRowLabels } from "./row-bits";
 import { QuickAddModal } from "./quick-add";
 import { ApplyTemplateDialog } from "./templates";
@@ -73,6 +73,8 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const names = useListNames(q.rows.map((t) => t.list_id));
   const groups = useMemo(() => groupByDeal(q.rows, labels), [q.rows, labels]);
   const today = vnToday();
+  const counts = (q.data?.pages[0] as unknown as { deal_counts?: { open: number; no_next_task: number; closing_soon: number } } | undefined)?.deal_counts;
+  const overdueDeals = groups.filter((g) => g.rows.some((t) => ["todo", "doing", "review"].includes(t.status) && isOverdue(t))).length;
 
   if (deals.loading) return <Skeleton className="h-24 w-full" />;
   if (!deals.id) return <EmptyState title="Chưa có bảng Deals" />;
@@ -120,6 +122,15 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           </div>
         </Popover>
       </div>
+      {counts && ready && (
+        <div className="flex flex-wrap gap-2 text-[13px]" data-testid="deal-counts">
+          {([["Đang mở", counts.open, "open"], ["Chưa có việc tiếp theo", counts.no_next_task, "next"], ["Có việc quá hạn", overdueDeals, "late"], ["Sắp chốt trong 7 ngày", counts.closing_soon, "soon"]] as [string, number, string][]).map(([l, n, k]) => (
+            <span key={k} data-testid={`deal-count-${k}`} className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3", k === "late" && n > 0 ? "bg-bad-bg text-bad" : k === "soon" && n > 0 ? "bg-warn-bg text-warn" : "bg-muted text-muted-foreground")}>
+              {l}<b className="font-semibold tabular-nums">{n}</b>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto" data-testid="task-scroll">
         {!ready ? (
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>

@@ -1,13 +1,14 @@
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, filterParam, jsonParam, listParamsShape, TimeFilterSchema } from "@soe/shared";
+import { AppError, BUSINESS_TIMEZONE, filterParam, jsonParam, listParamsShape, TimeFilterSchema } from "@soe/shared";
 import type { ListOutput } from "../../core/types";
 import { loadTableAccess } from "../datahub/access";
+import { dateOfCell } from "../deal/due";
 import { listRows } from "../datahub/rows-read";
 import { TableSchema } from "../datahub/table-schema";
 import { listTasks } from "./queries";
 import { seenRowIds } from "./row-access";
-import { DateStr, KINDS, STATUSES } from "./task-consts";
+import { DateStr, KINDS, OPEN_STATUSES, STATUSES } from "./task-consts";
 import type { Ctx } from "./tasks";
 import { taskVisibleSql, uuidArray, viewerOf, type Viewer } from "./visibility";
 
@@ -84,12 +85,42 @@ async function pickedDeals(ctx: Ctx, i: z.output<typeof DealTasksInput>): Promis
   return page.items.map((x) => x.id as string);
 }
 
-/** The screen "Việc theo deal": the tasks of one or many deals (or of a saved view of the Deals table). */
+export const SOON_DAYS = 7;
+export interface DealCounts { /** Open deals in the scope. */ open: number; /** Open deals with no unfinished task the caller may open. */ no_next_task: number; /** Open deals whose expected close date (role ngay_du_kien_chot) is from today to `SOON_DAYS` days ahead. */ closing_soon: number }
+
+/**
+ * The counters of the pills of "Việc theo deal", over the same deals the list reads (the caller's scope, 500 at most; no new permission rule).
+ * "Open" is what the Deals table itself calls open: a status option whose meaning is not a closed one (as the due reminders read it).
+ * "No next task": no task of the deal in an open status among the tasks the caller may open (the same ids the list shows).
+ */
+export async function dealCounts(ctx: Ctx, v: Viewer, tableId: string, dealIds: string[]): Promise<DealCounts> {
+  const zero = { open: 0, no_next_task: 0, closing_soon: 0 };
+  if (dealIds.length === 0) return zero;
+  const cols = (await ctx.db.execute(sql`SELECT role, key, config FROM dh_columns /*scope:system*/ WHERE table_id = ${tableId}::uuid AND role IN ('trang_thai', 'ngay_du_kien_chot') AND deleted_at IS NULL`)).rows as { role: string; key: string; config: { options?: { id: string; meaning?: string | null }[] } | null }[];
+  const status = cols.find((c) => c.role === "trang_thai");
+  const exp = cols.find((c) => c.role === "ngay_du_kien_chot");
+  const closed = (status?.config?.options ?? []).filter((o) => o.meaning && o.meaning !== "open").map((o) => o.id);
+  const openCond = status && closed.length ? sql`coalesce(data ->> ${status.key}::text, '') <> ALL(${`{${closed.join(",")}}`}::text[])` : sql`true`;
+  const soon = exp ? sql`(${dateOfCell(exp.key)}) BETWEEN (now() AT TIME ZONE ${BUSINESS_TIMEZONE}::text)::date AND (now() AT TIME ZONE ${BUSINESS_TIMEZONE}::text)::date + ${SOON_DAYS}::int` : sql`false`;
+  const rows = (await ctx.db.execute(sql`SELECT id, (${soon}) AS soon FROM dh_rows /*scope:system*/ WHERE table_id = ${tableId}::uuid AND deleted_at IS NULL AND id = ANY(${uuidArray(dealIds)}) AND ${openCond}`)).rows as { id: string; soon: boolean | null }[];
+  if (rows.length === 0) return zero;
+  const taskIds = await openableTaskIds(ctx, v, tableId, rows.map((r) => r.id));
+  const busy = new Set<string>();
+  if (taskIds.length > 0) {
+    const t = await ctx.db.execute(sql`SELECT DISTINCT row_id FROM ws_tasks /*scope:system*/ WHERE id = ANY(${uuidArray(taskIds)}) AND status = ANY(${`{${OPEN_STATUSES.join(",")}}`}::text[]) AND deleted_at IS NULL`);
+    for (const x of t.rows as { row_id: string }[]) busy.add(x.row_id);
+  }
+  return { open: rows.length, no_next_task: rows.filter((r) => !busy.has(r.id)).length, closing_soon: rows.filter((r) => r.soon === true).length };
+}
+
+/** The screen "Việc theo deal": the tasks of one or many deals (or of a saved view of the Deals table), with the counters of the pills in `deal_counts`. */
 export async function dealTasks(ctx: Ctx, i: z.output<typeof DealTasksInput>): Promise<ListOutput> {
   const v = await viewerOf(ctx);
   if (!v.member) throw new AppError("forbidden", "Bạn không dùng được Workhub.");
   if (!i.row_ids && !i.row_filter && !i.row_time_filter && !i.row_search) throw new AppError("validation_error", "Chọn deal hoặc view cần xem.", { reason: "deals_required" });
-  return listOfRows(ctx, v, i.table_id, await pickedDeals(ctx, i), i);
+  const deals = await pickedDeals(ctx, i);
+  const page = await listOfRows(ctx, v, i.table_id, deals, i);
+  return { ...page, extra: { ...page.extra, deal_counts: await dealCounts(ctx, v, i.table_id, deals) } };
 }
 
 export interface DealCandidate {
