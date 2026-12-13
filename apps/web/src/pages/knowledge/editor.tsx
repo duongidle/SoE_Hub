@@ -6,13 +6,15 @@ import { MarkdownButtons, NotionEditorView, useNotionEditor } from "@/components
 import { lookupPeople } from "@/lib/datahub/api";
 import { useLeafChip } from "@/lib/page-chrome";
 import { cn } from "@/lib/utils";
-import { FileText, Paperclip, X } from "lucide-react";
+import { FileText, ImagePlus, Paperclip, X } from "lucide-react";
 import { Button, ErrorText, Input, Notice, PageTitle, Select, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
+import { uploadFile } from "@/lib/datahub/api";
 import { CATEGORY_LABEL, IssueList, issuesOf, otherIssues, STATE_LABEL, TYPE_LABEL, type CheckResult } from "../library/common";
 import { ArticleView, type ArticleDetail } from "./read";
+import { ArticleCover } from "./cover";
 
 interface Form {
   title: string;
@@ -23,7 +25,8 @@ interface Form {
   for_sale: boolean;
 }
 const EMPTY: Form = { title: "", summary: "", category: "", type: "", tags: "", for_sale: false };
-const FIELDS = ["title", "summary", "body", "category", "type", "tags", "for_sale", "file_ids"];
+const FIELDS = ["title", "summary", "body", "category", "type", "tags", "for_sale", "file_ids", "cover"];
+const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const wordsOfDoc = (doc: JSONContent | null | undefined): number => {
   let text = "";
@@ -113,6 +116,9 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   const [form, setForm] = useState<Form>(c0 ? { title: c0.title, summary: c0.summary, category: c0.category ?? "", type: c0.type ?? "", tags: c0.tags.join(", "), for_sale: c0.for_sale } : EMPTY);
   const [files, setFiles] = useState<{ id: string; filename: string }[]>(initial?.attachments.map((f) => ({ id: f.id, filename: f.filename })) ?? []);
   const [check, setCheck] = useState<CheckResult | null>(null);
+  // Cover image: the chosen file only (the first image of the body is a server-side fallback, not shown as "chosen").
+  const [cover, setCover] = useState<{ id: string; url: string } | null>(c0?.cover ? { id: c0.cover, url: initial?.cover_url ?? "" } : null);
+  const coverInput = useRef<HTMLInputElement>(null);
   const loaded = true;
   const docRef = useRef<JSONContent | null>(c0?.body ?? null);
   const [words, setWords] = useState(() => wordsOfDoc(c0?.body));
@@ -144,6 +150,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
     tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
     for_sale: form.for_sale,
     file_ids: files.map((f) => f.id),
+    cover: cover?.id ?? null,
   });
   const onFail = (e: unknown) => setCheck(issuesOf(e));
   const save = useMutation({
@@ -168,6 +175,14 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
       return { id: init.file.id, filename: f.name };
     },
     onSuccess: (f) => setFiles((x) => [...x, f]),
+  });
+  const uploadCover = useMutation({
+    mutationFn: async (f: File) => {
+      if (!COVER_TYPES.includes(f.type)) throw new Error("Ảnh bìa phải là jpg, png hoặc webp.");
+      const file = await uploadFile(f, f.type);
+      return { id: file.id, url: URL.createObjectURL(f) };
+    },
+    onSuccess: (c) => setCover(c),
   });
   const known = (suggest: Array<string | { tag: string }> | undefined) => (suggest ?? []).map((t) => (typeof t === "string" ? t : t.tag));
   const busy = save.isPending || send.isPending || dry.isPending;
@@ -218,6 +233,25 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">Thuộc tính</h2>
               <span className="text-xs text-muted-foreground">Bắt buộc (*)</span>
+            </div>
+            <div>
+              {rowLabel("Ảnh bìa", false, <span className="text-xs text-muted-foreground">Tỉ lệ 16:9 · jpg, png, webp</span>)}
+              <div className="relative overflow-hidden rounded-[10px] border border-border" data-testid="cover-field">
+                {cover?.url ? <ArticleCover url={cover.url} category={form.category} /> : (
+                  <button type="button" onClick={() => coverInput.current?.click()} className="flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-1.5 bg-muted/40 text-[13px] text-muted-foreground transition-colors hover:bg-primary-soft hover:text-primary" data-testid="cover-pick">
+                    <ImagePlus size={22} aria-hidden />{uploadCover.isPending ? "Đang tải lên…" : "Chọn ảnh bìa"}
+                  </button>
+                )}
+                {cover && (
+                  <span className="absolute top-2 right-2 flex gap-1.5">
+                    <Button variant="secondary" className="!min-h-7 !px-2.5 !text-xs" onClick={() => coverInput.current?.click()} loading={uploadCover.isPending}>Đổi</Button>
+                    <button type="button" aria-label="Gỡ ảnh bìa" title="Gỡ ảnh bìa" onClick={() => setCover(null)} className="flex size-7 cursor-pointer items-center justify-center rounded-md bg-card text-muted-foreground shadow-surface hover:text-bad" data-testid="cover-remove"><X size={14} aria-hidden /></button>
+                  </span>
+                )}
+                <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label="Chọn ảnh bìa" data-testid="cover-input" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadCover.mutate(f); e.target.value = ""; }} />
+              </div>
+              <IssueList check={check} path="cover" />
+              <ErrorText error={uploadCover.error} />
             </div>
             <div>
               {rowLabel("Danh mục", true)}

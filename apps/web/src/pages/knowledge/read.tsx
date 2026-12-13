@@ -22,7 +22,9 @@ export interface ArticleDetail {
   published_at: string | null;
   updated_at: string | null;
   view_count: number;
-  content: { title: string; summary: string; body: JSONContent | null; category: string | null; type: string | null; tags: string[]; for_sale: boolean };
+  content: { title: string; summary: string; body: JSONContent | null; category: string | null; type: string | null; tags: string[]; for_sale: boolean; cover?: string | null };
+  /** Address of the cover image (the chosen file, else the first image of the body); null = none. */
+  cover_url?: string | null;
   is_author: boolean;
   can_review: boolean;
   working: { version: number; status: string } | null;

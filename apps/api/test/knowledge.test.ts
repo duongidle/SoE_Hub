@@ -297,7 +297,7 @@ describe("cover image (V1.2-K1)", () => {
     const word = `mcp${uniq()}`;
     const id = await publish(userA1, { title: `Bài mcp ${word}`, body: withImage("https://anh.vidu.vn/m.png") });
     const tk = await activeToken(t, org.userA2.id, [], { menus: { knowledge: "read" }, name: "claude-bia" });
-    const call = async (name: string, args: Record<string, unknown>) => (await t.app.inject({ method: "POST", url: "/mcp", headers: { authorization: `Bearer ${tk.token}` }, payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } })).json().result.structuredContent; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const call = async (name: string, args: Record<string, unknown>) => (await t.app.inject({ method: "POST", url: "/mcp", headers: { authorization: `Bearer ${tk.token}` }, payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } })).json().result.structuredContent;
     expect((await call("knowledge_search", { q: word })).items[0].cover_url).toBe("https://anh.vidu.vn/m.png");
     expect((await call("knowledge_get", { id })).cover_url).toBe("https://anh.vidu.vn/m.png");
   });

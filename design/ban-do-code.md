@@ -542,6 +542,10 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Bảng Markdown: `apps/api/src/modules/publish/tiptap.ts` `fromMarkdown` đọc bảng GFM thành `table/tableRow/tableHeader/tableCell` (trước đó thành đoạn chữ có dấu |). Bài cũ đã lưu dạng đoạn chữ không tự sửa, lưu lại bài thì không đổi gì: cần soạn lại bảng.
 - AI Hub: `apps/web/src/pages/aihub/list.tsx` thẻ skill kiểu thẻ thư viện; `detail.tsx` lệnh cài trong khối mã tối.
 
+**V1.2-K1 (ảnh bìa, trang chủ trang tin)**
+- Server: `apps/api/src/modules/knowledge/cover.ts` = `coverSource` + `withCovers` (một nơi đổi `cover_file`/`cover_src` thành `cover_url`; mọi lệnh trả thẻ bài gọi nó); `kind.ts` `ArticleContent.cover`, luật `cover_invalid|cover_not_image`, `summarize` đưa `cover_file`/`cover_src` vào `live_facets`; `publish/tiptap.ts` `firstImageSrc`. Bài cũ: `apps/api/src/scripts/backfill-article-covers.sql`. Thêm lệnh trả thẻ bài thì chạy qua `withCovers`, không tự dựng URL ảnh.
+- Web: `apps/web/src/pages/knowledge/cover.tsx` `ArticleCover` (ảnh hoặc bìa vẽ theo danh mục) dùng ở `home.tsx` (`Featured`, `ArticleItem`) và `editor.tsx` (ô Ảnh bìa); `library/updated-filter.tsx` `WeekBlock` có `single` (một cột, cho cột phải). Chi tiết: `design/module8-quyet-dinh-khi-code.md` mục V1.2-K1.
+
 **Mẫu làm theo**
 - Test: `apps/api/test/knowledge.test.ts` (kết nối MCP bằng `activeToken` + `/mcp`); skill: `apps/api/test/aihub.test.ts` (zip bằng `jszip`).
 

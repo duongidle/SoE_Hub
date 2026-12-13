@@ -35,12 +35,12 @@ export function UpdatedFilter({ value, onChange }: { value: string; onChange: (v
 
 export interface WeekItem { id: string; title: string; sub?: string; meta: string }
 /** A block above a library list ("Mới trong tuần", "Dùng nhiều"): a short list of links; nothing is drawn when it is empty. */
-export function WeekBlock({ title, items, to, testid }: { title: string; items: WeekItem[] | undefined; to: "/knowledge/$id" | "/ai-hub/$id"; testid: string }): ReactNode {
+export function WeekBlock({ title, items, to, testid, single }: { title: string; items: WeekItem[] | undefined; to: "/knowledge/$id" | "/ai-hub/$id"; testid: string; single?: boolean }): ReactNode {
   if (!items?.length) return null;
   return (
     <section aria-label={title} data-testid={testid} className="flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface">
       <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
-      <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className={single ? "flex flex-col gap-1" : "grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3"}>
         {items.map((x) => (
           <li key={x.id} className="min-w-0" data-testid="week-item">
             <Link to={to} params={{ id: x.id }} search={(s: unknown) => s as never} className="flex min-h-9 flex-col justify-center rounded-lg px-2 hover:bg-muted">

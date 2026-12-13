@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { fromMarkdown, toMarkdown } from "../src/modules/publish/tiptap";
+import { firstImageSrc, fromMarkdown, toMarkdown } from "../src/modules/publish/tiptap";
+
+describe("firstImageSrc", () => {
+  const img = (src: unknown) => ({ type: "image", attrs: { src } });
+  it("finds the first http(s) image in document order, also inside lists and tables", () => {
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }, { type: "bulletList", content: [{ type: "listItem", content: [img("data:image/png;base64,AA"), img("https://a.vn/1.png")] }] }, img("https://a.vn/2.png")] };
+    expect(firstImageSrc(doc)).toBe("https://a.vn/1.png");
+  });
+  it("is null with no usable image or no document", () => {
+    expect(firstImageSrc({ type: "doc", content: [img("javascript:alert(1)"), img(undefined)] })).toBeNull();
+    expect(firstImageSrc(null)).toBeNull();
+    expect(firstImageSrc("text")).toBeNull();
+  });
+});
 
 describe("fromMarkdown: GFM tables", () => {
   const md = "Mở đầu\n\n| Cột A | Cột B |\n| --- | :---: |\n| 1 | a \\| b |\n| 2 |\n\nCuối";

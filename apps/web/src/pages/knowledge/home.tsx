@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { TopNavLink } from "@/components/ui/top-action";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Briefcase, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PenLine, RefreshCw, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PenLine, Tag, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
 import { SidePanel } from "@/components/ui/side-panel";
@@ -9,15 +9,15 @@ import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { MineList } from "./mine";
 import { cn } from "@/lib/utils";
 import { ReviewLink } from "../review/review-link";
-import { Avatar } from "@/components/ui/person";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { formatRelative } from "@soe/shared";
 import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
-import { CATEGORY_LABEL, ColorChip, SearchBox, Snippet, TYPE_LABEL } from "../library/common";
+import { CATEGORY_LABEL, SearchBox, Snippet, TYPE_LABEL } from "../library/common";
 import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
+import { ArticleCover, CAT_ICON } from "./cover";
 
 export interface ArticleCard {
   id: string;
@@ -32,6 +32,8 @@ export interface ArticleCard {
   updated_at: string | null;
   view_count: number;
   snippet?: string;
+  /** Cover image address (the chosen file, else the first image of the body); null = the web draws one from the category. */
+  cover_url: string | null;
 }
 const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance", muc: "", upd: "" };
 /** `newest` is the old URL value of `updated_desc`. */
@@ -48,26 +50,70 @@ const qs = (s: Search, limit: number) => {
 };
 export const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 
-const shortDateShort = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
-const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green", changelog: "purple" };
-const TYPE_COLOR: Record<string, string> = { guide: "purple", use_case: "orange" };
+const when = (a: ArticleCard) => formatRelative(a.updated_at ?? a.published_at ?? "");
+const Meta = ({ a, className }: { a: ArticleCard; className?: string }) => (
+  <p className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground", className)}>
+    <span className="max-w-full truncate font-medium text-foreground/80">{a.author.name}</span><span aria-hidden>·</span><span>{when(a)}</span><span aria-hidden>·</span>
+    <span className="flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}<span className="sr-only"> lượt xem</span></span>
+  </p>
+);
+const TitleLink = ({ a, className }: { a: ArticleCard; className?: string }) => (
+  <Link to="/knowledge/$id" params={{ id: a.id }} className={cn("text-foreground [overflow-wrap:anywhere] hover:text-primary", className)}>{a.title}</Link>
+);
+const CategoryLabel = ({ a }: { a: ArticleCard }) => (
+  <p className="flex flex-wrap items-center gap-x-2 text-[11px] font-semibold tracking-wide text-primary uppercase">
+    {a.category && <span>{CATEGORY_LABEL[a.category] ?? a.category}</span>}
+    {a.type && <span className="font-medium text-muted-foreground normal-case">{TYPE_LABEL[a.type] ?? a.type}</span>}
+    {a.for_sale && <span className="font-medium text-teal normal-case">Cho sale</span>}
+  </p>
+);
+
+/** One row of the list: small cover on the left, category label above the title, summary in two lines, author · time · views. */
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
-    <li className="flex flex-col gap-2.5 rounded-card bg-card p-[18px] shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="article-card">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {a.category && <ColorChip index={0} color={CAT_COLOR[a.category]}>{CATEGORY_LABEL[a.category] ?? a.category}</ColorChip>}
-        {a.type && <ColorChip index={1} color={TYPE_COLOR[a.type]}>{TYPE_LABEL[a.type] ?? a.type}</ColorChip>}
-        {a.for_sale && <ColorChip index={2} color="teal">Cho sale</ColorChip>}
-      </div>
-      <Link to="/knowledge/$id" params={{ id: a.id }} className="line-clamp-2 text-base leading-snug font-semibold text-foreground [overflow-wrap:anywhere] hover:text-primary">{a.title}</Link>
-      {a.snippet ? <Snippet html={a.snippet} /> : <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{a.summary}</p>}
-      <div className="mt-auto flex items-center justify-between gap-3 pt-1.5 text-xs text-muted-foreground">
-        <span className="flex min-w-0 items-center gap-2" title={a.author.name}><Avatar name={a.author.name} /><span className="sr-only">{a.author.name}</span>{(a.updated_at ?? a.published_at) && <span className="shrink-0">Cập nhật {shortDateShort((a.updated_at ?? a.published_at)!)}</span>}</span>
-        <span className="flex shrink-0 items-center gap-1 tabular-nums"><Eye size={14} aria-hidden />{a.view_count} lượt xem</span>
+    <li className="flex gap-4 border-b border-border-soft py-4 first:pt-0 last:border-b-0" data-testid="article-card">
+      <Link to="/knowledge/$id" params={{ id: a.id }} tabIndex={-1} aria-hidden className="w-28 shrink-0 self-start overflow-hidden rounded-lg sm:w-52"><ArticleCover url={a.cover_url} category={a.category} iconSize={22} className="rounded-lg" /></Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <CategoryLabel a={a} />
+        <TitleLink a={a} className="line-clamp-2 text-base leading-snug font-semibold" />
+        {a.snippet ? <Snippet html={a.snippet} /> : <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{a.summary}</p>}
+        <Meta a={a} className="mt-auto pt-0.5" />
       </div>
     </li>
   );
 }
+
+/** The top block of the home page: the featured article (large cover, bold title, summary) and the next few as title + time. */
+function Featured({ lead, next }: { lead: ArticleCard; next: ArticleCard[] }) {
+  return (
+    <section aria-label="Bài nổi bật" className="grid gap-5 border-b border-border-soft pb-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-testid="kn-featured-block">
+      <article className="flex min-w-0 flex-col gap-3" data-testid="kn-featured">
+        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden className="overflow-hidden rounded-card"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-card" /></Link>
+        <CategoryLabel a={lead} />
+        <TitleLink a={lead} className="text-[22px] leading-tight font-bold sm:text-[26px]" />
+        <p className="line-clamp-3 text-[15px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{lead.summary}</p>
+        <Meta a={lead} />
+      </article>
+      {next.length > 0 && (
+        <ol className="flex min-w-0 flex-col divide-y divide-border-soft self-start rounded-card bg-card px-4 shadow-surface" data-testid="kn-next">
+          {next.map((a) => (
+            <li key={a.id} className="flex flex-col gap-1 py-3.5" data-testid="article-card">
+              <TitleLink a={a} className="line-clamp-2 text-[15px] leading-snug font-semibold" />
+              <p className="text-xs text-muted-foreground">{when(a)} · {a.author.name}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+const SideBox = ({ title, testid, children }: { title: string; testid: string; children: React.ReactNode }) => (
+  <section aria-label={title} data-testid={testid} className="flex flex-col gap-2.5 rounded-card bg-card p-4 shadow-surface">
+    <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+    {children}
+  </section>
+);
 
 
 const SORT_LABEL: Record<string, string> = { relevance: "Độ khớp", updated_desc: "Mới cập nhật", updated_asc: "Cũ nhất", views: "Xem nhiều" };
@@ -83,8 +129,6 @@ function TreeItem({ label, count, active, onClick, testid, icon: Icon }: { label
     </button>
   );
 }
-
-const CAT_ICON: Record<string, LucideIcon> = { base_app: CheckSquare, business: Briefcase, changelog: Sparkles, guide: RefreshCw, use_case: Users };
 
 export function KnowledgeHomePage() {
   const me = useMe().data;
@@ -105,7 +149,13 @@ export function KnowledgeHomePage() {
   const all = !mine && !s.category && !s.type;
   const showWeek = !mine && !s.q && !s.tag && !s.category && !s.type && !s.upd;
   const week = useQuery({ queryKey: ["knowledge", "week"], enabled: showWeek, queryFn: () => api<ArticleCard[]>("GET", "/knowledge/search?limit=6&sort=updated_desc&updated_within=7d") });
+  const landing = showWeek && sortOf(s) === "updated_desc";
+  const viewed = useQuery({ queryKey: ["knowledge", "viewed"], enabled: landing, queryFn: () => api<ArticleCard[]>("GET", "/knowledge/search?limit=5&sort=views") });
   const total = res.data?.length;
+  const items = res.data ?? [];
+  const lead = landing ? items[0] : undefined;
+  const next = landing ? items.slice(1, 5) : [];
+  const rows = landing ? items.slice(lead ? 5 : 0) : items;
   const tagList = (tags.data?.items ?? []).map((x) => x.tag);
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -135,10 +185,45 @@ export function KnowledgeHomePage() {
                   {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || s.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortOf(s) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
                 </Menu>
               </FilterCard>
-              {showWeek && <WeekBlock title="Mới trong tuần" testid="kn-week" to="/knowledge/$id" items={week.data?.map((a) => ({ id: a.id, title: a.title, meta: `${a.author.name} · ${a.updated_at && a.published_at && new Date(a.updated_at).getTime() - new Date(a.published_at).getTime() > 60_000 ? "Cập nhật" : "Mới"} ${formatRelative(a.updated_at ?? a.published_at ?? "")}` }))} />}
               <ErrorText error={res.error} />
               {total === 0 && <EmptyState title="Không có bài nào khớp" hint="Thử bỏ bớt bộ lọc hoặc đổi từ khoá." icon={FolderOpen} />}
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="kn-results">{res.data?.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>
+              <div className={cn("grid items-start gap-6", landing && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
+                <div className="flex min-w-0 flex-col gap-6" data-testid="kn-results">
+                  {lead && <Featured lead={lead} next={next} />}
+                  {rows.length > 0 && <ul className="flex flex-col" data-testid="kn-list">{rows.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>}
+                </div>
+                {landing && (
+                  <aside className="flex min-w-0 flex-col gap-4" aria-label="Khối bên phải" data-testid="kn-aside">
+                    {tagList.length > 0 && (
+                      <SideBox title="Chủ đề hot" testid="kn-hot">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(tags.data?.items ?? []).map((x) => (
+                            <button key={x.tag} type="button" onClick={() => pickTag(x.tag)} className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-primary">
+                              #{x.tag}<span className="num text-faint tabular-nums">{x.count}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </SideBox>
+                    )}
+                    <WeekBlock title="Mới trong tuần" testid="kn-week" to="/knowledge/$id" single items={week.data?.map((a) => ({ id: a.id, title: a.title, meta: `${a.author.name} · ${a.updated_at && a.published_at && new Date(a.updated_at).getTime() - new Date(a.published_at).getTime() > 60_000 ? "Cập nhật" : "Mới"} ${formatRelative(a.updated_at ?? a.published_at ?? "")}` }))} />
+                    {(viewed.data?.length ?? 0) > 0 && (
+                      <SideBox title="Xem nhiều" testid="kn-viewed">
+                        <ol className="flex flex-col">
+                          {viewed.data!.map((a, i) => (
+                            <li key={a.id} className="flex gap-3 border-b border-border-soft py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+                              <span className="num w-4 shrink-0 text-[15px] font-bold text-primary tabular-nums">{i + 1}</span>
+                              <span className="flex min-w-0 flex-col gap-0.5">
+                                <TitleLink a={a} className="line-clamp-2 text-[13px] leading-snug font-medium" />
+                                <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums"><Eye size={12} aria-hidden />{a.view_count} lượt xem</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </SideBox>
+                    )}
+                  </aside>
+                )}
+              </div>
             </>
           )}
       </div>
