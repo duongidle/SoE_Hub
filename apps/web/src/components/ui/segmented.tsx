@@ -55,7 +55,7 @@ export function Segmented<T extends string>({ items, value, onChange, role = "ra
 }) {
   const groupRole = role === "radio" ? "radiogroup" : role === "tab" ? "tablist" : "group";
   return (
-    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex", className)}>
+    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("no-scrollbar max-w-full items-center gap-0.5 overflow-x-auto overflow-y-hidden rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex", className)}>
       {items.map((it) => {
         const on = value === it.value;
         const itemTone = it.tone ?? (tone === "accent" ? "accent" : undefined);

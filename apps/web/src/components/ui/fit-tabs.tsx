@@ -74,7 +74,7 @@ export function FitTabs<T extends { id: string }>({ items, activeId, renderTab, 
   const hidden = items.filter((t) => !visible.includes(t));
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <div ref={box} className="relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+      <div ref={box} className="relative flex min-w-0 flex-1 items-center gap-1 overflow-x-clip">
         {renderTab(visible)}
         {hidden.length > 0 && (
           <Menu align="start" trigger={<Button variant="ghost" aria-label={`${label}: còn ${hidden.length} tab`} title={label} className="shrink-0 !gap-1 !px-2 !text-xs"><MoreHorizontal size={16} aria-hidden />+{hidden.length}</Button>}>

@@ -229,7 +229,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
   return (
-    <div role="tablist" className="no-scrollbar mb-4 flex gap-1 overflow-x-auto border-b border-border-soft">
+    <div role="tablist" className="no-scrollbar mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border-soft">
       {items.map((i) => (
         <button key={i.value} type="button" role="tab" aria-selected={value === i.value} onClick={() => onChange(i.value)} className={cn("-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-3 text-[13px] transition-colors sm:py-2", value === i.value ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground hover:bg-primary-soft hover:text-foreground")}>
           {i.label}

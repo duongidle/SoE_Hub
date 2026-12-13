@@ -83,7 +83,7 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   const tabs = (
     <>
       {session.table.kind === "merged" && session.table.access === "owner" && <OriginLink tableId={session.table.id} rowId={rowId} />}
-      <div role="tablist" aria-label="Chi tiết dòng" className="no-scrollbar flex gap-[22px] overflow-x-auto border-b border-border-soft px-6">
+      <div role="tablist" aria-label="Chi tiết dòng" className="no-scrollbar flex gap-[22px] overflow-x-auto overflow-y-hidden border-b border-border-soft px-6">
         {(hasWork ? (["data", "tasks", "comments", "history"] as const) : (["data", "history"] as const)).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 py-3 text-sm sm:py-2.5", tab === t ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground")}>
             {t === "data" ? "Thông tin" : t === "history" ? "Lịch sử thay đổi" : t === "tasks" ? "Việc" : "Bình luận"}

@@ -83,7 +83,7 @@ export function ViewSwitcher({ tableId, tableName, views, currentId, access, onS
   return (
     <>
       <div className="flex min-w-0 items-end pl-5 pr-5 pt-2" data-slot="view-switcher">
-        <span className="flex h-10 max-w-[40%] shrink-0 items-center truncate pl-1 pr-3.5 text-sm font-bold text-foreground" title={tableName} data-testid="view-table-name"><span className="truncate">{tableName}</span></span>
+        <span className="flex h-10 max-w-60 shrink-0 items-center truncate pl-1 pr-3.5 text-sm font-bold text-foreground" title={tableName} data-testid="view-table-name"><span className="truncate">{tableName}</span></span>
         <span aria-hidden className="mb-3 h-5 w-px shrink-0 bg-border" />
         <FitTabs
           inline
@@ -98,7 +98,7 @@ export function ViewSwitcher({ tableId, tableName, views, currentId, access, onS
               {visible.map((v) => {
                 const on = v.id === currentId;
                 return on ? (
-                  <div key={v.id} className={cn(TAB, "rounded-t-[12px] bg-card pr-2 font-semibold text-foreground")}>
+                  <div key={v.id} className={cn(TAB, "relative z-10 -mb-px rounded-t-[12px] bg-card pr-2 font-semibold text-foreground")}>
                     <button type="button" role="tab" aria-selected title={viewLabel(v)} aria-label={`Chọn view, đang ở ${viewLabel(v)}`} className="inline-flex max-w-48 items-center gap-1.5 truncate"><span className="truncate">{viewLabel(v)}</span>{!v.shared && <Badge tone="muted">Riêng</Badge>}</button>
                     {menu}
                   </div>

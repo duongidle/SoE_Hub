@@ -73,7 +73,7 @@ export function OptionBar({ label, count, percent, correct, dim, prefix }: { lab
 /** Underlined tabs (the three views of the step). */
 export function UnderTabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
   return (
-    <div role="tablist" aria-label="Xem phản hồi" className="flex gap-1 overflow-x-auto border-b border-border px-2">
+    <div role="tablist" aria-label="Xem phản hồi" className="no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border px-2">
       {items.map((it) => (
         <button key={it.value} type="button" role="tab" aria-selected={value === it.value} data-testid={`resp-tab-${it.value}`} onClick={() => onChange(it.value)}
           className={cn("min-h-11 shrink-0 border-b-2 px-4 text-[13px] font-medium transition-colors sm:min-h-10", value === it.value ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>

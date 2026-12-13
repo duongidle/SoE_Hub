@@ -80,8 +80,8 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem
       onOpenChange={(o) => { setOpen(o); if (!o) setTerm(""); }}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !gap-1.5 !px-2 !text-[13px] !font-medium !text-primary-hover" data-testid="pin-dashboard">
-          <Plus size={14} aria-hidden /> <span className="max-md:hidden">Ghim dashboard</span>
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !px-2 !text-primary-hover" data-testid="pin-dashboard">
+          <Plus size={16} aria-hidden />
         </Button>
       }
     >

@@ -330,8 +330,11 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Scrollbars (mockup): 6px, transparent track, soft thumb. */
-::-webkit-scrollbar { width: 6px; height: 6px; }
+/* Scrollbars: 4px, transparent track, soft thumb. Firefox gets the standard properties; Chrome/Safari keep the ::-webkit rules (the standard ones would switch those off). */
+@supports not selector(::-webkit-scrollbar) {
+  html, * { scrollbar-width: thin; scrollbar-color: rgba(148, 155, 180, 0.35) transparent; }
+}
+::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(148, 155, 180, 0.35); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(100, 106, 130, 0.55); }

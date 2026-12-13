@@ -115,8 +115,7 @@ export function ViewTools({ columns, config, dead, change, search, onSearch, onC
       <FoldContext.Provider value={{ folded, host, openId, setOpenId }}>
         <div ref={barRef} role="toolbar" aria-label="Công cụ view" className="flex min-h-11 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border-soft bg-card px-4 py-1.5 lg:px-5">
           {lead && <>{lead}<Divider /></>}
-          <span ref={setSlot} className="flex shrink-0 items-center gap-1" />
-          <Divider />
+          <span ref={setSlot} className="flex shrink-0 items-center gap-1 empty:hidden after:mx-1 after:h-4 after:w-px after:shrink-0 after:bg-border after:content-['']" />
           {period}
           <FilterButton columns={columns} config={config} change={change} meta={metas.filter} extra={filterExtra} />
           <SortButton columns={columns} config={config} change={change} meta={metas.sort} />
