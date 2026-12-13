@@ -1,0 +1,24 @@
+meta {
+  name: automation.automation.export
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/export
+  body: none
+  auth: none
+}
+
+params:query {
+  ~source: draft
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Xuất automation ra JSON `soe-automation/1` (luồng và cài đặt, không kèm khoá hay Kết nối).
+  Quyền: `automation:automation:use`.
+}

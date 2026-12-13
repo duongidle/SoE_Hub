@@ -1,0 +1,33 @@
+meta {
+  name: automation.draft.save
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/draft
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "etag": "{{draft_etag}}",
+    "flow": { "nodes": [
+        { "id": "t1", "type": "trigger.row.created", "label": "Có dòng mới", "config": { "table_id": "{{table_id}}" } },
+        { "id": "n1", "type": "notify.send", "label": "Báo tôi", "config": { "recipients": [{ "kind": "user", "user_id": "{{user_id}}" }], "title": "Có dòng mới", "body": "Dòng {t1.row_id}" } }
+      ],
+      "edges": [{ "source": "t1", "target": "n1", "handle": null }] }
+  }
+}
+
+docs {
+  Lưu luồng của bản nháp. `etag` là mã nháp lúc đọc: nháp đã đổi thì báo xung đột (không ghi đè).
+  Quyền: `automation:automation:use`.
+}

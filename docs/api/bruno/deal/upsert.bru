@@ -1,0 +1,31 @@
+meta {
+  name: deal.upsert
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/api/v1/deal/upsert
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "source": "erp",
+    "external_id": "HD-2026-0142",
+    "data": { "Tên công ty": "Công ty Thử Nghiệm", "Giá trị": 120000000 },
+    "participants": [{ "email": "sale@example.vn", "role": "leading" }]
+  }
+}
+
+docs {
+  Thêm hoặc sửa một deal theo mã của hệ thống ngoài (nguồn + mã ngoài); gán người tham gia theo email.
+  Quyền: `deal:payment:write`.
+}

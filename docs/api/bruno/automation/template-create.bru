@@ -1,0 +1,28 @@
+meta {
+  name: automation.template.create
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-templates/{{key}}/use
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name"
+  }
+}
+
+docs {
+  Dùng một mẫu: tạo automation cá nhân mới ở trạng thái Nháp từ mẫu, các ô còn trống để người dùng điền.
+  Quyền: `automation:automation:use`.
+}

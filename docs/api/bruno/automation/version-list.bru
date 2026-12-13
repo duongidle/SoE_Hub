@@ -1,0 +1,20 @@
+meta {
+  name: automation.version.list
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automations/{{automation_id}}/versions
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các phiên bản đã phát hành của một automation, mới nhất trước.
+  Quyền: `automation:automation:use`.
+}

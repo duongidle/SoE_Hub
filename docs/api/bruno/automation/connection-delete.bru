@@ -1,0 +1,25 @@
+meta {
+  name: automation.connection.delete
+  type: http
+  seq: 21
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/automation-connections/{{id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá Kết nối. Bước HTTP đang dùng nó sẽ báo lỗi cho tới khi chọn Kết nối khác.
+  Quyền: `automation:automation:use`.
+}

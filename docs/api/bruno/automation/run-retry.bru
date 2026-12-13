@@ -1,0 +1,21 @@
+meta {
+  name: automation.run.retry
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-runs/{{id}}/retry
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Chạy lại một lượt lỗi, bị huỷ hoặc bị bỏ qua: tạo lượt mới cùng phiên bản và cùng trigger.
+  Quyền: `automation:automation:use`.
+}

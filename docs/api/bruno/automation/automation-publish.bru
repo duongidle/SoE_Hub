@@ -1,0 +1,28 @@
+meta {
+  name: automation.automation.publish
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/publish
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "etag": "etag"
+  }
+}
+
+docs {
+  Phát hành bản nháp thành phiên bản mới. Lần đầu thì automation chuyển sang Đang chạy; đang Tạm dừng thì vẫn Tạm dừng.
+  Quyền: `automation:automation:use`.
+}

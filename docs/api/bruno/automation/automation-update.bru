@@ -1,0 +1,31 @@
+meta {
+  name: automation.automation.update
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/automations/{{id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "version": 1,
+    "name": "name",
+    "description": "description",
+    "settings": {}
+  }
+}
+
+docs {
+  Đổi tên, mô tả, cài đặt của automation (không đổi luồng: dùng bản nháp).
+  Quyền: `automation:automation:use`.
+}

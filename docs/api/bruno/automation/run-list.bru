@@ -1,0 +1,30 @@
+meta {
+  name: automation.run.list
+  type: http
+  seq: 24
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-runs
+  body: none
+  auth: none
+}
+
+params:query {
+  ~automation_id: {{automation_id}}
+  ~status: queued
+  ~from: 2027-01-01T00:00:00+07:00
+  ~to: 2027-01-01T00:00:00+07:00
+  ~include_no_match: false
+  ~limit: 50
+  ~cursor: cursor
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Lượt chạy của các automation tôi quản lý, mới trước (lọc theo automation, trạng thái, thời gian).
+  Quyền: `automation:automation:use`.
+}

@@ -46,6 +46,7 @@ const runsOf = async (who: ApiClient, automationId: string) =>
 
 test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
+  test.skip(p === "phone", "Automation không làm cho điện thoại (Dương chốt 13/12/2026)");
   admin = await createAdmin(API, email("admin"), `Admin FL ${RUN}`, PASSWORD(), ROOT);
   ids = await seedPeople(
     API,
@@ -62,10 +63,8 @@ test.beforeAll(async ({ browser }, info) => {
   usr = await new ApiClient(API).login(email("usr"), PASSWORD());
   sUsr = await Session.open(browser, p, "usr");
   await sUsr.login(email("usr"), PASSWORD());
-  if (p === "desktop") {
-    sMgr = await Session.open(browser, p, "mgr");
-    await sMgr.login(email("mgr"), PASSWORD());
-  }
+  sMgr = await Session.open(browser, p, "mgr");
+  await sMgr.login(email("mgr"), PASSWORD());
 });
 test.afterEach(async ({ browserName: _b }, info) => {
   if (info.status !== info.expectedStatus) {
@@ -83,25 +82,7 @@ test.afterAll(async () => {
 /** Ids shared by the tests below (the tests run one after another). */
 const S: { autoA?: string; tableA?: string; outA?: string; autoFail?: string; failRun?: string } = {};
 
-test("điện thoại: danh sách và canvas chỉ xem", async () => {
-  test.skip(p !== "phone", "Chỉ ở điện thoại");
-  const t = await makeTable(usr, "Phone", ["Tên"]);
-  const a = await createAuto(usr, `Xem trên điện thoại ${RUN}`, { nodes: [node("t1", "trigger.row.created", { table_id: t.id }), node("n1", "notify.send", { recipients: [{ kind: "user", user_id: ids[email("usr")] }], title: "Có dòng", body: "x" })], edges: [edge("t1", "n1")] });
-  const page = sUsr.page;
-  await page.goto("/automation");
-  await expect(page.getByTestId("automation-list")).toBeVisible();
-  await sUsr.shot("auto-list");
-  await page.getByLabel(`Mở Xem trên điện thoại ${RUN}`).click();
-  await expect(page).toHaveURL(/\/automation\/[0-9A-Za-z]{16,}$/);
-  void a;
-  await expect(page.getByTestId("automation-builder")).toBeVisible();
-  await expect(page.getByTestId("flow-node")).toHaveCount(2);
-  await expect(page.getByTestId("auto-publish")).toHaveCount(0);
-  await sUsr.shot("auto-canvas");
-});
-
 test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát hành, thêm dòng, lượt chạy và thông báo tới", async () => {
-  test.skip(p === "phone", "Desktop");
   const tin = await makeTable(usr, "Vào", ["Tên"]);
   S.tableA = tin.id;
   const page = sUsr.page;
@@ -154,7 +135,6 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
 });
 
 test("run.list có next_cursor và trang sau không trùng; attention.list?limit=200", async () => {
-  test.skip(p === "phone", "Desktop");
   const first = await usr.raw<{ data: { id: string }[]; next_cursor: string | null }>(`/automation-runs?automation_id=${S.autoA}&limit=2`);
   expect(first.data).toHaveLength(2);
   expect(first.next_cursor).toBeTruthy();
@@ -167,7 +147,6 @@ test("run.list có next_cursor và trang sau không trùng; attention.list?limit
 });
 
 test("(b) chạy thử: thấy kết quả từng node, không để lại dòng, không có lượt chạy", async () => {
-  test.skip(p === "phone", "Desktop");
   const tin = await makeTable(usr, "Thử vào", ["Tên"]);
   const tout = await makeTable(usr, "Thử ra", ["Ghi"]);
   S.outA = tout.id;
@@ -189,7 +168,6 @@ test("(b) chạy thử: thấy kết quả từng node, không để lại dòng
 });
 
 test("(c) lượt lỗi: Cần xử lý, Chạy lại tạo lượt mới, Đã xử lý", async () => {
-  test.skip(p === "phone", "Desktop");
   // The target table belongs to someone else: a personal automation may not write it, so the run fails.
   const theirs = await makeTable(mgr2, "Của người khác", ["Ghi"]);
   const mine = await makeTable(usr, "Nguồn lỗi", ["Tên"]);
@@ -235,7 +213,6 @@ test("(c) lượt lỗi: Cần xử lý, Chạy lại tạo lượt mới, Đã 
 });
 
 test("chi tiết lượt khi phiên bản không còn (flow null)", async () => {
-  test.skip(p === "phone", "Desktop");
   // The version row is gone (the nightly clean-up): the detail opens with the steps and without the canvas, no crash.
   await sh("psql", [process.env.DATABASE_MIGRATE_URL!, "-c", `UPDATE automation_runs SET version_id = NULL WHERE id = '${S.failRun}'`]);
   const d = await usr.call<{ flow: unknown; steps: unknown[] }>("GET", `/automation-runs/${S.failRun}`);
@@ -248,7 +225,6 @@ test("chi tiết lượt khi phiên bản không còn (flow null)", async () => 
 });
 
 test("(d) Manager chủ cây: automation mẫu của cây, tắt rồi bật 'Nhắc ngày dự kiến chốt'; người khác không sửa được", async () => {
-  test.skip(p === "phone", "Desktop");
   test.setTimeout(120_000); // the worker makes the samples on its next beat after the Manager's tables exist
   const tree = async () => (await mgr.raw<{ data: { id: string; name: string; version: number; status: string; kind: string }[] }>("/automations?scope=tree&limit=100")).data;
   await expect.poll(async () => (await tree()).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(8);
@@ -279,7 +255,6 @@ test("(d) Manager chủ cây: automation mẫu của cây, tắt rồi bật 'Nh
 });
 
 test("(e) webhook vào: gọi /hooks/<mã> thì có lượt chạy và thêm dòng", async () => {
-  test.skip(p === "phone", "Desktop");
   const t = await makeTable(usr, "Webhook", ["Tên"]);
   const a = await createAuto(usr, `Webhook vào ${RUN}`, {
     nodes: [node("t1", "trigger.webhook"), node("n1", "data.row.create", { table_id: t.id, values: { [t.keys["Tên"]!]: fixed("{t1.body.ten}") } })],
@@ -310,7 +285,6 @@ test("(e) webhook vào: gọi /hooks/<mã> thì có lượt chạy và thêm dò
 });
 
 test("(f) Kết nối: tạo, khoá không hiện lại, xoá kèm version; mẫu dùng không gửi tên; xoá automation", async () => {
-  test.skip(p === "phone", "Desktop");
   const secret = `khoa-bi-mat-${RUN}`;
   const c = await usr.call<{ id: string; version: number }>("POST", "/automation-connections", { kind: "personal", name: `Kết nối thử ${RUN}`, auth_kind: "bearer", secret });
   const list = await usr.raw<{ data: { id: string }[] }>("/automation-connections");

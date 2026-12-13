@@ -1,0 +1,28 @@
+meta {
+  name: automation.automation.duplicate
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/duplicate
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "name"
+  }
+}
+
+docs {
+  Nhân bản automation: sao chép bản nháp và cài đặt thành một automation mới ở trạng thái Nháp.
+  Quyền: `automation:automation:use`.
+}

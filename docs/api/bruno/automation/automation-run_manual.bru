@@ -1,0 +1,32 @@
+meta {
+  name: automation.automation.run_manual
+  type: http
+  seq: 30
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/run
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "table_id": "{{table_id}}",
+    "row_ids": [
+      "{{row_id}}"
+    ],
+    "filter": null
+  }
+}
+
+docs {
+  Chạy tay một automation có trigger Chạy tay: trên các dòng đã chọn hoặc các dòng khớp bộ lọc (tối đa 1.000), mỗi dòng một lượt.
+  Quyền: `automation:automation:use`.
+}

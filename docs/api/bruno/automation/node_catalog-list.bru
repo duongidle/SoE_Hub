@@ -1,0 +1,25 @@
+meta {
+  name: automation.node_catalog.list
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-node-catalog
+  body: none
+  auth: none
+}
+
+params:query {
+  ~operation: operation
+  ~output_for: [object Object]
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Danh mục bước (node) của automation: nhóm, tên, schema cấu hình (JSON Schema), nhánh, và các thao tác mà bước Gọi thao tác được chọn.
+  Quyền: `automation:automation:use`.
+}

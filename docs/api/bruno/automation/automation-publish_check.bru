@@ -1,0 +1,20 @@
+meta {
+  name: automation.automation.publish_check
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/publish-check
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Kiểm bản nháp trước khi phát hành: một trigger, luồng hình cây, đủ ô bắt buộc, biến trỏ lên trên, không thao tác bị cấm. Trả danh sách lỗi theo bước.
+  Quyền: `automation:automation:use`.
+}

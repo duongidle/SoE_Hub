@@ -1,0 +1,24 @@
+meta {
+  name: automation.connection.list
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-connections
+  body: none
+  auth: none
+}
+
+params:query {
+  ~scope: all
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Danh sách Kết nối (khoá cho bước HTTP) của tôi và của cây tôi. Không bao giờ trả giá trị khoá.
+  Quyền: `automation:automation:use`.
+}

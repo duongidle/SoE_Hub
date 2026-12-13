@@ -1,0 +1,29 @@
+meta {
+  name: automation.automation.set_status
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/status
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "status": "active",
+    "reason": "reason"
+  }
+}
+
+docs {
+  Bật (Đang chạy) hoặc Tạm dừng automation đã phát hành.
+  Quyền: `automation:automation:use`.
+}

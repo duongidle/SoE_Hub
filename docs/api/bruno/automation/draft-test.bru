@@ -1,0 +1,29 @@
+meta {
+  name: automation.draft.test
+  type: http
+  seq: 31
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automations/{{id}}/test
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "sample": {},
+    "node_id": "node_id"
+  }
+}
+
+docs {
+  Chạy thử bản nháp trên một dòng mẫu (hoặc nội dung mẫu cho webhook): chạy thật trong một giao dịch rồi huỷ hết, không ghi lượt chạy.
+  Quyền: `automation:automation:use`.
+}

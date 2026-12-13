@@ -1,0 +1,20 @@
+meta {
+  name: automation.webhook.list
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automations/{{automation_id}}/webhooks
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Địa chỉ webhook của một automation (mỗi bước Webhook vào một địa chỉ). Không trả secret.
+  Quyền: `automation:automation:use`.
+}

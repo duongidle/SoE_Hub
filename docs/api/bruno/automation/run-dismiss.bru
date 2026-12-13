@@ -1,0 +1,21 @@
+meta {
+  name: automation.run.dismiss
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-runs/{{id}}/dismiss
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Đánh dấu một lượt lỗi là đã xử lý (hết hiện ở Cần xử lý).
+  Quyền: `automation:automation:use`.
+}

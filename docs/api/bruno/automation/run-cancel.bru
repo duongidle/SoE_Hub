@@ -1,0 +1,21 @@
+meta {
+  name: automation.run.cancel
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-runs/{{id}}/cancel
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Huỷ một lượt đang xếp hàng, đang chờ hoặc đang chạy (lượt đang chạy dừng sau bước hiện tại).
+  Quyền: `automation:automation:use`.
+}

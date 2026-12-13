@@ -1,0 +1,20 @@
+meta {
+  name: automation.template.list
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-templates
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Thư viện mẫu cho automation cá nhân (bốn mẫu): tên, mô tả, việc cần điền sau khi dùng.
+  Quyền: `automation:automation:use`.
+}

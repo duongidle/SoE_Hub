@@ -1,0 +1,26 @@
+meta {
+  name: automation.automation.list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automations
+  body: none
+  auth: none
+}
+
+params:query {
+  ~scope: all
+  ~status: draft
+  ~limit: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Danh sách automation của tôi và của cây tôi (Admin: mọi cây), mới sửa trước.
+  Quyền: `automation:automation:use`.
+}

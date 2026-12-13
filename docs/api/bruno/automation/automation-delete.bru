@@ -1,0 +1,25 @@
+meta {
+  name: automation.automation.delete
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/automations/{{id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá automation (xoá mềm). Các lượt chạy cũ còn trong lịch sử.
+  Quyền: `automation:automation:use`.
+}

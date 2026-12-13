@@ -1,0 +1,20 @@
+meta {
+  name: automation.run.get
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-runs/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Một lượt chạy kèm từng bước (đầu vào, đầu ra đã che khoá và cắt, lỗi, số lần thử) và luồng của phiên bản đã chạy.
+  Quyền: `automation:automation:use`.
+}

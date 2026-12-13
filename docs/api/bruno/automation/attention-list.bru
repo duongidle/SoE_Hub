@@ -1,0 +1,24 @@
+meta {
+  name: automation.attention.list
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-attention
+  body: none
+  auth: none
+}
+
+params:query {
+  ~limit: 100
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Cần xử lý: lượt lỗi chưa đánh dấu đã xử lý (90 ngày gần đây) và automation đang tạm dừng.
+  Quyền: `automation:automation:use`.
+}
