@@ -94,6 +94,7 @@ Giới hạn khi dùng skill trong dự án này:
 - Dùng đúng loại ô để điện thoại bật đúng bàn phím: `type="email"`, `inputmode="numeric"` cho mã, `inputmode="decimal"` cho số tiền; `autocomplete` đúng cho đăng nhập; cho phép dán và trình quản lý mật khẩu; ô mật khẩu có nút hiện/ẩn.
 - Form dài (bài test, khảo sát) tự lưu nháp và có thanh tiến độ.
 - **Thanh trái điều hướng** (danh mục, thư mục, menu cài đặt): dùng khung chung `SidePanel` (`components/ui/side-panel.tsx`): cột sát mép trái vùng nội dung, cao hết chiều cao, nền `bg-card`, viền phải `border-border-soft`, rộng 228px, `px-2.5 py-3`; mục đang chọn nền `bg-primary-soft` chữ `text-primary`. Trang bỏ padding của `main` để cột đứng sát mép (ví dụ `/knowledge` trong `shell.tsx`). Điện thoại: xếp trên nội dung hoặc ẩn như từng trang đã làm. Không để thanh trái nằm trơn trên nền trang.
+- **Thanh ứng dụng dọc bên trái** (rail: Tổng quan, Datahub, Workhub…, Cài đặt): mục đang chọn và hover chỉ tô nền ô viên thuốc quanh icon (40×28px, `bg-primary-soft`); chữ bên dưới không có nền, đang chọn thì màu nhấn và đậm (`shell.tsx` `railDisc`).
 
 ## Bảng, số liệu, biểu đồ
 

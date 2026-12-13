@@ -132,10 +132,10 @@ function crumbs(path: string): Crumb[] {
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
 // Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
-const railBase = "group mx-auto flex w-16 flex-col items-center gap-[3px] rounded-xl py-[7px] text-[10px] font-medium leading-[1.2] text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
-const railDisc = "flex size-[19px] items-center justify-center";
-const railIconOnly = "mx-auto flex w-auto items-center justify-center rounded-xl p-2 text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground [&.active]:bg-primary-soft [&.active]:text-primary-hover";
-const railActive = "[&.active]:bg-primary-soft [&.active]:text-primary-hover [&.active]:hover:text-primary-hover";
+const railBase = "group mx-auto flex w-16 flex-col items-center gap-[3px] py-[7px] text-[10px] font-medium leading-[1.2] text-muted-foreground transition-colors duration-[130ms] hover:text-foreground";
+const railDisc = "flex h-7 w-10 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
+const railIconOnly = "mx-auto flex h-7 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground [&.active]:bg-primary-soft [&.active]:text-primary-hover";
+const railActive = "[&.active]:font-semibold [&.active]:text-primary-hover [&.active]:hover:text-primary-hover";
 
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
 function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
