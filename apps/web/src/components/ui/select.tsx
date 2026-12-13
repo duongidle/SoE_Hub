@@ -39,7 +39,7 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, 
  * defaultValue, onChange(e) with `e.target.value`, disabled, name, required, id, aria-*. A panel in a portal; a search box above
  * 8 options; arrows, Home/End, Enter, Esc and type-ahead; rows are 44px high on a phone.
  */
-export function Select({ className, children, value, defaultValue, onChange, disabled, name, required, id, onBlur, onFocus, leading, ...rest }: Omit<React.ComponentProps<"select">, "onChange" | "multiple" | "size"> & { onChange?: (e: SelectChange) => void; /** Optional icon or dot shown before the label. */ leading?: React.ReactNode }) {
+export function Select({ className, children, value, defaultValue, onChange, disabled, name, required, id, onBlur, onFocus, leading, searchable: searchProp, ...rest }: Omit<React.ComponentProps<"select">, "onChange" | "multiple" | "size"> & { /** Always show the search box (by default only above 8 options). */ searchable?: boolean; onChange?: (e: SelectChange) => void; /** Optional icon or dot shown before the label. */ leading?: React.ReactNode }) {
   const options = React.useMemo(() => readOptions(children), [children]);
   const first = options.find((o) => !o.disabled)?.value ?? "";
   const [inner, setInner] = React.useState(defaultValue === undefined ? first : String(defaultValue));
@@ -50,7 +50,7 @@ export function Select({ className, children, value, defaultValue, onChange, dis
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState<string | null>(null);
-  const searchable = options.length > SEARCH_FROM;
+  const searchable = searchProp ?? options.length > SEARCH_FROM;
   const shown = React.useMemo(() => {
     const q = fold(query.trim());
     return q ? options.filter((o) => fold(o.label).includes(q)) : options;

@@ -6,6 +6,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useCatalog, useOperationDetail, useTableColumns, type JsonSchema } from "./api";
 import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, TablePicker, TemplatePicker } from "./pickers";
+import { opInfo } from "./describe";
 import { useScope, VarInput } from "./variables";
 
 type Obj = Record<string, unknown>;
@@ -73,14 +74,14 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
     if (k === "values") return <ValuesInput value={asObj(value)} onChange={onChange} tableId={text(ctx.parent.table_id)} />;
     if (k === "input" && ctx.type === "operation.call") return <OperationInput value={asObj(value)} onChange={onChange} operation={text(ctx.parent.operation)} />;
     if (schema.type === "object") return <KeyValueInput value={asObj(value)} onChange={onChange} />;
-    return <JsonInput value={value} onChange={onChange} label={label} />;
+    return <JsonInput value={value} onChange={onChange} label={label} json={k === "body" || /JSON/.test(label)} />;
   }
   if (schema.enum) {
     const v = value === undefined ? text(schema.default ?? "") : str;
     return (
       <Select value={v} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)} aria-label={label} disabled={ro}>
-        {!required && schema.default === undefined && <option value="">— Không chọn —</option>}
-        {required && v === "" && <option value="">— Chọn —</option>}
+        {!required && schema.default === undefined && <option value="">Không chọn</option>}
+        {required && v === "" && <option value="">Chọn</option>}
         {schema.enum.map((e) => <option key={e} value={e}>{ENUM_LABELS[e] ?? e}</option>)}
       </Select>
     );
@@ -89,7 +90,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
     if (k === "weekday") {
       return (
         <Select value={value === undefined ? "" : str} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} aria-label={label} disabled={ro}>
-          <option value="">— Chọn —</option>
+          <option value="">Chọn</option>
           {WEEKDAYS.map((w, i) => <option key={w} value={i}>{w}</option>)}
         </Select>
       );
@@ -148,6 +149,16 @@ function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema:
   const variant = variants[consts.indexOf(picked)] ?? variants[0]!;
   const choose = (c: string) => onChange({ [disc]: c, ...(disc === "mode" ? NEW_FOR[c] : {}) });
   const scope = useScope();
+  const ro = !!scope?.readOnly;
+  const cornerSwitch = disc === "mode" && consts.includes("rules") && consts.includes("formula");
+  if (cornerSwitch) {
+    return (
+      <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
+        {!ro && <button type="button" data-testid="union-switch" onClick={() => choose(picked === "rules" ? "formula" : "rules")} className="-mt-5 self-end text-xs font-medium text-primary hover:underline">{picked === "rules" ? "Dùng công thức" : "Dùng bộ lọc"}</button>}
+        <RulesOrFields variant={variant} disc={disc} value={{ ...cur, [disc]: picked }} onChange={onChange} ctx={ctx} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
       {consts.length <= 3 ? (
@@ -169,31 +180,38 @@ function RulesOrFields({ variant, disc, value, onChange, ctx }: { variant: JsonS
 }
 
 const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", "starts_with", "ends_with", "empty", "not_empty", "in"];
-/** The rule list of a condition: left, comparison, right; "all" or "any". */
+/** The rule list of a condition: one block per rule ("Trường – so sánh – giá trị"), "Tất cả" or "Bất kỳ" on top, "Thêm điều kiện" below. */
 function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => void }) {
   const scope = useScope();
   const ro = !!scope?.readOnly;
   const rules = (Array.isArray(value.rules) ? value.rules : []) as Obj[];
   const setRules = (r: Obj[]) => onChange({ ...value, rules: r });
+  const any = text(value.match) === "any";
   return (
     <div className="flex flex-col gap-2">
-      <Select value={text(value.match) || "all"} onChange={(e) => onChange({ ...value, match: e.target.value })} aria-label="Cách khớp" disabled={ro}>
-        <option value="all">{ENUM_LABELS.all}</option>
-        <option value="any">{ENUM_LABELS.any}</option>
-      </Select>
+      {rules.length > 1 && (
+        <Segmented role="radio" size="sm" label="Cách khớp" value={any ? "any" : "all"} onChange={(m) => onChange({ ...value, match: m })} items={[{ value: "all", label: "Tất cả điều kiện đúng", disabled: ro }, { value: "any", label: "Một điều kiện đúng", disabled: ro }]} />
+      )}
       {rules.map((r, i) => (
-        <div key={i} className="flex flex-col gap-1.5 rounded-[10px] border border-border-soft bg-muted/40 p-2" data-testid="rule">
-          <VarInput value={text(r.left)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, left: v } : x)))} label={`Giá trị của quy tắc ${i + 1}`} placeholder="Chèn biến hoặc nhập giá trị" />
-          <div className="flex items-center gap-2">
-            <Select value={text(r.op) || "eq"} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)))} aria-label={`So sánh của quy tắc ${i + 1}`} className="flex-1" disabled={ro}>
-              {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
-            </Select>
-            {!ro && <Button variant="ghost" className="!px-2" aria-label={`Xoá quy tắc ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
+        <div key={i} className="flex flex-col gap-1.5" data-testid="rule">
+          {i > 0 && <span className="px-1 text-[11px] font-medium text-faint">{any ? "Hoặc" : "Và"}</span>}
+          <div className="flex flex-col gap-1.5 rounded-[12px] border border-border-soft bg-muted/40 p-2">
+            <VarInput value={text(r.left)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, left: v } : x)))} label={`Trường của điều kiện ${i + 1}`} placeholder="Chọn trường bằng { }" />
+            <div className="flex items-start gap-1.5">
+              <div className="w-36 shrink-0">
+                <Select value={text(r.op) || "eq"} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)))} aria-label={`So sánh của điều kiện ${i + 1}`} disabled={ro}>
+                  {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
+                </Select>
+              </div>
+              <div className="min-w-0 flex-1">
+                {r.op !== "empty" && r.op !== "not_empty" && <VarInput value={text(r.right)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, right: v } : x)))} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
+              </div>
+              {!ro && rules.length > 1 && <Button variant="ghost" className="!px-2" aria-label={`Xoá điều kiện ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
+            </div>
           </div>
-          {r.op !== "empty" && r.op !== "not_empty" && <VarInput value={text(r.right)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, right: v } : x)))} label={`Giá trị so sánh của quy tắc ${i + 1}`} placeholder="Giá trị so sánh" />}
         </div>
       ))}
-      {!ro && <div><Button variant="secondary" onClick={() => setRules([...rules, { left: "", op: "eq", right: "" }])}><Plus size={14} aria-hidden /> Thêm quy tắc</Button></div>}
+      {!ro && <div><Button variant="ghost" className="!px-2 text-primary" onClick={() => setRules([...rules, { left: "", op: "eq", right: "" }])}><Plus size={14} aria-hidden /> Thêm điều kiện</Button></div>}
     </div>
   );
 }
@@ -255,7 +273,7 @@ function ColumnsInput({ tableId, value, onChange }: { tableId: string; value: st
           {c.name}
         </label>
       ))}
-      {value.length === 0 && <span className="self-center text-xs text-muted-foreground">Không chọn: mọi cột.</span>}
+      {value.length === 0 && <span className="self-center text-xs text-muted-foreground">Mọi cột</span>}
     </div>
   );
 }
@@ -271,7 +289,7 @@ function ValuesInput({ value, onChange, tableId }: { value: Obj; onChange: (v: O
   const free = cols.filter((c) => !(c.key in value));
   return (
     <div className="flex flex-col gap-2" data-testid="values">
-      {!tableId && <p className="text-xs text-muted-foreground">Chọn bảng trước để chọn cột.</p>}
+      {!tableId && <p className="text-xs text-muted-foreground">Chọn bảng trước.</p>}
       {entries.map(([k, v]) => (
         <div key={k} className="flex flex-col gap-1.5 rounded-[10px] border border-border-soft bg-muted/40 p-2">
           <div className="flex items-center justify-between gap-2">
@@ -282,8 +300,8 @@ function ValuesInput({ value, onChange, tableId }: { value: Obj; onChange: (v: O
         </div>
       ))}
       {!ro && tableId && (
-        <Select value={adding} onChange={(e) => { if (e.target.value) { onChange({ ...value, [e.target.value]: "" }); setAdding(""); } }} aria-label="Thêm cột">
-          <option value="">+ Thêm cột…</option>
+        <Select searchable value={adding} onChange={(e) => { if (e.target.value) { onChange({ ...value, [e.target.value]: "" }); setAdding(""); } }} aria-label="Thêm cột">
+          <option value="">Thêm cột</option>
           {free.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
         </Select>
       )}
@@ -309,12 +327,16 @@ function KeyValueInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => 
   );
 }
 
-/** A value of any JSON shape: text that is JSON is saved as JSON; other text is kept as text (it may hold variables). */
-function JsonInput({ value, onChange, label }: { value: unknown; onChange: (v: unknown) => void; label: string }) {
+/** A value of any shape: a plain value is typed in the field (it may hold variables); a JSON body is typed as JSON text and saved as JSON when it parses. */
+function JsonInput({ value, onChange, label, json }: { value: unknown; onChange: (v: unknown) => void; label: string; json?: boolean }) {
   const scope = useScope();
-  const shown = typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value, null, 2);
+  const isShape = typeof value === "object" && value !== null;
+  const shown = typeof value === "string" ? value : value === undefined ? "" : isShape ? JSON.stringify(value, null, 2) : String(value);
   const [draft, setDraft] = useState<string | null>(null);
   const cur = draft ?? shown;
+  if (!json && !isShape) {
+    return <VarInput value={cur} onChange={(v) => onChange(v === "" ? undefined : /^-?\d+(\.\d+)?$/.test(v) && v.length < 16 ? Number(v) : v)} label={label} placeholder="Nhập giá trị" />;
+  }
   return (
     <div className="flex flex-col gap-1">
       <Textarea value={cur} rows={5} disabled={!!scope?.readOnly} aria-label={label} className="!text-[12px] font-mono" placeholder='{"ten": "giá trị"}' onChange={(e) => setDraft(e.target.value)}
@@ -344,21 +366,19 @@ function PersonOrVariable({ value, onChange, label }: { value: string; onChange:
 function OperationPicker({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
   const cat = useCatalog();
   const scope = useScope();
-  const [q, setQ] = useState("");
-  const ops = (cat.data?.operations ?? []).filter((o) => !q.trim() || (o.name + o.summary).toLowerCase().includes(q.trim().toLowerCase()));
-  const shown = ops.slice(0, 80);
-  const cur = cat.data?.operations.find((o) => o.name === value);
+  const ops = (cat.data?.operations ?? []).map((o) => ({ name: o.name, info: opInfo(o.name, cat.data) })).filter((o) => o.info);
+  const groups = [...new Set(ops.map((o) => o.info!.group))].sort();
+  const cur = ops.find((o) => o.name === value);
   return (
-    <div className="flex flex-col gap-1.5">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thao tác…" aria-label="Tìm thao tác" className="!min-h-9 !text-[13px]" />
-      <Select value={value} onChange={(e) => onChange(e.target.value || undefined)} aria-label="Thao tác" disabled={!!scope?.readOnly}>
-        <option value="">— Chọn —</option>
-        {value && !shown.some((o) => o.name === value) && <option value={value}>{value}</option>}
-        {shown.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
-      </Select>
-      {cur && <p className="text-xs text-muted-foreground">{cur.summary}</p>}
-      {ops.length > shown.length && <p className="text-xs text-muted-foreground">Còn {ops.length - shown.length} thao tác nữa, gõ để lọc.</p>}
-    </div>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value || undefined)} aria-label="Thao tác" disabled={!!scope?.readOnly}>
+      <option value="">Chọn</option>
+      {value && !cur && <option value={value}>{cat.isLoading ? "…" : "Thao tác không còn"}</option>}
+      {groups.map((g) => (
+        <optgroup key={g} label={g}>
+          {ops.filter((o) => o.info!.group === g).map((o) => <option key={o.name} value={o.name}>{o.info!.title}</option>)}
+        </optgroup>
+      ))}
+    </Select>
   );
 }
 function OperationInput({ value, onChange, operation }: { value: Obj; onChange: (v: Obj) => void; operation: string }) {

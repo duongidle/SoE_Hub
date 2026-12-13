@@ -1,0 +1,274 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo, type ReactNode } from "react";
+import { findVariables, type Flow, type FlowNode } from "@soe/shared";
+import { getTable } from "@/lib/datahub/api";
+import { cn } from "@/lib/utils";
+import { AU, useConnections, useDatahubTables, useMyLists, useTemplates, type Catalog, type OutputField } from "./api";
+import { usePeopleByIds } from "../workhub/api";
+
+/** A sentence in pieces: plain words, a value (bold), a variable (chip). */
+export type Seg = { k: "t"; s: string } | { k: "v"; s: string } | { k: "chip"; s: string; bad?: boolean };
+const t = (s: string): Seg => ({ k: "t", s });
+const v = (s: string): Seg => ({ k: "v", s });
+
+export const plain = (segs: Seg[]): string => segs.map((s) => s.s).join("");
+
+/** The sentence as it is drawn: values bold, variables as chips. */
+export function Describe({ segs, className }: { segs: Seg[]; className?: string }): ReactNode {
+  return (
+    <span className={className}>
+      {segs.map((s, i) =>
+        s.k === "t" ? <span key={i}>{s.s}</span> : s.k === "v" ? <b key={i} className={cn("font-medium text-foreground", s.s === "…" && "text-faint")}>{s.s}</b> : (
+          <span key={i} data-testid="desc-chip" className={cn("mx-px inline-block max-w-full rounded-full border px-1.5 align-baseline text-[11px] leading-[18px]", s.bad ? "border-bad-border bg-bad-bg text-bad" : "border-primary-border bg-primary-soft text-primary")}>{s.s}</span>
+        ),
+      )}
+    </span>
+  );
+}
+
+// ---- names the web already has (tables, columns, lists, forms, people...) -----------------------------------------------------------------
+
+const PENDING = "…";
+export interface Lookups {
+  catalog: Catalog | undefined;
+  table: (id: unknown) => string;
+  column: (tableId: unknown, key: string) => string;
+  list: (id: unknown) => string;
+  form: (id: unknown) => string;
+  template: (id: unknown) => string;
+  connection: (id: unknown) => string;
+  person: (id: unknown) => string;
+}
+const isId = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(x);
+
+const configsOf = (flows: Flow[]): Record<string, unknown>[] => flows.flatMap((f) => f.nodes.map((n) => n.config));
+const walk = (x: unknown, fn: (k: string, v: unknown) => void): void => {
+  if (Array.isArray(x)) x.forEach((i) => walk(i, fn));
+  else if (x && typeof x === "object") for (const [k, val] of Object.entries(x)) { fn(k, val); walk(val, fn); }
+};
+
+/** Loads, once for a set of flows, the names the sentences need. Until a name is loaded the sentence shows "…", never the code. */
+export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups {
+  const configs = configsOf(flows);
+  const tableIds = new Set<string>();
+  const peopleIds = new Set<string>();
+  const need = { forms: false, templates: false, conns: false };
+  for (const f of flows) for (const n of f.nodes) {
+    if (n.type === "trigger.form.submitted") need.forms = true;
+    if (n.type === "task.apply_template") need.templates = true;
+    if (n.type === "http.request") need.conns = true;
+  }
+  for (const c of configs) walk(c, (k, val) => {
+    if ((k === "table_id" || k === "row_table_id") && isId(val)) tableIds.add(val);
+    if ((k === "user_id" || k === "assignee_id") && isId(val)) peopleIds.add(val);
+  });
+  const tables = useDatahubTables();
+  const lists = useMyLists();
+  const forms = useQuery({ queryKey: [AU, "forms-names"], enabled: need.forms, staleTime: 60_000, queryFn: () => import("../form/model").then((m) => m.listForms(false)) });
+  const templates = useTemplates(need.templates);
+  const conns = useConnections();
+  const people = usePeopleByIds([...peopleIds]);
+  const ids = [...tableIds].sort();
+  const idsKey = ids.join();
+  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "columns", id], staleTime: 60_000, queryFn: () => getTable(id).then((tb) => tb.columns) })) });
+  const sig = cols.map((c) => c.dataUpdatedAt).join();
+  return useMemo(() => {
+    const pick = (loaded: boolean, name: string | undefined, gone: string) => (name ? name : loaded ? gone : PENDING);
+    const colMap = new Map(ids.map((id, i) => [id, cols[i]?.data] as const));
+    return {
+      catalog,
+      table: (id) => (!isId(id) ? PENDING : pick(!!tables.data, tables.data?.find((x) => x.id === id)?.name, "bảng đã xoá")),
+      column: (tid, key) => {
+        const cs = typeof tid === "string" ? colMap.get(tid) : undefined;
+        if (!cs) return PENDING;
+        return cs.find((c) => c.key === key)?.name ?? "cột đã xoá";
+      },
+      list: (id) => (!isId(id) ? PENDING : pick(!!lists.data, lists.data?.find((x) => x.id === id)?.name, "list đã xoá")),
+      form: (id) => (!isId(id) ? PENDING : pick(!!forms.data, forms.data?.items.find((x) => x.id === id)?.name, "form đã xoá")),
+      template: (id) => (!isId(id) ? PENDING : pick(!!templates.data, templates.data?.find((x) => x.id === id)?.name, "mẫu đã xoá")),
+      connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data, conns.data?.find((x) => x.id === id)?.name, "kết nối đã xoá")),
+      person: (id) => (!isId(id) ? PENDING : people.get(id)?.full_name ?? PENDING),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, tables.data, lists.data, forms.data, templates.data, conns.data, people, sig, idsKey]);
+}
+
+// ---- operations: the group and the name in Vietnamese from the catalog -------------------------------------------------------------------
+
+const MODULE_LABEL: Record<string, string> = { workspace: "Workhub", datahub: "Datahub", table: "Datahub", deal: "Quản lý Deal", form: "Form", notification: "Thông báo", knowledge: "Knowledge", ai: "AI Hub", org: "Tổ chức", dashboard: "Dashboard", metric: "Dashboard", onboarding: "Onboarding", payment: "Quản lý Deal", file: "Tệp", system: "Hệ thống", account: "Tài khoản", auth: "Tài khoản" };
+export function opInfo(name: string, cat: Catalog | undefined): { group: string; title: string } | null {
+  const op = cat?.operations.find((o) => o.name === name);
+  if (!op) return null;
+  const first = op.summary.split(/(?<=[.!?])\s/)[0] ?? op.summary;
+  const title = first.replace(/\.$/, "").replace(/\s*\(.*?\)/g, "").slice(0, 70);
+  return { group: MODULE_LABEL[name.split(".")[0] ?? ""] ?? "Hệ thống", title };
+}
+
+// ---- values and variables ----------------------------------------------------------------------------------------------------------------
+
+const NUM = /^-?\d{4,}(\.\d+)?$/;
+const showValue = (x: unknown): string => {
+  if (x == null || x === "") return "(trống)";
+  const s = typeof x === "string" ? x : typeof x === "number" || typeof x === "boolean" ? String(x) : "…";
+  return NUM.test(s) ? Number(s).toLocaleString("vi-VN") : s;
+};
+
+const ENUM: Record<string, string> = { open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "được duyệt", returned: "bị trả lại" };
+export const OP_LABEL: Record<string, string> = { eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "không trống", in: "nằm trong" };
+const UNIT: Record<string, string> = { minute: "phút", hour: "giờ", day: "ngày", week: "tuần", month: "tháng" };
+const WEEKDAY = ["Chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"];
+
+export const stepName = (node: FlowNode, cat: Catalog | undefined): string => node.label || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
+
+/** The label of a field of a step's output ("Vốn", "Giá trị cũ"); the code of a column is turned into its name. */
+function fieldLabel(fields: OutputField[], path: string, config: Record<string, unknown>, lk: Lookups): string | null {
+  for (const f of fields) {
+    if (f.path === path) return f.label;
+    if (!path.startsWith(f.path + ".")) continue;
+    const rest = path.slice(f.path.length + 1).split(".");
+    const d = f.dynamic;
+    if (d?.kind === "table_columns") {
+      const tid = d.table_id ?? config.table_id;
+      const name = typeof tid === "string" ? lk.column(tid, rest[0]!) : /^c_[0-9a-f]+$/.test(rest[0]!) ? "cột của deal" : rest[0]!;
+      const tail = rest[1] === "old" ? " (cũ)" : rest[1] === "new" ? " (mới)" : "";
+      return name + tail;
+    }
+    if (f.children) { const hit = fieldLabel(f.children, path, config, lk); if (hit) return hit; }
+    return rest[rest.length - 1] ?? null;
+  }
+  return null;
+}
+
+/** "Tên bước › Trường" for a variable of the text. */
+export function varLabel(flow: Flow, lk: Lookups, nodeId: string, path: string): { s: string; bad: boolean; field: string } {
+  const node = flow.nodes.find((n) => n.id === nodeId);
+  if (!node) return { s: "biến không còn", bad: true, field: path };
+  const def = lk.catalog?.nodes.find((n) => n.type === node.type);
+  const field = fieldLabel(def?.output_fields ?? [], path, node.config, lk) ?? path.split(".").pop() ?? path;
+  return { s: `${stepName(node, lk.catalog)} › ${field}`, bad: false, field };
+}
+
+/** Text that may hold variables, as pieces: the words stay, each {id.path} becomes a chip. */
+export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = false): Seg[] {
+  if (typeof text !== "string") return [v(showValue(text))];
+  if (text === "") return [v("(trống)")];
+  const out: Seg[] = [];
+  let at = 0;
+  const refs = bracket ? [...text.matchAll(/\[([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\]/g)].map((m) => ({ raw: m[0], nodeId: m[1]!, path: m[2]!, start: m.index!, end: m.index! + m[0].length })) : findVariables(text);
+  for (const r of refs) {
+    if (r.start > at) out.push(v(showValue(text.slice(at, r.start))));
+    const l = varLabel(flow, lk, r.nodeId, r.path);
+    out.push({ k: "chip", s: l.s, bad: l.bad });
+    at = r.end;
+  }
+  if (at < text.length) out.push(v(showValue(text.slice(at))));
+  return out;
+}
+
+interface Rule { left?: string; op?: string; right?: string }
+interface Cond { mode?: string; match?: string; rules?: Rule[]; formula?: string }
+/** One condition as a sentence: "Vốn lớn hơn 1.000.000"; `short` keeps the first rule and counts the rest. */
+export function conditionSegs(c: unknown, flow: Flow, lk: Lookups, short: boolean): Seg[] {
+  const cond = (c ?? {}) as Cond;
+  if (cond.mode === "formula") return [t("thoả công thức đã nhập")];
+  const rules = cond.rules ?? [];
+  if (rules.length === 0) return [t("(chưa có điều kiện)")];
+  const one = (r: Rule): Seg[] => [...templateSegs(r.left ?? "", flow, lk), t(` ${OP_LABEL[r.op ?? "eq"] ?? ""} `), ...(r.op === "empty" || r.op === "not_empty" ? [] : templateSegs(r.right ?? "", flow, lk))];
+  const joiner = cond.match === "any" ? " hoặc " : " và ";
+  if (short || rules.length === 1) {
+    const first = one(rules[0]!);
+    return rules.length > 1 ? [...first, t(`${joiner}${rules.length - 1} điều kiện nữa`)] : first;
+  }
+  return rules.flatMap((r, i) => (i ? [t(joiner), ...one(r)] : one(r)));
+}
+
+const host = (url: unknown): string => {
+  if (typeof url !== "string" || !url) return "…";
+  try { const u = new URL(url); return (u.host + (u.pathname === "/" ? "" : u.pathname)).slice(0, 60); } catch { return url.replace(/^https?:\/\//, "").slice(0, 60); }
+};
+
+const recipientSegs = (r: Record<string, unknown>, flow: Flow, lk: Lookups): Seg => {
+  switch (r.kind) {
+    case "user": return v(lk.person(r.user_id));
+    case "manager": return v("Manager");
+    case "leader": return v("Leader");
+    case "deal_leading": return v("Leading của deal");
+    case "deal_participants": return v("Người tham gia deal");
+    case "deal_leader": return v("Leader của deal");
+    case "column": return v(`người ở cột ${typeof r.table_id === "string" ? lk.column(r.table_id, String(r.column ?? "")) : "…"}`);
+    default: return v("…");
+  }
+};
+void recipientSegs;
+
+/** What a step does, in one sentence. Never a code of a node, a column or a command. */
+export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { short?: boolean } = {}): Seg[] {
+  const c = node.config as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const short = opts.short ?? true;
+  const tb = (id: unknown) => v(lk.table(id));
+  const T = (x: unknown) => templateSegs(x, flow, lk);
+  const cond = (x: unknown) => conditionSegs(x, flow, lk, short);
+  const cols = (keys: unknown, tid: unknown): Seg[] => (Array.isArray(keys) && keys.length ? [t(" (cột "), v(keys.map((k) => lk.column(tid, String(k))).join(", ")), t(")")] : []);
+  const written = (): Seg[] => {
+    const keys = Object.keys((c.values ?? {}) as object);
+    return keys.length ? [t(": "), v(keys.map((k) => lk.column(c.table_id, k)).join(", "))] : [];
+  };
+  switch (node.type) {
+    case "trigger.row.created": return [t("Khi có dòng mới ở "), tb(c.table_id)];
+    case "trigger.row.updated": return [t("Khi dòng ở "), tb(c.table_id), t(" thay đổi"), ...cols(c.columns, c.table_id)];
+    case "trigger.row.changed": return [t("Khi có dòng mới hoặc thay đổi ở "), tb(c.table_id), ...cols(c.columns, c.table_id)];
+    case "trigger.row.deleted": return [t("Khi dòng ở "), tb(c.table_id), t(" bị xoá")];
+    case "trigger.deal.status_changed": return Array.isArray(c.to) && c.to.length ? [t("Khi deal chuyển sang "), v(c.to.map((x: string) => ENUM[x] ?? x).join(", "))] : [t("Khi deal đổi trạng thái")];
+    case "trigger.deal.payment_confirmed": return [t("Khi tiền về một đợt thanh toán")];
+    case "trigger.deal.participants_changed": return [t("Khi người tham gia deal đổi")];
+    case "trigger.form.submitted": return [t("Khi có người nộp form "), v(lk.form(c.form_id))];
+    case "trigger.task.created": return [t("Khi có việc mới"), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
+    case "trigger.task.status_changed": return [t("Khi việc chuyển sang "), v(c.to_status ? String(c.to_status) : "trạng thái khác"), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
+    case "trigger.task.decided": return [t("Khi việc "), v(c.decision === "approved" ? "được duyệt" : c.decision === "returned" ? "bị trả lại" : "được duyệt hoặc trả lại")];
+    case "trigger.date_offset": {
+      const n = Number(c.amount ?? 0);
+      const when = n === 0 ? "Đúng ngày" : `${c.direction === "after" ? "Sau" : "Trước"} ${n} ${UNIT[String(c.unit ?? "day")] ?? ""}`;
+      const more = Array.isArray(c.more) && c.more.length ? [t(` và ${c.more.length} mốc nữa`)] : [];
+      return [v(when), t(" so với cột "), v(c.column ? lk.column(c.table_id, String(c.column)) : "…"), t(" ở "), tb(c.table_id), ...(c.at_time ? [t(" lúc "), v(String(c.at_time))] : []), ...more];
+    }
+    case "trigger.schedule": {
+      const time = c.time ? [t(" lúc "), v(String(c.time))] : [];
+      if (c.frequency === "hourly") return [t("Mỗi giờ, vào phút "), v(String(c.minute ?? 0))];
+      if (c.frequency === "daily") return [t("Mỗi ngày"), ...time];
+      if (c.frequency === "weekly") return [t("Mỗi "), v(c.weekday != null ? WEEKDAY[Number(c.weekday)] ?? "…" : "…"), ...time];
+      if (c.frequency === "monthly") return [t("Ngày "), v(String(c.day_of_month ?? "…")), t(" hàng tháng"), ...time];
+      return [t("Theo lịch")];
+    }
+    case "trigger.webhook": return [t("Khi hệ thống ngoài gọi vào địa chỉ riêng của automation")];
+    case "trigger.manual": return [t("Khi bấm nút chạy tay"), ...(c.table_id ? [t(" ở "), tb(c.table_id)] : [])];
+    case "logic.condition": return [t("Nếu "), ...cond(c.condition)];
+    case "logic.filter": return [t("Chỉ đi tiếp nếu "), ...cond(c.condition)];
+    case "logic.loop": return c.source === "count" ? [t("Lặp "), v(String(c.count ?? "…")), t(" lần")] : [t("Với mỗi phần tử của "), ...T(c.list ?? "")];
+    case "logic.delay": return c.mode === "until" ? [t("Chờ tới "), ...T(c.until ?? "")] : [t("Chờ "), v(`${c.amount ?? "…"} ${UNIT[String(c.unit)] ?? ""}`.trim())];
+    case "logic.set_variable": { const names = Array.isArray(c.variables) ? c.variables.map((x: { name?: string }) => x.name).filter(Boolean) : []; return [t("Đặt biến "), v(names.length ? names.join(", ") : "…")]; }
+    case "logic.stop": return c.status === "failed" ? [t("Dừng lượt chạy và báo lỗi")] : [t("Kết thúc lượt chạy ở đây")];
+    case "data.row.find_one": return [t("Tìm một dòng ở "), tb(c.table_id), ...(c.filter ? [t(" có điều kiện")] : [])];
+    case "data.row.find_many": return [t("Tìm các dòng ở "), tb(c.table_id), ...(c.filter ? [t(" có điều kiện")] : [])];
+    case "data.row.create": return [t("Thêm dòng vào "), tb(c.table_id), ...written()];
+    case "data.row.update": return [t("Sửa dòng ở "), tb(c.table_id), ...written()];
+    case "data.row.upsert": return [t("Thêm hoặc sửa dòng ở "), tb(c.table_id), t(" theo cột "), v(c.key_column ? lk.column(c.table_id, String(c.key_column)) : "…")];
+    case "data.row.delete": return [t("Xoá dòng ở "), tb(c.table_id)];
+    case "deal.upsert": return [t("Thêm hoặc sửa deal có mã ngoài "), ...T(c.external_id ?? ""), t(" từ nguồn "), v(c.source ? String(c.source) : "…")];
+    case "payment.match": return [t("Gợi ý đợt thanh toán khớp số tiền "), ...T(c.amount ?? "")];
+    case "payment.confirm": return [t("Xác nhận tiền về "), ...T(c.amount ?? ""), t(" cho đợt "), ...T(c.payment_id ?? "")];
+    case "task.create": return [t("Tạo việc "), ...T(c.title ?? ""), ...(c.assignee_id ? [t(" cho "), ...(isId(c.assignee_id) ? [v(lk.person(c.assignee_id))] : T(c.assignee_id))] : []), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
+    case "task.apply_template": return [t("Áp mẫu "), v(lk.template(c.template_id)), t(" vào dòng ở "), tb(c.row_table_id)];
+    case "task.set_status": return [t("Đổi trạng thái việc thành "), ...T(c.status ?? "")];
+    case "comment.create": return [t("Bình luận vào việc: "), ...T(c.body ?? "")];
+    case "notify.send": {
+      const rs = Array.isArray(c.recipients) ? c.recipients : [];
+      const who = rs.length ? rs.map((r: Record<string, unknown>) => recipientSegs(r, flow, lk)) : [v("…")];
+      return [t("Gửi thông báo cho "), ...who.flatMap((s: Seg, i: number) => (i ? [t(", "), s] : [s]))];
+    }
+    case "operation.call": { const o = typeof c.operation === "string" ? opInfo(c.operation, lk.catalog) : null; return [t("Gọi thao tác "), v(o ? `${o.group} › ${o.title}` : c.operation ? PENDING : "…")]; }
+    case "http.request": return [t("Gọi "), v(String(c.method ?? "GET")), t(" "), v(host(c.url))];
+    case "webhook.respond": return [t("Trả lời webhook với mã "), v(String(c.status ?? 200))];
+    case "code.js": return [t("Chạy mã JavaScript")];
+    default: return [];
+  }
+}

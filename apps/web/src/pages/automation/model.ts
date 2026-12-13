@@ -6,7 +6,7 @@ import type { Catalog, CatalogNode, FlowIssue } from "./api";
 export const NO_HANDLE = "";
 export const key = (h: EdgeHandle | null | undefined): string => h ?? NO_HANDLE;
 export const handleOf = (k: string): EdgeHandle | null => (k === NO_HANDLE ? null : (k as EdgeHandle));
-export const HANDLE_LABEL: Record<string, string> = { true: "Đúng", false: "Sai", body: "Mỗi phần tử", done: "Xong" };
+export const HANDLE_LABEL: Record<string, string> = { true: "Nếu đúng", false: "Nếu không", body: "Với mỗi phần tử", done: "Sau khi lặp xong" };
 
 export type Kids = Map<string, Map<string, string>>;
 /** parent id -> branch key -> child id. */
@@ -128,10 +128,10 @@ export const cloneNode = (flow: Flow, id: string): FlowNode | null => {
 
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
 
-export const NODE_W = 280;
-export const NODE_H = 76;
-export const COL_GAP = 48;
-export const ROW_GAP = 76;
+export const NODE_W = 300;
+export const NODE_H = 84;
+export const COL_GAP = 56;
+export const ROW_GAP = 72;
 export const END_H = 32;
 const TOP = 16;
 
@@ -195,7 +195,7 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined): { placed: Plac
         put(c, at, childTop);
       } else {
         const endId = `end:${id}:${s}`;
-        placed.push({ id: endId, kind: "end", x: (at + cw / 2 - 0.5) * COL + (NODE_W - 132) / 2, y: childTop, parent: id, slot: s });
+        placed.push({ id: endId, kind: "end", x: (at + cw / 2 - 0.5) * COL + (NODE_W - 96) / 2, y: childTop, parent: id, slot: s });
         links.push({ id: `${id}:${s}`, source: id, target: endId, parent: id, slot: s });
       }
       at += cw;

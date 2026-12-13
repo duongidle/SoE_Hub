@@ -4,7 +4,7 @@ import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronRight, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
 import { Button, iconButtonClass } from "@/components/ui/form";
@@ -221,7 +221,9 @@ export function Shell() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = openPath === path;
   // Page-owned parts of the top bar: the last breadcrumb and the slot for the page's action buttons.
-  const [leaf, setLeaf] = useState<string | null>(null);
+  const [leaf, setLeafName] = useState<string | null>(null);
+  const [leafRename, setLeafRename] = useState<((name: string) => void) | null>(null);
+  const setLeaf = useCallback((name: string | null, rename?: (name: string) => void) => { setLeafName(name); setLeafRename(() => rename ?? null); }, []);
   const [leafChip, setChip] = useState<LeafChip | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const [actionCount, setActionCount] = useState(0);
@@ -234,7 +236,7 @@ export function Shell() {
     actionsEl.addEventListener("click", close);
     return () => actionsEl.removeEventListener("click", close);
   }, [actionsEl]);
-  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl }), [actionsEl]);
+  const chrome = useMemo(() => ({ setLeaf, setChip, addActions: (d: number) => setActionCount((c) => c + d), actionsEl }), [actionsEl, setLeaf]);
   // While the session is being closed the signed-in screens leave first, so no page, focus refetch or live stream goes out with the dying session (stray 401).
   useLiveUpdates(!!me && !closing);
   useSearchHotkey();
@@ -366,7 +368,7 @@ export function Shell() {
                       {!last && t.to ? (
                         <Link to={t.to} className="truncate rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.label}</Link>
                       ) : (
-                        <span className={cn("truncate", last ? "font-semibold text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
+                        last && leafRename && t.label === leaf ? <RenameCrumb name={t.label} onSave={leafRename} /> : <span className={cn("truncate", last ? "font-semibold text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
                       )}
                     </span>
                   );
@@ -425,4 +427,18 @@ export function Forbidden() {
       </Link>
     </div>
   );
+}
+
+/** The last crumb when the page lets the person rename it: a click turns it into a box; Enter or leaving the box saves, Esc cancels. */
+function RenameCrumb({ name, onSave }: { name: string; onSave: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(name);
+  const done = (save: boolean) => {
+    setEditing(false);
+    const next = text.trim();
+    if (save && next && next !== name) onSave(next);
+    else setText(name);
+  };
+  if (!editing) return <button type="button" data-testid="crumb-rename" title="Bấm để đổi tên" onClick={() => { setText(name); setEditing(true); }} className="min-w-0 truncate rounded-md px-1 font-semibold text-foreground hover:bg-muted" aria-current="page">{name}</button>;
+  return <input autoFocus value={text} maxLength={120} aria-label="Tên automation" data-testid="crumb-rename-input" onChange={(e) => setText(e.target.value)} onBlur={() => done(true)} onKeyDown={(e) => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); }} className="h-7 min-w-0 max-w-md flex-1 rounded-md border border-primary bg-card px-2 text-[14px] font-semibold outline-none" />;
 }

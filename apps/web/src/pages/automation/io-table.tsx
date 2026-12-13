@@ -1,0 +1,67 @@
+import { useState } from "react";
+import type { Flow } from "@soe/shared";
+import { cn } from "@/lib/utils";
+import { varLabel, type Lookups } from "./describe";
+
+const pretty = (v: unknown): string => {
+  try { return JSON.stringify(v, null, 2) ?? ""; } catch { return String(v); }
+};
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+const cell = (x: unknown): string => {
+  if (x == null || x === "") return "(trống)";
+  if (typeof x === "boolean") return x ? "Có" : "Không";
+  if (typeof x === "number") return x.toLocaleString("vi-VN");
+  if (typeof x === "string") return x.length > 140 ? x.slice(0, 140) + "…" : x;
+  if (Array.isArray(x)) return x.length === 0 ? "(danh sách trống)" : `${x.length} mục`;
+  return "…";
+};
+
+/** Rows of "field - value" from an object, two levels deep; the codes of columns become their names. */
+function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookups | null, prefix = "", depth = 0): { label: string; value: string }[] {
+  if (!isObj(v)) return [];
+  return Object.entries(v).flatMap(([k, val]) => {
+    const path = prefix + k;
+    if (isObj(val) && depth < 2 && Object.keys(val).length > 0) return rowsOf(val, nodeId, flow, lk, path + ".", depth + 1);
+    const label = nodeId && flow && lk ? varLabel(flow, lk, nodeId, path).field : k;
+    return [{ label, value: cell(val) }];
+  });
+}
+
+/** A step's input or output as a table of field and value; "Xem JSON" shows the raw text for the people who want it. */
+export function IoTable({ value, nodeId, flow, lk, testid }: { value: unknown; nodeId: string | null; flow: Flow | null; lk: Lookups | null; testid?: string }) {
+  const [raw, setRaw] = useState(false);
+  if (value == null) return <p className="text-xs text-muted-foreground" data-testid={testid}>Không có dữ liệu.</p>;
+  const rows = rowsOf(isObj(value) ? value : { "Giá trị": value }, nodeId, flow, lk);
+  return (
+    <div className="flex flex-col gap-1.5" data-testid={testid}>
+      {raw ? (
+        <pre className="max-h-64 overflow-auto rounded-[10px] bg-muted p-2 text-[11px]">{pretty(value)}</pre>
+      ) : rows.length === 0 ? <p className="text-xs text-muted-foreground">Không có dữ liệu.</p> : (
+        <dl className="overflow-hidden rounded-[10px] border border-border-soft text-[13px]">
+          {rows.map((r, i) => (
+            <div key={i} className="flex gap-3 border-b border-border-soft px-3 py-1.5 last:border-b-0">
+              <dt className="w-2/5 shrink-0 truncate text-muted-foreground" title={r.label}>{r.label}</dt>
+              <dd className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <button type="button" onClick={() => setRaw(!raw)} className="self-start text-xs font-medium text-primary hover:underline">{raw ? "Xem dạng bảng" : "Xem JSON"}</button>
+    </div>
+  );
+}
+
+/** The error of a step in words; the technical detail is folded away. */
+export function StepError({ error, className }: { error: unknown; className?: string }) {
+  const message = isObj(error) && typeof error.message === "string" ? error.message : "Bước này gặp lỗi.";
+  return (
+    <div className={cn("rounded-[10px] border border-bad-border bg-bad-bg px-3 py-2 text-sm text-bad", className)} role="note" data-testid="step-error">
+      <p className="[overflow-wrap:anywhere]">{message}</p>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-xs font-medium opacity-80">Chi tiết kỹ thuật</summary>
+        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-[11px]">{pretty(error)}</pre>
+      </details>
+    </div>
+  );
+}

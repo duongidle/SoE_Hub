@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
-import { Braces, X } from "lucide-react";
-import { createContext, useContext, useMemo, useRef, useState } from "react";
-import { findVariables, type Flow, type FlowNode } from "@soe/shared";
+import { Braces, ChevronRight } from "lucide-react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Flow, FlowNode } from "@soe/shared";
 import { Input, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { api, qs } from "@/lib/api";
@@ -9,6 +9,8 @@ import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { auKeys, type Catalog, type JsonSchema, type OutputField } from "./api";
 import { ancestorsOf, defOf } from "./model";
+import { stepName, varLabel, type Lookups } from "./describe";
+import { iconOf, toneOf } from "./meta";
 
 /** What a field of the panel needs to offer variables: the flow, the node being edited and the catalog. */
 export interface ScopeValue {
@@ -16,6 +18,8 @@ export interface ScopeValue {
   nodeId: string;
   catalog: Catalog | undefined;
   readOnly?: boolean;
+  /** Names for the chips (tables, columns, people...). */
+  lk: Lookups;
 }
 export const ScopeContext = createContext<ScopeValue | null>(null);
 export const useScope = (): ScopeValue | null => useContext(ScopeContext);
@@ -53,13 +57,13 @@ export function fieldsFromSchema(s: JsonSchema | null | undefined, prefix = "", 
   });
 }
 
-interface Lookups {
+interface ExpandLookups {
   columns: Map<string, { key: string; name: string }[]>;
   operations: Map<string, JsonSchema | null>;
 }
 
 /** Fills the `dynamic` fields of a node: the columns of its table, the keys of its sample, the output of its operation. */
-function expand(fields: OutputField[], config: Record<string, unknown>, look: Lookups): OutputField[] {
+function expand(fields: OutputField[], config: Record<string, unknown>, look: ExpandLookups): OutputField[] {
   return fields.map((f) => {
     const d = f.dynamic;
     if (!d) return f.children ? { ...f, children: expand(f.children, config, look) } : f;
@@ -97,31 +101,23 @@ export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
   const opSig = ops.map((c) => c.dataUpdatedAt).join();
   return useMemo(() => {
     if (!scope) return [];
-    const look: Lookups = { columns: new Map(tableIds.map((id, i) => [id, cols[i]?.data ?? []])), operations: new Map(opNames.map((n, i) => [n, ops[i]?.data?.output_schema ?? null])) };
+    const look: ExpandLookups = { columns: new Map(tableIds.map((id, i) => [id, cols[i]?.data ?? []])), operations: new Map(opNames.map((n, i) => [n, ops[i]?.data?.output_schema ?? null])) };
     return nodes.map((node) => {
       const def = defOf(scope.catalog, node.type);
-      return { node, title: node.label || def?.label || node.id, fields: expand(def?.output_fields ?? [], node.config, look) };
+      return { node, title: stepName(node, scope.catalog), fields: expand(def?.output_fields ?? [], node.config, look) };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope?.flow, scope?.nodeId, scope?.catalog, colSig, opSig]);
 }
 
-const leafLabel = (fields: OutputField[], path: string): string | null => {
-  for (const f of fields) {
-    if (f.path === path) return f.label;
-    const hit = f.children ? leafLabel(f.children, path) : null;
-    if (hit) return hit;
-  }
-  return null;
-};
 
-const flat = (fields: OutputField[], needle: string): OutputField[] => fields.flatMap((f) => (f.children?.length ? [f, ...flat(f.children, needle)] : [f])).filter((f) => !needle || (f.label + f.path).toLowerCase().includes(needle));
+const flat = (fields: OutputField[], needle: string): OutputField[] => fields.flatMap((f) => (f.children?.length ? [f, ...flat(f.children, needle)] : [f])).filter((f) => !needle || f.label.toLowerCase().includes(needle));
 
 function FieldRow({ f, onPick, depth }: { f: OutputField; onPick: (path: string) => void; depth: number }) {
   return (
-    <button type="button" onClick={() => onPick(f.path)} data-testid="var-field" style={{ paddingLeft: 8 + depth * 14 }} className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md py-1.5 pr-2 text-left text-[13px] hover:bg-primary-soft">
+    <button type="button" onClick={() => onPick(f.path)} data-testid="var-field" style={{ paddingLeft: 10 + depth * 14 }} className="flex w-full min-w-0 items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-[13px] hover:bg-primary-soft">
+      {f.children?.length ? <ChevronRight size={12} aria-hidden className="shrink-0 rotate-90 text-faint" /> : null}
       <span className="truncate">{f.label}</span>
-      <span className="shrink-0 text-[11px] text-faint">{f.path.split(".").pop()}</span>
     </button>
   );
 }
@@ -138,8 +134,8 @@ function FieldTree({ fields, onPick, depth = 0 }: { fields: OutputField[]; onPic
   );
 }
 
-/** The "Chèn biến" popover: the steps above the node, each with the fields it hands on. `pick` receives `id` and `path`. */
-export function VarPicker({ onPick, label = "Chèn biến" }: { onPick: (nodeId: string, path: string) => void; label?: string }) {
+/** The `{ }` button: a list of the steps above the node, each with the fields it hands on ("Tên bước › Trường"), with a search box. */
+export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) => void }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const [open, setOpen] = useState(false);
@@ -153,13 +149,13 @@ export function VarPicker({ onPick, label = "Chèn biến" }: { onPick: (nodeId:
       label="Chọn biến"
       width="w-80"
       trigger={
-        <button type="button" data-testid="var-insert" className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-primary hover:border-primary-border hover:bg-primary-soft">
-          <Braces size={13} aria-hidden /> {label}
+        <button type="button" data-testid="var-insert" aria-label="Chèn biến" title="Chèn biến" onMouseDown={(e) => e.preventDefault()} className="inline-flex size-6 items-center justify-center rounded-md text-primary hover:bg-primary-soft">
+          <Braces size={14} aria-hidden />
         </button>
       }
     >
       <div className="flex flex-col gap-2">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bước hoặc trường…" aria-label="Tìm biến" className="!min-h-9 !text-[13px]" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bước hoặc trường" aria-label="Tìm biến" className="!min-h-9 !text-[13px]" />
         {items.length === 0 ? (
           <p className="px-1 py-2 text-xs text-muted-foreground">Chưa có bước nào phía trên để lấy biến.</p>
         ) : (
@@ -167,10 +163,12 @@ export function VarPicker({ onPick, label = "Chèn biến" }: { onPick: (nodeId:
             {items.map((it) => {
               const shown = needle ? flat(it.fields, needle) : it.fields;
               if (needle && shown.length === 0 && !it.title.toLowerCase().includes(needle)) return null;
+              const Icon = iconOf(it.node.type);
+              const tone = toneOf(defOf(scope.catalog, it.node.type)?.group ?? "logic");
               return (
                 <section key={it.node.id} className="flex flex-col">
-                  <h4 className="px-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{it.title}</h4>
-                  {needle ? shown.map((f) => <FieldRow key={f.path} f={f} depth={0} onPick={(p) => { onPick(it.node.id, p); setOpen(false); }} />) : <FieldTree fields={it.fields} onPick={(p) => { onPick(it.node.id, p); setOpen(false); }} />}
+                  <h4 className="flex items-center gap-1.5 px-2 pb-0.5 text-xs font-semibold text-muted-foreground"><span aria-hidden className={cn("inline-flex size-4 items-center justify-center rounded", tone.tile)}><Icon size={10} /></span>{it.title}</h4>
+                  {shown.length === 0 ? <p className="px-2 pb-1 text-xs text-faint">Bước này chưa có trường nào để chọn.</p> : needle ? shown.map((f) => <FieldRow key={f.path} f={f} depth={0} onPick={(p) => { onPick(it.node.id, p); setOpen(false); }} />) : <FieldTree fields={it.fields} onPick={(p) => { onPick(it.node.id, p); setOpen(false); }} />}
                 </section>
               );
             })}
@@ -181,60 +179,130 @@ export function VarPicker({ onPick, label = "Chèn biến" }: { onPick: (nodeId:
   );
 }
 
-/** The chips under a field: each variable of the text with the names of the step and the field instead of the codes. */
-export function VarChips({ text, onRemove }: { text: string; onRemove?: (raw: string) => void }) {
-  const scope = useScope();
-  const items = useScopeItems(scope);
-  const refs = findVariables(text);
-  if (!refs.length) return null;
-  return (
-    <div className="flex flex-wrap gap-1" data-testid="var-chips">
-      {refs.map((r, i) => {
-        const node = scope?.flow.nodes.find((n) => n.id === r.nodeId);
-        const it = items.find((x) => x.node.id === r.nodeId);
-        const stepName = node ? node.label || defOf(scope?.catalog, node.type)?.label || node.id : r.nodeId;
-        const field = it ? leafLabel(it.fields, r.path) : null;
-        const known = !!node;
-        return (
-          <span key={`${r.raw}-${i}`} className={cn("inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]", known ? "border-primary-border bg-primary-soft text-primary" : "border-bad-border bg-bad-bg text-bad")} title={r.raw}>
-            <span className="truncate">{stepName} · {field ?? r.path}</span>
-            {onRemove && <button type="button" aria-label={`Bỏ biến ${r.raw}`} onClick={() => onRemove(r.raw)} className="shrink-0 opacity-70 hover:opacity-100"><X size={11} aria-hidden /></button>}
-          </span>
-        );
-      })}
-    </div>
-  );
+// ---- the text field with chips inside ---------------------------------------------------------------------------------------------------
+
+const ZW = String.fromCharCode(0x200b);
+const CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-primary-border bg-primary-soft px-2 align-baseline text-[11px] leading-[18px] text-primary";
+const BAD_CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-bad-border bg-bad-bg px-2 align-baseline text-[11px] leading-[18px] text-bad";
+const REF_RE = /\{([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\}/g;
+const REF_BRACKET_RE = /\[([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\]/g;
+
+function serialize(root: Node): string {
+  let out = "";
+  root.childNodes.forEach((n) => {
+    if (n.nodeType === Node.TEXT_NODE) out += (n.textContent ?? "").split(ZW).join("");
+    else if (n instanceof HTMLElement) {
+      if (n.dataset.raw) out += n.dataset.raw;
+      else if (n.tagName === "BR") out += "\n";
+      else out += serialize(n);
+    }
+  });
+  return out;
 }
 
 /**
- * A text field that takes variables: the text keeps the code `{id.path}` (formula mode: `[id.path]`); the button puts one at the cursor and the chips
- * under the field show them by name.
+ * A text field whose variables are chips ("Có dòng mới › Vốn"), not codes: the value stays the plain text with {id.path} (or [id.path] for a
+ * formula); the chips are drawn over it. The `{ }` button at the corner puts a chip at the cursor.
  */
 export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur }: { value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
   const scope = useScope();
-  const ref = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  const insert = (id: string, path: string) => {
-    const code = bracket ? `[${id}.${path}]` : `{${id}.${path}}`;
-    const el = ref.current;
-    const at = el?.selectionStart ?? value.length;
-    const to = el?.selectionEnd ?? at;
-    onChange(value.slice(0, at) + code + value.slice(to));
-    requestAnimationFrame(() => { el?.focus(); const p = at + code.length; el?.setSelectionRange?.(p, p); });
+  const disabled = !!scope?.readOnly;
+  if (noVars) {
+    return multiline
+      ? <Textarea value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-[13px]", mono && "font-mono")} />
+      : <Input value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-[13px]", mono && "font-mono")} />;
+  }
+  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} />;
+}
+
+function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur }: { value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
+  const scope = useScope();
+  const items = useScopeItems(scope);
+  const ref = useRef<HTMLDivElement>(null);
+  const saved = useRef<Range | null>(null);
+  const disabled = !!scope?.readOnly;
+  const labelOf = (nodeId: string, path: string) => (scope ? varLabel(scope.flow, scope.lk, nodeId, path) : { s: path, bad: false });
+  const mkChip = (raw: string, nodeId: string, path: string): HTMLElement => {
+    const l = labelOf(nodeId, path);
+    const el = document.createElement("span");
+    el.contentEditable = "false";
+    el.dataset.raw = raw;
+    el.dataset.node = nodeId;
+    el.dataset.path = path;
+    el.setAttribute("data-testid", "var-chip");
+    el.className = l.bad ? BAD_CHIP_CLS : CHIP_CLS;
+    el.title = l.s;
+    el.textContent = l.s;
+    return el;
   };
-  const disabled = scope?.readOnly;
+  const build = (el: HTMLElement) => {
+    el.textContent = "";
+    const re = new RegExp((bracket ? REF_BRACKET_RE : REF_RE).source, "g");
+    let at = 0;
+    for (let m = re.exec(value); m; m = re.exec(value)) {
+      if (m.index > at) el.append(document.createTextNode(value.slice(at, m.index)));
+      el.append(mkChip(m[0], m[1]!, m[2]!));
+      at = m.index + m[0].length;
+    }
+    if (at < value.length) el.append(document.createTextNode(value.slice(at)));
+    if (el.lastChild && el.lastChild.nodeType !== Node.TEXT_NODE) el.append(document.createTextNode(ZW));
+  };
+  const itemsKey = items.map((i) => i.fields.length).join() + (scope?.lk.table("x") ?? "");
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (serialize(el) !== value) build(el);
+    else el.querySelectorAll<HTMLElement>("[data-raw]").forEach((c) => { const l = labelOf(c.dataset.node!, c.dataset.path!); if (c.textContent !== l.s) c.textContent = l.s; c.className = l.bad ? BAD_CHIP_CLS : CHIP_CLS; });
+    el.dataset.empty = value === "" ? "true" : "false";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, itemsKey, scope?.flow]);
+  const remember = () => {
+    const s = window.getSelection();
+    if (s && s.rangeCount && ref.current?.contains(s.anchorNode)) saved.current = s.getRangeAt(0).cloneRange();
+  };
+  const insert = (nodeId: string, path: string) => {
+    const el = ref.current;
+    if (!el) return;
+    const raw = bracket ? `[${nodeId}.${path}]` : `{${nodeId}.${path}}`;
+    el.focus();
+    const sel = window.getSelection();
+    let r = saved.current && el.contains(saved.current.startContainer) ? saved.current : null;
+    if (!r) { r = document.createRange(); r.selectNodeContents(el); r.collapse(false); }
+    r.deleteContents();
+    const chip = mkChip(raw, nodeId, path);
+    r.insertNode(chip);
+    const after = document.createTextNode(ZW);
+    chip.after(after);
+    r.setStart(after, 1);
+    r.collapse(true);
+    sel?.removeAllRanges();
+    sel?.addRange(r);
+    saved.current = r.cloneRange();
+    onChange(serialize(el));
+  };
   return (
-    <div className="flex flex-col gap-1.5">
-      {multiline ? (
-        <Textarea ref={ref as never} value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-[13px]", mono && "font-mono")} />
-      ) : (
-        <Input ref={ref as never} value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-[13px]", mono && "font-mono")} />
-      )}
-      {!noVars && !disabled && (
-        <div className="flex items-start justify-between gap-2">
-          {bracket ? <span /> : <VarChips text={value} />}
-          <VarPicker onPick={insert} />
-        </div>
-      )}
+    <div className="relative">
+      <div
+        ref={ref}
+        role="textbox"
+        aria-multiline={!!multiline}
+        aria-label={label}
+        aria-disabled={disabled}
+        data-testid="var-field-input"
+        data-placeholder={placeholder}
+        contentEditable={disabled ? false : "plaintext-only"}
+        suppressContentEditableWarning
+        spellCheck={false}
+        style={multiline ? { minHeight: `${Math.max(2, rows) * 1.45 + 0.9}rem` } : undefined}
+        onInput={(e) => onChange(serialize(e.currentTarget))}
+        onKeyUp={remember}
+        onMouseUp={remember}
+        onBlur={() => { remember(); onBlur?.(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && !multiline) e.preventDefault(); }}
+        onPaste={(e) => { e.preventDefault(); const txt = e.clipboardData.getData("text/plain"); document.execCommand("insertText", false, multiline ? txt : txt.replace(/\s*\n\s*/g, " ")); }}
+        className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] pr-9 text-[13px] leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary focus:ring-2 focus:ring-primary/10 data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
+      />
+      {!disabled && <div className="absolute right-1.5 top-1.5"><VarPicker onPick={insert} /></div>}
     </div>
   );
 }

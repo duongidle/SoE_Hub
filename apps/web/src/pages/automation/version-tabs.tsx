@@ -13,20 +13,23 @@ import { RunsList } from "./run-list";
 import { FlowCanvas, type CanvasApi } from "./canvas";
 import { NodePanel } from "./node-panel";
 import { triggerOf } from "./model";
+import { describeNode, useLookups } from "./describe";
 
 const noop = () => undefined;
 
 /** A flow that is only looked at (a published version): the picture, and the panel of a step with its fields locked. */
-export function FlowViewer({ flow, catalog, tableName, automationId }: { flow: Flow; catalog: Catalog | undefined; tableName: (id: string) => string | null; automationId: string }) {
+export function FlowViewer({ flow, catalog, automationId }: { flow: Flow; catalog: Catalog | undefined; automationId: string }) {
   const [sel, setSel] = useState<string | null>(null);
-  const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, tableName, onSelect: setSel, onInsert: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
+  const [tab, setTab] = useState<"setup" | "check">("setup");
+  const lk = useLookups([flow], catalog);
+  const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk) : []; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
   const node = flow.nodes.find((n) => n.id === sel) ?? null;
   return (
     <div className="flex min-h-0 flex-1 gap-3">
-      <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border bg-workspace">
-        {triggerOf(flow) ? <FlowCanvas api={api} focus={null} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
+      <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
+        {triggerOf(flow) ? <FlowCanvas api={api} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
       </div>
-      {node && <NodePanel flow={flow} node={node} catalog={catalog} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} step={null} onTestNode={noop} testing={false} />}
+      {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} step={null} onTestNode={noop} testing={false} tab={tab} onTab={setTab} />}
     </div>
   );
 }
@@ -34,24 +37,8 @@ export function FlowViewer({ flow, catalog, tableName, automationId }: { flow: F
 const fetchVersion = (vid: string) => api<{ id: string; version: number; flow: Flow; published_at: string; is_current: boolean }>("GET", `/automation-versions/${vid}`);
 const useVersions = (id: string) => useQuery({ queryKey: auKeys.versions(id), queryFn: () => apiList<VersionBrief>(`/automations/${id}/versions`).then((p) => p.data) });
 
-/** "Đã phát hành": the version that is running now. */
-export function PublishedTab({ automationId, version, catalog, tableName }: { automationId: string; version: number | null; catalog: Catalog | undefined; tableName: (id: string) => string | null }) {
-  const list = useVersions(automationId);
-  const cur = list.data?.find((v) => v.is_current);
-  const one = useQuery({ queryKey: auKeys.version(cur?.id ?? ""), enabled: !!cur, queryFn: () => fetchVersion(cur!.id) });
-  if (!version) return <EmptyState title="Chưa phát hành" hint="Bấm Phát hành ở tab Luồng để automation bắt đầu chạy." />;
-  if (list.error || one.error) return <ErrorState error={list.error ?? one.error} />;
-  if (!one.data) return <Skeleton className="h-96" />;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="text-sm text-muted-foreground">Phiên bản <b className="text-foreground">{one.data.version}</b>, phát hành {formatWhen(one.data.published_at)}. Chỉ để xem; sửa ở tab Luồng.</p>
-      <FlowViewer flow={one.data.flow} catalog={catalog} tableName={tableName} automationId={automationId} />
-    </div>
-  );
-}
-
 /** "Phiên bản": every published version, newest first; one opens read only; it can be brought back as the draft. */
-export function VersionsTab({ automationId, catalog, tableName, canEdit, onRestore }: { automationId: string; catalog: Catalog | undefined; tableName: (id: string) => string | null; canEdit: boolean; onRestore: (f: Flow) => Promise<void> }) {
+export function VersionsTab({ automationId, catalog, canEdit, onRestore }: { automationId: string; catalog: Catalog | undefined; canEdit: boolean; onRestore: (f: Flow) => Promise<void> }) {
   const list = useVersions(automationId);
   const [picked, setPicked] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -76,10 +63,10 @@ export function VersionsTab({ automationId, catalog, tableName, canEdit, onResto
         {one.data ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">Đang xem phiên bản {one.data.version} (chỉ xem).</span>
+              <span className="text-sm font-semibold">Phiên bản {one.data.version}{one.data.is_current ? <Badge tone="ok" className="ml-2">Đang chạy</Badge> : null}</span><span className="text-xs text-muted-foreground">{formatWhen(one.data.published_at)}</span>
               {canEdit && <Button variant="secondary" className="ml-auto" onClick={() => setAsking(true)} data-testid="version-restore">Khôi phục thành bản nháp</Button>}
             </div>
-            <FlowViewer key={one.data.id} flow={one.data.flow} catalog={catalog} tableName={tableName} automationId={automationId} />
+            <FlowViewer key={one.data.id} flow={one.data.flow} catalog={catalog} automationId={automationId} />
             {asking && <ConfirmDialog title="Khôi phục thành bản nháp" message={`Bản nháp hiện tại sẽ được thay bằng phiên bản ${one.data.version}. Automation đang chạy không đổi cho tới khi bạn phát hành.`} confirmLabel="Khôi phục" onConfirm={() => { setAsking(false); void onRestore(one.data!.flow); }} onClose={() => setAsking(false)} />}
           </>
         ) : <Skeleton className="h-96" />}

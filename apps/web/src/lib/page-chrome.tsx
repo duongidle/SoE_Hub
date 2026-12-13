@@ -7,7 +7,8 @@ import * as React from "react";
 export type LeafChip = { label: string; tone: "ok" | "warn" | "bad" | "muted" };
 
 export type PageChrome = {
-  setLeaf: (name: string | null) => void;
+  /** `rename` makes the last crumb editable in place (the page saves the new name). */
+  setLeaf: (name: string | null, rename?: (name: string) => void) => void;
   /** A small status chip next to the breadcrumb (for example the state of the article being edited). */
   setChip: (chip: LeafChip | null) => void;
   /** Called with +1 / -1 while a page has actions in the slot (the shell shows the "..." button on a narrow screen). */
@@ -21,13 +22,16 @@ export const PageChromeContext = React.createContext<PageChrome | null>(null);
 export const usePageChrome = () => React.useContext(PageChromeContext);
 
 /** Puts the page's own name (datahub, form, plan...) at the end of the breadcrumb instead of printing another title line. */
-export function useCrumbs(name: string | null | undefined) {
+export function useCrumbs(name: string | null | undefined, rename?: (name: string) => void) {
   const setLeaf = usePageChrome()?.setLeaf;
+  const latest = React.useRef(rename);
+  React.useEffect(() => { latest.current = rename; });
+  const editable = !!rename;
   React.useEffect(() => {
     if (!setLeaf || !name) return;
-    setLeaf(name);
+    setLeaf(name, editable ? (n) => latest.current?.(n) : undefined);
     return () => setLeaf(null);
-  }, [setLeaf, name]);
+  }, [setLeaf, name, editable]);
 }
 
 /** Puts a status chip after the breadcrumb for as long as the page is shown. */

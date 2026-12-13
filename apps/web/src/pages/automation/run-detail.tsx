@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Ban, CheckCheck, RotateCcw, X } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Flow } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, PageTitle } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,9 +10,10 @@ import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
-import { auKeys, useCatalog, useDatahubTables, type Catalog, type RunDetail, type RunStepOut } from "./api";
+import { auKeys, useCatalog, type Catalog, type RunDetail, type RunStepOut } from "./api";
 import { FlowCanvas, type CanvasApi, type RunMark } from "./canvas";
 import { triggerOf } from "./model";
+import { describeNode, useLookups } from "./describe";
 import { RunBadge, triggerLabel } from "./run-list";
 import { RUN_LABEL } from "./status";
 
@@ -84,8 +85,6 @@ export function RunDetailPage() {
     refetchInterval: (s) => (s.state.data && ["queued", "running", "waiting"].includes(s.state.data.status) ? 4000 : false),
   });
   const catalogQ = useCatalog();
-  const tables = useDatahubTables();
-  const tableName = useCallback((tid: string) => tables.data?.find((t) => t.id === tid)?.name ?? null, [tables.data]);
   const [sel, setSel] = useState<string | null>(null);
   const [asking, setAsking] = useState<"cancel" | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: auKeys.runs });
@@ -108,12 +107,13 @@ export function RunDetailPage() {
   const run = q.data;
   const flow: Flow | null = run?.flow && Array.isArray((run.flow as Flow).nodes) ? run.flow : null;
   const marks = useMemo(() => marksOfRun(run?.steps ?? []), [run?.steps]);
+  const lk = useLookups(flow ? [flow] : [], catalogQ.data);
   if (q.isLoading) return <div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px]" /></div>;
   if (q.error || !run) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không mở được lượt chạy" />;
   const catalog: Catalog | undefined = catalogQ.data;
   const node = flow?.nodes.find((n) => n.id === sel) ?? null;
   const nodeTitle = node ? node.label || catalog?.nodes.find((n) => n.type === node.type)?.label || node.type : "";
-  const canvasApi: CanvasApi | null = flow ? { catalog, flow, selected: sel, issues: [], marks, readOnly: true, canPaste: false, tableName, onSelect: setSel, onInsert: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop } : null;
+  const canvasApi: CanvasApi | null = flow ? { catalog, flow, selected: sel, issues: [], marks, readOnly: true, canPaste: false, describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop } : null;
   const live = ["queued", "running", "waiting"].includes(run.status);
   const canRetry = ["failed", "cancelled", "skipped"].includes(run.status);
   const actions = (

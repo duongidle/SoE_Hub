@@ -1,36 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CircleAlert, Download, MoreHorizontal, Play, Rocket, Trash2, Copy } from "lucide-react";
+import { CircleAlert, Copy, Download, MoreHorizontal, Play, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EMPTY_FLOW, isTriggerType, type Flow, type FlowNode, type NodeType } from "@soe/shared";
+import { EMPTY_FLOW, type Flow, type FlowNode, type NodeType } from "@soe/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, errorMessage, Modal, PageTitle } from "@/components/ui/form";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
-import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { api, ApiError } from "@/lib/api";
+import { useCrumbs, useLeafChip } from "@/lib/page-chrome";
 import { useReportSave, type SaveState } from "@/lib/save-status";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
-import { STATUS_LABEL, STATUS_TONE } from "./status";
-import { AU, auKeys, checkPublish, getAutomation, publish, saveDraft, setStatus, testDraft, useCatalog, useDatahubTables, type AutoDetail, type FlowIssue, type PublishResult, type TestResult } from "./api";
-import { FlowCanvas, NodeList, type CanvasApi, type FocusRequest, type RunMark } from "./canvas";
+import { AU, auKeys, checkPublish, getAutomation, publish, saveDraft, setStatus, testDraft, useCatalog, type AutoDetail, type FlowIssue, type PublishResult, type TestResult } from "./api";
+import { FlowCanvas, type CanvasApi, type FocusRequest, type RunMark } from "./canvas";
+import { describeNode, useLookups } from "./describe";
 import { changeType, cloneNode, flowWithTrigger, hasBranches, insertAt, newNodeId, patchNode, removeNode, slotsOf, triggerOf } from "./model";
 import { NodePanel } from "./node-panel";
 import { SettingsTab } from "./settings-tab";
-import { RunsTab, VersionsTab, PublishedTab } from "./version-tabs";
+import { PickerPanel } from "./step-picker";
+import { RunsTab, VersionsTab } from "./version-tabs";
 import { sampleKindOf, TestDialog } from "./test-dialog";
 import { downloadExport } from "./transfer";
 
-const TABS = [{ value: "flow", label: "Luồng" }, { value: "published", label: "Đã phát hành" }, { value: "versions", label: "Phiên bản" }, { value: "runs", label: "Lượt chạy" }, { value: "settings", label: "Cài đặt" }] as const;
+const TABS = [{ value: "flow", label: "Luồng" }, { value: "runs", label: "Lượt chạy" }, { value: "versions", label: "Phiên bản" }, { value: "settings", label: "Cài đặt" }] as const;
 type Tab = (typeof TABS)[number]["value"];
-const TAB_DEFAULT = { tab: "flow" as string };
-
+const TAB_DEFAULT = { tab: "flow" as string, step: "" };
 
 /** The same JSON whatever the order of keys (the server returns jsonb, which sorts them). */
 export const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
@@ -47,35 +48,34 @@ function useWide(): boolean {
   return wide;
 }
 
-/** The marks of a trial run per node: failed beats succeeded; a node that did not run has none. */
+/** The marks of a trial run per node: failed beats the rest; a node that did not run has none. */
 function marksOf(r: TestResult | null): Map<string, RunMark> {
   const m = new Map<string, RunMark>();
   for (const s of r?.steps ?? []) {
-    const prev = m.get(s.node_id);
-    if (prev === "failed") continue;
-    m.set(s.node_id, s.status === "succeeded" || s.status === "failed" || s.status === "skipped" ? s.status : s.status);
+    if (m.get(s.node_id) === "failed") continue;
+    m.set(s.node_id, s.status);
   }
   return m;
 }
 
-/** The issues of the check as a popover: each one jumps to its node. */
+/** The publish button when the flow has problems: it shows how many; the list jumps to the step of each one. */
 function CheckButton({ issues, onJump }: { issues: FlowIssue[]; onJump: (nodeId: string | null) => void }) {
   const [open, setOpen] = useState(false);
-  if (issues.length === 0) return <Badge tone="ok" data-testid="check-ok">Sẵn sàng phát hành</Badge>;
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       label="Việc cần sửa trước khi phát hành"
       width="w-96"
-      trigger={<button type="button" data-testid="check-button" className="inline-flex h-7 items-center gap-1 rounded-full border border-bad-border bg-bad-bg px-2.5 text-xs font-medium text-bad"><CircleAlert size={13} aria-hidden /> {issues.length} việc cần sửa</button>}
+      align="end"
+      trigger={<Button variant="secondary" data-testid="check-button" className="!border-bad-border !bg-bad-bg !text-bad"><CircleAlert size={14} aria-hidden /> {issues.length} lỗi cần sửa</Button>}
     >
       <ul className="flex flex-col" data-testid="check-list">
         {issues.map((i, n) => (
           <li key={n}>
             <button type="button" onClick={() => { setOpen(false); onJump(i.node_id); }} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-primary-soft">
               <CircleAlert size={14} aria-hidden className="mt-0.5 shrink-0 text-bad" />
-              <span>{i.message}{i.node_id ? <span className="ml-1 text-xs text-muted-foreground">({i.node_id})</span> : null}</span>
+              <span>{i.message}</span>
             </button>
           </li>
         ))}
@@ -92,6 +92,8 @@ export function AutomationPage() {
   return <Builder key={id} detail={q.data} />;
 }
 
+type Picker = { kind: "insert"; parent: string; slot: string } | { kind: "trigger" } | { kind: "change"; id: string } | null;
+
 function Builder({ detail }: { detail: AutoDetail }) {
   const id = detail.id;
   const qc = useQueryClient();
@@ -100,7 +102,6 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const wide = useWide();
   const catalogQ = useCatalog();
   const catalog = catalogQ.data;
-  const tables = useDatahubTables();
   const [tabState, setTab] = useUrlState(TAB_DEFAULT);
   const tab = (TABS.some((t) => t.value === tabState.tab) ? tabState.tab : "flow") as Tab;
 
@@ -112,10 +113,11 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const flowRef = useRef(flow);
   useEffect(() => { flowRef.current = flow; }, [flow]);
   const etag = useRef(detail.draft_etag);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => (tabState.step && detail.draft?.nodes?.some((n) => n.id === tabState.step) ? tabState.step : null));
+  const [picker, setPicker] = useState<Picker>(null);
+  const [panelTab, setPanelTab] = useState<"setup" | "check">("setup");
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [conflict, setConflict] = useState(false);
-  const [changing, setChanging] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [clip, setClip] = useState<FlowNode | null>(null);
   const [testOpen, setTestOpen] = useState(false);
@@ -126,6 +128,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const [deleting, setDeleting] = useState(false);
   const [jump, setJump] = useState<FocusRequest | null>(null);
   useReportSave("automation-draft", saveState, { prefix: "Đã lưu nháp lúc" });
+  useEffect(() => { if (tabState.step) setTab({ step: "" }); /* the step of the address was read once */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- saving the draft: a short wait after the last edit, one save at a time, a conflict stops it ---------------------------------------
   const dirty = useRef(false);
@@ -180,11 +183,12 @@ function Builder({ detail }: { detail: AutoDetail }) {
     qc.setQueryData(auKeys.one(id), fresh);
   };
 
+
   // ---- what the flow shows ---------------------------------------------------------------------------------------------------------------
   const issues = checkQ.data?.issues ?? [];
   const marks = useMemo(() => marksOf(result), [result]);
   const node = flow.nodes.find((n) => n.id === selected) ?? null;
-  const tableName = useCallback((tid: string) => tables.data?.find((t) => t.id === tid)?.name ?? null, [tables.data]);
+  const lk = useLookups([flow], catalog);
   const currentQ = useQuery({
     queryKey: [...auKeys.version("current"), id, detail.published_version],
     enabled: !!detail.published_version,
@@ -196,16 +200,21 @@ function Builder({ detail }: { detail: AutoDetail }) {
   });
   const unpublished = detail.published_version ? (currentQ.data ? stable(currentQ.data.flow) !== stable(flow) : false) : flow.nodes.length > 0;
 
+  const select = (nid: string | null) => { setSelected(nid); if (nid) setPicker(null); setPanelTab(result && nid && marks.has(nid) ? "check" : "setup"); };
   const insert = (parent: string, slot: string, type: NodeType) => {
     const nid = newNodeId(flow);
     const n: FlowNode = { id: nid, type, label: "", config: {} };
     edit((f) => insertAt(f, catalog, parent, slot, n));
+    setPicker(null);
     setSelected(nid);
+    setPanelTab("setup");
   };
   const addTrigger = (type: NodeType) => {
     const nid = "t1";
     edit(() => flowWithTrigger({ id: nid, type, label: "", config: {} }));
+    setPicker(null);
     setSelected(nid);
+    setPanelTab("setup");
   };
   const doRemove = (nid: string, branches: boolean) => {
     const before = flow;
@@ -229,8 +238,13 @@ function Builder({ detail }: { detail: AutoDetail }) {
   };
 
   const canvasApi: CanvasApi = {
-    catalog, flow, selected, issues, marks, readOnly, canPaste: !!clip, tableName,
-    onSelect: setSelected, onInsert: insert, onChange: (nid) => setChanging(nid), onDuplicate, onPaste, onRemove,
+    catalog, flow, selected, issues, marks, readOnly, canPaste: !!clip,
+    describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; },
+    adding: picker?.kind === "insert" ? { parent: picker.parent, slot: picker.slot } : null,
+    onSelect: select,
+    onAdd: (parent, slot) => { setSelected(null); setPicker({ kind: "insert", parent, slot }); },
+    onChange: (nid) => { setSelected(null); setPicker({ kind: "change", id: nid }); },
+    onDuplicate, onPaste, onRemove,
   };
 
   // ---- run, publish, status -------------------------------------------------------------------------------------------------------------
@@ -243,7 +257,9 @@ function Builder({ detail }: { detail: AutoDetail }) {
       setResult(r);
       setLastSample(v.sample);
       setTestOpen(false);
-      if (v.node_id) setSelected(v.node_id);
+      setPicker(null);
+      setSelected(v.node_id ?? r.steps.find((s) => s.status === "failed")?.node_id ?? r.steps[r.steps.length - 1]?.node_id ?? null);
+      setPanelTab("check");
     },
   });
   const testNode = (nid: string) => {
@@ -297,6 +313,14 @@ function Builder({ detail }: { detail: AutoDetail }) {
     setTab({ tab: "flow" });
   };
   const trig = triggerOf(flow);
+  const rename = useMutation({
+    mutationFn: async (name: string) => { const fresh = await getAutomation(id); return api<AutoDetail>("PATCH", `/automations/${id}`, { version: fresh.version, name }); },
+    onSuccess: (d) => { qc.setQueryData(auKeys.one(id), (old: AutoDetail | undefined) => (old ? { ...old, name: d.name, version: d.version } : d)); void qc.invalidateQueries({ queryKey: [AU, "list"] }); },
+    onError: (e) => notify.error(errorMessage(e)),
+  });
+  useCrumbs(detail.name, canEdit ? (n) => rename.mutate(n) : undefined);
+  useLeafChip(cur.status === "draft" ? "Nháp" : null);
+  const jumpTo = (nid: string | null) => { if (nid) { select(nid); setJump({ id: nid, n: Date.now() }); } };
   const actions = (
     <>
       <Menu trigger={<Button variant="ghost" className="!px-2" aria-label="Thêm tuỳ chọn" data-testid="auto-more"><MoreHorizontal size={20} aria-hidden /></Button>}>
@@ -306,20 +330,22 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <MenuItem danger disabled={!canEdit} onSelect={() => setDeleting(true)}><Trash2 size={16} aria-hidden /> Xoá automation</MenuItem>
       </Menu>
       {!readOnly && <Button variant="secondary" onClick={() => setTestOpen(true)} disabled={!trig} data-testid="auto-test"><Play size={14} aria-hidden /> Chạy thử</Button>}
-      {!readOnly && <Button onClick={() => pub.mutate()} loading={pub.isPending} disabled={!trig} data-testid="auto-publish"><Rocket size={14} aria-hidden /> Phát hành</Button>}
+      {!readOnly && (issues.length > 0 && trig ? <CheckButton issues={issues} onJump={jumpTo} /> : <Button onClick={() => pub.mutate()} loading={pub.isPending} disabled={!trig} data-testid="auto-publish">Phát hành</Button>)}
     </>
   );
+  const panelNode = node && wide && !(picker && !readOnly) ? node : null;
+  const pickerNode = picker?.kind === "change" ? flow.nodes.find((n) => n.id === picker.id) : null;
+  const sidePanel = !!panelNode || (!!picker && !readOnly);
+  const testText = result ? (result.status === "failed" ? "Có bước bị lỗi" : result.status === "skipped" ? "Luồng dừng sớm" : "Các bước đều chạy xong") : "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="automation-builder">
       <PageTitle actions={actions}>{detail.name}</PageTitle>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Segmented role="tab" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.label, testid: `tab-${t.value}` }))} />
-        <Badge tone={STATUS_TONE[cur.status]} data-testid="auto-status">{STATUS_LABEL[cur.status]}</Badge>
-        {unpublished && cur.status !== "draft" && <Badge tone="warn">Có thay đổi chưa phát hành</Badge>}
-        {tab === "flow" && trig && !readOnly && <CheckButton issues={issues} onJump={(nid) => { if (nid) { setSelected(nid); setJump({ id: nid, n: Date.now() }); } }} />}
-        <div className="ml-auto">
-          <Switch checked={cur.status === "active"} onChange={(v) => status.mutate(v ? "active" : "paused")} disabled={readOnly || cur.status === "draft" || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Đang tắt"} testid="auto-switch" className="!min-h-0 !py-0" />
+      <div className="flex items-end justify-between gap-4 border-b border-border-soft">
+        <UnderlineTabs className="!border-b-0" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.label, testid: `tab-${t.value}` }))} />
+        <div className="flex items-center gap-3 pb-1.5">
+          {unpublished && cur.status !== "draft" && <Badge tone="warn" data-testid="auto-unpublished">Có thay đổi chưa phát hành</Badge>}
+          {cur.status !== "draft" && <Switch checked={cur.status === "active"} onChange={(v) => status.mutate(v ? "active" : "paused")} disabled={readOnly || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Tạm dừng"} testid="auto-switch" className="!min-h-0 !items-center !py-0 !gap-2.5" />}
         </div>
       </div>
       {conflict && (
@@ -328,59 +354,73 @@ function Builder({ detail }: { detail: AutoDetail }) {
           <Button variant="secondary" onClick={() => void reload()}>Tải lại bản mới</Button>
         </div>
       )}
-      {!canEdit && <p className="rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground">Bạn chỉ xem được automation này.</p>}
+      {!canEdit && <p className="rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="readonly-note">{detail.kind === "tree" ? "Chỉ Admin hoặc chủ cây sửa được." : "Chỉ người tạo sửa được."}</p>}
       {tab === "flow" && (
         <div className="flex min-h-0 flex-1 gap-3">
-          <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border bg-workspace">
+          <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
             {trig ? (
-              <FlowCanvas api={canvasApi} focus={jump} />
+              <FlowCanvas api={canvasApi} focus={jump} fitKey={String(sidePanel)} />
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 p-6" data-testid="pick-trigger">
-                <h2 className="text-[15px] font-semibold">Chọn khi nào automation chạy</h2>
-                {readOnly ? <p className="text-sm text-muted-foreground">Luồng này chưa có bước nào.</p> : <div className="w-full max-w-sm rounded-card border border-border bg-card p-3 shadow-card"><NodeList catalog={catalog} triggers onPick={addTrigger} /></div>}
+              <div className="flex h-full flex-col items-center justify-center" style={{ backgroundImage: "radial-gradient(var(--color-border) 1.2px, transparent 1.2px)", backgroundSize: "18px 18px" }}>
+                {readOnly ? <p className="rounded-[10px] bg-card px-4 py-3 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p> : (
+                  <button type="button" data-testid="pick-trigger" onClick={() => { setSelected(null); setPicker({ kind: "trigger" }); }} className={cn("flex h-[84px] w-[300px] items-center justify-center gap-2 rounded-[14px] border-2 border-dashed bg-card text-[13px] font-semibold text-primary hover:border-primary-border", picker?.kind === "trigger" ? "border-primary" : "border-border")}>
+                    <Plus size={16} aria-hidden /> Chọn khi nào chạy
+                  </button>
+                )}
               </div>
             )}
             {result && (
-              <div className={cn("absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2 text-sm shadow-md", result.status === "failed" ? "border-bad-border bg-bad-bg text-bad" : "border-ok-border bg-ok-bg text-ok")} data-testid="test-banner" role="status">
-                <span className="font-medium">{result.status === "failed" ? "Chạy thử bị lỗi" : result.status === "skipped" ? "Chạy thử: luồng dừng sớm" : "Chạy thử xong"}</span>
-                {result.reason && <span className="min-w-0 truncate">{result.reason}</span>}
-                <span className="text-xs opacity-80">Đã huỷ hết thay đổi.</span>
-                <Button variant="ghost" className="ml-auto !min-h-8" onClick={() => setResult(null)}>Xoá kết quả</Button>
+              <div className="absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-3 py-2 text-[13px] shadow-md" data-testid="test-banner" role="status">
+                <Badge tone="primary">Chạy thử</Badge>
+                <span className="text-muted-foreground">Không lưu dữ liệu</span>
+                <span className={cn("font-medium", result.status === "failed" ? "text-bad" : "text-ok")}>{testText}</span>
+                {result.reason && <span className="min-w-0 truncate text-muted-foreground" title={result.reason}>{result.reason}</span>}
+                <Button variant="ghost" className="ml-auto !min-h-8" onClick={() => { setResult(null); setPanelTab("setup"); }} data-testid="test-close">Đóng chạy thử</Button>
               </div>
             )}
           </div>
-          {node && wide && (
+          {picker && !readOnly ? (
+            <PickerPanel
+              title={picker.kind === "trigger" ? "Chọn khi nào chạy" : picker.kind === "change" ? "Đổi bước" : "Thêm bước"}
+              catalog={catalog}
+              triggers={picker.kind === "trigger" || (picker.kind === "change" && !!pickerNode && pickerNode.type.startsWith("trigger."))}
+              exclude={pickerNode?.type}
+              onClose={() => setPicker(null)}
+              onPick={(t) => {
+                if (picker.kind === "trigger") addTrigger(t);
+                else if (picker.kind === "insert") insert(picker.parent, picker.slot, t);
+                else { const nid = picker.id; setPicker(null); edit((f) => changeType(f, catalog, nid, t)); setSelected(nid); setPanelTab("setup"); }
+              }}
+            />
+          ) : panelNode ? (
             <NodePanel
               flow={flow}
-              node={node}
+              node={panelNode}
               catalog={catalog}
+              lk={lk}
               issues={issues}
               readOnly={readOnly}
               automationId={id}
               published={!!cur.published_version}
-              secret={secrets[node.id] ?? null}
-              onSecret={(s) => setSecrets((m) => ({ ...m, [node.id]: s }))}
-              onPatch={(p) => edit((f) => patchNode(f, node.id, p))}
+              secret={secrets[panelNode.id] ?? null}
+              onSecret={(s) => setSecrets((m) => ({ ...m, [panelNode.id]: s }))}
+              onPatch={(p) => edit((f) => patchNode(f, panelNode.id, p))}
               onClose={() => setSelected(null)}
-              onRemove={() => onRemove(node.id)}
-              step={[...(result?.steps ?? [])].reverse().find((s) => s.node_id === node.id) ?? null}
-              onTestNode={() => testNode(node.id)}
+              onRemove={() => onRemove(panelNode.id)}
+              step={[...(result?.steps ?? [])].reverse().find((s) => s.node_id === panelNode.id) ?? null}
+              onTestNode={() => testNode(panelNode.id)}
               testing={run.isPending}
+              tab={panelTab}
+              onTab={setPanelTab}
             />
-          )}
+          ) : null}
         </div>
       )}
-      {tab === "published" && <PublishedTab automationId={id} version={cur.published_version} catalog={catalog} tableName={tableName} />}
-      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} tableName={tableName} canEdit={canEdit} onRestore={restore} />}
+      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} />}
       {tab === "runs" && <RunsTab automationId={id} />}
       {tab === "settings" && <SettingsTab detail={cur} canEdit={canEdit} />}
 
       {testOpen && <TestDialog flow={flow} onClose={() => setTestOpen(false)} busy={run.isPending} error={run.error} onRun={(sample) => run.mutate({ sample })} />}
-      {changing && (
-        <Modal title="Đổi bước" open onClose={() => setChanging(null)}>
-          <NodeList catalog={catalog} triggers={isTriggerType(flow.nodes.find((n) => n.id === changing)?.type ?? "")} exclude={flow.nodes.find((n) => n.id === changing)?.type} onPick={(t) => { const nid = changing; setChanging(null); edit((f) => changeType(f, catalog, nid, t)); setSelected(nid); }} />
-        </Modal>
-      )}
       {removing && <ConfirmDialog title="Xoá bước và các nhánh" message="Bước này có nhiều nhánh. Xoá sẽ xoá cả các bước nằm trong nhánh." confirmLabel="Xoá cả nhánh" onConfirm={() => { doRemove(removing, true); setRemoving(null); }} onClose={() => setRemoving(null)} />}
       {deleting && <ConfirmDialog title="Xoá automation" message={`Xoá "${detail.name}"? Các lượt chạy cũ vẫn còn trong lịch sử.`} confirmLabel="Xoá" busy={del.isPending} onConfirm={() => del.mutate()} onClose={() => setDeleting(false)} />}
       {published && (
@@ -401,4 +441,3 @@ function Builder({ detail }: { detail: AutoDetail }) {
     </div>
   );
 }
-

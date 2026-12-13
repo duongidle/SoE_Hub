@@ -2,16 +2,16 @@ import { PeopleField } from "@/components/ui/people-field";
 import { Select } from "@/components/ui/form";
 import { useConnections, useDatahubTables, useFormList, useMyLists, useTableColumns, useTemplates } from "./api";
 
-const none = <option value="">— Chọn —</option>;
+const none = <option value="">Chọn</option>;
 /** A value that is no longer in the list (a deleted table) stays visible so the person sees what is saved. */
-const keep = (value: string, known: boolean) => (value && !known ? <option value={value}>Mục không còn ({value.slice(0, 8)})</option> : null);
+const keep = (value: string, known: boolean) => (value && !known ? <option value={value}>Mục đã bị xoá</option> : null);
 
 export function TablePicker({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
   const q = useDatahubTables();
   const items = q.data ?? [];
   const groups = [...new Set(items.map((t) => t.datahub))];
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
       {none}
       {groups.map((g) => (
         <optgroup key={g} label={g}>
@@ -28,7 +28,7 @@ export function ColumnPicker({ tableId, value, onChange, label, dates, disabled 
   const all = q.data ?? [];
   const cols = dates ? all.filter((c) => c.type === "date" || c.type === "datetime" || c.type === "formula") : all;
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled || !tableId}>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled || !tableId}>
       {none}
       {cols.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
       {keep(value, cols.some((c) => c.key === value) || q.isLoading || !tableId)}
@@ -40,7 +40,7 @@ export function ListPicker({ value, onChange, label, disabled }: { value: string
   const q = useMyLists();
   const items = q.data ?? [];
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
       {none}
       {items.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       {keep(value, items.some((l) => l.id === value) || q.isLoading)}
@@ -52,7 +52,7 @@ export function TemplatePicker({ value, onChange, label, disabled }: { value: st
   const q = useTemplates();
   const items = q.data ?? [];
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
       {none}
       {items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       {keep(value, items.some((t) => t.id === value) || q.isLoading)}
@@ -64,7 +64,7 @@ export function FormPicker({ value, onChange, label, disabled }: { value: string
   const q = useFormList();
   const items = q.data?.items ?? [];
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
       {none}
       {items.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
       {keep(value, items.some((f) => f.id === value) || q.isLoading)}
@@ -76,8 +76,8 @@ export function ConnectionPicker({ value, onChange, label, disabled }: { value: 
   const q = useConnections();
   const items = q.data ?? [];
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
-      <option value="">Không dùng Kết nối</option>
+    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
+      <option value="">Không dùng kết nối</option>
       {items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       {keep(value, items.some((c) => c.id === value) || q.isLoading)}
     </Select>
