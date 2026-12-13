@@ -2,7 +2,7 @@ import { api, qs } from "@/lib/api";
 
 /** Calls of the period close, snapshot and policy-compare screens (Module 4 mục 9, 11, 12). The server decides every number; the screens only show them. */
 
-export type ReviewKind = "overdue_payment" | "received_unconfirmed" | "unmatched_receipt" | "com_cap_mismatch" | "com_blank" | "unchecked_source" | "stale_processing";
+export type ReviewKind = "overdue_payment" | "received_unconfirmed" | "unmatched_receipt" | "com_below_min" | "com_request_mismatch" | "com_blank" | "unchecked_source" | "stale_processing";
 export interface ReviewItem { kind: ReviewKind; table: "payments" | "receipts" | "ledger" | "deals"; row_id: string; deal_id: string | null; deal_name: string | null; detail: Record<string, unknown> }
 export interface PeriodReview { month: string; closed: boolean; lock_id: string | null; stale: boolean; total: number; counts: Record<string, number>; items: ReviewItem[] }
 export const periodReview = (month: string) => api<PeriodReview>("GET", `/deal/periods/review${qs({ month })}`);

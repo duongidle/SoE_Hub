@@ -53,7 +53,8 @@ const KIND_LABEL: Record<ReviewKind, string> = {
   overdue_payment: "Đợt quá hạn chưa xác nhận",
   received_unconfirmed: "Đợt đã có ngày hoặc số tiền về nhưng chưa xác nhận (thường do import)",
   unmatched_receipt: "Tiền về chưa ghép vào đợt nào",
-  com_cap_mismatch: "Tổng % com khác mức trần Tỉ lệ SoE",
+  com_below_min: "Tổng % com dưới mức tối thiểu",
+  com_request_mismatch: "Tổng % com khác % theo Request",
   com_blank: "Com trống (thiếu Level BC hoặc Performance BC)",
   unchecked_source: "Dòng do AI/API nhập chưa kiểm",
   stale_processing: "Deal Processing quá hạn đợt đầu lâu",
@@ -65,7 +66,8 @@ function detailText(it: ReviewItem): string {
   if (it.kind === "received_unconfirmed") { if (str(d.received_on)) parts.push(`về ${formatDate(str(d.received_on))}`); if (num(d.amount) !== null) parts.push(formatCurrency(num(d.amount))); }
   else if (it.kind === "overdue_payment") { if (str(d.due)) parts.push(`hạn ${formatDate(str(d.due))}`); if (num(d.planned) !== null) parts.push(formatCurrency(num(d.planned))); }
   else if (it.kind === "unmatched_receipt") { if (str(d.received_on)) parts.push(`nhận ${formatDate(str(d.received_on))}`); if (num(d.amount) !== null) parts.push(formatCurrency(num(d.amount))); if (str(d.payer)) parts.push(str(d.payer)); }
-  else if (it.kind === "com_cap_mismatch") { if (num(d.total) !== null) parts.push(`đã chia ${formatPercent(num(d.total))}`); if (num(d.cap) !== null) parts.push(`mức trần ${formatPercent(num(d.cap))}`); }
+  else if (it.kind === "com_below_min") { if (num(d.total) !== null) parts.push(`đã chia ${formatPercent(num(d.total))}`); if (num(d.min) !== null) parts.push(`tối thiểu ${formatPercent(num(d.min))}`); }
+  else if (it.kind === "com_request_mismatch") { if (num(d.total) !== null) parts.push(`đã chia ${formatPercent(num(d.total))}`); if (num(d.request) !== null) parts.push(`theo Request ${formatPercent(num(d.request))}`); }
   else if (it.kind === "unchecked_source") { if (str(d.source)) parts.push(`nguồn ${str(d.source)}`); }
   else if (it.kind === "stale_processing") { if (num(d.days) !== null) parts.push(`quá ${num(d.days)} ngày`); if (str(d.due)) parts.push(`hạn ${formatDate(str(d.due))}`); }
   return parts.join(" · ");
@@ -242,13 +244,15 @@ const KIND_HINT: Partial<Record<ReviewKind, string>> = {
   overdue_payment: "Xác nhận tiền về hoặc dời hạn từng đợt",
   unmatched_receipt: "Ghép vào đúng đợt thanh toán",
   unchecked_source: "Mở và xác nhận số liệu",
-  com_cap_mismatch: "Xem lại tỉ lệ com của deal",
+  com_below_min: "Xem lại tỉ lệ com của deal",
+  com_request_mismatch: "Xem lại tỉ lệ com của deal",
 };
 const KIND_TONE: Record<ReviewKind, string> = {
   overdue_payment: "bg-bad-bg text-bad",
   received_unconfirmed: "bg-warn-bg text-warn",
   unmatched_receipt: "bg-warn-bg text-warn",
-  com_cap_mismatch: "bg-bad-bg text-bad",
+  com_below_min: "bg-bad-bg text-bad",
+  com_request_mismatch: "bg-warn-bg text-warn",
   com_blank: "bg-bad-bg text-bad",
   unchecked_source: "bg-ai-bg text-ai",
   stale_processing: "bg-warn-bg text-warn",

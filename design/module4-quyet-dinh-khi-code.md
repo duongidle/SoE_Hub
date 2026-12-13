@@ -372,3 +372,11 @@ Thiết kế: Module 4 ghi chú "Sửa 13/12/2026", mục 4.5, 6, 9, 12, 14. S�
 - Com cố định lấy tham số có hiệu lực tại NGÀY TIỀN VỀ của đợt xác nhận (= Closing date), tính lúc sinh dòng (`fixedComOps` gọi `capFor` với `received_on` / ngày tiền về của đợt). Ô `Com cố định` của deal chỉ còn là cổng. Test đổi tham số giữa hai mốc: ngày dự kiến chốt tháng 10 (4tr), tiền về tháng 11 (6tr) → dòng 6tr.
 - Đợt huỷ xác nhận mà deal vẫn Won thì dòng chỉ sinh lại ở lần xác nhận kế: chấp nhận.
 - Dấu bù cây đổi sang `deal.com_rules_v2:<bảng Deals>` để cây đã bù ở bản đầu chạy lại phần mới (mọi bước idempotent). Đã chạy bù DB dev: công thức `Com` của Sổ com đã là bản có `Com cố định` (in ra so: `=IF([Trạng thái]="Tạm tính",IF([Com cố định]<>"",[Com cố định],IF([Com sale]="","",[Com sale]*[% com])),[Com cố định])`); `Doanh thu Tổng` của Index: 10/10 (bản chủ và 9 bản sao) có Data.
+
+
+**V1-L1 nửa B (web, 13/12/2026):**
+- Chốt kỳ: `ReviewKind` bỏ `com_cap_mismatch`, thêm `com_below_min` ("Tổng % com dưới mức tối thiểu", dòng chi tiết "đã chia X · tối thiểu Y") và `com_request_mismatch` ("Tổng % com khác % theo Request", "đã chia X · theo Request Y"); gợi ý nút "Xem lại tỉ lệ com của deal", màu đỏ cho dưới mức, vàng cho lệch Request. Bấm mục mở đúng deal theo đường chung của `ReviewList` (không code riêng theo loại).
+- Cảnh báo ở deal: khung vàng đầu tab Thông tin của `RowPanel` (`data-testid="com-warning"`), chỉ cho bảng `role_set === "deals"`, đọc cột vai trò `canh_bao_com` (server tính, rỗng thì không hiện; cột chỉ lớp Manager nên người khác không thấy). Web không tự tính lại.
+- Web không còn chặn nào theo `Tỉ lệ SoE` (grep `apps/web/src`: chỉ còn `cap_param` chung của trình sửa thuộc tính cột, là tính năng chung nên giữ). Lỗi trần do server trả vẫn hiện như cũ.
+- Cột `% com SoE theo Request` (Phần trăm), `KPI Data` (tiền), `Doanh thu Data` (công thức số, cùng kiểu các cột Doanh thu khác), `Com cố định`: kiểm bằng API, hiển thị theo kiểu cột sẵn có, không thêm code. `KPI Data` nằm cuối bảng Probation KPI (vị trí 34) trong view "Tất cả", phải cuộn ngang; muốn đặt cạnh `KPI Non-software` là việc kéo thả của Manager.
+- E2e có thể bị ảnh hưởng: không spec nào nhắc `com_cap`, `Tỉ lệ SoE`, `mức trần`, `review-group` (đã grep `apps/web/e2e` và `apps/web/test`); chưa chạy e2e.

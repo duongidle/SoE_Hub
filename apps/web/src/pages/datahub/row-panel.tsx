@@ -101,6 +101,9 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
   // The main value of the row for the header: what the first column shows (the name of the deal, the person...).
   const first = cols[0];
   const mainText = row && first ? displayText(first, row, ctx).trim() : "";
+  // The server computes "Cảnh báo com" (below the minimum, differs from the Request); the web only shows it.
+  const warnCol = session.table.role_set === "deals" ? cols.find((c) => c.role === "canh_bao_com") : undefined;
+  const comWarning = row && warnCol ? displayText(warnCol, row, ctx).trim() : "";
   const field = (c: Column) => <Field key={c.id} col={c} row={row!} level={level} session={session} ctx={ctx} />;
   return (
     <Drawer
@@ -119,6 +122,7 @@ export function RowPanel({ session, rowId, level, onClose, onNavigate }: { sessi
       ) : tab === "data" ? (
         <div className="flex flex-col gap-4">
           {level === "view" && <p className="rounded-md bg-muted px-3 py-2 text-sm">Bạn chỉ có quyền xem bảng này.</p>}
+          {comWarning && <p className="rounded-md border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn" role="status" data-testid="com-warning">{comWarning}</p>}
           {session.table.role_set === "deals" && <DealPaymentsPanel dealRow={row} dealsTableId={session.table.id} />}
           {own.length > 0 && <FieldGroup title={auto.length > 0 ? "Thông tin" : null}>{own.map(field)}</FieldGroup>}
           {auto.length > 0 && <FieldGroup title="Tự động tính">{auto.map(field)}</FieldGroup>}
