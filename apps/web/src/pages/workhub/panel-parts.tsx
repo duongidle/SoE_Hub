@@ -51,7 +51,7 @@ const HINTS = ["Xong thì có gì? · Việc từ đâu, ai yêu cầu? · Cần
 const MEETING_HINTS = ["Ghi biên bản họp. Gõ / để chèn checklist…"];
 
 /** The editor of one region of a task (Mô tả, Kết quả): the shared Notion-style editor (`RegionEditor`), files kept on the task. */
-export function RichField({ taskId, region, label, title, content, editable, meeting }: { /** A meeting: the result region is the minutes. */ meeting?: boolean; taskId: string; region: "description" | "result"; label: string; /** The heading shown above the text (the format bar sits at its right). */ title?: string; content: TaskContent | undefined; editable: boolean }) {
+export function RichField({ taskId, region, label, title, content, editable, meeting, attachments, drive }: { /** Files and Drive links of the region: their buttons share one row with the history button under the text. */ attachments?: AttachmentRef[]; drive?: DriveItem[]; /** A meeting: the result region is the minutes. */ meeting?: boolean; taskId: string; region: "description" | "result"; label: string; /** The heading shown above the text (the format bar sits at its right). */ title?: string; content: TaskContent | undefined; editable: boolean }) {
   const qc = useQueryClient();
   const attach = {
     upload: async (file: File) => {
@@ -81,6 +81,7 @@ export function RichField({ taskId, region, label, title, content, editable, mee
       editable={editable}
       hints={region === "description" ? HINTS : meeting ? MEETING_HINTS : undefined}
       attach={attach}
+      footer={attachments ? (history) => <Attachments taskId={taskId} region={region} items={attachments} drive={drive} editable={editable} leading={history} /> : undefined}
       save={async (json, text, version) => (await put<{ version: number }>(taskPath(taskId, `/content/${region}`), { text, json, version })).version}
       reload={async () => {
         const fresh = await api<{ contents: TaskContent[] }>("GET", taskPath(taskId));
@@ -101,7 +102,7 @@ interface DriveRef { doc_id: string; name: string; url: string; drive_icon: stri
 /** The Drive links of a task come with the task (`drive` of workspace.task.get), for a task with or without a list. */
 const driveOf = (items: DriveItem[], region: "description" | "result"): DriveRef[] => items.filter((d) => d.region === region).map((d) => ({ doc_id: d.doc_id, name: d.name, url: d.url, drive_icon: d.drive_icon ?? null }));
 
-export function Attachments({ taskId, region, items, drive: driveItems = [], editable }: { taskId: string; region: "description" | "result"; items: AttachmentRef[]; drive?: DriveItem[]; editable: boolean }) {
+export function Attachments({ taskId, region, items, drive: driveItems = [], editable, leading }: { /** First in the row of buttons (the history button). */ leading?: React.ReactNode; taskId: string; region: "description" | "result"; items: AttachmentRef[]; drive?: DriveItem[]; editable: boolean }) {
   const act = useAct();
   const drive = useDrivePick();
   const [local, setLocal] = useState<DriveRef[]>([]);
@@ -154,9 +155,21 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
       notify.error(e instanceof Error ? e.message : "Không tải được file.");
     }
   };
-  if (!editable && mine.length === 0 && links.length === 0) return null;
+  if (!leading && !editable && mine.length === 0 && links.length === 0) return null;
+  const iconBtn = "!min-h-8 !px-2 text-muted-foreground";
   return (
-    <div className="mt-2 flex flex-col gap-1.5" data-testid={`attachments-${region}`}>
+    <div className="flex flex-col gap-1.5" data-testid={`attachments-${region}`}>
+      <div className="flex items-center gap-1">
+        {leading}
+        {editable && (
+          <>
+            <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} data-testid={`file-input-${region}`} />
+            <Button variant="ghost" className={iconBtn} aria-label="Đính kèm file" title="Đính kèm file" onClick={() => input.current?.click()}><Paperclip size={15} aria-hidden /></Button>
+            {drive.shown && <Button variant="ghost" className={iconBtn} aria-label="Chọn từ Google Drive" title={drive.title} loading={drive.busy} onClick={() => void chooseDrive()} data-testid={`drive-pick-${region}`}><HardDrive size={15} aria-hidden /></Button>}
+            <Input value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void pasteLink(t); } }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pasteLink(paste); } }} placeholder="Dán link Google Drive" aria-label="Dán link Google Drive" className="!h-8 !min-w-0 !flex-1 !text-xs" data-testid={`drive-paste-${region}`} />
+          </>
+        )}
+      </div>
       {mine.map((a) => (
         <div key={a.file_id} className="flex min-h-11 items-center gap-2 rounded-lg border border-border-soft bg-card px-2.5 text-sm sm:min-h-9" data-testid="attachment">
           <Paperclip size={14} className="shrink-0 text-muted-foreground" aria-hidden />
@@ -181,14 +194,6 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
       ))}
       {busy.map((n) => <div key={n} className="px-2.5 text-xs text-muted-foreground">Đang tải lên {n}…</div>)}
       {docId && <DocDialog id={docId} onClose={() => setDocId(null)} onOpenTask={() => setDocId(null)} />}
-      {editable && (
-        <div className="flex flex-wrap items-center gap-2">
-          <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} data-testid={`file-input-${region}`} />
-          <Button variant="ghost" className="!min-h-8 !px-2 !text-xs !font-normal text-muted-foreground" onClick={() => input.current?.click()}><Paperclip size={14} aria-hidden />Đính kèm file</Button>
-          {drive.available && <Button variant="ghost" className="!min-h-8 !px-2 !text-xs !font-normal text-muted-foreground" loading={drive.busy} onClick={() => void chooseDrive()} data-testid={`drive-pick-${region}`}><HardDrive size={14} aria-hidden />Chọn từ Google Drive</Button>}
-          <Input value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void pasteLink(t); } }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pasteLink(paste); } }} placeholder="Dán link Google Drive" aria-label="Dán link Google Drive" className="!h-8 !w-44 !text-xs" data-testid={`drive-paste-${region}`} />
-        </div>
-      )}
     </div>
   );
 }

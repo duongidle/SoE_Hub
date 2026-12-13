@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Bold, CheckSquare, Italic, List, ListOrdered } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLatest } from "@/components/rich-editor/latest";
 import { MarkdownButtons, NotionEditorView, useNotionEditor } from "@/components/rich-editor/shell";
 import { Button, Modal } from "@/components/ui/form";
@@ -37,6 +37,8 @@ export interface RegionEditorProps {
   minHeight?: string;
   /** A heading for the region: the small format bar then sits at its right (Module 12 V1-B) instead of on top of the text. */
   title?: string;
+  /** Replaces the row under the text: gets the history button so the page can put it first in a row of its own buttons (task panel: files and Drive). */
+  footer?: (history: ReactNode) => ReactNode;
 }
 
 /**
@@ -156,7 +158,8 @@ export function RegionEditor(p: RegionEditorProps) {
           </div>
         )}
       </div>
-      <div className="flex justify-end">
+      {(() => {
+        const history = (
         <VersionHistoryButton
           target={{ objectType: p.object.type, objectId: p.object.id, region: p.region }}
           editable={p.editable}
@@ -165,7 +168,9 @@ export function RegionEditor(p: RegionEditorProps) {
           getVersion={() => version.current}
           onRestored={() => { void load(); void qc.invalidateQueries({ queryKey: [WS] }); }}
         />
-      </div>
+        );
+        return p.footer ? p.footer(history) : <div className="flex justify-end">{history}</div>;
+      })()}
       <RegionThreads target={target} region={p.region} focus={focus} />
       {commenting && editor && (
         <AnchorCommentDialog

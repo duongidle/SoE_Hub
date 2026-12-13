@@ -92,7 +92,7 @@ export function ListDocs({ list, doc, onDoc, onOpenTask }: { list: ListDetail; d
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">Cập nhật đến ngày<Input type="date" value={f.to} onChange={(e) => set("to")(e.target.value)} aria-label="Cập nhật đến ngày" disabled={searching} className="!w-auto" /></label>
           </div>
         </Popover>
-        {drive.available && open && <Button variant="secondary" loading={drive.busy} onClick={() => void chooseDrive()} data-testid="docs-drive-pick"><HardDrive size={15} aria-hidden />Chọn từ Google Drive</Button>}
+        {drive.shown && open && <Button variant="secondary" loading={drive.busy} title={drive.title} onClick={() => void chooseDrive()} data-testid="docs-drive-pick"><HardDrive size={15} aria-hidden />Chọn từ Google Drive</Button>}
       </div>
       {(searching || busy.length > 0) && <div className="flex flex-wrap items-center gap-2">
         {busy.map((n) => <span key={n} className="text-xs text-muted-foreground">Đang tải lên {n}…</span>)}

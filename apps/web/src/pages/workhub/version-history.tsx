@@ -74,7 +74,7 @@ export function VersionHistoryButton({ target, editable, flush, currentText, get
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" className="!min-h-8 text-xs" aria-label={`Lịch sử phiên bản`} data-testid={`versions-${target.region}`} onClick={() => void flush().then(() => setOpen(true))}><History size={13} className="mr-1" aria-hidden />Lịch sử phiên bản</Button>
+      <Button variant="ghost" className="!min-h-8 !px-2 text-muted-foreground" aria-label="Lịch sử phiên bản" title="Lịch sử phiên bản" data-testid={`versions-${target.region}`} onClick={() => void flush().then(() => setOpen(true))}><History size={15} aria-hidden /></Button>
       {open && <VersionDialog target={target} editable={editable} currentText={currentText} getVersion={getVersion} onRestored={() => { setOpen(false); onRestored(); }} onClose={() => setOpen(false)} />}
     </>
   );

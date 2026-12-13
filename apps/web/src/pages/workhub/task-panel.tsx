@@ -19,7 +19,7 @@ import { idToPath } from "@soe/shared";
 import { del, patch, post, put, taskPath, useAct, useListNames, useMyLists, usePeopleByIds, useTask, useTaskHistory } from "./api";
 import { DuePicker, PersonSelect, PersonValue, PriorityPicker } from "./fields";
 import { dueText, estimateText, isOpenStatus, isOverdue, PRIORITY_LABEL, STATUS_LABEL, vnDateOf, vnStamp, vnToday, vnTime } from "./model";
-import { Attachments, HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor, TaskDialog } from "./panel-parts";
+import { HistoryList, ReasonDialog, RecurrenceEditor, RichField, TagEditor, TaskDialog } from "./panel-parts";
 import { Comments } from "./comments";
 import { ApprovalChain, ForwardDialog, type ForwardKind } from "./approval-actions";
 import { RowField } from "./row-bits";
@@ -377,14 +377,12 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           </div>
 
           <section aria-label="Mô tả" className="flex flex-col gap-1.5">
-            <RichField taskId={t.id} region="description" label="Mô tả" title="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} />
+            <RichField taskId={t.id} region="description" label="Mô tả" title="Mô tả" content={t.contents.find((c) => c.region === "description")} editable={ownEdit} attachments={t.attachments} drive={t.drive} />
             <RegionFields taskId={t.id} fields={t.fields} region="description" track={track} rowId={rowId} />
-            <Attachments taskId={t.id} drive={t.drive} region="description" items={t.attachments} editable={ownEdit} />
           </section>
           <section aria-label="Kết quả" className="flex flex-col gap-1.5">
-            <RichField taskId={t.id} region="result" label="Kết quả" title={t.kind === "meeting" ? "Biên bản" : "Kết quả"} meeting={t.kind === "meeting"} content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} />
+            <RichField taskId={t.id} region="result" label="Kết quả" title={t.kind === "meeting" ? "Biên bản" : "Kết quả"} meeting={t.kind === "meeting"} content={t.contents.find((c) => c.region === "result")} editable={open && (ownEdit || asgEdit || watching)} attachments={t.attachments} drive={t.drive} />
             <RegionFields taskId={t.id} fields={t.fields} region="result" flag={resultFlag} track={track} rowId={rowId} />
-            <Attachments taskId={t.id} drive={t.drive} region="result" items={t.attachments} editable={open && (ownEdit || asgEdit || watching)} />
           </section>
 
           {!t.parent_id && !(t.kind === "meeting" && t.children.length === 0) && (
