@@ -43,7 +43,7 @@ type ToolMeta = { id: ToolId; icon: React.ReactNode; label: string; count?: numb
 type ToolId = "filter" | "sort" | "group" | "columns" | "colors" | "time" | "density";
 /** The tools that move into the "..." menu when the line is too narrow, the least used first (design module12 12H-4). */
 /** Tools drawn as an icon alone, with their name in the tooltip and the accessible name. */
-const ICON_ONLY = new Set<ToolId>(["columns", "colors", "time", "density"]);
+const ICON_ONLY = new Set<ToolId>(["density"]);
 const FOLD_ORDER: ToolId[] = ["density", "colors", "time", "columns", "group"];
 /** The width the line needs (without the period button) with the search open, then with it folded, then one more tool folded each step. */
 /** The look of a button of the toolbar line (mockup `.lark-tool`, design module12 12H-15): 28px, radius 7px, 12px text, 10px of side padding. */
@@ -80,7 +80,7 @@ export function ViewTools({ columns, config, dead, change, search, onSearch, onC
     filter: { id: "filter", icon: icon(Filter), label: "Lọc", count: filterN, active: filterN > 0 },
     sort: { id: "sort", icon: icon(ArrowUpDown), label: "Sắp xếp", count: sortN, active: sortN > 0 },
     group: { id: "group", icon: icon(Group), label: "Nhóm", count: groupN, active: groupN > 0 },
-    columns: { id: "columns", icon: icon(EyeOff), label: hiddenCount ? `Ẩn ${hiddenCount} cột` : "Ẩn cột", active: hiddenCount > 0 || frozen > 0, ariaLabel: hiddenCount ? `Ẩn cột, ${hiddenCount} cột đang ẩn` : "Ẩn cột" },
+    columns: { id: "columns", icon: icon(EyeOff), label: hiddenCount ? `Cột · ${hiddenCount} ẩn` : "Cột", active: hiddenCount > 0 || frozen > 0, ariaLabel: hiddenCount ? `Ẩn cột, ${hiddenCount} cột đang ẩn` : "Ẩn cột" },
     colors: { id: "colors", icon: icon(PaintBucket), label: "Tô màu", count: colorN, active: colorN > 0 },
     time: { id: "time", icon: icon(CalendarRange), label: "Thời gian", active: !!config.time_filter },
     density: { id: "density", icon: icon(Rows3), label: `Mật độ: ${ROW_HEIGHT_LABELS[rowHeight]}` },

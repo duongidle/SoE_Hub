@@ -9,6 +9,7 @@ import { notify } from "@/components/ui/toast";
 import { createView, deleteView, dhKeys, resetView, updateView } from "@/lib/datahub/api";
 import type { Level } from "@/lib/datahub/types";
 import type { ViewConfig, ViewDto } from "@/lib/datahub/view-config";
+import { useCrumbs } from "@/lib/page-chrome";
 import { cn } from "@/lib/utils";
 
 type Views = { views: ViewDto[]; last_view_id: string | null };
@@ -19,11 +20,12 @@ export const viewLabel = (v: Pick<ViewDto, "name">): string => (v.name === "Dạ
 const TAB = "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px]";
 
 /**
- * The strip of views above the table (V1-D): the table name in bold, then the views as tabs ("Dạng bảng" shown as "Tất cả"), "+" to add one; the open tab is
+ * The strip of views above the table (V1-D): the views as tabs (the table name is in the top bar) ("Dạng bảng" shown as "Tất cả"), "+" to add one; the open tab is
  * the colour of the card under it and carries its "..." menu (rename, copy, reset to the shared setting, move, delete). Views that do not fit go to "+N".
  */
 export function ViewSwitcher({ tableId, tableName, views, currentId, access, onSelect, currentConfig }: { tableId: string; tableName: string; views: ViewDto[]; currentId: string; access: Level; onSelect: (id: string) => void; currentConfig: ViewConfig }) {
   const qc = useQueryClient();
+  useCrumbs(tableName); // the table name is the last crumb of the top bar, not a label in front of the tabs
   const owner = access === "owner";
   const [dialog, setDialog] = useState<{ kind: "add" } | { kind: "rename"; v: ViewDto } | { kind: "delete"; v: ViewDto } | { kind: "copy"; v: ViewDto } | null>(null);
   const cur = views.find((v) => v.id === currentId);
@@ -82,9 +84,7 @@ export function ViewSwitcher({ tableId, tableName, views, currentId, access, onS
 
   return (
     <>
-      <div className="flex min-w-0 items-end pl-5 pr-5 pt-2" data-slot="view-switcher">
-        <span className="flex h-10 max-w-60 shrink-0 items-center truncate pl-1 pr-3.5 text-sm font-bold text-foreground" title={tableName} data-testid="view-table-name"><span className="truncate">{tableName}</span></span>
-        <span aria-hidden className="mb-3 h-5 w-px shrink-0 bg-border" />
+      <div className="flex min-w-0 items-end px-4 pt-2 lg:px-5" data-slot="view-switcher">
         <FitTabs
           inline
           items={views}
