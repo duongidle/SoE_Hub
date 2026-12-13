@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, jsonParam } from "@soe/shared";
+import { AppError, DH_OPTION_NAME_MAX, jsonParam } from "@soe/shared";
 import { parseStored, toDisplayFormula, walk, type Node } from "@soe/formula";
 import { defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
@@ -137,7 +137,7 @@ async function isTemplateTable(ctx: Ctx, tableId: string): Promise<boolean> {
   return res.rows.length > 0;
 }
 
-const OptionIn = z.object({ id: z.string().max(100).optional(), name: z.string().min(1).max(100), color: z.string().max(20).optional(), meaning: z.enum(OPTION_MEANINGS).optional() });
+const OptionIn = z.object({ id: z.string().max(100).optional(), name: z.string().normalize("NFC").min(1).max(DH_OPTION_NAME_MAX), color: z.string().max(20).optional(), meaning: z.enum(OPTION_MEANINGS).optional() });
 
 export const optionRenameOperations = [
   defineQuery({

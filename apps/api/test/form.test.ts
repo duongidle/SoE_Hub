@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
-import { fillToken, resetSpamState, SPAM } from "../src/modules/form";
+import { columnNameFor, fillToken, resetSpamState, SPAM } from "../src/modules/form";
 
 let t: TestApp;
 let org: Org;
@@ -464,6 +464,39 @@ describe("form: columns and tables", () => {
     expect((await a("form.form.get", { form_id: f.id })).state).toBe("open");
     await t.c.db.db.execute(sql`DELETE FROM dh_user_limits WHERE /*scope:system*/ user_id = ${org.userA1.id}::uuid`);
     await unlimit(t, org.userA1.id);
+  });
+});
+
+describe("form: nhãn dài và chuỗi NFD khi tạo cột (nợ Form ↔ Datahub)", () => {
+  it("lựa chọn 150 ký tự tạo được cột; câu hỏi 180 ký tự cắt tên cột ở ranh giới từ + …, vẫn duy nhất; nhãn NFD publish được", async () => {
+    const long = `${"Lựa chọn dài ".repeat(12)}kết`.slice(0, 150);
+    expect(long.length).toBe(150);
+    const nfd = "Đã tốt nghiệp".normalize("NFD");
+    const question = `${"Câu hỏi rất dài về nhiều thứ ".repeat(6)}`.trim().slice(0, 180);
+    const x = await newForm();
+    await a("form.form.save_draft", { form_id: x.id, config: cfgOf([
+      q("s", "single_select", { options: [{ label: long }, { label: nfd }] }),
+      { ...q("l1", "text"), label: question },
+      { ...q("l2", "text"), label: question },
+    ]) });
+    const made = (await a("form.question.create_columns", { form_id: x.id })).created as { question_id: string; column_name: string }[];
+    const names = made.filter((m) => m.question_id !== "s").map((m) => m.column_name);
+    expect(names).toHaveLength(2);
+    for (const n of names) { expect(n.length).toBeLessThanOrEqual(100); expect(n.endsWith("…") || n.endsWith("… (2)")).toBe(true); }
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(2);
+    const cols = (await a("datahub.table.get", { table_id: x.tableId })).columns as { key: string; type: string; config: { options?: { name: string }[] } }[];
+    const sel = cols.find((c) => c.type === "single_select")!;
+    expect(sel.config.options!.map((o) => o.name)).toEqual([long, nfd.normalize("NFC")]);
+    const pub = await a("form.form.publish", { form_id: x.id });
+    expect(pub.published_version).toBe(1);
+  });
+
+  it("columnNameFor: câu ngắn giữ nguyên, câu trống đặt Câu hỏi n, trùng thêm hậu tố số", () => {
+    const taken = new Set<string>();
+    expect(columnNameFor("Tên [bạn]", 1, taken)).toBe("Tên bạn");
+    taken.add("tên bạn");
+    expect(columnNameFor("Tên bạn", 1, taken)).toBe("Tên bạn (2)");
+    expect(columnNameFor("  ", 3, taken)).toBe("Câu hỏi 3");
   });
 });
 

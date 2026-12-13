@@ -205,18 +205,17 @@ export async function ensureVersionColumn(ctx: Ctx, acc: TableAccess): Promise<s
 // connecting a question to a column (design module7 2.3a)
 // ---------------------------------------------------------------------------------------------
 
-/** A column name from the text of a question: `[` `]` removed, 100 characters cut at a word, a taken name gets ` (2)`, ` (3)`... */
+/** A column name from the text of a question: NFC, `[` `]` removed, over 100 characters cut at a word and ended with "…", a taken name gets ` (2)`, ` (3)`... (the suffix fits inside the 100). */
 export function columnNameFor(label: string, position: number, taken: Set<string>): string {
-  let s = label.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
+  let s = label.normalize("NFC").replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
   if (!s) s = `Câu hỏi ${position}`;
   const cut = (x: string, max: number) => {
     if (x.length <= max) return x;
-    const head = x.slice(0, max);
+    const head = x.slice(0, max - 1);
     const sp = head.lastIndexOf(" ");
-    return (sp > max / 2 ? head.slice(0, sp) : head).trim();
+    return `${(sp > max / 2 ? head.slice(0, sp) : head).trim()}…`;
   };
-  s = cut(s, DH_NAME_MAX);
-  let name = s;
+  let name = cut(s, DH_NAME_MAX);
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${cut(s, DH_NAME_MAX - ` (${n})`.length)} (${n})`;
   return name;
 }

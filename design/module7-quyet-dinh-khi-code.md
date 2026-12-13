@@ -99,3 +99,8 @@
 - Ba tab lưu ở URL (`?muc=`, câu đang xem `?cau=`). Tóm tắt: ≤10 câu mở hết, nhiều hơn mở 4 câu đầu, hiện 25 câu mỗi lần; vòng tròn bên phải = % đúng (bài kiểm tra: xanh ≥80, vàng ≥50, đỏ dưới) hoặc % của lựa chọn nhiều nhất. "Sai nhiều nhất" sắp `correct_rate` tăng dần, câu không có tỉ lệ xuống cuối.
 - Câu hỏi: phím ←/→ đổi câu trừ khi đang ở ô nhập, danh sách chọn hay nút mở danh sách. Cá nhân: tên người trong danh sách lấy bằng `lookupPeople` theo `created_by` của `form.response.list` (danh sách chỉ có id); form công khai do tài khoản hệ thống điền nên hiện tên tài khoản đó, "Ẩn danh" chỉ khi `name` null.
 - Nhãn Đúng/Sai/Chờ chấm chỉ hiện ở câu có điểm tối đa > 0 (câu không chấm điểm, như "Người điền", không có nhãn). Bỏ bảng "Danh sách phản hồi" cũ và ô tìm trong phản hồi: tab Cá nhân và "Mở bảng" thay thế.
+
+### Nhãn dài, tên cột và NFC (14/12/2026)
+- Tên lựa chọn của cột chọn nâng từ 100 lên 200 ký tự (`DH_OPTION_NAME_MAX` ở `packages/shared/src/datahub.ts`; dùng ở `normalizeOptions`, `option-rename.ts`, kiểm ở web `column-config.ts`) cho khớp nhãn lựa chọn của form (200). Tên cột vẫn tối đa 100.
+- `columnNameFor` (`form/ops.ts`): câu dài cắt ở ranh giới từ và kết bằng "…"; trùng thì thêm hậu tố ` (n)` mà vẫn trong 100 ký tự (cắt lại từ câu gốc, không cắt chồng).
+- NFC ở nơi ghi: nhãn lựa chọn và nhãn câu hỏi của form (`form/config.ts`), tên lựa chọn (`OptionSchema`, `OptionIn`), tên cột (`DhNameSchema`) đều `.normalize("NFC")`, nên chuỗi NFD từ file ngoài không còn gây `option_missing` khi publish. Test: `form.test.ts` khối "nhãn dài và chuỗi NFD".

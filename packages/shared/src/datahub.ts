@@ -3,6 +3,8 @@ import { z } from "zod";
 /** Datahub constants shared by api and web (design module2). */
 
 export const DH_NAME_MAX = 100;
+/** Max length of the name of a select option (a form option label may be 200 characters, so the column must hold it). */
+export const DH_OPTION_NAME_MAX = 200;
 
 /**
  * Name of a datahub, table or column (design module2 section 2): trimmed, 1-100 characters, no `[` or `]`

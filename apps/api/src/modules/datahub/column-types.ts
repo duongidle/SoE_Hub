@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, COLUMN_TYPES, type ColumnType } from "@soe/shared";
+import { AppError, COLUMN_TYPES, DH_OPTION_NAME_MAX, type ColumnType } from "@soe/shared";
 import type { FieldType } from "@soe/db";
 import { assertColumnKey, CellError, OPTION_MEANINGS, type DhColumn, type PersonEntry, type SelectOption, type Stored } from "./types";
 import { MAX_PEOPLE, userAttrSchema, userAttrs, userIdsOf, type UserAttr } from "./user-values";
@@ -160,7 +160,7 @@ const emptyConfig = z.strictObject({});
 
 const OptionSchema = z.strictObject({
   id: z.string().regex(/^o_[a-z0-9]{4,12}$/, "Mã lựa chọn không hợp lệ.").optional(),
-  name: z.string().normalize("NFC").trim().min(1, "Tên lựa chọn không được để trống.").max(100, "Tên lựa chọn tối đa 100 ký tự."),
+  name: z.string().normalize("NFC").trim().min(1, "Tên lựa chọn không được để trống.").max(DH_OPTION_NAME_MAX, `Tên lựa chọn tối đa ${DH_OPTION_NAME_MAX} ký tự.`),
   color: z.string().trim().max(20).optional(),
   meaning: z.enum(OPTION_MEANINGS).optional(),
 });

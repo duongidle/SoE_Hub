@@ -17,13 +17,13 @@ export const columnTypeOf = (input: Input): string => (input === "scale" ? "numb
 export const isSelect = (input: string) => input === "single_select" || input === "multi_select";
 
 const BlockId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, "Mã khối chỉ gồm chữ, số, - và _ (tối đa 40 ký tự).");
-const Option = z.looseObject({ id: z.string().min(1).max(64).optional(), label: z.string().trim().min(1).max(200) });
+const Option = z.looseObject({ id: z.string().min(1).max(64).optional(), label: z.string().normalize("NFC").trim().min(1).max(200) });
 
 export const QuestionSchema = z.looseObject({
   id: BlockId,
   type: z.literal("question"),
   input: z.enum(INPUTS),
-  label: z.string().max(500).default(""),
+  label: z.string().normalize("NFC").max(500).default(""),
   description: z.string().max(2000).optional(),
   hint: z.string().max(300).optional(),
   required: z.boolean().optional(),

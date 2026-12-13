@@ -1,4 +1,4 @@
-import { DH_NAME_MAX, DhNameSchema } from "@soe/shared";
+import { DH_NAME_MAX, DH_OPTION_NAME_MAX, DhNameSchema } from "@soe/shared";
 import { ApiError } from "../api";
 import { nameKey } from "./cells";
 import type { Column, SelectOption } from "./types";
@@ -324,7 +324,7 @@ export function validateDraft(d: ColumnDraft, columns: Pick<Column, "id" | "name
     for (const [i, o] of d.options.entries()) {
       const nm = o.name.trim();
       if (!nm) return { ...e, options: `Lựa chọn thứ ${i + 1} chưa có tên. Điền tên hoặc xoá lựa chọn.` };
-      if (nm.length > 100) return { ...e, options: `Lựa chọn "${nm.slice(0, 30)}…" dài quá 100 ký tự.` };
+      if (nm.length > DH_OPTION_NAME_MAX) return { ...e, options: `Lựa chọn "${nm.slice(0, 30)}…" dài quá ${DH_OPTION_NAME_MAX} ký tự.` };
       const k = nameKey(nm);
       if (seen.has(k)) return { ...e, options: `Tên lựa chọn bị trùng: "${nm}".` };
       seen.add(k);
