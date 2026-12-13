@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
-import { formatCount, formatNumber } from "@soe/shared";
+import { formatCount, formatNumber, idFromPath } from "@soe/shared";
 import { Check, Flame, GitCompare, RefreshCw, ChevronsDownUp, ChevronsUpDown, Columns3, Copy, Download, Maximize2, Trash, Pencil, Plus, Redo2, Trash2, Undo2, Upload, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +99,7 @@ const VIEW_URL = { view: "" };
 function ViewHost({ table, data }: { table: TableDetail; data: { views: ViewDto[]; last_view_id: string | null } }) {
   const qc = useQueryClient();
   // The open view lives in the address (?view=<id>): a link sent to someone opens the same view; the table is in the path.
-  const [{ view: urlView }, setUrl] = useUrlState(VIEW_URL);
+  const [{ view: urlView }, setUrl] = useUrlState(VIEW_URL, ["view"]);
   const views = data.views;
   const view = views.find((v) => v.id === urlView) ?? views.find((v) => v.id === data.last_view_id) ?? views[0];
 
@@ -383,7 +383,8 @@ function OpenTable({ table, session, gridView, filtered, onClearFilters, rowSlot
   const [sel, setSel] = useState<{ ids: string[]; active: string | null }>({ ids: [], active: null });
   const [openRow, setOpenRow] = useState<string | null>(null);
   // `?row=<id>` (links of the close-period screen): open that row once, whatever filter the view has.
-  const wantedRow = (useSearch({ strict: false }) as { row?: string }).row;
+  const rawRow = (useSearch({ strict: false }) as { row?: string }).row;
+  const wantedRow = rawRow ? idFromPath(String(rawRow)) : undefined;
   const openedWanted = useRef<string | null>(null);
   useEffect(() => {
     if (!wantedRow || openedWanted.current === wantedRow) return;

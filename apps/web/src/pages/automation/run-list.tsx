@@ -41,7 +41,7 @@ const PAGE = 30;
  * "Không khớp điều kiện" runs stay hidden until the switch is on. `automationId` fixes the automation (the tab of the builder).
  */
 export function RunsList({ automationId }: { automationId?: string }) {
-  const [url, setUrl] = useUrlState(URL_DEFAULT);
+  const [url, setUrl] = useUrlState(URL_DEFAULT, ["auto"]);
   const autos = useQuery({ queryKey: auKeys.list("all"), enabled: !automationId, queryFn: () => listAutomations("all") });
   const range = RANGES.find((r) => r.value === url.range) ?? RANGES[1];
   const auto = automationId ?? (url.auto || undefined);

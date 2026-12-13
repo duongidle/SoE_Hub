@@ -101,7 +101,7 @@ export function PaymentsPage() {
   const { q, dots, receipts, ledger } = usePaymentTables();
   const manager = can(me, "deal:payment:write");
   // The tab and the deal in focus live in the address, so a link from a deal row ("Xem đợt thanh toán", "Xem com") lands on the right tab, already cut to that deal.
-  const [sp, setSp] = useUrlState({ tab: "", deal: "" });
+  const [sp, setSp] = useUrlState({ tab: "", deal: "" }, ["deal"]);
   const tab: Tab = sp.tab === "match" || sp.tab === "ledger" ? sp.tab : "dot";
   const setTab = (t: Tab) => setSp({ tab: t === "dot" ? "" : t });
   const [prefill, setPrefill] = useState<{ receiptId: string } | null>(null);

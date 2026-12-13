@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
-import { formatCurrency, formatDate, formatDateTime, formatPercent } from "@soe/shared";
+import { formatCurrency, formatDate, formatDateTime, formatPercent, idToPath } from "@soe/shared";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -221,7 +221,7 @@ function RowLink({ item }: { item: ReviewItem }) {
   const t = usePaymentTables();
   const id = item.table === "deals" ? t.deals?.id : item.table === "payments" ? t.dots?.id : item.table === "receipts" ? t.receipts?.id : t.ledger?.id;
   if (!id) return null;
-  return <Link to="/quan-ly-deal/$tableId" params={{ tableId: id }} search={{ row: item.row_id } as never} className="text-primary underline" data-testid="review-link">Mở dòng</Link>;
+  return <Link to="/quan-ly-deal/$tableId" params={{ tableId: id }} search={{ row: idToPath(item.row_id) } as never} className="text-primary underline" data-testid="review-link">Mở dòng</Link>;
 }
 
 const KINDS = Object.keys(KIND_LABEL) as ReviewKind[];

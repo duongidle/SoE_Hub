@@ -58,7 +58,7 @@ function NudgeButton({ r }: { r: Row }) {
 
 /** Overview of the people being onboarded (for Leader, Manager, followers): four figures, one filter bar, a table of people and, on the right, the plans in use. */
 export function OverviewBody() {
-  const [f, setF] = useUrlState(FILTERS);
+  const [f, setF] = useUrlState(FILTERS, ["team"]);
   const [assign, setAssign] = useState(false);
   const nav = useNavigate();
   const a = useOnbAccess();

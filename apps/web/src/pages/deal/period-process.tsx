@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { formatCurrency, formatDate } from "@soe/shared";
+import { formatCurrency, formatDate, idToPath } from "@soe/shared";
 import { ArrowLeft, Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui/form";
@@ -115,7 +115,7 @@ export function ProcessScreen({ kind, label, items, onClose, onChanged }: { kind
   const left = useMemo(() => items.filter((it) => !done.has(keyOf(it))).length, [items, done]);
   const rowLink = (it: ReviewItem) => {
     const id = it.table === "deals" ? tables.deals?.id : it.table === "payments" ? tables.dots?.id : it.table === "receipts" ? tables.receipts?.id : tables.ledger?.id;
-    return id ? <Link to="/quan-ly-deal/$tableId" params={{ tableId: id }} search={{ row: it.row_id } as never} className="text-sm text-primary underline">Mở dòng</Link> : null;
+    return id ? <Link to="/quan-ly-deal/$tableId" params={{ tableId: id }} search={{ row: idToPath(it.row_id) } as never} className="text-sm text-primary underline">Mở dòng</Link> : null;
   };
   const isDone = !!cur && done.has(keyOf(cur));
   const needPick = kind === "unmatched_receipt" && !chosen;

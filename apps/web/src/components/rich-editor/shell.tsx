@@ -1,4 +1,5 @@
 import { BubbleMenu, EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
+import { idToPath } from "@soe/shared";
 import { NodeSelection } from "@tiptap/pm/state";
 import { Bold, Code, Copy, Download, GripVertical, Italic, Link2, MessageSquarePlus, MoveDown, MoveUp, Strikethrough, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -59,7 +60,7 @@ export function useNotionEditor(o: NotionOptions): { editor: Editor | null; view
         },
         handleClick: (_v, _p, event) => {
           const task = (event.target as HTMLElement | null)?.closest?.("[data-type=taskMention]")?.getAttribute("data-id");
-          if (task) { window.open(`/workhub?viec=${encodeURIComponent(task)}`, "_blank", "noopener"); return true; }
+          if (task) { window.open(`/workhub?viec=${idToPath(task)}`, "_blank", "noopener"); return true; }
           const id = (event.target as HTMLElement | null)?.closest?.("[data-comment-anchor]")?.getAttribute("data-comment-anchor");
           if (id) ctxBox.current.onAnchorClick?.(id);
           return false;

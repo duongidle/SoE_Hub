@@ -39,7 +39,7 @@ function ListBody({ q, onOpen, showAuthor, filtered, onClear, emptyHint, emptyCt
 
 /** "Góp ý của tôi" (/gop-y): what I sent, with the status; a row opens the drawer with the thread. */
 export function MyFeedbackPage() {
-  const [s, set] = useUrlState({ kind: "", status: "", id: "" });
+  const [s, set] = useUrlState({ kind: "", status: "", id: "" }, ["id"]);
   const q = useFeedbackList("/feedback/mine", { kind: s.kind, status: s.status });
   const filtered = !!(s.kind || s.status);
   const [sending, setSending] = useState(false);
@@ -56,7 +56,7 @@ export function MyFeedbackPage() {
 
 /** "Feedback" (/quan-tri/feedback): the handler's inbox. New and Viewing by default, newest first, "Tải thêm" pages by cursor. */
 export function FeedbackInboxPage() {
-  const [s, set] = useUrlState({ kind: "", status: "open", id: "" });
+  const [s, set] = useUrlState({ kind: "", status: "open", id: "" }, ["id"]);
   const q = useFeedbackList("/feedback", { kind: s.kind, status: s.status });
   const filtered = !!s.kind || s.status !== "open";
   return (

@@ -191,7 +191,7 @@ function PinnedPane({ tab, filterSlot }: { tab: PinnedTab; filterSlot: HTMLEleme
 export function DashboardTabs() {
   const me = useMe().data;
   const qc = useQueryClient();
-  const [sp, setSp] = useUrlState({ tab: "", open: "" });
+  const [sp, setSp] = useUrlState({ tab: "", open: "" }, ["tab", "open"]);
   // The one-line filters of the open dashboard are drawn into this node of the tab row (12H-52).
   const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
   const tabsQ = useQuery({ queryKey: homeKeys.tabs, queryFn: listTabs });
@@ -220,11 +220,12 @@ export function DashboardTabs() {
   const active = sp.tab === SHARED ? SHARED : tabs.find((t) => t.id === sp.tab)?.id ?? tabs[0]?.id ?? SHARED;
   const current = tabs.find((t) => t.id === active) ?? null;
   const index = current ? tabs.indexOf(current) : -1;
-  const select = (id: string) => setSp({ tab: id, open: "" });
+  // The first tab is the default and needs no parameter in the address.
+  const select = (id: string) => setSp({ tab: id === (tabs[0]?.id ?? SHARED) ? "" : id, open: "" });
 
   const pin = (d: PickItem) => {
     commit([...tabs, { id: d.id, name: d.name, datahub_id: d.datahub_id, datahub_name: d.datahub_name, role: d.role }]);
-    setSp({ tab: d.id, open: "" });
+    setSp({ tab: tabs.length === 0 ? "" : d.id, open: "" });
     notify.ok(`Đã ghim "${d.name}"`);
   };
   const unpin = (t: PinnedTab) => {

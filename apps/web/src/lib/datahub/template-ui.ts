@@ -37,4 +37,5 @@ export function canEditColumnHere(table: Pick<TableDetail, "template_id" | "acce
 /** May this person add a column from the table? Template table: everyone who sees it (the column is theirs alone). */
 export const canAddColumnHere = (table: Pick<TableDetail, "template_id" | "access" | "kind">): boolean => table.kind !== "merged" && (isTemplateTable(table) || table.access === "owner");
 
-export const templatePageUrl = (templateId: string, columnKey?: string): string => `/quan-ly-deal/template?template=${encodeURIComponent(templateId)}${columnKey ? `&column=${encodeURIComponent(columnKey)}` : ""}`;
+export const templatePageUrl = (templateId: string, columnKey?: string): string => `/quan-ly-deal/template?template=${idToPath(templateId)}${columnKey ? `&column=${encodeURIComponent(columnKey)}` : ""}`;
+import { idToPath } from "@soe/shared";

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { idToPath } from "@soe/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -63,7 +64,7 @@ export function RowLink({ tableId, rowId, className, onClick }: { tableId: strin
     <Link
       to={i.deals ? "/quan-ly-deal/$tableId" : "/datahub/bang/$tableId"}
       params={{ tableId }}
-      search={{ row: rowId } as never}
+      search={{ row: idToPath(rowId) } as never}
       onClick={onClick}
       data-testid="row-link"
       className={cn("inline-flex min-w-0 max-w-full items-center gap-1 rounded-control px-1 text-sm font-medium text-primary hover:bg-primary-soft", className)}

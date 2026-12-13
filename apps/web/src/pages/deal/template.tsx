@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { idFromPath, idToPath } from "@soe/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArchiveRestore, Archive, ChevronDown, Info, Lock, Pencil, Plus, Search, ShieldCheck, Table2, Trash2, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -24,7 +25,8 @@ import { cn } from "@/lib/utils";
 
 /** `/quan-ly-deal/template`: the one page where template tables and their columns change (Module 4 mục 3.8). Nothing here is data; every change is previewed ("Áp dụng cho N người") and then reaches everyone in scope. */
 export function TemplatePage() {
-  const search = useSearch({ strict: false }) as { template?: string; column?: string };
+  const rawSearch = useSearch({ strict: false }) as { template?: string; column?: string };
+  const search = { ...rawSearch, template: rawSearch.template ? idFromPath(String(rawSearch.template)) : rawSearch.template };
   const nav = useNavigate();
   const meQ = useMe();
   const me = meQ.data;
@@ -34,7 +36,7 @@ export function TemplatePage() {
   const leaderIds = useMemo(() => [...new Set(list.map((t) => t.leader_id).filter((x): x is string => !!x))], [list]);
   const leadersQ = useQuery({ queryKey: ["tpl-leaders", leaderIds.join(",")], queryFn: () => lookupPeople({ ids: leaderIds }), enabled: leaderIds.length > 0 });
   const leaderName = (id: string | null) => (id ? (leadersQ.data?.find((p) => p.id === id)?.full_name ?? "…") : "");
-  const select = (id: string) => void nav({ href: `/quan-ly-deal/template?template=${encodeURIComponent(id)}`, replace: true });
+  const select = (id: string) => void nav({ href: `/quan-ly-deal/template?template=${idToPath(id)}`, replace: true });
 
   useEffect(() => {
     if (!search.template && list[0]) select(list.find((t) => !t.archived)?.id ?? list[0].id);

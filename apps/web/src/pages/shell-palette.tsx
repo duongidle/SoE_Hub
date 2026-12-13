@@ -1,4 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { idFromPath } from "@soe/shared";
 import { Banknote, CalendarCheck, ListChecks, Plus, StickyNote, Timer, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CommandPalette, useCommands, useSource, type PaletteItem, type PaletteSource } from "@/components/command-palette";
@@ -17,7 +18,9 @@ function useOpenDeal(): { table_id: string; row_id: string } | null {
   return useMemo(() => {
     const m = /^\/quan-ly-deal\/([^/]+)$/.exec(loc.pathname);
     const row = new URLSearchParams(loc.searchStr ?? "").get("row");
-    return m && UUID.test(m[1]!) && row && UUID.test(row) ? { table_id: m[1]!, row_id: row } : null;
+    const table = m ? idFromPath(m[1]!) : "";
+    const rowId = row ? idFromPath(row) : "";
+    return m && UUID.test(table) && UUID.test(rowId) ? { table_id: table, row_id: rowId } : null;
   }, [loc.pathname, loc.searchStr]);
 }
 
