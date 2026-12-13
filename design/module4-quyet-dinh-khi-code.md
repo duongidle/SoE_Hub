@@ -390,3 +390,7 @@ Thiết kế: Module 4 mục 11 ("Đã ký, chờ tiền về", sửa 13/12), Mo
 - **Dashboard mặc định:** chỉ số "Forecast đã ký (quý này)" dùng `time.match = "to_end"` (`default-dashboard.ts`). Bù cho dashboard đã sinh: `patchForecastMatchForAllTrees` (chạy ở `dealDefaultsBeat`, idempotent) chỉ đổi khi `time` còn đúng bản mặc định cũ (so JSON sau `parseChart`); chart Manager đã sửa thì để nguyên. Đã chạy trên DB dev (worker đã tự bù trước khi chạy tay: 0 chart còn lại).
 - **Không e2e:** spec có thể bị ảnh hưởng: `apps/web/e2e/stage4-5.spec.ts` (khối forecast), `stage12d2.spec.ts` (time range picker), spec dashboard cấu hình biểu đồ.
 - Test: `deal-forecast-overdue.test.ts` (đơn vị, không DB), `deal-period.test.ts` (quá hạn qua `deal.forecast`: kỳ hiện tại, quá khứ, tương lai, đợt đã về), `deal-com-columns.test.ts` (chart mặc định và bù). Cache chỉ số chỉ bị xoá bởi subscriber của worker; test đọc-ghi-đọc phải gọi `resetMetricCache()` trước khi đọc.
+
+## Guest nhiều team: cột theo người đọc (14/12/2026, Opus quyết)
+- Guest có grant nhiều team (nhiều Leader): các cột theo người đọc (công thức dùng ME/"của tôi", `scoped_keys`) bị bỏ khỏi cột Guest đọc được ở `loadTableAccess` (`access.ts`), nên không có trong schema, `cells`, lọc, sắp, xuất; trước đó hiện trống, dễ nhầm với "không có giá trị". Guest một team hoặc cả cây giữ nguyên. Test: `datahub-guest-table.test.ts` "several teams".
+- **Ghi nhận để sau:** phương án B (mỗi dòng lấy giá trị của Leader sở hữu team chứa dòng) chưa làm: chưa thấy trường hợp thật, và phải sửa `overlayRel` dùng chung.

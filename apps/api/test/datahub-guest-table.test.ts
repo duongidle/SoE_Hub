@@ -143,6 +143,26 @@ describe("team scope", () => {
     await mgrA("guest.grant.revoke", { id: g.id, version: g.version });
   });
 
+  it("several teams: the columns that hold one value per reader are left out (not shown blank); one team still sees them", async () => {
+    await mgrA("datahub.column.create", { table_id: x.tableId, name: "Người xem", type: "formula", config: { formula: "=ME()", result_type: "text" } });
+    await drainOutbox(t);
+    // a second Leader with a team of its own (userA2 is made a Leader for this test)
+    await t.c.db.db.execute(sql`UPDATE users SET roles = array_append(roles, 'leader') WHERE /*scope:system*/ id = ${org.userA2.id}::uuid AND NOT ('leader' = ANY(roles))`);
+    const cols = ["Tên", "Doanh thu", "Người xem"];
+    const base = { guest_user_id: org.guestData.id, data_type: "datahub_table", channels: ["web", "api"], options: { table_id: x.tableId, columns: cols } };
+    const one = await mgrA("guest.grant.create", { ...base, scope_leader_id: org.leaderA.id });
+    const names = async () => ((await guest("datahub.table.get", { table_id: x.tableId })).columns as { name: string }[]).map((c) => c.name);
+    expect(await names()).toEqual(["Tên", "Doanh thu", "Người xem"]);
+    const two = await mgrA("guest.grant.create", { ...base, scope_leader_id: org.userA2.id });
+    expect(await names()).toEqual(["Tên", "Doanh thu"]);
+    const viewKey = x.cols["Người xem"] ? x.cols["Người xem"]!.key : ((await mgrA("datahub.table.get", { table_id: x.tableId })).columns as { name: string; key: string }[]).find((c) => c.name === "Người xem")!.key;
+    const rows = await guest("datahub.row.list", { table_id: x.tableId, limit: 50 });
+    for (const r of rows.items as { data: Record<string, unknown> }[]) expect(Object.keys(r.data)).not.toContain(viewKey);
+    expect((await fails(guest("datahub.row.list", { table_id: x.tableId, fields: "Người xem" }))).code).toMatch(/invalid_filter|validation_error/);
+    await mgrA("guest.grant.revoke", { id: two.id, version: two.version });
+    await mgrA("guest.grant.revoke", { id: one.id, version: one.version });
+  });
+
   it("another Manager's Guest, or a Guest of nobody, gets nothing even with the table id", async () => {
     const other = as(t, org.guestSale.id);
     expect((await fails(other("datahub.table.get", { table_id: x.tableId }))).code).toBe("forbidden");

@@ -149,7 +149,7 @@ Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch,
 - **Đã xử lý 14/12 (việc nhỏ Dương giao):** Bruno `notification.action_summary` (a0169a1; `openapi.test` 6 pass); Form↔Datahub: tên lựa chọn cột 200, tên cột cắt có "…", NFC ở nơi ghi (78efbbd; `form` + `form-quiz` + `datahub-columns` + `datahub-column-ui` + web `column-config` 88 pass); `ensureTreeTemplates` một giao dịch + bù cây dựng dở (ba8a652; `deal-tree-templates-resume` 3 pass, `deal-defaults` + `deal-flexible-layout` + `notify-due-layout` + `workspace-templates` + `deal-period-rounding` + `workspace-next-task` pass); Guest `created_by/updated_by` và `com_split` gửi tay: đã sửa từ 4.7B (5b74252, c76a440, test `datahub-guest-table`, `deal-flexible-layout`), chỉ còn nằm nhầm ở danh sách nợ. Mỗi mục: `pnpm typecheck`, `pnpm lint` sạch.
 
 - Deal: việc tính lại nền xếp sau việc người dùng, chưa chống đói; đổi cây của một người tính lại 3,6 s; Manager chưa đặt được mốc cohort mặc định; Index của team chưa đọc từ `Doanh thu theo người`; ô lọc theo cột của biểu đồ chưa có nhóm Vai trò.
-- Guest (4.7A): nhiều team cùng cấp thì cột theo người đọc để trống (nguyên nhân: `access.ts` đặt `asUser` = chính Guest khi có nhiều Leader, mà Guest không có giá trị riêng; đúng như đã ghi ở 4.7A, chờ Opus quyết cách hiển thị); chưa có khoá ghép nhiều cột cho upsert (Opus quyết 22/11: không làm).
+- Khoá ghép nhiều cột cho upsert: Opus quyết 22/11 không làm.
 - Dashboard: người xem qua chia sẻ không tự tải lại khi dữ liệu đổi.
 - Onboarding: thông báo checkpoint đạt chỉ phát từ job quét 10 phút; tick của tuần bị dời bởi `week_break` giữ ngày cũ.
 - Chưa thử thật: chuyển cả cây bằng giao diện, Google Sheet, `docker-compose.yml`, đăng nhập Google (`design/ha-tang.md` mục 4).

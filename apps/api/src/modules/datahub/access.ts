@@ -250,8 +250,10 @@ export async function loadTableAccess(ctx: Ctx, tableId: string, need: Level = "
     const g = await guestTableView(ctx.db, u, tableId, channelOf(ctx.actor, opts.guest));
     if (g) {
       level = "view";
-      // Several teams: no Leader's values fit all of them, so the reader-scoped columns stay blank for this Guest (their own personal rows: none).
-      guest = { columns: g.columns, asUser: g.leaderIds ? (g.leaderIds.length === 1 ? g.leaderIds[0]! : u) : null };
+      // Several teams: no Leader's values fit all of them, so the reader-scoped columns are left out of what this Guest reads (not shown blank: a blank would pass for "no value").
+      const severalTeams = !!g.leaderIds && g.leaderIds.length > 1;
+      const columns = severalTeams ? new Set([...g.columns].filter((k) => !((r.scoped_keys as string[] | null) ?? []).includes(k))) : g.columns;
+      guest = { columns, asUser: g.leaderIds ? (g.leaderIds.length === 1 ? g.leaderIds[0]! : u) : null };
       if (g.leaderIds) guestIds = [...new Set((await Promise.all(g.leaderIds.map((l) => loadReader(ctx.db, l)))).flatMap((x) => x.ids))];
     }
   }
