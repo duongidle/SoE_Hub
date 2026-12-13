@@ -72,7 +72,7 @@ test("Mẫu: dùng mẫu tạo automation nháp", async () => {
   await expect(page.getByTestId("template-list")).toBeVisible();
   await page.getByTestId("template-use").first().click();
   await expect(page.getByTestId("automation-builder")).toBeVisible();
-  await expect(page.getByTestId("auto-status")).toHaveText("Nháp");
+  await expect(page.getByTestId("leaf-chip")).toHaveText("Nháp");
 });
 
 test("Lượt chạy: bộ lọc, lượt không khớp ẩn, mở chi tiết nếu có", async () => {
@@ -95,9 +95,7 @@ test("hộp webhook có link hướng dẫn Google Sheet", async () => {
   const page = s.page;
   await page.goto("/automation");
   await page.getByTestId("auto-create").click();
-  await page.getByTestId("auto-name").fill(`Webhook thử ${RUN}`);
-  await page.getByTestId("auto-create-submit").click();
-  await page.getByTestId("pick-trigger").getByText("Webhook").first().click();
+  await page.getByTestId("create-trigger.webhook").click();
   await page.getByTestId("flow-node").first().click();
   await expect(page.getByTestId("webhook-box").or(page.getByText("có sau khi phát hành"))).toBeVisible();
 });

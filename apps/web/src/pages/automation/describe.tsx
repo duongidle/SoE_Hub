@@ -48,7 +48,8 @@ const walk = (x: unknown, fn: (k: string, v: unknown) => void): void => {
 };
 
 /** Loads, once for a set of flows, the names the sentences need. Until a name is loaded the sentence shows "…", never the code. */
-export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups {
+/** `system`: the flows belong to a deal tree, whose tables (Deals, Đợt thanh toán) are not in the Datahub list but may be read. */
+export function useLookups(flows: Flow[], catalog: Catalog | undefined, opts: { system?: boolean } = {}): Lookups {
   const configs = configsOf(flows);
   const tableIds = new Set<string>();
   const peopleIds = new Set<string>();
@@ -70,18 +71,21 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
   const people = usePeopleByIds([...peopleIds]);
   const ids = [...tableIds].sort();
   const idsKey = ids.join();
-  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "table-meta", id], staleTime: 60_000, queryFn: () => getTable(id).then((tb) => ({ name: tb.name, columns: tb.columns })) })) });
+  // A table that is not in the person's Datahub list is not asked for (the answer would be a 404 in the console), unless it is a deal-tree flow.
+  const readable = (id: string) => (tables.data ? opts.system || tables.data.some((t) => t.id === id) : false);
+  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "table-meta", id], enabled: readable(id), staleTime: 60_000, queryFn: () => getTable(id).then((tb) => ({ name: tb.name, columns: tb.columns })) })) });
   const sig = cols.map((c) => c.dataUpdatedAt).join();
   return useMemo(() => {
     const pick = (loaded: boolean, name: string | undefined, gone: string) => (name ? name : loaded ? gone : PENDING);
     const colMap = new Map(ids.map((id, i) => [id, cols[i]?.data?.columns] as const));
+    const hidden = new Set(ids.filter((id) => !!tables.data && !readable(id)));
     const metaName = new Map(ids.map((id, i) => [id, cols[i]?.data?.name] as const));
     return {
       catalog,
-      table: (id) => (!isId(id) ? PENDING : pick(!!tables.data && !cols[ids.indexOf(id)]?.isFetching, tables.data?.find((x) => x.id === id)?.name ?? metaName.get(id), "bảng đã xoá")),
+      table: (id) => (!isId(id) ? PENDING : hidden.has(id) ? "bảng không xem được" : pick(!!tables.data && !cols[ids.indexOf(id)]?.isFetching, tables.data?.find((x) => x.id === id)?.name ?? metaName.get(id), "bảng đã xoá")),
       column: (tid, key) => {
         const cs = typeof tid === "string" ? colMap.get(tid) : undefined;
-        if (!cs) return PENDING;
+        if (!cs) return typeof tid === "string" && hidden.has(tid) ? "một cột" : PENDING;
         return cs.find((c) => c.key === key)?.name ?? "cột đã xoá";
       },
       list: (id) => (!isId(id) ? PENDING : pick(!!lists.data, lists.data?.find((x) => x.id === id)?.name, "list đã xoá")),
@@ -91,7 +95,7 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
       person: (id) => (!isId(id) ? PENDING : people.get(id)?.full_name ?? PENDING),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, tables.data, lists.data, forms.data, templates.data, conns.data, people, sig, idsKey]);
+  }, [catalog, tables.data, lists.data, forms.data, templates.data, conns.data, people, sig, idsKey, opts.system]);
 }
 
 // ---- operations: the group and the name in Vietnamese from the catalog -------------------------------------------------------------------

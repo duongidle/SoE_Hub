@@ -35,13 +35,16 @@ test("tạo từ trống, thêm bước, chèn biến, kiểm, phát hành", asy
   await page.getByRole("link", { name: "Automation" }).click();
   await expect(page.getByTestId("auto-create")).toBeVisible(); // a person with no automation sees the empty state, not the table
   await page.getByTestId("auto-create").click();
-  await page.getByTestId("auto-name").fill(`Thử builder ${RUN}`);
-  await page.getByTestId("auto-create-submit").click();
+  // Hộp tạo: chọn thẻ trigger "Có dòng mới", bản nháp có tên tự đặt và mở ngay với bảng cấu hình trigger.
+  await page.getByTestId("create-trigger.row.created").click();
   await expect(page.getByTestId("automation-builder")).toBeVisible();
-
-  // Chưa có trigger: chọn trigger đầu tiên (Có dòng mới).
-  await page.getByTestId("pick-trigger").getByText("Có dòng mới").click();
   await expect(page.getByTestId("flow-node")).toHaveCount(1);
+  await expect(page.getByTestId("node-panel")).toBeVisible();
+  // Đổi tên ngay trên breadcrumb.
+  await page.getByTestId("crumb-rename").click();
+  await page.getByTestId("crumb-rename-input").fill(`Thử builder ${RUN}`);
+  await page.getByTestId("crumb-rename-input").press("Enter");
+  await expect(page.getByTestId("crumb-rename")).toHaveText(`Thử builder ${RUN}`);
 
   // "+" ở cạnh: thêm "Gửi thông báo" qua ô tìm.
   await page.getByTestId("edge-plus").first().click();
@@ -71,7 +74,7 @@ test("cài đặt và tab phiên bản", async () => {
   await page.getByRole("tab", { name: "Cài đặt" }).click();
   await expect(page.getByTestId("settings-tab")).toBeVisible();
   await page.getByTestId("setting-cap").fill("500");
-  await page.getByTestId("setting-save").click();
+  await expect(page.getByTestId("setting-state")).toHaveText("Đã lưu"); // tự lưu sau một lúc
   await page.getByRole("tab", { name: "Phiên bản" }).click();
   await expect(page.getByText("Chưa có phiên bản")).toBeVisible();
 });

@@ -8,7 +8,7 @@ const pretty = (v: unknown): string => {
 };
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 
-const GENERIC: Record<string, string> = { skipped: "Bỏ qua khi chạy thử", ok: "Thành công", status: "Trạng thái", count: "Số lượng", id: "Mã", row_id: "Dòng", message: "Nội dung" };
+const GENERIC: Record<string, string> = { skipped: "Bỏ qua khi chạy thử", ok: "Thành công", status: "Trạng thái", count: "Số lượng", id: "Mã", row_id: "Dòng", message: "Nội dung", delivered: "Đã gửi" };
 
 const cell = (x: unknown): string => {
   if (x == null || x === "") return "(trống)";

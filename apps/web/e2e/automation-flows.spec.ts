@@ -88,9 +88,12 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   const page = sUsr.page;
   await page.goto("/automation");
   await page.getByTestId("auto-create").click();
-  await page.getByTestId("auto-name").fill(`Dòng mới thì báo ${RUN}`);
-  await page.getByTestId("auto-create-submit").click();
+  await page.getByTestId("create-trigger.row.created").click();
   await expect(page.getByTestId("automation-builder")).toBeVisible();
+  await page.getByTestId("crumb-rename").click();
+  await page.getByTestId("crumb-rename-input").fill(`Dòng mới thì báo ${RUN}`);
+  await page.getByTestId("crumb-rename-input").press("Enter");
+  await expect(page.getByTestId("crumb-rename")).toHaveText(`Dòng mới thì báo ${RUN}`);
   // The address holds a short code of the id; the API wants the full one.
   const found = (await usr.raw<{ data: { id: string; name: string }[] }>("/automations?limit=100")).data.find((x) => x.name === `Dòng mới thì báo ${RUN}`);
   const id = found?.id ?? "";
@@ -105,7 +108,7 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   await page.reload();
   await expect(page.getByTestId("flow-node")).toHaveCount(2);
   await page.getByTestId("auto-publish").click();
-  await expect(page.getByTestId("auto-status")).toHaveText("Đang chạy");
+  await expect(page.getByTestId("auto-switch")).toBeChecked();
   // Four rows: four runs (also used by the paging check below).
   for (let i = 1; i <= 4; i++) await usr.call("POST", `/tables/${tin.id}/rows`, { data: { Tên: `Dòng ${i}` } });
   await expect.poll(async () => (await runsOf(usr, id)).filter((r) => r.status === "succeeded").length, { timeout: 30_000 }).toBe(4);
@@ -117,6 +120,7 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   await expect(page.getByTestId("run-detail")).toHaveAttribute("data-status", "succeeded");
   await expect(page.getByTestId("run-canvas")).toBeVisible();
   await page.getByTestId("flow-node").last().click();
+  await page.getByTestId("step-panel").getByRole("tab", { name: "Đầu vào" }).click();
   await expect(page.getByTestId("step-panel")).toContainText("Có dòng mới");
   // The notifications arrived (one for each row).
   await expect
@@ -242,7 +246,7 @@ test("(d) Manager chủ cây: automation mẫu của cây, tắt rồi bật 'Nh
     await expect.poll(async () => (await mgr.call<{ status: string }>("GET", `/automations/${sample.id}`)).status).toBe("paused");
   }
   await sw.click();
-  await expect(page.getByTestId("auto-status")).toHaveText("Đang chạy");
+  await expect(sw).toBeChecked();
   expect((await mgr.call<{ status: string }>("GET", `/automations/${sample.id}`)).status).toBe("active");
   // Someone who does not own the tree: can neither read nor change it (another Manager, and a member of the tree).
   const cur = await mgr.call<{ version: number }>("GET", `/automations/${sample.id}`);

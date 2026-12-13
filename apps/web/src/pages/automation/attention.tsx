@@ -25,15 +25,15 @@ export function FailedCard({ run, compact }: { run: RunOut; compact?: boolean })
     onError: (e) => notify.error(errorMessage(e)),
   });
   return (
-    <li className="flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface" data-testid="attention-run">
+    <li className="relative flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="attention-run">
       <div className="flex items-start gap-3">
         <span aria-hidden className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-bad-bg text-bad"><CircleX size={17} /></span>
-        <Link to="/automation/luot-chay/$runId" params={{ runId: run.id }} aria-label={`Xem lượt lỗi của ${run.automation_name}`} className="min-w-0 flex-1">
+        <Link to="/automation/luot-chay/$runId" params={{ runId: run.id }} aria-label={`Xem lượt lỗi của ${run.automation_name}`} className="min-w-0 flex-1 after:absolute after:inset-0">
           <span className="block text-[13px] font-medium [overflow-wrap:anywhere]">{run.reason ?? "Lượt chạy bị lỗi."}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">{run.automation_name} · {eventText(run.trigger)} · {formatWhen(run.created_at)}</span>
         </Link>
       </div>
-      <div className="flex flex-wrap gap-2 pl-11">
+      <div className="relative z-10 flex flex-wrap gap-2 pl-11">
         <Button variant="secondary" onClick={() => retry.mutate()} loading={retry.isPending} data-testid="attention-retry"><RotateCcw size={14} aria-hidden /> Chạy lại</Button>
         <Button variant="ghost" onClick={() => void nav({ to: "/automation/luot-chay/$runId", params: { runId: run.id } })}>Mở</Button>
         {!compact && <Button variant="ghost" onClick={() => dismiss.mutate()} loading={dismiss.isPending} data-testid="attention-dismiss"><CheckCheck size={14} aria-hidden /> Đánh dấu đã xử lý</Button>}
@@ -46,15 +46,15 @@ export function FailedCard({ run, compact }: { run: RunOut; compact?: boolean })
 export function PausedCard({ a }: { a: PausedBrief }) {
   const nav = useNavigate();
   return (
-    <li className="flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface" data-testid="attention-paused-item">
+    <li className="relative flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="attention-paused-item">
       <div className="flex items-start gap-3">
         <span aria-hidden className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-warn-bg text-warn"><PauseCircle size={17} /></span>
-        <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="min-w-0 flex-1">
+        <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="min-w-0 flex-1 after:absolute after:inset-0">
           <span className="block text-[13px] font-medium [overflow-wrap:anywhere]">{a.paused_reason ?? "Automation này bị tạm dừng."}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">{a.name} · {formatWhen(a.updated_at)}</span>
         </Link>
       </div>
-      <div className="pl-11"><Button variant="secondary" onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })}>Mở</Button></div>
+      <div className="relative z-10 pl-11"><Button variant="secondary" onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })}>Mở</Button></div>
     </li>
   );
 }

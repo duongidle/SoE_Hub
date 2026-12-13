@@ -188,7 +188,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const issues = checkQ.data?.issues ?? [];
   const marks = useMemo(() => marksOf(result), [result]);
   const node = flow.nodes.find((n) => n.id === selected) ?? null;
-  const lk = useLookups([flow], catalog);
+  const lk = useLookups([flow], catalog, { system: detail.kind === "tree" });
   const currentQ = useQuery({
     queryKey: [...auKeys.version("current"), id, detail.published_version],
     enabled: !!detail.published_version,
@@ -418,7 +418,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
           ) : null}
         </div>
       )}
-      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} />}
+      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} tree={detail.kind === "tree"} canEdit={canEdit} onRestore={restore} />}
       {tab === "runs" && <RunsTab automationId={id} />}
       {tab === "settings" && <SettingsTab detail={cur} canEdit={canEdit} />}
 
