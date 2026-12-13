@@ -201,7 +201,7 @@ export function ListSettings({ list, me, onClose, onGone }: { list: ListDetail; 
   const [tab, setTab] = useState<TabId>("info");
   const items: { value: TabId; label: string }[] = [{ value: "info", label: "Thông tin" }, ...(list.kind === "team" ? [{ value: "team" as TabId, label: "Đội ngũ" }, { value: "rules" as TabId, label: "Duyệt và quyền" }] : []), { value: "sections", label: "Nhóm công việc" }, { value: "fields", label: "Trường" }];
   return (
-    <Modal title="Cài đặt list" open onClose={onClose} wide>
+    <Modal title={`Cài đặt list · ${list.name}`} open onClose={onClose} wide>
       <div data-testid="list-settings">
         {!list.can.manage && <p className="mb-3 rounded-card border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">Chỉ Quản lý list sửa được các mục này. Bạn vẫn ghim, đổi thư mục của tôi và rời list được.</p>}
         <Tabs value={tab} onChange={setTab} items={items} />

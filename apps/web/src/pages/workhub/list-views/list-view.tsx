@@ -41,7 +41,7 @@ function Group({ gid, label, sub, tone, children, empty }: { gid: string; label:
       {label && (
         <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-9">
           <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", shut && "-rotate-90")} />
-          <span className={cn("min-w-0 truncate text-xs font-semibold uppercase tracking-wide", tone === "bad" ? "text-bad" : "text-muted-foreground")}>{label}</span>
+          <span className={cn("min-w-0 truncate text-[13px] font-semibold", tone === "bad" ? "text-bad" : "text-foreground")}>{label}</span>
           {sub}
         </button>
       )}

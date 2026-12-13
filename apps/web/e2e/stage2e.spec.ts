@@ -3,7 +3,7 @@ import { toShort } from "@soe/shared";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, moreAction, expectMore, moreActions } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, moreAction, expectMore, moreActions, rowCount } from "./helpers";
 import { GridDriver } from "./grid";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 import { seedMany } from "./dh-fixtures";
@@ -182,7 +182,7 @@ test("bảng 10.000 dòng: cuộn, nhảy tới cuối, sửa ô, giá trị x�
   const owner = await sessionOf(browser, "owner");
   const pg = owner.page;
   await pg.goto(`/datahub/${bigDh}/${bigId}`);
-  await expect(pg.getByText("10.000 dòng", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(rowCount(pg, "10.000")).toBeVisible({ timeout: 60_000 });
   const g = new GridDriver(pg);
   const total = async (q = "") => (await ownerApi.raw<{ total: number }>(`/tables/${bigId}/rows?limit=1&include_total=true${q}`)).total;
   expect(await total()).toBe(10_000);
@@ -243,7 +243,7 @@ test("bảng 10.000 dòng: cuộn, nhảy tới cuối, sửa ô, giá trị x�
   expect(filtered).toBeGreaterThan(4000);
   expect(filtered).toBeLessThan(5000);
   await pg.reload();
-  await expect(pg.getByText(`${dotted(filtered)} dòng`, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rowCount(pg, dotted(filtered))).toBeVisible({ timeout: 30_000 }); // V1-D: the foot says "4.999 / 10.000 dòng" while a filter is on
   const sorted = await rowsOf(ownerApi, bigId, `&limit=3&filter=${encodeURIComponent(JSON.stringify(filter))}&sort=${encodeURIComponent(JSON.stringify([{ field: "Tiền", dir: "desc" }]))}`);
   expect(sorted[0]!.data[bigKeys.Tiền!]).toBe(999_999_999_999_999);
   expect(sorted[1]!.data[bigKeys.Tiền!]).toBe(9_999_000);
@@ -671,7 +671,7 @@ test("tìm dòng trùng trên bảng 10.000 dòng nhiều nhóm; xử lý hết 
   const owner = await sessionOf(browser, "owner");
   const pg = owner.page;
   await pg.goto(`/datahub/${dh.id}/${t}`);
-  await expect(pg.getByText("10.100 dòng", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(rowCount(pg, "10.100")).toBeVisible({ timeout: 60_000 });
   await moreAction(pg, "Tìm dòng trùng");
   const dd = dialog(pg, "Tìm dòng trùng");
   await dd.getByRole("checkbox", { name: "Mã" }).check();
@@ -690,13 +690,13 @@ test("tìm dòng trùng trên bảng 10.000 dòng nhiều nhóm; xử lý hết 
   const trash = await ownerApi.call<{ rows: unknown[]; total_rows?: number }>("GET", `/datahub/trash?table_id=${t}`);
   expect(trash.rows.length).toBeGreaterThan(0);
   await dd.getByRole("button", { name: "Đóng" }).first().click();
-  await expect(pg.getByText("2.600 dòng", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rowCount(pg, "2.600")).toBeVisible({ timeout: 30_000 });
 
   // Trash: a row deleted after the bulk clean-up comes back with its values, by the button of the dialog.
   const cell = await rpc<{ id: string }>("owner", "POST", `/tables/${t}/rows`, { data: { Mã: "Dòng sẽ xoá <b>x</b>", "Số thứ tự": 123_456_789_012 } });
   await rpc("owner", "DELETE", `/tables/${t}/rows/${cell.id}`);
   await pg.reload();
-  await expect(pg.getByText("2.600 dòng", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rowCount(pg, "2.600")).toBeVisible({ timeout: 30_000 });
   const inTrash = await ownerApi.call<{ rows: { id: string; row_no: number }[] }>("GET", `/datahub/trash?table_id=${t}`);
   const mine = inTrash.rows.find((r) => r.id === cell.id);
   expect(mine, "dòng vừa xoá phải nằm trong thùng rác").toBeDefined();

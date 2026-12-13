@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { JSONContent } from "@tiptap/react";
-import { Eye } from "lucide-react";
+import { Eye, Link2, MoreHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { PersonChip } from "@/components/ui/person";
-import { Button, ConfirmDialog, ErrorText, Input } from "@/components/ui/form";
+import { Avatar } from "@/components/ui/person";
+import { Button, buttonClass, ConfirmDialog, ErrorText, Input, PageTitle } from "@/components/ui/form";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api, ApiError, fmtTime } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CATEGORY_LABEL, headingsOf, RichView, StateBadge, TagChips, TYPE_LABEL } from "../library/common";
-import type { ArticleCard } from "./home";
+import { shortDate, type ArticleCard } from "./home";
 
 export interface ArticleDetail {
   id: string;
@@ -37,14 +38,22 @@ export function ArticleView({ content: c, state, meta, foot }: { content: Articl
         {c.for_sale && <Badge tone="ai">Cho sale</Badge>}
         {state !== "published" && <StateBadge state={state} />}
       </div>
-      <h1 className="mt-3 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl" data-testid="article-title">{c.title}</h1>
+      <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] sm:text-[32px]" data-testid="article-title">{c.title}</h1>
       {meta}
-      <p className="mt-4 text-[15px] leading-[1.75] text-muted-foreground [overflow-wrap:anywhere]">{c.summary}</p>
-      <div className="mt-3"><TagChips tags={c.tags} /></div>
-      <div className="mt-5 border-t border-border-soft pt-5"><RichView doc={c.body} /></div>
+      {c.summary && <p className="mt-5 text-base leading-[1.75] text-muted-foreground [overflow-wrap:anywhere]">{c.summary}</p>}
+      <div className="mt-6"><RichView doc={c.body} /></div>
+      {c.tags.length > 0 && <div className="mt-6"><TagChips tags={c.tags} /></div>}
       {foot}
     </div>
   );
+}
+
+/** Reading time in minutes (about 200 words a minute), counted from the text of the body. */
+function readMinutes(doc: JSONContent | null): number {
+  let words = 0;
+  const walk = (n: JSONContent) => { if (n.text) words += n.text.trim().split(/\s+/).filter(Boolean).length; n.content?.forEach(walk); };
+  if (doc) walk(doc);
+  return Math.max(1, Math.round(words / 200));
 }
 
 interface Feedback { mine: { helpful: boolean; reason: string | null } | null; summary: { yes: number; no: number; reasons: { reason: string; at: string }[] } | null }
@@ -62,10 +71,10 @@ function FeedbackBox({ id, isAuthor }: { id: string; isAuthor: boolean }) {
   const mine = q.data?.mine;
   const sum = q.data?.summary;
   return (
-    <section className="mt-8 flex flex-col gap-3 border-t border-border-soft pt-5" data-testid="article-feedback" aria-label="Góp ý bài">
+    <section className="flex flex-col gap-3" data-testid="article-feedback" aria-label="Góp ý bài">
       {!isAuthor && (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm font-medium">Bài này có hữu ích không?</span>
+          <span className="w-full text-sm">Bài này có hữu ích không?</span>
           <div className="flex gap-2">
             <Button variant="secondary" aria-pressed={mine?.helpful === true} className={cn(mine?.helpful === true && "border-primary-border bg-primary-soft text-primary")} loading={send.isPending && send.variables?.helpful === true} onClick={() => send.mutate({ helpful: true })} data-testid="fb-yes">Có</Button>
             <Button variant="secondary" aria-pressed={mine?.helpful === false} className={cn(mine?.helpful === false && "border-primary-border bg-primary-soft text-primary")} onClick={() => { setAsking(true); setReason(mine?.reason ?? ""); }} data-testid="fb-no">Chưa</Button>
@@ -141,19 +150,28 @@ export function ArticlePage() {
   if (!a) return <p className="text-sm text-muted-foreground">Đang tải...</p>;
   const c = a.content;
   const heads = headingsOf(c.body);
+  const goto = (text: string) => [...document.querySelectorAll("[data-testid=rich-view] h2, [data-testid=rich-view] h3")].find((e) => e.textContent === text)?.scrollIntoView({ behavior: "smooth" });
   return (
-    <div className="mx-auto max-w-[1100px]">
-      <article className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="min-w-0 rounded-card border border-border bg-card p-5 shadow-sm sm:p-8">
+    <div className="mx-auto max-w-[1210px]">
+      <PageTitle actions={<>
+        <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(window.location.href).then(() => notify.ok("Đã sao chép link")); }} data-testid="copy-link"><Link2 size={14} aria-hidden /> Sao chép link</Button>
+        {a.is_author && <Link to="/knowledge/soan/$id" params={{ id }} className={buttonClass({ variant: "secondary" })}>Sửa bài</Link>}
+        {(a.can_review || a.is_author) && (
+          <Menu trigger={<Button variant="ghost" aria-label="Thao tác khác" className="!px-2"><MoreHorizontal size={18} aria-hidden /></Button>}>
+            {a.can_review && <MenuItem onSelect={() => setConfirm("unpublish")} data-testid="unpublish">Gỡ xuất bản</MenuItem>}
+            <MenuItem onSelect={() => setConfirm("archive")} data-testid="archive">Lưu trữ</MenuItem>
+          </Menu>
+        )}
+      </>}>{c.category ? (CATEGORY_LABEL[c.category] ?? "Bài viết") : "Bài viết"}</PageTitle>
+      <article className="grid items-start gap-10 lg:grid-cols-[minmax(0,720px)_220px] lg:justify-between">
+        <div className="min-w-0 pt-4">
           <ArticleView
             content={c}
             state={a.state}
             meta={
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="article-meta">
-                <PersonChip person={{ id: a.author.id, full_name: a.author.name }} />
-                {a.published_at && <span>Xuất bản {fmtTime(a.published_at)}</span>}
-                {a.updated_at && <span>Cập nhật {fmtTime(a.updated_at)}</span>}
-                <span className="inline-flex items-center gap-1"><Eye size={14} aria-hidden />{a.view_count} lượt xem</span>
+              <div className="mt-4 flex items-center gap-3" data-testid="article-meta">
+                <Avatar name={a.author.name} size="md" className="!size-8" />
+                <span className="flex flex-col leading-snug"><span className="text-sm font-semibold">{a.author.name}</span><span className="text-[13px] text-muted-foreground">{a.updated_at ?? a.published_at ? `Cập nhật ${shortDate(a.updated_at ?? a.published_at)}, ` : ""}{readMinutes(c.body)} phút đọc</span></span>
               </div>
             }
             foot={
@@ -169,26 +187,20 @@ export function ArticlePage() {
               )
             }
           />
-          <div className="mx-auto max-w-[720px]"><FeedbackBox id={id} isAuthor={a.is_author} /></div>
         </div>
-        <aside className="flex flex-col gap-4 text-sm lg:sticky lg:top-2">
-          {(a.is_author || a.can_review) && (
-            <div className="flex flex-wrap gap-2">
-              {a.is_author && <Link to="/knowledge/soan/$id" params={{ id }} className="inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 font-medium hover:bg-primary-soft">Sửa</Link>}
-              {a.can_review && <Button variant="secondary" onClick={() => setConfirm("unpublish")} data-testid="unpublish">Gỡ xuất bản</Button>}
-              <Button variant="secondary" onClick={() => setConfirm("archive")} data-testid="archive">Lưu trữ</Button>
-            </div>
-          )}
+        <aside className="flex flex-col gap-5 pt-4 text-sm lg:sticky lg:top-2">
           {heads.length >= 3 && (
-            <nav aria-label="Mục lục" data-testid="toc" className="rounded-card border border-border bg-card p-4 shadow-sm">
-              <h2 className="mb-1 font-semibold">Mục lục</h2>
-              <ul className="flex flex-col gap-0.5">{heads.map((h, n) => <li key={n} className={h.level === 3 ? "pl-3" : ""}><button type="button" aria-current={activeHead === h.text ? "location" : undefined} className={cn("min-h-8 text-left hover:text-primary", activeHead === h.text ? "font-medium text-primary" : "text-muted-foreground")} onClick={() => [...document.querySelectorAll("[data-testid=rich-view] h2, [data-testid=rich-view] h3")].find((e) => e.textContent === h.text)?.scrollIntoView({ behavior: "smooth" })}>{h.text}</button></li>)}</ul>
+            <nav aria-label="Mục lục" data-testid="toc" className="flex flex-col gap-2 border-b border-border-soft pb-5">
+              <h2 className="text-xs font-medium text-muted-foreground">Trong bài</h2>
+              <ul className="flex flex-col border-l border-border-soft">{heads.map((h, n) => <li key={n}><button type="button" aria-current={activeHead === h.text ? "location" : undefined} className={cn("-ml-px min-h-[30px] w-full border-l-2 py-1 text-left leading-snug hover:text-primary", h.level === 3 ? "pl-6" : "pl-3", activeHead === h.text ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground")} onClick={() => goto(h.text)}>{h.text}</button></li>)}</ul>
             </nav>
           )}
+          <div className="flex flex-col gap-2 text-muted-foreground"><span className="inline-flex items-center gap-2"><Eye size={16} aria-hidden strokeWidth={1.8} />{a.view_count} lượt xem</span></div>
+          <FeedbackBox id={id} isAuthor={a.is_author} />
           {!!rel.data?.items.length && (
-            <section data-testid="related" className="rounded-card border border-border bg-card p-4 shadow-sm">
-              <h2 className="mb-1 font-semibold">Bài liên quan</h2>
-              <ul className="flex flex-col gap-1.5">{rel.data.items.map((r) => <li key={r.id}><Link to="/knowledge/$id" params={{ id: r.id }} className="[overflow-wrap:anywhere] text-primary hover:underline">{r.title}</Link></li>)}</ul>
+            <section data-testid="related" className="flex flex-col gap-2 border-t border-border-soft pt-5">
+              <h2 className="text-xs font-medium text-muted-foreground">Bài liên quan</h2>
+              <ul className="flex flex-col gap-2">{rel.data.items.map((r) => <li key={r.id}><Link to="/knowledge/$id" params={{ id: r.id }} className="[overflow-wrap:anywhere] text-foreground hover:text-primary">{r.title}</Link></li>)}</ul>
             </section>
           )}
         </aside>

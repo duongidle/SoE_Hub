@@ -30,8 +30,9 @@ export function FilterSearch({ value, onChange, placeholder, label, testid, clas
         placeholder={placeholder}
         aria-label={label}
         data-testid={testid}
-        className="min-h-11 w-full rounded-[11px] border border-border bg-card pl-9 pr-3 text-[13px] placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10 sm:min-h-[38px]"
+        className="min-h-11 w-full rounded-[10px] bg-card pl-9 pr-8 text-[13px] shadow-btn-secondary placeholder:text-faint focus:outline-none focus:shadow-[inset_0_0_0_1px_var(--primary),0_0_0_3px_var(--primary-soft)] sm:min-h-[36px]"
       />
+      <kbd aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border-soft px-1.5 text-[10px] leading-4 text-faint sm:block">/</kbd>
     </label>
   );
 }

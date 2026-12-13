@@ -1,0 +1,20 @@
+meta {
+  name: knowledge.article.feedback_get
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/knowledge/articles/{{id}}/feedback
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Góp ý của tôi về một bài, và (tác giả, người duyệt) tổng Có/Chưa cùng các lý do.
+  Quyền: `knowledge:article:read`.
+}

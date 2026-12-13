@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { GridDriver } from "./grid";
-import { API, Session, type ProjectName, chooseOption, closeSelect, openMore, openSelect } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, closeSelect, openMore, openSelect, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -104,15 +104,15 @@ test.afterAll(async () => {
   for (const s of sessions) await s.close();
 });
 
-test("menu theo vai trò: User, Leader, Manager có Quản lý Deal; Admin không (có Template Quản lý Deal); Datahub không lộ datahub Quản lý Deal", async () => {
+test("menu theo vai trò: User, Leader, Manager có Quản lý Deal; Admin không (có Mẫu Quản lý Deal); Datahub không lộ datahub Quản lý Deal", async () => {
   for (const s of [u1S, leadS, mgrS]) {
     await s.page.goto("/");
     await expect.poll(() => s.hasMenu("Quản lý Deal"), { message: s.name }).toBe(true); // the menu appears when the page has loaded the deal home
   }
   await adminS.page.goto("/");
   expect(await adminS.hasMenu("Quản lý Deal")).toBe(false);
-  await expect.poll(() => adminS.hasMenu("Template Quản lý Deal")).toBe(true);
-  expect(await u1S.hasMenu("Template Quản lý Deal")).toBe(false);
+  await expect.poll(() => adminS.hasMenu("Mẫu Quản lý Deal")).toBe(true);
+  expect(await u1S.hasMenu("Mẫu Quản lý Deal")).toBe(false);
 
   const pg = u1S.page;
   await pg.goto("/datahub");
@@ -120,27 +120,29 @@ test("menu theo vai trò: User, Leader, Manager có Quản lý Deal; Admin khôn
   await expect(pg.getByText("Quản lý Deal")).toHaveCount(1); // only the menu link
   // The menu opens the table list: Deals and Index come first.
   await u1S.clickMenu("Quản lý Deal");
-  await expect(pg.getByRole("tab", { name: "Deals" })).toBeVisible();
-  await expect(pg.getByRole("tab", { name: "Index" })).toBeVisible();
-  await expect(pg.getByRole("link", { name: /Template/ })).toHaveCount(0);
+  await expect(await sideLink(pg, "Deals")).toBeVisible();
+  await expect(await sideLink(pg, "Index")).toBeVisible();
+  await expect(pg.getByRole("link", { name: "Mẫu", exact: true })).toHaveCount(0);
   // An API caller gets the same list: the datahub is not in the Datahub list.
   const list = await u1Api.call<{ name: string }[]>("GET", "/datahubs?scope=all");
   expect(list.some((d) => d.name === "Quản lý Deal")).toBe(false);
-  // The manager sees the Template button.
+  // The manager has "Mẫu" in the "..." menu of the top bar (V1-D).
   await mgrS.clickMenu("Quản lý Deal");
+  await mgrS.page.getByTestId("page-more").click();
   await expect(mgrS.page.getByTestId("open-template-page")).toBeVisible();
 });
 
 test("Template: Manager tạo bảng, thêm cột, xem trước \"Áp dụng cho N người\" rồi xác nhận; thành viên thấy cột với nhãn Mẫu", async () => {
   const pg = mgrS.page;
   await pg.goto("/quan-ly-deal");
+  await pg.getByTestId("page-more").click();
   await pg.getByTestId("open-template-page").click();
   await expect(pg.getByTestId("template-list")).toBeVisible();
   await expect(pg.getByTestId("template-item").filter({ hasText: "Deals" }).first()).toBeVisible();
   await expect(pg.getByTestId("template-item").filter({ hasText: "Probation KPI" })).toBeVisible();
 
-  await pg.getByRole("button", { name: "Tạo bảng template" }).click();
-  const d = dialog(pg, "Tạo bảng template");
+  await pg.getByRole("button", { name: "Tạo bảng mẫu" }).click();
+  const d = dialog(pg, "Tạo bảng mẫu");
   await d.getByLabel("Tên bảng *").fill("Việc của team 4.3");
   await chooseOption(d.getByLabel("Quyền mặc định"), "edit_data");
   await d.getByRole("button", { name: "Tạo bảng" }).click();
@@ -151,7 +153,7 @@ test("Template: Manager tạo bảng, thêm cột, xem trước \"Áp dụng cho
 
   // Add a column: layer step with the preview, then the editor, then the confirmation with the same number.
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  const step = dialog(pg, "Thêm cột vào template");
+  const step = dialog(pg, "Thêm cột vào mẫu");
   const impact = await mgrApi.call<{ count: number }>("GET", `/datahub/templates/${tpl.id}/impact?layer=basic`);
   await expect(step.getByTestId("template-impact")).toHaveText(`Cột này sẽ hiện cho ${impact.count} người.`);
   await step.getByRole("button", { name: "Tiếp tục" }).click();
@@ -273,8 +275,8 @@ test("Template: Manager tạo bảng cho một team; Leader thấy bảng ở nh
   const pg = mgrS.page;
   await pg.goto("/quan-ly-deal/template");
   await expect(pg.getByTestId("template-list")).toBeVisible();
-  await pg.getByRole("button", { name: "Tạo bảng template" }).click();
-  const d = dialog(pg, "Tạo bảng template");
+  await pg.getByRole("button", { name: "Tạo bảng mẫu" }).click();
+  const d = dialog(pg, "Tạo bảng mẫu");
   await d.getByLabel("Tên bảng *").fill("Việc riêng của team");
   await chooseOption(d.getByLabel("Phạm vi"), "team");
   // A team table needs a Leader: the form says so before anything is sent.
@@ -291,9 +293,9 @@ test("Template: Manager tạo bảng cho một team; Leader thấy bảng ở nh
   expect(made.leader_id).toBe(uid("lead"));
   await expect.poll(async () => (await leadApi.call<{ name: string }[]>("GET", "/datahub/templates")).some((t) => t.name === "Việc riêng của team")).toBe(true);
   // A table of another tree's team is not offered: only Leaders of this tree are in the list.
-  await pg.getByRole("button", { name: "Tạo bảng template" }).click();
-  await chooseOption(dialog(pg, "Tạo bảng template").getByLabel("Phạm vi"), "team");
-  const leaderTrigger = dialog(pg, "Tạo bảng template").getByLabel("Leader của team");
+  await pg.getByRole("button", { name: "Tạo bảng mẫu" }).click();
+  await chooseOption(dialog(pg, "Tạo bảng mẫu").getByLabel("Phạm vi"), "team");
+  const leaderTrigger = dialog(pg, "Tạo bảng mẫu").getByLabel("Leader của team");
   const leaderList = await openSelect(leaderTrigger);
   await expect(leaderList.getByRole("option")).toHaveCount(2);
   await closeSelect(leaderList);
@@ -309,7 +311,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 
   // 1) A Người dùng column with two attributes.
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  await dialog(pg, "Thêm cột vào template").getByRole("button", { name: "Tiếp tục" }).click();
+  await dialog(pg, "Thêm cột vào mẫu").getByRole("button", { name: "Tiếp tục" }).click();
   let ed = dialog(pg, "Thêm cột");
   await ed.getByLabel(/Tên cột/).fill("Người làm");
   await chooseOption(ed.getByLabel("Kiểu cột"), { label: "Người dùng" });
@@ -339,7 +341,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 
   // 2) A column "gửi xuống": one value per person, filled by the system from the % attribute.
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  const step = dialog(pg, "Thêm cột vào template");
+  const step = dialog(pg, "Thêm cột vào mẫu");
   await chooseOption(step.getByLabel("Cách lưu giá trị"), "person");
   await chooseOption(step.getByLabel("Cột người tham gia"), { label: "Người làm" });
   await chooseOption(step.getByLabel("Thuộc tính gửi xuống"), { label: "Tỉ lệ" });
@@ -355,7 +357,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 
   // A column that cannot take the attribute is refused by the server in words (a text column cannot hold a %).
   await panel.getByRole("button", { name: "Thêm cột" }).first().click();
-  const step2 = dialog(pg, "Thêm cột vào template");
+  const step2 = dialog(pg, "Thêm cột vào mẫu");
   await chooseOption(step2.getByLabel("Cách lưu giá trị"), "person");
   await chooseOption(step2.getByLabel("Cột người tham gia"), { label: "Người làm" });
   await chooseOption(step2.getByLabel("Thuộc tính gửi xuống"), { label: "Tỉ lệ" });
@@ -370,7 +372,7 @@ test("Template: cột Người dùng có thuộc tính (vai trò, %, tổng tố
 test("Admin: Cài đặt → Template Quản lý Deal liệt kê bộ mặc định; JSON sai bị chặn trước khi gửi", async () => {
   const pg = adminS.page;
   await pg.goto("/quan-tri/cai-dat");
-  await pg.getByRole("link", { name: "Template Quản lý Deal" }).first().click();
+  await pg.getByRole("link", { name: "Mẫu Quản lý Deal" }).first().click();
   await expect(pg.getByTestId("deal-defaults")).toBeVisible();
   await expect(pg.getByRole("list", { name: "Các bảng của bộ mặc định" }).getByText(/^Deals/)).toBeVisible();
   const box = pg.getByLabel("Nội dung (JSON)");

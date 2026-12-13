@@ -991,3 +991,198 @@ Web Workhub vẽ lại theo mockup (khái niệm, không chép nguyên). Chức 
 - Họp: mục sidebar (`meetings`): `/workspace/tasks` với `assignee_id=me&kind=meeting`, nhóm theo hạn.
 - Inbox: tên hiển thị và tiêu chí thêm qua `workspace.inbox.get|set` (`inbox-prefs.tsx`, nút "Đổi tên và tiêu chí").
 - Chưa làm: điện thoại (thanh dưới 4 mục, bottom sheet xử lý Inbox, nút Báo xong ghim đáy, tap target 44px), các trạng thái TrangThai.dc.html (khung xương dạng dòng việc), giờ Focus trên dòng việc (server đã có `focus_minutes`), dialog quản lý tag theo mockup.
+
+### V1-D
+
+Tổng quan, Quản lý Deal, thanh trái chung Datahub/Deal, lưới, dashboard, Thanh toán và com, Chốt kỳ (chỉ web, không đổi chức năng, quyền, số liệu).
+
+- Tổng quan: khối "Cần bạn xử lý" (`home-action.tsx`, `notification.list tab=action`, tối đa 5 dòng, ẩn khi rỗng, "Xem tất cả" tới `/thong-bao?tab=action`). Hàng KPI vẽ trên một mặt chung có đường kẻ mảnh (`kpi-band` trong `dashboard/grid.tsx`), áp cho Tổng quan, dashboard Deal và Datahub. Hộp Ghim dashboard có ô tìm, nhóm Của tôi / Được chia sẻ, Ghim / Đã ghim.
+- Thanh trái "Bảng/Dashboard" là một thành phần (`datahub/side-nav.tsx`), dùng cho Datahub và Deal; thu về dải 52px, trạng thái ở localStorage `soe.sidenav.collapsed`; dưới 768px mặc định thu gọn. Shell cho các trang này tràn khung (`sideBar` trong `shell.tsx`).
+- Deal chỉ có một dashboard "Deals" (hệ thống đọc theo tên), nên mục này không có "+", không đổi tên, không xoá.
+- Nút trên thanh tiêu đề Deal: Thanh toán và com, Chốt kỳ; "Template" đổi tên "Mẫu" (theo V1-A) và nằm trong ⋯. Đổi thứ tự bảng/dashboard: "Chuyển lên/xuống" thay cho "sang trái/phải".
+- Dải view: tên bảng đậm, tab view, ⋯ trên tab đang mở. View mặc định "Dạng bảng" chỉ hiện là "Tất cả", tên lưu không đổi. Ẩn cột, Tô màu, Thời gian, Mật độ chỉ còn icon (tooltip và aria-label giữ tên đầy đủ). Cột Template có chấm tím nhạt thay chữ "Mẫu"; cột có icon theo kiểu.
+- Số dòng chuyển xuống chân bảng; khi đang lọc hiện "607 / 5.339 dòng" (thêm một lần gọi `rows` `limit=1, include_total` không lọc). Chip lọc nhanh có Xoá và "Lưu vào view" (`quickPatch` trong `deal-view.tsx`, AND với lọc của view).
+- Dashboard: thanh tiêu đề có tên và ⋯ (Đổi tên, Nhân bản, Chia sẻ…, Xuất JSON, Chuyển lên/xuống, Xoá); bên phải: thời gian, Lọc, Thêm biểu đồ, ⋯ (Nhập JSON, Thùng rác). Forecast bỏ các huy hiệu trùng.
+- Thanh toán và com: ba tab gạch chân; trạng thái chấm + chữ; hạn quá ngày (chưa về tiền) màu đỏ; xem "Chờ tiền về" xếp Quá hạn lên đầu rồi theo hạn; nút phụ "Xác nhận tiền về" ở cột cuối dòng chưa về, mở tab Ghép tiền về (xác nhận vẫn qua công cụ ghép). Dương hoãn: cột tick, thanh chọn nhiều, dải 4 chỉ số, nên không làm.
+- Chốt kỳ: danh sách theo 7 loại từ `period.review` (đếm, mở xem 4 dòng + "Xem thêm", mặc định đóng), cột phải có vòng tiến độ (loại đã sạch / 7) và nút "Chốt kỳ" mờ khi còn mục, kèm lý do; vẫn chốt được qua hộp xác nhận cũ. Nút "Chốt kỳ" chuyển từ thanh công cụ sang cột phải.
+- Màn xử lý lần lượt (`period-process.tsx`) chỉ cho ba loại có thao tác trực tiếp: đợt quá hạn, đợt đã về chưa xác nhận, tiền về chưa ghép. Phím X xác nhận, D dời hạn (chỉ đợt quá hạn, `payment.schedule` một đợt), J bỏ qua, ↑↓, Esc. Tự nhảy sang dòng chưa xong. Ngày và số tiền do người dùng nhập (mặc định lấy từ dòng, số tiền chưa VAT). "Nếu về thiếu" mặc định "split" như hộp Ghép tiền về và hiện (cùng hai nhãn) khi số tiền về nhỏ hơn số dự kiến. Tiền về chưa ghép lấy gợi ý từ `payment.match_candidates`: chỉ tự chọn khi có đúng một ứng viên, nhiều ứng viên thì phải chọn (nút và phím X khoá, lý do "Chọn đợt khớp trước"); `amount_received` = số tiền của khoản. Trước khi gửi, màn hiện dòng "Sắp xác nhận: ngày về, số tiền, đợt ghép"; không gửi giá trị đoán. Bốn loại còn lại (com lệch mức trần, com trống, nguồn chưa kiểm, Processing quá hạn) chỉ có "Mở dòng". Quyền vẫn Manager, server quyết mọi từ chối.
+
+### V1-F
+
+Web Onboarding, Knowledge, AI Hub. Mockup là concept; chỗ tinh chỉnh ghi dưới đây. Không đổi quyền, số liệu hay dữ liệu lưu.
+
+- **Onboarding Tổng quan:** dải 4 số liệu một mặt nền (Đang onboarding, Đúng tiến độ, Trễ hạn, Đã hoàn thành), bấm số để lọc. Mockup vẽ "Hoàn thành 90 ngày" và xu hướng nhỏ; app chưa có số theo thời gian nên dùng "Đã hoàn thành" (tổng). Bỏ thẻ "Sắp xong trong 2 tuần". Bảng cột Người mới, Tuần, Tiến độ (thanh + %), Trạng thái (chấm), Leader, thao tác; mỗi dòng 1 nút "Xem" + ⋯ ("Mở lộ trình"). Dòng trễ có "Nhắc Leader" (Opus quyết: không ghi "mentor"); tooltip tên người nhận; đã nhắc trong 24 giờ thì nút mờ, tooltip nói lúc nhắc; lỗi `rate_limited` báo "Đã nhắc trong 24 giờ qua". Cột phải "Lộ trình đang dùng" (tên + số người, bấm để lọc theo lộ trình). Thanh lọc giữ nguyên (Tôi theo dõi, Trễ, team, lộ trình, trạng thái). Nút đầu trang "Lộ trình và mẫu" đổi thành "Lộ trình".
+- **Trang Lộ trình và mẫu giữ:** BAN-GIAO ghi "bỏ hẳn", nhưng trang này là danh sách lộ trình có Nhân bản, Gắn cho nhân sự, Xoá (mockup không vẽ). Giữ, không chuyển hướng; chỉ trình sửa form dày được thay bằng bảng tuần (còn chế độ Danh sách). Hỏi Opus nếu muốn gỡ.
+- **Sửa lộ trình theo tuần:** mặc định `che=tuan`. Giai đoạn chọn bằng nút phân đoạn, mỗi tuần một cột (tên tuần, mục tiêu sửa tại chỗ, ⋯ = Tuần nghỉ / Xoá tuần), việc là thẻ kéo thả đổi tuần hoặc thứ tự trong cùng giai đoạn; kéo sang giai đoạn khác không làm (đổi giai đoạn qua hộp sửa việc, ô "Tuần" liệt kê mọi tuần). Bấm thẻ mở hộp có đủ mọi trường của form cũ (tên, loại, tuần, lặp, thứ, lặp tới tuần, hạn trong ngày, nhắc trước, link, form gắn, chia sẻ bảng, Xoá việc). Chấm màu của thẻ là **loại việc**, không phải trạng thái (lộ trình mẫu không có trạng thái làm); chú giải ở cột phải. Cột phải: Thông tin lộ trình (trạng thái, số tuần, việc, checkpoint), sửa tên và Xoá giai đoạn. Tên lộ trình, Checkpoint, Lưu lộ trình giữ ở thanh trên. Thẻ mới tạo mà đóng hộp khi chưa có tên thì bị bỏ.
+- **Knowledge:** bỏ thẻ tiêu đề lớn; cây trái: Tất cả, 2 danh mục, 2 loại (số đếm `knowledge.article.counts`), "Bài viết của tôi" (chỉ ai được đăng bài) — bấm vẽ danh sách bài của mình ngay trong trang (`?muc=cua-toi`); "Xem nhiều" dưới cây (bỏ khung thẻ). Bài mới nhất là thẻ nổi tối chỉ khi xem không tìm kiếm, không lọc, không xếp "Xem nhiều". Bỏ "Cho sale" khỏi cây (chưa có tham số lọc ở `knowledge.article.search`). Bỏ hàng lọc Danh mục/Loại ở đầu (đã ở cây).
+- **Đọc bài:** khổ 720, thân 15/1.75, thời gian không giây (V1-A), mục lục tô mục đang đọc (IntersectionObserver trên h2/h3). Góp ý "Có" / "Chưa" (Chưa mở ô 1 dòng lý do, 300 ký tự); tác giả không thấy nút (server từ chối `own_article`), thấy tổng "x người thấy hữu ích, y người thấy chưa" và danh sách lý do (không tên). Mockup có "18 người lưu": app không có tính năng lưu bài nên không vẽ.
+- **Lỗi bảng Markdown (nguyên nhân gốc ở server):** `fromMarkdown` (`publish/tiptap.ts`, đường bài do AI/MCP/API gửi Markdown) ghi rõ "Tables stay text" nên bảng thành đoạn chữ có dấu |. Sửa ở server: đọc bảng GFM thành nút bảng Tiptap; test `apps/api/test/publish-tiptap.test.ts`. Đường dán Markdown trong trình soạn web đã dùng `marked` GFM nên không lỗi. Bài đã lưu trước đây vẫn là đoạn chữ, tác giả cần sửa lại bảng. Style bảng chung: rộng 100%, 14px, tiêu đề căn trái.
+- **`/knowledge/viet` đứng ở "Đang tải…":** không có route `viet`; địa chỉ rơi vào `/knowledge/$id` với id "viet", API trả 4xx nhưng react-query thử lại 3 lần (khoảng 7 giây) nên chỉ thấy "Đang tải…". Sửa: (1) route `/knowledge/viet` mở trình soạn bài mới; (2) query bài không thử lại với lỗi 4xx (hiện lỗi ngay). Mặc định thử lại của toàn app không đổi.
+- **AI Hub:** bỏ thẻ tiêu đề lớn, thanh tìm + Nhóm + Sắp xếp một hàng, "Dùng với" + thẻ phổ biến một hàng; thẻ skill kiểu thẻ thư viện (icon, tên mono, mô tả 3 dòng, chấm nhóm/client/thẻ, chân phiên bản + lượt tải); vẫn "Sao chép lệnh cài" + "Xem". Ngăn chi tiết đã có 4 tab; lệnh cài (đúng chuỗi server sinh) nằm trong khối mã tối, nút sao chép giữ.
+- **Trạng thái rỗng:** Góp ý của tôi: "Gửi góp ý" mở hộp gửi góp ý; Bài làm của tôi: "Chưa có bài làm nào" + nút "Mở Dynamic Form".
+
+### V1-C2
+
+Phần còn lại của Workhub: giờ Focus, trạng thái, quản lý tag, bảng nhiệt Workload, điện thoại. Mockup là concept; chỗ tinh chỉnh ghi dưới.
+
+- **Giờ Focus trên dòng:** icon đồng hồ + giờ (`1h30`, `45p`) trước giờ ước, ẩn khi 0 và dưới 640px (giờ của chính người xem, server đã trả `focus_minutes`). Không thêm chú thích; tooltip "Giờ Focus của bạn".
+- **Trạng thái:** khung xương cùng bố cục dòng việc (tick tròn, thanh tên, thanh hạn) cho Hôm nay/Inbox/các màn việc, trang list, Việc theo deal. Rỗng: tiêu đề + một dòng gợi ý ở Hôm nay và Inbox ("Inbox trống: Mọi việc đã đủ list, hạn, ưu tiên và người nhận"). Lọc rỗng: "Không có việc khớp bộ lọc" + dòng "Đang lọc: Ưu tiên Cao · Đang mở" ghép từ bộ lọc đang bật. Lỗi: "Không tải được danh sách việc" + Thử lại. Không quyền: list 403/404 dùng `NoAccessState` ("List không còn hoặc bạn không có quyền xem" + dòng nhờ Quản lý list). Mockup có nút "Thêm việc"/"7 ngày tới" ở trạng thái rỗng Hôm nay: không làm (ô thêm việc và mục "7 ngày tới" đã nằm cạnh, nút thừa).
+- **Quản lý tag:** hộp "Tag" mở từ nút bánh răng ở tiêu đề khối Tag của thanh bên: ô tìm không dấu (tìm thì hiện phẳng theo đường dẫn), cây gập, mỗi dòng chấm màu, tên, "N việc", nhãn Chung/Riêng, menu ⋯ (Đổi tên, Đổi màu, Đổi tag cha, Đưa lên đầu cây, Xoá). Chân hộp: "Tag mới" (tên, loại Riêng/Chung, tag cha, màu), Đóng. Mockup có câu phụ dưới tiêu đề ("Tag chung cả cây thấy…"): bỏ (Dương hay xoá chú thích); nghĩa Chung/Riêng đã có ở nhãn và ô chọn loại. Kéo thả đổi cha vẫn ở thanh bên. Màu dùng sáu màu của list (`LIST_COLORS`) hoặc không màu. Khối Tag ở thanh bên giờ luôn hiện (kể cả chưa có tag) để có chỗ vào hộp quản lý. Server không đổi: `workspace.tag.create|update|delete` đã có; quyền tag chung do server quyết (web cho chọn "Chung", server từ chối nếu không đủ quyền, lỗi hiện nguyên văn).
+- **Bảng nhiệt Workload (Nhân viên của tôi):** `workspace.workload.staff` trả thêm `days` mỗi người: `planned_minutes`, `capacity_minutes` và `overloaded` của đúng từng ngày `WorkloadDay` trong khoảng hỏi (không tính lại; test khẳng định bằng đúng `workspace.workload.get` của từng người, và số ngày `overloaded` bằng `overloaded_days`). Màu ô: dưới hoặc bằng 80% sức chứa xanh, đến 100% vàng, hơn 100% đỏ (`overloaded` của server cũng là đỏ), ngày không có sức chứa và không có việc là xám "–" (`heatTone`). Ngưỡng 80% theo chú giải của mockup (mockup ghi "Dưới 80%" cho xanh; hệ thống ghi "đến 80%" bao gồm đúng 80%). Mỗi hàng: tên + "giờ xếp / sức chứa 14 ngày" dưới tên, 14 ô, cột Quá tải (số ngày) và Quá hạn. Mockup dùng 10 ngày làm; app giữ 14 ngày liên tục (như Workload của tôi), ngày nghỉ hiện xám. Cột "Chờ duyệt" của mockup: không làm (Workload không có số này; số chờ duyệt đã ở tab Việc). Bấm ô: mở khối của người đó ở đúng ngày (chi tiết việc của ngày, chỉ đọc). Phần không có trong mockup nhưng app có (chưa ước giờ, chưa có hạn, chọn ca) chuyển vào dòng đầu khối mở ra. Bảng cuộn ngang dưới 704px.
+- **Điện thoại (dưới 640px, desktop không đổi):** thanh dưới 4 mục Hôm nay, Inbox (đếm), 7 ngày, Focus. Mockup ghi "Lịch" ở mục ba: app không có màn lịch riêng của việc cá nhân (Lịch nằm trong list), nên mục này là "7 ngày tới". Bốn mục này ẩn khỏi dải trên để không lặp. Nút + nổi đặt trên thanh. Dòng việc hai tầng (tên; hạn · list), cao 56px; ở Inbox tầng hai là "Thiếu list, hạn…" (ô sửa tại chỗ ẩn). Bấm dòng Inbox mở sheet phân loại đáy (Xử lý Inbox với việc đó đứng đầu hàng; chọn ưu tiên, hạn, list, người nhận 44px; "Mở chi tiết" vẫn có). Chi tiết việc: nút "Báo xong" (hoặc "Báo đã họp") ghim đáy ngăn, chỉ hiện khi người xem là người nhận và việc chưa chờ duyệt, đi qua đúng `useTick` (hỏi việc con, phiếu, form như tick). Không làm: thanh kéo nhỏ trên sheet (Modal dùng chung, trang trí). Hamburger "Mở danh mục" của mockup: dải trên cuộn ngang đã làm việc đó.
+- **Gộp thao tác tag:** `tag-manager.tsx` `useTagActions` là một nơi duy nhất cho đổi tên/màu/cha/xoá (thanh bên trước đó có bản riêng; đã đổi sang dùng chung).
+- **Chữ/selector đổi** (spec có thể đỏ): xem báo cáo của bước.
+
+### V1-E
+
+Datahub (danh sách, nhập, chia sẻ) và Dynamic Form (danh sách, phản hồi, chia sẻ) theo mockup; chỉ web, không đổi quyền hay số liệu. Mockup là concept; chỗ tinh chỉnh:
+
+- **Datahub danh sách:** thẻ gọn như mockup (icon, tên, ⋯, "n bảng, m dòng"), vẫn giữ mô tả và dòng Chủ + quyền cho datahub được chia sẻ. "Đã ghim" có số khi có ghim.
+- **Nhập dữ liệu:** vùng kéo thả + nút "Chọn file từ máy" (đổi thành "Chọn file khác" khi đã có file, hiện tên và dung lượng). Input file vẫn có trong trang (ẩn) với `aria-label="Chọn file"`. Thanh bước thành vòng tròn số; chữ "1. Nguồn" còn trong tên truy cập (sr-only). Giữ 5 bước, 3 nguồn; nguồn là `Segmented`. Không làm thanh chân hộp thoại của mockup.
+- **Chia sẻ Datahub:** dòng đếm "10 người truy cập được: 1 chủ sở hữu, 9 xem" đếm từ chính danh sách theo phạm vi đang chọn; "Xem thêm N người" khi hơn 6 dòng (cũng áp cho hộp Chia sẻ dashboard vì dùng chung `AccessList`); chọn người: gợi ý khi gõ đã có sẵn ở `PeoplePicker`, thêm `noted`: người đã có quyền ở phạm vi đó hiện mờ, kèm "Đã có quyền Xem|Sửa dữ liệu", không chọn được, và "Chọn cả team" bỏ họ. Menu quyền giữ (Xem, Sửa dữ liệu, Thu hồi quyền đỏ), "Từ cả datahub" giữ. Cột khoá nằm trong ô xám ngay dưới công tắc Khoá phân chia. Không thêm nút "Xong" ở chân (đã có nút đóng; tránh trùng tên với "Xong" của hộp chọn người).
+- **Danh sách Form:** dải 4 chỉ số theo quyết định V1. (Bản đầu tính ở web từ các form đã tải; đã chuyển sang server ở V1-E2.) Thêm menu "Sắp xếp" (Mới cập nhật mặc định = thứ tự server, Phản hồi mới nhất, Nhiều phản hồi nhất) vì mockup có. Thẻ: dòng phụ "Lưu vào bảng …" hoặc "Bài kiểm tra · điểm TB 87,2/100"; chân thẻ chip trạng thái + "7 phản hồi, 4 chờ chấm". Giữ "Có thay đổi chưa xuất bản". Thùng rác vẫn là nút `actions` (có số), chưa chuyển sang `items`.
+- **Phản hồi:** bốn bước thành phân đoạn có số tròn (chữ vẫn "n. Tên" trong tên truy cập); công tắc "Nhận phản hồi" chuyển lên thanh bước của editor khi đang ở bước Phản hồi (`AcceptToggle`); dải số liệu bằng `StatStrip`; ba tab thành `Segmented`; "Mở bảng" thành nút chữ. Không có "Thời gian làm" và "Xuất kết quả" (server và app chưa có). Thẻ tóm tắt xếp 2 cột (từ 1280px), "Câu n" thay mã Qnn (mã còn trong tooltip), chip "Đáp án" xanh, "% đúng" xanh từ 80 và cam dưới 80 (bỏ đỏ).
+- **Chia sẻ Form:** hai cột; cột phải "Ai đã điền" (tỷ lệ, thanh, chưa điền kèm tên Leader, đã điền gần đây 5 người, nút "Nhắc N người chưa điền" mờ kèm lý do khi form chưa nhận phản hồi hoặc chưa đủ 24 giờ, lỗi server hiện bằng toast); form không có danh sách người (công khai, mọi tài khoản) chỉ hiện số người đăng nhập đã điền. Không có "chưa mở form" (không có dữ liệu). Link: dòng nói ai mở được, ⋯: Tạo link mới (đổi mã), Tắt/Bật link (chỉ hiện khi form công khai hoặc link đang tắt, vì tắt link chỉ chặn đường công khai), Mã QR (`qrcode-generator` ^2, vẽ SVG ở web, không gọi dịch vụ ngoài). Team là một dòng "n người" có "Xem từng người" mở danh sách tên.
+- **Editor:** nút Xuất bản thành "Đã xuất bản" (thứ cấp, mờ, tooltip "Không có thay đổi nào chưa xuất bản") khi không còn thay đổi.
+
+### V1-E2
+
+Một nơi tính dải chỉ số danh sách Form (sửa V1-E: web từng cộng/trung bình các form đã tải, sai khi lọc hoặc phân trang).
+
+- **Server:** `form.form.list` trả thêm `stats` (khai báo `listExtra`; REST `stats` cạnh `data`/`total`, MCP cùng chỗ) cho TẤT CẢ form của phạm vi danh sách (`trashed` quyết định phạm vi), không theo trang: `open`, `responses_7d`, `responses_total`, `drafts`, `quiz_forms`, `pending_grade`, `avg_score`. Tính ở `ops.ts` `listStats`: các đếm cộng từ chính các thẻ trả về (cùng `state`, `response_count`, `responses_7d`, `pending_grade`), điểm TB một câu SQL gộp mọi phiếu đã chấm xong của form bài kiểm tra (bản đã xuất bản, dòng chưa xoá) bằng đúng `avgScoreSql` với thang 100. `null` khi chưa có phiếu chấm.
+- **Quyết định:** điểm TB là trung bình GỘP theo phiếu (không phải trung bình các trung bình của từng form như bản web cũ): form nhiều phiếu có sức nặng đúng với số phiếu. Mô tả lệnh ghi rõ. Dòng phụ "trung bình các bài, thang 100" của bản cũ bỏ; giá trị luôn hiện "/100", kể cả khi chỉ một form bài kiểm tra thang gốc (điểm từng form vẫn hiện đúng thang trên thẻ).
+- **Web:** `listForms` trả `{ items, stats }` (key `["forms", false|true]`); `FormStats` chỉ đọc `stats`; `onboarding/editor.tsx` đọc `forms.data?.items`. Test: `apps/api/test/v1-s2.test.ts` "form list stats".
+- **Chữ/selector đổi:** không đổi chữ nút/nhãn/testid; chỉ bỏ dòng phụ "trung bình các bài, thang 100" của thẻ Điểm trung bình, và điểm TB nay luôn có hậu tố "/100". Spec chạm: `stage12e2.spec.ts`, `stage12e1.spec.ts`, `stage7.spec.ts` (đọc danh sách form; grep `form-stat-` không có spec nào).
+
+### V1-G
+
+Thông báo, Cài đặt, Sơ đồ tổ chức, Tìm nhanh theo mockup; chỉ web, không đổi quyền, số liệu hay dữ liệu lưu. Mockup là concept; chỗ tinh chỉnh:
+
+- **Thông báo:** tab mặc định "Cần xử lý" (có số); nhóm Hôm nay/Trước đó; dòng chưa đọc nền tím nhạt; nút việc trên dòng chỉ với loại có đường đi rõ (Chấm bài, Duyệt việc, Xem yêu cầu dời hạn, Duyệt bài, Duyệt kết nối; Xác nhận tiền về chỉ khi có quyền `deal:payment:write`, đi tới màn Ghép tiền về). Nhắc lại sau: 1 giờ nữa, Chiều nay (ẩn sau 14:00), Sáng mai 08:30, giờ Việt Nam. Chuông giữ 3 tab, chân chuông thêm "n cần xử lý".
+- **Nhắc hẹn vào cột "Sắp tới":** đủ tạo, sửa, xoá, xong, nhắc lại; Xong hiện khi rê chuột, nhắc lại và xoá trong menu ⋯. Trang cũ bỏ, `/nhac-hen` chuyển về `/thong-bao`.
+- **Cài đặt:** menu trái 220px, nhóm "Cá nhân" và "Quản trị". Mục Quản trị không đủ quyền hiện mờ có khoá (không ẩn). "Kết nối AI" cá nhân là `/tai-khoan/token`; mục duyệt của Admin đổi tên "Duyệt kết nối AI" để không trùng. Mục "Người dùng" của Admin không có link riêng: chế độ Danh sách của Sơ đồ tổ chức là màn đó. Trang rộng (cây, bảng) dùng cả bề ngang, trang khác cột 720px, canh trái.
+- **Tài khoản:** mật khẩu ghi đúng luật server (6 đến 128 ký tự, không dùng mật khẩu quá phổ biến); thiết bị hiện 2 dòng + "Xem thêm"; Lịch Google giữ nguyên chức năng.
+- **Cài đặt thông báo:** mỗi module một dòng hai công tắc (Trong app, Đẩy về máy) đặt cho mọi loại của module; bấm tên mở từng loại (giữ nguyên các mã test cũ `type-*`, `push-*`, `group-*`, `always-*`). Loại bắt buộc không có công tắc "Trong app", hiện dòng "Luôn nhận".
+- **Giao diện:** thẻ chủ đề có hình xem trước, màu nhấn là vòng tròn, nền trong trang là phân đoạn; bỏ "Mật độ bảng" (đã không còn tác dụng ở bản này).
+- **Sơ đồ tổ chức:** Cây (mặc định) và Danh sách; thẻ người 200px, người đăng nhập viền tím, số người dưới nhánh ở góc, thao tác trong ⋯ (Chi tiết, Sửa). Tìm trong cây làm mờ người không khớp. `?nguoi=<id>` mở chi tiết người (link từ Tìm nhanh). Nhãn "User" thành "Nhân viên" chỉ ở chữ hiển thị (cả bộ chọn đối tượng Form "Mọi nhân viên"); mã vai trò, API, tài liệu giữ nguyên.
+- **Tìm nhanh:** MỘT hộp: nguồn `home.search` (deal, việc, bài, skill, Datahub, bảng, form, dashboard, người) cùng nguồn Trang, Lệnh và Workhub. Nút lọc Tất cả/Deal/Việc/Bài viết/Datahub/Form/Người, Tab đổi nhóm. Khi lọc, chỉ nguồn server của loại đó trả; nguồn Workhub chỉ trả ở "Tất cả". Một việc đến từ hai nguồn hiện một lần (khoá `dedupe`). Hộp trống: 5 mục gần đây (server trước, rồi danh sách trong máy). Lệnh theo ngữ cảnh: "Tạo việc cho deal đang mở" (khi đang ở `/quan-ly-deal/<bảng>?row=<dòng>`; tên deal không nhúng vào nhãn, chi tiết ghi "Gắn sẵn deal này") và "Xác nhận tiền về" (có quyền); chỉ lệnh đã có sẵn.
+- **Chữ/selector đổi:** xem báo cáo của bước.
+
+### V1-T1
+
+- Bản đồ code: thêm tiền tố `apps/web/src/...` cho các đường dẫn ở mục V1-C, C2, D, E, G, F; `ViewSwitcher({tableName})` ghi lại thành `ViewSwitcher`.
+- Bruno: `pnpm docs:bruno` thêm 13 request cho lệnh V1-S1/S2; `openapi.json` không lệch.
+- Vitest cả bộ (DH_EQUIV_EDITS=2500, commit 0204909): 2 test đỏ, đều là test cũ, không do code V1 hỏng.
+  - `datahub-names`: câu lỗi trùng tên cột đã đổi ở V1-A (bỏ chữ "Hãy", "Tên cột đã có trong bảng. Đặt tên khác."); sửa test khớp câu mới.
+  - `metrics-share-3c2`: `audits()` đọc cả `audit_log` nên nhận thêm dòng chia sẻ dashboard do `home-search.test.ts` (mới ở V1-S1) tạo; test lọc theo `details.datahub_id` của chính nó (lỗi cách ly test, đã chạy riêng và đủ bộ cho thấy khác nhau).
+
+### V1-T2b
+
+Sửa spec e2e (chưa chạy e2e) theo giao diện v1; giữ nguyên assertion, chỉ đổi chọn phần tử và luồng.
+
+- Helper mới trong `apps/web/e2e/helpers.ts`: `sideNav`, `sideLink` (mở thanh trái nếu đang thu gọn, trả link), `sideLinkNow`, `rowCount(page, "1.234")` (đọc `row-count`, chịu cả "N / tổng dòng"). `openMore` loại `page-more` (cùng aria-label "Thêm thao tác"). `addMember` vào tab "Danh sách" của Sơ đồ tổ chức, bỏ chọn "Nhân viên".
+- Luồng đổi: bảng và dashboard là link ở thanh trái (`aria-current`) thay cho tab; "Chuyển lên/xuống" thay "Chuyển sang trái/phải"; "Thêm dashboard"; nút Mẫu Deal nằm trong `page-more`; Chốt kỳ phải mở nhóm trước khi thấy `review-item`; Knowledge: danh mục là cây bên trái, "Bài của tôi" ở `/knowledge?muc=cua-toi`, bài mới nhất là thẻ `kn-featured`; AI Hub tab "Dùng với" vẫn role tab; Thông báo: nhắc hẹn nằm cột "Sắp tới" của `/thong-bao`, hộp Thông báo chung là dialog (hộp xác nhận thu hồi chọn theo tên); cài đặt thông báo phải bấm "Chi tiết <module>" mới thấy `type-*`; onboarding sửa dạng danh sách dùng `?che=danh-sach`.
+- Nghi lỗi web cho bước chạy: (1) Datahub mới chưa có dashboard thì thanh trái không có link tới "Dashboard 1" tự tạo, spec phải vào bằng URL `/datahub/<id>/dashboard`; (2) dưới 768px thanh trái thu gọn mặc định, ảnh chụp và kiểm tràn ngang điện thoại có thể khác; (3) hộp thoại vẫn ghi "Tạo bảng template" dù `e2e-doi.md` nói đã đổi (spec theo code); (4) `openMore` trên trang dashboard có hai nút "Thêm thao tác".
+- Kiểm: `npx tsc -p e2e/tsconfig.json` sạch, eslint sạch trên `helpers.ts` và `stage*.spec.ts`. Không chạy e2e.
+
+### V1-T2c
+
+Một lượt e2e desktop cả bộ cho đợt Giao diện v1 (lượt đầu: 200 pass, 23 fail, 3 skip). Sửa theo loại:
+
+- **Lỗi code web (sửa tận gốc):**
+  - `GoogleCard` (Tài khoản) gọi `GET /workspace/google` với vai không có Workhub (Admin) và nhận 403: chỉ hỏi khi có `workspace:task:read`.
+  - Đăng nhập có `?next=`: shell chuyển người đã đăng nhập khỏi trang công khai về `/`, tranh với form đăng nhập chuyển về `next` (lúc thắng lúc thua). `nextPath` dời sang `lib/next-path.ts`, shell dùng chung với form đăng nhập.
+  - Breadcrumb: lá trùng nhãn với bất kỳ mục nào của vệt (không chỉ mục cuối) bị bỏ, hết lỗi trùng `key` "Knowledge" ở `/knowledge/soan`.
+  - AI Hub `list.tsx`: `<p>` lồng `<p>` (Snippet) thành `<div>` (cảnh báo hydration).
+  - Cài đặt (`SettingsRow`) và thẻ bài mới nhất Knowledge: chuỗi dài không dấu cách không còn tràn (`overflow-wrap:anywhere`).
+  - Workhub tổng quan list: nhãn nhóm bị lặp "Nhóm: Nhóm theo ..." thành nhãn một lần.
+  - Workload nhân viên: khung cuộn của bản đồ nhiệt thêm `relative` (các `sr-only` tuyệt đối làm trang rộng 861px ở 375px).
+  - Chữ hộp thoại "Tạo bảng mẫu", "Thêm cột vào mẫu"; nút ⋯ của dashboard có aria riêng "Thêm thao tác của dashboard"; bỏ `triage.tsx` (`TriageButton` không còn nơi gọi).
+- **Spec lệch giao diện v1 (giữ điều kiện kiểm):** tab view (`tab` + nút "Tuỳ chọn view", view mặc định hiện "Tất cả"), nút Chuyển tiếp thành menu, nhóm kết quả chốt kỳ phải mở mới thấy mục, "Thông báo" mở ở tab "Cần xử lý" (mã nằm ở "Tất cả"), nhật ký không còn giây, số dòng ở chân bảng ("N / M dòng"), tab Mô-đun thông báo đóng lại sau tải lại, hạn hiện hai bản (ẩn theo cỡ màn hình), việc có form không tick được (thêm việc không form), "Xem tất cả" ở Thông báo chung, link "Deals" trùng tên với tab dashboard Deals.
+- **Chập chờn (nguyên nhân thật, không nới thời gian):** `Session.login` trả về ngay sau khi bấm, spec `goto` tiếp làm huỷ POST đăng nhập (ERR_ABORTED): helper chờ rời trang đăng nhập hoặc thấy lỗi. Spec lưu `cold_days` chờ toast trước khi rời trang. Toast giữa chân trang che dòng "+ Thêm dòng": `clickAddRow` bấm sát bên trái.
+- Không đổi chức năng, quyền, số liệu.
+
+### V1-R1
+
+Workhub lõi làm lại theo mockup (so ảnh 1440px). Lệch mockup, có lý do:
+- Không có nút Danh sách/Kanban/Lịch ở Hôm nay, 7 ngày tới…: Kanban và Lịch cần ListDetail (trường, nhóm) của một list, màn thông minh gộp nhiều list nên chưa dựng được; cần Opus quyết.
+- Số đếm cạnh list (Task list): ListBrief chưa có số việc, cần lệnh server; chưa làm. Số của danh sách thông minh lấy total của chính truy vấn màn đó (limit=1, include_total).
+- Bộ lọc (tìm tên, ưu tiên, trạng thái, nâng cao) và Chọn nhiều vào icon lọc (popover) và menu sắp xếp; không còn hàng riêng.
+- Tag thành chip phẳng đường/dẫn, bỏ kéo thả lồng tag (đổi tag cha qua menu ⋯ của chip).
+- Icon list thành chấm màu (emoji không hiện ở thanh trái), thư mục dùng icon lucide.
+- Cột chi tiết: màn việc tự chọn việc đầu tiên một lần khi mở (từ 1280px, trừ Inbox); danh sách rỗng hoặc đã đóng chi tiết thì hiện khung "Chọn một việc".
+- Avatar luôn hiện người nhận (kể cả mình), màu theo tên.
+- Các trường sửa tại chỗ của chi tiết (List, Người nhận…) giữ ô điều khiển, không là chữ trơn như mockup.
+
+### V1-R4
+- Form danh sách: bỏ khối "Truy cập nhanh form gần đây" (mockup không vẽ; form gần đây vẫn tìm bằng ô tìm và sắp xếp "Mới cập nhật"). Thùng rác giữ nút icon (xám) ở top bar.
+- Form trình soạn: thanh bước chỉ còn các bước (trái) và công tắc Nhận phản hồi (phải); Xuất bản, Xem trước, Bỏ thay đổi, trạng thái lên top bar (như mockup). Bước Phản hồi rộng 1312px, Chia sẻ 1120px (trước đó 768px làm chữ đáp án rớt từng từ).
+- Phản hồi: bỏ vòng tròn % ở thẻ câu hỏi (số "% đúng" đã ở đầu thẻ, mockup không vẽ vòng). Số câu hỏi chuyển thành dòng phụ của ô Phản hồi. Sparkline trong dải chỉ số không làm: server không có chuỗi theo ngày.
+- Onboarding Tổng quan: tab trạng thái có số (Đang onboarding / Đã xong / Tất cả); các lọc còn lại (Tôi theo dõi, Trễ, Đã dừng, team) gom vào menu "Lọc", lộ trình là menu "Mọi lộ trình". Hàng trễ dùng "Nhắc Leader" (giữ chữ Leader, không đổi thành Mentor); nút Xem của hàng trễ nằm trong menu ⋯. Dòng phụ của người là tên lộ trình (ngày bắt đầu ở tooltip).
+- Sửa lộ trình: cột tuần co theo chiều rộng (min 236px), cột thông tin 320px. Chưa chuyển ô Tên lộ trình vào cột phải như mockup.
+- Knowledge trang chủ: bỏ khối "Xem nhiều" (đã có sắp xếp "Xem nhiều") và hàng thẻ phổ biến (thành menu "Thẻ" cạnh ô tìm); không có "Đã lưu" vì chưa có tính năng lưu bài; thẻ bài hiện lượt xem thay "N phút đọc" (không có dữ liệu ở danh sách).
+- Knowledge đọc bài: bỏ khung thẻ trắng, mục lục "Trong bài" có vạch trái, Sao chép link / Sửa bài / ⋯ (Gỡ xuất bản, Lưu trữ) lên top bar, tóm tắt vẫn hiện dưới tên tác giả, thẻ tag xuống cuối bài; "N phút đọc" tính ở web từ chữ trong bài (200 từ/phút). Không có nút Lưu bài (chưa có tính năng).
+- AI Hub: thẻ skill còn icon, tên, lượt tải/phiên bản/nhóm, mô tả (bỏ nút Sao chép lệnh cài và Xem trên thẻ, bấm cả thẻ mở drawer; hai nút nằm ở chân drawer). Drawer có tab gạch chân, bảng Người tạo / Phiên bản / Dùng cho. Nhóm, thẻ, sắp xếp là menu ghost bên phải. Nút "Tải gói zip" đổi thành "Tải về".
+- Sơ đồ tổ chức: giữ như cũ (trang nằm trong khung Cài đặt theo V1-G, khung chấm nền và nút Vừa khung giữ vì có tác dụng).
+- Mockup Mobile, MobileKhac là màn Workhub (Hôm nay, Inbox, chi tiết việc): thuộc R1/R2, không làm ở R4. Ba trang của R4 ở 375px chỉ sửa tràn của cột "Lộ trình đang dùng".
+
+### V1-R2
+- Kanban: nút "Cột: Nhóm/Trạng thái/Trường: X" (menu) thay hàng Segmented "Cột Kanban theo" (mockup không vẽ hàng riêng); chip người chỉ chữ cái đầu (tên đầy đủ trong tooltip, nay là PersonChip), không có chip tag vì danh sách việc không trả tag. Spec `workhub-list` dùng radio "Theo trạng thái" phải sửa.
+- Lịch: khay bên trái đổi hướng, tiêu đề "Chưa có ngày" giữ (khay là việc chưa có ngày, không phải chưa có Lịch làm); chip hạn "Hạn: tên"; bỏ chữ "Nghỉ trưa" trong khối nghỉ trưa (mockup chỉ vẽ sọc); tháng ẩn khay.
+- Gantt: ROW_H 36 -> 40; bỏ nhãn "Hôm nay" xanh trong đầu, đường hôm nay đỏ liền; thanh nhạt có viền, nhãn trong thanh là tên người nhận (chữ cuối) thay tên việc (tên việc đã ở cột trái).
+- Ma trận: nhãn ô theo mockup ("Gấp và quan trọng", "Không gấp, không quan trọng"); không thêm dòng chú thích dưới (Dương xoá dòng giải thích).
+- Focus: ô phút làm/nghỉ nhập thẳng, nút Lưu chỉ hiện khi đổi; nhóm ngày trong cột phiên giữ (spec dùng focus-day) nhưng tiêu đề nhạt. "Xong" thành "Xong phiên" ở trang.
+- Sticky: dải tiêu đề tối màu theo note, "Mở việc" lên tiêu đề; nút cỡ chữ và thu gọn giữ ở chân (chức năng).
+- Summary: ngày trong kỳ là chữ kỳ bấm mở ô ngày ẩn (giữ testid summary-date); bốn thẻ rời thay StatStrip.
+- Nhân viên: tab thành Segmented góc phải, pill "quá hạn", "chờ duyệt".
+- Việc theo deal: trạng thái việc (Đang mở/Đã đóng/Tất cả) vào popover "Lọc" cùng Loại, List, Người nhận (mockup chỉ có hàng pill đếm); mỗi deal là một thẻ, đầu thẻ có "Việc tiếp theo: tên · ngày" (đỏ khi quá hạn). Dải pill đếm do server trả `deal_counts` trong `workspace.deal.tasks` (Đang mở, Chưa có việc tiếp theo, Sắp chốt 7 ngày; cùng phạm vi deal của lệnh); "Có việc quá hạn" cũng do server đếm (`overdue`: deal mở có việc chưa xong quá hạn mà người gọi xem được). Pill không bấm được (không lọc): deal chưa có việc không có thẻ để lọc ra. Đầu thẻ có giai đoạn (cột Status), doanh thu, Leading: server trả `deals` theo deal trong trang, đọc qua `TableSchema.load` + `listRows` (đúng đường lưới Deals, cột không xem được thì null) và `leadingOfRows` của module Deal (chỉ khi cột Người tham gia xem được).
+- Tổng quan list: thẻ bo 16, đệm 16; Tiến độ có ngày ở góc, thanh nhóm một hàng (cột nhóm | thanh | đếm | hạn hoặc "Trễ N ngày"), có hàng "Không có nhóm"; bỏ dòng "N việc đang mở · quá hạn" (đã có ở "Cần chú ý"); Cần chú ý tô vàng khi có việc trễ; Đội ngũ avatar chữ + vai trò dưới tên; Duyệt, Người duyệt, Ưu tiên list, Thư mục là bảng khoá-giá trị. Chưa có nút "Sửa" ở Đội ngũ (mở Cài đặt list thuộc R1).
+- Tài liệu: một hàng công cụ (tìm, Loại, Người tải, Lọc, Tải tài liệu lên chính); bảng Tài liệu | Nguồn | Bản | Người tải | Cập nhật, ô loại file màu theo đuôi. Xem trước vẫn là hộp thoại (mockup là cột phải; cột phải của trang là chi tiết việc của R1). Nút "Tải tài liệu lên" mockup đặt ở tiêu đề trang (R1): ở tab giữ một nút để không mất chức năng.
+- Workload nhân viên: ẩn T7/CN khi không ai có việc hay sức chứa ngày đó; có thì hiện để không mất dữ liệu.
+- Gantt `ROW_H` 36 thành 40: test `workhub-views` đổi theo hằng số.
+
+
+### V1-R3
+
+Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Deal, Thông báo, Cài đặt (so ảnh 1440px). Lệch mockup có lý do:
+
+- Token mới trong `index.css`: `--shadow-btn-primary`, `--shadow-btn-secondary`, `--shadow-surface`, `--shadow-surface-hover`, `--track`, `--table-head` (có bản tối). Thẻ là vòng 1px + bóng nhẹ (`shadow-surface`), không còn `border`. Nét icon lucide 1.9 toàn app (`svg.lucide` trong CSS).
+- Thanh trái: icon Home, SquareCheckBig (Workhub), UserPlus (Onboarding), Book (Knowledge) như mockup; "Quản lý Deal", "Dynamic Form" một dòng (bỏ `lines`).
+- KPI Tổng quan và dashboard Deal: bỏ ô icon; số giữ đầy đủ ("15.141.100.000 đ", đơn vị nhỏ xám), mockup viết gọn "15,14 tỷ ₫" nhưng gọn làm mất độ chính xác. Chưa vẽ sparkline và mũi tên % (app chưa có số liệu theo kỳ ở dải này); màu xanh/cam của số theo nhãn không làm (không có thuộc tính nghĩa trong cấu hình biểu đồ).
+- "Cần bạn xử lý" giữ danh sách thông báo (mockup vẽ 4 ô đếm theo module, backend chưa có), chỉ đổi kiểu liên kết thành nút chữ.
+- Bảng Datahub/Deal tràn mép (bỏ khung thẻ bo góc quanh lưới); bảng đã bo ở nơi khác giữ.
+- `UnderlineTabs` thêm `shrink-0`: trong cột flex, hàng tab bị ép cao 1px nên tab Thanh toán, Chốt kỳ không hiện.
+- Cài đặt thông báo: hàng "Cả ngày yên lặng" (stack) bị `basis-56` làm cao hàng 224px; bảng "Theo module" tràn thẻ (thêm `table-fixed`).
+- Chưa so/chỉnh ở lượt này: Datahub dashboard, Bảng gộp, Chia sẻ, Nhập dữ liệu, Đóng deal, Chốt kỳ xử lý, Tổng quan ghim, lưới Deal (pill trạng thái, độ cao dòng 45, icon cột vẽ trong canvas).
+- V1-R1 (vòng 2): màn thông minh có Danh sách/Kanban/Lịch; Kanban cột theo Trạng thái hệ thống, Lịch theo Hạn, dùng chung `Board`/`Calendar` của list qua nguồn "chỉ trường hệ thống" (`SYSTEM_SOURCE` trong `screens.tsx`), không sửa file của R2. Lý do: Opus quyết, không nhân đôi thành phần.
+- V1-R1: số việc mở cạnh list lấy từ server (`open_count` trong `workspace.list.list`, cùng điều kiện `taskVisibleSql`). Lý do: không tự đếm ở web vì phạm vi quyền.
+- V1-R1: các trường List, Cần duyệt, Giờ ước lượng ở chi tiết việc hiện như chữ thường, bấm mở danh sách chọn (`PlainPick`); các trường Người nhận, Hạn, Lịch làm giữ bộ chọn cũ. Lý do: giống mockup mà vẫn sửa được.
+- V1-R1: hộp thoại Thêm việc, Xử lý Inbox, Huỷ/Xin dời hạn/Trả lại dùng `headerNode` (tiêu đề + dòng phụ) và băng chân trang (`choice-chip.tsx`: `ChoiceChip`, `DialogHead`, `DialogFoot`). Mockup chọn bằng chip; chip tô primary khi đang chọn.
+- V1-R1: chưa làm lại hộp List mới (chân trang băng, hàng màu và icon), Các list, Cài đặt list, mẫu/áp mẫu, bộ lọc, trạng thái, phím tắt: còn khác mockup ở khoảng cách và chân trang; `Các list` thuộc R2.
+- V1-R1 (vòng 3): Thêm việc có băng chân trang (Việc|Họp, Huỷ, Tạo việc); Lịch làm vẫn là hai ô ngày giờ (mockup vẽ một ô chọn) vì cần nhập cả bắt đầu và kết thúc.
+- V1-R1: List mới có hàng Màu (không có nút Chọn icon của mockup; icon chọn ở Cài đặt list), Bắt đầu từ và Thư mục chung cùng một hàng, chân trang băng.
+- V1-R1: Mẫu list có Phân đoạn Tất cả/Của tôi/Mẫu chung, ô icon, nhãn Mẫu chung/Của tôi, chân trang Đóng.
+- V1-R1: Cài đặt list: tiêu đề kèm tên list; nút Lưu thay đổi vẫn nằm trong từng tab (mockup gom ở chân trang) vì mỗi tab có biểu mẫu riêng.
+- V1-R1: Bộ lọc nâng cao rộng 39rem như mockup; Tag có dòng phụ. Phím tắt (`components/command-palette/help.tsx`) chưa chỉnh: không thuộc phạm vi R1.
+- V1-R1: Các list: có hàng tiêu đề cột List/Ưu tiên/Quản lý/Hạn/Tiến độ/Cần chú ý; Nhóm, sắp xếp, thứ tự gom vào một nút "Nhóm và sắp xếp" (cho đúng một hàng công cụ); `lists-group`, `lists-sort` nay nằm trong popover.
+- V1-R1: khối Chờ duyệt: nhãn "Chờ bạn duyệt", chuỗi duyệt dạng chấm màu + giờ, nút Duyệt giãn rộng; khối Xin dời hạn có nhãn, "Từ ... sang ...", "Lý do". Mockup có thêm ô Điểm chất lượng ngay trong khối: ở app Phiếu duyệt hiện khi list có trường duyệt (`review-slip`).
+- V1-R1: Người nhận, Người giao, Hạn, Lịch làm, Lặp, Dòng gắn hiện như chữ thường (`PLAIN` trong `task-panel.tsx`), bấm mới mở bộ chọn cũ.
+- V1-R1: điện thoại (375px): thanh danh mục, chọn list, tag thu vào nút ☰ (`data-testid="phone-menu"`) thay vì luôn hiện; chi tiết việc vẫn là ngăn trượt (mockup là trang riêng với nút Focus/Báo xong ghim đáy); dòng việc vẫn một dòng chính + chip.
+- (đợt 2) eslint bỏ qua `design/**` (công cụ xem mockup, không phải code app).
+- Thông báo: tab "Tất cả" có số chưa đọc, "Cần xử lý" có số cần xử lý (từ `unread-count`); không có tab "Nhắc hẹn" và số "Đã xong" như mockup vì server không trả hai số đó (không tự đếm ở web). Ô tìm và nút "Chưa đọc" vào popover lọc (icon sliders), nên `aria-label="Tìm thông báo"` chỉ có sau khi mở popover.
+- Chốt kỳ: cột phải chỉ hiện tên kỳ, vòng tròn "mục còn lại" (`total` của `period.review`); bỏ ba dòng Doanh thu đã về, Com phát sinh, Deal Won của mockup vì lệnh hiện có không trả tổng (cộng ở web là tự tính). Hàng "Deal Won thiếu Leading" của mockup chưa có loại tương ứng ở server. Gợi ý dưới tên chỉ có cho 4 loại có chữ trong mockup. Màn "Xử lý": chỉ đổi khung và tiêu đề danh sách, logic tiền giữ nguyên.
+- Dashboard Deal: ô forecast bỏ viền, thêm nhãn Đã ký/Pipeline/Tổng; "Thêm biểu đồ" thành nút Phụ (dùng chung mọi dashboard Datahub); breadcrumb lưới và dashboard Deal có lá qua `useCrumbs`.
+- Hộp thoại `Modal` chung: tiêu đề 17px, bỏ viền đầu hộp, bóng thay viền, nút đóng nhỏ và xám.
+- Không đổi (lệch mockup, ghi lại): độ cao dòng và pill của lưới canvas (độ cao dòng là cấu hình view đã lưu của người dùng, đổi mặc định làm đổi hành vi); biểu đồ cột/ngang Datahub dùng dải màu gradient của renderer ECharts, mockup tô màu đặc; dải KPI Datahub là một khối, mockup là bốn thẻ rời; "Đóng deal" trong mockup là ngăn dòng deal có tab Việc (phần Workhub của R2), không đụng.
+- (đợt 3) Biểu đồ cột/ngang và vùng đường: bỏ gradient, tô màu đặc (`barFill` trả màu `--primary` cho chuỗi đầu, màu bảng màu cho chuỗi sau; vùng đường là màu nhạt đặc), mọi dashboard theo. Heatmap vẫn có dải màu liên tục vì đó là thang giá trị.
+- KPI dashboard Datahub và Deal là thẻ rời (`looseKpi` của `DashboardView`/`DashboardGrid`), Tổng quan và dashboard chia sẻ giữ một khối.
+- Ngăn dòng deal (`datahub/row-panel.tsx`): tab "Dữ liệu" đổi thành "Thông tin" theo mockup; "Lịch sử thay đổi" giữ nguyên chữ (e2e `stage2c1` dùng tên tab này). Chip số dòng không xuống dòng. Tab Việc dùng nguyên component Workhub, không đổi.
+- Chốt kỳ: nút "Xuất XLSX bảng com" chuyển vào cột phải; ba số Doanh thu/Com/Deal Won và loại "Deal Won thiếu Leading" không làm (số tiền/kiểm mới, chờ Dương).
+- Chia sẻ datahub: rộng 600px, dòng chủ sở hữu bỏ dòng trống.
+- Không có trang tương ứng trong app: KhuonChung, KhuonChungV2 (trang mẫu khuôn chung), Bang (bảng Workhub, của R2), DealGridThaoTac (thao tác hàng loạt đã dời). ChiaSeBang, ChiaSeQuyen là bước con của hộp Chia sẻ, chỉ chụp hộp chính.
+- V1-R1 (vòng cuối): điện thoại (dưới 640px) chi tiết việc là trang riêng (`PanelFrame phone`, `data-testid="task-page"`, nút `task-back`, đáy ghim Focus + Báo xong); dòng việc ẩn chấm người nhận và nhãn Đang làm. Từ 640px trở lên vẫn ngăn trượt.
+- V1-R1: phím `?` mở bảng phím tắt bình thường (lần thử trước dùng Shift+/ của Playwright nên không ra phím "?", không phải lỗi). `help.tsx` theo mockup: dòng phụ, chân trang băng (Đổi phím tắt, Đóng).
+- V1-R1: List mới có nút Chọn icon mở `IconPick` (dùng lại của Cài đặt list); gửi `icon` khi tạo.
+- V1-R1: trang list: thứ tự tab Việc, Tổng quan, Tài liệu; nút "Tải tài liệu lên" ở tiêu đề khi ở tab Tài liệu (bấm ô nhập file của `docs-tab.tsx`, đã bỏ nút trùng trong tab); khung "Chọn một việc" 400px không hiện ở tab Tổng quan và Tài liệu.
+- V1-R1 (trang một list): tab Việc/Tổng quan/Tài liệu và dạng xem (Danh sách…Ma trận), icon lọc (tìm, ưu tiên, trạng thái, nhóm, sắp xếp, lọc nâng cao), View, Chọn nhiều cùng một hàng (`data-testid="list-toolbar"`; hẹp thì xuống dòng). `TaskActions` bọc cả trang để nút Chọn nhiều nằm ở hàng tab. Nút ghim, cài đặt, ⋯ cùng hàng tên list, kèm chấm thành viên (`list-members`, tối đa 4). Ô tìm, ưu tiên, trạng thái không còn nằm ngoài, e2e phải mở popover icon lọc.
+- V1-R1: cột chi tiết: dạng Danh sách chọn sẵn việc đầu (`FirstPick`), cột "Chọn một việc" chỉ hiện ở dạng Danh sách; đổi sang dạng khác thì bỏ việc đang mở (toàn chiều rộng), bấm thẻ mới mở. Tiêu đề nhóm trong list chữ thường đậm, danh sách không bọc thẻ viền (`list-views/list-view.tsx`, `field-list.tsx`). Popover Lọc ở tab Tài liệu canh lề phải.

@@ -530,7 +530,17 @@ export async function listLists(ctx: Ctx, i: { kind?: "team" | "personal"; statu
     LEFT JOIN ws_list_folder_links fl ON fl.list_id = l.id AND fl.user_id = ${v.userId}::uuid
     WHERE l.deleted_at IS NULL AND ${openableListSql(v, p)}${st}${kind}
     ORDER BY (pin.user_id IS NOT NULL) DESC, l.name_key, l.id`);
-  return { items: r.rows as Record<string, unknown>[], nextCursor: null };
+  const rows = r.rows as Record<string, unknown>[];
+  // `open_count`: tasks not yet done or cancelled that this person may see (the rule of the task list command, `taskVisibleSql`), per list.
+  const ids = rows.map((x) => String(x.id));
+  const counts = new Map<string, number>();
+  if (ids.length > 0) {
+    const c = await ctx.db.execute(sql`SELECT t.list_id, count(*)::int AS n FROM ws_tasks t
+      WHERE t.deleted_at IS NULL AND t.status IN ('todo', 'doing', 'review') AND t.list_id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND t.id IN (${taskVisibleSql(v, { listIds: ids })})
+      GROUP BY t.list_id`);
+    for (const x of c.rows as { list_id: string; n: number }[]) counts.set(x.list_id, x.n);
+  }
+  return { items: rows.map((x) => ({ ...x, open_count: counts.get(String(x.id)) ?? 0 })) as Record<string, unknown>[], nextCursor: null };
 }
 
 /**

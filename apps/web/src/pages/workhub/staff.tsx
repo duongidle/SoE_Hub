@@ -5,9 +5,8 @@ import { Button } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar } from "@/components/ui/person";
 import { FilterSearch } from "@/components/ui/filter-bar";
-import { UnderlineTabs } from "@/components/ui/v2";
+import { PersonChip } from "./list-views/chips";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useListNames, useTaskPages, WS } from "./api";
@@ -35,14 +34,14 @@ function Person({ m, kind, me, open, onToggle, onOpen }: { m: StaffPerson; kind:
   const { tick, dialog } = useTick();
   return (
     <section className="border-b border-border-soft last:border-b-0" data-testid="staff-person" aria-label={m.full_name}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 text-left sm:min-h-10">
-        <ChevronDown size={14} aria-hidden className={cn("text-muted-foreground transition-transform", !open && "-rotate-90")} />
-        <Avatar name={m.full_name} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{m.full_name}</span>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-left">
+        <ChevronDown size={12} aria-hidden className={cn("text-faint transition-transform", !open && "-rotate-90")} />
+        <PersonChip name={m.full_name} size={24} />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{m.full_name}</span>
         <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground" data-testid="staff-counts">
           <span title="Đang mở">{m.open} mở</span>
-          {m.late > 0 && <span className="font-medium text-bad" title="Quá hạn">{m.late} quá hạn</span>}
-          {m.review > 0 && <span className="font-medium text-warn" title="Chờ duyệt">{m.review} chờ duyệt</span>}
+          {m.late > 0 && <span className="rounded-full bg-bad-bg px-2 py-px text-[11px] font-medium text-bad" title="Quá hạn">{m.late} quá hạn</span>}
+          {m.review > 0 && <span className="rounded-full bg-warn-bg px-2 py-px text-[11px] font-medium text-warn" title="Chờ duyệt">{m.review} chờ duyệt</span>}
         </span>
       </button>
       {open && (
@@ -72,7 +71,7 @@ export function StaffScreen({ me, onOpen }: { me: string; onOpen: (id: string) =
   const [tab, setTab] = useState<"tasks" | "workload" | "summary">("tasks");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-tabs">
-      <UnderlineTabs label="Tab" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
+      <Segmented label="Tab" role="tab" size="sm" className="self-end" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
       {tab === "tasks" ? <StaffTasks me={me} onOpen={onOpen} /> : tab === "workload" ? <StaffWorkloadTab onOpen={onOpen} /> : <StaffSummary />}
     </div>
   );
@@ -93,7 +92,7 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
         <FilterSearch value={text} onChange={setText} placeholder="Tìm nhân viên" label="Tìm nhân viên" testid="staff-search" />
       </div>
       <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-      <div className="rounded-card border border-border-soft bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border-soft bg-card">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
           : (staff.data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />

@@ -1,0 +1,21 @@
+meta {
+  name: form.form.nudge
+  type: http
+  seq: 38
+}
+
+post {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/nudge
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Nhắc người chưa điền: gửi thông báo SoE Hub cho người được giao (Ai điền được) mà chưa gửi phiếu nào.
+  Quyền: `form:form:create`.
+}

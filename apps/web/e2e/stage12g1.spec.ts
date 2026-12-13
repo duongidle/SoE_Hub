@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { GridDriver } from "./grid";
 import { seedLead, seedMany } from "./dh-fixtures";
-import { API, Session, type ProjectName } from "./helpers";
+import { API, Session, type ProjectName, rowCount, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -164,7 +164,7 @@ test("Datahub xấu nhất: hàng rỗng, <b> là chữ, số rất lớn/âm, 1
   const pg = s.page;
   await pg.goto(`/datahub/${fx.datahubId}/${fx.leadId}`);
   await expect(pg.getByTestId("grid")).toBeVisible();
-  await expect.poll(async () => pg.getByText("10.005 dòng", { exact: true }).count(), { timeout: 90_000 }).toBe(1);
+  await expect.poll(async () => rowCount(pg, "10.005").count(), { timeout: 90_000 }).toBe(1);
   const g = new GridDriver(pg);
   const names = [await g.read(0, 0), await g.read(0, 1), await g.read(0, 2)];
   expect(names[2]).toBe("<b>Công ty</b> & Co &amp; Thuận Phát");
@@ -184,7 +184,7 @@ test("Deal xấu nhất: tên có <b>, tên rất dài, dòng rỗng không làm
   const s = sessions.mgr;
   const pg = s.page;
   await pg.goto("/quan-ly-deal");
-  await pg.getByRole("tab", { name: "Deals", exact: true }).click();
+  await (await sideLink(pg, "Deals", { exact: true })).click();
   await expect(pg.getByTestId("grid")).toBeVisible();
   await pg.waitForTimeout(1000);
   const g = new GridDriver(pg);

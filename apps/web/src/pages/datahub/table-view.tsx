@@ -258,12 +258,12 @@ function ViewBody({ table, views, view, onSelect }: { table: TableDetail; views:
   useReportSave("table-view", auto.status === "saving" ? "saving" : auto.status === "error" ? "error" : "idle", { note: view.shared && table.access !== "owner" ? "Thay đổi của view chỉ lưu cho bạn." : undefined });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col">
       {merged && <MergeBar table={table} />}
       {/* The strip of views sits on the page; the open view is the colour of the card under it. */}
       <ViewSwitcher tableId={table.id} tableName={table.name} views={views} currentId={view.id} access={table.access} onSelect={onSelect} currentConfig={config} />
       {/* ONE card (design module12 12H-15): the toolbar line is the first row of the same card as the grid, cut by one thin line. */}
-      <div className="-mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-card rounded-tl-none border border-border-soft bg-card">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border-soft bg-card">
       <ViewTools
         columns={table.columns}
         config={config}

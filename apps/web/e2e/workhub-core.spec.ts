@@ -68,7 +68,7 @@ test("nhập nhanh: chip nhận diện, bỏ được một chip, Enter tạo vi
   await expect(chips.getByText("Cao")).toBeHidden();
   await page.getByRole("button", { name: "Thêm", exact: true }).click();
   await expect(row(page, T("Gửi báo giá"))).toBeVisible();
-  await expect(row(page, T("Gửi báo giá")).getByText("Ngày mai 15:00")).toBeVisible();
+  await expect(row(page, T("Gửi báo giá")).getByText("Ngày mai 15:00").locator("visible=true")).toBeVisible();
   // Bỏ nhận diện thì "!cao" ở lại trong tên việc, chỉ không có nhãn ưu tiên "Cao".
   await expect(row(page, T("Gửi báo giá")).getByText("Cao", { exact: true })).toBeHidden();
 });
@@ -78,12 +78,13 @@ test("Inbox: việc không có list vào Inbox, phân loại nhanh thì việc r
   await page.goto("/workhub?v=inbox");
   const r = row(page, T("Gửi báo giá"));
   await expect(r).toBeVisible();
-  await expect(r.getByText(/Thiếu/)).toBeVisible();
+  // V1: mỗi ô thiếu là một nút nét đứt ngay trên dòng (aria "Thiếu …"), bấm là chọn tại chỗ; không còn nút "Phân loại nhanh" ở dòng.
+  const cells = r.getByTestId("inbox-cells");
+  await expect(cells.getByRole("button", { name: "Thiếu list" })).toBeVisible();
   await expect(page.getByTestId("nav-inbox-count")).toBeVisible();
-  await r.getByRole("button", { name: /Phân loại nhanh/ }).click();
-  const triage = page.getByTestId("triage");
-  await triage.getByRole("button", { name: "Cao", exact: true }).click();
-  await expect(r.getByText("Cao")).toBeVisible();
+  await cells.getByRole("button", { name: "Thiếu ưu tiên" }).click();
+  await page.getByRole("menuitem", { name: "Cao", exact: true }).click();
+  await expect(cells.getByRole("button", { name: "Ưu tiên: Cao" })).toBeVisible();
 });
 
 test("giao việc: người nhận thấy ở Việc của tôi (nhóm quá hạn / hôm nay), người giao thấy ở Tôi giao", async () => {

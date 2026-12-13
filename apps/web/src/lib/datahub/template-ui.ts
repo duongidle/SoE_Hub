@@ -4,7 +4,7 @@ import type { Column, TableDetail } from "./types";
 
 export const isTemplateTable = (t: Pick<TableDetail, "template_id">): boolean => !!t.template_id;
 
-const ROLE_LABEL: Record<string, string> = { manager: "Manager", leader: "Leader", user: "User" };
+const ROLE_LABEL: Record<string, string> = { manager: "Manager", leader: "Leader", user: "Nhân viên" };
 
 /** The tag on the header of a column: `Mẫu`, `Mẫu · Manager`, `Mẫu · Team Khuê`, `Riêng`. Null on an ordinary table. */
 export function layerLabel(col: Column, table: Pick<TableDetail, "template_id">, leaderName?: string): string | null {

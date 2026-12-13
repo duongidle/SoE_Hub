@@ -18,7 +18,7 @@ import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, fla
 import { AppearancePanel } from "./appearance";
 import { PropsPanel } from "./props";
 import { FormRenderer } from "./renderer";
-import { ResponsesTab } from "./responses";
+import { AcceptToggle, ResponsesTab } from "./responses";
 import { ShareTab, SettingsTab } from "./settings";
 import { BlockCard, InsertBar, TypePicker } from "./sheet";
 
@@ -151,18 +151,22 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
 
   const showUnpub = published && hasUnpub;
   const bar = (
-    <div className="grid min-h-[46px] shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-1.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:px-5" data-testid="publish-bar">
-      <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 lg:px-6" data-testid="publish-bar">
+      <Segmented role="tab" label="Các bước" value={step} onChange={setStep}
+        items={STEPS.map((s, n) => ({ value: s.value, label: <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn("num grid size-[18px] place-items-center rounded-full text-[11px]", step === s.value ? "bg-primary text-primary-foreground" : "bg-border text-muted-foreground")}>{n + 1}</span><span className="sr-only">{n + 1}. </span>{s.label}</span>, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
+      <div className="ml-auto flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
         {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
-      </div>
-      <Segmented role="tab" label="Các bước" value={step} onChange={setStep} className="order-last w-full lg:order-none lg:w-auto lg:justify-self-center"
-        items={STEPS.map((s, n) => ({ value: s.value, label: `${n + 1}. ${s.label}`, icon: s.icon, iconClassName: "hidden min-[1400px]:inline-flex", count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
-      <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-self-end">
-        {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
-        <Button variant="secondary" onClick={() => { setStep("design"); setPreviewOpen(true); }} title="Xem trước form" data-testid="preview-toggle"><Eye size={14} aria-hidden /><span className="lg:max-xl:sr-only">Xem trước</span></Button>
-        <Button onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} data-testid="publish"><Check size={14} aria-hidden />Xuất bản</Button>
+        {step === "responses" && <AcceptToggle form={d} reload={refetch} />}
       </div>
     </div>
+  );
+  const topActions = (
+    <>
+      <Badge tone={STATUS_TONE[d.state]} data-testid="form-state">{STATUS_LABEL[d.state] ?? d.state}</Badge>
+      {showUnpub && <Button variant="ghost" onClick={() => setDiscard(true)} data-testid="discard-draft">Bỏ thay đổi</Button>}
+      <Button variant="ghost" onClick={() => { setStep("design"); setPreviewOpen(true); }} title="Xem trước form" data-testid="preview-toggle"><Eye size={14} aria-hidden />Xem trước</Button>
+      <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
+    </>
   );
 
   const toc = (
@@ -187,7 +191,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
 
   return (
     <div className="-mx-4 -my-4 flex min-h-0 flex-col sm:-mx-6 lg:flex-1">
-      <PageTitle actions={<Badge tone={STATUS_TONE[d.state]} data-testid="form-state">{STATUS_LABEL[d.state] ?? d.state}</Badge>}>{d.name}</PageTitle>
+      <PageTitle actions={topActions}>{d.name}</PageTitle>
       {bar}
       {issues.length > 0 && (
         <div className="mx-4 mt-3 rounded-xl bg-bad/10 p-3 text-sm lg:mx-5" role="alert" data-testid="publish-issues">
@@ -241,7 +245,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       )}
       {step !== "design" && (
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl">
+          <div className={cn("mx-auto w-full", step === "responses" ? "max-w-[1312px]" : step === "share" ? "max-w-[1120px]" : "max-w-3xl")}>
             {step === "share" && <ShareTab form={d} reload={refetch} />}
             {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} />}
             {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} />}

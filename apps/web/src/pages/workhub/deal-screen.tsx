@@ -6,6 +6,7 @@ import { Popover } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { TaskRowsSkeleton } from "./row-skeleton";
 import { getTable, listViews, dhKeys } from "@/lib/datahub/api";
 import { getDealHome } from "@/lib/datahub/deal-api";
 import { overlayQuery, useSharedPeriodState } from "@/lib/datahub/deal-view";
@@ -13,14 +14,14 @@ import { PeriodButton } from "@/pages/deal/period-bar";
 import { buildQuery } from "@/lib/datahub/view-config";
 import { cn } from "@/lib/utils";
 import { PersonSelect } from "./fields";
-import { useListNames, useMyLists, useTaskPages, WS } from "./api";
-import { groupByDeal, vnToday } from "./model";
+import { useListNames, useMyLists, usePeopleByIds, useTaskPages, WS } from "./api";
+import { groupByDeal, isOverdue, vnToday } from "./model";
 import { DealChip, DealSearch, dealText, useRowLabels } from "./row-bits";
 import { QuickAddModal } from "./quick-add";
 import { ApplyTemplateDialog } from "./templates";
 import { TaskRow } from "./task-row";
 import { useTick } from "./use-tick";
-import type { DealCandidate } from "./types";
+import type { DealCandidate, Task } from "./types";
 
 /** Where Việc theo deal keeps its own period (design 5.1, Opus 11/12: "Tất cả" at first, remembered). */
 export const DEAL_PERIOD_KEY = "workhub.deal.period";
@@ -55,6 +56,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const [listId, setListId] = useState("");
   const [assignee, setAssignee] = useState<{ id: string; full_name: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [more, setMore] = useState(false);
   const { tick, dialog } = useTick();
 
   const viewList = views.data?.views ?? [];
@@ -71,6 +73,10 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const names = useListNames(q.rows.map((t) => t.list_id));
   const groups = useMemo(() => groupByDeal(q.rows, labels), [q.rows, labels]);
   const today = vnToday();
+  const extra = q.data?.pages[0] as unknown as { deal_counts?: { open: number; overdue: number; no_next_task: number; closing_soon: number }; deals?: Record<string, DealHead> } | undefined;
+  const counts = extra?.deal_counts;
+  const heads = extra?.deals ?? {};
+  const leadNames = usePeopleByIds(Object.values(extra?.deals ?? {}).flatMap((d) => d.leading ?? []));
 
   if (deals.loading) return <Skeleton className="h-24 w-full" />;
   if (!deals.id) return <EmptyState title="Chưa có bảng Deals" />;
@@ -79,16 +85,17 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
       <div className="flex flex-wrap items-center gap-2">
+        <span className="flex-1" />
         <Segmented label="Cách chọn deal" size="sm" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         {mode === "view" ? (
-          <div className="flex min-w-[10rem] flex-1 items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
-              {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </Select>
-          </div>
-          <span data-testid="deal-period"><PeriodButton state={periodState} scope="deals" showRule /></span>
-          </div>
+          <>
+            <div className="w-44">
+              <Select aria-label="View Deals" data-testid="deal-view-select" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
+                {viewList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </Select>
+            </div>
+            <span data-testid="deal-period"><PeriodButton state={periodState} scope="deals" showRule /></span>
+          </>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {picked.map((d) => <DealChip key={d.row_id} name={dealText(d)} onDrop={() => setPicked((p) => p.filter((x) => x.row_id !== d.row_id))} />)}
@@ -97,36 +104,47 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
             </Popover>
           </div>
         )}
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-          <div className="sm:w-44"><Select value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
-            <option value="open">Đang mở</option>
-            <option value="closed">Đã đóng</option>
-            <option value="all">Tất cả</option>
-          </Select></div>
-          <div className="sm:w-44"><Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
-            <option value="">Việc và họp</option>
-            <option value="task">Việc</option>
-            <option value="meeting">Họp</option>
-          </Select></div>
-          <div className="sm:w-44"><Select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="Lọc theo list">
-            <option value="">Mọi list</option>
-            {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </Select></div>
-          <PersonSelect label="Lọc theo người nhận" meId={me} allowClear onPick={(p) => setAssignee(p ? { id: p.id, full_name: p.id === me ? "Tôi" : p.full_name } : null)} trigger={<Button variant="secondary" data-testid="deal-assignee">{assignee ? `Người nhận: ${assignee.full_name}` : "Mọi người nhận"}</Button>} />
-        </div>
+        <Popover label="Lọc thêm" open={more} onOpenChange={setMore} width="w-[18rem]" trigger={<Button variant="secondary" data-testid="deal-more">Lọc{filtered ? " ·" : ""}</Button>}>
+          <div className="flex flex-col gap-2 p-3">
+            <div role="radiogroup" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+              {([["open", "Đang mở"], ["closed", "Đã đóng"], ["all", "Tất cả"]] as [Status, string][]).map(([v, l]) => (
+                <button key={v} type="button" role="radio" aria-checked={status === v} onClick={() => setStatus(v)} className={cn("h-7 rounded-full px-3 text-[13px] transition-colors", status === v ? "bg-primary-soft font-medium text-primary" : "bg-muted text-foreground hover:bg-selected")}>{l}</button>
+              ))}
+            </div>
+            <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Lọc theo loại">
+              <option value="">Việc và họp</option>
+              <option value="task">Việc</option>
+              <option value="meeting">Họp</option>
+            </Select>
+            <Select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="Lọc theo list">
+              <option value="">Mọi list</option>
+              {(lists.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </Select>
+            <PersonSelect label="Lọc theo người nhận" meId={me} allowClear onPick={(p) => setAssignee(p ? { id: p.id, full_name: p.id === me ? "Tôi" : p.full_name } : null)} trigger={<Button variant="secondary" data-testid="deal-assignee">{assignee ? `Người nhận: ${assignee.full_name}` : "Mọi người nhận"}</Button>} />
+          </div>
+        </Popover>
       </div>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card" data-testid="task-scroll">
+      {counts && ready && (
+        <div className="flex flex-wrap gap-2 text-[13px]" data-testid="deal-counts">
+          {([["Đang mở", counts.open, "open"], ["Chưa có việc tiếp theo", counts.no_next_task, "next"], ["Có việc quá hạn", counts.overdue, "late"], ["Sắp chốt trong 7 ngày", counts.closing_soon, "soon"]] as [string, number, string][]).map(([l, n, k]) => (
+            <span key={k} data-testid={`deal-count-${k}`} className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3", k === "open" ? "bg-primary-soft font-medium text-primary" : "bg-lane text-foreground")}>
+              {l}<span className={cn("tabular-nums", k === "open" ? "text-primary" : "text-muted-foreground")}>{n}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto" data-testid="task-scroll">
         {!ready ? (
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
-          <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+          <TaskRowsSkeleton />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : q.rows.length === 0 ? (
           <EmptyState title={filtered ? "Không có việc nào khớp bộ lọc" : "Các deal này chưa có việc"} />
         ) : (
           <>
-            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
+            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me} next={nextOf(g.rows)} head={headText(heads[g.rows[0]?.row_id ?? ""], leadNames)}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
             {q.hasNextPage && <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
           </>
         )}
@@ -136,21 +154,41 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   );
 }
 
+/** The head of a deal card, as the server sent it (null = the person may not see that column). */
+interface DealHead { stage: string | null; revenue: number | null; leading: string[] | null }
+const headText = (d: DealHead | undefined, names: Map<string, { full_name: string }>) => ({
+  stage: d?.stage ?? null,
+  meta: [d?.revenue != null ? `${new Intl.NumberFormat("vi-VN").format(d.revenue)} ₫` : "", d?.leading?.length ? `Leading ${d.leading.map((id) => names.get(id)?.full_name ?? "…").join(", ")}` : ""].filter(Boolean).join(" · "),
+});
+
+const OPEN = ["todo", "doing", "review"];
+/** "Việc tiếp theo": the open task of the deal that is due first (a task with no date goes last); none open says so. */
+function nextOf(rows: Task[]): { text: string; late: boolean } {
+  const open = rows.filter((t) => OPEN.includes(t.status)).sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  const t = open[0];
+  if (!t) return { text: "Chưa có việc tiếp theo", late: true };
+  const day = t.due_date ? ` · ${t.due_date.slice(8, 10)}/${t.due_date.slice(5, 7)}` : "";
+  return { text: `Việc tiếp theo: ${t.name}${day}`, late: isOverdue(t) };
+}
+
 /** One deal: its name and count, "Áp mẫu" and "+" (a task stuck to this deal) at the head, then its tasks. */
-function DealGroup({ label, count, deal, me, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; children: React.ReactNode }) {
+function DealGroup({ label, count, deal, me, next, head, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; next: { text: string; late: boolean }; head: { stage: string | null; meta: string }; children: React.ReactNode }) {
   const [shut, setShut] = useState(false);
   const [applying, setApplying] = useState(false);
   const [adding, setAdding] = useState(false);
   return (
-    <section aria-label={label} data-testid="deal-group" className="border-b border-border-soft last:border-b-0">
-      <div className="flex items-center gap-1 pr-2">
-        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left sm:min-h-10">
-          <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", shut && "-rotate-90")} />
+    <section aria-label={label} data-testid="deal-group" className="shrink-0 overflow-hidden rounded-2xl border border-border-soft bg-card">
+      <div className="flex items-center gap-2 bg-workspace pr-3">
+        <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-4 text-left">
+          <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-faint transition-transform", shut && "-rotate-90")} />
           <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{label}</span>
           <span className="text-xs tabular-nums text-faint">{count}</span>
+          {head.stage && <span data-testid="deal-stage" className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">{head.stage}</span>}
+          {head.meta && <span data-testid="deal-meta" className="min-w-0 truncate text-xs text-muted-foreground">{head.meta}</span>}
         </button>
-        {deal && <Button variant="ghost" className="!min-h-8 text-xs" data-testid="deal-apply" onClick={() => setApplying(true)}><LayoutTemplate size={13} className="mr-1" aria-hidden />Áp mẫu</Button>}
-        {deal && <Button variant="ghost" className="!min-h-8 !px-2" aria-label={`Thêm việc cho ${label}`} data-testid="deal-add-task" onClick={() => setAdding(true)}><Plus size={15} aria-hidden /></Button>}
+        <span data-testid="deal-next" className={cn("min-w-0 truncate text-xs", next.late ? "text-bad" : "text-muted-foreground")}>{next.text}</span>
+        {deal && <button type="button" data-testid="deal-apply" onClick={() => setApplying(true)} className="flex h-7 items-center gap-1 rounded-lg border border-border-soft bg-card px-2.5 text-xs hover:bg-muted"><LayoutTemplate size={13} aria-hidden />Áp mẫu</button>}
+        {deal && <button type="button" aria-label={`Thêm việc cho ${label}`} data-testid="deal-add-task" onClick={() => setAdding(true)} className="grid size-7 place-items-center rounded-lg border border-border-soft bg-card text-primary hover:bg-primary-soft"><Plus size={14} aria-hidden /></button>}
       </div>
       {!shut && <ul>{children}</ul>}
       {deal && applying && <ApplyTemplateDialog tableId={deal.table_id} rowId={deal.row_id} onClose={() => setApplying(false)} />}

@@ -35,7 +35,7 @@ interface Drag {
  * corner (or the arrow keys on it). While dragging, the rest of the cards are pushed down so nothing overlaps; the final layout is
  * handed to `onCommit`, which saves it. Below 640px the cards stack in one column and do not move.
  */
-export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]; onCommit: (items: Item[]) => void; readOnly?: boolean }) {
+export function DashboardGrid({ cards, onCommit, readOnly, looseKpi }: { cards: GridCard[]; onCommit: (items: Item[]) => void; readOnly?: boolean; /** KPI cards stay separate cards instead of one shared band (Datahub and Deal dashboards). */ looseKpi?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -96,7 +96,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   }
   // Neighbouring KPI cards (a row with no other card beside them) share ONE surface split by thin lines, like the stat strip of the other pages (V1-D).
   const bands = new Map<number, Item[]>();
-  if (wide) {
+  if (wide && !looseKpi) {
     for (const it of shown) {
       if (!compactOf.get(it.id)) continue;
       if (shown.some((o) => !compactOf.get(o.id) && o.y < it.y + it.h && o.y + o.h > it.y)) continue;
@@ -115,7 +115,7 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
   return (
     <div ref={box} className="relative w-full" style={wide ? { height: tops[Math.min(rows, MAX_ROWS * 4)]! - GAP } : undefined} data-testid="dashboard-grid">
       {bandRects.map((b) => (
-        <div key={`band-${b.y}`} aria-hidden data-testid="kpi-band" className="absolute rounded-card border border-border bg-card shadow-card" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />
+        <div key={`band-${b.y}`} aria-hidden data-testid="kpi-band" className="absolute rounded-card bg-card shadow-surface" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />
       ))}
       {ordered.map((c) => {
         const it = shown.find((i) => i.id === c.id)!;
@@ -141,11 +141,11 @@ export function DashboardGrid({ cards, onCommit, readOnly }: { cards: GridCard[]
             </button>
         );
         return (
-          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col", band ? "px-4 py-3" : cn("rounded-card border border-border-soft bg-card", c.compact ? "p-3.5" : "p-4"), band && !bandFirst && "before:absolute before:-left-[7px] before:bottom-3 before:top-3 before:w-px before:bg-border-soft", dragging && "z-10 rounded-card ring-2 ring-ring")}>
-            <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1.5" : "mb-3")}>
+          <section key={c.id} style={style} data-chart-id={c.id} data-layout={`${it.x},${it.y},${it.w},${it.h}`} aria-label={c.title} className={cn("group relative flex min-h-0 flex-col", band ? "px-5 py-4" : cn("rounded-card bg-card shadow-surface", c.compact ? "px-5 py-4" : "p-5"), band && !bandFirst && "before:absolute before:-left-[7px] before:bottom-3 before:top-3 before:w-px before:bg-border-soft", dragging && "z-10 rounded-card ring-2 ring-ring")}>
+            <header className={cn("flex shrink-0 items-start gap-1", c.compact ? "mb-1.5" : "mb-3.5")}>
               {!c.compact && handle}
-              <div className={cn("min-w-0 flex-1", c.compact && "pr-10")}>
-                <h3 className={cn(c.compact ? "line-clamp-2 text-[13px] font-normal leading-snug text-muted-foreground [overflow-wrap:anywhere]" : "truncate text-[14px] font-semibold text-foreground")} title={c.title}>{c.title}</h3>
+              <div className={cn("min-w-0 flex-1", c.compact ? "pr-10" : "flex items-baseline gap-2")}>
+                <h3 className={cn(c.compact ? "line-clamp-2 text-xs font-normal leading-snug text-muted-foreground [overflow-wrap:anywhere]" : "truncate text-[15px] font-semibold text-foreground")} title={c.title}>{c.title}</h3>
                 {c.subtitle && !c.compact && <p className="truncate text-xs text-muted-foreground" title={c.subtitle}>{c.subtitle}</p>}
               </div>
               <div className={cn("flex shrink-0 items-center", c.compact && "absolute right-2 top-2 z-10 rounded-md bg-card opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100")}>{c.compact && handle}{c.menu}</div>

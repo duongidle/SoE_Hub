@@ -130,7 +130,7 @@ export function DealChip({ name, onDrop }: { name: string; onDrop?: () => void }
 export function RowField({ tableId, rowId, editable, onChange }: { tableId: string | null; rowId: string | null; editable: boolean; onChange: (row: { table_id: string; row_id: string } | null) => void }) {
   const [open, setOpen] = useState(false);
   const chooser = (label: string) => (
-    <Popover label="Chọn deal" open={open} onOpenChange={setOpen} width="w-[20rem]" modal trigger={<Button variant="ghost" className="!min-h-8 text-xs" data-testid="row-attach">{label}</Button>}>
+    <Popover label="Chọn deal" open={open} onOpenChange={setOpen} width="w-[20rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal" data-testid="row-attach">{label}</Button>}>
       <DealSearch autoFocus picked={rowId ? [rowId] : []} onPick={(d) => { setOpen(false); onChange({ table_id: d.table_id, row_id: d.row_id }); }} />
     </Popover>
   );

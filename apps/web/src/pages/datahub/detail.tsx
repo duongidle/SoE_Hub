@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { useNavigate, useParams, useRouterState } from "@tanstack/react-router";
@@ -80,7 +81,7 @@ function DatahubBody({ dh, tableId, current, dashboard }: { dh: DatahubBrief; ta
       {sharing && <ShareDialog dh={dh} onClose={() => setSharing(false)} />}
       {importing && <ImportDialog target={{ datahub: { id: dh.id, name: dh.name, access: dh.access, tables: importTables.map((t) => ({ id: t.id, name: t.name })) } }} onClose={() => setImporting(false)} />}
       <DatahubSide dh={dh} currentId={dashboard ? undefined : tableId} dashboardId={dashboard?.id} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 py-3 sm:px-6">
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", dashboard || !current ? "gap-2 px-4 py-3 sm:px-6" : "")}>
         {dh.access !== "owner" && (
           <span className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
             Chủ: <span className="[overflow-wrap:anywhere]">{dh.owner_name ? <PersonChip person={{ id: dh.owner_id, full_name: dh.owner_name }} /> : "—"}</span>

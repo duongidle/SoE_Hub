@@ -15,13 +15,16 @@ export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 /** The one button look (32px, 13px/500, 14px icons). Use it for a Link that must look like a Button: `<Link className={buttonClass({ variant: "secondary" })}>`. */
 export function buttonClass({ variant = "primary", className }: { variant?: ButtonVariant; className?: string } = {}) {
   const styles = {
-    primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover",
-    secondary: "border border-border bg-card text-foreground hover:border-primary-border hover:bg-primary-soft",
+    primary: "bg-primary text-primary-foreground shadow-btn-primary hover:bg-primary-hover",
+    secondary: "bg-card text-foreground shadow-btn-secondary hover:bg-primary-soft",
     danger: "bg-bad text-card shadow-sm hover:opacity-90",
     ghost: "text-foreground hover:bg-primary-soft",
   }[variant];
   return cn("inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-[transform,background-color,border-color] duration-[130ms] ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 sm:min-h-8 sm:min-w-0", styles, className);
 }
+
+/** The 30px icon button of the top bar and toolbars (mockup: 16px icon, muted, radius 8). */
+export const iconButtonClass = "relative inline-grid size-[30px] min-h-[30px] min-w-[30px] shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Button({ className, variant = "primary", loading, disabled, disabledReason, children, ...props }: React.ComponentProps<"button"> & { variant?: ButtonVariant; loading?: boolean; /** Why the button is locked: shown beside it and as its tooltip while `disabled`. */ disabledReason?: string }) {
   const why = disabled && disabledReason ? disabledReason : null;
@@ -133,8 +136,8 @@ export function PageTitle({ children, actions, items }: { children: React.ReactN
 /** Horizontal scroll on small screens instead of squashing columns. */
 export function Table({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
-      <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-3 [&_td]:py-2 [&_th]:bg-grid-head [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_td.num]:text-right [&_td.num]:tabular-nums [&_th.num]:text-right [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
+    <div className="overflow-x-auto rounded-card bg-card shadow-surface">
+      <table className="w-full min-w-max text-left text-sm [&_td]:border-t [&_td]:border-border-soft [&_td]:px-4 [&_td]:py-2.5 [&_th]:bg-table-head [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_td.num]:text-right [&_td.num]:tabular-nums [&_th.num]:text-right [&_tbody_tr:hover]:bg-primary-soft/40">{children}</table>
     </div>
   );
 }
@@ -152,7 +155,7 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
   const panel = !!headerNode || !!footer || !!fixedHeader;
   const closeBtn = (
     <Button variant="ghost" onClick={tryClose} aria-label="Đóng" className="shrink-0 !px-2">
-      <X size={20} aria-hidden />
+      <X size={18} aria-hidden className="text-muted-foreground" />
     </Button>
   );
   const askBar = asking && (
@@ -172,15 +175,15 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
           aria-describedby={undefined}
           onEscapeKeyDown={(e) => { if (suggestMenuOpen()) e.preventDefault(); }}
           className={cn(
-            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-[20px] border border-border bg-card shadow-lg sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]",
+            "fade-up fixed bottom-0 left-1/2 z-50 max-h-[90dvh] w-full -translate-x-1/2 rounded-t-[20px] bg-card shadow-[0_0_0_1px_var(--border-soft),0_24px_60px_-12px_rgba(30,27,58,0.28)] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]",
             panel ? "flex flex-col overflow-hidden" : "contain-scroll-y overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
             maxWidth ?? (wide ? "max-w-2xl" : "max-w-lg"),
           )}
         >
           {panel ? (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-border-soft px-5 py-4">
-                <Dialog.Title className="min-w-0 flex-1 text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
+              <div className="flex items-center justify-between gap-2 px-6 pb-2 pt-5">
+                <Dialog.Title className="min-w-0 flex-1 text-[17px] font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
                   {headerNode ? (
                     <>
                       <span className="sr-only">{title}</span>
@@ -191,14 +194,14 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
                 {headerActions}
                 {closeBtn}
               </div>
-              <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+              <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
               {askBar}
-              {footer && <div className="border-t border-border-soft px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
+              {footer && <div className="border-t border-border-soft px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">{footer}</div>}
             </>
           ) : (
             <>
               <div className="mb-4 flex items-center justify-between gap-2">
-                <Dialog.Title className="text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Dialog.Title>
+                <Dialog.Title className="text-[17px] font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Dialog.Title>
                 {closeBtn}
               </div>
               {children}

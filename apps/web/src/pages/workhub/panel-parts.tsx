@@ -15,6 +15,7 @@ import { uploadError } from "@/pages/datahub/attachment-field";
 import { del, post, put, taskPath, useAct, usePeopleByIds, WS } from "./api";
 import { DocDialog } from "./docs/doc-dialog";
 import { RegionEditor } from "./region-editor";
+import { DialogFoot, DialogHead } from "./choice-chip";
 import { FIELD_LABEL, PRIORITY_LABEL, recurrenceText, STATUS_LABEL, vnDateOf, vnStamp, weekdayName } from "./model";
 import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef, TaskContent, DriveItem } from "./types";
 
@@ -24,10 +25,8 @@ import type { AttachmentRef, HistoryItem, RecurrenceOut, RecurrenceRule, TagRef,
  */
 export function TaskDialog({ title, subtitle, onClose, children, actions }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; actions: React.ReactNode }) {
   return (
-    <Modal title={title} open onClose={onClose} maxWidth="max-w-[340px]">
-      {subtitle && <p className="-mt-1 mb-3 text-xs text-muted-foreground" data-testid="dialog-subtitle">{subtitle}</p>}
+    <Modal title={title} open onClose={onClose} maxWidth="max-w-[340px]" headerNode={<DialogHead title={title} subtitle={subtitle} />} footer={<DialogFoot>{actions}</DialogFoot>}>
       <div className="flex flex-col gap-3">{children}</div>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">{actions}</div>
     </Modal>
   );
 }
@@ -217,7 +216,7 @@ export function TagEditor({ taskId, tags, editable }: { taskId: string; tags: Ta
       ))}
       {tags.length === 0 && !editable && <span className="text-muted-foreground">Chưa có</span>}
       {editable && (
-        <Popover label="Thêm tag" open={open} onOpenChange={setOpen} width="w-[18rem]" modal trigger={<Button variant="ghost" className="!min-h-8 text-xs">+ Tag</Button>}>
+        <Popover label="Thêm tag" open={open} onOpenChange={setOpen} width="w-[18rem]" modal trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal text-primary">+ Tag</Button>}>
           <div className="flex flex-col gap-2">
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm hoặc tạo tag" aria-label="Tên tag" autoFocus maxLength={400} />
             <ul className="flex max-h-48 flex-col overflow-y-auto">
@@ -294,7 +293,7 @@ export function RecurrenceEditor({ task, editable }: { task: { id: string; recur
     if (ok) setOpen(false);
   };
   const text = cur ? recurrenceText(cur.rule) : "Không lặp";
-  const trigger = <Button variant="ghost" className="!min-h-8 !px-2 text-sm" disabled={!editable} aria-label="Đặt lặp">{text}</Button>;
+  const trigger = <Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal" disabled={!editable} aria-label="Đặt lặp">{text}</Button>;
   if (!editable) return <span>{text}</span>;
   return (
     <Popover label="Việc lặp" open={open} onOpenChange={(o) => { if (o) init(); setOpen(o); }} trigger={trigger} width="w-[21rem]" modal>

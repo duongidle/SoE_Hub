@@ -2,7 +2,7 @@ import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedMany } from "./dh-fixtures";
 import { GridDriver } from "./grid";
-import { API, Session, type ProjectName, chooseOption } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, rowCount } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -129,7 +129,7 @@ async function openTool(page: Page, name: string, panelName: string): Promise<Lo
   if (await btn.count()) await btn.click();
   else {
     // A narrow line folds the least used tools into "..." (12H-4/15): pick it from that menu.
-    await page.getByRole("button", { name: "Thêm thao tác", exact: true }).click();
+    await page.locator('button[aria-label="Thêm thao tác"]:not([data-testid="page-more"])').click();
     await page.getByRole("menuitem", { name: re }).click();
   }
   const d = panel(page, panelName);
@@ -146,11 +146,11 @@ const waitSaved = async (page: Page) => {
 test("tab view: thêm, đổi tên, sao chép, xoá; URL giữ view đang chọn", async () => {
   const pg = owner.page;
   await open(owner);
-  // The views are in a switcher at the left of the toolbar: its button names the open view; its menu lists the views and "Thêm view".
-  const switcher = pg.getByRole("button", { name: /^Chọn view/ });
-  await expect(switcher).toHaveAttribute("title", "Dạng bảng");
-  await switcher.click();
-  await pg.getByRole("menuitem", { name: "Thêm view" }).click();
+  // V1: the views are tabs at the left of the toolbar: the open tab names the view (its "..." holds Đổi tên, Sao chép, Xoá) and "+" adds one.
+  const switcher = pg.getByRole("tab", { name: /^Chọn view/ });
+  const viewMenu = pg.getByRole("button", { name: /^Tuỳ chọn view/ });
+  await expect(switcher).toHaveAttribute("title", "Tất cả"); // the default view "Dạng bảng" is shown as "Tất cả"
+  await pg.getByRole("button", { name: "Thêm view", exact: true }).click();
   const longName = "Báo cáo <b>doanh thu</b> & kế hoạch năm 2027 của khối kinh doanh miền Nam &amp; miền Trung xx".slice(0, 100);
   await pg.getByLabel("Tên view *").fill(longName);
   await pg.getByRole("dialog").getByRole("button", { name: "Thêm view" }).click();
@@ -163,43 +163,40 @@ test("tab view: thêm, đổi tên, sao chép, xoá; URL giữ view đang chọn
   await pg.goto(withView);
   await expect(switcher).toHaveAttribute("title", longName);
   // Rename, copy, delete.
-  await pg.getByRole("button", { name: /^Chọn view/ }).click();
+  await viewMenu.click();
   await pg.getByRole("menuitem", { name: "Đổi tên view" }).click();
   await pg.getByLabel("Tên view *").fill("Của tôi");
   await pg.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
   await expect(switcher).toHaveAttribute("title", "Của tôi");
-  await pg.getByRole("button", { name: /^Chọn view/ }).click();
+  await viewMenu.click();
   await pg.getByRole("menuitem", { name: "Sao chép view" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Sao chép" }).click();
   await expect(switcher).toHaveAttribute("title", "Của tôi (bản sao)");
-  await pg.getByRole("button", { name: /^Chọn view/ }).click();
+  await viewMenu.click();
   await pg.getByRole("menuitem", { name: "Xoá view" }).click();
   await pg.getByRole("dialog").getByRole("button", { name: "Xoá view" }).click();
-  await switcher.click();
-  await expect(pg.getByRole("menuitem", { name: /bản sao/ })).toHaveCount(0);
-  await pg.keyboard.press("Escape");
+  await expect(pg.getByRole("tab", { name: /bản sao/ })).toHaveCount(0);
   await expect.poll(async () => (await views(ownerApi)).filter((v) => !v.shared).map((v) => v.name)).toEqual(["Của tôi"]);
   // Back to the shared view for the next tests, and drop the personal one.
-  await switcher.click();
-  await pg.getByRole("menuitem", { name: "Dạng bảng" }).click();
+  await pg.getByRole("tab", { name: "Tất cả" }).click();
 });
 
 test("lọc: điều kiện lồng nhau tự lưu, giữ sau khi tải lại; lọc rỗng có nút Xoá bộ lọc", async () => {
   const pg = owner.page;
   const g = await open(owner);
-  await expect(pg.getByText("12 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "12")).toBeVisible();
   const d = await openTool(pg, "Lọc", "Lọc dòng");
   await d.getByRole("button", { name: "Thêm điều kiện" }).click();
   await chooseOption(d.getByLabel("Cột", { exact: true }), { label: "Giai đoạn" });
   await chooseOption(d.getByLabel("Giá trị"), { label: "Chốt" });
-  await expect(pg.getByText("3 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "3")).toBeVisible();
   await waitSaved(pg);
   // The chip may still show an older save: wait on the server value itself.
   await expect.poll(async () => (await sharedView(ownerApi)).config.filter).toEqual({ field: keys["Giai đoạn"], op: "eq", value: expect.any(String) });
   await pg.keyboard.press("Escape");
   await expect(toolbar(pg).getByRole("button", { name: /^Lọc/ })).toContainText("1");
   await pg.reload();
-  await expect(pg.getByText("3 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "3")).toBeVisible();
   // A condition on a number: "lớn hơn" a huge value leaves nothing.
   const d2 = await openTool(pg, "Lọc", "Lọc dòng");
   await d2.getByRole("button", { name: "Thêm điều kiện" }).click();
@@ -211,7 +208,7 @@ test("lọc: điều kiện lồng nhau tự lưu, giữ sau khi tải lại; l�
   await pg.keyboard.press("Escape");
   await owner.shot("view-filter-empty");
   await pg.getByRole("button", { name: "Xoá bộ lọc" }).click();
-  await expect(pg.getByText("12 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "12")).toBeVisible();
   await expect.poll(async () => (await sharedView(ownerApi)).config.filter).toBeUndefined();
   await expect(g.root).toBeVisible();
 });
@@ -270,7 +267,7 @@ test("ô Thời gian: mốc nhanh, khoảng ngày gõ tay, chip bỏ được; s
   await d.getByTestId("time-quick-this_month").click();
   const expected = await apiTotal(`&time_filter=${encodeURIComponent(JSON.stringify({ columns: [keys["Ngày nhận"]], range: { kind: "preset", preset: "this_month" } }))}`);
   expect(expected).toBe(6);
-  await expect(pg.getByText("6 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "6")).toBeVisible();
   await expect.poll(async () => (await sharedView(ownerApi)).config.time_filter).toEqual({ columns: [keys["Ngày nhận"]], range: { kind: "preset", preset: "this_month" } });
   const chip = pg.getByLabel("Bộ lọc đang bật");
   await expect(chip).toContainText("Ngày nhận");
@@ -285,7 +282,7 @@ test("ô Thời gian: mốc nhanh, khoảng ngày gõ tay, chip bỏ được; s
   await expect(pg.getByRole("heading", { name: "Không có dòng nào khớp" })).toBeVisible();
   await pg.keyboard.press("Escape");
   await chip.getByRole("button", { name: "Bỏ lọc theo thời gian" }).click();
-  await expect(pg.getByText("12 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "12")).toBeVisible();
   await expect.poll(async () => (await sharedView(ownerApi)).config.time_filter).toBeUndefined();
 });
 
@@ -301,7 +298,7 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   await c.getByRole("button", { name: "Cố định đến cột Tên" }).click();
   await pg.keyboard.press("Escape");
   // Row height and a colour rule: stage "Chốt" in green.
-  const rh = await openTool(pg, "Dòng", "Chiều cao dòng");
+  const rh = await openTool(pg, "Mật độ", "Chiều cao dòng");
   await rh.getByRole("radio", { name: /^Cao/ }).check();
   await expect.poll(async () => Number(await g.root.getAttribute("data-row-height"))).toBe(56);
   await pg.keyboard.press("Escape");
@@ -330,7 +327,7 @@ test("cột của view: ẩn, đổi thứ tự, cố định, chiều cao dòng
   await c2.getByRole("button", { name: "Bỏ cố định đến cột Tên" }).click();
   await dragColumn(pg, c2, "Doanh thu", 2); // back to its place: Tên, Giai đoạn, Doanh thu (the tests after this one read cells by that order)
   await pg.keyboard.press("Escape");
-  const rh2 = await openTool(pg, "Dòng", "Chiều cao dòng");
+  const rh2 = await openTool(pg, "Mật độ", "Chiều cao dòng");
   await rh2.getByRole("radio", { name: "Vừa" }).check();
   await pg.keyboard.press("Escape");
   const col2 = await openTool(pg, "Tô màu", "Tô màu theo điều kiện");
@@ -353,18 +350,18 @@ test("tìm kiếm trong bảng; view dùng cột đã xoá vẫn mở được v
   await expect(pg.getByLabel("Tìm trong bảng")).not.toBeFocused();
   await pg.getByLabel("Tìm trong bảng").fill("");
   await pg.getByLabel("Tìm trong bảng").fill("Ngọc Hân");
-  await expect(pg.getByText("1 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "1")).toBeVisible();
   await pg.getByLabel("Tìm trong bảng").fill("không có chuỗi này");
   await expect(pg.getByRole("heading", { name: "Không có dòng nào khớp" })).toBeVisible();
   await pg.getByRole("button", { name: "Xoá bộ lọc" }).click();
-  await expect(pg.getByText("12 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "12")).toBeVisible();
   // A filter on a column that is deleted afterwards.
   const extra = await ownerApi.call<{ key: string; id: string }>("POST", `/tables/${tableId}/columns`, { name: "Cột tạm", type: "number" });
   const sv = await sharedView(ownerApi);
   await ownerApi.call("PATCH", `/views/${sv.id}`, { config: { filter: { field: extra.key, op: "gt", value: 5 } } });
   await ownerApi.call("DELETE", `/tables/${tableId}/columns/${extra.key}`);
   await pg.reload();
-  await expect(pg.getByText("12 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "12")).toBeVisible();
   const alert = pg.getByRole("alert").filter({ hasText: "trỏ tới cột đã bị xoá" });
   await expect(alert).toBeVisible();
   await alert.getByRole("button", { name: "Xoá khỏi view" }).click();
@@ -391,13 +388,13 @@ test("người Xem và người Sửa đổi view chung: lưu thành bản riên
     // The owner still sees the shared view as it was.
     expect((await sharedView(ownerApi)).config.sort).toBeUndefined();
     await owner.page.goto(url());
-    await expect(owner.page.getByText("12 dòng", { exact: true })).toBeVisible();
-    await pg.getByRole("button", { name: /^Chọn view/ }).click();
+    await expect(rowCount(owner.page, "12")).toBeVisible();
+    await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
     await pg.getByRole("menuitem", { name: "Về mặc định" }).click();
     await expect(pg.getByText("Đã về thiết lập mặc định của chủ bảng")).toBeVisible();
     expect((await views(mine)).find((x) => x.shared)!.has_override).toBe(false);
     // They can also make a personal view; they cannot delete or rename the shared one.
-    await pg.getByRole("button", { name: /^Chọn view/ }).click();
+    await pg.getByRole("button", { name: /^Tuỳ chọn view/ }).click();
     await expect(pg.getByRole("menuitem", { name: "Đổi tên view" })).toHaveCount(0);
     await expect(pg.getByRole("menuitem", { name: "Xoá view" })).toHaveCount(0);
     await pg.keyboard.press("Escape");
@@ -414,7 +411,7 @@ test("bảng rất lớn: kéo thanh cuộn tới đâu cũng dưới 1 giây, �
   await seedMany(ownerApi, big.id, 100_000, (i) => ({ Tên: `Dòng thử ${i + 1}`, Tiền: (i + 1) * 1000, Nhóm: "ABCD"[i % 4] }));
   const pg = owner.page;
   await pg.goto(`/datahub/${dhId}/${big.id}`);
-  await expect(pg.getByText("100.000 dòng", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(rowCount(pg, "100.000")).toBeVisible({ timeout: 60_000 });
   const g = new GridDriver(pg);
   const jump = async (fraction: number): Promise<number> => {
     // The footer count can show before the grid's scroll area is in the page: wait for what the jump uses.
@@ -444,7 +441,7 @@ test("bảng rất lớn: kéo thanh cuộn tới đâu cũng dưới 1 giây, �
   const bigViews = ((await ownerApi.call("GET", `/tables/${big.id}/views`)) as { views: { id: string }[] }).views;
   await ownerApi.call("PATCH", `/views/${bigViews[0]!.id}`, { config: { sort: [{ field: "Tiền", dir: "desc" }] } });
   await pg.reload();
-  await expect(pg.getByText("100.000 dòng", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rowCount(pg, "100.000")).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => g.read(1, 0), { timeout: 10_000 }).toMatch(/^100\.000\.000 ₫$/);
   await jump(1);
   await expect.poll(async () => g.read(1, 2), { timeout: 5000 }).toMatch(/^\d{1,2}\.000 ₫$/);
@@ -464,7 +461,7 @@ test("nhóm có rất nhiều nhóm: cắt ở 1.000 nhóm và báo rõ; 10.000 
   await seedMany(ownerApi, t.id, 10_000, (i) => ({ Mã: `KH-${String(i).padStart(5, "0")}`, Tiền: ((i * 7919) % 10_000) * 1000 }));
   const pg = owner.page;
   await pg.goto(`/datahub/${dhId}/${t.id}`);
-  await expect(pg.getByText("10.000 dòng", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(rowCount(pg, "10.000")).toBeVisible({ timeout: 30_000 });
   const g = new GridDriver(pg);
   const gp = await openTool(pg, "Nhóm", "Nhóm dòng");
   await gp.getByRole("button", { name: "Thêm cấp nhóm" }).click();
@@ -484,7 +481,7 @@ test("nhóm có rất nhiều nhóm: cắt ở 1.000 nhóm và báo rõ; 10.000 
   await chooseOption(f.getByLabel("Toán tử"), { label: "lớn hơn" });
   await f.getByLabel("Giá trị").fill("9.000.000");
   await pg.keyboard.press("Escape");
-  await expect(pg.getByText("999 dòng", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(rowCount(pg, "999")).toBeVisible({ timeout: 20_000 });
   const s = await openTool(pg, "Sắp xếp", "Sắp xếp");
   await s.getByRole("button", { name: "Thêm cấp sắp xếp" }).click();
   await chooseOption(s.getByLabel("Cột sắp xếp cấp 1"), { label: "Tiền" });
@@ -500,7 +497,7 @@ test("dữ liệu xấu nhất của thanh công cụ: tên cột dài, danh sá
   for (let i = 0; i < 40; i++) await ownerApi.call("POST", `/tables/${worst.id}/columns`, { name: longName(i), type: i % 2 ? "currency" : "text" });
   await ownerApi.call("POST", `/tables/${worst.id}/rows`, { data: {} });
   await pg.goto(`/datahub/${dhId}/${worst.id}`);
-  await expect(pg.getByText("1 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(pg, "1")).toBeVisible();
   for (const [btn, name] of [["Lọc", "Lọc dòng"], ["Sắp xếp", "Sắp xếp"], ["Nhóm", "Nhóm dòng"], ["Ẩn cột", "Cột của view"], ["Tô màu", "Tô màu theo điều kiện"]] as const) {
     const d = await openTool(pg, btn, name);
     if (btn === "Lọc") {

@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsSection } from "@/components/ui/settings-rows";
 import { Button, ConfirmDialog, ErrorText } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
+import { can, useMe } from "@/lib/session";
 import { useGoogle, useGoogleCalendars, type GoogleStatus } from "@/lib/google";
 
 const needsLink = (e: unknown) => e instanceof ApiError && e.details?.reason === "google_scope_missing";
@@ -16,7 +17,8 @@ const needsLink = (e: unknown) => e instanceof ApiError && e.details?.reason ===
  * (pick files to attach). Each person links his own account; the server holds the tokens. Hidden when the server has no Google configured.
  */
 export function GoogleCard() {
-  const g = useGoogle();
+  const me = useMe().data;
+  const g = useGoogle(can(me, "workspace:task:read")); // the server answers 403 to a role without Workhub (Admin): do not ask
   if (!g.data?.configured) return null;
   return <GoogleBody s={g.data} />;
 }
@@ -41,9 +43,8 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
   const disconnect = useMutation({ mutationFn: () => api("POST", "/workspace/google/disconnect"), onSuccess: () => { setOff(false); void refresh(); notify.ok("Đã ngắt kết nối Google"); } });
   const failed = update.error && !needsLink(update.error) ? update.error : null;
   return (
-    <Card data-testid="google-card">
-      <CardHeader className="flex-row items-center gap-2"><CalendarDays className="size-4 text-muted-foreground" aria-hidden /><CardTitle>Google</CardTitle></CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
+    <SettingsSection title="Lịch Google" testid="google-card">
+      <div className="flex flex-col gap-3 px-[18px] py-3.5 text-sm">
         {linked ? (
           <>
             <div className="text-[13px]" data-testid="google-email">Đã nối <span className="font-medium [overflow-wrap:anywhere]">{s.email}</span></div>
@@ -73,9 +74,9 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
             <div><Button loading={connect.isPending} disabled={!want.calendar && !want.drive} onClick={() => connect.mutate(want)} data-testid="google-connect">{s.status === "revoked" ? "Nối lại Google" : "Nối tài khoản Google"}</Button></div>
           </>
         )}
-      </CardContent>
+      </div>
       {off && <ConfirmDialog title="Ngắt kết nối Google" message="Họp Google sẽ không còn trên Lịch và Workload, và việc không tự cập nhật lên Google nữa. Các sự kiện đã ghi vào Google Calendar vẫn còn trên Google. File đã đính kèm vẫn giữ link." confirmLabel="Ngắt kết nối" busy={disconnect.isPending} onConfirm={() => disconnect.mutate()} onClose={() => setOff(false)} />}
-    </Card>
+    </SettingsSection>
   );
 }
 

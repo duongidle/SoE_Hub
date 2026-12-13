@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { businessDate } from "@soe/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { as, drainOutbox, fails, makeTable, unlimit } from "./dh-helpers";
@@ -178,6 +179,60 @@ describe("Việc theo deal", () => {
     expect(ids(await mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Beta"]]), assignee_id: org.userA1.id }))).toEqual([]);
     expect((await fails(mgrA("workspace.deal.tasks", { table_id: dealsTable }))).details.reason).toBe("deals_required");
     expect((await fails(userA1("workspace.deal.tasks", { table_id: randomUUID(), row_ids: JSON.stringify([randomUUID()]) }))).code).toBe("not_found");
+  });
+
+  it("deal_counts: open deals, deals with no open task, deals closing within 7 days; only the deals the caller sees", async () => {
+    const day = (n: number) => businessDate(new Date(Date.now() + n * 86_400_000));
+    const mkDeal = async (name: string, close: string | null) =>
+      (await mgrA("datahub.row.create", { table_id: dealsTable, data: { "Tên công ty": name, "Loại deal": "POD bán mới", "Start date": "2026-01-05", ...(close ? { "Ngày dự kiến chốt": close } : {}) } })).id as string;
+    const soon = await mkDeal("Công ty Gamma", day(3));
+    const far = await mkDeal("Công ty Delta", day(20));
+    const lost = await mkDeal("Công ty Epsilon", day(2));
+    await drainOutbox(t);
+    const lostRow = (await mgrA("datahub.row.get", { table_id: dealsTable, row_id: lost }));
+    await mgrA("datahub.row.update", { table_id: dealsTable, row_id: lost, data: { Status: "Lost" }, version: lostRow.version });
+    await drainOutbox(t);
+    const c = (r: unknown) => (r as { deal_counts?: unknown; extra?: { deal_counts?: unknown } }).deal_counts ?? (r as { extra?: { deal_counts?: unknown } }).extra?.deal_counts;
+    const ask = async (who: typeof mgrA, rows: string[]) => c(await who("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify(rows) }));
+    // Lost is closed: not counted. Gamma is closing soon, Delta is not; both have no task.
+    expect(await ask(mgrA, [soon, far, lost])).toEqual({ open: 2, overdue: 0, no_next_task: 2, closing_soon: 1 });
+    const x = await mk(mgrA, { name: "Gọi Gamma", assignee_id: org.mgrA.id, row_table_id: dealsTable, row_id: soon, due_date: day(-2) });
+    expect(await ask(mgrA, [soon, far])).toEqual({ open: 2, overdue: 1, no_next_task: 1, closing_soon: 1 });
+    await mgrA("workspace.task.complete", { id: x.id });
+    expect(await ask(mgrA, [soon, far])).toEqual({ open: 2, overdue: 0, no_next_task: 2, closing_soon: 1 });
+    // The head of the card: stage, revenue and Leading of the deals on the page (Alpha is UserA1's: Leading).
+    await mk(mgrA, { name: "Họp Alpha", assignee_id: org.mgrA.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"]! });
+    const withInfo = (await mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([rid["Công ty Alpha"]]) })) as { deals?: Record<string, { stage: string | null; revenue: number | null; leading: string[] | null }>; extra?: { deals?: Record<string, unknown> } };
+    const info = (withInfo.deals ?? withInfo.extra?.deals)?.[rid["Công ty Alpha"]!] as { stage: string | null; leading: string[] | null };
+    expect(info.stage).toBe("Processing");
+    expect(info.leading).toEqual([org.userA1.id]);
+    // Scope: UserA1 sees only the deal of theirs (Alpha), none of these three.
+    const mine = (await ask(userA1, [soon, far, rid["Công ty Alpha"]!])) as { open: number };
+    expect(mine.open).toBe(1);
+  });
+
+  it("deal head: a column the caller may not see gives null, and Leading is not given when the people column is hidden", async () => {
+    const alpha = rid["Công ty Alpha"]!;
+    const head = async (who: typeof mgrA) => {
+      const r = (await who("workspace.deal.tasks", { table_id: dealsTable, row_ids: JSON.stringify([alpha]) })) as { deals?: Record<string, { stage: string | null; revenue: number | null; leading: string[] | null }>; extra?: { deals?: Record<string, { stage: string | null; revenue: number | null; leading: string[] | null }> } };
+      return (r.deals ?? r.extra?.deals)![alpha]!;
+    };
+    const roles = ["trang_thai", "doanh_thu", "nguoi_tham_gia"];
+    const setLayer = (on: boolean) => t.c.db.db.execute(on
+      ? sql`UPDATE dh_columns SET layer = 'role', layer_roles = '{manager}' WHERE /*scope:system*/ table_id = ${dealsTable}::uuid AND role = ANY(${`{${roles.join(",")}}`}::text[])`
+      : sql`UPDATE dh_columns SET layer = 'basic', layer_roles = NULL WHERE /*scope:system*/ table_id = ${dealsTable}::uuid AND role = ANY(${`{${roles.join(",")}}`}::text[])`);
+    expect((await head(userA1)).stage).toBe("Processing");
+    await setLayer(true);
+    try {
+      // UserA1 still sees the deal (the row rule), but none of the three columns: nothing about them is given.
+      expect(await head(userA1)).toEqual({ stage: null, revenue: null, leading: null });
+      // The Manager sees every layer.
+      const m = await head(mgrA);
+      expect(m.stage).toBe("Processing");
+      expect(m.leading).toEqual([org.userA1.id]);
+    } finally {
+      await setLayer(false);
+    }
   });
 
   it("refuses a table that is not Deals, and more than 500 deals", async () => {

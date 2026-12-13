@@ -1,6 +1,6 @@
 import { Ellipsis } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import type { ComponentType, ReactNode } from "react";
+import { Fragment, type ComponentType, type ReactNode } from "react";
 import { Button } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
@@ -32,20 +32,25 @@ export interface StatItem {
 /** The row of figures at the top of a page: ONE surface split by thin lines (not separate cards), no coloured icons. */
 export function StatStrip({ items, label, className, testid }: { items: StatItem[]; label?: string; className?: string; testid?: string }) {
   return (
-    <section aria-label={label} data-testid={testid} className={cn("grid grid-cols-2 overflow-hidden rounded-card border border-border bg-card shadow-card lg:flex lg:divide-x lg:divide-border-soft", className)}>
+    <section aria-label={label} data-testid={testid} className={cn("grid grid-cols-2 overflow-hidden rounded-card bg-card shadow-surface lg:flex", className)}>
       {items.map((s, i) => {
         const body = (
           <>
             <span className="text-xs text-muted-foreground">{s.label}</span>
-            <span className="num text-2xl font-semibold leading-8 tabular-nums text-foreground">{s.value}</span>
+            <span className="num text-[26px] font-semibold leading-none tracking-[-0.5px] tabular-nums text-foreground">{s.value}</span>
             {s.sub != null && <span className="text-xs text-muted-foreground">{s.sub}</span>}
           </>
         );
-        const cls = cn("flex min-w-0 flex-1 flex-col gap-0.5 px-5 py-3 text-left", i > 0 && "max-lg:border-l-0", i % 2 === 1 && "max-lg:border-l max-lg:border-border-soft", i >= 2 && "max-lg:border-t max-lg:border-border-soft");
-        return s.onClick ? (
-          <button key={s.label} type="button" onClick={s.onClick} data-testid={s.testid} className={cn(cls, "transition-colors hover:bg-muted/60")}>{body}</button>
-        ) : (
-          <div key={s.label} data-testid={s.testid} className={cls}>{body}</div>
+        const cls = cn("flex min-w-0 flex-1 flex-col gap-1.5 px-5 py-4 text-left", i > 0 && "max-lg:border-l-0", i % 2 === 1 && "max-lg:border-l max-lg:border-border-soft", i >= 2 && "max-lg:border-t max-lg:border-border-soft");
+        return (
+          <Fragment key={s.label}>
+            {i > 0 && <span aria-hidden className="my-3.5 hidden w-px bg-border-soft lg:block" />}
+            {s.onClick ? (
+              <button type="button" onClick={s.onClick} data-testid={s.testid} className={cn(cls, "transition-colors hover:bg-muted/60")}>{body}</button>
+            ) : (
+              <div data-testid={s.testid} className={cls}>{body}</div>
+            )}
+          </Fragment>
         );
       })}
     </section>
@@ -95,7 +100,7 @@ export function LibraryCard({ icon: Icon, title, meta, status, figure, to, param
       )}
     </>
   );
-  const cls = "flex h-full min-h-[132px] w-full flex-col items-start gap-1.5 rounded-card border border-border bg-card p-4 text-left shadow-card transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const cls = "flex h-full min-h-[132px] w-full flex-col items-start gap-1.5 rounded-card bg-card p-4 text-left shadow-surface transition-colors hover:shadow-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <div className={cn("group relative", className)} data-testid={testid}>
       {to ? <Link to={to} params={params} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>}
@@ -145,13 +150,13 @@ export function ListRow({ lead, title, meta, trailing, action, menu, onClick, te
 /** Tabs of a page body: plain text with a line under the open one (the page tabs of a list, of Nhân viên của tôi). */
 export function UnderlineTabs<T extends string>({ items, value, onChange, label, className }: { items: { value: T; label: ReactNode; count?: number | string; testid?: string }[]; value: T; onChange: (v: T) => void; label: string; className?: string }) {
   return (
-    <div role="tablist" aria-label={label} className={cn("flex items-center gap-5 overflow-x-auto border-b border-border-soft", className)}>
+    <div role="tablist" aria-label={label} className={cn("flex shrink-0 items-center gap-[22px] overflow-x-auto border-b border-border-soft", className)}>
       {items.map((it) => {
         const on = it.value === value;
         return (
           <button key={it.value} type="button" role="tab" aria-selected={on} data-testid={it.testid} onClick={() => onChange(it.value)}
-            className={cn("-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[13px] transition-colors sm:min-h-9", on ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            {it.label}{it.count != null && <span className="text-xs tabular-nums text-faint">{it.count}</span>}
+            className={cn("-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[13px] transition-colors sm:min-h-9", on ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {it.label}{it.count != null && <span className="text-[11px] tabular-nums text-faint">{it.count}</span>}
           </button>
         );
       })}

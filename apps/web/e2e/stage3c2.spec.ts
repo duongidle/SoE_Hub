@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, Session, type ProjectName, chooseOption, dashboardMore, openFilters } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, dashboardMore, openFilters, sideLinkNow } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -323,7 +323,7 @@ test("xuất JSON một dashboard và nhập lại: cùng số liệu; JSON sai 
   await dlg.getByTestId("import-text").fill(json);
   await dlg.getByRole("button", { name: "Nhập dashboard" }).click();
   await expect(dlg).toBeHidden();
-  await expect(pg.getByRole("tab", { name: "Loại biểu đồ mới (bản sao)" })).toHaveAttribute("aria-selected", "true");
+  await expect(sideLinkNow(pg, "Loại biểu đồ mới (bản sao)")).toHaveAttribute("aria-current", "page");
   await expect(cardOf(pg, "Phễu").locator("[data-chart-ready]").first()).toBeVisible();
   await expect(cardOf(pg, "Xếp hạng").locator("[data-chart-ready]").first()).toBeVisible();
   const funnel = await cells(cardOf(pg, "Phễu"));

@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { formatCurrency, formatDate, formatDateTime, formatPercent } from "@soe/shared";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Tabs, Textarea } from "@/components/ui/form";
+import { Button, buttonClass, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Table, Textarea } from "@/components/ui/form";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -13,7 +15,9 @@ import { ApiError } from "@/lib/api";
 import { closePeriod, confirmReceived, periodCom, periodKeys, periodList, periodReview, reopenPeriod, snapshotCompare, snapshotCreate, snapshotList, type CloseResult, type CompareGroup, type ConfirmReceivedResult, type ReviewItem, type ReviewKind } from "@/lib/datahub/period-api";
 import { can, useMe } from "@/lib/session";
 import { useJob, JobBar } from "../datahub/job-progress";
+import { cn } from "@/lib/utils";
 import { usePaymentTables, useSchema } from "./payments";
+import { PROCESSABLE, ProcessScreen } from "./period-process";
 
 /**
  * `/quan-ly-deal/chot-ky`: closing a month and the forecast snapshots (Module 4 mục 11, 12). Only the Manager of the tree sees it. The server decides what still
@@ -36,8 +40,8 @@ export function PeriodPage() {
   if (!manager) return <NoAccessState title="Chỉ Manager chốt kỳ" hint="Chốt kỳ, mở lại kỳ và snapshot dự báo là việc của Manager trên cây của mình." />;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="period-page">
-      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "secondary" })}>Về Quản lý Deal</Link>}>Chốt kỳ và dự báo</PageTitle>
-      <Tabs value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng" }, { value: "snapshot", label: "Snapshot dự báo" }]} />
+      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>}>Chốt kỳ và dự báo</PageTitle>
+      <UnderlineTabs label="Chốt kỳ và dự báo" value={tab} onChange={setTab} items={[{ value: "close", label: "Chốt kỳ tháng" }, { value: "snapshot", label: "Snapshot dự báo" }]} />
       {tab === "close" ? <ClosePanel /> : <SnapshotPanel />}
     </div>
   );
@@ -75,6 +79,7 @@ function ClosePanel() {
   const [reopen, setReopen] = useState(false);
   const [exportMonth, setExportMonth] = useState<string | null>(null);
   const [person, setPerson] = useState<string | null>(null);
+  const [working, setWorking] = useState<ReviewKind | null>(null);
   const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   const list = useQuery({ queryKey: periodKeys.list, queryFn: periodList });
   const review = useQuery({ queryKey: periodKeys.review(month), queryFn: () => periodReview(month), enabled: valid });
@@ -114,19 +119,17 @@ function ClosePanel() {
   const errorOf = (e: unknown): unknown => (e instanceof ApiError && e.details?.reason === "period_already_closed" ? new Error(`Kỳ ${monthLabel(month)} đã được chốt rồi. Tải lại trang để xem kết quả, hoặc mở lại kỳ nếu cần sửa.`) : e);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card" data-testid="period-toolbar">
+      <div className={cn("flex flex-wrap items-end gap-3", working && "hidden")} data-testid="period-toolbar">
         <Field label="Tháng">
           <Input type="month" aria-label="Tháng chốt kỳ" data-testid="period-month" value={month} onChange={(e) => { setMonth(e.target.value); setPerson(null); close.reset(); confirmClose.reset(); setDone(null); }} className="!w-44" />
         </Field>
-        {valid && review.data && <Badge tone={closed ? "ok" : "warn"} data-testid="period-state">{closed ? "Đã chốt" : "Đang mở"}</Badge>}
+        {valid && review.data && <Badge tone="ok" data-testid="period-state">{closed ? "Đã chốt" : "Đang mở"}</Badge>}
         <div className="ml-auto flex flex-wrap gap-2">
-          {valid && <Button variant="secondary" data-testid="export-com" onClick={() => setExportMonth(month)}>Xuất XLSX bảng com</Button>}
           {closed ? (
             <Button variant="secondary" data-testid="reopen-period" onClick={() => setReopen(true)}>Mở lại kỳ</Button>
           ) : (
             <>
               {unconfirmed > 0 && <Button variant="secondary" data-testid="confirm-and-close" loading={confirmClose.isPending} onClick={() => setConfirm("confirm_close")}>Xác nhận rồi chốt</Button>}
-            <Button data-testid="close-period" disabled={!valid || review.isLoading} loading={close.isPending} onClick={() => setConfirm("close")}>Chốt kỳ {valid ? monthLabel(month) : ""}</Button>
             </>
           )}
         </div>
@@ -142,15 +145,32 @@ function ClosePanel() {
         </Notice>
       )}
 
-      {valid && (
-        <section aria-label="Cần xử lý trước khi chốt" className="flex flex-col gap-2" data-testid="period-review">
-          <h2 className="text-base font-semibold">Cần xử lý trước khi chốt{review.data ? ` (${total})` : ""}</h2>
-          {review.isLoading ? <Skeleton className="h-24 w-full" /> : review.error ? <ErrorState error={review.error} onRetry={() => void review.refetch()} title="Không tải được danh sách cần xử lý" /> : total === 0 ? (
-            <p className="text-sm text-muted-foreground">Không còn mục nào.</p>
-          ) : (
-            <ReviewList items={review.data!.items} />
-          )}
-        </section>
+      {valid && working && review.data && (
+        <ProcessScreen key={working} kind={working} label={KIND_LABEL[working]} items={review.data.items.filter((i) => i.kind === working)} onClose={() => setWorking(null)} onChanged={refresh} />
+      )}
+
+      {valid && !working && (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <section aria-label="Cần xử lý trước khi chốt" className="flex min-w-0 flex-col gap-2" data-testid="period-review">
+            {review.isLoading ? <Skeleton className="h-24 w-full" /> : review.error ? <ErrorState error={review.error} onRetry={() => void review.refetch()} title="Không tải được danh sách cần xử lý" /> : total === 0 ? (
+              <p className="text-sm text-muted-foreground">Không còn mục nào.</p>
+            ) : (
+              <ReviewList items={review.data!.items} total={total} onProcess={setWorking} />
+            )}
+          </section>
+          <aside className="flex h-fit flex-col items-center gap-3 rounded-card bg-card p-5 shadow-surface lg:sticky lg:top-2" data-testid="period-side">
+            <div className="w-full text-[13px] text-muted-foreground">{closed ? "Kỳ đã chốt" : "Kỳ đang mở"}</div>
+            <div className="w-full text-[26px] font-semibold leading-tight tracking-[-0.5px]">Tháng {Number(month.slice(5, 7))}/{month.slice(0, 4)}</div>
+            <ProgressRing cleared={KINDS.length - (review.data ? KINDS.filter((k) => review.data!.items.some((i) => i.kind === k)).length : KINDS.length)} of={KINDS.length} total={total} />
+            {!closed && (
+              <>
+                <Button className={cn("w-full", total > 0 && "opacity-60")} data-testid="close-period" disabled={!valid || review.isLoading} loading={close.isPending} onClick={() => setConfirm("close")}>Chốt kỳ {monthLabel(month)}</Button>
+                {total > 0 && <p className="text-center text-xs text-muted-foreground" data-testid="close-reason">Còn {total} mục chưa xử lý. Vẫn chốt được, hệ thống sẽ hỏi lại.</p>}
+              </>
+            )}
+            <Button variant="ghost" className="w-full" data-testid="export-com" onClick={() => setExportMonth(month)}>Xuất XLSX bảng com</Button>
+          </aside>
+        </div>
       )}
 
       {valid && (
@@ -202,24 +222,72 @@ function RowLink({ item }: { item: ReviewItem }) {
   return <Link to="/quan-ly-deal/$tableId" params={{ tableId: id }} search={{ row: item.row_id } as never} className="text-primary underline" data-testid="review-link">Mở dòng</Link>;
 }
 
-function ReviewList({ items }: { items: ReviewItem[] }) {
-  const kinds = (Object.keys(KIND_LABEL) as ReviewKind[]).filter((k) => items.some((i) => i.kind === k));
+const KINDS = Object.keys(KIND_LABEL) as ReviewKind[];
+
+function ProgressRing({ cleared, of, total }: { cleared: number; of: number; total: number }) {
+  const r = 56;
+  const c = 2 * Math.PI * r;
   return (
-    <div className="flex flex-col gap-3">
-      {kinds.map((k) => {
+    <div className="relative size-32" role="img" aria-label={`${cleared} trên ${of} loại đã xử lý xong`} data-testid="period-ring">
+      <svg viewBox="0 0 128 128" className="size-full -rotate-90">
+        <circle cx="64" cy="64" r={r} fill="none" strokeWidth="8" className="stroke-primary-soft" />
+        <circle cx="64" cy="64" r={r} fill="none" strokeWidth="8" strokeLinecap="round" className="stroke-bad-dot" strokeDasharray={c} strokeDashoffset={c * (1 - cleared / of)} />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-[28px] font-semibold leading-none tabular-nums" data-testid="period-ring-count">{total}</span><span className="mt-1 text-xs text-muted-foreground">mục còn lại</span><span className="sr-only">{cleared}/{of}</span></div>
+    </div>
+  );
+}
+
+const KIND_HINT: Partial<Record<ReviewKind, string>> = {
+  overdue_payment: "Xác nhận tiền về hoặc dời hạn từng đợt",
+  unmatched_receipt: "Ghép vào đúng đợt thanh toán",
+  unchecked_source: "Mở và xác nhận số liệu",
+  com_cap_mismatch: "Xem lại tỉ lệ com của deal",
+};
+const KIND_TONE: Record<ReviewKind, string> = {
+  overdue_payment: "bg-bad-bg text-bad",
+  received_unconfirmed: "bg-warn-bg text-warn",
+  unmatched_receipt: "bg-warn-bg text-warn",
+  com_cap_mismatch: "bg-bad-bg text-bad",
+  com_blank: "bg-bad-bg text-bad",
+  unchecked_source: "bg-ai-bg text-ai",
+  stale_processing: "bg-warn-bg text-warn",
+};
+
+function ReviewList({ items, total, onProcess }: { items: ReviewItem[]; total: number; onProcess: (k: ReviewKind) => void }) {
+  const [open, setOpen] = useState<Set<ReviewKind>>(new Set());
+  const [more, setMore] = useState<Set<ReviewKind>>(new Set());
+  const flip = (s: Set<ReviewKind>, k: ReviewKind) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; };
+  return (
+    <div className="flex flex-col rounded-card bg-card shadow-surface">
+      <div className="flex items-center gap-2 px-6 py-5"><h2 className="text-[15px] font-semibold">Cần xử lý trước khi chốt</h2><span className="text-[13px] text-muted-foreground">{total} mục</span></div>
+      {KINDS.map((k) => {
         const rows = items.filter((i) => i.kind === k);
+        const isOpen = open.has(k) && rows.length > 0;
+        const shown = more.has(k) ? rows : rows.slice(0, 4);
         return (
-          <div key={k}>
-            <h3 className="mb-1 text-sm font-medium">{KIND_LABEL[k]} <span className="text-muted-foreground">({rows.length})</span></h3>
-            <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-card text-sm">
-              {rows.map((it) => (
-                <li key={`${it.table}-${it.row_id}-${k}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-testid="review-item">
-                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{it.deal_name ?? "Không gắn deal"}</span>
-                  <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{detailText(it)}</span>
-                  <span className="ml-auto"><RowLink item={it} /></span>
-                </li>
-              ))}
-            </ul>
+          <div key={k} className="border-t border-border-soft" data-testid="review-group">
+            <div className="flex items-center gap-3 px-6 py-3.5">
+              <span aria-hidden className={cn("grid size-[30px] shrink-0 place-items-center rounded-lg text-xs font-semibold tabular-nums", rows.length === 0 ? "bg-muted text-muted-foreground" : KIND_TONE[k])}>{rows.length}</span>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm" aria-expanded={isOpen} disabled={rows.length === 0} onClick={() => setOpen((s) => flip(s, k))}>
+                <ChevronRight size={15} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90", rows.length === 0 && "opacity-30")} />
+                <span className="min-w-0"><span className={cn("block font-medium [overflow-wrap:anywhere]", rows.length === 0 && "font-normal text-muted-foreground")}>{KIND_LABEL[k]}</span>{KIND_HINT[k] && rows.length > 0 && <span className="block text-xs font-normal text-muted-foreground">{KIND_HINT[k]}</span>}</span>
+              </button>
+              <span className="sr-only" data-testid="review-count">{rows.length}</span>
+              {rows.length > 0 && PROCESSABLE.includes(k) && <Button variant="secondary" className="!min-h-8" data-testid="review-process" onClick={() => onProcess(k)}>Xử lý</Button>}
+            </div>
+            {isOpen && (
+              <ul className="flex flex-col divide-y divide-border-soft border-t border-border-soft text-sm">
+                {shown.map((it) => (
+                  <li key={`${it.table}-${it.row_id}-${k}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 pl-10" data-testid="review-item">
+                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{it.deal_name ?? "Không gắn deal"}</span>
+                    <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{detailText(it)}</span>
+                    <span className="ml-auto"><RowLink item={it} /></span>
+                  </li>
+                ))}
+                {rows.length > 4 && !more.has(k) && <li className="px-4 py-2 pl-10"><button type="button" className="text-sm text-primary hover:underline" data-testid="review-more" onClick={() => setMore((s) => flip(s, k))}>Xem thêm {rows.length - 4} mục</button></li>}
+              </ul>
+            )}
           </div>
         );
       })}
@@ -376,7 +444,7 @@ function SnapshotPanel() {
   if (!allowed) return <NoAccessState title="Chỉ Manager chụp snapshot" />;
   return (
     <div className="flex flex-col gap-4" data-testid="snapshot-panel">
-      <div className="flex flex-wrap items-end gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-card">
+      <div className="flex flex-wrap items-end gap-3 rounded-card bg-card px-4 py-3 shadow-surface">
         <Field label="Ghi chú (không bắt buộc)"><Input aria-label="Ghi chú snapshot" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="!w-72" /></Field>
         <Button data-testid="snapshot-create" loading={create.isPending} onClick={() => create.mutate()}>Chụp snapshot dự báo</Button>
       </div>

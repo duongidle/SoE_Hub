@@ -1,0 +1,26 @@
+meta {
+  name: home.search
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/search
+  body: none
+  auth: none
+}
+
+params:query {
+  ~q: 
+  ~kinds: kinds
+  ~limit: 5
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tìm nhanh (Ctrl K) xuyên module: deal, việc, bài Knowledge, skill AI Hub, datahub, bảng, form, dashboard, người. Không dấu, nhóm theo loại, chỉ trả cái người gọi có quyền xem.
+  Quyền: `system:whoami`.
+}

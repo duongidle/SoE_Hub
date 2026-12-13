@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
+import { PriorityRing } from "./chips";
 import { useGantt } from "../api";
 import { useTaskActions } from "../actions-context";
 import { isOpenStatus, vnStamp, vnToday } from "../model";
@@ -72,7 +72,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
   const W = range.days * px;
   const H = lines.length * ROW_H;
   const todayX = dayPos(new Date().toISOString(), range.origin) * px;
-  const stepBg = zoom === "month" ? undefined : { backgroundImage: "linear-gradient(to right, var(--border) 1px, transparent 1px)", backgroundSize: `${zoom === "day" ? px : px * 7}px 100%` };
+  const stepBg = zoom === "month" ? undefined : { backgroundImage: "linear-gradient(to right, var(--lane) 1px, transparent 1px)", backgroundSize: `${zoom === "day" ? px : px * 7}px 100%` };
 
   const editable = (t: GanttTask) => canMove && byId.has(t.id) && isOpenStatus(t.status);
 
@@ -122,38 +122,39 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="gantt">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" data-testid="gantt-today-btn" onClick={() => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, todayX - 80); }}>Hôm nay</Button>
+      <div className="flex flex-wrap items-center justify-end gap-2.5 px-5 pb-2.5 pt-1">
+        <button type="button" data-testid="gantt-today-btn" onClick={() => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, todayX - 80); }} className="h-7 rounded-lg bg-muted px-2.5 text-xs hover:bg-selected">Hôm nay</button>
         <Segmented label="Mức thu phóng" role="radio" size="sm" value={zoom} onChange={setZoom} items={ZOOMS.map((z) => ({ value: z, label: ZOOM_LABEL[z], testid: `gantt-zoom-${z}` }))} />
       </div>
-      <div ref={scroller} className="contain-scroll-y min-h-0 flex-1 overflow-auto rounded-card border border-border-soft bg-card" data-testid="gantt-scroll" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("[data-gantt-menu]")) setMenu(null); }}>
+      <div ref={scroller} className="contain-scroll-y min-h-0 flex-1 overflow-auto border-t border-border-soft bg-card" data-testid="gantt-scroll" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("[data-gantt-menu]")) setMenu(null); }}>
         <div className="relative flex" style={{ width: `max-content` }}>
-          <div className="sticky left-0 z-30 w-36 shrink-0 border-r border-border bg-card sm:w-[260px]" data-testid="gantt-names">
-            <div className="sticky top-0 z-30 border-b border-border bg-card" style={{ height: HEAD_H * 2 }} />
+          <div className="sticky left-0 z-30 w-36 shrink-0 border-r border-border-soft bg-card sm:w-[260px]" data-testid="gantt-names">
+            <div className="sticky top-0 z-30 flex items-center border-b border-border-soft bg-card px-4 text-[11px] font-medium text-muted-foreground" style={{ height: HEAD_H * 2 }}>Việc</div>
             {lines.map((l) =>
               l.type === "group" ? (
-                <div key={l.key} className="flex items-center gap-1 border-b border-border-soft bg-muted/60 px-1 text-xs font-semibold" style={{ height: ROW_H }}>
-                  <button type="button" onClick={() => toggle(l.key)} aria-expanded={!l.collapsed} aria-label={`${l.collapsed ? "Mở" : "Gập"} nhóm ${l.group.name}`} data-testid="gantt-group-toggle" className="grid size-8 shrink-0 place-items-center rounded hover:bg-muted">
-                    {l.collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
+                <div key={l.key} className="flex items-center gap-1 border-b border-workspace bg-workspace px-3 text-[13px] font-semibold" style={{ height: ROW_H }}>
+                  <button type="button" onClick={() => toggle(l.key)} aria-expanded={!l.collapsed} aria-label={`${l.collapsed ? "Mở" : "Gập"} nhóm ${l.group.name}`} data-testid="gantt-group-toggle" className="grid size-6 shrink-0 place-items-center rounded text-faint hover:bg-muted">
+                    {l.collapsed ? <ChevronRight size={11} aria-hidden /> : <ChevronDown size={11} aria-hidden />}
                   </button>
                   <span className="truncate">{l.group.name || "Không có nhóm"}</span>
-                  <span className="ml-auto pr-1 tabular-nums text-faint">{l.count}</span>
+                  <span className="ml-auto text-xs font-normal tabular-nums text-faint">{l.count}</span>
                 </div>
               ) : (
-                <div key={l.key} className="flex items-center border-b border-border-soft" style={{ height: ROW_H, paddingLeft: l.depth ? 22 : 8 }}>
-                  <button type="button" onClick={() => onOpen(l.task.id)} className={cn("min-w-0 truncate text-left text-sm", !isOpenStatus(l.task.status) && "text-muted-foreground line-through")} title={l.task.name}>{l.task.name}</button>
+                <div key={l.key} className="flex items-center gap-2 border-b border-workspace pr-4" style={{ height: ROW_H, paddingLeft: l.depth ? 44 : 30 }}>
+                  <PriorityRing priority={l.task.priority} done={!isOpenStatus(l.task.status)} waiting={l.task.status === "review"} className="size-3" />
+                  <button type="button" onClick={() => onOpen(l.task.id)} className={cn("min-w-0 truncate text-left text-xs", !isOpenStatus(l.task.status) && "text-muted-foreground")} title={l.task.name}>{l.task.name}</button>
                 </div>
               ),
             )}
           </div>
           <div className="relative shrink-0" style={{ width: W }}>
-            <div className="sticky top-0 z-20 border-b border-border bg-card" style={{ height: HEAD_H * 2 }}>
+            <div className="sticky top-0 z-20 border-b border-border-soft bg-card" style={{ height: HEAD_H * 2 }}>
               <div className="relative" style={{ height: HEAD_H }}>
-                {head.months.map((m) => <span key={m.x} className="absolute top-0 truncate border-l border-border px-1 text-xs font-medium leading-6 text-muted-foreground" style={{ left: m.x, width: m.w }}>{m.w >= 90 ? m.label : m.w >= 30 ? m.short : ""}</span>)}
+                {head.months.map((m) => <span key={m.x} className="absolute top-0 truncate border-l border-lane px-2 text-[11px] font-medium leading-6 text-muted-foreground" style={{ left: m.x, width: m.w }}>{m.w >= 90 ? m.label : m.w >= 30 ? m.short : ""}</span>)}
               </div>
               <div className="relative" style={{ height: HEAD_H }}>
-                {head.marks.map((m) => <span key={m.x} className={cn("absolute top-0 border-l px-1 text-[11px] leading-6 tabular-nums text-muted-foreground", m.major ? "border-border" : "border-border-soft")} style={{ left: m.x }}>{m.label}</span>)}
-                <span className="absolute top-0 rounded-b bg-primary px-1 text-[10px] leading-4 text-primary-foreground" style={{ left: todayX - 1, transform: "translateX(-50%)", marginTop: 0 }}>Hôm nay</span>
+                {head.marks.map((m) => <span key={m.x} className={cn("absolute top-0 border-l px-2 text-xs font-semibold leading-6 tabular-nums text-foreground", m.major ? "border-lane" : "border-lane")} style={{ left: m.x }}>{m.label}</span>)}
+                <span aria-hidden className="absolute top-1 size-2.5 rounded-full bg-bad-dot" style={{ left: todayX - 1, transform: "translateX(-50%)" }} />
               </div>
             </div>
             <div ref={lanes} className="relative" style={{ height: H, ...stepBg }} data-testid="gantt-lanes" onPointerMove={(e) => { if (link) setLink({ ...link, ...pointIn(e) }); }}>
@@ -164,9 +165,9 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
                   const b = g.bar_start ? boxOf(g.bar_start, g.bar_end, range.origin, px) : null;
                   const dueX = g.due_date ? dayX(g.due_date, range.origin, px) + px : null;
                   return (
-                    <div key={l.key} className="absolute inset-x-0 border-b border-border-soft bg-muted/40" style={{ top, height: ROW_H }} data-testid="gantt-group" data-group={l.key}>
-                      {b && <span className="absolute top-[13px] h-2 rounded-sm bg-foreground/60" style={{ left: b.x, width: b.w }} data-testid="gantt-group-bar" />}
-                      {dueX !== null && <span className="absolute top-[11px] size-3 rotate-45 bg-warn" style={{ left: dueX - 6 }} title={`Hạn của nhóm: ${dm(g.due_date!)}`} data-testid="gantt-group-due" />}
+                    <div key={l.key} className="absolute inset-x-0 border-b border-workspace bg-workspace/60" style={{ top, height: ROW_H }} data-testid="gantt-group" data-group={l.key}>
+                      {b && <span className="absolute top-2 flex h-6 items-center rounded-[7px] border border-border bg-lane px-2 text-[11px] font-semibold tabular-nums" style={{ left: b.x, width: b.w }} data-testid="gantt-group-bar">{b.w > 40 ? g.task_count : ""}</span>}
+                      {dueX !== null && <span className={cn("absolute top-[14px] size-3 rotate-45 rounded-sm", g.due_date! < today ? "bg-bad-dot" : "bg-foreground")} style={{ left: dueX - 6 }} title={`Hạn của nhóm: ${dm(g.due_date!)}`} data-testid="gantt-group-due" />}
                     </div>
                   );
                 }
@@ -176,7 +177,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
                 const late = open && !!t.due_date && t.due_date < today;
                 const ed = editable(t);
                 return (
-                  <div key={l.key} className="absolute inset-x-0 border-b border-border-soft" style={{ top, height: ROW_H }} data-gantt-task={t.id} data-testid="gantt-row">
+                  <div key={l.key} className="absolute inset-x-0 border-b border-workspace" style={{ top, height: ROW_H }} data-gantt-task={t.id} data-testid="gantt-row">
                     <div
                       role="button"
                       tabIndex={0}
@@ -191,19 +192,19 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
                       onPointerUp={() => endDrag(t)}
                       onPointerCancel={() => setDrag(null)}
                       onKeyDown={(e) => { if (e.key === "Enter") onOpen(t.id); }}
-                      className={cn("group absolute top-[7px] flex h-[22px] touch-none select-none items-center rounded-md text-[11px] text-primary-foreground", ed ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", !open ? "bg-muted-foreground/40" : late ? "bg-bad/80" : t.planned ? "bg-primary" : "bg-primary/45")}
+                      className={cn("group absolute top-2 flex h-6 touch-none select-none items-center rounded-[7px] border text-[11px] font-medium", ed ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", !open ? "border-ok-border bg-ok-bg text-ok" : late ? "border-bad-border bg-bad-bg text-bad" : t.status === "review" ? "border-warn-border bg-warn-bg text-warn" : t.planned ? "border-primary-border bg-primary-soft text-primary-hover" : "border-dashed border-primary-border bg-primary-soft/50 text-primary-hover")}
                       style={{ left: b.x, width: b.w }}
                     >
-                      {ed && <span data-testid="gantt-edge-start" onPointerDown={(e) => startDrag(e, t, "start")} onPointerMove={moveDrag} onPointerUp={() => endDrag(t)} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-md hover:bg-black/20" />}
-                      {b.w > 70 && <span className="truncate px-2">{t.name}</span>}
-                      {ed && <span data-testid="gantt-edge-end" onPointerDown={(e) => startDrag(e, t, "end")} onPointerMove={moveDrag} onPointerUp={() => endDrag(t)} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md hover:bg-black/20" />}
+                      {ed && <span data-testid="gantt-edge-start" onPointerDown={(e) => startDrag(e, t, "start")} onPointerMove={moveDrag} onPointerUp={() => endDrag(t)} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-[7px] hover:bg-black/10" />}
+                      {b.w > 56 && <span className="truncate px-2">{(byId.get(t.id)?.assignee_name ?? "").split(" ").pop()}</span>}
+                      {ed && <span data-testid="gantt-edge-end" onPointerDown={(e) => startDrag(e, t, "end")} onPointerMove={moveDrag} onPointerUp={() => endDrag(t)} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-[7px] hover:bg-black/10" />}
                       {ed && <span data-testid="gantt-link-handle" title="Kéo tới một thanh khác để nối: việc này xong rồi việc kia mới bắt đầu" onPointerDown={(e) => startLink(e, t)} onPointerMove={(e) => { if (link) setLink({ ...link, ...pointIn(e) }); }} onPointerUp={endLink} className="absolute -right-4 top-1/2 size-3 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-primary bg-card opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100" />}
                     </div>
                   </div>
                 );
               })}
               <svg className="pointer-events-none absolute left-0 top-0" width={W} height={H} aria-hidden>
-                <line x1={todayX} x2={todayX} y1={0} y2={H} stroke="var(--primary)" strokeWidth={1.5} strokeDasharray="4 3" data-testid="gantt-today" />
+                <line x1={todayX} x2={todayX} y1={0} y2={H} stroke="var(--bad-dot)" strokeWidth={2} data-testid="gantt-today" />
                 {links.map((k) => (
                   <g key={`${k.before}|${k.after}`} data-testid="gantt-link" data-warning={k.warning}>
                     <path d={linkPath(k.x1, k.y1, k.x2, k.y2)} fill="none" stroke={k.warning ? "var(--warn)" : "var(--muted-foreground)"} strokeWidth={1.5} strokeDasharray={k.warning ? "4 3" : undefined} />

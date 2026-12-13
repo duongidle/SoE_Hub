@@ -77,7 +77,8 @@ test("bộ lọc nâng cao: ghép một trong, xem trước số việc, áp d�
   await page.getByRole("button", { name: "Thêm điều kiện" }).first().click();
   await chooseOption(page.getByLabel("Cột").nth(1), { label: "Tên việc" });
   await page.getByLabel("Giá trị").nth(1).fill("VNG");
-  await chooseOption(page.getByLabel("Cách ghép các điều kiện"), { label: "một trong" });
+  // V1: "Cách ghép các điều kiện" là nhóm nút (radio), không còn là ô chọn.
+  await page.getByRole("radio", { name: "một trong" }).click();
   await expect(page.getByTestId("adv-count")).toContainText("3 việc khớp");
   await mgrS.shot("adv-filter-open");
   await page.getByTestId("adv-apply").click();
@@ -167,13 +168,12 @@ test("menu chuột phải: đổi ưu tiên một việc; menu theo nhóm đã c
   const page = mgrS.page;
   await page.goto(url());
   await row(page, T("Họp khách VNG")).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Ưu tiên" }).click();
-  await page.getByRole("menuitem", { name: "Cao", exact: true }).click();
+  // V1: hàng nút cờ Ưu tiên nằm ngay đầu menu (aria "Ưu tiên: …"), không còn trang con.
+  await page.getByRole("menuitem", { name: "Ưu tiên: Cao", exact: true }).click();
   await expect.poll(async () => (await get(task.B!.id)).priority).toBe("high");
   await mgrS.shot("context-menu");
   await row(page, T("Họp khách VNG")).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Ưu tiên" }).click();
-  await page.getByRole("menuitem", { name: "Trung bình" }).click();
+  await page.getByRole("menuitem", { name: "Ưu tiên: Trung bình", exact: true }).click();
   await expect.poll(async () => (await get(task.B!.id)).priority).toBe("medium");
 });
 

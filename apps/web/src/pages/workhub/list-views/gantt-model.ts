@@ -7,7 +7,7 @@ import { minuteOf, type BarSpan } from "./drag-rules";
 export type Zoom = "day" | "week" | "month";
 export const ZOOM_LABEL: Record<Zoom, string> = { day: "Ngày", week: "Tuần", month: "Tháng" };
 export const PX_PER_DAY: Record<Zoom, number> = { day: 36, week: 14, month: 4 };
-export const ROW_H = 36;
+export const ROW_H = 40;
 export const MIN_BAR = 6;
 
 /** Days (with the fraction of the day) from the first day of the time line to an instant, in Vietnam time. */

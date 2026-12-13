@@ -3,17 +3,19 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
-import { Button, buttonClass, ErrorText, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Button, buttonClass, ErrorText, Field, Input, PageTitle, Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
+import { FormPick, NewFormDialog } from "./plan-form-parts";
+import { KIND_DOT, PlanBoard } from "./plan-board";
+import { newKey } from "./plan-board-move";
 import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
-import { idToPath } from "@soe/shared";
 import { listForms, type FormBrief } from "../form/model";
 import { useWorkhubSource } from "../workhub/api";
 import { Segmented } from "@/components/ui/segmented";
-import { GROUP_LABEL, KIND_LABEL, KIND_TONE, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
+import { GROUP_LABEL, KIND_LABEL, KIND_TONE, PLAN_STATUS, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
 
 const REPEAT_LABEL: Record<string, string> = { once: "Một lần", daily_workdays: "Mỗi ngày làm việc (T2-T7)", weekly: "Mỗi tuần" };
 const AGG_LABEL: Record<string, string> = { count: "Đếm dòng", sum: "Tổng", avg: "Trung bình", max: "Cao nhất", min: "Thấp nhất" };
@@ -21,7 +23,7 @@ const OP_LABEL: Record<string, string> = { gte: "≥", gt: ">", lte: "≤", lt: 
 const RANGE_LABEL: Record<string, string> = { week: "Tuần của checkpoint", plan: "Từ đầu lộ trình", since: "Từ một ngày" };
 const COND_LABEL: Record<string, string> = { metric: "Chỉ số của một cột", weighted: "Phiếu chấm (trọng số)", vs_items: "So với số việc loại X", manual: "Leader xác nhận tay" };
 
-const newItem = (): Item => ({ name: "", kind: "other", weekday: 1, repeat: "once", share_table: false });
+const newItem = (): Item => ({ _k: newKey(), name: "", kind: "other", weekday: 1, repeat: "once", share_table: false });
 const newCond = (type: Cond["type"]): Cond =>
   type === "manual" ? { type, label: "Leader xác nhận" }
   : type === "weighted" ? { type, form_id: null, range: "plan", columns: [{ field: "", weight: 1 }], threshold: 4, floor: 3, person_field: "Người được chấm" }
@@ -60,57 +62,6 @@ function itemOut(it: Item): Record<string, unknown> {
   if (it.leader_columns?.length) o.leader_columns = it.leader_columns;
   if (it.link) o.link = it.link;
   return o;
-}
-
-const Q = (id: string, input: string, label: string, extra: Record<string, unknown> = {}) => ({ id, type: "question", input, label, ...extra });
-/** First draft of a form made from the plan editor: right kind, the hidden "Người điền" (or the grading params). The Form editor finishes and publishes it. */
-function seedConfig(kind: "form" | "quiz" | "grading", title: string) {
-  const blocks = kind === "grading"
-    ? [Q("duoc_cham", "user", "Người được chấm", { hidden: true, param: "nguoi_duoc_cham" }), Q("buoi", "text", "Buổi", { hidden: true, param: "buoi" }), Q("tc1", "scale", "Tiêu chí 1", { scale: { min: 1, max: 5 }, required: true }), Q("tinh", "checkbox", "Tính vào trung bình", { default: true })]
-    : [Q("nguoi", "user", "Người điền", { hidden: true, fill_self: true }), ...(kind === "quiz" ? [] : [Q("noi_dung", "long_text", "Nội dung")])];
-  return { schema: "soe-form/1", title, description: "", appearance: {}, blocks, ...(kind === "quiz" ? { quiz: { enabled: true, scale: "100", pass: { type: "points", value: 80 }, max_attempts: 2, show: "score" } } : {}) };
-}
-
-function NewFormDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (f: FormBrief) => void }) {
-  const [kind, setKind] = useState<"form" | "quiz" | "grading">("form");
-  const [name, setName] = useState("");
-  const targets = useQuery({ queryKey: ["form-targets"], queryFn: () => api<{ datahub_id: string; datahub_name: string }[]>("GET", "/forms/target-tables") });
-  const [dh, setDh] = useState("");
-  const dhId = dh || targets.data?.[0]?.datahub_id || "";
-  const m = useMutation({
-    mutationFn: async () => {
-      const f = await api<FormBrief>("POST", "/forms", { name: name.trim(), datahub_id: dhId });
-      await api("PUT", `/forms/${f.id}/draft`, { config: seedConfig(kind, name.trim()) });
-      return f;
-    },
-    onSuccess: (f) => { window.open(`/form/${idToPath(f.id)}`, "_blank", "noopener"); notify.ok("Đã tạo form. Soạn và xuất bản ở tab mới."); onCreated(f); },
-  });
-  return (
-    <Modal title="Tạo form mới" open onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <Field label="Loại form"><Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} data-testid="newform-kind"><option value="form">Form thường (Q&A, thu hoạch, báo cáo ngày)</option><option value="quiz">Bài kiểm tra</option><option value="grading">Phiếu chấm</option></Select></Field>
-        <Field label="Tên form" required><Input value={name} onChange={(e) => setName(e.target.value)} data-testid="newform-name" /></Field>
-        <Field label="Datahub chứa bảng"><Select value={dhId} onChange={(e) => setDh(e.target.value)}>{(targets.data ?? []).map((d) => <option key={d.datahub_id} value={d.datahub_id}>{d.datahub_name}</option>)}</Select></Field>
-        <ErrorText error={m.error ?? targets.error} />
-        <div className="flex justify-between gap-2"><Button variant="secondary" onClick={onClose}>Huỷ</Button><Button disabled={!name.trim() || !dhId} loading={m.isPending} onClick={() => m.mutate()} data-testid="newform-ok">Tạo và mở trình soạn</Button></div>
-      </div>
-    </Modal>
-  );
-}
-
-function FormPick({ value, onChange, forms, reload, onNew, label }: { value: string | null | undefined; onChange: (v: string | null) => void; forms: FormBrief[]; reload: () => void; onNew: () => void; label?: string }) {
-  return (
-    <div className="flex flex-wrap items-end gap-1">
-      <Field label={label ?? "Form gắn"}>
-        <Select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} data-testid="form-pick">
-          <option value="">Không gắn form</option>
-          {forms.map((f) => <option key={f.id} value={f.id}>{f.name}{f.status === "draft" ? " (chưa xuất bản)" : ""}</option>)}
-        </Select>
-      </Field>
-      <Button variant="secondary" onClick={reload} aria-label="Làm mới danh sách form">Làm mới</Button>
-      <Button variant="secondary" onClick={onNew} data-testid="form-new">Tạo form mới</Button>
-    </div>
-  );
 }
 
 function CondEditor({ k, onChange, forms, reload, onNew, err }: { k: Cond; onChange: (k: Cond) => void; forms: FormBrief[]; reload: () => void; onNew: () => void; err: (suffix: string) => string | null }) {
@@ -191,10 +142,14 @@ function Editor({ p }: { p: PlanFull }) {
   const qc = useQueryClient();
   const forms = useQuery({ queryKey: ["forms", false], queryFn: () => listForms(false) });
   const [name, setName] = useState(p.name);
-  const [stages, setStages] = useState<Stage[]>(() => p.stages.map((s) => ({ ...s, weeks: s.weeks.map((w) => ({ ...w, items: w.items.map((i) => ({ ...i })) })) })));
+  const [stages, setStages] = useState<Stage[]>(() => p.stages.map((s) => ({ ...s, weeks: s.weeks.map((w) => ({ ...w, items: w.items.map((i) => ({ ...i, _k: i._k ?? newKey() })) })) })));
   const [cps, setCps] = useState<Cp[]>(() => p.checkpoints.map((c) => ({ ...c, conditions: c.conditions.map((k) => ({ ...k })) })));
   const [{ muc }, setUrl] = useUrlState({ muc: "cau-truc" });
   const section = muc === "checkpoint" ? "checkpoint" : "cau-truc";
+  const [{ che }, setView] = useUrlState({ che: "tuan" });
+  const board = section === "cau-truc" && che !== "danh-sach";
+  const [sIdx, setSIdx] = useState(0);
+  const stageNo = Math.min(sIdx, Math.max(0, stages.length - 1));
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (k: string) => setExpanded((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [newFor, setNewFor] = useState<((f: FormBrief) => void) | null>(null);
@@ -212,7 +167,7 @@ function Editor({ p }: { p: PlanFull }) {
   });
   const e = save.error;
   const reload = () => void forms.refetch();
-  const formList = forms.data ?? [];
+  const formList = forms.data?.items ?? [];
 
   const setStage = (si: number, f: (s: Stage) => Stage) => setStages((a) => a.map((s, i) => (i === si ? f(s) : s)));
   const setItem = (si: number, wi: number, ii: number, patch: Partial<Item>) => setStage(si, (s) => ({ ...s, weeks: s.weeks.map((w, j) => (j === wi ? { ...w, items: w.items.map((it, k) => (k === ii ? { ...it, ...patch } : it)) } : w)) }));
@@ -229,10 +184,42 @@ function Editor({ p }: { p: PlanFull }) {
         <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-end gap-3 rounded-card border border-border bg-card/95 px-3 py-2 shadow-card backdrop-blur" data-testid="ed-toolbar">
           <div className="min-w-48 flex-1 sm:max-w-sm"><Field label="Tên lộ trình" required error={issueAt(e, "name")}><Input value={name} onChange={(ev) => setName(ev.target.value)} data-testid="ed-name" /></Field></div>
           <Segmented role="tab" label="Phần của lộ trình" value={section} onChange={(v) => setUrl({ muc: v })} items={[{ value: "cau-truc", label: "Cấu trúc" }, { value: "checkpoint", label: `Checkpoint (${cps.length})` }]} />
+          {section === "cau-truc" && <Segmented role="tab" label="Cách xem cấu trúc" value={board ? "tuan" : "danh-sach"} onChange={(v) => setView({ che: v })} items={[{ value: "tuan", label: "Theo tuần" }, { value: "danh-sach", label: "Danh sách" }]} />}
           <span className="num ml-auto pb-2 text-xs text-muted-foreground">{weeks.length} tuần · {stages.reduce((a, s) => a + s.weeks.reduce((b, w) => b + w.items.length, 0), 0)} việc</span>
         </div>
 
-        {section === "cau-truc" && <section>
+        {board && (
+          <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]" data-testid="ed-board-section">
+            <h2 className="sr-only">Giai đoạn, tuần, công việc</h2>
+            <div className="flex min-w-0 flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Segmented role="tab" label="Giai đoạn" value={String(stageNo)} onChange={(v) => setSIdx(Number(v))} items={stages.map((s, i) => ({ value: String(i), label: s.name || `Giai đoạn ${i + 1}` }))} />
+                {!readOnly && <Button variant="ghost" onClick={() => { setStages((a) => [...a, { name: `Giai đoạn ${a.length + 1}`, weeks: [] }]); setSIdx(stages.length); }} data-testid="ed-add-stage">Thêm giai đoạn</Button>}
+              </div>
+              {stages.length === 0 ? <p className="text-sm text-muted-foreground">Lộ trình chưa có giai đoạn.</p> : <PlanBoard stages={stages} setStages={setStages} si={stageNo} forms={formList} reload={reload} onNewForm={(cb) => setNewFor(() => cb)} err={e} readOnly={readOnly} />}
+            </div>
+            <aside className="flex flex-col gap-4 rounded-card border border-border bg-card p-4 shadow-card" data-testid="ed-info">
+              <h3 className="text-[15px] font-semibold">Thông tin lộ trình</h3>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+                <dt className="text-muted-foreground">Trạng thái</dt><dd>{PLAN_STATUS[p.status] ?? p.status}</dd>
+                <dt className="text-muted-foreground">Tuần</dt><dd className="num">{weeks.length}</dd>
+                <dt className="text-muted-foreground">Việc</dt><dd className="num">{stages.reduce((a, s) => a + s.weeks.reduce((b, w) => b + w.items.length, 0), 0)}</dd>
+                <dt className="text-muted-foreground">Checkpoint</dt><dd className="num">{cps.length}</dd>
+              </dl>
+              {stages[stageNo] && (
+                <fieldset disabled={readOnly} className="flex flex-col gap-2 border-t border-border-soft pt-3">
+                  <Field label={`Giai đoạn ${stageNo + 1}`} required error={issueAt(e, `structure.stages.${stageNo}.name`)}><Input value={stages[stageNo]!.name} onChange={(ev) => setStage(stageNo, (x) => ({ ...x, name: ev.target.value }))} data-testid="ed-stage-name" /></Field>
+                  <Button variant="ghost" className="justify-start text-bad" onClick={() => { setStages((a) => a.filter((_, i) => i !== stageNo)); setSIdx(0); }}>Xoá giai đoạn</Button>
+                </fieldset>
+              )}
+              <div className="flex flex-col gap-1.5 border-t border-border-soft pt-3 text-xs text-muted-foreground" aria-label="Chú giải màu">
+                {Object.entries(KIND_LABEL).map(([k, l]) => <span key={k} className="flex items-center gap-2"><span aria-hidden className={cn("size-2 rounded-full", KIND_DOT[k] ?? "bg-faint")} />{l}</span>)}
+              </div>
+            </aside>
+          </section>
+        )}
+
+        {section === "cau-truc" && !board && <section>
           <h2 className="sr-only">Giai đoạn, tuần, công việc</h2>
           <div className="flex flex-col gap-4">
             {stages.map((s, si) => (

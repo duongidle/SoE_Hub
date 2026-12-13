@@ -5,7 +5,8 @@ import { formatCurrency, formatDate } from "@soe/shared";
 import { ArrowUpRight, Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Tabs, Textarea } from "@/components/ui/form";
+import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, Notice, PageTitle, Select, Table, Textarea } from "@/components/ui/form";
+import { StatusDot, UnderlineTabs } from "@/components/ui/v2";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -52,6 +53,7 @@ const optionName = (col: Column | undefined, v: unknown): string => {
 /** Chip color by the meaning of a status the server wrote (instalment and commission ledger); a status it does not know stays grey. */
 type Tone = "ok" | "info" | "warn" | "bad" | "ai" | "muted";
 const STATUS_TONE: Record<string, Tone> = { "Đã về": "ok", "Về thiếu": "warn", "Quá hạn": "bad", "Sắp đến hạn": "warn", "Chưa đến hạn": "info", "Tạm tính": "warn", "Đã chốt": "ok", "Điều chỉnh": "ai" };
+const dotTone = (t: Tone) => (t === "info" || t === "ai" ? "primary" : t);
 const toneOf = (s: string): Tone => STATUS_TONE[s] ?? "muted";
 const TH_NUM = "text-right";
 const TD_NUM = "text-right tabular-nums";
@@ -95,10 +97,10 @@ export function PaymentsPage() {
   const items: { value: Tab; label: string }[] = [{ value: "dot", label: "Đợt thanh toán" }, ...(manager ? [{ value: "match" as const, label: "Ghép tiền về" }] : []), { value: "ledger", label: "Sổ com" }];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="payments-page">
-      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "secondary" })}>Về Quản lý Deal</Link>}>Thanh toán và com</PageTitle>
-      <Tabs value={tab} onChange={setTab} items={items} />
+      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>}>Thanh toán và com</PageTitle>
+      <UnderlineTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
       {sp.deal && tab !== "match" && <DealFocusBar dealId={sp.deal} onClear={() => setSp({ deal: "" })} />}
-      {tab === "dot" && <InstalmentsTab manager={manager} dealId={sp.deal} />}
+      {tab === "dot" && <InstalmentsTab manager={manager} dealId={sp.deal} onMatch={() => setTab("match")} />}
       {tab === "match" && manager && <MatchTab receiptsTable={receipts} prefill={prefill} onDone={() => setPrefill(null)} onPick={(id) => setPrefill({ receiptId: id })} />}
       {tab === "ledger" && ledger && <LedgerTab manager={manager} myId={me?.user.id ?? ""} dealId={sp.deal} />}
       {tab === "ledger" && !ledger && <EmptyState title="Chưa có Sổ com" hint="Bảng Sổ com chưa được dựng cho cây của bạn." />}
@@ -152,7 +154,7 @@ const DOT_PERIODS = [
 ] as const;
 type DotPeriod = (typeof DOT_PERIODS)[number]["value"];
 
-function InstalmentsTab({ manager, dealId = "" }: { manager: boolean; dealId?: string }) {
+function InstalmentsTab({ manager, dealId = "", onMatch }: { manager: boolean; dealId?: string; onMatch: () => void }) {
   const qc = useQueryClient();
   const { dots, deals } = usePaymentTables();
   const s = useSchema(dots?.id);
@@ -172,15 +174,20 @@ function InstalmentsTab({ manager, dealId = "" }: { manager: boolean; dealId?: s
       return (await fetchRows(dots!.id, { filter, limit: 500 })).data;
     },
   });
+  const statusCol = s.table?.columns.find((c) => c.name === "Trạng thái" && c.type === "formula");
   const rows = useMemo(() => {
     const all = rowsQ.data ?? [];
     if (dealId) return [...all].sort((a, b) => (num(a.data[s.key("dot_so")]) ?? 0) - (num(b.data[s.key("dot_so")]) ?? 0));
+    // Chờ tiền về: Quá hạn đứng đầu, rồi theo hạn gần nhất.
+    if (view === "pending") {
+      const late = (r: Row) => (statusCol && str(r.data[statusCol.key]) === "Quá hạn" ? 0 : 1);
+      return [...all].sort((a, b) => late(a) - late(b) || str(a.data[s.key("han")]).localeCompare(str(b.data[s.key("han")])));
+    }
     if (view !== "ai") return all;
     return all.filter((r) => optionName(s.col("nguon_nhap"), r.data[s.key("nguon_nhap")]) === "AI" && r.data[s.key("da_kiem")] !== true);
-  }, [rowsQ.data, view, s, dealId]);
+  }, [rowsQ.data, view, s, dealId, statusCol]);
   const dealKey = s.key("deal");
   const labels = useRelationLabels(dots?.id, dealKey, rows.flatMap((r) => idsOf(r.data[dealKey])));
-  const statusCol = s.table?.columns.find((c) => c.name === "Trạng thái" && c.type === "formula");
   const un = useMutation({
     mutationFn: (id: string) => unconfirmPayments([id]),
     onSuccess: () => {
@@ -229,13 +236,14 @@ function InstalmentsTab({ manager, dealId = "" }: { manager: boolean; dealId?: s
                   <td className="font-medium">{(dealOfRow && labels.data?.get(dealOfRow)) || "—"}</td>
                   <td className={TD_NUM}>{num(r.data[s.key("dot_so")]) ?? "—"}</td>
                   <td>{str(r.data[s.key("phap_nhan")]) || "—"}</td>
-                  <td className="tabular-nums">{formatDate(str(r.data[s.key("han")]))}</td>
+                  <td className={cn("tabular-nums", !paid && str(r.data[s.key("han")]) !== "" && str(r.data[s.key("han")]).slice(0, 10) < today() && "font-medium text-bad")}>{formatDate(str(r.data[s.key("han")]))}</td>
                   <td className={TD_NUM}>{money(r.data[s.key("so_tien_du_kien")])}</td>
                   <td className="tabular-nums">{paid ? formatDate(str(r.data[ngay])) : "—"}</td>
                   <td className={TD_NUM}>{paid ? money(r.data[s.key("so_tien_ve")]) : "—"}</td>
-                  <td data-testid="dot-status">{statusCol ? <Badge tone={toneOf(str(r.data[statusCol.key]))}>{str(r.data[statusCol.key]) || "—"}</Badge> : "—"}</td>
+                  <td data-testid="dot-status">{statusCol ? <StatusDot tone={dotTone(toneOf(str(r.data[statusCol.key])))}>{str(r.data[statusCol.key]) || "—"}</StatusDot> : "—"}</td>
                   {manager && (
                     <td className="text-right">
+                      {!paid && <Button variant="secondary" className="!min-h-8" data-testid="confirm-dot" onClick={onMatch}>Xác nhận tiền về</Button>}
                       {paid && <Button variant="ghost" className="!min-h-8 !text-bad" data-testid="unconfirm" onClick={() => setUndo(r)}>Huỷ xác nhận</Button>}
                     </td>
                   )}

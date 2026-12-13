@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/form";
-import { StatStrip } from "@/components/ui/v2";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -19,7 +18,7 @@ const TONE_CELL: Record<DayTone, string> = {
   busy: "border-warn-border bg-warn-bg text-foreground",
   ok: "border-border bg-card text-foreground",
 };
-const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad", busy: "bg-warn", ok: "bg-primary" };
+const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad-dot/90", busy: "bg-warn-dot", ok: "bg-calc" };
 
 /** The 14 days: weekday, date, a bar of planned hours over the capacity and "+X" when overloaded. Click a day to open it. */
 export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDay[]; selected?: string; onSelect: (date: string) => void; compact?: boolean }) {
@@ -45,33 +44,34 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
   );
 }
 
-/** The hours of each working day as a column; the dashed line is the capacity of the day (Saturday and Sunday are left out). */
+/** The hours of each working day as a tall column filled from the bottom; the dashed line is the capacity of the day (Saturday and Sunday are left out). */
 function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?: string; onSelect: (date: string) => void }) {
   const work = days.filter((d) => d.working);
   const cap = Math.max(1, ...work.map((d) => d.capacity_min));
   const top = Math.max(cap * 1.25, ...work.map((d) => d.planned_min + d.meeting_min));
-  const H = 120;
+  const H = 160;
   return (
-    <div className="rounded-card border border-border-soft bg-card px-4 pb-3 pt-4" data-testid="workload-strip">
-      <ul className="relative flex items-end gap-2" style={{ height: H + 36 }}>
-        <li aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-faint" style={{ bottom: 36 + (cap / top) * H }}><span className="absolute -top-4 right-0 text-[11px] tabular-nums text-faint">{hoursText(cap)}</span></li>
-        {work.map((d) => {
-          const tone = dayTone(d);
-          const l = dayLabel(d.date);
-          const used = d.planned_min + d.meeting_min;
-          return (
-            <li key={d.date} className="flex h-full min-w-0 flex-1 flex-col justify-end">
-              <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${fillText(d)}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
-                className={cn("group flex h-full w-full min-w-0 flex-col items-center justify-end gap-1 rounded-lg px-0.5 pb-1 transition-colors hover:bg-muted/60", selected === d.date && "bg-primary-soft")}>
-                <span className="text-[11px] tabular-nums text-muted-foreground" data-testid="workload-over">{d.overloaded ? overText(d) : ""}</span>
-                <span className="flex w-full max-w-9 items-end justify-center" style={{ height: H }}><span className={cn("block w-full rounded-t-md", TONE_BAR[tone], used === 0 && "opacity-0")} style={{ height: Math.max(2, (Math.min(used, top) / top) * H) }} /></span>
-                <span className="flex flex-col items-center text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday} {l.dm}</span><span className="text-muted-foreground">{fillText(d)}</span></span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <ul className="flex gap-2" data-testid="workload-strip">
+      {work.map((d) => {
+        const tone = dayTone(d);
+        const l = dayLabel(d.date);
+        const used = d.planned_min + d.meeting_min;
+        return (
+          <li key={d.date} className="min-w-0 flex-1">
+            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${fillText(d)}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
+              className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <span className={cn("text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")}>{l.weekday} {l.dm}</span>
+              <span className="relative flex flex-col justify-end overflow-hidden rounded-xl bg-workspace" style={{ height: H }}>
+                <span className={cn("block w-full", TONE_BAR[tone], used === 0 && "opacity-0")} style={{ height: (Math.min(used, top) / top) * H }} />
+                <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-primary" style={{ bottom: (cap / top) * H }} />
+                {selected === d.date && <span aria-hidden className="absolute inset-0 rounded-xl ring-2 ring-inset ring-primary" />}
+              </span>
+              <span className={cn("text-xs font-semibold tabular-nums", d.overloaded && "text-bad")} data-testid="workload-over">{fillText(d)}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -81,7 +81,7 @@ const hm = (iso: string): string => vnTime(iso);
 export function DayDetail({ day, onOpen, showPrivate }: { day: WDay; onOpen?: (id: string) => void; /** The one line "Việc riêng: X giờ" (reading another person: their private tasks have no names). */ showPrivate?: boolean }) {
   const l = dayLabel(day.date);
   return (
-    <section className="rounded-card border border-border-soft bg-card p-4" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
+    <section className="rounded-2xl border border-border-soft bg-card p-4" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
       <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
         <span>{l.weekday} {l.dm}</span>
         {day.working ? (
@@ -149,14 +149,22 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
 }
 
 function Counts({ data }: { data: WorkloadData }) {
-  const num = (n: number, bad?: boolean) => <span className={cn(bad && n > 0 && "text-bad")}>{n}</span>;
+  const items = [
+    { label: "Ngày quá tải", n: data.overloaded_days, tone: "text-bad", sub: "Giờ đã xếp vượt sức chứa" },
+    { label: "Chưa ước giờ", n: data.no_estimate, tone: "text-warn", sub: "việc mở, tính theo giờ mặc định" },
+    { label: "Chưa có hạn", n: data.unscheduled, tone: "", sub: "việc mở, chưa xếp vào ngày nào" },
+    { label: "Quá hạn", n: data.overdue, tone: "text-bad", sub: "việc mở quá thời hạn" },
+  ];
   return (
-    <StatStrip label="Tổng hợp Workload" testid="workload-counts" items={[
-      { label: "Ngày quá tải", value: num(data.overloaded_days, true), sub: "Giờ đã xếp vượt sức chứa", testid: "workload-count-Ngày quá tải" },
-      { label: "Chưa ước giờ", value: num(data.no_estimate), sub: "việc mở, tính theo giờ mặc định", testid: "workload-count-Chưa ước giờ" },
-      { label: "Chưa có hạn", value: num(data.unscheduled), sub: "việc mở, chưa xếp vào ngày nào", testid: "workload-count-Chưa có hạn" },
-      { label: "Quá hạn", value: num(data.overdue, true), sub: "việc mở quá thời hạn", testid: "workload-count-Quá hạn" },
-    ]} />
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Tổng hợp Workload" data-testid="workload-counts">
+      {items.map((i) => (
+        <div key={i.label} data-testid={`workload-count-${i.label}`} className="rounded-2xl border border-border-soft bg-card p-4">
+          <div className="text-xs text-muted-foreground">{i.label}</div>
+          <div className={cn("num text-2xl font-bold tabular-nums", i.n > 0 && i.tone)}>{i.n}</div>
+          <div className="text-xs text-muted-foreground">{i.sub}</div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -164,10 +172,10 @@ function Counts({ data }: { data: WorkloadData }) {
  * The Workload of one person over 14 days (design 8.1). `personId` empty = mine (suggestions can be accepted); another person's (a Leader or a
  * Manager reading their staff) is read only.
  */
-export function WorkloadView({ personId, onOpen }: { personId?: string; onOpen?: (id: string) => void }) {
+export function WorkloadView({ personId, onOpen, initialDate }: { personId?: string; onOpen?: (id: string) => void; initialDate?: string }) {
   const q = useWorkload(personId);
   const google = useGoogle(!personId);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(initialDate ?? null);
   if (q.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" /></div>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const data = q.data!;
@@ -176,8 +184,8 @@ export function WorkloadView({ personId, onOpen }: { personId?: string; onOpen?:
   const selected = data.days.find((d) => d.date === pick) ?? data.days.find((d) => d.date === data.from) ?? data.days[0]!;
   return (
     <div className="flex flex-col gap-3" data-testid="workload-view">
-      {showLink && <p className="text-xs text-muted-foreground" data-testid="workload-no-calendar">Chưa nối lịch nên giờ họp chưa được tính. <Link to="/tai-khoan" className="font-medium text-primary hover:underline">Nối Google Calendar</Link></p>}
       <Counts data={data} />
+      {showLink && <p className="flex items-center justify-between rounded-lg bg-info-bg px-3 py-2 text-xs text-info" data-testid="workload-no-calendar">Giờ họp chưa được tính vì chưa nối Google Calendar.<Link to="/tai-khoan" className="font-medium underline">Nối lịch</Link></p>}
       <WorkloadStrip days={data.days} selected={selected.date} onSelect={setPick} />
       <DayDetail day={selected} onOpen={onOpen} showPrivate={!!personId} />
       {!personId && <Suggestions data={data} onOpen={onOpen} />}

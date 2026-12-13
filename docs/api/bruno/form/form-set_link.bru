@@ -1,0 +1,28 @@
+meta {
+  name: form.form.set_link
+  type: http
+  seq: 39
+}
+
+post {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/link
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "enabled": false
+  }
+}
+
+docs {
+  Tắt hoặc bật lại link công khai của form (form mở cho mọi người có link). Link tắt: trang link báo "Form không nhận phản hồi qua link", gửi bài và tải file bị từ chối; mã link giữ nguyên.
+  Quyền: `form:form:create`.
+}

@@ -62,7 +62,7 @@ export function TemplatePicker({ value, onChange, label, disabled }: { value: st
 
 export function FormPicker({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
   const q = useFormList();
-  const items = q.data ?? [];
+  const items = q.data?.items ?? [];
   return (
     <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
       {none}

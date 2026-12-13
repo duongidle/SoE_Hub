@@ -5,13 +5,8 @@ import { Brand } from "@/components/brand";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, Field, Input, Notice } from "@/components/ui/form";
 import { api, fmtTime } from "@/lib/api";
+import { nextPath } from "@/lib/next-path";
 
-/** Page to open after login: the `next` query value, only if it is a path inside this app. */
-function nextPath(): string {
-  const next = new URLSearchParams(window.location.search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") && !PUBLIC_AFTER.some((p) => next.startsWith(p)) ? next : "/";
-}
-const PUBLIC_AFTER = ["/dang-nhap", "/dang-ky", "/quen-mat-khau", "/dat-mat-khau"];
 
 function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (

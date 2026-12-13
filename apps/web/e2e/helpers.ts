@@ -5,9 +5,39 @@ import { expect, type Browser, type BrowserContext, type Locator, type Page } fr
 
 const run = promisify(execFile);
 
-/** Opens the "..." menu of the table toolbar (import, export, duplicates, trash, columns) and returns the menu. */
+/**
+ * The left bar of Datahub and Quản lý Deal (V1-D): a table or a dashboard is a link in it (aria-current for the open one), not a tab.
+ * A collapsed strip (a phone, or the person's choice) is opened first. The result is the bar itself.
+ */
+export async function sideNav(page: Page): Promise<Locator> {
+  const bar = page.getByRole("complementary", { name: "Bảng và dashboard" });
+  await bar.waitFor();
+  const expand = page.getByTestId("side-expand");
+  if (await expand.isVisible()) await expand.click();
+  return bar;
+}
+/** A table or dashboard link of the left bar (a name matches as a part of the text, as the old tabs did). */
+export async function sideLink(page: Page, name: string | RegExp, opts: { exact?: boolean } = {}): Promise<Locator> {
+  // The Deals dashboard tab is also named "Deals" (testid deal-dashboard-tab): a table link is the one that is not that tab.
+  return (await sideNav(page)).getByRole("link", { name, exact: opts.exact }).and(page.locator(':not([data-testid="deal-dashboard-tab"])'));
+}
+/** Same link without waiting or expanding (for a check once the bar is open). */
+export function sideLinkNow(page: Page, name: string | RegExp, opts: { exact?: boolean } = {}): Locator {
+  return page.getByRole("complementary", { name: "Bảng và dashboard" }).getByRole("link", { name, exact: opts.exact }).and(page.locator(':not([data-testid="deal-dashboard-tab"])'));
+}
+
+/**
+ * The number of rows the table shows (V1-D: it moved to the foot of the table). While a view, a filter or a search narrows the table the foot says "607 / 5.339 dòng":
+ * the first number is what the old line said, so it is matched whatever follows. `n` is written as the page writes it ("10.000").
+ */
+export function rowCount(page: Page, n: string): Locator {
+  const digits = n.replace(/\./g, "\\.");
+  return page.getByTestId("row-count").filter({ hasText: new RegExp(`^${digits}( / [\\d.]+)? dòng$`) });
+}
+
+/** Opens the "..." menu of the table toolbar (import, export, duplicates, trash, columns) and returns the menu. The "..." of the top bar (page-more) is another button with the same name. */
 export async function openMore(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Thêm thao tác", exact: true }).click();
+  await page.locator('button[aria-label="Thêm thao tác"]:not([data-testid="page-more"])').click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   return menu;
@@ -19,7 +49,9 @@ export async function moreAction(page: Page, name: string): Promise<void> {
 }
 /** Runs an action of the "•••" menu of the dashboard strip (the name may be followed by a count, so it matches the start). */
 export async function dashboardMore(page: Page, name: string): Promise<void> {
-  const menu = await openMore(page);
+  await page.locator('button[aria-label="Thêm thao tác của dashboard"]').click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: new RegExp("^" + name) }).click();
 }
 /** The names of the actions in the "..." menu (the menu is closed again). */
@@ -190,7 +222,7 @@ export class Session {
   }
 
   /** Admin pages left the sidebar (12A-1): they are links on the "Cài đặt" page, reached from the sidebar's "Cài đặt". */
-  private static SETTINGS_ONLY = ["Org chart", "Cấp dữ liệu Guest", "Kết nối AI", "Tài khoản hệ thống", "Nhật ký", "Chuyển giao", "Giới hạn Datahub", "Cài đặt hệ thống", "Template Quản lý Deal"];
+  private static SETTINGS_ONLY = ["Sơ đồ tổ chức", "Cấp dữ liệu Guest", "Duyệt kết nối AI", "Tài khoản hệ thống", "Nhật ký", "Chuyển giao", "Giới hạn Datahub", "Cài đặt hệ thống", "Mẫu Quản lý Deal"];
 
   async menuLink(label: string) {
     if (Session.SETTINGS_ONLY.includes(label)) {
@@ -220,6 +252,11 @@ export class Session {
     await this.page.getByLabel("Email").fill(email);
     await this.page.getByLabel("Mật khẩu").fill(password);
     await this.page.getByRole("button", { name: "Đăng nhập" }).click();
+    // Leave the login page (or show its error) before the next step: a goto right after the click aborts the POST and the session is never made.
+    await Promise.race([
+      this.page.waitForURL((u) => !u.pathname.startsWith("/dang-nhap"), { timeout: 15_000 }),
+      this.page.getByRole("alert").first().waitFor({ timeout: 15_000 }),
+    ]).catch(() => undefined);
   }
 
   async logout(): Promise<void> {
@@ -256,6 +293,7 @@ export class Session {
       .poll(
         async () => {
           await this.page.goto("/thong-bao");
+          await this.page.getByTestId("tab-all").click(); // V1-E: the page opens on "Cần xử lý"; a code is information, it sits under "Tất cả"
           const card = this.page.getByTestId("notification-item").filter({ hasText: email }).filter({ has: this.page.locator(".font-mono") }).first();
           // The list loads after the page does: wait for the card instead of looking once.
           await card.waitFor({ timeout: 4000 }).catch(() => undefined);
@@ -270,7 +308,6 @@ export class Session {
     return found;
   }
 
-  /** Org chart form: adds one person. */
   /** A button the page puts in the top bar: under 640px it sits behind the "•••" button ("Thao tác của trang"). */
   async pageAction(name: string) {
     const btn = this.page.getByRole("button", { name, exact: true });
@@ -280,16 +317,20 @@ export class Session {
     return btn;
   }
 
+  /** Org chart form: adds one person (Sơ đồ tổ chức). */
   async addMember(m: { email: string; name: string; role: "Manager" | "Leader" | "User"; manager?: string; leader?: string }): Promise<void> {
     await this.page.goto("/to-chuc");
+    // The page opens on the tree (V1-G); the new person is checked in the list.
+    await this.page.getByRole("tab", { name: "Danh sách" }).click();
     // Under 640px the page actions fold into the "•••" button of the top bar.
     await (await this.pageAction("Thêm người")).click();
-    const d = this.page.getByRole("dialog", { name: "Thêm người vào org chart" });
+    const d = this.page.getByRole("dialog", { name: "Thêm người vào sơ đồ tổ chức" });
+    const USER_LABEL = "Nhân viên"; // ROLE_LABELS.user (V1-A)
     await d.getByLabel("Email").fill(m.email);
     await d.getByLabel("Họ tên").fill(m.name);
     if (m.role !== "User") {
       await d.getByRole("checkbox", { name: m.role, exact: true }).check();
-      await d.getByRole("checkbox", { name: "User", exact: true }).uncheck();
+      await d.getByRole("checkbox", { name: USER_LABEL, exact: true }).uncheck();
     }
     if (m.manager) await chooseOption(d.getByLabel("Thuộc cây của Manager"), { label: m.manager });
     if (m.leader) await chooseOption(d.getByLabel("Cấp trên trực tiếp"), { label: m.leader });

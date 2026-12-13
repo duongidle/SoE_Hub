@@ -9,7 +9,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
-import { AccessList, AddPeopleRow, FoldSection, OwnerRow, PersonAccess, ShareFrame } from "./share-parts";
+import { AccessList, AccessSummary, AddPeopleRow, FoldSection, OwnerRow, PersonAccess, ShareFrame } from "./share-parts";
 import { dhKeys, getTable, listShares, removeShare, setShare, setShareOptions, sharedTagged, type Share, type ShareOptionsBody } from "@/lib/datahub/api";
 import type { DatahubBrief, TableDetail } from "@/lib/datahub/types";
 
@@ -80,8 +80,12 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
   const rows = accessAt(q.data ?? [], scope);
   const perms = SHARE_PERMISSIONS.map((p) => ({ value: p, label: SHARE_PERMISSION_LABELS[p] }));
   const splitTable = dh.tables.find((t) => t.id === scope && t.kind !== "merged");
+  // The summary and the "already has access" notes come from the same list as the rows below.
+  const counts = SHARE_PERMISSIONS.map((p) => ({ n: rows.filter((r) => (r.own ?? r.wide!).permission === p).length, label: SHARE_PERMISSION_LABELS[p].toLocaleLowerCase("vi") })).filter((c) => c.n > 0);
+  const noted = Object.fromEntries(rows.map((r) => [r.who.grantee_id, `Đã có quyền ${SHARE_PERMISSION_LABELS[(r.own ?? r.wide!).permission]}`]));
   return (
     <ShareFrame title={`Chia sẻ "${dh.name}"`} onClose={onClose}>
+        {!q.isLoading && !q.error && <AccessSummary total={rows.length + 1} parts={[{ n: 1, label: "chủ sở hữu" }, ...counts]} />}
         <Select
           value={scope}
           onChange={(e) => setScope(e.target.value)}
@@ -93,7 +97,7 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
         </Select>
-        <AddShare dh={dh} scope={scope} />
+        <AddShare dh={dh} scope={scope} noted={noted} />
         <AccessList testid="share-list">
           <OwnerRow id={dh.owner_id} name={dh.owner_name} />
           {q.isLoading ? (
@@ -150,7 +154,7 @@ export function ShareDialog({ dh, onClose }: { dh: DatahubBrief; onClose: () => 
   );
 }
 
-function AddShare({ dh, scope }: { dh: DatahubBrief; scope: string }) {
+function AddShare({ dh, scope, noted }: { dh: DatahubBrief; scope: string; noted: Record<string, string> }) {
   const qc = useQueryClient();
   const [people, setPeople] = useState<PersonInfo[]>([]);
   const [permission, setPermission] = useState<SharePermission>("view");
@@ -187,6 +191,7 @@ function AddShare({ dh, scope }: { dh: DatahubBrief; scope: string }) {
       pending={m.isPending}
       error={<ErrorText error={m.error ?? failure} />}
       pickedTestid="share-picked"
+      noted={noted}
     >
       <Select value={permission} onChange={(e) => setPermission(e.target.value as SharePermission)} aria-label="Quyền chia sẻ" className="w-auto min-w-0">
         {SHARE_PERMISSIONS.map((p) => (
@@ -286,7 +291,7 @@ function SplitForm({ table }: { table: TableDetail }) {
         hint="Thành viên chỉ thấy dòng của mình và cấp dưới"
       />
       {(st.enabled || st.keys.length > 0) && (
-        <fieldset className="mb-1 flex flex-col gap-0.5 rounded-lg border border-border-soft p-2" data-testid="split-keys" disabled={m.isPending}>
+        <fieldset className="mb-1 flex flex-col gap-0.5 rounded-xl bg-muted px-3 py-2" data-testid="split-keys" disabled={m.isPending}>
           <legend className="px-1 text-xs text-muted-foreground">Cột khoá (1–5 cột kiểu Người dùng)</legend>
           {noKeyCol ? (
             <p className="text-[13px] text-muted-foreground">Bảng chưa có cột kiểu Người dùng. Thêm một cột Người dùng rồi quay lại đây.</p>

@@ -107,6 +107,7 @@ test.describe("4.7B1 Chốt kỳ: xác nhận đợt import rồi chốt", () =>
     await expect(page.getByTestId("period-state")).toHaveText("Đang mở");
     const review = page.getByTestId("period-review");
     await expect(review.getByText(/Đợt đã có ngày hoặc số tiền về nhưng chưa xác nhận/)).toBeVisible();
+    await review.getByRole("button", { name: /Đợt đã có ngày hoặc số tiền về nhưng chưa xác nhận/ }).click(); // V1-D: a group opens to show its items
     await expect(review.getByTestId("review-item").filter({ hasText: "Epsilon Import 47" })).toBeVisible();
     await page.getByTestId("confirm-and-close").click();
     const dlg = page.getByRole("dialog");

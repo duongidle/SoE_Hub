@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/drizzle/**", "examples/**", "coverage/**", "docs/**", ".local-storage/**", "apps/web/src/routeTree.gen.ts"] },
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/drizzle/**", "examples/**", "coverage/**", "docs/**", "design/**", ".local-storage/**", "apps/web/src/routeTree.gen.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -11,6 +11,7 @@ import { post, put, quickParse, taskPath, useAct, useMyLists, useTags, WS } from
 import { DuePicker, PersonSelect } from "./fields";
 import { dueText, estimateText, nameWithout, PRIORITY_LABEL, recurrenceText, tagName, vnTime } from "./model";
 import { DealChip, DealSearch, dealText } from "./row-bits";
+import { DialogHead } from "./choice-chip";
 import type { DealCandidate, QuickParse, QuickToken, RecurrenceRule, Task } from "./types";
 import { apiList, qs } from "@/lib/api";
 
@@ -27,7 +28,7 @@ export interface QuickDefaults {
 const TOKEN_TONE: Record<QuickToken["kind"], string> = { date: "bg-primary-soft", time: "bg-primary-soft", range: "bg-primary-soft", estimate: "bg-primary-soft", recurrence: "bg-primary-soft", priority: "bg-bad-bg", assignee: "bg-ok-bg", list: "bg-info-bg", deal: "bg-info-bg", tag: "bg-warn-bg" };
 
 /** The text box: a mirror under it paints the words the server recognised (date, priority, @, ~, $, #) while the person types. */
-function MarkedInput({ value, tokens, inputRef, ...rest }: { value: string; tokens: QuickToken[]; inputRef: React.Ref<HTMLInputElement> } & Omit<React.ComponentProps<"input">, "value" | "ref">) {
+function MarkedInput({ value, tokens, inputRef, bare, ...rest }: { value: string; tokens: QuickToken[]; inputRef: React.Ref<HTMLInputElement>; /** No box of its own: it sits in the bar of the screen (40px, grey, one line). */ bare?: boolean } & Omit<React.ComponentProps<"input">, "value" | "ref">) {
   const parts: React.ReactNode[] = [];
   let at = 0;
   for (const t of [...tokens].sort((a, b) => a.start - b.start)) {
@@ -37,9 +38,9 @@ function MarkedInput({ value, tokens, inputRef, ...rest }: { value: string; toke
   }
   parts.push(<span key="rest">{value.slice(at)}</span>);
   return (
-    <div className="relative min-w-0 flex-1">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre rounded-[11px] border border-transparent px-3 py-[7px] text-[13px] leading-[22px] text-transparent" data-testid="quick-mirror">{parts}</div>
-      <Input ref={inputRef} value={value} {...rest} className="relative !bg-transparent text-[13px] leading-[22px]" />
+    <div className={cn("relative min-w-0 flex-1", bare && "h-full")}>
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-[13px] leading-[22px] text-transparent", bare ? "flex items-center" : "rounded-[11px] border border-transparent px-3 py-[7px]")} data-testid="quick-mirror"><span>{parts}</span></div>
+      <Input ref={inputRef} value={value} {...rest} className={cn("relative !bg-transparent text-[13px] leading-[22px]", bare && "!h-full !min-h-0 !border-0 !p-0 !shadow-none !ring-0 focus:!ring-0")} />
     </div>
   );
 }
@@ -240,16 +241,18 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
   const today = p?.today ?? "";
   const marks = p && text === debounced && p.text === text.normalize("NFC") ? p.tokens : [];
   const field = (
-    <MarkedInput inputRef={input} value={text} tokens={marks} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
+    <MarkedInput bare={!extended} inputRef={input} value={text} tokens={marks} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="Thêm việc" autoFocus={autoFocus} maxLength={1000} />
   );
 
   if (!extended) {
     return (
       <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="quick-add">
-        <div className="flex items-center gap-2">
+        <div className="flex h-10 items-center gap-2.5 rounded-[10px] border border-transparent bg-muted px-3 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)]">
+          <Plus size={18} aria-hidden className="shrink-0 text-primary" />
           {field}
-          <Button type="button" variant={meeting ? "primary" : "secondary"} aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className="shrink-0">Họp</Button>
-          <Button type="submit" loading={busy} disabled={!text.trim()} className="shrink-0" aria-label="Thêm"><Plus size={16} aria-hidden /><span className="hidden sm:inline">Thêm</span></Button>
+          {!text && <span className="hidden shrink-0 whitespace-nowrap text-[11px] text-muted-foreground sm:inline">~ list · @ người · $ deal</span>}
+          <button type="button" aria-pressed={meeting} title="Đặt thành buổi họp (cần giờ bắt đầu)" onClick={() => setMeeting((m) => !m)} className={cn("h-6 shrink-0 rounded-md px-2 text-[11px] font-medium", meeting ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card")}>Họp</button>
+          {text.trim() && <Button type="submit" loading={busy} className="!h-7 !min-h-7 shrink-0 !px-3 text-xs" aria-label="Thêm">Thêm</Button>}
         </div>
         {chips}
       </form>
@@ -309,41 +312,34 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
         </Menu>
       </div>
       {chips}
-      <div className="flex flex-col gap-2.5 border-t border-border-soft pt-3 text-[13px]">
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Lịch làm</span>
+      <div className="grid grid-cols-1 gap-3 border-t border-border-soft pt-3 text-[13px] sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Lịch làm</span>
           <span className="flex flex-wrap items-center gap-2">
             <Input type="datetime-local" aria-label="Bắt đầu" className="!w-auto" value={manual.planStart ?? ""} onChange={(e) => patchManual({ planStart: e.target.value ? `${e.target.value}:00+07:00` : undefined })} />
             <Input type="datetime-local" aria-label="Kết thúc" className="!w-auto" disabled={!manual.planStart} value={manual.planEnd ?? ""} onChange={(e) => patchManual({ planEnd: e.target.value ? `${e.target.value}:00+07:00` : undefined })} />
           </span>
         </div>
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Cần duyệt</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Cần duyệt</span>
           <Select aria-label="Cần duyệt" value={manual.approval ?? ""} onChange={(e) => setManual((c) => ({ ...c, approval: (e.target.value || undefined) as Manual["approval"] }))}>
             <option value="">Theo cấp trên</option><option value="required">Cần duyệt</option><option value="none">Không cần duyệt</option>
           </Select>
         </div>
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Người theo dõi</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Người theo dõi</span>
           <span className="flex flex-wrap items-center gap-1.5">
             {(manual.watchers ?? []).map((w) => <span key={w.id} className="inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs">{w.full_name}<button type="button" aria-label={`Bỏ ${w.full_name}`} className="grid size-5 place-items-center rounded-full hover:bg-muted" onClick={() => patchManual({ watchers: (manual.watchers ?? []).filter((x) => x.id !== w.id) })}><X size={11} aria-hidden /></button></span>)}
             <PersonSelect label="Thêm người theo dõi" excludeIds={(manual.watchers ?? []).map((w) => w.id)} onPick={(x) => x && patchManual({ watchers: [...(manual.watchers ?? []), { id: x.id, full_name: x.full_name }] })} trigger={<Slot icon={Plus} label="Thêm người" />} />
           </span>
         </div>
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-x-3">
-          <span className="text-muted-foreground">Việc cha</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium">Việc cha</span>
           <ParentPick value={manual.parent ?? null} onPick={(x) => patchManual({ parent: x })} />
         </div>
-        <label className="flex flex-col gap-1"><span className="text-muted-foreground">Mô tả</span>
+        <label className="flex flex-col gap-1 sm:col-span-2"><span className="text-xs font-medium">Mô tả</span>
           <Textarea rows={3} maxLength={4000} aria-label="Mô tả" placeholder="Xong thì có gì? Việc từ đâu, ai yêu cầu? Cần file nào?" value={manual.description ?? ""} onChange={(e) => patchManual({ description: e.target.value })} />
         </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-border-soft pt-3">
-        <Segmented label="Loại" role="radio" size="sm" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
-        {!hasList && <span className="text-xs text-muted-foreground">Thiếu list: việc vẫn vào Inbox</span>}
-        <span className="flex-1" />
-        {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Huỷ</Button>}
-        <Button type="submit" loading={busy} disabled={!text.trim()} aria-label="Thêm">Tạo việc</Button>
       </div>
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">Gõ nhanh</summary>
@@ -352,6 +348,13 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
           <dt>~</dt><dd>chọn list</dd><dt>$</dt><dd>chọn deal</dd><dt>#tag</dt><dd>tag</dd><dt>30p, 1h30</dt><dd>giờ ước</dd><dt>mỗi t2</dt><dd>lặp</dd>
         </dl>
       </details>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border-soft bg-sidebar px-5 py-3 -mx-5 -mb-5">
+        <Segmented label="Loại" role="radio" size="sm" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
+        {!hasList && <span className="text-xs text-muted-foreground">Thiếu list: việc vẫn vào Inbox</span>}
+        <span className="flex-1" />
+        {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Huỷ</Button>}
+        <Button type="submit" loading={busy} disabled={!text.trim()} aria-label="Thêm">Tạo việc ↵</Button>
+      </div>
     </form>
   );
 }
@@ -380,7 +383,7 @@ function ParentPick({ value, onPick }: { value: { id: string; name: string } | n
 export function QuickAddModal({ open, onClose, defaults }: { open: boolean; onClose: () => void; defaults?: QuickDefaults }) {
   if (!open) return null;
   return (
-    <Modal title="Thêm việc" open onClose={onClose} wide>
+    <Modal title="Thêm việc" open onClose={onClose} wide headerNode={<DialogHead title="Thêm việc" subtitle="Phím N ở mọi màn · Enter để tạo" />}>
       <QuickAdd extended autoFocus defaults={defaults} onCreated={onClose} onCancel={onClose} />
     </Modal>
   );

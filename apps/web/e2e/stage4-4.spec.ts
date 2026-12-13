@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { API, Session, type ProjectName } from "./helpers";
+import { API, Session, type ProjectName, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -227,7 +227,7 @@ test("Manager điều chỉnh com kèm lý do; dòng điều chỉnh hiện ở 
 test("ngăn chi tiết deal hiện các đợt kèm trạng thái và com của tôi từng đợt (thành viên chỉ đọc)", async () => {
   const page = u1S.page;
   await page.goto("/quan-ly-deal");
-  await page.getByRole("tab", { name: "Deals", exact: true }).click();
+  await (await sideLink(page, "Deals", { exact: true })).click();
   const { GridDriver } = await import("./grid");
   await expect(page.getByTestId("grid")).toBeVisible();
   const g = new GridDriver(page);

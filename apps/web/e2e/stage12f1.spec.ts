@@ -62,6 +62,7 @@ test.beforeAll(async ({ browser }, info) => {
       { name: "Thực chiến", weeks: [
         { name: "Đi demo cùng Sale", goal: "Tự demo được luồng cơ bản", items: [
           { name: "Báo cáo hôm nay", kind: "other", weekday: d, due_time: "18:00", form_id: f.id, share_table: true },
+          { name: "Ghi chú cuối ngày", kind: "other", weekday: d, due_time: "18:30" }, // no form: the one that a tick can finish (an item with a form is finished by the form, design 5.2)
           { name: "Làm bài test Work+", kind: "test", weekday: d, due_time: "17:00", form_id: f.id },
           { name: "Review 1-1 với Leader", kind: "review_1_1", weekday: 5 },
         ] },
@@ -122,12 +123,12 @@ test("Nhân sự: Hôm nay tick xong một việc (giữ sau khi tải lại), K
   await up.getByRole("tab", { name: "Hôm nay" }).click();
   await expect(up).toHaveURL(/muc=today/);
   await expect(up.getByTestId("onb-today")).toBeVisible();
-  const occ = up.getByTestId("onb-occ").filter({ hasText: "Báo cáo hôm nay" }).first();
+  const occ = up.getByTestId("onb-occ").filter({ hasText: "Ghi chú cuối ngày" }).first();
   await expect(occ).toBeVisible();
   await occ.getByTestId("occ-tick").click();
   await expect(occ.getByTestId("occ-tick")).toBeChecked();
   await up.reload();
-  await expect(up.getByTestId("onb-occ").filter({ hasText: "Báo cáo hôm nay" }).first().getByTestId("occ-tick")).toBeChecked();
+  await expect(up.getByTestId("onb-occ").filter({ hasText: "Ghi chú cuối ngày" }).first().getByTestId("occ-tick")).toBeChecked();
   await expect(up.getByTestId("onb-late")).toBeVisible();
   await shot(user(), "hom-nay");
   await up.getByRole("tab", { name: "Kết quả của tôi" }).click();
@@ -153,7 +154,7 @@ test("Leader: Theo dõi có dải lộ trình thu nhỏ mỗi người, mở tra
   await lp.goto("/onboarding/lo-trinh");
   await expect(lp.getByTestId("plan-row").first()).toBeVisible();
   await shot(sessions.find((s) => s.name === "lead")!, "danh-sach-lo-trinh");
-  await lp.goto(`/onboarding/lo-trinh/${planId}`);
+  await lp.goto(`/onboarding/lo-trinh/${planId}?che=danh-sach`); // V1-F: the week board has no "..." on an item; the list mode keeps it
   await expect(lp.getByTestId("onb-editor")).toBeVisible();
   await lp.getByTestId("ed-item-more").first().click();
   await shot(sessions.find((s) => s.name === "lead")!, "trinh-sua");

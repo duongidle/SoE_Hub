@@ -1,24 +1,30 @@
 import type { FilterNode } from "@soe/shared";
-import { Check, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Check, CheckCheck, ChevronDown, ListChecks, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, ErrorText, Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, FilteredEmptyState } from "@/components/ui/states";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FilterSearch } from "@/components/ui/filter-bar";
-import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { useInboxPrefs, useListNames, useSavedViews, useTaskPages } from "./api";
-import { useRegisterOrder } from "./actions-context";
+import { useOpenTaskId, useRegisterOrder } from "./actions-context";
 import { AdvancedChip, AdvancedFilter } from "./filters";
 import { InboxProcess } from "./inbox-process";
 import { useTaskMoves } from "./list-views/moves";
 import { NameDialog, useViewActions } from "./saved-views";
-import { SelectToggle, TaskActions } from "./task-actions";
+import { SelectMenuItem, TaskActions } from "./task-actions";
+import { Segmented } from "@/components/ui/segmented";
+import { Board } from "./list-views/board";
+import { Calendar } from "./list-views/calendar";
+import type { ListDetail } from "./types";
+import { PathIcon, PATHS } from "./mock-icons";
 import { quickFilter } from "./filter-model";
-import { groupByDue, vnToday, type Group } from "./model";
+import { groupByDue, PRIORITY_LABEL, vnToday, type Group } from "./model";
+import { TaskRowsSkeleton } from "./row-skeleton";
+import { useDocked, usePhone } from "./docked";
 import { QuickAdd, type QuickDefaults } from "./quick-add";
 import { TaskRow } from "./task-row";
-import { InboxCells } from "./inbox-cells";
+import { InboxCells, InboxHeader } from "./inbox-cells";
 import { InboxPrefsDialog } from "./inbox-prefs";
 import type { Task } from "./types";
 import { useTick } from "./use-tick";
@@ -41,6 +47,8 @@ export interface ScreenSpec {
   /** A group shown first: tasks waiting for my approval. */
   pendingApproval?: boolean;
   emptyTitle: string;
+  /** One line under the empty title (what to do next). */
+  emptyHint?: string;
   /** A saved filter of the person: the screen reads its filter (`saved_filter_id`) and the advanced filter edits the saved one. */
   saved?: string;
   /** Extra filters (`adv`) are not offered (a screen whose filter is its definition, like a tag). */
@@ -48,6 +56,13 @@ export interface ScreenSpec {
 }
 
 type Status = "open" | "closed" | "all";
+type Mode = "list" | "board" | "calendar";
+
+/**
+ * The Kanban and the calendar of a screen that gathers tasks of many lists use only the system fields (status, deadline): this is the "list" they are given,
+ * with no groups of its own and always open for moves (what a person may move is decided by the commands, as in a list).
+ */
+const SYSTEM_SOURCE = { sections: [], status: "active" } as unknown as ListDetail;
 
 function groupRows(rows: Task[], g: Grouping, now: Date): Group<Task>[] {
   if (g === "due") return groupByDue(rows, now);
@@ -70,6 +85,20 @@ function useFilters(inbox?: boolean) {
   const [priority, setPriority] = useState("");
   const [q, setQ] = useState("");
   return { status: inbox ? "open" : status, setStatus, priority, setPriority, q, setQ };
+}
+
+/** "Thứ Bảy, 13/12": the day shown next to the title of Hôm nay. */
+const todayLabel = (d: Date): string => d.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }).replace(/^./, (c) => c.toUpperCase());
+
+/** "Đang lọc: Ưu tiên Cao · Đang mở": what narrows the screen, for the empty result. */
+function filterSummary(f: { status: Status; priority: string; q: string }, adv: unknown, inbox?: boolean): string {
+  const parts = [
+    f.q ? `Tên có «${f.q}»` : "",
+    f.priority ? `Ưu tiên ${PRIORITY_LABEL[f.priority] ?? f.priority}` : "",
+    !inbox && f.status !== "open" ? (f.status === "closed" ? "Đã đóng" : "Tất cả trạng thái") : "",
+    adv ? "Bộ lọc nâng cao" : "",
+  ].filter(Boolean);
+  return parts.length ? `Đang lọc: ${parts.join(" · ")}` : "Thử bỏ bớt điều kiện lọc.";
 }
 
 function GroupBlock({ g, shut, onToggle, children }: { g: Group<Task>; shut: boolean; onToggle: () => void; children: React.ReactNode }) {
@@ -97,7 +126,13 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const views = useViewActions();
   const [saveAs, setSaveAs] = useState<FilterNode | null>(null);
   const [opened, setOpened] = useState(false);
+  // On a phone a tap on an Inbox row opens the sheet that classifies it (Xử lý Inbox, that task first), not the detail.
+  const phone = usePhone();
+  const docked = useDocked();
+  const [sheetFirst, setSheetFirst] = useState<string | null>(null);
+  const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : onOpen;
   const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
+  const [mode, setMode] = useState<Mode>("list");
   const inboxPrefs = useInboxPrefs();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -119,61 +154,81 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const clear = () => { f.setQ(""); f.setPriority(""); f.setStatus("open"); if (!spec.saved) setAdvLocal(undefined); };
   const approveKey = "approve";
   const order = [...(shut.has(approveKey) ? [] : waitingRows), ...groups.filter((g) => !shut.has(g.key)).flatMap((g) => g.rows)].map((r) => r.id);
-  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={onOpen} onTick={(x) => void tick(x)} trailing={spec.inbox ? <InboxCells task={t} me={me} /> : undefined} />;
+  const renderRow = (t: Task) => <TaskRow key={t.id} task={t} today={today} me={me} listName={t.list_id ? names.get(t.list_id)?.name : undefined} showAssignee={spec.showAssignee} missing={spec.inbox} onOpen={openRow} onTick={(x) => void tick(x)} trailing={spec.inbox ? <InboxCells task={t} me={me} /> : undefined} />;
   const total = rows.length + waitingRows.length;
   return (
     <TaskActions me={me} tasks={[...rows, ...waitingRows]} moves={moves} onOpen={onOpen}>
-    <Order ids={order} />
+    <Order ids={order} autoPick={docked && !spec.inbox && !processing} onPick={onOpen} />
     <div className="flex min-h-0 flex-1 flex-col" data-testid={`screen-${spec.id}`}>
       <header className="flex flex-wrap items-center gap-2.5 px-4 pb-2.5 pt-4 sm:px-6">
-        <h2 className="min-w-0 truncate text-lg font-semibold tracking-tight" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
-        {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{total}{q.hasNextPage ? "+" : ""} việc</span>}
+        <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
+        {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{spec.id === "today" ? `${todayLabel(now)} · ` : ""}{total}{q.hasNextPage ? "+" : ""} việc{spec.inbox ? " chưa đủ thông tin" : ""}</span>}
         <span className="flex-1" />
-        <Menu align="end" trigger={<Button variant="ghost" className="!px-2" aria-label="Sắp xếp và nhóm" title="Sắp xếp và nhóm"><SlidersHorizontal size={16} aria-hidden /></Button>}>
+        {!spec.inbox && <Segmented label="Dạng xem" role="tab" size="sm" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }, { value: "calendar", label: "Lịch", testid: "mode-calendar" }]} />}
+        {spec.inbox && <Button onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
+        {!spec.noAdv && (
+          <AdvancedFilter iconOnly otherActive={!!(f.q || f.priority || (!spec.inbox && f.status !== "open"))} value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs}
+            head={<>
+              <FilterSearch value={f.q} onChange={f.setQ} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
+              <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
+                <option value="">Mọi ưu tiên</option>
+                <option value="high">Ưu tiên cao</option>
+                <option value="medium">Ưu tiên trung bình</option>
+                <option value="low">Ưu tiên thấp</option>
+              </Select>
+              {!spec.inbox && (
+                <Select value={f.status} onChange={(e) => f.setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
+                  <option value="open">Đang mở</option>
+                  <option value="closed">Đã đóng</option>
+                  <option value="all">Tất cả</option>
+                </Select>
+              )}
+            </>} />
+        )}
+        <Menu align="end" trigger={<Button variant="ghost" className="!size-8 !min-h-8 !p-0 text-muted-foreground" aria-label="Sắp xếp và nhóm" title="Sắp xếp và nhóm"><PathIcon d={PATHS.sort} size={16} stroke={2} /></Button>}>
           {([["due", "Nhóm theo hạn"], ["assignee", "Nhóm theo người nhận"], ["flat", "Không nhóm"]] as const).map(([k, label]) => (
             <MenuItem key={k} onSelect={() => setGrouping(k)}>{grouping === k ? <Check size={14} aria-hidden /> : <span className="size-3.5" aria-hidden />}{label}</MenuItem>
           ))}
+          <MenuSeparator />
+          <SelectMenuItem />
+          {spec.inbox && <MenuItem data-testid="inbox-prefs-btn" onSelect={() => setPrefsOpen(true)}>Đổi tên và tiêu chí</MenuItem>}
         </Menu>
       </header>
       {!spec.noAdd && <div className="px-4 pb-2 sm:px-6"><QuickAdd defaults={spec.defaults} /></div>}
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-2 sm:px-6" data-testid="screen-tools">
-        <FilterSearch value={f.q} onChange={f.setQ} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />
-        <Select value={f.priority} onChange={(e) => f.setPriority(e.target.value)} aria-label="Lọc theo ưu tiên">
-          <option value="">Mọi ưu tiên</option>
-          <option value="high">Ưu tiên cao</option>
-          <option value="medium">Ưu tiên trung bình</option>
-          <option value="low">Ưu tiên thấp</option>
-        </Select>
-        {!spec.inbox && (
-          <Select value={f.status} onChange={(e) => f.setStatus(e.target.value as Status)} aria-label="Lọc theo trạng thái">
-            <option value="open">Đang mở</option>
-            <option value="closed">Đã đóng</option>
-            <option value="all">Tất cả</option>
-          </Select>
-        )}
-        {!spec.noAdv && <AdvancedFilter value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs} />}
-        {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
-        <span className="flex-1" />
-        {spec.inbox && <Button variant="ghost" onClick={() => setPrefsOpen(true)} data-testid="inbox-prefs-btn">Đổi tên và tiêu chí</Button>}
-        {spec.inbox && <Button variant="secondary" onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
-        <SelectToggle />
-      </div>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-2 pb-6 sm:px-4" data-testid="task-scroll">
+      {filtered && (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-2 sm:px-6" data-testid="screen-filters">
+          {(f.q || f.priority || (!spec.inbox && f.status !== "open")) && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1 text-xs">
+              <span className="truncate">{filterSummary(f, undefined, spec.inbox).replace("Đang lọc: ", "")}</span>
+              <button type="button" aria-label="Bỏ lọc nhanh" className="grid size-5 shrink-0 place-items-center rounded-full hover:bg-border" onClick={() => { f.setQ(""); f.setPriority(""); f.setStatus("open"); }}><X size={12} aria-hidden /></button>
+            </span>
+          )}
+          {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
+        </div>
+      )}
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-3 pb-6" data-testid="task-scroll">
         {q.isLoading ? (
-          <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+          <TaskRowsSkeleton />
         ) : q.isError ? (
-          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+          <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách việc" />
         ) : (
+          mode === "board" ? (
+            <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={onOpen} by="status" onBy={() => undefined} />
+          ) : mode === "calendar" ? (
+            <Calendar list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} moves={moves} onOpen={onOpen} />
+          ) : (
           <>
+            {spec.inbox && rows.length > 0 && <InboxHeader />}
             {waitingRows.length > 0 && (
               <GroupBlock g={{ key: approveKey, label: "Chờ tôi duyệt", rows: waitingRows, tone: "warn" }} shut={shut.has(approveKey)} onToggle={() => toggleGroup(approveKey)}>{waitingRows.map(renderRow)}</GroupBlock>
             )}
             {groups.map((g) => <GroupBlock key={g.key} g={g} shut={shut.has(g.key)} onToggle={() => toggleGroup(g.key)}>{g.rows.map(renderRow)}</GroupBlock>)}
-            {rows.length === 0 && waitingRows.length === 0 && (filtered ? <FilteredEmptyState onClear={clear} /> : <EmptyState title={spec.emptyTitle} />)}
+            {rows.length === 0 && waitingRows.length === 0 && (filtered ? <FilteredEmptyState onClear={clear} title="Không có việc khớp bộ lọc" hint={filterSummary(f, adv, spec.inbox)} /> : <EmptyState title={spec.emptyTitle} hint={spec.emptyHint} icon={spec.inbox ? CheckCheck : undefined} />)}
             {q.hasNextPage && (
               <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>
             )}
           </>
+          )
         )}
       </div>
       <ErrorText error={q.isError ? null : q.error} />
@@ -181,14 +236,22 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
       {moves.dialog}
       {saveAs && <NameDialog title="Lưu thành bộ lọc" confirm="Lưu" onClose={() => setSaveAs(null)} onSave={(name) => views.create(name, "all", null, { view_type: null, filter: saveAs, group_by: null, sort: null, columns: null })} />}
       {prefsOpen && <InboxPrefsDialog me={me} onClose={() => setPrefsOpen(false)} />}
-      {processing && <InboxProcess me={me} onClose={() => { setOpened(false); onAutoDone?.(); }} onOpen={onOpen} />}
+      {processing && <InboxProcess me={me} first={sheetFirst ?? undefined} onClose={() => { setOpened(false); setSheetFirst(null); onAutoDone?.(); }} onOpen={onOpen} />}
     </div>
     </TaskActions>
   );
 }
 
 /** Tells the selection the order the rows are shown in (it needs the context of TaskActions, so it is a child). */
-function Order({ ids }: { ids: string[] }) {
+function Order({ ids, autoPick, onPick }: { ids: string[]; autoPick: boolean; onPick: (id: string) => void }) {
   useRegisterOrder(ids);
+  const open = useOpenTaskId();
+  const done = useRef(false);
+  // The detail column is never empty on a wide screen (the mockup): the first task of the screen is chosen once, when the rows arrive.
+  useEffect(() => {
+    if (!autoPick || done.current || ids.length === 0) return;
+    done.current = true;
+    if (!open) onPick(ids[0]!);
+  }, [ids, autoPick, open, onPick]);
   return null;
 }

@@ -66,7 +66,7 @@ test("đăng xuất xoá phiên; trang bảo vệ chuyển về đăng nhập v�
   await admin.shot("02-login");
   await admin.login(email("admin"), PASSWORD(), "/to-chuc");
   await expect(admin.page).toHaveURL(/\/to-chuc$/);
-  await expect(admin.page.getByRole("heading", { name: "Org chart" })).toBeVisible();
+  await expect(admin.page.getByRole("heading", { name: "Sơ đồ tổ chức" })).toBeVisible();
   // After logout the old session is really gone: a reload of a protected page asks for login again.
   await admin.logout();
   await admin.page.goto("/quan-tri/nhat-ky");
@@ -76,20 +76,20 @@ test("đăng xuất xoá phiên; trang bảo vệ chuyển về đăng nhập v�
 });
 
 test("Admin thấy menu quản trị, không thấy menu của Manager", async () => {
-  for (const label of ["Org chart", "Kết nối AI", "Tài khoản hệ thống", "Nhật ký", "Chuyển giao", "Cài đặt hệ thống"]) {
+  for (const label of ["Sơ đồ tổ chức", "Duyệt kết nối AI", "Tài khoản hệ thống", "Nhật ký", "Chuyển giao", "Cài đặt hệ thống"]) {
     expect(await admin.hasMenu(label), label).toBe(true);
   }
   expect(await admin.hasMenu("Cấp dữ liệu Guest")).toBe(false);
   await admin.shot("03-admin-menu");
 });
 
-test("Admin thêm Manager, Leader, User và hai tài khoản phụ vào org chart", async () => {
+test("Admin thêm Manager, Leader, User và hai tài khoản phụ vào sơ đồ tổ chức", async () => {
   await admin.addMember({ email: email("manager"), name: nameOf("manager"), role: "Manager" });
   await admin.addMember({ email: email("leader"), name: nameOf("leader"), role: "Leader", manager: nameOf("manager") });
   await admin.addMember({ email: email("user"), name: nameOf("user"), role: "User", manager: nameOf("manager"), leader: nameOf("leader") });
   await admin.addMember({ email: email("lock"), name: nameOf("lock"), role: "User", manager: nameOf("manager"), leader: nameOf("leader") });
   await admin.addMember({ email: email("user2"), name: nameOf("user2"), role: "User", manager: nameOf("manager"), leader: nameOf("leader") });
-  await admin.page.getByRole("tab", { name: "Dạng cây" }).click();
+  await admin.page.getByRole("tab", { name: "Cây" }).click();
   await expect(admin.page.getByText(`Cây của ${nameOf("manager")}`)).toBeVisible();
   await admin.shot("04-org-tree");
 });
@@ -187,7 +187,7 @@ test("token cá nhân: tạo -> chờ duyệt -> Admin duyệt -> dùng được
   const pending = await request.get(`${API}/api/v1/system/whoami`, { headers: { authorization: `Bearer ${token}` } });
   expect(pending.status(), "token chưa duyệt không dùng được").toBe(401);
 
-  await admin.clickMenu("Kết nối AI");
+  await admin.clickMenu("Duyệt kết nối AI");
   const row = admin.page.getByRole("row", { name: new RegExp(`Claude Code ${p}`) });
   await expect(row).toBeVisible();
   await admin.shot("10-token-approval");
@@ -248,7 +248,7 @@ test("User mở trang Admin bằng đường dẫn: thấy 'Không có quyền',
     await user.page.goto(url);
     await expect(user.page.getByRole("heading", { name: "Không có quyền" }), url).toBeVisible();
   }
-  for (const label of ["Nhật ký", "Kết nối AI", "Cài đặt hệ thống", "Chuyển giao", "Tài khoản hệ thống"]) {
+  for (const label of ["Nhật ký", "Duyệt kết nối AI", "Cài đặt hệ thống", "Chuyển giao", "Tài khoản hệ thống"]) {
     expect(await user.hasMenu(label), label).toBe(false);
   }
   const res = await user.page.request.get("/api/v1/system/audit-log");
@@ -344,7 +344,7 @@ test("nhật ký: lọc theo hành động, người, kết quả; chi tiết c�
   await form.getByLabel("Từ lúc").fill("31/02/2026");
   await expect(form.getByText("Nhập theo dạng dd/mm/yyyy")).toBeVisible();
   await form.getByLabel("Từ lúc").fill("");
-  await expect(admin.page.getByText(/\b\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}\b/).locator("visible=true").first()).toBeVisible();
+  await expect(admin.page.getByText(/\b\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\b/).locator("visible=true").first()).toBeVisible();
   expect(await admin.page.locator('input[type="date"], input[type="datetime-local"]').count()).toBe(0);
 
   // Rows without a signed-in actor: channel filled, "Chưa đăng nhập", the email that was tried.

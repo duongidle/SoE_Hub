@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { put, useAct } from "../api";
 import { useStaffWorkload, useWorkloadConfig } from "./use-workload";
 import { WorkloadView } from "./workload-screen";
-import { hoursText, privateText, type Range, type StaffWorkload, type StaffWorkloadRow } from "./workload-model";
+import { dayLabel, heatTone, hoursText, privateText, type HeatTone, type Range, type StaffWorkload, type StaffWorkloadRow } from "./workload-model";
 
 const shiftKey = (s: Range): string => `${s.start}-${s.end}`;
 const shiftText = (s: Range): string => `${s.start} - ${s.end}`;
@@ -26,51 +26,105 @@ function ShiftSelect({ row, shifts, fallback, onSet }: { row: StaffWorkloadRow; 
   );
 }
 
-function PersonRow({ row, shifts, fallback, open, onToggle, onSet, onOpen }: { row: StaffWorkloadRow; shifts: Range[]; fallback: Range; open: boolean; onToggle: () => void; onSet: (userId: string, shift: Range | null) => void; onOpen: (id: string) => void }) {
-  const pct = row.capacity_min > 0 ? Math.min(100, Math.round((row.planned_min / row.capacity_min) * 100)) : 0;
+/** Heat map columns: the person, one cell a day, then the two counts that need a look. The row scrolls sideways under 640px. */
+const GRID = (n: number): React.CSSProperties => ({ gridTemplateColumns: `minmax(9.5rem,12rem) repeat(${n}, minmax(2.25rem,1fr)) 3.5rem 3.5rem` });
+const HEAT: Record<HeatTone, string> = {
+  off: "border-border-soft bg-muted/40 text-muted-foreground",
+  ok: "border-ok-border bg-ok-bg text-ok",
+  busy: "border-warn-border bg-warn-bg text-warn",
+  over: "border-bad-border bg-bad-bg text-bad",
+};
+const HEAT_NAME: Record<HeatTone, string> = { off: "Không có việc cần xếp", ok: "Dưới 80% sức chứa", busy: "Từ 80% đến 100% sức chứa", over: "Quá tải" };
+
+function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, onSet, onOpen }: { row: StaffWorkloadRow; shifts: Range[]; fallback: Range; open: boolean; openDate: string | null; onPick: (date: string) => void; onToggle: () => void; onSet: (userId: string, shift: Range | null) => void; onOpen: (id: string) => void }) {
   const over = row.overloaded_days > 0;
   return (
     <section className="border-b border-border-soft last:border-b-0" data-testid="staff-workload-person" aria-label={row.full_name}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
-        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 min-w-0 flex-1 basis-48 items-center gap-2 text-left sm:min-h-10">
+      <div className="grid items-center gap-1 px-3 py-1.5" style={GRID(row.days.length)}>
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 min-w-0 items-center gap-2 text-left sm:min-h-10">
           <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
           <Avatar name={row.full_name} />
-          <span className="min-w-0 truncate text-sm font-medium">{row.full_name}</span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium">{row.full_name}</span>
+            <span className="block truncate text-xs tabular-nums text-muted-foreground" data-testid="staff-workload-fill" title="Giờ đã xếp so với sức chứa trong 14 ngày">{hoursText(row.planned_min)} / {hoursText(row.capacity_min)}{row.private_min > 0 && ` · ${privateText(row.private_min)}`}</span>
+          </span>
         </button>
-        <div className="flex min-w-[9rem] flex-1 basis-40 flex-col gap-1" title="Giờ đã xếp so với sức chứa trong 14 ngày">
-          <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", over ? "bg-bad" : pct >= 90 ? "bg-warn" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
-          <span className="text-xs tabular-nums text-muted-foreground" data-testid="staff-workload-fill">{hoursText(row.planned_min)} / {hoursText(row.capacity_min)}{row.private_min > 0 && ` · ${privateText(row.private_min)}`}</span>
-        </div>
-        <ul className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs tabular-nums text-muted-foreground" data-testid="staff-workload-counts">
-          <li className={cn(over && "font-medium text-bad")} title="Số ngày quá tải trong 14 ngày">{row.overloaded_days} ngày quá tải</li>
-          <li title="Việc tính theo giờ mặc định">{row.no_estimate} chưa ước giờ</li>
-          <li title="Việc mở chưa có thời hạn">{row.unscheduled} chưa có hạn</li>
-          <li className={cn(row.overdue > 0 && "font-medium text-bad")}>{row.overdue} quá hạn</li>
-        </ul>
-        <ShiftSelect row={row} shifts={shifts} fallback={fallback} onSet={onSet} />
+        {row.days.map((d) => {
+          const tone = heatTone(d);
+          const text = `${dayLabel(d.date).weekday} ${dayLabel(d.date).dm}: ${hoursText(d.planned_minutes)} / ${hoursText(d.capacity_minutes)} (${HEAT_NAME[tone]})`;
+          return (
+            <button key={d.date} type="button" onClick={() => onPick(d.date)} title={text} aria-label={`${row.full_name}, ${text}`} data-testid="staff-heat-cell" data-tone={tone}
+              className={cn("flex h-10 min-w-0 items-center justify-center rounded-lg border text-xs font-medium tabular-nums", HEAT[tone], open && openDate === d.date && "ring-2 ring-primary")}>
+              {tone === "off" ? "–" : hoursText(d.planned_minutes)}
+            </button>
+          );
+        })}
+        <span className={cn("text-right text-sm tabular-nums", over ? "font-semibold text-bad" : "text-muted-foreground")} title="Số ngày quá tải trong 14 ngày" data-testid="staff-workload-counts">{row.overloaded_days}<span className="sr-only"> ngày quá tải</span></span>
+        <span className={cn("text-right text-sm tabular-nums", row.overdue > 0 ? "font-semibold text-bad" : "text-muted-foreground")} title="Việc mở quá hạn">{row.overdue}<span className="sr-only"> quá hạn</span></span>
       </div>
-      {open && <div className="px-3 pb-3"><WorkloadView personId={row.id} onOpen={onOpen} /></div>}
+      {open && (
+        <div className="flex flex-col gap-3 px-3 pb-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <span title="Việc tính theo giờ mặc định">{row.no_estimate} chưa ước giờ</span>
+            <span title="Việc mở chưa có thời hạn">{row.unscheduled} chưa có hạn</span>
+            <span className="flex-1" />
+            <ShiftSelect row={row} shifts={shifts} fallback={fallback} onSet={onSet} />
+          </div>
+          <WorkloadView key={openDate ?? ""} personId={row.id} onOpen={onOpen} initialDate={openDate ?? undefined} />
+        </div>
+      )}
     </section>
   );
 }
 
-/** Tab Workload of "Nhân viên của tôi" (design 4.2, 8.1): a line per person, 20 a page; a person opens into the same 14 days I see for myself, read only. */
+function HeatHeader({ days }: { days: string[] }) {
+  return (
+    <div className="grid items-end gap-1 px-3 pb-1 pt-2 text-[11px] text-muted-foreground" style={GRID(days.length)}>
+      <span>Người</span>
+      {days.map((d) => <span key={d} className="text-center leading-tight"><span className="block">{dayLabel(d).weekday}</span><span className="block tabular-nums">{dayLabel(d).dm}</span></span>)}
+      <span className="text-right" title="Số ngày quá tải">Quá tải</span>
+      <span className="text-right">Quá hạn</span>
+    </div>
+  );
+}
+
+function HeatLegend() {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2 text-[11px] text-muted-foreground" aria-label="Chú giải màu">
+      {(["ok", "busy", "over"] as const).map((t) => <li key={t} className="flex items-center gap-1.5"><span className={cn("size-3 rounded border", HEAT[t])} aria-hidden />{t === "ok" ? "Dưới 80%" : t === "busy" ? "80% đến 100%" : "Quá tải"}</li>)}
+    </ul>
+  );
+}
+
+/** Tab Workload of "Nhân viên của tôi" (design 4.2, 8.1): a heat map of people by day, 20 people a page; a cell opens the person's Workload at that day, read only. */
 export function StaffWorkloadTab({ onOpen }: { onOpen: (id: string) => void }) {
   const [page, setPage] = useState(1);
   const q = useStaffWorkload(page);
   const cfg = useWorkloadConfig();
   const act = useAct();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openDate, setOpenDate] = useState<string | null>(null);
   const setShift = (userId: string, shift: Range | null) => void act(() => put("/workspace/workload/shift", { user_id: userId, shift }));
   const data: StaffWorkload | undefined = q.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  // Sat and Sun are hidden (mockup) unless somebody has planned work or capacity that day, so no data is lost.
+  const shown = new Set((data?.people ?? []).flatMap((p) => p.days).filter((d) => ![0, 6].includes(new Date(`${d.date}T00:00:00Z`).getUTCDay()) || d.planned_minutes > 0 || d.capacity_minutes > 0).map((d) => d.date));
+  const people = (data?.people ?? []).map((p) => ({ ...p, days: p.days.filter((d) => shown.has(d.date)) }));
+  const dates = people[0]?.days.map((d) => d.date) ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-workload">
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card border border-border-soft bg-card">
-        {q.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
-          : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-          : (data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
-          : data!.people.map((r) => <PersonRow key={r.id} row={r} shifts={cfg.data?.shifts ?? []} fallback={cfg.data?.default_shift ?? r.shift} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSet={setShift} onOpen={onOpen} />)}
+      <div className="contain-scroll-y relative min-h-0 flex-1 overflow-auto rounded-card border border-border-soft bg-card"> {/* relative: the sr-only spans of the rows are absolute and would otherwise stretch the page, not this box */}
+        <div className="min-w-[44rem]">
+          {q.isLoading ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+            : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+            : (data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
+            : <>
+              <HeatHeader days={dates} />
+              {people.map((r) => <PersonRow key={r.id} row={r} shifts={cfg.data?.shifts ?? []} fallback={cfg.data?.default_shift ?? r.shift} open={openId === r.id} openDate={openDate}
+                onPick={(date) => { setOpenId(r.id); setOpenDate(date); }} onToggle={() => { setOpenId(openId === r.id ? null : r.id); setOpenDate(null); }} onSet={setShift} onOpen={onOpen} />)}
+              <HeatLegend />
+            </>}
+        </div>
       </div>
       {data && pages > 1 && (
         <div className="flex items-center justify-center gap-3 text-sm" data-testid="staff-workload-pages">

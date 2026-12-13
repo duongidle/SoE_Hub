@@ -132,7 +132,7 @@ test("thêm cột: lỗi tên hiện dưới ô, sửa rồi lưu; mô tả và 
   await expect(d.getByText("Tên không được chứa dấu [ hoặc ].")).toBeVisible();
   await nameBox(d).fill("  doanh THU ");
   await nameBox(d).blur();
-  await expect(d.getByText("Bảng này đã có một cột tên này. Hãy đặt tên khác.")).toBeVisible();
+  await expect(d.getByText("Tên cột đã có trong bảng. Đặt tên khác.")).toBeVisible();
   await owner.shot("column-add-name-error");
 
   await nameBox(d).fill("Nguồn lead");
@@ -154,7 +154,7 @@ test("thêm cột: lỗi tên hiện dưới ô, sửa rồi lưu; mô tả và 
   const d2 = await openAdd(pg);
   await nameBox(d2).fill("nguồn lead");
   await d2.getByRole("button", { name: "Thêm cột", exact: true }).click();
-  await expect(d2.getByText("Bảng này đã có một cột tên này. Hãy đặt tên khác.")).toBeVisible();
+  await expect(d2.getByText("Tên cột đã có trong bảng. Đặt tên khác.")).toBeVisible();
   await d2.getByRole("button", { name: "Huỷ" }).click();
   await expect(d2).toBeHidden();
 });

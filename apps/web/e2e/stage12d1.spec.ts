@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { toShort } from "@soe/shared";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { API, Session, type ProjectName } from "./helpers";
+import { API, Session, type ProjectName, sideLink } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -94,7 +94,7 @@ test("Tổng quan: lời chào, không còn menu Dashboard chia sẻ, trạng th
   await expect(pg.getByTestId("home-recent")).toContainText("Chưa có gì");
   await expect(pg.getByTestId("home-recent").getByRole("link", { name: /Mở Datahub/ })).toBeVisible();
   await expect(pg.getByTestId("home-reminders").getByRole("button", { name: "Tạo nhắc hẹn" })).toBeVisible();
-  await expect(pg.getByTestId("home-announcement").getByRole("link", { name: /Mở hộp thông báo/ })).toBeVisible();
+  await expect(pg.getByTestId("home-announcement").getByRole("button", { name: "Xem tất cả" })).toBeVisible();
   await expect(pg.getByTestId("home-onboarding")).toHaveCount(0); // no running plan
   // "Ghim dashboard": a person without dashboards is told what to do
   // (12H-73: the picker also lists what is shared with me, here the Manager's Deals dashboard; no "Của tôi" group)
@@ -159,7 +159,7 @@ test("Mở gần đây: ghi khi mở datahub và dashboard, mục bị xoá thì
   const pg = owner.page;
   // the server notes what the person opens when the page reads it (the datahub, then a dashboard of it)
   await pg.goto(`/datahub/${hubId}`);
-  await expect(pg.getByRole("tab", { name: "Deals" }).first()).toBeVisible();
+  await expect((await sideLink(pg, "Deals")).first()).toBeVisible();
   await pg.goto(`/datahub/${hubId}/dashboard/${dashB}`);
   await expect(pg.getByText(`Tổng của ${NAME_B}`)).toBeVisible();
   await expect.poll(async () => (await ownerApi.call<{ id: string }[]>("GET", "/me/recent")).map((x) => x.id)).toEqual(expect.arrayContaining([hubId, dashB]));

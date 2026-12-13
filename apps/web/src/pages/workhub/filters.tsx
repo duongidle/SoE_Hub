@@ -10,6 +10,7 @@ import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { parseExpr, useFilterCount, useFilterExpr, useFolders, useMyLists, usePeopleByIds, useTags, type ParseOut } from "./api";
 import { PersonSelect } from "./fields";
+import { PathIcon, PATHS } from "./mock-icons";
 import {
   advColumns, countConds, draftId, draftToFilter, emptyDraft, filterKey, filterToDraft, listOp, newCond, noValueOp, opLabel, opsOf, splitAtError, wantedValues,
   type AdvColumn, type AdvOp, type DraftCond, type DraftGroup,
@@ -143,7 +144,7 @@ function useDraftNames(draft: DraftGroup, cols: AdvColumn[]): Map<string, string
  * The advanced filter (design 9.5): conditions joined by "tất cả" or "một trong" with one level of groups, or the same filter typed as an expression; both give one `FilterNode`.
  * The person sees how many tasks it lets through before applying it. `value` is the filter in force; "Áp dụng" hands the new one to `onChange`.
  */
-export function AdvancedFilter({ value, onChange, fields, listId, status = "open", meId, onSave }: { value: FilterNode | undefined; onChange: (n: FilterNode | undefined) => void; fields: readonly FieldOut[]; listId?: string; status?: string; meId: string; onSave?: (n: FilterNode) => void }) {
+export function AdvancedFilter({ value, onChange, fields, listId, status = "open", meId, onSave, head, iconOnly, otherActive }: { value: FilterNode | undefined; onChange: (n: FilterNode | undefined) => void; fields: readonly FieldOut[]; listId?: string; status?: string; meId: string; onSave?: (n: FilterNode) => void; /** Quick filters (name, priority, status) shown on top of the panel. */ head?: React.ReactNode; /** The trigger is the funnel icon of the screen header (a dot says a filter is on). */ iconOnly?: boolean; /** A filter outside the panel is on (the dot of the icon). */ otherActive?: boolean }) {
   const [open, setOpen] = useState(false);
   const cols = useMemo(() => advColumns(fields), [fields]);
   const [draft, setDraft] = useState<DraftGroup>(() => filterToDraft(value));
@@ -187,9 +188,12 @@ export function AdvancedFilter({ value, onChange, fields, listId, status = "open
   const used = countConds(value);
 
   return (
-    <Popover label="Bộ lọc nâng cao" open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }} width="w-[min(46rem,calc(100vw-1rem))]" modal
-      trigger={<Button variant="secondary" data-testid="adv-filter-btn"><Filter size={15} aria-hidden /> Bộ lọc nâng cao{used > 0 && <Badge tone="primary" className="ml-1 tabular-nums">{used}</Badge>}</Button>}>
+    <Popover label="Bộ lọc nâng cao" open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }} width="w-[min(39rem,calc(100vw-1rem))]" modal
+      trigger={iconOnly
+        ? <Button variant="ghost" className="relative !px-2 text-muted-foreground" aria-label="Bộ lọc nâng cao" title="Lọc việc" data-testid="adv-filter-btn"><PathIcon d={PATHS.filter} size={16} stroke={2} />{(used > 0 || otherActive) && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary" />}</Button>
+        : <Button variant="secondary" data-testid="adv-filter-btn"><Filter size={15} aria-hidden /> Bộ lọc nâng cao{used > 0 && <Badge tone="primary" className="ml-1 tabular-nums">{used}</Badge>}</Button>}>
       <div className="flex flex-col gap-3" data-testid="adv-filter">
+        {head && <div className="flex flex-wrap items-center gap-2 border-b border-border-soft pb-3" data-testid="screen-tools">{head}</div>}
         <Segmented label="Cách soạn bộ lọc" role="tab" size="sm" value={mode} onChange={(m) => { if (m === mode) return; if (m === "expr") void toExpr(); else toTree(); }} items={[{ value: "tree", label: "Điều kiện", testid: "adv-tab-tree" }, { value: "expr", label: "Biểu thức", testid: "adv-tab-expr" }]} className="self-start" />
         {mode === "tree" ? (
           <GroupBox node={draft} depth={0} cols={cols} onChange={change} meId={meId} names={names} />

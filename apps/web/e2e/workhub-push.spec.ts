@@ -60,7 +60,8 @@ test("Cài đặt thông báo có thẻ Thông báo đẩy; máy chủ chưa có
   const card = page.getByTestId("push-card");
   await expect(card).toBeVisible();
   await expect(card.getByText(/chưa bật thông báo đẩy/)).toBeVisible();
-  await expect(card.getByTestId("push-on")).toBeHidden();
+  // V1-G: công tắc vẫn hiện nhưng khoá (không bật được) khi máy chủ chưa có khoá VAPID.
+  await expect(card.getByTestId("push-on")).toBeDisabled();
 });
 
 test("lệnh đẩy qua API: cấu hình báo tắt, đăng ký thiết bị bị từ chối rõ ràng", async () => {

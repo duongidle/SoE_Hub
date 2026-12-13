@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { GridDriver } from "./grid";
-import { API, Session, type ProjectName, chooseOption, closeSelect, expectSelectValue, openSelect, moreAction, expectMore } from "./helpers";
+import { API, Session, type ProjectName, chooseOption, closeSelect, expectSelectValue, openSelect, moreAction, expectMore, rowCount } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -150,15 +150,15 @@ test("khoá phân chia: chủ bật trong hộp thoại Chia sẻ; thành viên 
 
   // In the browser: the member sees only 2 rows and no import button; the leader sees 4.
   const g1 = await openTable(u1S);
-  await expect(u1S.page.getByText("2 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(u1S.page, "2")).toBeVisible();
   await expectMore(u1S.page, "Nhập", false);
   await expect(u1S.page.getByRole("button", { name: "Nhập dữ liệu" })).toHaveCount(0);
   await u1S.shot("split-member-view");
   await openTable(leadS);
-  await expect(leadS.page.getByText("4 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(leadS.page, "4")).toBeVisible();
   // The owner still has the import button.
   await openTable(ownerS);
-  await expect(ownerS.page.getByText("6 dòng", { exact: true })).toBeVisible();
+  await expect(rowCount(ownerS.page, "6")).toBeVisible();
   await expectMore(ownerS.page, "Nhập", true);
 
   // Pasting more new rows than one is refused with a sentence (the server refuses too).

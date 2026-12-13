@@ -17,6 +17,14 @@ export interface PaletteItem {
   /** Có thì chọn là đi tới địa chỉ này và nhớ vào "Gần đây". */
   href?: string;
   run?: () => void;
+  /** Tên nhóm hiện trên đầu cụm kết quả (không có: tên của nguồn). */
+  group?: string;
+  /** Loại kết quả (khoá của `home.search`: deal, task, article...) để chọn biểu tượng và màu. */
+  kind?: string;
+  /** Nút lọc nhanh mà kết quả thuộc về (xem `CHIPS`); thiếu = chỉ hiện ở "Tất cả". */
+  chip?: string;
+  /** Hai kết quả cùng khoá này là một (một việc đến từ hai nguồn): chỉ giữ cái đầu. */
+  dedupe?: string;
 }
 
 export interface PaletteSource {
@@ -25,7 +33,8 @@ export interface PaletteSource {
   /** Nhóm nhỏ đứng trước (trang 20, Workhub 30). */
   order: number;
   items?: () => PaletteItem[];
-  search?: (q: string, signal: AbortSignal) => Promise<PaletteItem[]>;
+  /** `chip`: nút lọc nhanh đang chọn ("all" hoặc một mã trong `CHIPS`); nguồn không có loại đó trả mảng rỗng. */
+  search?: (q: string, signal: AbortSignal, chip: string) => Promise<PaletteItem[]>;
 }
 
 export interface Command {
@@ -33,6 +42,8 @@ export interface Command {
   label: string;
   run: () => void;
   keywords?: string;
+  /** Dòng phụ dưới tên lệnh. */
+  detail?: string;
   icon?: LucideIcon;
   /** false: chỉ có trong bảng lệnh, phím tắt không chạy nó (lệnh chung ở trang khác). */
   keys?: boolean;
@@ -86,7 +97,7 @@ export function useCommands(cmds: Command[]): void {
     emit();
     return () => { state.commands = state.commands.filter((e) => e !== ref); emit(); };
   }, []);
-  const sig = cmds.map((c) => `${c.id}|${c.label}|${c.keys === false ? 0 : 1}`).join("¶");
+  const sig = cmds.map((c) => `${c.id}|${c.label}|${c.detail ?? ""}|${c.keys === false ? 0 : 1}`).join("¶");
   useEffect(() => { emit(); }, [sig]);
 }
 

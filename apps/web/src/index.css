@@ -88,9 +88,19 @@
   --color-teal-bg: var(--teal-bg);
   --color-teal-border: var(--teal-border);
   --color-teal-dot: var(--teal-dot);
+  --color-pink: var(--pink);
+  --color-pink-bg: var(--pink-bg);
+  --color-pink-border: var(--pink-border);
+  --color-pink-dot: var(--pink-dot);
+  --color-yellow: var(--yellow);
+  --color-yellow-bg: var(--yellow-bg);
+  --color-yellow-dot: var(--yellow-dot);
+  --color-lane: var(--lane);
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
   --color-knob: var(--knob);
+  --color-track: var(--track);
+  --color-table-head: var(--table-head);
   --color-grid-head: var(--grid-head);
   --color-selected: var(--selected);
   --color-calc: var(--calc);
@@ -120,6 +130,12 @@
   --shadow-card: 0 4px 20px -4px rgba(30, 27, 58, 0.05), 0 1px 3px rgba(30, 27, 58, 0.03);
   --shadow-md: 0 10px 30px -8px rgba(30, 27, 58, 0.16), 0 2px 6px rgba(30, 27, 58, 0.06);
   --shadow-lg: 0 24px 60px -12px rgba(30, 27, 58, 0.22), 0 4px 12px rgba(30, 27, 58, 0.06);
+  /* Buttons (mockup Khuon chung): primary has a soft coloured drop and a 1px light top edge; secondary is a 1px inset ring, not a border. */
+  --shadow-btn-primary: 0 1px 2px color-mix(in srgb, var(--primary) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --shadow-btn-secondary: inset 0 0 0 1px var(--border), 0 1px 2px rgba(30, 27, 58, 0.04);
+  /* Surfaces (mockup): a card is a 1px ring (no border) plus a 1px drop, not a border and a wide soft shadow. */
+  --shadow-surface: 0 0 0 1px var(--border-soft), 0 1px 2px rgba(30, 27, 58, 0.04);
+  --shadow-surface-hover: 0 0 0 1px var(--primary-border), 0 2px 8px -2px rgba(30, 27, 58, 0.08);
 }
 
 :root {
@@ -131,6 +147,8 @@
   --card: #ffffff;
   --card-foreground: #1e1b3a;
   --muted: #f4f5fa;
+  /* A column of the board / matrix: one step darker than the workspace canvas it sits on. */
+  --lane: #f1f2f8;
   /* Secondary text; meets AA on white. */
   --muted-foreground: #646a82;
   /* Placeholder and disabled only (not AA for small text). */
@@ -205,6 +223,10 @@
   --axis-text: #94a3b8;
   --axis-line: #dce0ec;
   --knob: #ffffff;
+  /* Track behind a segmented control (mockup #eef0f6). */
+  --track: #eef0f6;
+  /* Header row of a read-only table (mockup #fbfbfd). */
+  --table-head: #fbfbfd;
 }
 
 /*
@@ -219,6 +241,7 @@
   --card: #1a1d2b;
   --card-foreground: #e6e8f2;
   --muted: #232738;
+  --lane: #1f2333;
   --muted-foreground: #a2a8c0;
   --faint: #6d738c;
   --border: #2d3247;
@@ -267,6 +290,8 @@
   --axis-text: #8a91aa;
   --axis-line: #3a4058;
   --knob: #e6e8f2;
+  --track: #232738;
+  --table-head: #1e2231;
   --opt-gray: oklch(0.34 0.01 260);
   --opt-blue: oklch(0.38 0.07 250);
   --opt-green: oklch(0.38 0.07 150);
@@ -307,6 +332,9 @@ body {
 /* Tab strips and toolbars scroll without a visible bar. */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Icons (mockup): thin 1.9 stroke everywhere. */
+svg.lucide { stroke-width: 1.9; }
 
 button,
 a {

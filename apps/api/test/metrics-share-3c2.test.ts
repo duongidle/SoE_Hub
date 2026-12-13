@@ -23,7 +23,7 @@ const denied = async (p: Promise<unknown>) => expect(["forbidden", "not_found"])
 const total = (r: { series: { rows: { value: number }[] }[] }) => r.series[0]!.rows[0]!.value;
 
 async function audits(command: string) {
-  return (await t.c.db.db.execute(sql`SELECT target_id, details FROM audit_log WHERE command = ${command} AND result = 'success' ORDER BY at`)).rows as { target_id: string; details: Record<string, unknown> }[];
+  return (await t.c.db.db.execute(sql`SELECT target_id, details FROM audit_log WHERE command = ${command} AND result = 'success' AND details->>'datahub_id' = ${dhId} ORDER BY at`)).rows as { target_id: string; details: Record<string, unknown> }[];
 }
 
 beforeAll(async () => {

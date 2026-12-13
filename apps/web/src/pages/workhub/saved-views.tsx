@@ -6,6 +6,7 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { movedIds } from "./bulk-model";
+import { PathIcon, PATHS } from "./mock-icons";
 import { del, patch, post, put, useAct, useSavedViews } from "./api";
 import type { SavedView, ViewKind } from "./types";
 
@@ -93,15 +94,15 @@ export function SideViews({ activeId, onPick, onGone }: { activeId: string | nul
   if (items.length === 0) return null;
   const ids = items.map((v) => v.id);
   return (
-    <div className="mt-3 flex min-h-0 flex-col" data-testid="side-views">
-      <div className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">Bộ lọc</div>
+    <div className="mt-2.5 flex min-h-0 flex-col" data-testid="side-views">
+      <div className="px-2 py-1 text-xs font-medium text-muted-foreground">Bộ lọc</div>
       {items.map((v) => (
-        <div key={v.id} className="group flex items-center" data-testid="side-view-row">
+        <div key={v.id} className="group relative flex items-center" data-testid="side-view-row">
           <button type="button" onClick={() => onPick(v.id)} aria-current={activeId === v.id ? "page" : undefined} title={v.name} data-testid="side-view"
-            className={cn("flex min-h-9 min-w-0 flex-1 items-center gap-2 truncate rounded-lg px-3 text-left text-sm", activeId === v.id ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-            <Filter size={14} aria-hidden className="shrink-0" /><span className="truncate">{v.name}</span>
+            className={cn("flex min-h-[34px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left text-[13px]", activeId === v.id ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
+            <span className="grid w-[18px] shrink-0 place-items-center text-muted-foreground"><PathIcon d={PATHS.filter} size={14} stroke={2} /></span><span className="min-w-0 flex-1 truncate">{v.name}</span>
           </button>
-          <Menu trigger={<button type="button" aria-label={`Thao tác với bộ lọc ${v.name}`} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 max-lg:opacity-100"><MoreHorizontal size={14} aria-hidden /></button>}>
+          <Menu trigger={<button type="button" aria-label={`Thao tác với bộ lọc ${v.name}`} className="absolute right-1 grid size-7 place-items-center rounded-md bg-card text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 max-lg:opacity-100"><MoreHorizontal size={14} aria-hidden /></button>}>
             <MenuItem onSelect={() => setDlg({ kind: "rename", v })}>Đổi tên…</MenuItem>
             <MenuItem onSelect={() => { const n = movedIds(ids, v.id, -1); if (n) void a.reorder(n); }}><ArrowUp size={14} aria-hidden /> Lên</MenuItem>
             <MenuItem onSelect={() => { const n = movedIds(ids, v.id, 1); if (n) void a.reorder(n); }}><ArrowDown size={14} aria-hidden /> Xuống</MenuItem>

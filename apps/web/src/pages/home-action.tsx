@@ -10,7 +10,7 @@ import type { NotificationRow } from "./notify/inbox";
 
 /** How many rows the home block shows; the rest is behind "Xem tất cả". */
 const SHOWN = 5;
-const linkCls = "text-sm font-medium text-primary hover:underline";
+const linkCls = "inline-flex h-8 items-center rounded-[9px] px-3 text-[13px] text-foreground transition-colors hover:bg-primary-soft";
 
 /** The moment a snoozed item comes back: in an hour, or 08:00 tomorrow (Vietnam time). */
 const laterIso = (kind: "hour" | "tomorrow") => (kind === "hour" ? new Date(Date.now() + 3_600_000).toISOString() : `${addDays(todayVn(), 1)}T08:00:00+07:00`);
@@ -36,7 +36,7 @@ export function NeedsActionSide() {
   if (!allowed || rows.length === 0) return null;
   const total = Math.max(count.data?.action ?? 0, rows.length);
   return (
-    <section className="min-w-0 rounded-card border border-border-soft bg-card px-4 pb-1 pt-4 shadow-card" aria-label="Cần bạn xử lý" data-testid="home-needs-action">
+    <section className="min-w-0 rounded-card bg-card px-4 pb-1 pt-4 shadow-surface" aria-label="Cần bạn xử lý" data-testid="home-needs-action">
       <SectionTitle count={total} right={<Link to="/thong-bao" search={{ tab: "action" } as never} className={linkCls} data-testid="home-action-all">Xem tất cả</Link>}>Cần bạn xử lý</SectionTitle>
       <div className="-mx-4 mt-2">
         {rows.map((n) => (

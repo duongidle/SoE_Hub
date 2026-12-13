@@ -22,16 +22,9 @@ function syncPalette() {
 syncPalette();
 onThemeApplied(syncPalette);
 
-/**
- * Fill of a bar: the first series is a gradient of the accent (top `--calc` to foot `--bar-foot`; the latest period of a time series is the deeper
- * `--primary` to `--calc`), the others a gradient of their own palette colour. Horizontal bars run from the foot at the left to the tip at the right.
- */
-export function barFill(i: number, color: string, horizontal: boolean, strong = false) {
-  const top = strong ? tokenHex("--primary") : i === 0 ? tokenHex("--calc") : color;
-  const foot = strong ? tokenHex("--calc") : i === 0 ? tokenHex("--bar-foot") : `${color}80`;
-  return horizontal
-    ? { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: foot }, { offset: 1, color: top }] }
-    : { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: top }, { offset: 1, color: foot }] };
+/** Fill of a bar: a solid colour, no gradient (the first series is the accent `--primary`, the others their own palette colour). */
+export function barFill(i: number, color: string, _horizontal: boolean, _strong = false) {
+  return i === 0 ? tokenHex("--primary") : color;
 }
 
 const MONTH_LABEL = /^(\d{4})-(\d{2})$/;
@@ -153,7 +146,7 @@ export function cartesianOption({ chart, data, format, compare, picks, matureThr
             symbol: "circle",
             symbolSize: 8,
             showSymbol: false,
-            ...(chart.type === "area" || chart.type === "line" || hollow ? { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}38` }, { offset: 1, color: `${color}00` }] } } } : {}),
+            ...(chart.type === "area" || chart.type === "line" || hollow ? { areaStyle: { color: `${color}14` } } : {}),
             ...(withEnd ? { markPoint: { silent: true, symbol: "circle", symbolSize: 7, label: { show: false }, itemStyle: { color, borderColor: token("--card"), borderWidth: 2 }, data: [{ coord: [data.categories[lastIdx], values[lastIdx]] }] }, endLabel: { show: true, color, fontWeight: 600, fontSize: 11, formatter: () => formatValue(real(lastIdx) ?? null, format === "percent" ? "percent" : "compact") } } : {}),
           }
         : { barMaxWidth: horizontal ? 22 : 28, ...hitArea(values) }),
@@ -318,7 +311,7 @@ export function sparklineOption(values: (number | null)[], labels: string[], for
       const x = (Array.isArray(p) ? p[0] : p) as { axisValueLabel?: string; value?: number | null };
       return `${escapeHtml(String(x.axisValueLabel ?? ""))}: <b>${escapeHtml(formatValue(x.value ?? null, format === "compact" ? "number" : format))}</b>`;
     } },
-    series: [{ type: "line", data: values, showSymbol: false, smooth: 0.3, lineStyle: { color, width: 2 }, areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}33` }, { offset: 1, color: `${color}00` }] } } }],
+    series: [{ type: "line", data: values, showSymbol: false, smooth: 0.3, lineStyle: { color, width: 2 }, areaStyle: { color: `${color}14` } }],
   };
 }
 

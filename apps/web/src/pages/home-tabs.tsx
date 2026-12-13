@@ -4,7 +4,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, Pin, PinOff, Users } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LayoutDashboard, MoreHorizontal, PinOff, Plus, Users, Pin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, Input } from "@/components/ui/form";
 import { TOOL_ICON } from "@/pages/datahub/view-tools";
@@ -21,10 +21,19 @@ import { cn } from "@/lib/utils";
 import { can, useMe } from "@/lib/session";
 import { DashboardView } from "@/pages/datahub/dashboard/dashboard-view";
 
+/** The dashboard glyph of the mockup (four bars on a base line). */
+function BarsIcon({ size = 14, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cn("shrink-0", className)}>
+      <path d="M3 20h18M6 16V10M11 16V5M16 16v-8M21 16v-3" />
+    </svg>
+  );
+}
+
 /** The most dashboards one person can pin (same limit as the server). */
 const TABS_MAX = 20;
 const SHARED = "shared";
-const tabClass = (on: boolean) => cn("flex h-11 max-w-52 -mb-px items-center gap-1.5 whitespace-nowrap rounded-t-control border-b-2 px-2.5 text-[13px] transition-colors", on ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
+const tabClass = (on: boolean) => cn("flex h-12 max-w-52 -mb-px items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-[13px] transition-colors", on ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
 
 function PinnedTabButton({ tab, on, pos, onSelect }: { tab: PinnedTab; on: boolean; pos: number; onSelect: () => void }) {
   const btn = useRef<HTMLButtonElement>(null);
@@ -40,7 +49,7 @@ function PinnedTabButton({ tab, on, pos, onSelect }: { tab: PinnedTab; on: boole
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("shrink-0", isDragging && "z-10 opacity-80")} {...attributes} {...listeners} tabIndex={-1} role="presentation">
       <button ref={btn} type="button" role="tab" aria-selected={on} onClick={onSelect} title={`${tab.name} · ${tab.datahub_name}`} data-testid="home-tab" className={tabClass(on)}>
-        <LayoutDashboard size={14} aria-hidden className="shrink-0" />
+        <BarsIcon size={14} />
         <span className="truncate">{tab.name}</span>
       </button>
     </div>
@@ -71,8 +80,8 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem
       onOpenChange={(o) => { setOpen(o); if (!o) setTerm(""); }}
       width="w-80"
       trigger={
-        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !gap-1.5 !px-2 !text-[13px] !text-primary" data-testid="pin-dashboard">
-          <Pin size={14} aria-hidden /> <span className="max-md:hidden">Ghim dashboard</span>
+        <Button variant="ghost" aria-label="Ghim dashboard" title="Ghim dashboard" className="shrink-0 !gap-1.5 !px-2 !text-[13px] !font-medium !text-primary-hover" data-testid="pin-dashboard">
+          <Plus size={14} aria-hidden /> <span className="max-md:hidden">Ghim dashboard</span>
         </Button>
       }
     >
@@ -98,7 +107,7 @@ function PinPicker({ pinned, onPin }: { pinned: Set<string>; onPin: (d: PickItem
             {g.items.map((d) => {
               const body = (
                 <>
-                  <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+                  <BarsIcon size={16} className="shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{d.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{d.role === "owner" ? d.datahub_name : `Của ${d.owner_name ?? "người khác"} · ${d.datahub_name}`}</span>
@@ -246,8 +255,8 @@ export function DashboardTabs() {
   );
 
   return (
-    <section className="w-full min-w-0 overflow-hidden rounded-card border border-border-soft bg-card shadow-card" aria-label="Dashboard" data-testid="home-dashboards">
-      <div className="flex flex-wrap items-center gap-1 border-b border-border-soft px-3 pt-3 sm:flex-nowrap">
+    <section className="w-full min-w-0 overflow-hidden rounded-card bg-card shadow-surface" aria-label="Dashboard" data-testid="home-dashboards">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border-soft px-4 sm:flex-nowrap">
       <div role="tablist" aria-label="Dashboard" className="flex min-w-0 flex-1 items-center gap-1">
         {/* "Được chia sẻ" stays outside the scrolling part, so a long row of pinned tabs can never push it out of sight. */}
         <button type="button" role="tab" aria-selected={active === SHARED} onClick={() => select(SHARED)} className={cn(tabClass(active === SHARED), "shrink-0")} title="Số liệu tính theo quyền của người chia sẻ; bạn không cần quyền xem bảng nguồn" aria-label="Được chia sẻ" data-testid="home-tab-shared">
@@ -261,7 +270,7 @@ export function DashboardTabs() {
           onSelect={(t) => select(t.id)}
           menuLabel={(t) => <><LayoutDashboard size={16} aria-hidden /> <span className="truncate">{t.name}</span></>}
           renderMeasure={(t, on) => (
-            <span className={cn(tabClass(on), "font-medium")}><LayoutDashboard size={14} aria-hidden className="shrink-0" /><span className="truncate">{t.name}</span></span>
+            <span className={cn(tabClass(on), "font-medium")}><BarsIcon size={14} /><span className="truncate">{t.name}</span></span>
           )}
           renderTab={(visible) => (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -288,7 +297,7 @@ export function DashboardTabs() {
               data-testid="home-open-dashboard"
             >
               <span className="max-lg:hidden">Mở ở {current.datahub_name}</span>
-              <ArrowUpRight size={14} aria-hidden />
+              <ChevronRight size={14} aria-hidden />
             </Link>
           )}
           {menu}

@@ -1,49 +1,61 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { CheckCircle2, ChevronRight, Clock, FileText, Inbox, Plus, Route, Users } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { Button, buttonClass, PageTitle, Select } from "@/components/ui/form";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { Bell, ChevronDown, Inbox, ListFilter, Plus, Route } from "lucide-react";
+import { useState } from "react";
+import { Button, buttonClass, PageTitle } from "@/components/ui/form";
+import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
+import { FilterSearch } from "@/components/ui/filter-bar";
 import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState, FilteredEmptyState } from "@/components/ui/states";
-import { api } from "@/lib/api";
+import { notify } from "@/components/ui/toast";
+import { Tip } from "@/components/ui/tooltip";
+import { RowMenu, StatStrip, StatusDot, type Tone } from "@/components/ui/v2";
+import { api, ApiError } from "@/lib/api";
+import { formatWhen } from "@/lib/format-date";
 import { disambiguate } from "@/lib/people";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { AssignDialog } from "./assign";
-import { PLAN_STATUS, Pill, useOnbAccess, type Tone } from "./common";
+import { PLAN_STATUS, useOnbAccess } from "./common";
 import { ProgressBar } from "./parts";
 import { PlanView } from "./plan-view";
 
 interface Row {
   plan_id: string; plan_name: string; status: string; staff_id: string; staff_name: string; leader_id: string | null; leader_name: string | null; start_date: string; current_week: number; total_weeks: number;
   progress_pct: number; items_done: number; items_total: number; overdue: number; final_result: string | null;
+  mentor_id?: string | null; mentor_name?: string | null; last_mentor_nudge_at?: string | null;
 }
 const FILTERS = { q: "", status: "active", team: "", plan: "", view: "all" };
-const STATUS_TONE: Record<string, Tone> = { active: "info", completed: "ok", stopped: "neutral" };
-const STATUS_DOT: Record<string, string> = { active: "bg-ok-dot", completed: "bg-primary", stopped: "bg-faint" };
+const STATUS_TONE: Record<string, Tone> = { active: "primary", completed: "ok", stopped: "muted" };
 const fmtFull = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
-
-/** One of the three number cards: a dot and label, a big number with its note, an icon tile. Clicking it sets a filter. */
-function StatCard({ label, value, note, dot, tile, icon, onClick, testid }: { label: ReactNode; value: number; note: ReactNode; dot: string; tile: string; icon: ReactNode; onClick: () => void; testid: string }) {
-  return (
-    <button type="button" onClick={onClick} className="flex items-center justify-between gap-3 rounded-card border border-border bg-card px-5 py-4 text-left shadow-card transition-colors hover:border-primary-border focus-visible:outline-2 focus-visible:outline-primary" data-testid={testid}>
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className={cn("size-2 rounded-full", dot)} aria-hidden />{label}</div>
-        <div className="mt-1.5 flex items-baseline gap-2.5"><span className="num text-[26px] font-bold leading-none text-foreground">{value}</span><span className="text-xs text-muted-foreground">{note}</span></div>
-      </div>
-      <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", tile)} aria-hidden>{icon}</span>
-    </button>
-  );
-}
+const PLAN_TONES = ["bg-primary-soft text-primary", "bg-ok-bg text-ok", "bg-warn-bg text-warn", "bg-ai-bg text-ai"];
+const DAY = 24 * 3600 * 1000;
 
 export function FollowPage() {
   return <OverviewBody />;
 }
 
-/** Overview of the people being onboarded (for Leader, Manager, followers): three numbers, one filter bar, one row per person. */
+/** The button of a late row: tells the person's direct Leader (the Manager when there is none) which tasks are late. The server allows one reminder per person per 24 hours. */
+function NudgeButton({ r }: { r: Row }) {
+  const qc = useQueryClient();
+  const [now] = useState(() => Date.now());
+  const recent = r.last_mentor_nudge_at && now - new Date(r.last_mentor_nudge_at).getTime() < DAY ? r.last_mentor_nudge_at : null;
+  const m = useMutation({
+    mutationFn: () => api<{ mentor_name: string | null; late_total: number; sent: number }>("POST", `/onboarding/plans/${r.plan_id}/nudge-mentor`, {}),
+    onSuccess: (d) => { notify.ok(d.sent > 0 ? `Đã nhắc ${d.mentor_name ?? "Leader"}` : `${d.mentor_name ?? "Leader"} đã tắt loại thông báo này`); void qc.invalidateQueries({ queryKey: ["onb", "overview"] }); },
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === "rate_limited") { notify.info("Đã nhắc trong 24 giờ qua. Thử lại sau."); void qc.invalidateQueries({ queryKey: ["onb", "overview"] }); }
+      else notify.error(e instanceof Error ? e.message : "Chưa nhắc được.");
+    },
+  });
+  const who = r.mentor_name ?? "Leader";
+  const btn = <Button variant="secondary" loading={m.isPending} disabled={!!recent || !r.mentor_id} onClick={(e) => { e.stopPropagation(); m.mutate(); }} data-testid="onb-nudge"><Bell size={14} aria-hidden />Nhắc Leader</Button>;
+  return <Tip label={recent ? `Đã nhắc ${who} ${formatWhen(recent)}` : r.mentor_id ? `Gửi thông báo cho ${who} kèm các việc đang trễ` : "Chưa có Leader hay Manager để nhắc"}><span className="inline-flex">{btn}</span></Tip>;
+}
+
+/** Overview of the people being onboarded (for Leader, Manager, followers): four figures, one filter bar, a table of people and, on the right, the plans in use. */
 export function OverviewBody() {
   const [f, setF] = useUrlState(FILTERS);
   const [assign, setAssign] = useState(false);
@@ -63,77 +75,124 @@ export function OverviewBody() {
   const lateActive = active.filter((r) => r.overdue > 0).length;
   const filtered = !!(f.q || f.team || f.plan || f.status !== "active" || f.view !== "all");
   const open = (r: Row) => void nav({ to: "/onboarding/nhan-su/$planId", params: { planId: r.plan_id } });
+  const inUse = [...active.reduce((m, r) => m.set(r.plan_name, (m.get(r.plan_name) ?? 0) + 1), new Map<string, number>()).entries()].sort((x, y) => y[1] - x[1]);
   return (
     <div className="flex flex-col gap-5">
       <PageTitle actions={a.manage ? (
         <>
-          <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })} data-testid="onb-open-plans"><FileText size={14} aria-hidden />Lộ trình và mẫu</Button>
+          <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })} data-testid="onb-open-plans"><Route size={14} aria-hidden />Lộ trình</Button>
           <Button onClick={() => setAssign(true)} data-testid="onb-assign"><Plus size={14} aria-hidden />Gắn lộ trình</Button>
         </>
       ) : undefined}>Tổng quan</PageTitle>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3" data-testid="onb-stats">
-        <StatCard label="Đang onboard" value={active.length} note="nhân sự đang chạy" dot="bg-primary" tile="bg-primary-soft text-primary" icon={<Users size={20} />} onClick={() => setF({ status: "active", view: "all" })} testid="onb-stat-active" />
-        <StatCard label="Có việc trễ" value={lateActive} note={lateActive === 0 ? <span className="font-medium text-ok">Không có cảnh báo</span> : "nhân sự trễ hạn"} dot="bg-warn-dot" tile="bg-warn-bg text-warn" icon={<Clock size={20} />} onClick={() => setF({ status: "active", view: "late" })} testid="onb-stat-late" />
-        <StatCard label="Sắp xong trong 2 tuần" value={active.filter((r) => r.total_weeks - r.current_week <= 2).length} note={<span className="num">· {completed} đã hoàn thành</span>} dot="bg-ok-dot" tile="bg-ok-bg text-ok" icon={<CheckCircle2 size={20} />} onClick={() => setF({ status: "completed", view: "all" })} testid="onb-stat-soon" />
-      </div>
-      <FilterCard testid="onb-toolbar">
-        <Segmented label="Lọc danh sách" value={f.view} onChange={(v) => setF({ view: v })} items={[{ value: "all", label: "Tất cả" }, ...(a.followingIds.size > 0 ? [{ value: "following", label: "Tôi theo dõi" }] : []), { value: "late", label: "Trễ", count: lateCount }]} />
-        <FilterDivider />
-        <FilterSearch value={f.q} onChange={(v) => setF({ q: v })} label="Tìm" placeholder="Tìm tên hoặc lộ trình..." testid="onb-q" />
-        <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-1 lg:items-center">
-          <div className="min-w-0 lg:w-40"><Select className="sm:min-h-[38px]" leading={<Users size={15} />} aria-label="Team" value={f.team} onChange={(e) => setF({ team: e.target.value })}><option value="">Mọi team</option>{leaders.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
-          <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={<Route size={15} />} aria-label="Lộ trình" value={f.plan} onChange={(e) => setF({ plan: e.target.value })}><option value="">Mọi lộ trình</option>{plans.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
-          <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={STATUS_DOT[f.status] ? <span className={cn("size-2 rounded-full", STATUS_DOT[f.status])} /> : undefined} aria-label="Trạng thái" value={f.status} onChange={(e) => setF({ status: e.target.value })}><option value="active">Đang chạy</option><option value="completed">Đã hoàn thành{completed > 0 ? ` (${completed})` : ""}</option><option value="stopped">Đã dừng</option><option value="all">Tất cả trạng thái</option></Select></div>
+      <StatStrip testid="onb-stats" label="Số liệu onboarding" items={[
+        { label: "Đang onboarding", value: active.length, sub: "người", onClick: () => setF({ status: "active", view: "all" }), testid: "onb-stat-active" },
+        { label: "Đúng tiến độ", value: <span className={active.length - lateActive > 0 ? "text-ok" : undefined}>{active.length - lateActive}</span>, sub: `trên ${active.length} người`, onClick: () => setF({ status: "active", view: "all" }), testid: "onb-stat-ontrack" },
+        { label: "Trễ hạn", value: <span className={lateActive > 0 ? "text-bad" : undefined}>{lateActive}</span>, sub: lateActive === 0 ? "không có cảnh báo" : "cần nhắc Leader", onClick: () => setF({ status: "active", view: "late" }), testid: "onb-stat-late" },
+        { label: "Đã hoàn thành", value: completed, sub: "người", onClick: () => setF({ status: "completed", view: "all" }), testid: "onb-stat-soon" },
+      ]} />
+      <div className="flex flex-wrap items-center gap-3" data-testid="onb-toolbar">
+        <Segmented label="Lọc theo trạng thái" value={f.status === "completed" || f.status === "all" ? f.status : "active"} onChange={(v) => setF({ status: v })} items={[{ value: "active", label: "Đang onboarding", count: active.length }, { value: "completed", label: "Đã xong", count: completed }, { value: "all", label: "Tất cả", count: everyone.length }]} />
+        <div className="min-w-0 flex-1 basis-56 lg:max-w-[240px] lg:flex-none"><FilterSearch value={f.q} onChange={(v) => setF({ q: v })} label="Tìm" placeholder="Tìm người mới" testid="onb-q" /></div>
+        <div className="ml-auto flex items-center gap-1">
+          <Menu trigger={<Button variant="ghost" aria-label="Bộ lọc khác" data-testid="onb-more-filters"><ListFilter size={14} aria-hidden />{filtered && (f.view !== "all" || f.team || f.status === "stopped") ? "Đang lọc" : "Lọc"}</Button>}>
+            <MenuCheckItem checked={f.view === "all"} onSelect={() => setF({ view: "all" })}>Tất cả</MenuCheckItem>
+            {a.followingIds.size > 0 && <MenuCheckItem checked={f.view === "following"} onSelect={() => setF({ view: "following" })}>Tôi theo dõi</MenuCheckItem>}
+            <MenuCheckItem checked={f.view === "late"} onSelect={() => setF({ view: "late" })}>Trễ ({lateCount})</MenuCheckItem>
+            <MenuCheckItem checked={f.status === "stopped"} onSelect={() => setF({ status: f.status === "stopped" ? "active" : "stopped" })}>Đã dừng</MenuCheckItem>
+            {leaders.map(([id, name]) => <MenuCheckItem key={id} checked={f.team === id} onSelect={() => setF({ team: f.team === id ? "" : id })}>Team {name}</MenuCheckItem>)}
+          </Menu>
+          <Menu trigger={<Button variant="ghost" aria-label="Lộ trình">{f.plan || "Mọi lộ trình"}<ChevronDown size={14} aria-hidden /></Button>}>
+            <MenuCheckItem checked={!f.plan} onSelect={() => setF({ plan: "" })}>Mọi lộ trình</MenuCheckItem>
+            {plans.map((n) => <MenuCheckItem key={n} checked={f.plan === n} onSelect={() => setF({ plan: n })}>{n}</MenuCheckItem>)}
+          </Menu>
         </div>
-      </FilterCard>
-      {res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
-        : res.isLoading ? <div className="flex flex-col gap-2" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /><p className="sr-only">Đang tải...</p></div>
-        : rows.length === 0 ? (filtered ? <FilteredEmptyState onClear={() => setF({ q: "", team: "", plan: "", status: "active", view: "all" })} /> : (
-          <div className="flex flex-col items-center rounded-card border border-border bg-card px-6 py-14 text-center shadow-card" data-testid="onb-empty">
-            <span className="mb-3.5 flex size-12 items-center justify-center rounded-2xl border border-primary-border bg-primary-soft text-primary" aria-hidden><Inbox size={22} /></span>
-            <h3 className="text-base font-bold text-foreground">Chưa có nhân sự nào đang onboard</h3>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              {a.manage && <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })}>Mở Lộ trình và mẫu</Button>}
-              {completed > 0 && <Button variant="ghost" onClick={() => setF({ status: "completed" })}>Xem nhân sự đã hoàn thành ({completed})</Button>}
-            </div>
-          </div>
-        ))
-        : (
-          <section className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-            <h2 className="border-b border-border-soft px-5 py-3.5 text-[13px] font-bold text-foreground">Danh sách nhân sự Onboarding (<span className="num">{rows.length}</span>)</h2>
-            <ul className="divide-y divide-border-soft" data-testid="onb-follow-list">
-              {rows.map((r) => {
-                const done = r.status === "completed";
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          {res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
+            : res.isLoading ? <div className="flex flex-col gap-2" aria-busy="true"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><p className="sr-only">Đang tải...</p></div>
+            : rows.length === 0 ? (filtered ? <FilteredEmptyState onClear={() => setF({ q: "", team: "", plan: "", status: "active", view: "all" })} /> : (
+              <div className="flex flex-col items-center rounded-card border border-border bg-card px-6 py-14 text-center shadow-card" data-testid="onb-empty">
+                <Inbox size={22} aria-hidden className="mb-3 text-faint" />
+                <h3 className="text-base font-semibold text-foreground">Chưa có nhân sự nào đang onboard</h3>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {a.manage && <Button onClick={() => setAssign(true)}>Gắn lộ trình</Button>}
+                  {a.manage && <Button variant="secondary" onClick={() => void nav({ to: "/onboarding/lo-trinh" })}>Mở Lộ trình</Button>}
+                  {completed > 0 && <Button variant="ghost" onClick={() => setF({ status: "completed" })}>Xem nhân sự đã hoàn thành ({completed})</Button>}
+                </div>
+              </div>
+            ))
+            : (
+              <section aria-label={`Danh sách nhân sự Onboarding (${rows.length})`} data-testid="onb-follow-list">
+                <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
+                  <table className="w-full border-collapse text-left">
+                    <thead><tr className="text-[13px] text-muted-foreground [&>th]:px-3 [&>th]:py-3 [&>th]:font-normal"><th>Người mới</th><th>Giai đoạn</th><th className="min-w-44">Tiến độ</th><th>Trạng thái</th><th>Leader</th><th aria-label="Thao tác" /></tr></thead>
+                    <tbody className="[&>tr]:border-t [&>tr]:border-border-soft [&>tr>td]:px-3 [&>tr>td]:py-2.5">
+                      {rows.map((r) => {
+                        const done = r.status === "completed";
+                        const late = r.status === "active" && r.overdue > 0;
+                        return (
+                          <tr key={r.plan_id} data-testid="onb-row" className="min-h-[62px] cursor-pointer hover:bg-muted/40" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(r); }}>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <Avatar name={r.staff_name} size="md" className="shrink-0 !size-8 !text-[11px]" />
+                                <div className="min-w-0" title={`Bắt đầu ${fmtFull(r.start_date)}`}>
+                                  <div className="truncate text-sm font-semibold text-foreground">{staffNames.get(r.staff_id) ?? r.staff_name}</div>
+                                  <div className="max-w-44 truncate text-[13px] text-muted-foreground">{r.plan_name}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="num whitespace-nowrap text-sm">Tuần {r.current_week}/{r.total_weeks}</td>
+                            <td data-testid="onb-miniroad">
+                              <div className="flex items-center gap-3">
+                                <ProgressBar ratio={r.progress_pct / 100} tone={done ? "ok" : "primary"} className="!h-1.5 w-28" />
+                                <span className="num text-xs text-muted-foreground" data-testid="onb-row-progress" title={`${r.items_done}/${r.items_total} việc`}>{r.progress_pct}%</span>
+                              </div>
+                            </td>
+                            <td className="text-[13px]">
+                              {late ? <StatusDot tone="warn"><span className="num">Trễ {r.overdue} việc</span></StatusDot> : <StatusDot tone={STATUS_TONE[r.status] ?? "muted"}>{r.status === "active" ? "Đúng tiến độ" : PLAN_STATUS[r.status] ?? r.status}</StatusDot>}
+                            </td>
+                            <td className="whitespace-nowrap text-sm">
+                              {r.leader_name ? <span className="flex items-center gap-2"><Avatar name={r.leader_name} className="!size-5 !text-[9px]" />{r.leader_name}</span> : "-"}
+                            </td>
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-1 [&_button]:whitespace-nowrap">
+                                {late ? <NudgeButton r={r} /> : <Button variant="ghost" onClick={() => open(r)} data-testid="onb-view">Xem</Button>}
+                                <RowMenu items={[
+                                  ...(late ? [{ key: "view", label: "Xem", onClick: () => open(r) }] : []),
+                                  { key: "plan", label: "Mở lộ trình", onClick: () => void nav({ to: "/onboarding/lo-trinh/$planId", params: { planId: r.plan_id } }) },
+                                ]} />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+        </div>
+        {inUse.length > 0 && (
+          <aside className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-5 shadow-card" data-testid="onb-plans-in-use">
+            <div className="flex items-baseline gap-2"><h2 className="text-[15px] font-semibold">Lộ trình đang dùng</h2><span className="text-xs text-muted-foreground">{inUse.length} lộ trình</span>{a.manage && <Link to="/onboarding/lo-trinh" className="ml-auto text-[13px] font-medium text-foreground hover:text-primary">Xem tất cả</Link>}</div>
+            <ul className="flex flex-col gap-1">
+              {inUse.map(([name, n], i) => {
+                const sample = active.find((r) => r.plan_name === name);
                 return (
-                  <li key={r.plan_id} role="button" className="flex cursor-pointer flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary lg:flex-row lg:items-center" data-testid="onb-row" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(r); }}>
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <Avatar name={r.staff_name} size="md" className="shrink-0" />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-foreground">{staffNames.get(r.staff_id) ?? r.staff_name}</span>
-                          {r.leader_name && <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Team {r.leader_name}</span>}
-                          <Pill tone={STATUS_TONE[r.status] ?? "neutral"}>{PLAN_STATUS[r.status] ?? r.status}</Pill>
-                          {r.overdue > 0 && <Pill tone="bad" className="num">{r.overdue} việc trễ</Pill>}
-                        </div>
-                        <div className="mt-0.5 truncate text-xs text-muted-foreground">{r.plan_name} · Bắt đầu <span className="num">{fmtFull(r.start_date)}</span></div>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-5">
-                      <div className="w-full space-y-1 lg:w-[180px]" data-testid="onb-miniroad">
-                        <div className="flex items-center justify-between text-[11.5px]">
-                          <span className="num font-semibold text-foreground">Tuần {r.current_week}/{r.total_weeks}</span>
-                          <span className={cn("num font-bold", done ? "text-ok" : "text-primary")} data-testid="onb-row-progress">{r.progress_pct}% ({r.items_done}/{r.items_total})</span>
-                        </div>
-                        <ProgressBar ratio={r.progress_pct / 100} tone={done ? "ok" : r.overdue > 0 ? "warn" : "primary"} className="!h-1.5" />
-                      </div>
-                      <ChevronRight size={16} className="hidden shrink-0 text-faint lg:block" aria-hidden />
-                    </div>
+                  <li key={name}>
+                    <button type="button" onClick={() => setF({ plan: f.plan === name ? "" : name })} aria-pressed={f.plan === name} className={cn("flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left hover:bg-muted", f.plan === name && "bg-primary-soft")}>
+                      <span aria-hidden className={cn("grid size-9 shrink-0 place-items-center rounded-[10px]", PLAN_TONES[i % PLAN_TONES.length])}><Route size={16} strokeWidth={1.8} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span>{sample && <span className="text-[13px] text-muted-foreground">{sample.total_weeks} tuần, {sample.items_total} việc</span>}</span>
+                      <span className="num shrink-0 text-[13px] text-muted-foreground">{n} người</span>
+                    </button>
                   </li>
                 );
               })}
             </ul>
-          </section>
+          </aside>
         )}
+      </div>
       {assign && <AssignDialog onClose={() => setAssign(false)} />}
     </div>
   );

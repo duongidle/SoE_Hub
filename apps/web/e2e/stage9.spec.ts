@@ -76,7 +76,8 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   planId = fromShort(/\/nhan-su\/([0-9A-Za-z]{22})/.exec(lp.url())![1]!);
 
   // The weekly Q&A item moves to today, so the person has something to do today (the editor of a running plan).
-  await lp.goto(`/onboarding/lo-trinh/${planId}`);
+  // V1-F: the editor opens on the week board; the list mode (che=danh-sach) keeps the form of the old editor.
+  await lp.goto(`/onboarding/lo-trinh/${planId}?che=danh-sach`);
   await expect(lp.getByTestId("onb-editor")).toBeVisible();
   const item = lp.locator('[data-testid="ed-item"]').filter({ has: lp.locator('input[value="Gửi câu hỏi Q&A trong tuần"]') }).first();
   await expect(item).toBeVisible();

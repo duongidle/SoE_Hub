@@ -3,14 +3,15 @@ import { Badge } from "@/components/ui/badge";
 import { SaveStatus } from "@/components/ui/save-status";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, Workflow, ShieldPlus, Search, Ellipsis, BookOpen, Briefcase, BriefcaseBusiness, ChevronRight, Database, FileText, FolderInput, LayoutDashboard, LogOut, Menu, Settings, Sparkles, UserCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronRight, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
-import { Button } from "@/components/ui/form";
+import { Button, iconButtonClass } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { PageChromeContext, type LeafChip } from "@/lib/page-chrome";
 import { api } from "@/lib/api";
+import { nextPath } from "@/lib/next-path";
 import { disablePush } from "@/lib/push";
 import { ThemeSync } from "@/lib/appearance-sync";
 import { Palette } from "lucide-react";
@@ -31,38 +32,40 @@ type NavItem = { to: string; label: string; icon: LucideIcon; permission: string
 
 /** Menu items. A user sees an item only when the permission list returned by the API contains its permission. */
 const NAV: NavItem[] = [
-  { to: "/", label: "Tổng quan", icon: LayoutDashboard, permission: null },
-  { to: "/quan-ly-deal", label: "Quản lý Deal", lines: ["Quản lý", "Deal"], icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
-  { to: "/workhub", label: "Workhub", icon: BriefcaseBusiness, permission: "workspace:task:read", noGuest: true },
-  { to: "/onboarding", label: "Onboarding", icon: UserCheck, permission: "onboarding:path:read", onboarding: true },
+  { to: "/", label: "Tổng quan", icon: House, permission: null },
+  { to: "/quan-ly-deal", label: "Quản lý Deal", icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
+  { to: "/workhub", label: "Workhub", icon: SquareCheckBig, permission: "workspace:task:read", noGuest: true },
+  { to: "/onboarding", label: "Onboarding", icon: UserPlus, permission: "onboarding:path:read", onboarding: true },
   { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
   { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
-  { to: "/form", label: "Dynamic Form", lines: ["Dynamic", "Form"], icon: FileText, permission: "form:form:create" },
+  { to: "/form", label: "Dynamic Form", icon: FileText, permission: "form:form:create" },
   { to: "/automation", label: "Automation", icon: Workflow, permission: "automation:automation:use", noGuest: true },
-  { to: "/knowledge", label: "Knowledge", icon: BookOpen, permission: "knowledge:article:read" },
+  { to: "/knowledge", label: "Knowledge", icon: Book, permission: "knowledge:article:read" },
   { to: "/ai-hub", label: "AI Hub", icon: Sparkles, permission: "aihub:skill:read" },
 ];
 
-/** Admin pages. Not in the sidebar: they are listed on the Cài đặt page (/cai-dat), by permission. */
-export const SETTINGS_LINKS: { to: string; label: string; hint: string; permission: string | null; icon: LucideIcon }[] = [
-  { to: "/tai-khoan", icon: UserRound, label: "Tài khoản của tôi", hint: "Mật khẩu, thiết bị, token cá nhân", permission: null },
-  { to: "/tai-khoan/thong-bao", icon: Bell, label: "Cài đặt thông báo", hint: "Kênh nhận và giờ yên tĩnh", permission: null },
-  { to: "/tai-khoan/giao-dien", icon: Palette, label: "Giao diện", hint: "Chế độ sáng tối, màu nhấn, nền", permission: null },
-  { to: "/tai-khoan/phim-tat", icon: Keyboard, label: "Phím tắt", hint: "Xem và đổi phím tắt Workhub", permission: null },
-  { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null },
-  { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null },
-  { to: "/to-chuc", icon: Network, label: "Sơ đồ tổ chức", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read" },
-  { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant" },
-  { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage" },
-  { to: "/quan-tri/token", icon: Plug, label: "Kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve" },
-  { to: "/quan-tri/feedback", icon: Inbox, label: "Feedback", hint: "Góp ý của người dùng", permission: "feedback:inbox:manage" },
-  { to: "/quan-tri/tai-khoan-he-thong", icon: Bot, label: "Tài khoản hệ thống", hint: "Tài khoản dịch vụ và key API", permission: "auth:service_account:manage" },
-  { to: "/quan-tri/nhat-ky", icon: ScrollText, label: "Nhật ký", hint: "Nhật ký thao tác của Admin", permission: "system:audit:read" },
-  { to: "/quan-tri/chuyen-giao", icon: ArrowRightLeft, label: "Chuyển giao", hint: "Chuyển dữ liệu của một người sang người khác", permission: "data:transfer" },
-  { to: "/quan-tri/datahub-gioi-han", icon: Gauge, label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write" },
-  { to: "/quan-tri/cai-dat", icon: Settings, label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write" },
-  { to: "/quan-tri/he-thong", icon: HeartPulse, label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write" },
-  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Mẫu Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write" },
+/** The pages of Cài đặt, by group (V1-G): "personal" ones are for everybody (Sơ đồ tổ chức by permission); "admin" ones are drawn locked for a person without the permission. Not in the sidebar. */
+export type SettingsLink = { to: string; label: string; hint: string; permission: string | null; icon: LucideIcon; group: "personal" | "admin" };
+export const SETTINGS_LINKS: SettingsLink[] = [
+  { to: "/tai-khoan", icon: UserRound, label: "Tài khoản", hint: "Mật khẩu, thiết bị, Google", permission: null, group: "personal" },
+  { to: "/tai-khoan/giao-dien", icon: Palette, label: "Giao diện", hint: "Chế độ sáng tối, màu nhấn, nền", permission: null, group: "personal" },
+  { to: "/tai-khoan/thong-bao", icon: Bell, label: "Thông báo", hint: "Cách nhận và loại thông báo", permission: null, group: "personal" },
+  { to: "/to-chuc", icon: Network, label: "Sơ đồ tổ chức", hint: "Thành viên, vai trò và sơ đồ cây", permission: "org:member:read", group: "personal" },
+  { to: "/tai-khoan/token", icon: Sparkles, label: "Kết nối AI", hint: "Kết nối AI của tôi", permission: null, group: "personal" },
+  { to: "/tai-khoan/phim-tat", icon: Keyboard, label: "Phím tắt", hint: "Xem và đổi phím tắt Workhub", permission: null, group: "personal" },
+  { to: "/gop-y", icon: MessageSquare, label: "Góp ý của tôi", hint: "Góp ý đã gửi và phản hồi", permission: null, group: "personal" },
+  { to: "/form/bai-lam", icon: ClipboardCheck, label: "Bài làm của tôi", hint: "Bài kiểm tra đã làm và đáp án", permission: null, group: "personal" },
+  { to: "/quan-tri/quyen-bo-sung", icon: ShieldPlus, label: "Phân quyền bổ sung", hint: "Cấp thêm quyền cho từng người", permission: "org:permission:grant", group: "admin" },
+  { to: "/cap-du-lieu", icon: Share2, label: "Cấp dữ liệu Guest", hint: "Cho Guest xem dữ liệu được chọn", permission: "guest:grant:manage", group: "admin" },
+  { to: "/quan-tri/token", icon: Plug, label: "Duyệt kết nối AI", hint: "Duyệt kết nối AI và token", permission: "auth:token:approve", group: "admin" },
+  { to: "/quan-tri/feedback", icon: Inbox, label: "Feedback", hint: "Góp ý của người dùng", permission: "feedback:inbox:manage", group: "admin" },
+  { to: "/quan-tri/tai-khoan-he-thong", icon: Bot, label: "Tài khoản hệ thống", hint: "Tài khoản dịch vụ và key API", permission: "auth:service_account:manage", group: "admin" },
+  { to: "/quan-tri/nhat-ky", icon: ScrollText, label: "Nhật ký", hint: "Nhật ký thao tác của Admin", permission: "system:audit:read", group: "admin" },
+  { to: "/quan-tri/chuyen-giao", icon: ArrowRightLeft, label: "Chuyển giao", hint: "Chuyển dữ liệu của một người sang người khác", permission: "data:transfer", group: "admin" },
+  { to: "/quan-tri/datahub-gioi-han", icon: Gauge, label: "Giới hạn Datahub", hint: "Giới hạn dòng, cột, dung lượng", permission: "system:setting:write", group: "admin" },
+  { to: "/quan-tri/cai-dat", icon: Settings, label: "Cài đặt hệ thống", hint: "Thiết lập chung của hệ thống", permission: "system:setting:write", group: "admin" },
+  { to: "/quan-tri/he-thong", icon: HeartPulse, label: "Tình trạng hệ thống", hint: "API, cơ sở dữ liệu, worker", permission: "system:setting:write", group: "admin" },
+  { to: "/quan-tri/template-deal", icon: LayoutTemplate, label: "Mẫu Quản lý Deal", hint: "Mặc định của bảng Deals", permission: "system:setting:write", group: "admin" },
 ];
 
 /** Pages that need a permission when opened by URL (same permissions the API checks). */
@@ -122,7 +125,6 @@ function crumbs(path: string): Crumb[] {
   if (item) return [{ label: item.label, to: item.to }];
   // The shared-dashboard list moved into the home page (its first tab); the route stays for old links.
   if (path === "/dashboard" || path.startsWith("/dashboard/")) return [{ label: "Tổng quan", to: "/" }, { label: "Dashboard được chia sẻ" }];
-  if (path === "/nhac-hen") return [{ label: "Thông báo", to: "/thong-bao" }, { label: "Nhắc hẹn" }];
   if (path.startsWith("/thong-bao")) return [{ label: "Thông báo", to: "/thong-bao" }];
   return [{ label: BRAND_NAME, to: "/" }];
 }
@@ -130,22 +132,21 @@ function crumbs(path: string): Crumb[] {
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
 // Icon column (12H-43): icon in a 44px circle, label under it; the circle carries the hover and active fill.
-const railBase = "group flex w-full flex-col items-center gap-0 rounded-[9px] text-[11px] font-normal leading-[1.2] text-muted-foreground transition-colors duration-[130ms] hover:text-foreground";
-const railDisc = "flex size-8 items-center justify-center rounded-full transition-colors duration-[130ms] group-hover:bg-primary-soft group-[.active]:bg-primary-soft";
-const railActive = "[&.active]:font-semibold [&.active]:text-primary [&.active]:hover:text-primary";
+const railBase = "group mx-auto flex w-16 flex-col items-center gap-[3px] rounded-xl py-[7px] text-[10px] font-medium leading-[1.2] text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
+const railDisc = "flex size-[19px] items-center justify-center";
+const railIconOnly = "mx-auto flex w-auto items-center justify-center rounded-xl p-2 text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground [&.active]:bg-primary-soft [&.active]:text-primary-hover";
+const railActive = "[&.active]:bg-primary-soft [&.active]:text-primary-hover [&.active]:hover:text-primary-hover";
 
 /** The menu list: "rail" is the icon column of a wide screen, "list" the horizontal list of the phone drawer. */
 function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, forceActive }: { items: NavItem[]; variant: "rail" | "list"; label: string; onLogout?: () => void; settingsActive?: boolean; onNavigate?: () => void; forceActive?: string | null }) {
   const rail = variant === "rail";
   const entry = (Icon: LucideIcon, text: string, iconOnly = false, lines?: [string, string], badge?: number) =>
     rail && iconOnly ? (
-      <span className={railDisc}>
-        <Icon size={18} strokeWidth={2} aria-hidden className="shrink-0" />
-      </span>
+      <Icon size={19} aria-hidden className="shrink-0" />
     ) : rail ? (
       <>
         <span className={cn(railDisc, "relative")}>
-          <Icon size={18} strokeWidth={2} aria-hidden className="shrink-0" />
+          <Icon size={19} aria-hidden className="shrink-0" />
           {!!badge && <span data-testid="nav-badge" aria-label={`${badge} việc cần xử lý`} className="absolute -right-1 -top-1 min-w-4 rounded-full bg-bad-dot px-1 text-center text-[10px] font-semibold leading-4 text-white">{badge > 99 ? "99+" : badge}</span>}
         </span>
         <span className="max-w-[68px] text-center">
@@ -166,21 +167,22 @@ function SideNav({ items, variant, label, onLogout, settingsActive, onNavigate, 
       </>
     );
   const cls = (...x: Parameters<typeof cn>) => cn(rail ? [railBase, railActive] : [linkBase, linkActive], ...x);
+  const clsIcon = (...x: Parameters<typeof cn>) => (rail ? cn(railIconOnly, ...x) : cls(...x));
   return (
-    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col", rail ? "px-0 pb-2" : "px-2 pb-3")}>
-      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-3 px-1.5" : "gap-1.5")}>
+    <nav aria-label={label} className={cn("flex min-h-0 flex-1 flex-col", rail ? "px-0 pb-3" : "px-2 pb-3")}>
+      <div className={cn("contain-scroll-y no-scrollbar flex flex-1 flex-col overflow-y-auto", rail ? "gap-1 px-1" : "gap-1.5")}>
         {items.map((n) => (
           <Link key={n.to} to={n.to} onClick={onNavigate} activeOptions={{ exact: n.to === "/" || (!!settingsActive && n.to === "/form") }} className={cls(n.to === forceActive && "active")}>
             {entry(n.icon, n.label, false, n.lines, n.badge)}
           </Link>
         ))}
       </div>
-      <div className={cn("mt-2 flex flex-col border-t border-border-soft pt-2", rail ? "mx-1.5 gap-1" : "gap-1.5")}>
-        <Link to="/cai-dat" onClick={onNavigate} aria-label={rail ? "Cài đặt" : undefined} title={rail ? "Cài đặt" : undefined} className={cls(settingsActive && "active")}>
+      <div className={cn("mt-2 flex flex-col", rail ? "gap-1" : "gap-1.5 border-t border-border-soft pt-2")}>
+        <Link to="/cai-dat" onClick={onNavigate} aria-label={rail ? "Cài đặt" : undefined} title={rail ? "Cài đặt" : undefined} className={clsIcon(settingsActive && "active")}>
           {entry(Settings, "Cài đặt", true)}
         </Link>
         {onLogout && (
-          <button type="button" onClick={onLogout} aria-label="Đăng xuất" title={rail ? "Đăng xuất" : undefined} className={cls("cursor-pointer")}>
+          <button type="button" onClick={onLogout} aria-label="Đăng xuất" title={rail ? "Đăng xuất" : undefined} className={clsIcon("cursor-pointer")}>
             {entry(LogOut, "Đăng xuất", true)}
           </button>
         )}
@@ -244,7 +246,8 @@ export function Shell() {
     } else if (me.must_set_password) {
       if (path !== "/dat-mat-khau") void nav({ to: "/dat-mat-khau", replace: true });
     } else if (isPublic(path) || path === "/dat-mat-khau") {
-      void nav({ to: "/", replace: true });
+      // Signed in on the login page: go where the login asked (`next`); the login form does the same, whichever runs first must agree.
+      void nav({ href: nextPath(), replace: true });
     }
   }, [me, meQ.isLoading, path, location.searchStr, nav]);
 
@@ -297,7 +300,7 @@ export function Shell() {
   const baseTrail = crumbs(shown);
   const reviewActive = shown === "/duyet" ? (reviewKind() === "skill" ? "/ai-hub" : "/knowledge") : null;
   // A name the menu does not know (datahub, form...) ends the breadcrumb; settings pages already carry their label.
-  const trail = !leaf || isSettingsPath(shown) || baseTrail.at(-1)?.label === leaf ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
+  const trail = !leaf || isSettingsPath(shown) || baseTrail.some((t) => t.label === leaf) ? baseTrail : baseTrail[0]?.label === BRAND_NAME ? [{ label: leaf }] : [...baseTrail, { label: leaf }];
   const initials = initialsOf(me.user.full_name);
   return (
     <div className="h-dvh">
@@ -308,10 +311,10 @@ export function Shell() {
         Bỏ qua, tới nội dung
       </a>
       <div className="flex h-full overflow-hidden bg-card">
-        <aside className="hidden w-[80px] shrink-0 flex-col border-r border-border-soft bg-sidebar lg:flex">
-          <div className="flex h-12 shrink-0 items-center justify-center">
+        <aside className="hidden w-[80px] shrink-0 flex-col border-r border-border-soft bg-card lg:flex">
+          <div className="flex shrink-0 items-center justify-center pb-2.5 pt-3">
             <Link to="/" aria-label="SoE HUB, về Tổng quan">
-              <BrandMark className="size-8 text-xs" />
+              <BrandMark className="size-[34px] !rounded-[10px] text-xs !shadow-none" />
             </Link>
           </div>
           <SideNav items={items} variant="rail" label="Menu chính" onLogout={logout} settingsActive={isSettingsPath(shown)} forceActive={reviewActive} />
@@ -333,37 +336,37 @@ export function Shell() {
           </Dialog.Portal>
 
           <div className="flex min-w-0 flex-1 flex-col bg-workspace">
-            <header className="z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border-soft bg-card px-4 lg:px-6">
+            <header className="z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border-soft bg-card px-4 lg:pl-6 lg:pr-5">
               <Dialog.Trigger asChild>
                 <Button variant="ghost" className="shrink-0 !px-2 lg:hidden" aria-label="Mở menu" aria-expanded={open}>
                   <Menu size={20} aria-hidden />
                 </Button>
               </Dialog.Trigger>
               {shown === "/" ? (
-                <p data-testid="home-greeting" className="flex min-w-0 items-baseline gap-1.5 text-[15px]">
-                  <span className="flex min-w-0 items-baseline font-medium text-foreground">{(() => {
+                <p data-testid="home-greeting" className="flex min-w-0 items-baseline gap-1.5 text-[14px]">
+                  <span className="flex min-w-0 items-baseline font-semibold text-foreground">{(() => {
                     const gr = greetingFor(new Date(), me?.user.id ?? "");
                     return (
                       <>
-                        <span className="min-w-0 text-sm leading-tight sm:shrink-0 sm:text-[15px]">{gr.text}</span>
+                        <span className="min-w-0 text-sm leading-tight sm:shrink-0">{gr.text}</span>
                         <span className="hidden min-w-0 sm:flex"><span className="shrink-0">,&nbsp;</span><span className="truncate">{me?.user.full_name}</span></span>
-                        <span className="shrink-0 text-sm sm:text-[15px]">{gr.mark}</span>
+                        <span className="shrink-0 text-sm">{gr.mark}</span>
                       </>
                     );
                   })()}</span>
-                  <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">· {dateLine(new Date())}</span>
+                  <span className="ml-1 hidden shrink-0 text-[13px] text-faint sm:inline">{dateLine(new Date())}</span>
                 </p>
               ) : (
-              <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[15px]">
+              <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-[14px]">
                 {trail.map((t, i) => {
                   const last = i === trail.length - 1;
                   return (
                     <span key={t.label} className={cn("flex items-center gap-1.5", last ? "min-w-0" : "max-w-40 shrink-0")}>
-                      {i > 0 && <ChevronRight size={14} aria-hidden className="shrink-0 text-faint" />}
+                      {i > 0 && <ChevronRight size={13} aria-hidden className="shrink-0 text-faint" />}
                       {!last && t.to ? (
                         <Link to={t.to} className="truncate rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.label}</Link>
                       ) : (
-                        <span className={cn("truncate", last ? "font-medium text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
+                        <span className={cn("truncate", last ? "font-semibold text-foreground" : "text-muted-foreground")} aria-current={last ? "page" : undefined}>{t.label}</span>
                       )}
                     </span>
                   );
@@ -387,15 +390,15 @@ export function Shell() {
                     actionsOpen ? "fixed inset-x-2 top-14 z-30 flex flex-col items-stretch rounded-card border border-border bg-card p-2 shadow-lg sm:static sm:flex-row sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none" : "hidden",
                   )}
                 />
-                {actionCount > 0 && <span aria-hidden className="mx-2 hidden h-5 w-px shrink-0 bg-border sm:block" />}
-                <Button variant="ghost" className="!px-2" aria-label="Tìm và chạy lệnh" title="Tìm và chạy lệnh (Ctrl+K)" onClick={openPalette} data-testid="palette-btn">
-                  <Search size={18} aria-hidden />
-                </Button>
+                <span aria-hidden className="mx-1.5 hidden h-5 w-px shrink-0 bg-border-soft sm:block" />
+                <button type="button" className={iconButtonClass} aria-label="Tìm và chạy lệnh" title="Tìm và chạy lệnh (Ctrl+K)" onClick={openPalette} data-testid="palette-btn">
+                  <Search size={16} aria-hidden />
+                </button>
                 <HelpButton />
                 <BellButton me={me} />
-                <Link to="/tai-khoan" className="inline-flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-primary-soft" aria-label="Tài khoản của tôi">
-                  <span aria-hidden className="inline-flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-medium text-primary">{initials || <UserRound size={14} />}</span>
-                  <span className="hidden max-w-32 truncate font-medium sm:inline">{me.user.full_name}</span>
+                <Link to="/tai-khoan" className="ml-1.5 inline-flex min-h-[30px] items-center gap-2 rounded-lg px-1 text-[13px] hover:bg-primary-soft" aria-label="Tài khoản của tôi">
+                  <span aria-hidden className="inline-flex size-[26px] items-center justify-center rounded-full bg-primary-soft text-[9px] font-semibold text-primary-hover">{initials || <UserRound size={14} />}</span>
+                  <span className="hidden max-w-32 truncate sm:inline">{me.user.full_name}</span>
                 </Link>
                 <Button variant="ghost" onClick={logout} aria-label="Đăng xuất" className="!px-2 lg:hidden">
                   <LogOut size={18} aria-hidden />

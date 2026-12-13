@@ -1,0 +1,31 @@
+meta {
+  name: notification.action.snooze
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/api/v1/notifications/action/snooze
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": [
+      "{{id}}"
+    ],
+    "until": "2027-01-01T00:00:00+07:00"
+  }
+}
+
+docs {
+  Nhắc lại sau: ẩn thông báo Cần xử lý của mình tới giờ `until`, hết giờ thì tự hiện lại ở tab Cần xử lý.
+  Quyền: `notification:read`.
+}

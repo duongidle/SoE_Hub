@@ -1,12 +1,12 @@
 /** Sticky notes (module 10 mục 9.6): the shapes the server returns and the small rules of the look. */
 
 export const COLORS = [
-  { value: "yellow", label: "Vàng", box: "bg-warn-bg border-warn-border", dot: "bg-warn-dot" },
-  { value: "pink", label: "Hồng", box: "bg-bad-bg border-bad-border", dot: "bg-bad-dot" },
-  { value: "green", label: "Xanh lá", box: "bg-ok-bg border-ok-border", dot: "bg-ok-dot" },
-  { value: "blue", label: "Xanh dương", box: "bg-info-bg border-info-border", dot: "bg-info-dot" },
-  { value: "purple", label: "Tím", box: "bg-ai-bg border-ai-border", dot: "bg-ai-dot" },
-  { value: "gray", label: "Xám", box: "bg-gray-bg border-gray-border", dot: "bg-gray-dot" },
+  { value: "yellow", label: "Vàng", box: "bg-warn-bg border-warn-border", head: "bg-warn-border", dot: "bg-warn-dot" },
+  { value: "pink", label: "Hồng", box: "bg-bad-bg border-bad-border", head: "bg-bad-border", dot: "bg-bad-dot" },
+  { value: "green", label: "Xanh lá", box: "bg-ok-bg border-ok-border", head: "bg-ok-border", dot: "bg-ok-dot" },
+  { value: "blue", label: "Xanh dương", box: "bg-info-bg border-info-border", head: "bg-info-border", dot: "bg-info-dot" },
+  { value: "purple", label: "Tím", box: "bg-ai-bg border-ai-border", head: "bg-ai-border", dot: "bg-ai-dot" },
+  { value: "gray", label: "Xám", box: "bg-gray-bg border-gray-border", head: "bg-gray-border", dot: "bg-gray-dot" },
 ] as const;
 export type StickyColor = (typeof COLORS)[number]["value"];
 export const colorOf = (c: string) => COLORS.find((x) => x.value === c) ?? COLORS[0];

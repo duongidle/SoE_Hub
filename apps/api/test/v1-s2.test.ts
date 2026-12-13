@@ -71,6 +71,48 @@ describe("form list numbers", () => {
   });
 });
 
+describe("form list stats (one place: the server)", () => {
+  it("stats cover every form of the scope, pool the graded sheets on a 100 scale and equal the sums of the cards", async () => {
+    const auto = (id: string) => [q(id, "single_select", { options: [{ label: "A" }, { label: "B" }], answer: "A", points: 2 })];
+    const quiz = await mkForm(leader, [...auto("s"), q("e", "long_text", { points: 4 })], { quiz: { scale: "100", show: "score" } });
+    const r = await submit(a2, quiz.code, { s: "A", e: "bài luận" });
+    await leader("form.grade.submit", { response_id: r.id, items: [{ question_id: "e", points: 2 }] });
+    const quiz2 = await mkForm(leader, auto("s"), { quiz: { scale: "100", show: "score" } });
+    await submit(a2, quiz2.code, { s: "A" });
+    await submit(a1, quiz2.code, { s: "A" });
+    const plain = await mkForm(leader, [q("t", "text")]);
+    await submit(a2, plain.code, { t: "x" });
+    await mkForm(leader, [q("t", "text")]);
+    await leader("form.form.update", { form_id: plain.id, name: "Form thường" });
+
+    const page = await leader("form.form.list", {});
+    const items = page.items as any[];
+    const stats = page.extra.stats;
+    const mine = items.filter((f) => [quiz.id, quiz2.id, plain.id].includes(f.id));
+    expect(mine).toHaveLength(3);
+    expect(stats).toMatchObject({
+      open: items.filter((f) => f.state === "open").length,
+      drafts: items.filter((f) => f.state === "draft").length,
+      responses_7d: items.reduce((n, f) => n + f.responses_7d, 0),
+      responses_total: items.reduce((n, f) => n + f.response_count, 0),
+      quiz_forms: items.filter((f) => f.is_quiz).length,
+      pending_grade: items.reduce((n, f) => n + (f.pending_grade ?? 0), 0),
+    });
+    expect(stats.quiz_forms).toBe(2);
+    expect(stats.responses_total).toBe(4);
+    // Pooled over the three graded sheets (66.67, 100, 100), not the mean of the two averages (83.33).
+    expect(stats.avg_score).toBeCloseTo(88.89, 1);
+    // Not by page: the same numbers from the Phản hồi tab of each quiz.
+    let sum = 0, n = 0;
+    for (const f of [quiz, quiz2]) { const s = (await leader("form.response.summary", { form_id: f.id })).quiz; sum += s.avg_score * s.graded; n += s.graded; }
+    expect(stats.avg_score).toBeCloseTo(sum / n, 1);
+    // No quiz graded yet: null.
+    const lone = await as(t, org.mgrA.id, "web")("form.form.list", {});
+    expect(lone.extra.stats.avg_score).toBeNull();
+    expect(lone.extra.stats.quiz_forms).toBe(0);
+  });
+});
+
 describe("sharing a form", () => {
   it("who filled, reminder once a day, the reminder settles when the person fills", async () => {
     const f = await mkForm(a1, [q("t", "text")], { access: "selected", audience: { user_ids: [org.userA2.id, org.leaderA.id] } });

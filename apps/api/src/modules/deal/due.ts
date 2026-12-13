@@ -111,7 +111,7 @@ async function loadTree(db: Db, managerId: string): Promise<Tree | null> {
 }
 
 /** The Vietnam date of a stored date or datetime cell, as SQL. */
-const dateOfCell = (key: string): SQL =>
+export const dateOfCell = (key: string): SQL =>
   sql`(CASE WHEN length(data ->> ${key}::text) = 10 THEN (data ->> ${key}::text)::date ELSE ((data ->> ${key}::text)::timestamptz AT TIME ZONE ${BUSINESS_TIMEZONE}::text)::date END)`;
 
 const openCond = (tree: Tree, statusKey: string | null): SQL => (statusKey && tree.closed.length ? sql`coalesce(data ->> ${statusKey}::text, '') <> ALL(${`{${tree.closed.join(",")}}`}::text[])` : sql`true`);
@@ -163,6 +163,13 @@ export async function peopleOfRow(db: Db, managerId: string, tableId: string, ro
   if (!deal) return { leading: [], people: [], leaders: [] };
   const org = await orgOf(db, deal.leading);
   return { leading: deal.leading, people: deal.people, leaders: [...new Set(deal.leading.map((u) => org.get(u)?.leader).filter((x): x is string => !!x))] };
+}
+
+/** Who is Leading on each of these deal rows (one load of the tree for all of them); another table than the tree's Deals table: nothing. */
+export async function leadingOfRows(db: Db, managerId: string, tableId: string, rowIds: string[]): Promise<Map<string, string[]>> {
+  const tree = await loadTree(db, managerId);
+  if (!tree || tree.deals.tableId !== tableId) return new Map();
+  return new Map([...(await dealsByIds(db, tree, rowIds))].map(([id, d]) => [id, d.leading]));
 }
 
 async function dealsByIds(db: Db, tree: Tree, ids: string[]): Promise<Map<string, Dealt>> {

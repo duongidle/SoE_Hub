@@ -51,7 +51,7 @@ export class GridDriver {
   /** The "+ Thêm dòng" line at the foot of the grid (sticky: always on the bottom edge of the grid, whatever the scroll). */
   async clickAddRow(): Promise<void> {
     const { box, rowH, marker } = await this.layout();
-    await this.page.mouse.click(box.x + marker + 60, box.y + box.height - rowH / 2 - 1);
+    await this.page.mouse.click(box.x + marker + 20, box.y + box.height - rowH / 2 - 1);
     await this.page.waitForTimeout(150);
   }
 

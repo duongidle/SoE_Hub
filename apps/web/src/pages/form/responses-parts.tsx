@@ -1,7 +1,6 @@
 // Pieces shared by the three tabs of the Responses step (summary, one question, one person): the shapes of the summary endpoints and small views.
 import { formatDate, formatDateTime } from "@soe/shared";
 import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +19,8 @@ export const optLetter = (i: number) => (i < 26 ? LETTERS[i]! : String(i + 1));
 export const codeOf = (index: number, total: number) => `Q${String(index).padStart(String(Math.max(total, 1)).length, "0")}`;
 /** An unknown or missing name is an anonymous filler. */
 export const nameOf = (n: string | null | undefined) => n || "Ẩn danh";
-/** Green from 80%, amber from 50%, red below (text class, token colors). */
-export const rateTone = (p: number) => (p >= 80 ? "text-ok" : p >= 50 ? "text-warn" : "text-bad");
+/** Green from 80%, amber below (text class, token colors; module 12 V1). */
+export const rateTone = (p: number) => (p >= 80 ? "text-ok" : "text-warn");
 
 export function showValue(v: unknown, input?: string): string {
   if (v === undefined || v === null || v === "") return "";
@@ -62,7 +61,7 @@ export function OptionBar({ label, count, percent, correct, dim, prefix }: { lab
         <span className="flex min-w-0 items-start gap-1.5">
           {prefix}
           <span className={cn("min-w-0 [overflow-wrap:anywhere]", !dim && "font-medium")}>{label}</span>
-          {correct && <Check size={14} aria-label="Đáp án đúng" className="mt-0.5 shrink-0 text-ok" />}
+          {correct && <span title="Đáp án đúng" className="mt-px inline-flex shrink-0 items-center rounded-full bg-ok-bg px-2 py-0.5 text-[11px] font-medium text-ok">Đáp án</span>}
         </span>
         <span className="shrink-0 tabular-nums">{count} ({fmtNum(percent)}%)</span>
       </div>

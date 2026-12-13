@@ -234,13 +234,16 @@ describe("parent tasks and the staff page", () => {
   it("the staff page is one read for the group, 20 people a page, and gives the same numbers as the Workload of each person", async () => {
     await task({ name: "Việc một", est: 120, due: addDays(monday, 1) });
     await task({ name: "Việc hai", est: 90, assignee: org.userA2.id, assigner: org.mgrA.id, due: addDays(monday, 1) });
-    const p = (await mgrA("workspace.workload.staff", { from: monday, days: 7 })) as { total: number; page: number; page_size: number; people: { id: string; planned_min: number; capacity_min: number }[] };
+    const p = (await mgrA("workspace.workload.staff", { from: monday, days: 7 })) as { total: number; page: number; page_size: number; people: { id: string; planned_min: number; capacity_min: number; overloaded_days: number; days: { date: string; planned_minutes: number; capacity_minutes: number; overloaded: boolean }[] }[] };
     expect(p).toMatchObject({ page: 1, page_size: 20 });
     expect(p.total).toBe(p.people.length);
     for (const row of p.people) {
       const w = await get(mgrA, { person_id: row.id });
       expect(row.planned_min).toBe(w.total_planned_min);
       expect(row.capacity_min).toBe(w.days.reduce((n, d) => n + d.capacity_min, 0));
+      // the heat map days are the very days of the person's Workload, and the overloaded ones are the ones counted
+      expect(row.days).toEqual(w.days.map((d) => ({ date: d.date, planned_minutes: d.planned_min, capacity_minutes: d.capacity_min, overloaded: d.overloaded })));
+      expect(row.days.filter((d) => d.overloaded).length).toBe(row.overloaded_days);
     }
     const two = (await mgrA("workspace.workload.staff", { from: monday, days: 7, page: 2 })) as { total: number; people: unknown[] };
     expect(two.people).toEqual([]);

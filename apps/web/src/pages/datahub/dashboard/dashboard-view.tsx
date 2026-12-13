@@ -110,7 +110,9 @@ function CardMenu({ record, index, datahubId, filters, pick, owner, onEdit, onDu
  * One dashboard: the grid of charts, the common filters, cross filtering, the rows behind a number, and (for the owner) editing.
  * `mode = "viewer"` is for a person it was shared with, or a Guest: the same page without any editing.
  */
-export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, filterSlot }: {
+export function DashboardView({ dh, dashboardId, mode = "owner", period, mature, recent = true, header = true, looseKpi, filterSlot }: {
+  /** KPI cards as separate cards (not one band). */
+  looseKpi?: boolean;
   dh?: DatahubBrief;
   dashboardId: string;
   mode?: "owner" | "viewer";
@@ -319,7 +321,6 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
             matureThrough={mature?.through ?? null}
             onPick={r.chart.options?.ignore_cross === true ? undefined : pickChart(r.id)}
             exportRef={refOf(r.id)}
-            kpiCorner
             onOpenRows={() => setRows({ chartId: r.id, title: chartTitle(r.chart, i), series: 0, group: [] })}
           />
         ),
@@ -338,7 +339,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
   const trailing = (
     <>
       {owner && (
-        <Menu trigger={<Button data-testid="add-chart" className="!rounded-[7px] !px-2.5 !text-xs sm:!min-h-7 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
+        <Menu trigger={<Button variant="secondary" data-testid="add-chart" className="!px-2.5 !text-xs sm:!min-h-8 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
           {CHART_TYPES.map((t) => (
             <MenuItem key={t} onSelect={() => setEditing({ record: null, type: t as ChartType, key: Date.now() })}>{TYPE_LABELS[t]}</MenuItem>
           ))}
@@ -378,7 +379,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
       ) : (
         <>
           <h2 className="sr-only">Các biểu đồ</h2>
-          <KpiSizeProvider><DashboardGrid cards={cards} onCommit={commit} readOnly={!owner} /></KpiSizeProvider>
+          <KpiSizeProvider><DashboardGrid cards={cards} onCommit={commit} readOnly={!owner} looseKpi={looseKpi} /></KpiSizeProvider>
         </>
       )}
       {owner && editing && dh && <ChartConfigPanel key={editing.key} dh={dh} dashboardId={dashboardId} record={editing.record} startType={editing.type} siblings={d.charts} onClose={() => { setEditing(null); refresh(); }} />}

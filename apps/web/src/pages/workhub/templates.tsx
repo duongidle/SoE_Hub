@@ -1,4 +1,6 @@
-import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ListChecks, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { Segmented } from "@/components/ui/segmented";
+import { DialogHead } from "./choice-chip";
 import { useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
@@ -56,10 +58,13 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
   const [edit, setEdit] = useState<string | null>(null);
   const [doomed, setDoomed] = useState<TemplateBrief | null>(null);
   const [applyTo, setApplyTo] = useState<string | null>(null);
-  const groups = [{ title: "Của tôi", items: (q.data ?? []).filter((t) => t.scope === "mine") }, { title: "Chung của cây", items: (q.data ?? []).filter((t) => t.scope === "tree") }];
+  const mine = (q.data ?? []).filter((t) => t.scope === "mine"), shared = (q.data ?? []).filter((t) => t.scope === "tree");
+  const [tab, setTab] = useState<"all" | "mine" | "tree">("all");
+  const groups = [{ title: "Của tôi", items: tab === "tree" ? [] : mine }, { title: "Chung của cây", items: tab === "mine" ? [] : shared }];
   return (
-    <Modal title="Mẫu list" open onClose={onClose} wide>
+    <Modal title="Mẫu list" open onClose={onClose} wide headerNode={<DialogHead title="Mẫu list" subtitle="Tạo list mới hoặc áp việc mẫu vào deal" />} footer={<div className="-mx-6 -my-3.5 flex justify-end bg-sidebar px-6 py-3.5"><Button variant="ghost" onClick={onClose}>Đóng</Button></div>}>
       <div className="flex flex-col gap-4" data-testid="templates">
+        {(q.data ?? []).length > 0 && <Segmented label="Loại mẫu" role="tab" value={tab} onChange={setTab} fill items={[{ value: "all", label: "Tất cả", count: (q.data ?? []).length }, { value: "mine", label: "Của tôi", count: mine.length }, { value: "tree", label: "Mẫu chung", count: shared.length }]} />}
         {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được mẫu" /> : (q.data ?? []).length === 0 ? (
           <EmptyState title="Chưa có mẫu nào" hint="Mở cài đặt của một list rồi chọn Lưu thành mẫu." />
         ) : groups.filter((g) => g.items.length > 0).map((g) => (
@@ -68,11 +73,12 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
             <ul className="rounded-[10px] border border-border-soft">
               {g.items.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-soft px-3 py-2 last:border-b-0" data-testid="template-row">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ai-bg text-ai"><ListChecks size={15} aria-hidden /></span>
                   <div className="min-w-0 flex-1 basis-48">
                     <div className="truncate text-sm font-medium">{t.name}</div>
                     <div className="text-xs text-muted-foreground">{t.tasks} việc · {t.sections} nhóm · {t.fields} trường{t.scope === "tree" && t.owner_name ? ` · ${t.owner_name}` : ""}</div>
                   </div>
-                  {t.scope === "tree" && <Badge>{scopeText(t.scope)}</Badge>}
+                  <Badge tone={t.scope === "tree" ? "ai" : "muted"}>{t.scope === "tree" ? "Mẫu chung" : "Của tôi"}</Badge>
                   <div className="flex flex-wrap gap-1.5">
                     <Button variant="secondary" data-testid="template-make" onClick={() => setMake(t)}>Tạo list</Button>
                     <Menu trigger={<button type="button" aria-label={`Thao tác với mẫu ${t.name}`} data-testid="template-menu" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><MoreHorizontal size={16} aria-hidden /></button>}>

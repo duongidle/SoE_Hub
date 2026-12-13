@@ -1,5 +1,5 @@
 // Form configuration `soe-form/1` as the web sees it, and the pure helpers shared by the editor and the filler (design module7 2, 8).
-import { api } from "@/lib/api";
+import { apiList } from "@/lib/api";
 import type { TaskOptions } from "./task-options-model";
 
 export type Cond = { field: string; op: string; value?: unknown } | { and: Cond[] } | { or: Cond[] };
@@ -245,8 +245,17 @@ export interface FormBrief {
   access: "public" | "all_accounts" | "selected"; audience: { user_ids: string[]; team_ids: string[]; roles: string[]; guest_ids: string[]; guest_presets: string[] };
   options: { one_per_user?: boolean; open_at?: string | null; close_at?: string | null; max_responses?: number | null; closed_message?: string | null; graders?: string[]; tasks?: TaskOptions };
   notify_new_response: boolean; table_id: string | null; table_name: string | null; datahub_id: string | null; published_version: number; has_unpublished: boolean; is_quiz: boolean; response_count: number; last_response_at: string | null; version: number; deleted_at: string | null;
+  /** Figures of the list (server: formStats). pending_grade and avg_score are null for a form that is not a quiz. */
+  responses_7d: number; pending_grade: number | null; avg_score: number | null; avg_score_max: number | null;
+  link_enabled: boolean; last_nudge_at: string | null;
 }
 export interface FormDetail extends FormBrief { draft: FormConfig; published: FormConfig | null; disabled_question_ids: string[]; max_columns: number | null }
 export interface PublishIssue { code: string; message: string; block_id?: string; column?: string }
 export const formKeys = { list: (trashed: boolean) => ["forms", trashed] as const, one: (id: string) => ["form", id] as const, targets: ["form-targets"] as const };
-export const listForms = (trashed = false) => api<FormBrief[]>("GET", `/forms${trashed ? "?trashed=true" : ""}`);
+/** Figures of the strip on top of the list, over ALL forms of the scope (server: `listStats`). avg_score: pooled over graded sheets, scale 100, null when none. */
+export interface FormListStats { open: number; responses_7d: number; responses_total: number; drafts: number; quiz_forms: number; pending_grade: number; avg_score: number | null }
+export interface FormList { items: FormBrief[]; stats: FormListStats }
+export const listForms = async (trashed = false): Promise<FormList> => {
+  const r = await apiList<FormBrief>(`/forms${trashed ? "?trashed=true" : ""}`);
+  return { items: r.data, stats: (r as unknown as { stats: FormListStats }).stats };
+};

@@ -398,6 +398,8 @@ export const WorkloadStaffOut = z.object({
   people: z.array(z.object({
     id: Id, full_name: z.string(), shift: z.object({ start: z.string(), end: z.string(), is_default: z.boolean() }),
     planned_min: z.number().int(), capacity_min: z.number().int(), private_min: z.number().int(), overloaded_days: z.number().int(), no_estimate: z.number().int(), unscheduled: z.number().int(), overdue: z.number().int(), truncated: z.boolean(),
+    /** Every day of the range (same days and numbers as `workspace.workload.get`): the staff heat map reads these, it does not recompute. `overloaded` is the flag counted by `overloaded_days`. */
+    days: z.array(z.object({ date: z.string(), planned_minutes: z.number().int(), capacity_minutes: z.number().int(), overloaded: z.boolean() })),
   })),
 });
 
@@ -431,7 +433,7 @@ export async function workloadStaff(ctx: Ctx, i: z.output<typeof WorkloadStaffIn
   const range = { from: first, to: addDays(first, i.days - 1) };
   for (const p of pageIds) {
     const w = all.get(p.id)!;
-    rows.push({ id: p.id, full_name: p.full_name, shift: w.shift, planned_min: w.total_planned_min, capacity_min: w.total_capacity_min, private_min: w.days.reduce((n, d) => n + d.private_min, 0), overloaded_days: w.overloaded_days, no_estimate: w.no_estimate, unscheduled: w.unscheduled, overdue: w.overdue, truncated: w.truncated });
+    rows.push({ id: p.id, full_name: p.full_name, shift: w.shift, planned_min: w.total_planned_min, capacity_min: w.total_capacity_min, private_min: w.days.reduce((n, d) => n + d.private_min, 0), overloaded_days: w.overloaded_days, no_estimate: w.no_estimate, unscheduled: w.unscheduled, overdue: w.overdue, truncated: w.truncated, days: w.days.map((d) => ({ date: d.date, planned_minutes: d.planned_min, capacity_minutes: d.capacity_min, overloaded: d.overloaded })) });
   }
   return { ...range, total: people.length, page: i.page, page_size: STAFF_PAGE_SIZE, people: rows };
 }

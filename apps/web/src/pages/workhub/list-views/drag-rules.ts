@@ -235,7 +235,7 @@ export function decideDueEdit(t: Pick<Task, "status" | "due_date" | "assigner_id
 
 export type MatrixCellId = "q1" | "q2" | "q3" | "q4";
 export const MATRIX_CELLS: MatrixCellId[] = ["q1", "q2", "q3", "q4"];
-export const MATRIX_LABEL: Record<MatrixCellId, string> = { q1: "Quan trọng, gấp", q2: "Quan trọng, chưa gấp", q3: "Gấp, ít quan trọng", q4: "Chưa gấp, ít quan trọng" };
+export const MATRIX_LABEL: Record<MatrixCellId, string> = { q1: "Gấp và quan trọng", q2: "Quan trọng, chưa gấp", q3: "Gấp, chưa quan trọng", q4: "Không gấp, không quan trọng" };
 export const axesOf = (c: MatrixCellId): { important: boolean; urgent: boolean } => ({ important: c === "q1" || c === "q2", urgent: c === "q1" || c === "q3" });
 
 export type MatrixDrop =

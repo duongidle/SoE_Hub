@@ -1,5 +1,5 @@
 import { idFromPath, idToPath } from "@soe/shared";
-import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Plus, Send, StickyNote, Timer, Users, Video } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarRange, ChartColumn, Gauge, Inbox, LayoutList, ListChecks, ListTodo, Menu as MenuIcon, Plus, Send, StickyNote, Timer, Users, Video } from "lucide-react";
 import { useCommands, VIEW_SHORTCUTS } from "@/components/command-palette";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, PageTitle, Select } from "@/components/ui/form";
@@ -8,13 +8,17 @@ import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { OpenTaskCtx, shownTaskOrder } from "./actions-context";
-import { useInboxCount, useInboxPrefs, useSavedViews, useTags } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { apiList, qs } from "@/lib/api";
+import { useInboxCount, useInboxPrefs, useList, useSavedViews, useTags, WS } from "./api";
+import type { Task } from "./types";
 import { useDocked, useWideNav } from "./docked";
+import { PathIcon, PATHS } from "./mock-icons";
 import { SideViews } from "./saved-views";
 import { SideTags } from "./side-tags";
 import { DealTasksScreen } from "./deal-screen";
 import { FieldsEditor } from "./list-fields";
-import { ListPage } from "./list-page";
+import { ListPage, viewOf } from "./list-page";
 import { ListsOverviewScreen } from "./lists-overview";
 import { MobileLists, SideLists } from "./side-lists";
 import { addDays, vnToday } from "./model";
@@ -39,13 +43,31 @@ const CLEAR = { viec: "", list: "", tab: "", xem: "", sv: "", tag: "", td: "" };
 const TITLE: Record<View, string> = { inbox: "Inbox", today: "Hôm nay", week: "7 ngày tới", mine: "Việc của tôi", assigned: "Tôi giao", meetings: "Họp", lists: "Các list", deal: "Việc theo deal", staff: "Nhân viên của tôi", focus: "Focus", sticky: "Sticky note", summary: "Summary", workload: "Workload" };
 const ICON: Record<View, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>> = { inbox: Inbox, today: CalendarCheck, week: CalendarRange, mine: ListTodo, assigned: Send, meetings: Video, lists: LayoutList, deal: Briefcase, staff: Users, focus: Timer, sticky: StickyNote, summary: ChartColumn, workload: Gauge };
 
+/** The number beside a smart list: the total the server sends for the same query as the screen (open tasks, one row asked). */
+function useSmartCounts(me: string, today: string): Partial<Record<View, number>> {
+  const defs: [View, Record<string, string>][] = [
+    ["today", { assignee_id: me, due_to: today }],
+    ["week", { assignee_id: me, due_from: today, due_to: addDays(today, 7) }],
+    ["mine", { assignee_id: me }],
+    ["assigned", { assigner_id: me }],
+    ["meetings", { assignee_id: me, kind: "meeting" }],
+  ];
+  const q = useQuery({
+    queryKey: [WS, "smart-counts", me, today],
+    enabled: !!me,
+    staleTime: 30_000,
+    queryFn: async () => Object.fromEntries(await Promise.all(defs.map(async ([v, p]) => [v, (await apiList<Task>(`/workspace/tasks${qs({ ...p, status: "open", limit: 1, include_total: true })}`)).total ?? 0] as const))) as Partial<Record<View, number>>,
+  });
+  return q.data ?? {};
+}
+
 /** The screens fed by one task query; `me` is the signed-in person. */
 function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpec {
   switch (view) {
     case "inbox":
-      return { id: "inbox", title: TITLE.inbox, path: "/workspace/inbox", params: {}, grouping: "flat", inbox: true, defaults: { assigneeId: me }, emptyTitle: "Inbox trống" };
+      return { id: "inbox", title: TITLE.inbox, path: "/workspace/inbox", params: {}, grouping: "flat", inbox: true, defaults: { assigneeId: me }, emptyTitle: "Inbox trống", emptyHint: "Mọi việc đã đủ list, hạn, ưu tiên và người nhận." };
     case "today":
-      return { id: "today", title: TITLE.today, path: "/workspace/tasks", params: { assignee_id: me, due_to: today }, grouping: "due", defaults: { assigneeId: me, dueDate: today }, emptyTitle: "Hôm nay không có việc" };
+      return { id: "today", title: TITLE.today, path: "/workspace/tasks", params: { assignee_id: me, due_to: today }, grouping: "due", defaults: { assigneeId: me, dueDate: today }, emptyTitle: "Hôm nay không có việc", emptyHint: "Thêm việc cho hôm nay, hoặc xem 7 ngày tới." };
     case "week":
       return { id: "week", title: TITLE.week, path: "/workspace/tasks", params: { assignee_id: me, due_from: today, due_to: addDays(today, 7) }, grouping: "due", defaults: { assigneeId: me }, emptyTitle: "7 ngày tới không có việc" };
     case "mine":
@@ -57,16 +79,38 @@ function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpe
   }
 }
 
-const TOOLS: View[] = ["workload", "focus", "sticky", "summary", "staff"];
+const TOOLS: View[] = ["focus", "sticky", "workload", "summary", "staff"];
+/** The colour of the icon of a smart list (as in the mockup). */
+const TONE: Partial<Record<View, string>> = { inbox: "text-primary", today: "text-ok", week: "text-ai", mine: "text-info", assigned: "text-warn", deal: "text-teal", meetings: "text-pink" };
 const SMART: View[] = ["inbox", "today", "week", "mine", "assigned", "meetings", "deal"];
 
-function SideItem({ active, onClick, icon: Icon, label, count, testid }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>; label: string; count?: number; testid?: string }) {
+function SideItem({ active, onClick, icon: Icon, path, tone, label, count, testid, phoneHidden }: { active: boolean; onClick: () => void; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>; /** The icon as drawn in the mockup (wins over `icon`). */ path?: string; tone?: string; label: string; count?: number; testid?: string; /** Already in the bottom bar of a phone. */ phoneHidden?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} data-testid={testid} className={cn("flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] transition-colors lg:w-full sm:min-h-9", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
-      <Icon size={16} aria-hidden className={active ? "" : "text-muted-foreground"} />
+    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} data-testid={testid} className={cn("flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2 text-left text-[13px] transition-colors lg:w-full sm:h-[34px] sm:min-h-[34px]", phoneHidden && "max-sm:hidden", active ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
+      <span className={cn("grid w-[18px] place-items-center", path ? tone : active ? "" : "text-muted-foreground")}>{path ? <PathIcon d={path} size={16} /> : <Icon size={16} aria-hidden />}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {!!count && <span className="text-xs tabular-nums text-faint" data-testid={`${testid}-count`}>{count}</span>}
     </button>
+  );
+}
+
+const PHONE_TABS: View[] = ["today", "inbox", "week", "focus"];
+
+/** The bottom bar of a phone: Hôm nay, Inbox (with its count), 7 ngày tới, Focus. Every tab is 48px tall; the rest of the screens stay in the strip above. */
+function PhoneTabs({ view, count, inboxName, onGo }: { view: View | "list"; count: number; inboxName: string; onGo: (v: View) => void }) {
+  return (
+    <nav aria-label="Workhub trên điện thoại" data-testid="phone-tabs" className="grid shrink-0 grid-cols-4 border-t border-border-soft bg-card px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 sm:hidden">
+      {PHONE_TABS.map((v) => {
+        const Icon = ICON[v];
+        const label = v === "inbox" ? inboxName : v === "week" ? "7 ngày" : TITLE[v];
+        return (
+          <button key={v} type="button" onClick={() => onGo(v)} aria-current={view === v ? "page" : undefined} data-testid={`tab-${v}`} className={cn("flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium", view === v ? "text-primary" : "text-muted-foreground")}>
+            <span className="relative"><Icon size={22} aria-hidden />{v === "inbox" && count > 0 && <span className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 text-primary-foreground tabular-nums">{count > 99 ? "99+" : count}</span>}</span>
+            {label}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -75,10 +119,9 @@ function ToolIcons({ items, view, onGo }: { items: View[]; view: string; onGo: (
   return (
     <div role="toolbar" aria-label="Công cụ" className="mb-2 flex gap-0.5 border-b border-border-soft px-1 pb-2.5">
       {items.map((v) => {
-        const Icon = ICON[v];
         return (
           <button key={v} type="button" onClick={() => onGo(v)} aria-label={TITLE[v]} title={TITLE[v]} aria-current={view === v ? "page" : undefined} data-testid={`nav-${v}`} className={cn("grid h-8 flex-1 place-items-center rounded-lg", view === v ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-            <Icon size={17} aria-hidden />
+            <PathIcon d={PATHS[v as keyof typeof PATHS]} size={17} />
           </button>
         );
       })}
@@ -91,12 +134,15 @@ export function WorkhubPage() {
   const me = useMe().data;
   const [u, setU] = useUrlState(URL_DEFAULTS);
   const [adding, setAdding] = useState(false);
+  const [phoneMenu, setPhoneMenu] = useState(false);
   const [treeFields, setTreeFields] = useState(false);
   const inbox = useInboxCount();
   const inboxPrefs = useInboxPrefs();
   const docked = useDocked();
   const wideNav = useWideNav();
   const listId = u.list ? idFromPath(u.list) : null;
+  const listQ = useList(listId);
+  const listView = listQ.data ? viewOf(u.xem, listQ.data) : null;
   const svId = !listId && u.sv ? idFromPath(u.sv) : null;
   const tagId = !listId && !svId && u.tag ? idFromPath(u.tag) : null;
   const savedViews = useSavedViews(undefined, !!svId);
@@ -108,6 +154,7 @@ export function WorkhubPage() {
   const canStaff = roles.includes("leader") || roles.includes("manager");
   const isManager = roles.includes("manager");
   const today = vnToday();
+  const counts = useSmartCounts(uid, today);
 
   // "?them=1" (the palette's "Thêm việc" from another page) opens the add box; "?xl=1" opens Xử lý Inbox (TaskScreen); closing either clears the address.
   const addOpen = adding || u.them === "1";
@@ -151,7 +198,7 @@ export function WorkhubPage() {
     return !OWN.includes(view as View) && view !== "list" ? specFor(view as Exclude<View, Own>, uid, today) : null;
   }, [me, view, uid, today, listId, svId, tagId, savedName, tagPath]);
   const quickDefaults: QuickDefaults = listId ? { assigneeId: uid, listId } : (spec?.defaults ?? { assigneeId: uid });
-  const go = (v: View) => setU({ v, ...CLEAR });
+  const go = (v: View) => { setPhoneMenu(false); setU({ v, ...CLEAR }); };
   const roleOk = !!me && (me.permissions.includes("workspace:task:read"));
   if (me && !roleOk) return <NoAccessState hint="Workhub dành cho Manager, Leader và nhân viên. Tài khoản của bạn không dùng mục này." />;
   const active = view === "list" ? "" : svId ? (savedName ?? "Bộ lọc") : tagId ? (tagPath ? `#${tagPath}` : "Tag") : TITLE[view];
@@ -163,16 +210,17 @@ export function WorkhubPage() {
     <OpenTaskCtx.Provider value={taskId}>
     <div className="flex min-h-0 flex-1 flex-col bg-card lg:flex-row" data-testid="workhub">
       <PageTitle>Workhub</PageTitle>
-      <nav aria-label="Workhub" className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5">
+      <nav aria-label="Workhub" className={cn("no-scrollbar shrink-0 gap-1 overflow-x-auto px-3 py-2 lg:w-[236px] lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:border-r lg:border-border-soft lg:px-2.5 lg:py-3.5", phoneMenu ? "flex" : "max-sm:hidden sm:flex")}>
         {wideNav && <ToolIcons items={tools} view={view} onGo={go} />}
-        {SMART.map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : undefined} onClick={() => go(v)} />)}
-        {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
-        <SideLists listId={listId} canShared={canStaff} onPick={(id) => setU({ ...CLEAR, list: idToPath(id) })} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
+        {SMART.map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} path={PATHS[v as keyof typeof PATHS]} tone={TONE[v]} label={v === "inbox" ? (inboxPrefs.data?.name ?? TITLE[v]) : TITLE[v]} count={v === "inbox" ? (inbox.data ?? 0) : counts[v]} onClick={() => go(v)} />)}
+        {!wideNav && [...tools, "lists" as View].map((v) => <SideItem key={v} phoneHidden={PHONE_TABS.includes(v)} testid={`nav-${v}`} active={view === v && plain} icon={ICON[v]} label={TITLE[v]} onClick={() => go(v)} />)}
+        <SideLists listId={listId} canShared={canStaff} onPick={(id) => { setPhoneMenu(false); setU({ ...CLEAR, list: idToPath(id) }); }} onOverview={() => go("lists")} overviewActive={view === "lists" && plain} onTreeFields={isManager ? () => setTreeFields(true) : undefined} />
         <div className="hidden lg:block"><SideTags activeId={tagId} onPick={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /><SideViews activeId={svId} onPick={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-[420px]">
-        <div className="px-4 pt-2 sm:px-6 lg:hidden"><MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} /></div>
-        <div className="px-4 pt-2 sm:px-6 lg:hidden"><MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
+        <div className="px-3 pt-1 sm:hidden"><button type="button" aria-label="Danh mục Workhub" aria-expanded={phoneMenu} data-testid="phone-menu" onClick={() => setPhoneMenu((x) => !x)} className="grid size-11 place-items-center rounded-lg text-foreground hover:bg-muted"><MenuIcon size={20} aria-hidden /></button></div>
+        <div className={cn("px-4 pt-2 sm:px-6 lg:hidden", !phoneMenu && "max-sm:hidden")}><MobileLists listId={listId} onPick={(id) => setU(id ? { ...CLEAR, list: idToPath(id) } : { ...CLEAR, v: "today" })} /></div>
+        <div className={cn("px-4 pt-2 sm:px-6 lg:hidden", !phoneMenu && "max-sm:hidden")}><MobileExtras svId={svId} tagId={tagId} onSaved={(id) => setU({ ...CLEAR, sv: idToPath(id) })} onTag={(id) => setU({ ...CLEAR, tag: idToPath(id) })} /></div>
         {me && !spec && !listId && view === "staff" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><StaffScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
         {me && !spec && !listId && view === "lists" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><ListsOverviewScreen onOpen={(id) => setU({ ...CLEAR, list: idToPath(id) })} /></div>}
         {me && !spec && !listId && view === "deal" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><DealTasksScreen me={uid} onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
@@ -184,8 +232,10 @@ export function WorkhubPage() {
         {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} />}
         {me && listId && <div className={padded}><ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>}
       </div>
+      {!taskId && docked && !!me && view !== "inbox" && (!!spec || (!!listId && u.tab !== "tq" && u.tab !== "tl" && listView === "list")) && <aside aria-label="Chi tiết việc" data-testid="task-dock-empty" className="hidden w-[400px] shrink-0 flex-col items-center justify-center gap-1 border-l border-border-soft bg-card px-8 text-center text-[13px] text-muted-foreground lg:flex"><PathIcon d={PATHS.today} size={22} className="text-faint" />Chọn một việc để xem chi tiết</aside>}
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} docked={docked} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
-      <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-4 right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
+      <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
+      {me && <PhoneTabs view={listId || svId || tagId ? "list" : view} count={inbox.data ?? 0} inboxName={inboxPrefs.data?.name ?? TITLE.inbox} onGo={go} />}
       {treeFields && <Modal title="Trường tuỳ chỉnh mặc định của cây" open onClose={() => setTreeFields(false)} wide><FieldsEditor listId={null} canEdit={isManager} /></Modal>}
       <QuickAddModal open={addOpen} onClose={() => { setAdding(false); setU({ them: "" }); }} defaults={quickDefaults} />
     </div>

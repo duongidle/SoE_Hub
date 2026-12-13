@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+import { useCrumbs } from "@/lib/page-chrome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { CalendarCheck, ChevronDown, ChevronUp, LayoutDashboard, MoreHorizontal, Pencil, Plus, Settings2, Table2, Trash2, Wallet } from "lucide-react";
@@ -42,6 +44,7 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
   const meQ = useMe();
   const me = meQ.data;
   const current = home.tables.find((t) => t.id === tableId);
+  useCrumbs(dashboard ? "Dashboard" : current?.name);
   const canTemplate = can(me, "datahub:template:write");
   const roles = me?.user.roles ?? [];
   // "Cho phép leader sửa deal của tôi" matters to someone who has a Leader (a User, or a Leader with a Manager).
@@ -65,7 +68,7 @@ function DealBody({ home, tableId, dashboard }: { home: { datahub_id: string | n
       {/* The three pages next to the tables: the first two are quiet buttons of the top bar, Template goes into the "..." menu (the page has no main button of its own: the table brings "Thêm dòng"). Bảng and Dashboard are in the left bar (V1-D). */}
       <PageTitle items={items}>Quản lý Deal</PageTitle>
       <DealSide home={home} currentId={dashboard ? undefined : tableId} dashboard={dashboard} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6">
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", dashboard || home.tables.length === 0 || !current ? "gap-3 px-4 py-3 sm:px-6" : "")}>
         {dashboard ? (
           period.loading ? <Skeleton className="h-64 w-full" /> : <DealDashboard home={home} period={period} periodButton={<PeriodButton state={period} scope={scope} showRule={false} />} />
         ) : home.tables.length === 0 ? (

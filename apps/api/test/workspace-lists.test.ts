@@ -406,3 +406,23 @@ describe("transfer (design module10 11)", () => {
     expect(hist.some((h: { field: string; new: string }) => h.field === "assignee_id" && h.new === A2)).toBe(true);
   });
 });
+
+describe("open_count of a list (V1-R1)", () => {
+  it("counts the open tasks the viewer may see, like the task list does; done tasks are not counted", async () => {
+    const l = await call("userA2")("workspace.list.create", { name: uniq("Đếm") });
+    await call("userA2")("workspace.list.member.set", { id: l.id, user_id: org.userA1.id, role: "member" });
+    const mine = await call("userA2")("workspace.task.create", { name: "Việc của quản lý", assignee_id: org.userA2.id, list_id: l.id });
+    await call("userA2")("workspace.task.create", { name: "Việc thứ hai của quản lý", assignee_id: org.userA2.id, list_id: l.id });
+    await call("userA1")("workspace.task.create", { name: "Việc của thành viên", assignee_id: org.userA1.id, list_id: l.id });
+    const done = await call("userA2")("workspace.task.create", { name: "Việc đã xong", assignee_id: org.userA2.id, list_id: l.id });
+    await call("userA2")("workspace.task.status", { id: done.id, status: "done", version: done.version }).catch(() => undefined);
+    const countOf = async (w: Who) => ((await call(w)("workspace.list.list", {})).items as { id: string; open_count: number }[]).find((x) => x.id === l.id)?.open_count;
+    for (const w of ["userA1", "userA2"] as const) {
+      const seen = ((await call(w)("workspace.task.list", { status: "open", list_id: l.id, limit: 200 })) as { items: { id: string }[] }).items.length;
+      expect(await countOf(w)).toBe(seen);
+    }
+    expect(await countOf("userA2")).toBeGreaterThanOrEqual(3);    expect(mine.id).toBeTruthy();
+    // a person who cannot open the list does not get it, so there is no number to leak
+    expect(await countOf("userB1")).toBeUndefined();
+  });
+});
