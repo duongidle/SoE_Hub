@@ -319,3 +319,7 @@ Code: `apps/api/src/scripts/test-system-b/{ops,charts,activity}.ts`.
 - **Nhóm theo thời gian khi `to_end`:** các ngày trước đầu kỳ dồn vào nhóm đầu (ngày được kẹp bằng `GREATEST(ngày, đầu kỳ)` trước khi chia nhóm). Khi so kỳ trước (`compare`), kẹp theo đầu của kỳ trước rồi mới dịch cho thẳng hàng. Lý do: tổng các nhóm bằng đúng số của "đến cuối kỳ", không mất dòng nào.
 - Web: ô cấu hình biểu đồ (`chart-config.tsx`) có "Kiểu khớp kỳ": "Trong kỳ" / "Đến cuối kỳ" (hiện khi đã chọn khoảng thời gian).
 - Test: `apps/api/test/metrics-engine.test.ts` (mục `to_end`: quý này, quý trước, between, period, không range, nhóm theo tháng, so kỳ trước).
+
+## Tín hiệu tải lại cho người xem qua chia sẻ (14/12/2026)
+- Nguyên nhân: `metrics.data.changed` chỉ gửi tới `datahubAudience` (chủ và người có chia sẻ datahub). Người được chia sẻ RIÊNG một dashboard (`mt_dashboard_shares`, không có chia sẻ datahub) và Guest có quyền dashboard không nằm trong danh sách nên không nhận tín hiệu, dashboard không tự tải lại.
+- Sửa ở gốc: `dashboardAudience` (`metrics/invalidate.ts`) = `datahubAudience` + người nhận chia sẻ dashboard của datahub + Guest có quyền `dashboard` kênh web từ chủ datahub khi có dashboard `guest_visible`. Tín hiệu vẫn chỉ mang mã datahub (đã nằm trong dashboard họ mở), không mang giá trị; kênh SSE vẫn lọc theo `audience` nên không lộ gì thêm. Test: `metrics-share-3c2.test.ts` cuối file.

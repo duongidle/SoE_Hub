@@ -13,10 +13,12 @@ import { ApiClient, createAdmin, seedPeople } from "./seed";
 test.describe.configure({ mode: "serial" });
 
 let p: ProjectName;
+/** `--repeat-each`: every repetition makes its own people (an email belongs to one account). */
+let rep = "";
 const phone = () => p === "phone";
 const PASSWORD = () => `Kiem-thu-dh-${p}-7391`;
-const email = (who: string) => `${p}.dh${who}@base.vn`;
-const longEmail = () => `${p}.bartholomew.fitzgerald-northwind-holdings@base.vn`;
+const email = (who: string) => `${p}${rep}.dh${who}@base.vn`;
+const longEmail = () => `${p}${rep}.bartholomew.fitzgerald-northwind-holdings@base.vn`;
 const COL = { name: 0, revenue: 1, rate: 2, date: 3, called: 4, rating: 5, stage: 6, source: 7, owner: 8, note: 9, qty: 10, double: 11, unit: 12, rowId: 13 };
 
 let owner: Session;
@@ -32,6 +34,7 @@ const ROOT = path.join(process.cwd(), "../..");
 
 test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
+  rep = info.repeatEachIndex ? `r${info.repeatEachIndex}` : "";
   const admin = await createAdmin(API, email("admin"), `Admin DH ${p}`, PASSWORD(), ROOT);
   ids = await seedPeople(
     API,

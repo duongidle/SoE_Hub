@@ -185,6 +185,28 @@ export class TableSession {
     this.savingListeners.add(fn);
     return () => this.savingListeners.delete(fn);
   };
+  /** Edits sent and not answered yet: token → row id → the cells it wrote. An answer to an earlier edit of the same row must not wipe the cells a later one shows. */
+  private editsInFlight = new Map<number, Map<string, Record<string, unknown>>>();
+  private editToken = 0;
+
+  /** The rows as the server answered, with the cells of the other edits still in flight laid back over them (a later cell shows at once and stays). */
+  private overlayInFlight(rows: Row[], ownToken: number): Row[] {
+    if (this.editsInFlight.size === 0) return rows;
+    return rows.map((r) => {
+      let data: Record<string, unknown> | null = null;
+      for (const [token, byRow] of this.editsInFlight) {
+        const mine = token === ownToken ? undefined : byRow.get(r.id);
+        if (!mine) continue;
+        data ??= { ...r.data };
+        for (const [k, v] of Object.entries(mine)) {
+          if (v === null || v === undefined) delete data[k];
+          else data[k] = v;
+        }
+      }
+      return data ? { ...r, data } : r;
+    });
+  }
+
   private track<T>(p: Promise<T>): Promise<T> {
     this.saving++;
     this.savingListeners.forEach((f) => f());
@@ -256,17 +278,21 @@ export class TableSession {
 
     const ops = [...byRow].map(([id, it]) => ({ op: "update", id, data: it.data, base: it.base }));
     const applied: string[] = [];
+    const token = ++this.editToken;
+    this.editsInFlight.set(token, new Map([...byRow].map(([id, it]) => [id, it.data])));
     try {
       for (let i = 0; i < ops.length; i += BATCH) {
         const chunk = ops.slice(i, i + BATCH);
         const res = await this.track(batchRows(this.table.id, chunk));
-        this.store.patch(res.results.map((r) => r.row).filter((r): r is Row => !!r));
+        this.store.patch(this.overlayInFlight(res.results.map((r) => r.row).filter((r): r is Row => !!r), token));
         applied.push(...chunk.map((c) => c.id));
       }
     } catch (e) {
-      // Whatever was not written goes back to what it was.
-      this.store.patch([...originals].filter(([id]) => !applied.includes(id)).map(([, r]) => r));
+      // Whatever was not written goes back to what it was (the cells of other edits still in flight stay).
+      this.store.patch(this.overlayInFlight([...originals].filter(([id]) => !applied.includes(id)).map(([, r]) => r), token));
       throw e;
+    } finally {
+      this.editsInFlight.delete(token);
     }
 
     const forward = [...byRow].map(([id, it]) => ({ id, data: it.data, base: it.base }));

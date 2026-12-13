@@ -1258,3 +1258,6 @@ Tên hiển thị của skill AI Hub (Module 8 mục 4.1, Dương 14/12).
 - API: `skill.package.save|submit` nhận `display_name`; `search` (thẻ), `get` và `mine` trả `display_name` (`mine` lấy từ nội dung bản đang sửa nên nháp chưa xuất bản cũng có). MCP `skill_search|skill_get` trả, `skill_submit` nhận.
 - Web: tiêu đề = `display_name` nếu có, dưới là `name` chữ nhỏ mono màu muted (thẻ, "Mới trong tuần", "Dùng nhiều" qua `WeekItem.sub`, drawer chi tiết, Skill của tôi). Form tải lên có ô "Tên hiển thị"; khi sửa, ô nạp tên hiện có và chỉ gửi nếu người dùng đã động vào.
 - Dữ liệu dev: 18 skill đã xuất bản được điền bằng SQL một lần (không commit). Seed ngoài repo `../SoE_hub_seed/skills/index.json` có `display_name` cho cả 20 skill; `test-system-b/library.ts` đọc và gửi.
+
+## Hộp chia sẻ: hàng Chủ sở hữu (14/12/2026)
+- `OwnerRow` (`share-parts.tsx`) có dòng email như `PersonAccess` (luôn có chỗ cho dòng đó, kể cả trống), nên cao bằng các hàng khác.
