@@ -113,6 +113,7 @@ Viết bằng engine công thức của Module 2, tham chiếu chỉ số khác 
 - Khoảng tương đối: tháng này, quý trước, 12 tháng gần nhất…
 - **So sánh:** với kỳ trước, với cùng kỳ năm trước.
 - **Luỹ kế:** cộng dồn theo thời gian.
+- **Kiểu khớp kỳ** (thêm 13/12/2026, GitHub issue #3): cột thời gian của chỉ số khớp **"trong kỳ"** (mặc định, đầu kỳ ≤ ngày ≤ cuối kỳ) hoặc **"đến cuối kỳ"** (ngày ≤ cuối kỳ, không giới hạn đầu kỳ). Dùng cho forecast gồm đợt quá hạn từ kỳ trước (Module 4 mục 11).
 - **Cohort:** nhóm theo kỳ bắt đầu (ví dụ tháng nhận deal), kèm điều kiện "chỉ tính cohort đủ trưởng thành". Công thức winrate theo cycle cụ thể chốt ở Module 4.
 
 ### 5.4 Phân nhóm, mục tiêu, snapshot, outlier

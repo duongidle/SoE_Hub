@@ -3,6 +3,7 @@
 > Trạng thái: **Đã chốt** · 19/11/2026 (bản nháp vòng 2 ngày 18/11, Dương chốt nguyên bản).
 > Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Ngăn chi tiết deal có mục Việc và Bình luận; template Deals có cột Việc tiếp theo, Hạn việc tiếp theo (vai trò `viec_tiep_theo`, `han_viec_tiep_theo`, hệ thống điền); view "Chưa có việc tiếp theo"; màn Việc theo deal ở Workhub (Module 10 mục 5.1).
 > **Sửa 19/11/2026 lần 2, Dương chốt toàn bộ cùng ngày (sau khi hỏi Manager):** nguyên tắc dữ liệu là công thức, chức năng thuộc module (mục 1.5); Người tham gia lên lớp Cơ bản; bảng Tiền về; thanh toán và com theo đợt, deal chỉ Won khi tiền về, Sổ com, chốt kỳ gộp khoá kỳ với chốt com, ghép tiền về (mục 7 viết lại); Closing date do hệ thống điền, thêm Ngày dự kiến chốt, bỏ cột `Không tính vào báo cáo`, % com tính trên com sale (mục 4, 5, 9, 10, 11, 12); chuyển vai trò cột khi kỳ đã chốt, vai trò trong dashboard (mục 3.7, 13).
+> **Sửa 13/12/2026 (Dương chốt, theo góp ý của Linh, GitHub issue #2):** `Tỉ lệ SoE` là **mức tối thiểu**, không còn là trần; thêm cột `% com SoE theo Request`; `Data` tính KPI, com như phần mềm; com cố định cho POD Express; forecast kỳ hiện tại gồm đợt quá hạn từ kỳ trước; tên cột % com ghi rõ "trên cái gì" (mục 4.1, 4.5, 6, 7.2, 9, 11, 12, 14). Mô hình 1 pháp nhân = 1 deal, CR theo Meeting done, đồng bộ tiền về từ BPM: dời sang đợt nối BPM (mục 14).
 > Không ghi số của chính sách thật vào file này (repo public); số nằm trong `examples/` và trong dữ liệu chính sách của hệ thống.
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, lịch sử dòng, khoá kỳ, snapshot, outbox), [Module 1](module1-tai-khoan-phan-quyen.md) (cây tổ chức, phạm vi deal, Guest, chuyển giao), [Module 2](module2-datahub.md) (engine bảng, nguồn cột, công thức, liên kết, view), [Module 3](module3-metric-dashboard.md) (chỉ số, dashboard, snapshot trong chỉ số).
 > Đổi bởi [Module 7](module7-dynamic-form.md) (chốt 19/11/2026): datahub "Quản lý Deal" không làm đích và không làm nguồn dữ liệu của Form (mở rộng mục 15).
@@ -274,7 +275,8 @@ Thêm vào lớp Cơ bản vì hệ thống cần:
 |---|---|---|
 | 16 | Mã deal | Công thức, tự ra khi có dòng mới: `="D-"&TEXT(ROW_NO(), "000000")`. Tạm thời chưa bắt Manager quản lý theo mã; sau này đổi cách đặt mã thì sửa công thức. Sửa công thức thì mã của **mọi** deal đổi theo, nên trình sửa cảnh báo trước. API, liên kết và lịch sử dùng `id` của dòng, không dùng mã này, nên đổi mã không làm hỏng dữ liệu |
 | 17 | **Người tham gia** | Người dùng có thuộc tính (mục 4.5). **Lớp Cơ bản: mọi người thấy, chỉ Manager sửa** (sửa 19/11 lần 2). Mọi người tham gia thấy tên, vai trò, % doanh thu, % com của nhau, để biết deal chia cho mình và người khác bao nhiêu. Thay cho cột `Thành viên deal` cũ |
-| 17e | Tổng % com đã chia | Tự điền, giá trị chung. Cảnh báo khi khác mức trần `Tỉ lệ SoE` |
+| 17e | Tổng % com đã chia | Tự điền, giá trị chung. Cảnh báo khi dưới mức tối thiểu `Tỉ lệ SoE` hoặc khác `% com SoE theo Request` (sửa 13/12/2026) |
+| 17f | % com SoE theo Request | Phần trăm, giá trị chung, lớp Cơ bản. Tổng % com của SoE mà BC chốt trong request; nhập tay hoặc từ BPM/API. Trống thì không so (thêm 13/12/2026) |
 | 17f | Số đợt, Số đợt đã về | Rollup từ Đợt thanh toán |
 | 17a | Vai trò của tôi (cột hỗ trợ tính) | Nhãn `Leading` / `Associate` / `Advisor`, tự điền, mỗi người một giá trị (mục 4.5) |
 | 17b | % doanh thu của tôi | Phần trăm, tự điền, mỗi người một giá trị |
@@ -342,7 +344,7 @@ Kiểm chứng `Disqualified`: trong `Raw PODPS`, deal Disqualified chỉ dừng
 - Chọn ai thì deal hiện trong bảng Deals của người đó. Hệ thống **gửi dữ liệu xuống**: tự điền các cột mỗi-người-một-giá-trị của họ: `Vai trò của tôi`, `% doanh thu của tôi`, `% Com cá nhân`, `Tính vào số deal của tôi`; với Leader thêm `% com của team`, `% doanh thu của team`; với Manager thêm `Tổng % com đã chia`. Chọn cách gửi xuống thay vì để mỗi người tự lookup, vì lookup "phần của tôi" cần một hàm biết ai đang xem, mà ta đã thống nhất không thêm hàm riêng.
 - **% com** chia một lần cho cả deal; mọi đợt dùng cùng tỉ lệ (Dương chốt 21/11/2026). Cột `Chia com đợt này` của mỗi đợt (mục 7.2) là bản chụp tỉ lệ lúc xác nhận tiền về, không nhập riêng từng đợt. Đổi % com ở deal không đổi com của đợt đã về.
 - **% com mặc định 0** (chưa chia). Deal vẫn hiện, com bằng 0 cho đến khi Manager chia.
-- **Ràng buộc com:** tổng % com của một deal và của một đợt **không vượt `Tỉ lệ SoE`** (bảng Tham số com, ví dụ 20%), kiểm ở mọi kênh. Thấp hơn mức trần thì màn chốt kỳ cảnh báo "còn 5% chưa chia".
+- **Ràng buộc com (sửa 13/12/2026):** tổng % com của một deal và của một đợt **không vượt `Trần % com`** của deal (cột vai trò; công thức template: PS → `Trần chia PS`, còn lại → 100%), kiểm ở mọi kênh. `Tỉ lệ SoE` (bảng Tham số com) là **mức tối thiểu** theo chính sách: tổng thấp hơn thì cảnh báo, không chặn. Deal có `% com SoE theo Request` mà tổng % com khác con số đó thì cảnh báo. Hai cảnh báo hiện ở deal và ở màn chốt kỳ (mục 12). Lý do: tổng % com do BC chốt theo từng request (có deal 25%, 40%), chính sách chỉ quy định mức sàn.
 - % doanh thu mặc định: deal chỉ có một Leading thì Leading 100%; còn lại 0 cho đến khi Manager chia. Associate, Advisor mặc định 0 (chỉ tính workload). Tổng % doanh thu ≤ 100%.
 - **Tính vào số deal** mặc định: Leading có, Associate và Advisor không. Thay cho cột `Không tính vào báo cáo` cũ.
 - Được nhiều Leading (BPM cho nhiều `Lead SoE` chia `% Rev`). Kiểu `Người dùng có thuộc tính` là tính năng chung của Datahub, bảng khác cũng dùng được (ví dụ giao việc có tỉ lệ, `Chia com đợt này`).
@@ -387,7 +389,7 @@ Lưu **số đã commit từ đầu năm**, nằm cạnh Deals trong Quản lý 
 
 - Người dùng tự nhập kế hoạch của mình rồi bấm **Commit**. Sau khi commit, chỉ Manager sửa được, phải ghi lý do; mọi lần sửa có lịch sử.
 - Leader xem của team, Manager xem của cả cây.
-- Doanh thu tính KPI: Software = POD bán mới + POD CSM + POD Express; Non-software = PS kèm POD + PS không kèm POD. `Data` không tính KPI (file mẫu không có Data trong Index).
+- Doanh thu tính KPI: Software = POD bán mới + POD CSM + POD Express; Non-software = PS kèm POD + PS không kèm POD. **`Data` tính KPI** (sửa 13/12/2026): số Data nhập vào là phí dịch vụ Data thuần (Manager đã trừ chi phí công cụ), cộng vào Tổng KPI như một nhóm riêng `Data`. Nhóm KPI là công thức của template, Manager sửa được.
 
 ## 7. Thanh toán và commission theo đợt
 
@@ -412,7 +414,7 @@ Bảng template chung của cây (Manager tạo). Mỗi đợt thanh toán của
 | Số tiền dự kiến (chưa VAT), Hạn | Nhập lúc lập lịch |
 | Ngày tiền về, Số tiền về (chưa VAT), Số tiền nhận (gồm VAT) | Ghi khi xác nhận tiền về (mục 7.4) |
 | Tiền về | Liên kết tới dòng của bảng Tiền về (mục 7.3a) đã trả cho đợt này. Ghi khi ghép |
-| Chia com đợt này | Người dùng có thuộc tính (người, % com trên com sale). Bản chụp từ `Người tham gia` của deal lúc xác nhận tiền về. Mọi đợt cùng tỉ lệ, không nhập riêng từng đợt (Dương chốt 21/11/2026). Tổng ≤ `Tỉ lệ SoE` |
+| Chia com đợt này | Người dùng có thuộc tính (người, % com trên com sale). Bản chụp từ `Người tham gia` của deal lúc xác nhận tiền về. Mọi đợt cùng tỉ lệ, không nhập riêng từng đợt (Dương chốt 21/11/2026). Tổng ≤ `Trần % com` (sửa 13/12/2026) |
 | Trạng thái | Công thức: `Chưa đến hạn` / `Sắp đến hạn` (7 ngày) / `Quá hạn` / `Đã về` / `Về thiếu` |
 | Kỳ | Tháng của ngày tiền về. Tháng đó đã chốt thì lấy kỳ đang mở, kèm nhãn `Về muộn` |
 | Người tham gia | Tự điền từ deal (gửi xuống như mục 4.5), là **khoá phân chia**: SoE chỉ thấy đợt của deal mình, Leader của team, Manager cả cây |
@@ -523,9 +525,11 @@ Bốn cột B, A, N, T, mỗi cột: `Có bằng chứng` / `Chưa rõ` / `Âm`.
 - **Com tính trên từng lần tiền về** (mục 7), không trên doanh thu dự kiến. Với mỗi đợt: `Com sale = Số tiền về × Tỉ lệ com sale`; com của một SoE = `Com sale × % com của người đó trong đợt`. Ví dụ com sale 100tr, A 15%, B 5%: A 15tr, B 5tr.
 - **POD:** `Tỉ lệ com sale` tra theo (Nguồn lead, Level BC, Performance BC).
 - **PS** (sửa 23/11/2026, Dương xác nhận; nguồn: PDF chính sách CRM mục 4.1–4.2, BPM cột "% Commission share"): com PS tính **trên doanh thu tiền về, không trên com sale**. Mỗi đợt: `Quỹ PS POD = Số tiền về × Tỉ lệ PS POD` (Tham số com, theo chính sách 25%); com của SoE = `Quỹ × % com của người đó`, trong đó % là **phần của SoE trong quỹ** do CO Leading (PM) thoả thuận, nhập theo từng deal. Một deal PS chỉ có **một SoE** (làm cùng một CO), không có Associate. Trần tổng % của deal PS là **100% quỹ** (tham số `Trần chia PS` = 1 trong Tham số com), không dùng `Tỉ lệ SoE`. Trong cột `Tỉ lệ com sale` của deal PS chứa `Tỉ lệ PS POD` nên công thức `Số tiền về × tỉ lệ × %` giữ nguyên cho cả hai loại; trần đọc từ cột vai trò `Trần % com` của deal (công thức của template: PS → `Trần chia PS`, còn lại → `Tỉ lệ SoE`; Manager sửa được). Ví dụ đợt PS 90tr, SoE 40%: quỹ 22,5tr, SoE 9tr.
-- **`Tỉ lệ SoE`** (Tham số com, ví dụ 20%) **không nhân vào công thức**. Nó là **mức trần của deal POD**: tổng % com của các SoE trong một deal, một đợt không vượt nó (mục 4.5). Deal PS dùng trần `Trần chia PS`. Manager chia trực tiếp % trên com sale, đúng con số đang ghi trên phiếu.
+- **`Tỉ lệ SoE`** (Tham số com) **không nhân vào công thức**. Sửa 13/12/2026: nó là **mức tối thiểu** của tổng % com deal POD (cảnh báo khi thấp hơn), không còn là trần; trần của deal POD là 100%, deal PS dùng `Trần chia PS` (mục 4.5). Manager chia trực tiếp % trên com sale, đúng con số đang ghi trên phiếu.
 - **Phiên bản chính sách:** mọi đợt của deal tra bản có hiệu lực tại **Closing date** (= ngày tiền về đợt đầu). Deal mở (com dự kiến) tra theo Ngày dự kiến chốt.
-- **POD Express, Data:** chưa có chính sách, cột hiện "Chưa có chính sách".
+- **Data** (sửa 13/12/2026): com tính như phần mềm (POD): `Số tiền về × Tỉ lệ com sale × % com`, dùng cùng bảng chính sách.
+- **POD Express** (sửa 13/12/2026): com **cố định theo deal**, không theo % tiền về. Tham số `Com POD Express` trong bảng Tham số com (có ngày hiệu lực như mọi tham số; giá trị nằm trong dữ liệu chính sách, không ghi ở đây). Khi đợt đầu của deal POD Express được xác nhận (deal Won), Sổ com sinh **một** dòng com cố định cho SoE Leading của deal (deal POD Express chỉ có một SoE), không sinh dòng theo từng đợt. Cột vai trò `Com cố định` của deal (công thức template: POD Express → `Com POD Express`, còn lại trống) để Manager đổi quy tắc mà không sửa code.
+- **Tên cột % com ghi rõ "trên cái gì"** (sửa 13/12/2026): POD/Data "% com (trên com sale)", PS "% quỹ PS", Leader "% com của team (tổng % của team)"; ghi ở tên hoặc mô tả cột template.
 - **Chính sách com là bảng hệ thống dùng chung** (công thức được tham chiếu bảng hệ thống, theo CLAUDE.md), không phải logic trong code. Hiện trong Quản lý Deal của mọi người; **chỉ Manager** thêm, sửa, cập nhật; người khác chỉ xem:
   - Bảng `Chính sách com`: Hiệu lực từ, Nguồn lead (ML/SH), Level, Performance, Doanh thu tối thiểu, Tỉ lệ. Dựng từ các sheet BC-ML, BC-SH.
   - Bảng `Tham số com`: Hiệu lực từ, Tên tham số (tỉ lệ SoE trên com sale, tỉ lệ PS POD…), Giá trị.
@@ -569,7 +573,7 @@ Bốn cột B, A, N, T, mỗi cột: `Có bằng chứng` / `Chưa rõ` / `Âm`.
 ## 11. Forecast và snapshot
 
 - Forecast theo loại deal, đặt cạnh KPI còn thiếu của quý, tách hai phần:
-  - **Đã ký, chờ tiền về** (khá chắc): tổng `Số tiền dự kiến` của các đợt chưa về có hạn trong kỳ.
+  - **Đã ký, chờ tiền về** (khá chắc): tổng `Số tiền dự kiến` của các đợt chưa về có hạn trong kỳ, **cộng các đợt chưa về đã quá hạn từ kỳ trước** khi xem kỳ hiện tại (sửa 13/12/2026: tiền quá hạn vẫn sẽ về, trước đây rơi khỏi mọi forecast). Phần quá hạn hiện riêng, nhãn "quá hạn từ <kỳ>". Kỳ đã qua giữ cách tính cũ (chỉ hạn trong kỳ). Dùng kiểu thời gian "đến cuối kỳ" của chỉ số (Module 3 mục 5.3).
   - **Chưa ký** (ước lượng, như file mẫu): `Doanh thu dự kiến` của deal Processing chưa có lịch, có Ngày dự kiến chốt trong kỳ.
 - Snapshot tự động 00:05 ngày đầu mỗi quý cho deal đang mở; Manager chụp thêm được.
 - Cuối quý so với snapshot đầu quý: mỗi deal trong snapshot rơi vào Won trong quý, trượt sang quý sau, Lost/Disqualified, hoặc vẫn mở. Độ chính xác = doanh thu Won thực tế ÷ forecast lúc chụp.
@@ -614,7 +618,7 @@ Thẻ KPI theo kỳ: chọn quý thì hiện KPI quý; chọn năm thì hiện K
 
 **Màn "Chốt kỳ tháng N"**
 
-- **Cần xử lý trước khi chốt:** đợt quá hạn chưa xác nhận; khoản trong **Tiền về chưa ghép**; đợt đã về mà tổng % com khác mức trần `Tỉ lệ SoE`; deal có tiền về mà thiếu Level BC / Performance BC (com trống); **dòng do AI hoặc API nhập chưa `Đã kiểm`**; deal Processing quá hạn đợt đầu lâu (tham số, mặc định 30 ngày). Không bắt buộc xử lý hết mới chốt được, nhưng phải xác nhận "Chốt dù còn N mục".
+- **Cần xử lý trước khi chốt:** đợt quá hạn chưa xác nhận; khoản trong **Tiền về chưa ghép**; đợt đã về mà tổng % com dưới mức tối thiểu `Tỉ lệ SoE` hoặc khác `% com SoE theo Request` (sửa 13/12/2026); deal có tiền về mà thiếu Level BC / Performance BC (com trống); **dòng do AI hoặc API nhập chưa `Đã kiểm`**; deal Processing quá hạn đợt đầu lâu (tham số, mặc định 30 ngày). Không bắt buộc xử lý hết mới chốt được, nhưng phải xác nhận "Chốt dù còn N mục".
 - **Com theo người:** bảng tổng com của kỳ theo người (đã gồm điều chỉnh); bấm vào một người thấy từng dòng Sổ com.
 - Bấm **Chốt** → xuất XLSX bảng com cho kế toán (thay bảng team Data gửi mỗi kỳ).
 - Nhắc chốt kỳ và nhắc đợt sắp đến hạn: Module 6.
@@ -648,7 +652,8 @@ Sau đó: doanh thu theo loại deal theo tháng; phễu Nhận → Gặp khách
 
 - API `deal.upsert` theo `source` + `external_id`, kèm người tham gia `{ email, role, revenue_share, com_share, count_deal }` (`com_share` là % trên com sale). Hệ thống ngoài của một cây dùng **key API của cây** (Module 5 mục 2.5): chỉ ghi vào cây đó, vẫn chạy khi đổi Manager. Tài khoản hệ thống của Admin (Module 1 mục 7) chỉ ghi vào cây được cấp.
 - Thanh toán: `payment.schedule` (lịch đợt, mỗi đợt có `external_id`), `payment.confirm` (theo `external_id` của đợt, hoặc theo thông tin UNC rồi ghép như mục 7.5), `payment.match_candidates`. Hiện tại Manager gọi qua giao diện hoặc AI; sau này request của Base đẩy qua key API của cây (Module 5 mục 2.5).
-- Ánh xạ BPM (dùng khi nối): Tên Doanh nghiệp → Tên công ty; Loại dịch vụ + Gói dịch vụ + kết quả "Tra cứu POD trong nhóm khách hàng" → Loại deal (bảng ánh xạ do Admin/Manager sửa, vì `POD Showcase` chưa phân biệt `POD bán mới` với `POD CSM`); Deal size ước tính / Revenue (Forecast) → Doanh thu (deal mở); Ngày dự kiến chốt → Ngày dự kiến chốt; Bảng chia đợt thanh toán / Bảng chia thanh toán – ver 2 → Đợt thanh toán; Mã số thuế; Danh sách SoE tham gia deal (`Lead SoE` → Leading, `Support SoE` → Associate, `% Com`, `% Rev`); outcome → Status (mục 4.4).
+- Ánh xạ BPM (dùng khi nối): Tên Doanh nghiệp → Tên công ty; Loại dịch vụ + Gói dịch vụ + kết quả "Tra cứu POD trong nhóm khách hàng" → Loại deal (bảng ánh xạ do Admin/Manager sửa, vì `POD Showcase` chưa phân biệt `POD bán mới` với `POD CSM`); Deal size ước tính / Revenue (Forecast) → Doanh thu (deal mở); Ngày dự kiến chốt → Ngày dự kiến chốt; Bảng chia đợt thanh toán / Bảng chia thanh toán – ver 2 → Đợt thanh toán; Mã số thuế; Danh sách SoE tham gia deal (`Lead SoE` → Leading, `Support SoE` → Associate, `Advisor` → Advisor, `% Com`, `% Rev`); % com SoE BC chốt trong request → `% com SoE theo Request`; outcome → Status (mục 4.4).
+- **Đợt nối BPM** (Dương chốt 13/12/2026, theo GitHub issue #2; làm khi có quyền API BPM, đổi mô hình một lần): (1) 1 pháp nhân = 1 deal = 1 job BPM, doanh thu theo loại `Doanh thu POD`, `Doanh thu PS`, `Doanh thu Data` trên deal và trên Đợt thanh toán (`Rev POD`, `Rev PS`, `Data`), com mỗi đợt tính theo từng loại rồi cộng; deal size = tổng các loại; Tỉ lệ PS kèm POD = deal Won có PS > 0 ÷ deal Won có POD (thay mục 1.4). (2) Cột `Ngày hoàn thành meeting` từ BPM; CR1 = Meeting done ÷ Nhận, CR2 = Won ÷ Meeting done; Start date lấy ngày giao job; winrate theo quý tách New/CSM (thay mục 10.1). (3) Tiền về đồng bộ từ quy trình con "Theo dõi thanh toán" (`Ngày dự kiến thanh toán` → Hạn, `Giá trị tạm tính` → Số tiền dự kiến, `Ngày thu` → Ngày tiền về, `Giá trị thực thu` → Số tiền về) qua `payment.schedule`/`payment.confirm`; ghép UNC (mục 7.5) thành dự phòng.
 - **Nhập lịch sử** (Manager, cho cây mình): luồng import của Module 2 với mẫu ánh xạ có sẵn cho sheet `Raw PODPS` và sheet `Deals` của file mẫu. Cột không có trong template thì nhập thành cột tuỳ chỉnh của Manager. Sheet cũ ghi mỗi lần tiền về một dòng: trình nhập gộp các dòng cùng deal (cùng mã số thuế + tên + loại deal, Manager xác nhận) thành một deal kèm các đợt đã về (mục 5). Dấu hiệu chính: dòng có `Không tính vào báo cáo: Số deal` cùng mã số thuế/tên/loại deal với một dòng khác là đợt sau của deal đó. Màn đối chiếu trước khi xác nhận: số deal Won và winrate theo từng quý của sheet cũ so với SoE Hub (phải bằng nhau; lệch thì liệt kê deal gây lệch). Kỳ cũ nhập vào ở trạng thái đã chốt.
 
 ## 15. Phân quyền và tích hợp

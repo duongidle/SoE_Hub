@@ -54,13 +54,13 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 ### 3.2 Tìm kiếm
 
 - Tìm toàn văn trên tiêu đề, tóm tắt, nội dung, thẻ: Postgres full-text + `unaccent` (gõ không dấu vẫn ra) + `pg_trgm` (sai chính tả nhẹ vẫn ra). Tiêu đề khớp xếp trên nội dung khớp.
-- Lọc: danh mục, loại bài, thẻ, tác giả, "Cho sale". Sắp xếp: độ khớp, mới nhất.
+- Lọc: danh mục, loại bài, thẻ, tác giả, "Cho sale", **Thời gian cập nhật** (6, 9, 12 tháng gần nhất, Tuỳ chỉnh; thêm 13/12/2026, GitHub issue #4). Sắp xếp: độ khớp, **mới cập nhật**, **cũ nhất** (cập nhật lâu nhất trước, để người quản lý nội dung rà bài cũ). "Cập nhật" = lần xuất bản gần nhất (bài mới hoặc phiên bản mới).
 - Kết quả có đoạn trích tô đậm từ khoá.
 
 ### 3.3 Đọc
 
 - Trang đọc có mục lục từ đề mục, dòng chữ 65–75 ký tự (chuẩn giao diện), bài liên quan (cùng thẻ, cùng danh mục).
-- Trang chủ Knowledge: ô tìm, lọc danh mục/loại, bài mới, bài xem nhiều.
+- Trang chủ Knowledge: ô tìm, lọc danh mục/loại, **Mới trong tuần** (bài xuất bản hoặc cập nhật trong 7 ngày gần nhất; thay khối "bài mới", 13/12/2026), bài xem nhiều.
 - Thẩm mỹ đầu tư thêm ở Stage 12 (chuẩn giao diện: Knowledge là một trong ba chỗ được làm đẹp hơn).
 
 ### 3.4 Kiểm tra tự động
@@ -81,6 +81,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 - Tải lên bằng file zip hoặc kéo thả cả thư mục (web); AI gửi danh sách file (đường dẫn + nội dung) qua MCP/API.
 - Thông tin thêm: nhóm (Sales, Data, Tài liệu, Lập trình, Khác), thẻ, client dùng được (Claude Code, Claude Desktop, claude.ai, khác), phiên bản (`1.0.0`), ghi chú thay đổi.
 - Trang skill: hiện `SKILL.md`, cây file (xem nội dung file chữ), cách cài, lịch sử phiên bản, số lượt tải.
+- Danh sách skill (thêm 13/12/2026, GitHub issue #4): lọc **Thời gian cập nhật** và sắp xếp **mới cập nhật / cũ nhất / tải nhiều** như Knowledge (mục 3.2); đầu trang có khối **Mới trong tuần** (skill mới và skill lên phiên bản trong 7 ngày) và **Dùng nhiều** (lượt tải; gộp "xem nhiều" và "tải nhiều" thành một khối cho gọn).
 
 ### 4.2 Chuẩn kiểm tra
 
