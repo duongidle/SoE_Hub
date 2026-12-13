@@ -130,7 +130,8 @@ function crumbs(path: string): Crumb[] {
 }
 
 /** Pages whose parent is already in the left bar of the page (Quản lý Deal dashboards and tables): no "back" button. Thanh toán và com, Chốt kỳ and Mẫu are deep. */
-const NO_BACK = /^\/quan-ly-deal(?!\/(?:chot-ky|template|thanh-toan)(?:\/|$))/;
+const NO_BACK_RE = /^\/quan-ly-deal(?!\/(?:chot-ky|template|thanh-toan)(?:\/|$))|^\/automation(?:\/(?:tong-quan|luot-chay|can-xu-ly|mau|ket-noi))?$/;
+const NO_BACK = NO_BACK_RE;
 /** Module roots whose sub bar tabs already name the page: the top bar shows no title. */
 const NO_TITLE = new Set(["Automation", "Workhub", "Knowledge", "AI Hub", "Tổng quan"]);
 
@@ -375,8 +376,8 @@ export function Shell() {
               ) : (
               <>
                 {back && (
-                  <Link to={back.to} data-testid="crumb-back" title={`Về ${back.label}`} className="inline-flex min-h-[30px] max-w-28 shrink-0 items-center gap-0.5 rounded-lg pl-1 pr-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-40">
-                    <ChevronLeft size={15} aria-hidden className="shrink-0" /><span className="truncate max-sm:hidden">{back.label}</span>
+                  <Link to={back.to} data-testid="crumb-back" title={`Về ${back.label}`} aria-label={`Về ${back.label}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <ChevronLeft size={18} aria-hidden className="shrink-0" />
                   </Link>
                 )}
                 {/* A page with tabs shows them here instead of its title (SubBarTabs portals into this slot). */}
