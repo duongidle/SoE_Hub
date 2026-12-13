@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PersonChip } from "@/components/ui/person";
 import { Link } from "@tanstack/react-router";
 import { DATAHUB_ICONS, DhNameSchema, formatCount, SHARE_PERMISSION_LABELS } from "@soe/shared";
-import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Download } from "lucide-react";
+import { ChevronDown, LayoutGrid, List, MoreHorizontal, Pencil, Pin, PinOff, Plus, Star, Table2, Trash2, Trash, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, ErrorText, Field, iconButtonClass, Input, Modal, PageTitle, Textarea, errorMessage } from "@/components/ui/form";
@@ -105,7 +105,7 @@ export function DatahubListPage() {
         actions={
           <>
             <Tip label="Thùng rác"><Link to="/datahub/thung-rac" aria-label="Thùng rác" className={iconButtonClass}><Trash size={16} aria-hidden /></Link></Tip>
-            {canCreate && <Button variant="ghost" onClick={() => setDialog({ kind: "import" })} disabled={full} title={full ? "Bạn đã dùng hết số datahub được tạo." : undefined}><Download size={15} aria-hidden /> Nhập dữ liệu</Button>}
+            {canCreate && <Tip label={full ? "Bạn đã dùng hết số datahub được tạo." : "Nhập dữ liệu"}><button type="button" className={iconButtonClass} aria-label="Nhập dữ liệu" title="Nhập dữ liệu" onClick={() => setDialog({ kind: "import" })} disabled={full}><Upload size={16} aria-hidden /></button></Tip>}
             {canCreate && (
             <Tip label={full ? `Đã dùng hết hạn mức: ${limits.data?.used.datahubs}/${limits.data?.limits.datahubs} datahub. Xoá bớt hoặc nhờ Admin tăng giới hạn.` : limits.data ? `Đang dùng ${limits.data.used.datahubs}/${limits.data.limits.datahubs} datahub` : "Tạo datahub"}>
               <span className="inline-flex">
