@@ -178,7 +178,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
       <UnderlineTabs className="border-b-0" label="Tab của list" value={tab === "tq" || tab === "tl" ? tab : "viec"} onChange={onTab} items={[{ value: "viec", label: "Việc", testid: "tab-viec" }, { value: "tq", label: "Tổng quan", testid: "tab-tq" }, { value: "tl", label: "Tài liệu", testid: "tab-tl" }]} />
       {tab !== "tq" && tab !== "tl" && (
         <div className="ml-auto flex flex-wrap items-center gap-1.5 pb-1" data-testid="list-toolbar">
-          <Segmented tone="accent" label="Dạng xem" role="tab" value={cur} onChange={(v) => setU({ xem: v, ...(v !== "list" ? { viec: "" } : {}) })} items={VIEW_IDS.map((v) => ({ value: v, label: VIEW_LABEL[v], testid: `view-${v}` }))} />
+          <Segmented label="Dạng xem" role="tab" value={cur} onChange={(v) => setU({ xem: v, ...(v !== "list" ? { viec: "" } : {}) })} items={VIEW_IDS.map((v) => ({ value: v, label: VIEW_LABEL[v], testid: `view-${v}` }))} />
           <AdvancedFilter iconOnly otherActive={!!(text || priority || status !== "open")} value={adv} onChange={(n) => { setAdv(n); setActiveView(null); }} fields={defs.data ?? []} listId={list.id} status={status} meId={me} onSave={setSaveFilter}
             head={<>
               <FilterSearch value={text} onChange={setText} placeholder="Tìm theo tên việc" label="Tìm theo tên việc" />

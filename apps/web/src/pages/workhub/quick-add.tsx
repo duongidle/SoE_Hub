@@ -349,7 +349,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
         </dl>
       </details>
       <div className="flex flex-wrap items-center gap-3 border-t border-border-soft bg-sidebar px-5 py-3 -mx-5 -mb-5">
-        <Segmented tone="accent" label="Loại" role="radio" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
+        <Segmented label="Loại" role="radio" value={meeting ? "meeting" : "task"} onChange={(v) => setMeeting(v === "meeting")} items={[{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }]} />
         {!hasList && <span className="text-xs text-muted-foreground">Thiếu list: việc vẫn vào Inbox</span>}
         <span className="flex-1" />
         {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Huỷ</Button>}

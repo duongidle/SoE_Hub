@@ -64,7 +64,7 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
   return (
     <Modal title="Mẫu list" open onClose={onClose} wide headerNode={<DialogHead title="Mẫu list" subtitle="Tạo list mới hoặc áp việc mẫu vào deal" />} footer={<div className="-mx-6 -my-3.5 flex justify-end bg-sidebar px-6 py-3.5"><Button variant="ghost" onClick={onClose}>Đóng</Button></div>}>
       <div className="flex flex-col gap-4" data-testid="templates">
-        {(q.data ?? []).length > 0 && <Segmented tone="accent" label="Loại mẫu" role="tab" value={tab} onChange={setTab} fill items={[{ value: "all", label: "Tất cả", count: (q.data ?? []).length }, { value: "mine", label: "Của tôi", count: mine.length }, { value: "tree", label: "Mẫu chung", count: shared.length }]} />}
+        {(q.data ?? []).length > 0 && <Segmented label="Loại mẫu" role="tab" value={tab} onChange={setTab} fill items={[{ value: "all", label: "Tất cả", count: (q.data ?? []).length }, { value: "mine", label: "Của tôi", count: mine.length }, { value: "tree", label: "Mẫu chung", count: shared.length }]} />}
         {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được mẫu" /> : (q.data ?? []).length === 0 ? (
           <EmptyState title="Chưa có mẫu nào" hint="Mở cài đặt của một list rồi chọn Lưu thành mẫu." />
         ) : groups.filter((g) => g.items.length > 0).map((g) => (

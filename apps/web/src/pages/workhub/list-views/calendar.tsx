@@ -195,7 +195,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
               <button type="button" aria-label="Kỳ sau" onClick={() => setAnchor(stepAnchor(mode, anchor, n, 1))} className="grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground hover:text-foreground"><ChevronRight size={16} aria-hidden /></button>
               <span className="flex-1" />
               {mode === "days" && <Select value={String(n)} onChange={(e) => setN(Number(e.target.value))} aria-label="Số ngày hiển thị" className="!w-auto">{Array.from({ length: 14 }, (_, i) => <option key={i} value={i + 1}>{i + 1} ngày</option>)}</Select>}
-              <Segmented tone="accent" label="Chế độ lịch" role="radio" value={mode} onChange={setMode} items={(Object.keys(MODE_LABEL) as CalMode[]).map((m) => ({ value: m, label: m === "days" ? `${n} ngày` : MODE_LABEL[m] }))} />
+              <Segmented label="Chế độ lịch" role="radio" value={mode} onChange={setMode} items={(Object.keys(MODE_LABEL) as CalMode[]).map((m) => ({ value: m, label: m === "days" ? `${n} ngày` : MODE_LABEL[m] }))} />
             </div>
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border-soft">
               {mode === "month" ? (

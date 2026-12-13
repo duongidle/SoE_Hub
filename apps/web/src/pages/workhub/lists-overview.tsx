@@ -154,7 +154,7 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
         </Select>}
           </div>
         </Popover>}
-        <Segmented tone="accent" className="ml-auto shrink-0" label="Dạng xem" value={view} onChange={(v) => setView(v)} testid="lists-view" items={[{ value: "rows", label: "Bảng", testid: "lists-view-rows" }, { value: "kanban", label: "Kanban", testid: "lists-view-kanban" }]} />
+        <Segmented className="ml-auto shrink-0" label="Dạng xem" value={view} onChange={(v) => setView(v)} testid="lists-view" items={[{ value: "rows", label: "Bảng", testid: "lists-view-rows" }, { value: "kanban", label: "Kanban", testid: "lists-view-kanban" }]} />
         {health.data?.can_edit && <Button variant="ghost" className="!px-2" aria-label="Cài đặt list của cây" title="Số ngày để list bị cờ Nguội" data-testid="lists-settings" onClick={() => setSettings(true)}><Settings size={16} aria-hidden /></Button>}
       </div>
       {kanban ? <ListsKanban filters={{ q: q || undefined, kind: kind || undefined, my_role: role || undefined, flag: flag || undefined }} onOpen={onOpen} /> : <>

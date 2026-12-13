@@ -46,7 +46,7 @@ function StartForm({ me }: { me: string }) {
   const [task, setTask] = useState<{ id: string; name: string } | null>(null);
   return (
     <div className="flex flex-col gap-3.5" data-testid="focus-start-form">
-      <Segmented tone="accent" label="Kiểu Focus" role="radio" value={kind} onChange={setKind} className="self-center" items={[{ value: "pomodoro", label: `Pomodoro ${pomodoro.work_min}/${pomodoro.break_min}` }, { value: "stopwatch", label: "Bấm giờ xuôi" }]} />
+      <Segmented label="Kiểu Focus" role="radio" value={kind} onChange={setKind} className="self-center" items={[{ value: "pomodoro", label: `Pomodoro ${pomodoro.work_min}/${pomodoro.break_min}` }, { value: "stopwatch", label: "Bấm giờ xuôi" }]} />
       <TaskPick me={me} value={task?.id ?? null} name={task?.name ?? null} onPick={(id, name) => setTask(id ? { id, name: name! } : null)} />
       <FocusRing frac={1} time={kind === "pomodoro" ? `${String(pomodoro.work_min).padStart(2, "0")}:00` : "00:00"} caption={kind === "pomodoro" ? `Pomodoro ${pomodoro.work_min} / ${pomodoro.break_min}` : "Bấm giờ xuôi"} muted />
       <Button className="mx-auto min-w-36" onClick={() => void a.start({ kind, task_id: task?.id })} data-testid="focus-start">Bắt đầu</Button>

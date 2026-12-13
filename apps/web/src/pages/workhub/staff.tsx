@@ -71,7 +71,7 @@ export function StaffScreen({ me, onOpen }: { me: string; onOpen: (id: string) =
   const [tab, setTab] = useState<"tasks" | "workload" | "summary">("tasks");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-staff-tabs">
-      <Segmented tone="accent" label="Tab" role="tab" className="self-end" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
+      <Segmented label="Tab" role="tab" className="self-end" value={tab} onChange={setTab} items={[{ value: "tasks", label: "Việc", testid: "staff-tab-tasks" }, { value: "workload", label: "Workload", testid: "staff-tab-workload" }, { value: "summary", label: "Summary", testid: "staff-tab-summary" }]} />
       {tab === "tasks" ? <StaffTasks me={me} onOpen={onOpen} /> : tab === "workload" ? <StaffWorkloadTab onOpen={onOpen} /> : <StaffSummary />}
     </div>
   );

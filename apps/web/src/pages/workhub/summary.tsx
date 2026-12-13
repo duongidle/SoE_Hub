@@ -40,7 +40,7 @@ function Controls({ ask, set, period, trailing }: { ask: Ask; set: (p: Partial<A
   const pick = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="summary-controls">
-      <Segmented tone="accent" label="Khoảng thời gian" role="radio" value={ask.range} onChange={(range) => set({ range })} items={(Object.keys(RANGE_LABEL) as Range[]).map((r) => ({ value: r, label: RANGE_LABEL[r] }))} />
+      <Segmented label="Khoảng thời gian" role="radio" value={ask.range} onChange={(range) => set({ range })} items={(Object.keys(RANGE_LABEL) as Range[]).map((r) => ({ value: r, label: RANGE_LABEL[r] }))} />
       {custom ? (
         <>
           <Input type="date" value={ask.from} onChange={(e) => e.target.value && set({ from: e.target.value })} aria-label="Từ ngày" className="w-40" data-testid="summary-from" />

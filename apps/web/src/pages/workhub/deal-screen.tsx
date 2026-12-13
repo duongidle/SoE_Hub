@@ -94,7 +94,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="screen-deal">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1" />
-        <Segmented tone="accent" label="Cách chọn deal" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
+        <Segmented label="Cách chọn deal" role="radio" className="shrink-0" value={mode} onChange={setMode} items={[{ value: "view", label: "Theo view Deals" }, { value: "deals", label: "Chọn deal" }]} />
         {mode === "view" ? (
           <>
             <div className="w-44">
