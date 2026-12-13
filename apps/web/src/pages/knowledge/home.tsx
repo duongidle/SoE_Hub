@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PanelLeftClose, PanelLeftOpen, Plus, Tag, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { BookOpen, CheckSquare, Eye, FileText, FolderOpen, ChevronDown, PanelLeftOpen, Plus, Tag, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button, buttonClass, ErrorText, PageTitle } from "@/components/ui/form";
 import { ACTION_OPS } from "@/components/ui/action-icons";
 import { useReviewQueue } from "../review/review-link";
 import { SidePanel } from "@/components/ui/side-panel";
-import { useCollapsed } from "../datahub/side-nav";
+import { SideGroupHead, SideSearchRow, sideRowClass, useCollapsed } from "../datahub/side-nav";
+import { searchHotkeyProps } from "@/lib/search-hotkey";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { MineList } from "./mine";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { formatRelative } from "@soe/shared";
-import { CATEGORY_LABEL, SearchBox, Snippet, TYPE_LABEL } from "../library/common";
+import { CATEGORY_LABEL, Snippet, TYPE_LABEL } from "../library/common";
 import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
 import { ArticleCover, CAT_ICON } from "./cover";
 
@@ -119,15 +120,18 @@ const SideBox = ({ title, testid, children }: { title: string; testid: string; c
 const SORT_LABEL: Record<string, string> = { relevance: "Độ khớp", updated_desc: "Mới cập nhật", updated_asc: "Cũ nhất", views: "Xem nhiều" };
 interface Counts { total: number; by_category: Record<string, number>; by_type: Record<string, number>; for_sale: number; mine: { total: number } }
 
-function TreeItem({ label, count, active, onClick, testid, icon: Icon }: { label: string; count?: number; active: boolean; onClick: () => void; testid?: string; icon: LucideIcon }) {
-  return (
-    <button type="button" onClick={onClick} aria-current={active ? "true" : undefined} data-testid={testid}
-      className={cn("flex min-h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] transition-colors", active ? "bg-primary-soft font-semibold text-primary" : "text-foreground hover:bg-muted")}>
-      <Icon size={16} aria-hidden strokeWidth={1.8} className={active ? "text-primary" : "text-foreground"} />
+/** One row of the left panel: the shared row look of Datahub (`sideRowClass`), a 16px icon, a grey count at the right. A `to` makes it a link, otherwise a button. */
+function TreeItem({ label, count, badge, active, onClick, to, testid, icon: Icon }: { label: string; count?: number; badge?: number; active?: boolean; onClick?: () => void; to?: string; testid?: string; icon: LucideIcon }) {
+  const inner = (
+    <>
+      <Icon size={16} aria-hidden strokeWidth={1.8} className={cn("shrink-0", active ? "text-primary" : "text-muted-foreground")} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count != null && <span className={cn("num text-xs tabular-nums", active ? "text-primary" : "text-faint")}>{count}</span>}
-    </button>
+      {count != null && <span className="num text-xs font-normal tabular-nums text-faint">{count}</span>}
+      {badge != null && badge > 0 && <span className="num min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" data-testid="review-count">{badge}</span>}
+    </>
   );
+  const cls = sideRowClass(!!active, "w-full text-left");
+  return to ? <Link to={to} search={{ kind: "article" } as never} data-testid={testid} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} aria-current={active ? "true" : undefined} data-testid={testid} className={cls}>{inner}</button>;
 }
 
 export function KnowledgeHomePage() {
@@ -146,6 +150,15 @@ export function KnowledgeHomePage() {
     if (t.startsWith("#")) set({ q: "", tag: t.slice(1).trim().toLowerCase(), muc: "" });
     else set({ q: t, tag: "", sort: t ? "relevance" : s.sort, muc: "" });
   };
+  // The search field of the panel submits on Enter and after a short pause (as the old search box did).
+  const submitRef = useRef(submit);
+  useEffect(() => { submitRef.current = submit; });
+  const firstText = useRef(true);
+  useEffect(() => {
+    if (firstText.current) { firstText.current = false; return; }
+    const id = setTimeout(() => submitRef.current(), 300);
+    return () => clearTimeout(id);
+  }, [text]);
   const pickTag = (t: string) => { setText(t ? `#${t}` : ""); set({ tag: t, q: "", muc: "" }); };
   const c = counts.data;
   const all = !mine && !s.category && !s.type;
@@ -162,21 +175,23 @@ export function KnowledgeHomePage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row lg:overflow-hidden">
       <PageTitle>Knowledge</PageTitle>
-      <SidePanel className={cn("max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6", collapsed && "lg:hidden")} data-testid="kn-tree">
-        <div className="flex flex-col gap-4">
-          {canPost && <Link to="/knowledge/soan" className={buttonClass({ className: "w-full justify-center !min-h-8 text-[13px]" })} data-testid="new-article"><Plus size={14} aria-hidden />Viết bài</Link>}
-          <div className="flex items-center gap-1.5">
-            <div className="min-w-0 flex-1"><SearchBox value={text} onChange={setText} onSubmit={submit} label="Tìm bài" placeholder="Tìm kiếm" testid="kn-search" /></div>
-            <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
-          </div>
-          <nav aria-label="Danh mục" className="flex flex-col gap-0.5">
-            <TreeItem icon={BookOpen} label="Tất cả bài viết" count={c?.total} active={all} onClick={() => set({ category: "", type: "", muc: "" })} testid="kn-tree-all" />
-            {review.allowed && <Link to="/duyet" search={{ kind: "article" } as never} data-testid="open-review" className="flex min-h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] text-foreground transition-colors hover:bg-muted"><ACTION_OPS.review.icon size={16} aria-hidden strokeWidth={1.8} /><span className="min-w-0 flex-1 truncate">Duyệt bài</span>{review.n > 0 && <span className="num min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" data-testid="review-count">{review.n}</span>}</Link>}
-            {canPost && <TreeItem icon={FileText} label="Bài viết của tôi" count={c?.mine.total} active={mine} onClick={() => set({ muc: "cua-toi", q: "", tag: "" })} testid="kn-tree-mine" />}
-            {Object.entries(CATEGORY_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_category[v] ?? 0} active={!mine && s.category === v && !s.type} onClick={() => set({ category: v, type: "", muc: "" })} />)}
-            {Object.entries(TYPE_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_type[v] ?? 0} active={!mine && s.type === v && !s.category} onClick={() => set({ type: v, category: "", muc: "" })} />)}
-          </nav>
-        </div>
+      <SidePanel className={cn("gap-0.5 max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6", collapsed && "lg:hidden")} data-testid="kn-tree">
+        {canPost && <Link to="/knowledge/soan" className={buttonClass({ className: "mb-1.5 w-full justify-center !min-h-8 text-[13px]" })} data-testid="new-article"><Plus size={14} aria-hidden />Viết bài</Link>}
+        <SideSearchRow value={text} onChange={setText} label="Tìm bài" onCollapse={() => setCollapsed(true)} collapseClass="max-lg:hidden" testid="kn-search" inputProps={searchHotkeyProps} />
+        <SideGroupHead title="Danh mục" />
+        <nav aria-label="Danh mục" className="flex flex-col gap-px">
+          <TreeItem icon={BookOpen} label="Tất cả bài viết" count={c?.total} active={all} onClick={() => set({ category: "", type: "", muc: "" })} testid="kn-tree-all" />
+          {Object.entries(CATEGORY_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_category[v] ?? 0} active={!mine && s.category === v && !s.type} onClick={() => set({ category: v, type: "", muc: "" })} />)}
+        </nav>
+        <SideGroupHead title="Loại bài" />
+        <nav aria-label="Loại bài" className="flex flex-col gap-px">
+          {Object.entries(TYPE_LABEL).map(([v, l]) => <TreeItem key={v} icon={CAT_ICON[v] ?? CheckSquare} label={l} count={c?.by_type[v] ?? 0} active={!mine && s.type === v && !s.category} onClick={() => set({ type: v, category: "", muc: "" })} />)}
+        </nav>
+        {(canPost || review.allowed) && <SideGroupHead title="Của tôi" />}
+        <nav aria-label="Của tôi" className="flex flex-col gap-px">
+          {canPost && <TreeItem icon={FileText} label="Bài viết của tôi" count={c?.mine.total} active={mine} onClick={() => set({ muc: "cua-toi", q: "", tag: "" })} testid="kn-tree-mine" />}
+          {review.allowed && <TreeItem icon={ACTION_OPS.review.icon} label="Duyệt bài" badge={review.n} to="/duyet" testid="open-review" />}
+        </nav>
       </SidePanel>
       <div className="relative flex min-w-0 flex-1 flex-col lg:min-h-0">
         {collapsed && <button type="button" aria-label="Mở rộng thanh trái" title="Mở rộng" onClick={() => setCollapsed(false)} className="absolute left-2 top-2 z-10 inline-flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted max-lg:hidden" data-testid="side-expand"><PanelLeftOpen size={16} aria-hidden /></button>}

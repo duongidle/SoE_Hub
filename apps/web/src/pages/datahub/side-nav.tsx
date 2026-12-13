@@ -47,12 +47,38 @@ const ADD_BTN = "inline-flex size-6 items-center justify-center rounded-[7px] te
 /** The class of a small "+" button of a group head: hosts pass the trigger themselves (a plain button, or the trigger of a menu). */
 export const SIDE_ADD_BTN = ADD_BTN;
 
+/** The class of one row of a left panel (Datahub, Quản lý Deal, Knowledge): 34px, icon 16 + text 13px, the open row tinted. */
+export const sideRowClass = (on: boolean, extra?: string) => cn("flex h-[34px] items-center gap-2 rounded-[9px] px-2.5 text-[13px] transition-colors", extra, on ? "bg-primary-soft font-semibold text-primary" : "text-foreground hover:bg-muted");
+
+/** The search row at the top of a left panel: a grey search field and the collapse button (same for every module). */
+export function SideSearchRow({ value, onChange, label, placeholder = "Tìm kiếm", onCollapse, collapseClass, inputProps, testid }: { collapseClass?: string; value: string; onChange: (v: string) => void; label: string; placeholder?: string; onCollapse: () => void; inputProps?: React.InputHTMLAttributes<HTMLInputElement>; testid?: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-1 focus-within:ring-primary">
+        <Search size={14} aria-hidden className="shrink-0" />
+        <input {...inputProps} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={placeholder} autoComplete="off" data-testid={testid} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" />
+      </label>
+      <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={onCollapse} className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted", collapseClass)} data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
+    </div>
+  );
+}
+
+/** The head of a group of rows (38px, small bold muted title, room for a "+" at the right). */
+export function SideGroupHead({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-[38px] items-center gap-1.5 pb-1 pr-1 pt-2.5">
+      <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">{title}</span>
+      {children}
+    </div>
+  );
+}
+
 function Row({ t, currentId, box }: { t: SideEntry; currentId?: string; box?: Record<string, unknown> }) {
   const on = t.id === currentId;
   const L = Link as unknown as React.ComponentType<Record<string, unknown>>;
   return (
     <li {...box} className={cn("group relative", box?.className as string | undefined)}>
-      <L to={t.to} params={t.params} draggable={false} title={t.name} aria-current={on ? "page" : undefined} data-testid={t.testid} className={cn("flex h-[34px] items-center gap-2 rounded-[9px] px-2.5 text-[13px] transition-colors", t.menu ? "pr-8" : undefined, on ? "bg-primary-soft font-semibold text-primary" : "text-foreground hover:bg-muted")}>
+      <L to={t.to} params={t.params} draggable={false} title={t.name} aria-current={on ? "page" : undefined} data-testid={t.testid} className={sideRowClass(on, t.menu ? "pr-8" : undefined)}>
         {t.icon}
         <span className="min-w-0 flex-1 truncate">{t.name}</span>
         {t.extra}
@@ -140,17 +166,8 @@ export function SideNav({ tables, dashboards, tableId, dashboardId, onReorderTab
         </aside>
       ) : (
         <SidePanel aria-label="Bảng và dashboard" className="h-full gap-0.5 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-lg">
-          <div className="flex items-center gap-1.5">
-            <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-1 focus-within:ring-primary">
-              <Search size={14} aria-hidden className="shrink-0" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm bảng hoặc dashboard" placeholder="Tìm kiếm" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" />
-            </label>
-            <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={() => setCollapsed(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted" data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
-          </div>
-          <div className="flex min-h-[38px] items-center gap-1.5 pb-1 pr-1 pt-2.5">
-            <span className="flex-1 pl-2.5 text-xs font-semibold text-muted-foreground">{shownTab === "tables" ? "Bảng" : "Dashboard"}</span>
-            {shownTab === "tables" ? tableAdd : dashAdd}
-          </div>
+          <SideSearchRow value={q} onChange={setQ} label="Tìm bảng hoặc dashboard" onCollapse={() => setCollapsed(true)} />
+          <SideGroupHead title={shownTab === "tables" ? "Bảng" : "Dashboard"}>{shownTab === "tables" ? tableAdd : dashAdd}</SideGroupHead>
           {shownTab === "tables" ? <Group title="Bảng" items={tl} currentId={tableId} onReorder={onReorderTables} dragOn={!term} /> : dl && <Group title="Dashboard" items={dl} currentId={dashboardId} onReorder={onReorderDashboards} dragOn={!term} />}
           {term && (shownTab === "tables" ? tl.length === 0 : (dl?.length ?? 0) === 0) && <p className="px-2.5 py-3 text-xs text-muted-foreground">Không có mục nào khớp.</p>}
         </SidePanel>
