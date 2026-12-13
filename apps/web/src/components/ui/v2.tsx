@@ -150,7 +150,7 @@ export function ListRow({ lead, title, meta, trailing, action, menu, onClick, te
 /** Tabs of a page body: plain text with a line under the open one (the page tabs of a list, of Nhân viên của tôi). */
 export function UnderlineTabs<T extends string>({ items, value, onChange, label, className }: { items: { value: T; label: ReactNode; count?: number | string; testid?: string }[]; value: T; onChange: (v: T) => void; label: string; className?: string }) {
   return (
-    <div role="tablist" aria-label={label} className={cn("flex items-center gap-[22px] overflow-x-auto border-b border-border-soft", className)}>
+    <div role="tablist" aria-label={label} className={cn("flex shrink-0 items-center gap-[22px] overflow-x-auto border-b border-border-soft", className)}>
       {items.map((it) => {
         const on = it.value === value;
         return (

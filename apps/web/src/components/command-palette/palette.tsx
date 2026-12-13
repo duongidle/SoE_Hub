@@ -188,10 +188,10 @@ function PaletteDialog() {
               className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
             />
           </div>
-          <div role="tablist" aria-label="Lọc nhanh" className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-border-soft px-3 py-2" data-testid="palette-chips">
+          <div role="tablist" aria-label="Lọc nhanh" className="no-scrollbar mx-4 my-2.5 flex w-fit max-w-[calc(100%-2rem)] gap-0.5 overflow-x-auto rounded-[10px] bg-track p-[3px]" data-testid="palette-chips">
             {CHIPS.map((c) => (
               <button key={c.id} type="button" role="tab" tabIndex={-1} aria-selected={c.id === chip} data-testid={`palette-chip-${c.id}`} onClick={() => setChip(c.id)}
-                className={cn("h-7 shrink-0 rounded-full px-3 text-xs font-medium transition-colors", c.id === chip ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted")}>{c.label}</button>
+                className={cn("h-7 shrink-0 rounded-lg px-3 text-xs transition-colors", c.id === chip ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(30,27,58,0.1)]" : "text-muted-foreground hover:text-foreground")}>{c.label}</button>
             ))}
           </div>
           <div ref={list} id="palette-list" role="listbox" aria-label="Kết quả" className="contain-scroll-y min-h-0 flex-1 overflow-y-auto p-2" data-testid="palette-list">
@@ -200,7 +200,7 @@ function PaletteDialog() {
               const Icon = r.icon;
               return (
                 <div key={`${r.group}:${r.id}`} role="presentation">
-                  {h && <div className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{h}</div>}
+                  {h && <div className="px-2 pb-1 pt-2 text-xs text-muted-foreground">{h}</div>}
                   <div
                     id={`palette-${i}`}
                     role="option"

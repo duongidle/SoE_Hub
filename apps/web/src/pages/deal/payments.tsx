@@ -97,7 +97,7 @@ export function PaymentsPage() {
   const items: { value: Tab; label: string }[] = [{ value: "dot", label: "Đợt thanh toán" }, ...(manager ? [{ value: "match" as const, label: "Ghép tiền về" }] : []), { value: "ledger", label: "Sổ com" }];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="payments-page">
-      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "secondary" })}>Về Quản lý Deal</Link>}>Thanh toán và com</PageTitle>
+      <PageTitle actions={<Link to="/quan-ly-deal" className={buttonClass({ variant: "ghost" })}>Về Quản lý Deal</Link>}>Thanh toán và com</PageTitle>
       <UnderlineTabs label="Thanh toán và com" value={tab} onChange={setTab} items={items} />
       {sp.deal && tab !== "match" && <DealFocusBar dealId={sp.deal} onClear={() => setSp({ deal: "" })} />}
       {tab === "dot" && <InstalmentsTab manager={manager} dealId={sp.deal} onMatch={() => setTab("match")} />}

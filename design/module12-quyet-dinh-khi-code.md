@@ -1137,3 +1137,17 @@ Workhub lõi làm lại theo mockup (so ảnh 1440px). Lệch mockup, có lý do
 - Nhân viên: tab thành Segmented góc phải, pill "quá hạn", "chờ duyệt".
 - Việc theo deal: trạng thái thành pill; Loại, List, Người nhận gom vào popover "Lọc"; mỗi deal là một thẻ. Dải pill đếm (Chưa có việc tiếp theo, Sắp chốt 7 ngày) chưa làm vì server chưa trả số đó.
 - Tài liệu và Tổng quan list: chưa chỉnh (nút Tải lên và tiêu đề thuộc khung R1; dữ liệu thử không có tài liệu).
+
+
+### V1-R3
+
+Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Deal, Thông báo, Cài đặt (so ảnh 1440px). Lệch mockup có lý do:
+
+- Token mới trong `index.css`: `--shadow-btn-primary`, `--shadow-btn-secondary`, `--shadow-surface`, `--shadow-surface-hover`, `--track`, `--table-head` (có bản tối). Thẻ là vòng 1px + bóng nhẹ (`shadow-surface`), không còn `border`. Nét icon lucide 1.9 toàn app (`svg.lucide` trong CSS).
+- Thanh trái: icon Home, SquareCheckBig (Workhub), UserPlus (Onboarding), Book (Knowledge) như mockup; "Quản lý Deal", "Dynamic Form" một dòng (bỏ `lines`).
+- KPI Tổng quan và dashboard Deal: bỏ ô icon; số giữ đầy đủ ("15.141.100.000 đ", đơn vị nhỏ xám), mockup viết gọn "15,14 tỷ ₫" nhưng gọn làm mất độ chính xác. Chưa vẽ sparkline và mũi tên % (app chưa có số liệu theo kỳ ở dải này); màu xanh/cam của số theo nhãn không làm (không có thuộc tính nghĩa trong cấu hình biểu đồ).
+- "Cần bạn xử lý" giữ danh sách thông báo (mockup vẽ 4 ô đếm theo module, backend chưa có), chỉ đổi kiểu liên kết thành nút chữ.
+- Bảng Datahub/Deal tràn mép (bỏ khung thẻ bo góc quanh lưới); bảng đã bo ở nơi khác giữ.
+- `UnderlineTabs` thêm `shrink-0`: trong cột flex, hàng tab bị ép cao 1px nên tab Thanh toán, Chốt kỳ không hiện.
+- Cài đặt thông báo: hàng "Cả ngày yên lặng" (stack) bị `basis-56` làm cao hàng 224px; bảng "Theo module" tràn thẻ (thêm `table-fixed`).
+- Chưa so/chỉnh ở lượt này: Datahub dashboard, Bảng gộp, Chia sẻ, Nhập dữ liệu, Đóng deal, Chốt kỳ xử lý, Tổng quan ghim, lưới Deal (pill trạng thái, độ cao dòng 45, icon cột vẽ trong canvas).

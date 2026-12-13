@@ -55,9 +55,9 @@ function TypeSettings({ data, save }: { data: Settings; save: (b: Body) => void 
   const toggleOpen = (c: string) => setOpen((s) => { const x = new Set(s); if (!x.delete(c)) x.add(c); return x; });
   return (
     <SettingsSection title="Theo module">
-      <table className="w-full text-[13px]">
+      <table className="w-full table-fixed text-[13px]">
         <thead>
-          <tr className="bg-grid-head text-left text-xs text-muted-foreground">
+          <tr className="bg-table-head text-left text-xs text-muted-foreground">
             <th scope="col" className="w-[60%] px-[18px] py-2.5 font-medium">Module</th>
             <th scope="col" className="w-[20%] px-3 py-2.5 font-medium">Trong app</th>
             <th scope="col" className="w-[20%] px-3 py-2.5 font-medium">Đẩy về máy</th>

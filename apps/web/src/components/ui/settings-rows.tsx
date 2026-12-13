@@ -11,7 +11,7 @@ export function SettingsSection({ title, right, children, className, testid }: {
           {right}
         </div>
       )}
-      <div className="rounded-card bg-card shadow-surface [&>*+*]:border-t [&>*+*]:border-border-soft">{children}</div>
+      <div className="overflow-hidden rounded-card bg-card shadow-surface [&>*+*]:border-t [&>*+*]:border-border-soft">{children}</div>
     </section>
   );
 }
@@ -20,7 +20,7 @@ export function SettingsSection({ title, right, children, className, testid }: {
 export function SettingsRow({ label, hint, children, testid, className, stack }: { label: ReactNode; hint?: ReactNode; children?: ReactNode; testid?: string; className?: string; stack?: boolean }) {
   return (
     <div data-testid={testid} className={cn("flex gap-x-4 gap-y-2 px-[18px] py-3.5", stack ? "flex-col" : "flex-wrap items-center", className)}>
-      <div className="min-w-0 flex-1 basis-56">
+      <div className={cn("min-w-0 flex-1", !stack && "basis-56")}>
         <div className="text-[13px] font-medium text-foreground">{label}</div>
         {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
       </div>
