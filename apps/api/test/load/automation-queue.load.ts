@@ -15,7 +15,7 @@ import { makeApp, type TestApp } from "../helpers";
  *
  *   TEST_DB_NAME=soe_hub_test_auto pnpm exec vitest run -c vitest.load.config.ts
  *
- * LOAD_ROWS (5000), LOAD_AUTOS (10), LOAD_TRICKLE (60), LOAD_OUT (a file for the numbers as JSON). Invented data only.
+ * LOAD_ROWS (5000), LOAD_AUTOS (10), LOAD_TRICKLE (60), LOAD_CAP (hourly cap of each automation, default 1000), LOAD_OUT (a file for the numbers as JSON). Invented data only.
  *
  * What it measures: (1) event -> run start (p50, p95) with a slow trickle of single-row edits and with a burst of ROWS edits in batches of 500;
  * (2) time to drain the queue after the burst; (3) the latency of one person's row reads and writes meanwhile, against the same burst
@@ -24,6 +24,7 @@ import { makeApp, type TestApp } from "../helpers";
 const ROWS = Number(process.env.LOAD_ROWS ?? 5000);
 const AUTOS = Number(process.env.LOAD_AUTOS ?? 10);
 const TRICKLE = Number(process.env.LOAD_TRICKLE ?? 60);
+const CAP = process.env.LOAD_CAP ? Number(process.env.LOAD_CAP) : undefined; // hourly_cap of each automation (unset: the default, 1000)
 const NOTE_ROWS = 50;
 const BATCH = 500;
 
@@ -173,7 +174,7 @@ describe("automation queue under load", () => {
       return { all: rows.filter((x) => x.lat !== null).map((x) => x.lat!), matched: rows.filter((x) => x.status === "succeeded" && x.lat !== null).map((x) => x.lat!), byStatus, nulls: rows.filter((x) => x.lat === null).length };
     }
 
-    const out: Record<string, unknown> = { rows: ROWS, automations: AUTOS };
+    const out: Record<string, unknown> = { rows: ROWS, automations: AUTOS, hourly_cap: CAP ?? "default (1000)" };
 
     // ---- idle user, no automation, no load ----
     {
@@ -198,6 +199,7 @@ describe("automation queue under load", () => {
       const a = await userA1("automation.automation.create", {
         kind: "personal",
         name: `Tải ${k}`,
+        ...(CAP ? { settings: { hourly_cap: CAP } } : {}),
         flow: {
           nodes: [
             node("t1", "trigger.row.updated", { table_id: tableId, columns: [st], condition: { mode: "rules", match: "all", rules: [{ left: `{t1.changes.${st}.new}`, op: "eq", right: `S${k % 10}` }] } }),

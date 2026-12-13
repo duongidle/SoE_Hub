@@ -177,3 +177,34 @@ Web: lượt chạy, chi tiết lượt, Cần xử lý, Kết nối, Mẫu, T�
 1. "Lượt chạy 24 giờ" ở Tổng quan phải là số đếm của server (một nơi tính): 13E thêm `runs_24h` (cùng truy vấn `runStats`) và web dùng tổng; bỏ "200+".
 2. Link Google Sheet trỏ `main` trên GitHub: **giữ** (chạy sau khi đóng v1).
 3. Các điểm chưa kiểm với server thật: 13E chạy e2e thật và sửa.
+
+### 13E kiểm thử cuối (13/12)
+Chỉ desktop (Dương chốt 13/12: Automation không làm cho điện thoại).
+
+**Lỗi tìm thấy và đã sửa (có test tái hiện):**
+1. Web đọc sai dạng REST của lệnh danh sách: `automation.webhook.list` và `automation.version.list` trả mảng ở `data`, web đọc `.items`. Hậu quả: ô "Địa chỉ webhook" kẹt "Đang tải…" kèm lỗi console; badge "Có thay đổi chưa phát hành" không bao giờ hiện. Sửa `node-panel.tsx`, `builder.tsx`. Test: `automation-flows.spec.ts` (e) và (a).
+2. `runs_24h` (Opus quyết 13D điểm 1): `automation.list` trả thêm `runs_24h`; Tổng quan cộng số này, bỏ "200+". Test `automation-reminder-parity`.
+3. Spec 13C/13D viết sẵn lệch: danh sách rỗng không có `automation-list`; router ghi `nomatch=%221%22`.
+
+**Đã kiểm với server thật (pass):** DELETE `?version=` (automation, kết nối), `template use` không body, `run.retry` trả `{id}`, `run.list` keyset `next_cursor`, `attention.list?limit=200`, chi tiết lượt khi `flow` null, webhook vào (401 thiếu secret, 202, Idempotency-Key không chạy hai lần), chạy thử không để lại dòng và lượt, chủ cây tắt/bật mẫu, người khác (Manager khác, thành viên) bị 403/404 ở sửa/trạng thái/xoá.
+
+**Load test (`apps/api/test/load/automation-queue.load.ts`, worker thật tiến trình riêng, 5.000 dòng, 10 automation trên một bảng, lô 500):**
+- Mỗi thay đổi dòng sinh MỘT lượt cho MỖI automation nghe bảng, kể cả khi điều kiện không khớp (bộ chạy mới xét điều kiện): 5.000 dòng x 10 = 50.000 lượt (5.000 thành công, 45.000 "không khớp"). Không mất lượt, không sự kiện chết.
+- **Không có tắt trần giờ (`LOAD_CAP=100000`)** số liệu ở `progress.md`. **Với trần mặc định 1000, cả 10 automation tự tạm dừng** (xem [Opus quyết] dưới) và hàng nghìn lượt bị huỷ.
+
+**Số đo (5.000 dòng, 10 automation, `LOAD_CAP=100000`; commit `89b0daf`, máy dùng chung với cây V1):**
+| Phép đo | Kết quả |
+| --- | --- |
+| Người dùng đọc 50 dòng / ghi 1 ô, rảnh | đọc p50 19 ms, p95 46 ms; ghi p50 18 ms, p95 45 ms |
+| Lô 5.000 dòng KHÔNG có automation: ghi xong / hết hàng đợi | 0,78 s / 2,5 s; người dùng đọc p95 41 ms, ghi p95 21 ms |
+| Trickle 60 sự kiện lẻ (5/giây), 10 automation: sự kiện -> lượt bắt đầu (600 lượt) | p50 1,12 s, p95 1,90 s, max 1,97 s (sát ngưỡng 2 s; do chu kỳ hỏi 1 s của dispatcher và của bộ chạy) |
+| Lô 5.000 dòng CÓ 10 automation: ghi xong | 0,59 s (lô 500: p50 49 ms, p95 109 ms) |
+| Hết hàng đợi 50.000 lượt | **1.492 s (khoảng 25 phút)**, 34 lượt/giây trung bình; sự kiện -> bắt đầu p50 1.092 s, p95 1.448 s |
+| Người dùng đọc/ghi đồng thời lúc đó | đọc p95 21 ms, ghi p95 30 ms (max 537 ms / 364 ms): không chậm so với lúc rảnh |
+| Mất lượt / sự kiện chết | 0 / 0 (50.000 lượt = 5.000 thành công + 45.000 không khớp) |
+Lượt chạy 1.000 dòng x 10: 63 lượt/giây; 5.000 dòng x 10: 34 lượt/giây (chậm đi khi hàng đợi dài).
+
+**[Opus quyết] Hai vấn đề của hàng đợi, Sonnet không tự đổi:**
+1. **Trần giờ đếm cả lượt đang xếp.** `runner.ts` `hourlyCount` đếm `automation_runs` trong 1 giờ có `status NOT IN ('skipped','cancelled')`, tức đếm cả lượt `queued`/`running` chưa xét điều kiện. Lô 5.000 dòng làm mỗi automation có 5.000 lượt xếp (chỉ 500 sẽ khớp) nên lượt đầu tiên bị xét đã thấy n > 1000: cả 10 automation tự tạm dừng ("Vượt 1000 lượt chạy trong một giờ (5006 lượt)"), 29.000 lượt bị huỷ "Automation đang tạm dừng." Đây là sai với quyết định 4 ("lượt không khớp không tính vào trần"). Phương án: (a) trần chỉ đếm lượt đã bắt đầu thật (`started_at IS NOT NULL` và không phải no-match) , Sonnet nghiêng về (a); (b) bộ khớp lọc điều kiện cột ngay lúc khớp để không sinh lượt không khớp (xem 2), khi đó lượt xếp gần bằng lượt khớp. Ảnh hưởng: (a) đổi số liệu trần người dùng thấy; (b) đổi "bộ khớp không chạy bước nào, điều kiện do bộ chạy kiểm" (13A-2).
+2. **Hết hàng đợi chậm và chậm dần.** 50.000 lượt mất 25 phút, vì mỗi lượt: claim + `hourlyCount` (đếm lại hàng chục nghìn dòng của chính automation) + ghi bước. Phương án: (a) `hourlyCount` dùng bộ đếm trong bộ nhớ/ bảng nhỏ thay vì `count(*)`; (b) bộ khớp bỏ lượt không khớp điều kiện đơn giản (so sánh `changes` với `rules` `eq`) ngay trong bộ nhớ; (c) tăng `automation.max_concurrent` mặc định 4 (đang là giới hạn, CPU worker chưa kiểm). Giả thuyết: (a) và (b) giảm phần lớn, vì 90% lượt là "không khớp". Không đụng làn outbox: lệnh người dùng không chậm.
+3. Trickle p95 1,90 s sát ngưỡng 2 s: chu kỳ hỏi 1.000 ms của dispatcher (`WORKER_OUTBOX_POLL_MS`) và bộ chạy cộng lại. Chưa vi phạm; nếu Opus muốn chắc: bộ khớp gọi `tick()` của bộ chạy ngay sau INSERT (cùng tiến trình worker), bỏ nửa trễ thứ hai.
