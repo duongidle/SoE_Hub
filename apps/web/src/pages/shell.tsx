@@ -361,17 +361,17 @@ export function Shell() {
               </Dialog.Trigger>
               {shown === "/" ? (
                 <p data-testid="home-greeting" className="flex min-w-0 items-baseline gap-1.5 text-[14px]">
-                  <span className="flex min-w-0 items-baseline font-semibold text-foreground">{(() => {
+                  <span className="flex min-w-0 items-baseline text-[14px] font-semibold leading-[21px] text-foreground">{(() => {
                     const gr = greetingFor(new Date(), me?.user.id ?? "");
                     return (
                       <>
-                        <span className="min-w-0 text-sm leading-tight sm:shrink-0">{gr.text}</span>
+                        <span className="min-w-0 sm:shrink-0">{gr.text}</span>
                         <span className="hidden min-w-0 sm:flex"><span className="shrink-0">,&nbsp;</span><span className="truncate">{me?.user.full_name}</span></span>
-                        <span className="shrink-0 text-sm">{gr.mark}</span>
+                        <span className="shrink-0">{gr.mark}</span>
                       </>
                     );
                   })()}</span>
-                  <span className="ml-1 hidden shrink-0 text-[13px] text-faint sm:inline">{dateLine(new Date())}</span>
+                  <span className="ml-1 hidden shrink-0 text-[13px] leading-[21px] text-faint sm:inline">{dateLine(new Date())}</span>
                 </p>
               ) : (
               <>
