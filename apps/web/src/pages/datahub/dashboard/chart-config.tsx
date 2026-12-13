@@ -325,6 +325,14 @@ function SeriesEditor({ dh, chart, index, series: s, metrics, sources, onChange,
                   <div><TimeRangePicker value={time.range as PickerRange | undefined} onChange={(r) => patchTime({ range: r })} testid="chart-time-range" modal className="!border !border-border !bg-card" /></div>
                 </Field>
               )}
+              {(saved || time.field) && time.range !== undefined && (
+                <Field label="Kiểu khớp kỳ">
+                  <Select value={time.match === "to_end" ? "to_end" : "in_period"} onChange={(e) => patchTime({ match: e.target.value === "to_end" ? "to_end" : undefined })} data-testid="chart-time-match">
+                    <option value="in_period">Trong kỳ</option>
+                    <option value="to_end">Đến cuối kỳ</option>
+                  </Select>
+                </Field>
+              )}
               {(saved || time.field) && chart.type !== "kpi" && (
                 <Field label="Nhóm theo thời gian">
                   <Select value={time.bucket ?? ""} onChange={(e) => patchTime({ bucket: e.target.value || undefined })}>

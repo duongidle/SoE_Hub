@@ -238,6 +238,32 @@ describe("forecast and snapshot", () => {
     expect(c.by_type.length).toBeGreaterThan(0);
     expect((await fails(mgrB("deal.snapshot.compare", { snapshot_id: snap.id }))).code).toBe("not_found");
   });
+
+  it("an unpaid instalment overdue from the previous quarter joins the current quarter's signed part, on its own line; past and future ranges do not carry it", async () => {
+    const prevEnd = new Date(Date.parse(`${q.start}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const prev = quarterOf(prevEnd);
+    const next = quarterOf(after);
+    const probe = async (r: { start: string; end: string }) => mgrA("deal.forecast", { from: r.start, to: r.end });
+    const [curBefore, prevBefore, nextBefore] = [await probe(q), await probe(prev), await probe(next)];
+    const od = await newDeal();
+    const paid = await newDeal();
+    const [late] = (await schedule(od, [{ amount: 33_000_000, due: prevEnd }])).payments as { id: string }[];
+    const [done] = (await schedule(paid, [{ amount: 19_000_000, due: prevEnd }])).payments as { id: string }[];
+    await confirm(done!.id, today, 19_000_000); // paid: never counts
+    await drainOutbox(t);
+    const [cur, pr, nx] = [await probe(q), await probe(prev), await probe(next)];
+    expect(cur.signed - curBefore.signed).toBe(33_000_000);
+    expect(cur.overdue - curBefore.overdue).toBe(33_000_000);
+    expect(cur.overdue_since! <= prevEnd).toBe(true);
+    expect(pr.signed - prevBefore.signed).toBe(33_000_000); // in its own quarter by due date, not as overdue
+    expect(pr.overdue).toBe(0);
+    expect(nx.signed).toBe(nextBefore.signed);
+    expect(nx.overdue).toBe(0);
+    // paid late: the money leaves the overdue line
+    await confirm(late!.id, today, 33_000_000);
+    await drainOutbox(t);
+    expect((await probe(q)).overdue).toBe(curBefore.overdue);
+  });
 });
 
 describe("commission.policy.diff", () => {

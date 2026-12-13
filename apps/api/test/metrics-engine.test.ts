@@ -268,6 +268,41 @@ describe("time ranges resolve against today in Vietnam time", () => {
   });
 });
 
+describe('time match "to_end" (design module3 5.3): no lower bound, the days before the range fall in the first group', () => {
+  const NOW = new Date("2026-11-19T03:00:00Z");
+  const ctx = () => ({ db: t.c.db.db, actor: actorOf(org.userA1.id) });
+  const run = async (time: Record<string, unknown>) => runMetric(ctx(), await resolveSource(ctx(), x.tableId), { measure: { agg: "count" }, time: { field: "Ngày chốt", ...time } as never }, {}, NOW);
+  const upTo = (end: string, from = "") => ROWS.filter((r) => r.closed !== null && r.closed <= end && r.closed >= from).length;
+  it("this quarter, last quarter, a custom range: everything up to the end, the default stays in the period", async () => {
+    const q = await run({ range: "this_quarter", match: "to_end" });
+    expect(q.rows[0]!.value).toBe(upTo("2026-12-31"));
+    expect(q.diagnostics.range).toEqual({ field: "Ngày chốt", from: null, to: "2026-12-31" });
+    expect(upTo("2026-12-31")).toBeGreaterThan(5);
+    expect((await run({ range: "this_quarter", match: "in_period" })).rows[0]!.value).toBe(5);
+    expect((await run({ range: "this_quarter" })).rows[0]!.value).toBe(5);
+    expect((await run({ range: "last_quarter", match: "to_end" })).rows[0]!.value).toBe(upTo("2026-09-30"));
+    expect((await run({ range: { kind: "between", from: "2026-11-02", to: "2026-11-16" }, match: "to_end" })).rows[0]!.value).toBe(upTo("2026-11-16"));
+    expect((await run({ range: { kind: "period", unit: "quarter", year: 2026, index: 1 }, match: "to_end" })).rows[0]!.value).toBe(upTo("2026-03-31"));
+  });
+  it("without a range the match changes nothing", async () => {
+    expect((await run({ match: "to_end" })).rows[0]!.value).toBe(ROWS.length);
+  });
+  it("grouped by month the days before the range land in the first month", async () => {
+    const r = await run({ range: "this_quarter", match: "to_end", bucket: "month" });
+    const got = Object.fromEntries(r.rows.map((row) => [row.groups[0]!.value, row.value as number])) as Record<string, number>;
+    expect(got).toEqual({ "2026-10-01": upTo("2026-10-31"), "2026-11-01": upTo("2026-11-30", "2026-11-01"), "2026-12-01": upTo("2026-12-31", "2026-12-01") });
+    expect(Object.values(got).reduce((s, n) => s + n, 0)).toBe(upTo("2026-12-31"));
+  });
+  it("a comparison with the previous period keeps the lower bound open and lines the groups up", async () => {
+    const c = await a("metrics.query", { datahub_id: x.dhId, metric: { name: "n", source: x.tableId, measure: { agg: "count" }, time: { field: "Ngày chốt", range: { kind: "between", from: "2026-10-01", to: "2026-12-31" }, match: "to_end", bucket: "month" } }, compare: "previous_period" });
+    const prev = Object.fromEntries(c.rows.map((row: { groups: { value: string }[]; previous: number | null }) => [row.groups[0]!.value, row.previous]));
+    // The previous quarter is July to September: what is before July folds into July (lined up with October), all up to the end of September.
+    expect(prev["2026-10-01"]).toBe(upTo("2026-07-31"));
+    expect(prev["2026-12-01"]).toBe(upTo("2026-09-30", "2026-09-01"));
+    expect(prev["2026-10-01"]! + (prev["2026-11-01"] ?? 0) + prev["2026-12-01"]!).toBe(upTo("2026-09-30"));
+  });
+});
+
 describe("filters reuse the filter language of the Datahub", () => {
   const n = async (filter: unknown) => (await q({ measure: { agg: "count" }, filter })).rows[0].value;
   it("options by name, text, ranges, empties, and or/and", async () => {

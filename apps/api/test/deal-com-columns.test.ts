@@ -6,6 +6,7 @@ import { businessDate } from "@soe/shared";
 import { BUILTIN_DEFAULT_SET, DEAL_DASHBOARD_NAME, ensureDealDashboard, ensureTreeTemplates, quarterOf } from "../src/modules/deal";
 import { workerEmit } from "../src/modules/datahub/template-sync";
 import { processPendingColumns } from "../src/modules/datahub";
+import { resetMetricCache } from "../src/modules/metrics";
 
 /**
  * Stage 4.6A: the "của tôi" columns of Deals (design module4 4.1 rows 14-24, 4.2): one value per reader. Invented figures only.
@@ -235,5 +236,42 @@ describe("Com của tôi vs Com của team (Leader and Manager count only their 
     const m = await row(mgrA, tables["Deals"]!, d.id);
     expect(m["Com tạm tính của tôi"]).toBeCloseTo(0, 6);
     expect(m["Com của deal"]).toBeCloseTo(10_000_000, 6);
+  });
+});
+
+describe("Forecast đã ký reads up to the end of the quarter (match to_end)", () => {
+  it("the default chart carries the overdue money of earlier quarters; the catch-up fixes only a chart still on the old default", async () => {
+    const { sql } = await import("drizzle-orm");
+    const { patchForecastMatchForAllTrees } = await import("../src/modules/deal");
+    const q = quarterOf(businessDate(new Date()));
+    const prevEnd = new Date(Date.parse(`${q.start}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const dh = (await mgrA("datahub.table.get", { table_id: tables["Deals"]! })).datahub_id as string;
+    const lst = (await mgrA("metrics.dashboard.list", { datahub_id: dh })) as { id: string; name: string }[] | { items: { id: string; name: string }[] };
+    const dash = (Array.isArray(lst) ? lst : lst.items).find((x) => x.name === DEAL_DASHBOARD_NAME)!.id;
+    const chartId = ((await mgrA("metrics.dashboard.view", { dashboard_id: dash })).charts as { id: string; chart: { title?: string } }[]).find((c) => c.chart.title === "Forecast đã ký (quý này)")!.id;
+    // The metric cache is cleared by the worker subscriber, which these tests do not run: clear it by hand before each read.
+    const read = async () => {
+      resetMetricCache();
+      return ((await userA1("metrics.chart.data", { chart_id: chartId })) as unknown as { series: { rows: { value: number | null }[] }[] }).series[0]!.rows[0]?.value ?? 0;
+    };
+    const timeOf = async () => (await t.c.db.db.execute(sql`SELECT config->'series'->0->'metric'->'time' AS time FROM mt_charts WHERE /*scope:system*/ id = ${chartId}::uuid`)).rows[0] as { time: { match?: string; range: unknown } };
+    expect((await timeOf()).time.match).toBe("to_end");
+    const before = await read();
+    const d = await mgrA("datahub.row.create", { table_id: tables["Deals"]!, data: { ...dealData("Công ty Quá Hạn"), "Ngày dự kiến chốt": q.end } });
+    await mgrA("payment.schedule", { deal_id: d.id, payments: [{ legal_entity: "CT QH", amount: 25_000_000, due: prevEnd }] });
+    await settle();
+    const withOverdue = await read();
+    expect(withOverdue).toBe(before + 25_000_000);
+    // A dashboard made before: the old time, no match. It loses the overdue money until the catch-up runs.
+    await t.c.db.db.execute(sql`UPDATE mt_charts SET config = config #- '{series,0,metric,time,match}' WHERE /*scope:system*/ id = ${chartId}::uuid`);
+    expect(await read()).toBeLessThan(withOverdue);
+    expect(await patchForecastMatchForAllTrees(t.c.db.db)).toBeGreaterThanOrEqual(1);
+    expect((await timeOf()).time.match).toBe("to_end");
+    expect(await read()).toBe(withOverdue);
+    expect(await patchForecastMatchForAllTrees(t.c.db.db)).toBe(0); // idempotent
+    // A chart the Manager changed (another range) is left alone.
+    await t.c.db.db.execute(sql`UPDATE mt_charts SET config = jsonb_set(config #- '{series,0,metric,time,match}', '{series,0,metric,time,range}', '"this_year"'::jsonb) WHERE /*scope:system*/ id = ${chartId}::uuid`);
+    await patchForecastMatchForAllTrees(t.c.db.db);
+    expect((await timeOf()).time.match).toBeUndefined();
   });
 });

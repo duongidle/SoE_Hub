@@ -380,3 +380,13 @@ Thiết kế: Module 4 ghi chú "Sửa 13/12/2026", mục 4.5, 6, 9, 12, 14. S�
 - Web không còn chặn nào theo `Tỉ lệ SoE` (grep `apps/web/src`: chỉ còn `cap_param` chung của trình sửa thuộc tính cột, là tính năng chung nên giữ). Lỗi trần do server trả vẫn hiện như cũ.
 - Cột `% com SoE theo Request` (Phần trăm), `KPI Data` (tiền), `Doanh thu Data` (công thức số, cùng kiểu các cột Doanh thu khác), `Com cố định`: kiểm bằng API, hiển thị theo kiểu cột sẵn có, không thêm code. `KPI Data` nằm cuối bảng Probation KPI (vị trí 34) trong view "Tất cả", phải cuộn ngang; muốn đặt cạnh `KPI Non-software` là việc kéo thả của Manager.
 - E2e có thể bị ảnh hưởng: không spec nào nhắc `com_cap`, `Tỉ lệ SoE`, `mức trần`, `review-group` (đã grep `apps/web/e2e` và `apps/web/test`); chưa chạy e2e.
+
+### V1-L2 (13/12/2026)
+
+Thiết kế: Module 4 mục 11 ("Đã ký, chờ tiền về", sửa 13/12), Module 3 mục 5.3 ("Kiểu khớp kỳ").
+- **Quá hạn tính ở một nơi:** `apps/api/src/modules/deal/forecast.ts` `overdueDots(deal, from, to, today)`: đợt chưa về có hạn TRƯỚC `from`, chỉ khi `from <= today <= to` (kỳ hiện tại). Kỳ đã qua (`to < today`) giữ cách cũ, kỳ tương lai không cộng. `forecastParts(facts, from, to, today)` (thêm tham số `today`) cộng phần quá hạn vào `signed`, vào tháng của ngày hôm nay, và trả riêng `overdue`, `overdue_since` (hạn sớm nhất) ở từng phần; `deal.forecast` thêm `overdue`, `overdue_since` (tổng). Web chỉ đọc hai trường đó, không tự cộng.
+- **Snapshot quý theo cùng hàm:** `snapOf(d, q, today)` cộng `overdueDots` vào `signed_in_quarter` và `value`. Snapshot chụp lúc nào cũng thuộc quý của `today` nên luôn có phần quá hạn. Snapshot cũ đã lưu (`value` ghi sẵn) đọc lại không đổi: `deal.snapshot.compare` chỉ đọc `value` đã lưu, không tính lại.
+- **Nhãn "quá hạn từ <kỳ>":** web ghi tháng/năm của hạn sớm nhất (`overdue_since`), vì khoảng xem có thể là bất kỳ khoảng nào.
+- **Dashboard mặc định:** chỉ số "Forecast đã ký (quý này)" dùng `time.match = "to_end"` (`default-dashboard.ts`). Bù cho dashboard đã sinh: `patchForecastMatchForAllTrees` (chạy ở `dealDefaultsBeat`, idempotent) chỉ đổi khi `time` còn đúng bản mặc định cũ (so JSON sau `parseChart`); chart Manager đã sửa thì để nguyên. Đã chạy trên DB dev (worker đã tự bù trước khi chạy tay: 0 chart còn lại).
+- **Không e2e:** spec có thể bị ảnh hưởng: `apps/web/e2e/stage4-5.spec.ts` (khối forecast), `stage12d2.spec.ts` (time range picker), spec dashboard cấu hình biểu đồ.
+- Test: `deal-forecast-overdue.test.ts` (đơn vị, không DB), `deal-period.test.ts` (quá hạn qua `deal.forecast`: kỳ hiện tại, quá khứ, tương lai, đợt đã về), `deal-com-columns.test.ts` (chart mặc định và bù). Cache chỉ số chỉ bị xoá bởi subscriber của worker; test đọc-ghi-đọc phải gọi `resetMetricCache()` trước khi đọc.

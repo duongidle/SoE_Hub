@@ -107,6 +107,9 @@ export interface DealForecast {
   to: string;
   signed: number;
   unsigned: number;
+  /** The part of `signed` overdue from before the period (current period only) and the month of its earliest due date. */
+  overdue: number;
+  overdue_since: string | null;
   by_type: { type: string; signed: number; unsigned: number }[];
 }
 export const dealCycleKeys = { cycle: (m: string) => ["deal-cycle", m] as const, forecast: (from: string, to: string) => ["deal-forecast", from, to] as const };

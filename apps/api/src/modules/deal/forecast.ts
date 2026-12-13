@@ -121,21 +121,44 @@ const inRange = (d: string | null, from: string, to: string) => d !== null && d 
 export interface ForecastPart {
   type: string;
   month: string;
+  /** Includes `overdue`. */
   signed: number;
   unsigned: number;
+  /** The part of `signed` that is overdue from before the range (only when the range is the current period). */
+  overdue: number;
+  /** Earliest due date of those overdue instalments. */
+  overdue_since: string | null;
+}
+/**
+ * Unpaid instalments that fell due BEFORE a range that contains `today` (design module4 11, 13/12/2026): the money is still coming, so the current period carries it.
+ * A past range (ends before today) and a future range (starts after today) have none.
+ */
+export function overdueDots(d: DealFact, from: string, to: string, today: string): DealFact["openDots"] {
+  if (!(from <= today && today <= to)) return [];
+  return d.openDots.filter((p) => p.due !== null && p.due < from);
 }
 /** The two parts of the forecast of a range (design module4 11). A deal that is closed (lost, disqualified, converted, cancelled) has none. */
-export function forecastParts(facts: DealFact[], from: string, to: string): ForecastPart[] {
+export function forecastParts(facts: DealFact[], from: string, to: string, today: string): ForecastPart[] {
   const out = new Map<string, ForecastPart>();
-  const add = (type: string, month: string, part: "signed" | "unsigned", v: number) => {
+  const entry = (type: string, month: string) => {
     const key = `${type}|${month}`;
-    const e = out.get(key) ?? { type, month, signed: 0, unsigned: 0 };
-    e[part] += v;
+    const e = out.get(key) ?? { type, month, signed: 0, unsigned: 0, overdue: 0, overdue_since: null };
     out.set(key, e);
+    return e;
+  };
+  const add = (type: string, month: string, part: "signed" | "unsigned", v: number) => {
+    entry(type, month)[part] += v;
   };
   for (const d of facts) {
     if (d.meaning !== "open" && d.meaning !== "won") continue;
     for (const p of d.openDots) if (inRange(p.due, from, to)) add(d.type, p.due!.slice(0, 7), "signed", p.amount);
+    // Overdue money counts in the month of today (it is expected now), and is reported on its own.
+    for (const p of overdueDots(d, from, to, today)) {
+      const e = entry(d.type, today.slice(0, 7));
+      e.signed += p.amount;
+      e.overdue += p.amount;
+      if (!e.overdue_since || p.due! < e.overdue_since) e.overdue_since = p.due;
+    }
     if (d.meaning === "open" && !d.hasSchedule && inRange(d.expectedClose, from, to)) add(d.type, d.expectedClose!.slice(0, 7), "unsigned", d.revenue);
   }
   return [...out.values()].sort((a, b) => a.month.localeCompare(b.month) || a.type.localeCompare(b.type));
@@ -160,8 +183,8 @@ interface SnapData {
   value: number;
 }
 /** What a deal is worth to the forecast of the quarter at the moment of the snapshot. */
-function snapOf(d: DealFact, q: { start: string; end: string }): SnapData {
-  const signed = d.openDots.filter((p) => inRange(p.due, q.start, q.end)).reduce((s, p) => s + p.amount, 0);
+export function snapOf(d: DealFact, q: { start: string; end: string }, today: string): SnapData {
+  const signed = [...d.openDots.filter((p) => inRange(p.due, q.start, q.end)), ...overdueDots(d, q.start, q.end, today)].reduce((s, p) => s + p.amount, 0);
   const value = d.hasSchedule ? signed : inRange(d.expectedClose, q.start, q.end) ? d.revenue : 0;
   return { name: d.name, type: d.type, revenue: d.revenue, expected_close: d.expectedClose, has_schedule: d.hasSchedule, signed_in_quarter: signed, value };
 }
@@ -179,7 +202,7 @@ export async function snapshotTree(db: Db, managerId: string, takenBy: string | 
   const facts = (await dealFacts(db, managerId)).filter((d) => d.meaning === "open");
   const note = JSON.stringify({ auto: o.auto, quarter: q.id, start: q.start, end: q.end, taken_on: today, text: o.note ?? null });
   return db.transaction(async (tx) => {
-    const rows = facts.map((d) => ({ rowId: d.id, data: snapOf(d, q) }));
+    const rows = facts.map((d) => ({ rowId: d.id, data: snapOf(d, q, today) }));
     const snap = await createSnapshot(tx, { name: o.auto ? `Dự báo đầu quý ${q.id}` : `Dự báo ${today}`, kind: KIND, tableId: dealsT.tableId, scope: managerId, takenBy, note, rows });
     return { snapshot: snap, forecast: rows.reduce((s, r) => s + r.data.value, 0) };
   });
@@ -218,7 +241,7 @@ export const forecastOperations = [
     name: "deal.forecast",
     summary: "Forecast theo loại deal và tháng, hai phần: đã ký chờ tiền về, chưa ký.",
     description:
-      "Manager của cây (cả cây) và Leader (deal team đọc được: có người của team trong Người tham gia). User, Guest bị chặn. `signed`: tổng `Số tiền dự kiến` của các đợt chưa về có hạn trong khoảng (deal mở hoặc Won). `unsigned`: `Doanh thu` của deal đang mở chưa có lịch thanh toán, có Ngày dự kiến chốt trong khoảng. Deal đã đóng (Lost, Disqualified, Convert, Huỷ) không tính.",
+      "Manager của cây (cả cây) và Leader (deal team đọc được: có người của team trong Người tham gia). User, Guest bị chặn. `signed`: tổng `Số tiền dự kiến` của các đợt chưa về có hạn trong khoảng (deal mở hoặc Won); khi khoảng chứa ngày hôm nay (kỳ hiện tại) thì cộng cả các đợt chưa về đã quá hạn từ trước khoảng, riêng phần đó nằm ở `overdue` (đã gồm trong `signed`), `overdue_since` là hạn sớm nhất; kỳ đã qua hoặc kỳ tương lai không cộng. `unsigned`: `Doanh thu` của deal đang mở chưa có lịch thanh toán, có Ngày dự kiến chốt trong khoảng. Deal đã đóng (Lost, Disqualified, Convert, Huỷ) không tính.",
     permission: "deal:forecast:read",
     aiAllowed: true,
     input: z.object({ from: ymd, to: ymd, deal_type: z.string().max(100).optional() }),
@@ -229,14 +252,16 @@ export const forecastOperations = [
       unsigned: z.number(),
       by_type: z.array(z.object({ type: z.string(), signed: z.number(), unsigned: z.number() })),
       by_month: z.array(z.object({ month: z.string(), signed: z.number(), unsigned: z.number() })),
-      parts: z.array(z.object({ type: z.string(), month: z.string(), signed: z.number(), unsigned: z.number() })),
+      parts: z.array(z.object({ type: z.string(), month: z.string(), signed: z.number(), unsigned: z.number(), overdue: z.number(), overdue_since: z.string().nullable() })),
+      overdue: z.number(),
+      overdue_since: z.string().nullable(),
     }),
     http: { method: "GET", path: "/deal/forecast" },
     handler: async (ctx, i) => {
       const { managerId, readerIds } = await forecastScope(ctx);
       if (i.to < i.from) throw new AppError("validation_error", "Ngày kết thúc phải sau ngày bắt đầu.");
       const facts = (await dealFacts(ctx.db, managerId)).filter((d) => !readerIds || d.people.some((x) => readerIds.has(x)));
-      const parts = forecastParts(facts, i.from, i.to).filter((p) => !i.deal_type || p.type === i.deal_type);
+      const parts = forecastParts(facts, i.from, i.to, businessDate(new Date())).filter((p) => !i.deal_type || p.type === i.deal_type);
       const sum = (key: "type" | "month") => {
         const g = new Map<string, { signed: number; unsigned: number }>();
         for (const p of parts) {
@@ -252,6 +277,8 @@ export const forecastOperations = [
         to: i.to,
         signed: parts.reduce((s, p) => s + p.signed, 0),
         unsigned: parts.reduce((s, p) => s + p.unsigned, 0),
+        overdue: parts.reduce((s, p) => s + p.overdue, 0),
+        overdue_since: parts.reduce<string | null>((m, p) => (p.overdue_since && (!m || p.overdue_since < m) ? p.overdue_since : m), null),
         by_type: sum("type") as { type: string; signed: number; unsigned: number }[],
         by_month: sum("month") as { month: string; signed: number; unsigned: number }[],
         parts,

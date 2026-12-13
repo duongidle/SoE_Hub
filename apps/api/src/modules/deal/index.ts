@@ -14,5 +14,5 @@ export { forecastOperations, snapshotAllTrees, snapshotTree, quarterOf } from ".
 export { cycleOperations } from "./cycle";
 export { dealDashboardOperations } from "./dashboard-ref";
 export { policyDiffOperations } from "./policy-diff";
-export { ensureDealDashboard, ensureDealDashboardForTree, DEAL_DASHBOARD_NAME, DEAL_DASHBOARD_CHARTS, DEAL_DASHBOARD_METRICS } from "./default-dashboard";
+export { ensureDealDashboard, ensureDealDashboardForTree, patchForecastMatchForAllTrees, DEAL_DASHBOARD_NAME, DEAL_DASHBOARD_CHARTS, DEAL_DASHBOARD_METRICS } from "./default-dashboard";
 export { dueRuleOperations, runDueRules, runMorningDigest, rulesOf, DEFAULT_RULES } from "./due";

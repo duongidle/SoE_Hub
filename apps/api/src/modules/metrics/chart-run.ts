@@ -250,7 +250,8 @@ export async function runChart(cctx: Ctx, inp: RunChartInput): Promise<ChartData
         const field = r.series.time?.field ?? r.def.time?.field;
         if (field && r.def.formula === undefined) {
           const range = r.series.time?.range ?? r.def.time?.range;
-          const sp = await runDefinition(cctx, r.def, { ...ovOf(r), compare: null, target: null, time: { field, bucket: o.sparkline, ...(range ? { range } : {}) }, group_by: [] }, { datahubId, now });
+          const match = r.series.time?.match ?? r.def.time?.match;
+          const sp = await runDefinition(cctx, r.def, { ...ovOf(r), compare: null, target: null, time: { field, bucket: o.sparkline, ...(range ? { range } : {}), ...(match ? { match } : {}) }, group_by: [] }, { datahubId, now });
           track(sp);
           out.spark = queryOut(r, sp);
         }

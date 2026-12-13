@@ -119083,6 +119083,13 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "match": {
+                      "type": "string",
+                      "enum": [
+                        "in_period",
+                        "to_end"
+                      ]
                     }
                   },
                   "additionalProperties": false
@@ -119402,6 +119409,13 @@
                       ],
                       "additionalProperties": false
                     }
+                  ]
+                },
+                "match": {
+                  "type": "string",
+                  "enum": [
+                    "in_period",
+                    "to_end"
                   ]
                 }
               },
@@ -120216,6 +120230,13 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            ]
+                          },
+                          "match": {
+                            "type": "string",
+                            "enum": [
+                              "in_period",
+                              "to_end"
                             ]
                           }
                         },
@@ -121081,6 +121102,13 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            ]
+                          },
+                          "match": {
+                            "type": "string",
+                            "enum": [
+                              "in_period",
+                              "to_end"
                             ]
                           }
                         },
@@ -126509,6 +126537,13 @@
                                     "additionalProperties": false
                                   }
                                 ]
+                              },
+                              "match": {
+                                "type": "string",
+                                "enum": [
+                                  "in_period",
+                                  "to_end"
+                                ]
                               }
                             },
                             "additionalProperties": false
@@ -126836,6 +126871,13 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            ]
+                          },
+                          "match": {
+                            "type": "string",
+                            "enum": [
+                              "in_period",
+                              "to_end"
                             ]
                           }
                         },
@@ -133816,7 +133858,7 @@
       "get": {
         "operationId": "deal.forecast",
         "summary": "Forecast theo loại deal và tháng, hai phần: đã ký chờ tiền về, chưa ký.",
-        "description": "Manager của cây (cả cây) và Leader (deal team đọc được: có người của team trong Người tham gia). User, Guest bị chặn. `signed`: tổng `Số tiền dự kiến` của các đợt chưa về có hạn trong khoảng (deal mở hoặc Won). `unsigned`: `Doanh thu` của deal đang mở chưa có lịch thanh toán, có Ngày dự kiến chốt trong khoảng. Deal đã đóng (Lost, Disqualified, Convert, Huỷ) không tính.",
+        "description": "Manager của cây (cả cây) và Leader (deal team đọc được: có người của team trong Người tham gia). User, Guest bị chặn. `signed`: tổng `Số tiền dự kiến` của các đợt chưa về có hạn trong khoảng (deal mở hoặc Won); khi khoảng chứa ngày hôm nay (kỳ hiện tại) thì cộng cả các đợt chưa về đã quá hạn từ trước khoảng, riêng phần đó nằm ở `overdue` (đã gồm trong `signed`), `overdue_since` là hạn sớm nhất; kỳ đã qua hoặc kỳ tương lai không cộng. `unsigned`: `Doanh thu` của deal đang mở chưa có lịch thanh toán, có Ngày dự kiến chốt trong khoảng. Deal đã đóng (Lost, Disqualified, Convert, Huỷ) không tính.",
         "tags": [
           "deal"
         ],
@@ -133940,16 +133982,36 @@
                               },
                               "unsigned": {
                                 "type": "number"
+                              },
+                              "overdue": {
+                                "type": "number"
+                              },
+                              "overdue_since": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
                               "type",
                               "month",
                               "signed",
-                              "unsigned"
+                              "unsigned",
+                              "overdue",
+                              "overdue_since"
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "overdue": {
+                          "type": "number"
+                        },
+                        "overdue_since": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -133959,7 +134021,9 @@
                         "unsigned",
                         "by_type",
                         "by_month",
-                        "parts"
+                        "parts",
+                        "overdue",
+                        "overdue_since"
                       ],
                       "additionalProperties": false
                     }

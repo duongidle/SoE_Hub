@@ -26,11 +26,11 @@ export const DEAL_DASHBOARD_CHARTS: Record<string, unknown>[] = [
   kpi("Com tạm tính của tôi", "Com tạm tính của tôi"),
   kpi("Com chờ nhận của tôi", "Com chờ nhận của tôi"),
   kpi("Com dự kiến của tôi", "Com dự kiến của tôi"),
-  // Forecast of two parts (module4 11) for the current quarter, the viewer's own share: signed = unpaid instalments due in the quarter, unsigned = open deals without a schedule expected to close in it.
+  // Forecast of two parts (module4 11) for the current quarter, the viewer's own share: signed = unpaid instalments due up to the end of the quarter (match "to_end": the overdue ones from earlier quarters are still coming, 13/12/2026), unsigned = open deals without a schedule expected to close in it.
   {
     type: "kpi",
     title: "Forecast đã ký (quý này)",
-    series: [{ metric: { name: "Forecast đã ký", source: "Đợt thanh toán", measure: { agg: "sum", field: "Chờ về tính cho tôi" }, time: { field: "role:han", range: "this_quarter" } } }],
+    series: [{ metric: { name: "Forecast đã ký", source: "Đợt thanh toán", measure: { agg: "sum", field: "Chờ về tính cho tôi" }, time: { field: "role:han", range: "this_quarter", match: "to_end" } } }],
     options: { format: "money" },
   },
   {
@@ -44,6 +44,24 @@ export const DEAL_DASHBOARD_CHARTS: Record<string, unknown>[] = [
   { type: "line", title: "CR2 (Winrate) theo cohort (tháng nhận)", series: [{ metric: { name: "CR2 cohort", formula: "=[Cohort Won]/[Cohort gặp khách]", format: "percent", time: { bucket: "month" } } }], options: { format: "percent", mature_cohort: true } },
   { type: "bar", title: "Doanh thu theo loại deal", series: [{ metric: sum("role:doanh_thu_duoc_tinh"), group_by: ["role:loai_deal"] }], options: { format: "compact" } },
 ];
+
+/**
+ * Catch-up (13/12/2026): a dashboard made before the "to_end" match keeps the old time of "Forecast đã ký (quý này)" (in the quarter only). It is switched to
+ * "to_end" ONLY while the time is still exactly the old default; a chart the Manager edited is left alone. Idempotent. Returns the charts changed.
+ */
+export async function patchForecastMatchForAllTrees(db: Executor): Promise<number> {
+  const old = parseChart({ type: "kpi", title: "x", series: [{ metric: { name: "x", source: "Đợt thanh toán", measure: { agg: "sum", field: "x" }, time: { field: "role:han", range: "this_quarter" } } }] }) as { series: { metric: { time: unknown } }[] };
+  const oldTime = JSON.stringify(old.series[0]!.metric.time);
+  const res = await db.execute(sql`SELECT c.id, c.config->'series'->0->'metric'->'time' AS time FROM mt_charts c JOIN mt_dashboards d ON d.id = c.dashboard_id
+    WHERE /*scope:system*/ c.deleted_at IS NULL AND d.deleted_at IS NULL AND d.name_norm = ${DEAL_DASHBOARD_NAME.toLowerCase()} AND c.config->>'title' = 'Forecast đã ký (quý này)'`);
+  let n = 0;
+  for (const r of res.rows as { id: string; time: unknown }[]) {
+    if (JSON.stringify(r.time) !== oldTime) continue;
+    await db.execute(sql`UPDATE mt_charts SET config = jsonb_set(config, '{series,0,metric,time,match}', '"to_end"'::jsonb), version = version + 1 WHERE /*scope:system*/ id = ${r.id}::uuid`);
+    n++;
+  }
+  return n;
+}
 
 /** Saved metrics the cohort charts read (the derived chart metrics name them). A cohort is the month of `Start date`; the count never waits for a deal to close. */
 const COHORT_TIME = { field: "role:ngay_bat_dau", bucket: "month" };

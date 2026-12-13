@@ -9,7 +9,7 @@ import { addTemplateColumn, createTemplateCore, masterAccess } from "../datahub/
 import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/template-sync";
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { writeSetting } from "../notification/due-engine";
-import { ensureDealDashboardForTree } from "./default-dashboard";
+import { ensureDealDashboardForTree, patchForecastMatchForAllTrees } from "./default-dashboard";
 import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, KPI_DATA_COLUMN, KPI_TONG, LEDGER_COM, LEGACY_FORMULAS, TI_LE_COM_SALE, TRAN_COM, type DefaultTable, type DefaultTableSchema } from "./default-templates";
 import { COM_CAP_ROLE, COM_FIXED_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE, COM_WARN_ROLE } from "./com-cap";
 import { displayConfig, OwnerIndex } from "../datahub/computed";
@@ -427,6 +427,7 @@ export async function dealDefaultsBeat(d: Db): Promise<void> {
   await ensureNextTaskForAllTrees(d);
   await ensureExternalIdForAllTrees(d);
   await ensureComRulesForAllTrees(d);
+  await patchForecastMatchForAllTrees(d);
 }
 
 export function startDealDefaultsLoop(db: Db, log: Logger, intervalMs: number, run: (db: Db) => Promise<unknown> = dealDefaultsBeat): { stop(): Promise<void> } {

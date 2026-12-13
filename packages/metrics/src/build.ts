@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { compileFilter, type FieldMap } from "@soe/db";
-import { AppError, dateRangeNode, type FilterNode } from "@soe/shared";
+import { AppError, dateRangeNode, type DateRange, type FilterNode } from "@soe/shared";
 import { findColumn, normRef, optionId, valueExpr, type MColumn, type MTable, type TableRef, type ValueKind } from "./columns";
 import { RangeSchema, parseJson, type Bucket, type CollapseAgg, type Cohort, type Group, type Measure, type TimeSpec } from "./schema";
 import { bucketLabel, bucketStart, dayOf, periodIndex, resolveRange, type Shift } from "./time";
@@ -324,13 +324,21 @@ function prepare(p: PlanInput, mode: "main" | "cohort_sizes" | "outlier_bounds" 
   if (timeCol && timeCol.col.kind !== "date" && timeCol.col.kind !== "datetime") {
     bad(`Cột "${timeCol.col.name}" không phải cột ngày nên không dùng làm trục thời gian được.`, { reason: "bad_time", column: timeCol.col.name, column_kind: timeCol.col.kind });
   }
+  // The days of the range, resolved before the groups: `match: "to_end"` drops the lower bound of the filter (module3 5.3) and folds the days before it into the first time group.
+  let dr: DateRange | null = null;
+  if (timeCol && time?.range) {
+    dr = p.shift ? { from: p.shift.from, to: p.shift.to } : resolveRange(parseJson(RangeSchema, time.range, "Khoảng thời gian"), p.today, sm);
+    if (dr.from && dr.to && dr.from > dr.to) bad("Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.", { reason: "bad_time", from: dr.from, to: dr.to });
+  }
+  const toEnd = time?.match === "to_end" && dr !== null;
   const addGroup = (r: Resolved, bucket?: Bucket, shifted = false) => {
     const k = r.col.kind;
     if (k === "set") bad(`Không nhóm theo cột "${r.col.name}" (${r.col.typeLabel ?? "nhiều giá trị"}) được.`, { reason: "bad_group", column: r.col.name });
     if (k === "date" || k === "datetime") {
       const b = bucket ?? "day";
       groups.push({ column: r.col.name, kind: k, bucket: b });
-      const day = dayOf(r.expr, k);
+      const day0 = dayOf(r.expr, k);
+      const day = shifted && toEnd && dr?.from ? sql`GREATEST(${day0}, ${dr.from}::date)` : day0;
       gSql.push(sql`(${bucketStart(shifted && p.shift ? sql`(${day} + ${sql.raw(`interval '${p.shift.interval}'`)})::date` : day, b, sm)})::text`);
     } else {
       groups.push({ column: r.col.name, kind: k, ...(k === "enum" ? { options: r.col.options ?? [] } : {}) });
@@ -373,13 +381,12 @@ function prepare(p: PlanInput, mode: "main" | "cohort_sizes" | "outlier_bounds" 
   let nodes: FilterNode[] = [];
   if (p.filter) nodes.push(normalizeFilter(rs, p.filter, fm));
   let range: Built["range"] = null;
-  if (timeCol && time?.range) {
-    const dr = p.shift ? { from: p.shift.from, to: p.shift.to } : resolveRange(parseJson(RangeSchema, time.range, "Khoảng thời gian"), p.today, sm);
-    if (dr.from && dr.to && dr.from > dr.to) bad("Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.", { reason: "bad_time", from: dr.from, to: dr.to });
+  if (timeCol && dr) {
+    const filterRange: DateRange = toEnd ? { from: null, to: dr.to } : dr;
     const id = `${timeCol.t}:${timeCol.col.key}`;
     fm[id] = { type: timeCol.col.kind, expr: timeCol.expr, sortable: false };
-    nodes.push(dateRangeNode(id, timeCol.col.kind as "date" | "datetime", dr));
-    range = { field: timeCol.col.name, from: dr.from, to: dr.to };
+    nodes.push(dateRangeNode(id, timeCol.col.kind as "date" | "datetime", filterRange));
+    range = { field: timeCol.col.name, from: filterRange.from, to: filterRange.to };
   }
   nodes = nodes.filter(Boolean);
   if (nodes.length) where.push(compileFilter(nodes.length === 1 ? nodes[0]! : { and: nodes }, fm)!);

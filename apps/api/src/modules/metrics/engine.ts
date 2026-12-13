@@ -439,7 +439,7 @@ async function runFormula(ctx: Ctx, def: MetricDef & { formula: string }, eff: E
   const stack = [...(opts.stack ?? []), def.name];
   if (opts.depth >= MAX_DEPTH) bad("formula_too_deep", `Chỉ số phái sinh lồng quá ${MAX_DEPTH} tầng.`, { stack });
   const refOv: QueryOverrides = {
-    ...(eff.time?.range || eff.time?.bucket ? { time: { ...(eff.time.range ? { range: eff.time.range } : {}), ...(eff.time.bucket ? { bucket: eff.time.bucket } : {}) } } : {}),
+    ...(eff.time?.range || eff.time?.bucket ? { time: { ...(eff.time.range ? { range: eff.time.range } : {}), ...(eff.time.bucket ? { bucket: eff.time.bucket } : {}), ...(eff.time.match ? { match: eff.time.match } : {}) } } : {}),
     ...(eff.group_by ? { group_by: eff.group_by } : {}),
     ...(eff.filter ? { filter: eff.filter } : {}),
     order: "group",

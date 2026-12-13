@@ -69,6 +69,8 @@ export const TimeSpecSchema = z.strictObject({
   field: Ref.optional(),
   bucket: z.enum(BUCKETS).optional(),
   range: RangeSchema.optional(),
+  /** "in_period" (default): range from <= day <= to. "to_end": day <= end of the range, no lower bound (design module3 5.3). Days before the range fall in the first time group. */
+  match: z.enum(["in_period", "to_end"]).optional(),
 });
 export type TimeSpec = z.output<typeof TimeSpecSchema>;
 

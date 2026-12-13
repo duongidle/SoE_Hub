@@ -25,7 +25,7 @@ export interface MetricJson {
   measure?: { agg: Agg; field?: string; p?: number; trim?: number };
   formula?: string;
   filter?: unknown;
-  time?: { field?: string; bucket?: Bucket; range?: unknown };
+  time?: { field?: string; bucket?: Bucket; range?: unknown; match?: "in_period" | "to_end" };
   group_by?: ({ field: string; bucket?: Bucket } | string)[];
   format?: "number" | "money" | "percent" | "days";
   [k: string]: unknown;
@@ -38,7 +38,7 @@ export interface SeriesDef {
   axis?: "left" | "right";
   kind?: "bar" | "line";
   step?: "start" | "add" | "subtract";
-  time?: { field?: string; bucket?: Bucket; range?: unknown };
+  time?: { field?: string; bucket?: Bucket; range?: unknown; match?: "in_period" | "to_end" };
   group_by?: { field: string; bucket?: Bucket }[];
   filter?: unknown;
   order?: "group" | "value_desc" | "value_asc";

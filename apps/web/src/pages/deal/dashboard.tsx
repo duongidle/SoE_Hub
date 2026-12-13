@@ -131,6 +131,7 @@ function ForecastPanel({ from, to, name, periodButton }: { from: string | null; 
             <div className="rounded-xl bg-ok-bg px-4 py-3">
               <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Đã ký, chờ tiền về<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Đã ký</span></dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-ok" data-testid="forecast-signed" title={money(f.signed)}>{compactMoney(f.signed)}</dd>
+              {f.overdue > 0 && f.overdue_since && <p className="mt-0.5 text-xs text-muted-foreground" data-testid="forecast-overdue" title={money(f.overdue)}>gồm {compactMoney(f.overdue)} quá hạn từ {f.overdue_since.slice(5, 7)}/{f.overdue_since.slice(0, 4)}</p>}
             </div>
             <div className="rounded-xl bg-warn-bg px-4 py-3">
               <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">Chưa ký<span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold">Pipeline</span></dt>
