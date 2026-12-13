@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Inbox, Plus, Route, Users } from "lucide-react";
+import { Bell, ChevronDown, Inbox, ListFilter, Plus, Route } from "lucide-react";
 import { useState } from "react";
-import { Button, buttonClass, PageTitle, Select, Table } from "@/components/ui/form";
-import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
+import { Button, buttonClass, PageTitle } from "@/components/ui/form";
+import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
+import { FilterSearch } from "@/components/ui/filter-bar";
 import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState, FilteredEmptyState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
-import { RowMenu, SectionTitle, StatStrip, StatusDot, type Tone } from "@/components/ui/v2";
+import { RowMenu, StatStrip, StatusDot, type Tone } from "@/components/ui/v2";
 import { api, ApiError } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
 import { disambiguate } from "@/lib/people";
@@ -29,6 +30,7 @@ interface Row {
 const FILTERS = { q: "", status: "active", team: "", plan: "", view: "all" };
 const STATUS_TONE: Record<string, Tone> = { active: "primary", completed: "ok", stopped: "muted" };
 const fmtFull = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const PLAN_TONES = ["bg-primary-soft text-primary", "bg-ok-bg text-ok", "bg-warn-bg text-warn", "bg-ai-bg text-ai"];
 const DAY = 24 * 3600 * 1000;
 
 export function FollowPage() {
@@ -49,7 +51,7 @@ function NudgeButton({ r }: { r: Row }) {
     },
   });
   const who = r.mentor_name ?? "Leader";
-  const btn = <Button variant="secondary" loading={m.isPending} disabled={!!recent || !r.mentor_id} onClick={(e) => { e.stopPropagation(); m.mutate(); }} data-testid="onb-nudge">Nhắc Leader</Button>;
+  const btn = <Button variant="secondary" loading={m.isPending} disabled={!!recent || !r.mentor_id} onClick={(e) => { e.stopPropagation(); m.mutate(); }} data-testid="onb-nudge"><Bell size={14} aria-hidden />Nhắc Leader</Button>;
   return <Tip label={recent ? `Đã nhắc ${who} ${formatWhen(recent)}` : r.mentor_id ? `Gửi thông báo cho ${who} kèm các việc đang trễ` : "Chưa có Leader hay Manager để nhắc"}><span className="inline-flex">{btn}</span></Tip>;
 }
 
@@ -84,21 +86,28 @@ export function OverviewBody() {
       ) : undefined}>Tổng quan</PageTitle>
       <StatStrip testid="onb-stats" label="Số liệu onboarding" items={[
         { label: "Đang onboarding", value: active.length, sub: "người", onClick: () => setF({ status: "active", view: "all" }), testid: "onb-stat-active" },
-        { label: "Đúng tiến độ", value: active.length - lateActive, sub: `trên ${active.length} người`, onClick: () => setF({ status: "active", view: "all" }), testid: "onb-stat-ontrack" },
-        { label: "Trễ hạn", value: lateActive, sub: lateActive === 0 ? "không có cảnh báo" : "cần nhắc Leader", onClick: () => setF({ status: "active", view: "late" }), testid: "onb-stat-late" },
+        { label: "Đúng tiến độ", value: <span className={active.length - lateActive > 0 ? "text-ok" : undefined}>{active.length - lateActive}</span>, sub: `trên ${active.length} người`, onClick: () => setF({ status: "active", view: "all" }), testid: "onb-stat-ontrack" },
+        { label: "Trễ hạn", value: <span className={lateActive > 0 ? "text-bad" : undefined}>{lateActive}</span>, sub: lateActive === 0 ? "không có cảnh báo" : "cần nhắc Leader", onClick: () => setF({ status: "active", view: "late" }), testid: "onb-stat-late" },
         { label: "Đã hoàn thành", value: completed, sub: "người", onClick: () => setF({ status: "completed", view: "all" }), testid: "onb-stat-soon" },
       ]} />
-      <FilterCard testid="onb-toolbar">
-        <Segmented label="Lọc danh sách" value={f.view} onChange={(v) => setF({ view: v })} items={[{ value: "all", label: "Tất cả" }, ...(a.followingIds.size > 0 ? [{ value: "following", label: "Tôi theo dõi" }] : []), { value: "late", label: "Trễ", count: lateCount }]} />
-        <FilterDivider />
-        <FilterSearch value={f.q} onChange={(v) => setF({ q: v })} label="Tìm" placeholder="Tìm tên hoặc lộ trình..." testid="onb-q" />
-        <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-1 lg:items-center">
-          <div className="min-w-0 lg:w-40"><Select className="sm:min-h-[38px]" leading={<Users size={15} />} aria-label="Team" value={f.team} onChange={(e) => setF({ team: e.target.value })}><option value="">Mọi team</option>{leaders.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
-          <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" leading={<Route size={15} />} aria-label="Lộ trình" value={f.plan} onChange={(e) => setF({ plan: e.target.value })}><option value="">Mọi lộ trình</option>{plans.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
-          <div className="min-w-0 lg:w-48"><Select className="sm:min-h-[38px]" aria-label="Trạng thái" value={f.status} onChange={(e) => setF({ status: e.target.value })}><option value="active">Đang chạy</option><option value="completed">Đã hoàn thành{completed > 0 ? ` (${completed})` : ""}</option><option value="stopped">Đã dừng</option><option value="all">Tất cả trạng thái</option></Select></div>
+      <div className="flex flex-wrap items-center gap-3" data-testid="onb-toolbar">
+        <Segmented label="Lọc theo trạng thái" value={f.status === "completed" || f.status === "all" ? f.status : "active"} onChange={(v) => setF({ status: v })} items={[{ value: "active", label: "Đang onboarding", count: active.length }, { value: "completed", label: "Đã xong", count: completed }, { value: "all", label: "Tất cả", count: everyone.length }]} />
+        <div className="min-w-0 flex-1 basis-56 lg:max-w-[240px] lg:flex-none"><FilterSearch value={f.q} onChange={(v) => setF({ q: v })} label="Tìm" placeholder="Tìm người mới" testid="onb-q" /></div>
+        <div className="ml-auto flex items-center gap-1">
+          <Menu trigger={<Button variant="ghost" aria-label="Bộ lọc khác" data-testid="onb-more-filters"><ListFilter size={14} aria-hidden />{filtered && (f.view !== "all" || f.team || f.status === "stopped") ? "Đang lọc" : "Lọc"}</Button>}>
+            <MenuCheckItem checked={f.view === "all"} onSelect={() => setF({ view: "all" })}>Tất cả</MenuCheckItem>
+            {a.followingIds.size > 0 && <MenuCheckItem checked={f.view === "following"} onSelect={() => setF({ view: "following" })}>Tôi theo dõi</MenuCheckItem>}
+            <MenuCheckItem checked={f.view === "late"} onSelect={() => setF({ view: "late" })}>Trễ ({lateCount})</MenuCheckItem>
+            <MenuCheckItem checked={f.status === "stopped"} onSelect={() => setF({ status: f.status === "stopped" ? "active" : "stopped" })}>Đã dừng</MenuCheckItem>
+            {leaders.map(([id, name]) => <MenuCheckItem key={id} checked={f.team === id} onSelect={() => setF({ team: f.team === id ? "" : id })}>Team {name}</MenuCheckItem>)}
+          </Menu>
+          <Menu trigger={<Button variant="ghost" aria-label="Lộ trình">{f.plan || "Mọi lộ trình"}<ChevronDown size={14} aria-hidden /></Button>}>
+            <MenuCheckItem checked={!f.plan} onSelect={() => setF({ plan: "" })}>Mọi lộ trình</MenuCheckItem>
+            {plans.map((n) => <MenuCheckItem key={n} checked={f.plan === n} onSelect={() => setF({ plan: n })}>{n}</MenuCheckItem>)}
+          </Menu>
         </div>
-      </FilterCard>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
             : res.isLoading ? <div className="flex flex-col gap-2" aria-busy="true"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><p className="sr-only">Đang tải...</p></div>
@@ -115,62 +124,71 @@ export function OverviewBody() {
             ))
             : (
               <section aria-label={`Danh sách nhân sự Onboarding (${rows.length})`} data-testid="onb-follow-list">
-                <Table>
-                  <thead><tr><th>Người mới</th><th>Tuần</th><th className="min-w-44">Tiến độ</th><th>Trạng thái</th><th>Leader</th><th aria-label="Thao tác" /></tr></thead>
-                  <tbody>
-                    {rows.map((r) => {
-                      const done = r.status === "completed";
-                      const late = r.status === "active" && r.overdue > 0;
-                      return (
-                        <tr key={r.plan_id} data-testid="onb-row" className="cursor-pointer" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(r); }}>
-                          <td>
-                            <div className="flex items-center gap-2.5">
-                              <Avatar name={r.staff_name} size="md" className="shrink-0" />
-                              <div className="min-w-0">
-                                <div className="truncate text-[13px] font-medium text-foreground">{staffNames.get(r.staff_id) ?? r.staff_name}</div>
-                                <div className="truncate text-xs text-muted-foreground">{r.plan_name} · Bắt đầu <span className="num">{fmtFull(r.start_date)}</span></div>
+                <div className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
+                  <table className="w-full border-collapse text-left">
+                    <thead><tr className="text-[13px] text-muted-foreground [&>th]:px-3 [&>th]:py-3 [&>th]:font-normal"><th>Người mới</th><th>Giai đoạn</th><th className="min-w-44">Tiến độ</th><th>Trạng thái</th><th>Leader</th><th aria-label="Thao tác" /></tr></thead>
+                    <tbody className="[&>tr]:border-t [&>tr]:border-border-soft [&>tr>td]:px-3 [&>tr>td]:py-2.5">
+                      {rows.map((r) => {
+                        const done = r.status === "completed";
+                        const late = r.status === "active" && r.overdue > 0;
+                        return (
+                          <tr key={r.plan_id} data-testid="onb-row" className="min-h-[62px] cursor-pointer hover:bg-muted/40" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(r); }}>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <Avatar name={r.staff_name} size="md" className="shrink-0 !size-8 !text-[11px]" />
+                                <div className="min-w-0" title={`Bắt đầu ${fmtFull(r.start_date)}`}>
+                                  <div className="truncate text-sm font-semibold text-foreground">{staffNames.get(r.staff_id) ?? r.staff_name}</div>
+                                  <div className="max-w-44 truncate text-[13px] text-muted-foreground">{r.plan_name}</div>
+                                </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className="num whitespace-nowrap text-muted-foreground">{r.current_week}/{r.total_weeks}</td>
-                          <td data-testid="onb-miniroad">
-                            <div className="flex items-center gap-2.5">
-                              <ProgressBar ratio={r.progress_pct / 100} tone={done ? "ok" : late ? "warn" : "primary"} className="!h-1.5 w-28" />
-                              <span className={cn("num text-xs font-medium", done ? "text-ok" : "text-foreground")} data-testid="onb-row-progress" title={`${r.items_done}/${r.items_total} việc`}>{r.progress_pct}% ({r.items_done}/{r.items_total})</span>
-                            </div>
-                          </td>
-                          <td>
-                            {late ? <StatusDot tone="bad"><span className="num">Trễ {r.overdue} việc</span></StatusDot> : <StatusDot tone={STATUS_TONE[r.status] ?? "muted"}>{r.status === "active" ? "Đúng tiến độ" : PLAN_STATUS[r.status] ?? r.status}</StatusDot>}
-                          </td>
-                          <td className="whitespace-nowrap text-[13px] text-muted-foreground">{r.leader_name ?? "-"}</td>
-                          <td onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center justify-end gap-1.5">
-                              {late && <NudgeButton r={r} />}
-                              <Button variant="secondary" onClick={() => open(r)} data-testid="onb-view">Xem</Button>
-                              <RowMenu items={[
-                                { key: "plan", label: "Mở lộ trình", onClick: () => void nav({ to: "/onboarding/lo-trinh/$planId", params: { planId: r.plan_id } }) },
-                              ]} />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </Table>
+                            </td>
+                            <td className="num whitespace-nowrap text-sm">Tuần {r.current_week}/{r.total_weeks}</td>
+                            <td data-testid="onb-miniroad">
+                              <div className="flex items-center gap-3">
+                                <ProgressBar ratio={r.progress_pct / 100} tone={done ? "ok" : "primary"} className="!h-1.5 w-28" />
+                                <span className="num text-xs text-muted-foreground" data-testid="onb-row-progress" title={`${r.items_done}/${r.items_total} việc`}>{r.progress_pct}%</span>
+                              </div>
+                            </td>
+                            <td className="text-[13px]">
+                              {late ? <StatusDot tone="warn"><span className="num">Trễ {r.overdue} việc</span></StatusDot> : <StatusDot tone={STATUS_TONE[r.status] ?? "muted"}>{r.status === "active" ? "Đúng tiến độ" : PLAN_STATUS[r.status] ?? r.status}</StatusDot>}
+                            </td>
+                            <td className="whitespace-nowrap text-sm">
+                              {r.leader_name ? <span className="flex items-center gap-2"><Avatar name={r.leader_name} className="!size-5 !text-[9px]" />{r.leader_name}</span> : "-"}
+                            </td>
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-1 [&_button]:whitespace-nowrap">
+                                {late ? <NudgeButton r={r} /> : <Button variant="ghost" onClick={() => open(r)} data-testid="onb-view">Xem</Button>}
+                                <RowMenu items={[
+                                  ...(late ? [{ key: "view", label: "Xem", onClick: () => open(r) }] : []),
+                                  { key: "plan", label: "Mở lộ trình", onClick: () => void nav({ to: "/onboarding/lo-trinh/$planId", params: { planId: r.plan_id } }) },
+                                ]} />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
         </div>
         {inUse.length > 0 && (
-          <aside className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card" data-testid="onb-plans-in-use">
-            <SectionTitle count={inUse.length}>Lộ trình đang dùng</SectionTitle>
-            <ul className="flex flex-col">
-              {inUse.map(([name, n]) => (
-                <li key={name}>
-                  <button type="button" onClick={() => setF({ plan: f.plan === name ? "" : name })} aria-pressed={f.plan === name} className={cn("flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-[13px] hover:bg-muted", f.plan === name && "bg-primary-soft text-primary")}>
-                    <span className="truncate">{name}</span><span className="num shrink-0 text-xs text-muted-foreground">{n} người</span>
-                  </button>
-                </li>
-              ))}
+          <aside className="flex flex-col gap-3 rounded-card border border-border bg-card p-5 shadow-card" data-testid="onb-plans-in-use">
+            <div className="flex items-baseline gap-2"><h2 className="text-[15px] font-semibold">Lộ trình đang dùng</h2><span className="text-xs text-muted-foreground">{inUse.length} lộ trình</span>{a.manage && <Link to="/onboarding/lo-trinh" className="ml-auto text-[13px] font-medium text-foreground hover:text-primary">Xem tất cả</Link>}</div>
+            <ul className="flex flex-col gap-1">
+              {inUse.map(([name, n], i) => {
+                const sample = active.find((r) => r.plan_name === name);
+                return (
+                  <li key={name}>
+                    <button type="button" onClick={() => setF({ plan: f.plan === name ? "" : name })} aria-pressed={f.plan === name} className={cn("flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left hover:bg-muted", f.plan === name && "bg-primary-soft")}>
+                      <span aria-hidden className={cn("grid size-9 shrink-0 place-items-center rounded-[10px]", PLAN_TONES[i % PLAN_TONES.length])}><Route size={16} strokeWidth={1.8} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span>{sample && <span className="text-[13px] text-muted-foreground">{sample.total_weeks} tuần, {sample.items_total} việc</span>}</span>
+                      <span className="num shrink-0 text-[13px] text-muted-foreground">{n} người</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </aside>
         )}
