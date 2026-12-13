@@ -13,6 +13,7 @@ import { overlayQuery, useSharedPeriodState } from "@/lib/datahub/deal-view";
 import { PeriodButton } from "@/pages/deal/period-bar";
 import { buildQuery } from "@/lib/datahub/view-config";
 import { cn } from "@/lib/utils";
+import { optionChipVar } from "@/lib/theme";
 import { PersonSelect } from "./fields";
 import { useListNames, useMyLists, usePeopleByIds, useTaskPages, WS } from "./api";
 import { groupByDeal, isOverdue, vnToday } from "./model";
@@ -71,12 +72,19 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
   const q = useTaskPages("deal-tasks", "/workspace/deal-tasks", params, ready);
   const labels = useRowLabels(deals.id, q.rows.map((t) => t.row_id ?? ""));
   const names = useListNames(q.rows.map((t) => t.list_id));
-  const groups = useMemo(() => groupByDeal(q.rows, labels), [q.rows, labels]);
+  // The server pages BY DEAL: every deal of the choice comes with its head, a deal with no task has an empty group (design 5.1, Opus 13/12).
+  const pages = (q.data?.pages ?? []) as unknown as { deal_order?: string[]; deals?: Record<string, DealHead> }[];
+  const dealOrder = useMemo(() => pages.flatMap((p) => p.deal_order ?? []), [pages]);
+  const heads = useMemo(() => Object.assign({}, ...pages.map((p) => p.deals ?? {})) as Record<string, DealHead>, [pages]);
+  const groups = useMemo(() => {
+    const by = groupByDeal(q.rows, labels);
+    const tasksOf = new Map(by.map((g) => [g.key, g.rows]));
+    return dealOrder.map((id) => ({ key: id, label: heads[id]?.name ?? labels.get(id) ?? "Deal", rows: tasksOf.get(id) ?? [] }));
+  }, [dealOrder, heads, q.rows, labels]);
   const today = vnToday();
-  const extra = q.data?.pages[0] as unknown as { deal_counts?: { open: number; overdue: number; no_next_task: number; closing_soon: number }; deals?: Record<string, DealHead> } | undefined;
+  const extra = q.data?.pages[0] as unknown as { deal_counts?: { open: number; overdue: number; no_next_task: number; closing_soon: number } } | undefined;
   const counts = extra?.deal_counts;
-  const heads = extra?.deals ?? {};
-  const leadNames = usePeopleByIds(Object.values(extra?.deals ?? {}).flatMap((d) => d.leading ?? []));
+  const leadNames = usePeopleByIds(Object.values(heads).flatMap((d) => d.leading ?? []));
 
   if (deals.loading) return <Skeleton className="h-24 w-full" />;
   if (!deals.id) return <EmptyState title="Chưa có bảng Deals" />;
@@ -140,11 +148,11 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           <TaskRowsSkeleton />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-        ) : q.rows.length === 0 ? (
-          <EmptyState title={filtered ? "Không có việc nào khớp bộ lọc" : "Các deal này chưa có việc"} />
+        ) : groups.length === 0 ? (
+          <EmptyState title={"Không có deal nào khớp"} />
         ) : (
           <>
-            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={g.rows[0]?.row_id && deals.id ? { table_id: deals.id, row_id: g.rows[0].row_id } : null} me={me} next={nextOf(g.rows)} head={headText(heads[g.rows[0]?.row_id ?? ""], leadNames)}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
+            {groups.map((g) => <DealGroup key={g.key} label={g.label} count={g.rows.length} deal={deals.id ? { table_id: deals.id, row_id: g.key } : null} me={me} next={nextOf(g.rows)} head={headText(heads[g.key], leadNames)}>{g.rows.map((t) => <TaskRow key={t.id} task={t} today={today} me={me} showAssignee listName={t.list_id ? names.get(t.list_id)?.name : undefined} onOpen={onOpen} onTick={(x) => void tick(x)} />)}</DealGroup>)}
             {q.hasNextPage && <div className="flex justify-center p-3"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Tải thêm</Button></div>}
           </>
         )}
@@ -155,9 +163,10 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
 }
 
 /** The head of a deal card, as the server sent it (null = the person may not see that column). */
-interface DealHead { stage: string | null; revenue: number | null; leading: string[] | null }
+interface DealHead { name: string | null; stage: string | null; stage_color: string | null; stage_index: number | null; revenue: number | null; leading: string[] | null }
 const headText = (d: DealHead | undefined, names: Map<string, { full_name: string }>) => ({
   stage: d?.stage ?? null,
+  chip: d?.stage ? optionChipVar(d.stage_color ?? undefined, d.stage_index ?? 0) : undefined,
   meta: [d?.revenue != null ? `${new Intl.NumberFormat("vi-VN").format(d.revenue)} ₫` : "", d?.leading?.length ? `Leading ${d.leading.map((id) => names.get(id)?.full_name ?? "…").join(", ")}` : ""].filter(Boolean).join(" · "),
 });
 
@@ -172,7 +181,7 @@ function nextOf(rows: Task[]): { text: string; late: boolean } {
 }
 
 /** One deal: its name and count, "Áp mẫu" and "+" (a task stuck to this deal) at the head, then its tasks. */
-function DealGroup({ label, count, deal, me, next, head, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; next: { text: string; late: boolean }; head: { stage: string | null; meta: string }; children: React.ReactNode }) {
+function DealGroup({ label, count, deal, me, next, head, children }: { label: string; count: number; deal: { table_id: string; row_id: string } | null; me: string; next: { text: string; late: boolean }; head: { stage: string | null; chip?: React.CSSProperties; meta: string }; children: React.ReactNode }) {
   const [shut, setShut] = useState(false);
   const [applying, setApplying] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -182,8 +191,8 @@ function DealGroup({ label, count, deal, me, next, head, children }: { label: st
         <button type="button" onClick={() => setShut((s) => !s)} aria-expanded={!shut} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-4 text-left">
           <ChevronDown size={12} aria-hidden className={cn("shrink-0 text-faint transition-transform", shut && "-rotate-90")} />
           <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{label}</span>
-          <span className="text-xs tabular-nums text-faint">{count}</span>
-          {head.stage && <span data-testid="deal-stage" className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">{head.stage}</span>}
+          {count > 0 && <span className="text-xs tabular-nums text-faint">{count}</span>}
+          {head.stage && <span data-testid="deal-stage" style={head.chip} className="shrink-0 rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium">{head.stage}</span>}
           {head.meta && <span data-testid="deal-meta" className="min-w-0 truncate text-xs text-muted-foreground">{head.meta}</span>}
         </button>
         <span data-testid="deal-next" className={cn("min-w-0 truncate text-xs", next.late ? "text-bad" : "text-muted-foreground")}>{next.text}</span>

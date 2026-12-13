@@ -304,7 +304,7 @@ export const workspaceOperations = [
     list: true,
     input: DealTasksInput,
     output: z.record(z.string(), z.unknown()),
-    listExtra: z.object({ deal_counts: z.object({ open: z.number().int(), overdue: z.number().int(), no_next_task: z.number().int(), closing_soon: z.number().int() }).describe("Số deal đang mở trong phạm vi, số deal có việc quá hạn, số deal chưa có việc tiếp theo và số deal dự kiến chốt trong 7 ngày tới."), deals: z.record(z.string(), z.object({ stage: z.string().nullable(), revenue: z.number().nullable(), leading: z.array(z.string()).nullable() })).describe("Đầu thẻ deal của các deal trong trang: giai đoạn, doanh thu, người Leading. Null khi người gọi không xem được cột đó.") }),
+    listExtra: z.object({ deal_counts: z.object({ open: z.number().int(), overdue: z.number().int(), no_next_task: z.number().int(), closing_soon: z.number().int() }).describe("Số deal đang mở trong phạm vi, số deal có việc quá hạn, số deal chưa có việc tiếp theo và số deal dự kiến chốt trong 7 ngày tới."), deal_order: z.array(z.string()).describe("Các deal của trang này theo thứ tự view (phân trang theo deal: limit = số deal, cursor = số deal đã trả). Deal chưa có việc vẫn có mặt."), deals: z.record(z.string(), z.object({ name: z.string().nullable(), stage: z.string().nullable(), stage_color: z.string().nullable(), stage_index: z.number().int().nullable(), revenue: z.number().nullable(), leading: z.array(z.string()).nullable() })).describe("Đầu thẻ deal của các deal trong trang: tên, giai đoạn (kèm màu và vị trí của lựa chọn), doanh thu, người Leading. Null khi người gọi không xem được cột đó.") }),
     http: { method: "GET", path: "/workspace/deal-tasks" },
     handler: async (ctx, i): Promise<ListOutput> => dealTasks(ctx, i),
   }),

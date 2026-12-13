@@ -181,6 +181,40 @@ describe("Việc theo deal", () => {
     expect((await fails(userA1("workspace.deal.tasks", { table_id: randomUUID(), row_ids: JSON.stringify([randomUUID()]) }))).code).toBe("not_found");
   });
 
+  it("every deal of the choice comes back, with or without tasks; deals out of sight do not; paged by deal", async () => {
+    const mkDeal = async (name: string, who: string) =>
+      (await mgrA("datahub.row.create", { table_id: dealsTable, data: { "Tên công ty": name, "Loại deal": "POD bán mới", "Start date": "2026-01-05", "Người tham gia": [{ id: who, attrs: { vai_tro: "Leading" } }] } })).id as string;
+    const empty1 = await mkDeal("Công ty Trống Một", org.userA1.id);
+    const empty2 = await mkDeal("Công ty Trống Hai", org.userA1.id);
+    const other = await mkDeal("Công ty Trống Của Người Khác", org.userA2.id);
+    await drainOutbox(t);
+    const dealTasks = async (who: typeof mgrA, extra: Record<string, unknown>) => (await who("workspace.deal.tasks", { table_id: dealsTable, ...extra })) as { items: { row_id: string }[]; next_cursor?: string | null; nextCursor?: string | null; deal_order?: string[]; deals?: Record<string, { name: string | null }>; extra?: { deal_order?: string[]; deals?: Record<string, { name: string | null }> } };
+    const order = (r: Awaited<ReturnType<typeof dealTasks>>) => (r.deal_order ?? r.extra?.deal_order)!;
+    const heads = (r: Awaited<ReturnType<typeof dealTasks>>) => (r.deals ?? r.extra?.deals)!;
+    const cursorOf = (r: Awaited<ReturnType<typeof dealTasks>>) => r.next_cursor ?? r.nextCursor ?? undefined;
+    await mk(userA1, { name: "Việc của Alpha cho trang", assignee_id: org.userA1.id, row_table_id: dealsTable, row_id: rid["Công ty Alpha"] });
+    const pick = JSON.stringify([rid["Công ty Alpha"], empty1, empty2, other]);
+    // UserA1 sees Alpha and the two empty deals of theirs; the deal of UserA2 is not given, not even as an empty head.
+    const r = await dealTasks(userA1, { row_ids: pick });
+    expect(order(r).sort()).toEqual([rid["Công ty Alpha"]!, empty1, empty2].sort());
+    expect(order(r)).not.toContain(other);
+    expect(heads(r)[empty1]!.name).toBe("Công ty Trống Một");
+    expect(r.items.filter((x) => x.row_id === empty1)).toEqual([]);
+    expect(r.items.some((x) => x.row_id === rid["Công ty Alpha"])).toBe(true);
+    // The Manager sees all four.
+    expect(order(await dealTasks(mgrA, { row_ids: pick }))).toHaveLength(4);
+    // Paged by deal: two deals a page, the cursor goes on from there, no deal is lost or repeated.
+    const p1 = await dealTasks(mgrA, { row_ids: pick, limit: 2 });
+    expect(order(p1)).toHaveLength(2);
+    expect(cursorOf(p1)).toBeTruthy();
+    const p2 = await dealTasks(mgrA, { row_ids: pick, limit: 2, cursor: cursorOf(p1) });
+    expect(order(p2)).toHaveLength(2);
+    expect(cursorOf(p2)).toBeFalsy();
+    expect(new Set([...order(p1), ...order(p2)]).size).toBe(4);
+    for (const x of [...p1.items, ...p2.items]) expect([...order(p1), ...order(p2)]).toContain(x.row_id);
+    expect((await fails(mgrA("workspace.deal.tasks", { table_id: dealsTable, row_ids: pick, cursor: "abc" }))).details.reason).toBe("bad_cursor");
+  });
+
   it("deal_counts: open deals, deals with no open task, deals closing within 7 days; only the deals the caller sees", async () => {
     const day = (n: number) => businessDate(new Date(Date.now() + n * 86_400_000));
     const mkDeal = async (name: string, close: string | null) =>
@@ -225,7 +259,7 @@ describe("Việc theo deal", () => {
     await setLayer(true);
     try {
       // UserA1 still sees the deal (the row rule), but none of the three columns: nothing about them is given.
-      expect(await head(userA1)).toEqual({ stage: null, revenue: null, leading: null });
+      expect(await head(userA1)).toMatchObject({ name: "Công ty Alpha", stage: null, stage_color: null, stage_index: null, revenue: null, leading: null });
       // The Manager sees every layer.
       const m = await head(mgrA);
       expect(m.stage).toBe("Processing");
