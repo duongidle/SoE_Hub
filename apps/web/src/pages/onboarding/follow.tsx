@@ -204,7 +204,7 @@ export function StaffPage() {
   const { planId } = useParams({ strict: false }) as { planId: string };
   return (
     <div>
-      <PageTitle actions={<TopNavLink to="/onboarding/theo-doi">Về Tổng quan</TopNavLink>}>Nhân sự onboarding</PageTitle>
+      <PageTitle>Nhân sự onboarding</PageTitle>
       <PlanView planId={planId} manage />
     </div>
   );
