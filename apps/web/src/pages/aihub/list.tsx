@@ -108,7 +108,7 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
       {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
         {q.data?.map((s) => (
-          <LibCard key={s.id} testid="skill-card" to="/ai-hub/$id" params={{ id: s.id }} slug={s.name} lines={2} icon={<Sparkles size={16} strokeWidth={1.8} />} title={s.display_name || s.name} desc={s.description}
+          <LibCard key={s.id} testid="skill-card" to="/ai-hub/$id" params={{ id: s.id }} slug={s.name} lines={2} icon={<Sparkles size={16} strokeWidth={1.8} />} title={s.display_name || s.name} desc={s.description} snippet={s.snippet}
             meta={`${s.download_count} lượt tải · v${s.version}${s.group ? ` · ${GROUP_LABEL[s.group] ?? s.group}` : ""}${s.updated_at ? ` · cập nhật ${shortDay(s.updated_at)}` : ""}`} />
         ))}
       </ul>
