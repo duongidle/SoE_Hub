@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { newId, standardColumns } from "./columns";
 import { users } from "./users";
 
@@ -94,6 +94,19 @@ export const automationRuns = pgTable(
     index("automation_runs_queue_idx").on(t.status, t.availableAt),
     index("automation_runs_record_idx").on(t.automationId, t.recordKey),
   ],
+);
+
+/** Runs an automation really started (past its trigger condition) in one clock hour: the hourly cap counts this, atomically (module13 13F-A). */
+export const automationHourCounters = pgTable(
+  "automation_hour_counters",
+  {
+    automationId: uuid("automation_id")
+      .notNull()
+      .references(() => automations.id),
+    hourStart: timestamp("hour_start", { withTimezone: true, mode: "date" }).notNull(),
+    runs: integer("runs").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.automationId, t.hourStart] })],
 );
 
 export const automationRunSteps = pgTable(

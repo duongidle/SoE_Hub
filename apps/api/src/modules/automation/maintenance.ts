@@ -177,6 +177,7 @@ export async function purgeRuns(db: Db): Promise<number> {
     total += n;
     if (r.rows.length < BATCH) break;
   }
+  await db.execute(sql`DELETE FROM automation_hour_counters WHERE /*scope:system*/ hour_start < now() - interval '2 days'`);
   const big = await db.execute(sql`SELECT automation_id FROM automation_runs WHERE /*scope:system*/ ${ended} GROUP BY automation_id HAVING count(*) > ${KEEP_PER_AUTOMATION}`);
   for (const { automation_id } of big.rows as { automation_id: string }[]) {
     for (;;) {

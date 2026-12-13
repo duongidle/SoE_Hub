@@ -4,7 +4,8 @@ import type { ActorRef } from "@soe/shared";
 import { automationRuns, newId, type AutomationRow, type Db, type OutboxRow } from "@soe/db";
 import type { Subscriber } from "../../core/outbox-dispatcher";
 import { nodeDef } from "./node-catalog";
-import { MAX_CHAIN_DEPTH, loadActive, settingsOf, type RunTrigger, type TriggerKind } from "./run-model";
+import { MAX_CHAIN_DEPTH, loadActive, settingsOf, wakeRunner, type RunTrigger, type TriggerKind } from "./run-model";
+import { evaluateCondition, type ConditionSpec } from "./expressions";
 import type { AutomationSettings, FlowNode } from "@soe/shared";
 
 /**
@@ -25,6 +26,8 @@ interface Entry {
   /** Trigger columns (keys) of an "updated" trigger; empty = any column. */
   columns: string[];
   needsMatch: boolean;
+  /** The condition of the trigger, when the matcher can check it before queueing (see `prefilterOf`); null = the runner alone checks it. */
+  pre: Prefilter | null;
   /** The configuration of the trigger node (filters of an event trigger: meanings, form, list...). */
   cfg: Record<string, unknown>;
 }
@@ -33,6 +36,47 @@ interface Index {
   /** Triggers that listen to an event of another module, by event name (design module13 5). */
   byEvent: Map<string, Entry[]>;
   count: number;
+}
+
+/**
+ * What the matcher may check of a trigger condition before queueing a run (module13 13F-A). It is only an optimisation: the runner checks the condition again, as the automation
+ * (its rights: a column it cannot see is blank there). So the matcher may only drop a run that the runner would surely drop too. That holds when
+ * every rule is "positive" (equals, greater, greater or equal, contains, starts or ends with, against a non-empty fixed text): a blank value makes it false, so a column the
+ * automation cannot see never turns a "no" of the matcher into a "yes" of the runner. The columns must also be of a type whose label is its stored value (text, number...) and not a formula
+ * (not computed yet when the event arrives). "Not equal", "empty", "in", formulas and "from old value" conditions are left to the runner.
+ */
+export interface Prefilter {
+  nodeId: string;
+  condition: ConditionSpec;
+  /** Column keys the rules read, from `row` (current cell) or from `changes`. */
+  keys: string[];
+  usesRow: boolean;
+}
+const PRE_OPS = new Set(["eq", "gt", "gte", "contains", "starts_with", "ends_with"]);
+const PRE_TYPES = new Set(["text", "long_text", "number", "currency", "percent", "email", "phone", "url"]);
+const LEFT = /^\{([^.{}]+)\.(row|changes)\.([^.{}]+)(\.new|\.old)?\}$/;
+
+export function prefilterOf(nodeId: string, condition: unknown): Prefilter | null {
+  const c = condition as ConditionSpec | undefined;
+  if (!c || c.mode !== "rules" || c.rules.length === 0) return null;
+  const keys = new Set<string>();
+  let usesRow = false;
+  for (const r of c.rules) {
+    const m = LEFT.exec(r.left);
+    if (!m || m[1] !== nodeId || !PRE_OPS.has(r.op) || typeof r.right !== "string" || r.right.trim() === "" || r.right.includes("{")) return null;
+    if (m[2] === "changes" && !m[4]) return null;
+    if (m[2] === "row" && m[4]) return null;
+    if (m[2] === "row") usesRow = true;
+    keys.add(m[3]!);
+  }
+  return { nodeId, condition: c, keys: [...keys], usesRow };
+}
+
+/** True when the condition is surely false for this row (the run is not worth queueing). A doubt = false (queue it). */
+export function surelyNoMatch(p: Prefilter, row: Record<string, unknown> | null, changes: Record<string, { old: unknown; new: unknown }> | undefined, now: Date): boolean {
+  if (p.usesRow && !row) return false;
+  const r = evaluateCondition(p.condition, { [p.nodeId]: { row: row ?? {}, changes: changes ?? {} } }, now);
+  return r.ok && !r.value;
 }
 
 /** Trigger types that start from an event other than a row write. */
@@ -95,7 +139,7 @@ async function buildIndex(db: Db): Promise<Index> {
     const rowKind = ROW_KINDS[node.type];
     if (rowKind) {
       const c = base.cfg as { table_id: string; columns?: string[]; condition?: unknown; only_when_becomes_match?: boolean };
-      byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), { ...base, kind: rowKind, tableId: c.table_id, columns: c.columns ?? [], needsMatch: !!c.condition || !!c.only_when_becomes_match }]);
+      byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), { ...base, kind: rowKind, tableId: c.table_id, columns: c.columns ?? [], needsMatch: !!c.condition || !!c.only_when_becomes_match, pre: rowKind === "row.deleted" ? null : prefilterOf(node.id, c.condition) }]);
       count++;
       continue;
     }
@@ -103,7 +147,7 @@ async function buildIndex(db: Db): Promise<Index> {
       // A change of the people of a deal is a write to the people columns of the Deals table: it listens to the row events of that table, for those columns only.
       const d = await dealsTableOf(db, a.automation, dealCache);
       if (!d || d.people.length === 0) continue;
-      byTable.set(d.table, [...(byTable.get(d.table) ?? []), { ...base, kind: "deal.participants_changed", tableId: d.table, columns: d.people, needsMatch: false }]);
+      byTable.set(d.table, [...(byTable.get(d.table) ?? []), { ...base, kind: "deal.participants_changed", tableId: d.table, columns: d.people, needsMatch: false, pre: null }]);
       count++;
       continue;
     }
@@ -115,7 +159,7 @@ async function buildIndex(db: Db): Promise<Index> {
       if (!d) continue;
       tableId = d.table;
     }
-    byEvent.set(ev.event, [...(byEvent.get(ev.event) ?? []), { ...base, kind: ev.kind, tableId, columns: [], needsMatch: false }]);
+    byEvent.set(ev.event, [...(byEvent.get(ev.event) ?? []), { ...base, kind: ev.kind, tableId, columns: [], needsMatch: false, pre: null }]);
     count++;
   }
   return { byTable, byEvent, count };
@@ -148,6 +192,23 @@ async function historyOf(ev: OutboxRow, db: Db, tableId: string, rowIds: string[
     AND date_trunc('milliseconds', at) = date_trunc('milliseconds', ${ev.createdAt.toISOString()}::timestamptz)`)).rows as { row_id: string; op: string; changes: { field: string; old: unknown; new: unknown }[] }[];
   for (const r of rows) out.set(r.row_id, { op: r.op, changes: Object.fromEntries((r.changes ?? []).map((c) => [c.field, { old: c.old ?? null, new: c.new ?? null }])) });
   return out;
+}
+
+interface PreShared {
+  types: Map<string, string> | null;
+  rows: Map<string, Record<string, unknown>> | null;
+}
+
+/**
+ * What the prefilter of one trigger needs: null when a column it reads is not a plain one (the runner decides alone), else the rows of the event (read once per event and
+ * table, for all the automations that listen to it). The column types are read once per event and table too.
+ */
+async function prefilterData(db: Db, tableId: string, pre: Prefilter, rowIds: string[], shared: PreShared): Promise<{ rows: Map<string, Record<string, unknown>> | null } | null> {
+  shared.types ??= new Map(((await db.execute(sql`SELECT key, type FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL`)).rows as { key: string; type: string }[]).map((c) => [c.key, c.type]));
+  if (!pre.keys.every((k) => PRE_TYPES.has(shared.types!.get(k) ?? ""))) return null;
+  if (!pre.usesRow) return { rows: null };
+  shared.rows ??= new Map(((await db.execute(sql`SELECT id, data FROM dh_rows WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL AND id = ANY(${`{${rowIds.join(",")}}`}::uuid[])`)).rows as { id: string; data: Record<string, unknown> }[]).map((r) => [r.id, r.data]));
+  return { rows: shared.rows };
 }
 
 interface Candidate {
@@ -191,6 +252,7 @@ async function makeRuns(db: Db, ev: OutboxRow, e: Entry, cands: Candidate[], dep
     const res = await db.insert(automationRuns).values(values.slice(i, i + 200)).onConflictDoNothing().returning({ id: automationRuns.id });
     made += res.length;
   }
+  if (made > 0) wakeRunner();
   return made;
 }
 
@@ -298,6 +360,7 @@ export const automationMatcher: Subscriber = {
       ev.event === "datahub.row.created" ? e.kind === "row.created" || e.kind === "row.changed" || e.kind === "deal.participants_changed" : ev.event === "datahub.row.updated" ? e.kind === "row.updated" || e.kind === "row.changed" || e.kind === "deal.participants_changed" : e.kind === "row.deleted";
     const rowIds = p.row_ids ?? [];
     let history: History | null = null;
+    const shared: PreShared = { types: null, rows: null };
     for (const e of entries.filter(wanted)) {
       // What the automation did itself, or an import, only when its settings ask (design 8.3).
       if (actor?.automationId === e.auto.id && e.settings.ignore_own_changes) continue;
@@ -306,11 +369,14 @@ export const automationMatcher: Subscriber = {
       const byColumns = e.columns.length > 0 && (ev.event === "datahub.row.updated" || e.kind === "deal.participants_changed");
       if (byColumns && !(p.columns ?? []).some((c) => e.columns.includes(c))) continue;
       history ??= await historyOf(ev, db, p.table_id, rowIds);
+      const pre = e.pre ? await prefilterData(db, p.table_id, e.pre, rowIds, shared) : null;
       const cands: Candidate[] = [];
       for (const rowId of rowIds) {
         const h = history.get(rowId);
         if (byColumns && !e.columns.some((c) => h?.changes[c])) continue;
-        cands.push({ rowId, seq: p.seq, changes: ev.event === "datahub.row.created" ? undefined : h?.changes });
+        const changes = ev.event === "datahub.row.created" ? undefined : h?.changes;
+        if (e.pre && pre && surelyNoMatch(e.pre, pre.rows?.get(rowId) ?? null, changes, new Date())) continue;
+        cands.push({ rowId, seq: p.seq, changes });
       }
       await makeRuns(db, ev, e, cands, depth);
     }

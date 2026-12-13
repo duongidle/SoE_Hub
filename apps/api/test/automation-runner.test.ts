@@ -128,10 +128,9 @@ describe("trigger: a row changes (old -> new, condition, becomes true)", () => {
     await userA1("datahub.row.update", { table_id: m.tableId, row_id: row.id, data: { [st]: "Won" }, version: r3.version });
     await settle();
     const runs = await runsOf(userA1, id);
-    // The note edit has no "Trạng thái" change: no run. Open -> Lost and Open... -> Won: two runs, the first does not match.
-    expect(runs.map((r) => r.status)).toEqual(["skipped", "succeeded"]);
-    expect(runs[0]!.reason).toBe(NO_MATCH_REASON);
-    const d = await detail(userA1, runs[1]!.id);
+    // The note edit has no "Trạng thái" change: no run. Open -> Lost never matches "Won": the matcher does not even queue it (13F-A); Lost -> Won runs.
+    expect(runs.map((r) => r.status)).toEqual(["succeeded"]);
+    const d = await detail(userA1, runs[0]!.id);
     expect(d.steps[1]!.output).toEqual({ before: "Lost" });
     expect(((await runsOf(userA1, id, false)) as RunRow[]).map((r) => r.status)).toEqual(["succeeded"]);
   });
@@ -242,7 +241,7 @@ describe("chains, own changes, hourly cap", () => {
     expect(await runsOf(userA1, id)).toHaveLength(1);
   });
 
-  it("over the hourly cap the automation pauses itself, tells its owner and cancels the rest", async () => {
+  it("over the hourly cap (runs that really started) the automation pauses itself, tells its owner and cancels the rest", async () => {
     const m = await table(userA1);
     const id = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId }), node("n1", "logic.stop", {})], edges: [edge("t1", "n1")] }, { settings: { hourly_cap: 3 } });
     for (let i = 0; i < 5; i++) await userA1("datahub.row.create", { table_id: m.tableId, data: {} });
@@ -251,8 +250,10 @@ describe("chains, own changes, hourly cap", () => {
     expect(a.status).toBe("paused");
     expect(a.paused_reason).toMatch(/Vượt 3 lượt/);
     const runs = await runsOf(userA1, id);
-    expect(runs.some((r) => r.status === "succeeded")).toBe(false);
-    expect(runs.every((r) => ["skipped", "cancelled"].includes(r.status))).toBe(true);
+    // Three runs started (within the cap); the fourth went over and paused it; the fifth was cancelled.
+    expect(runs.filter((r) => r.status === "succeeded")).toHaveLength(3);
+    expect(runs.filter((r) => r.status === "skipped")).toHaveLength(1);
+    expect(runs.filter((r) => r.status === "cancelled")).toHaveLength(1);
     expect((await inbox(userA1)).some((n) => n.type === "automation.paused" && n.title.includes("tự tạm dừng"))).toBe(true);
     const att = await userA1("automation.attention.list");
     expect(att.paused.map((p: { id: string }) => p.id)).toContain(id);

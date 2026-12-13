@@ -16,7 +16,7 @@ import { markIndexDirty } from "./matcher";
 import { nodeDef } from "./node-catalog";
 import { MAX_ITERATION, STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
 import { evaluateCondition, type ConditionSpec } from "./expressions";
-import { MAX_STEPS_PER_RUN, STALE_RUN_MS, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
+import { MAX_STEPS_PER_RUN, STALE_RUN_MS, setRunnerWaker, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
 
 /**
  * The runner (design module13 8.2, steps 3-6, 8.3). A run is a row of `automation_runs`; the table is the queue: `claimRun` takes the oldest `queued` run whose
@@ -439,9 +439,15 @@ async function setRun(db: Executor, id: string, status: string, reason: string |
   await db.execute(sql`UPDATE automation_runs SET status = ${status}, reason = ${reason}, finished_at = now() WHERE /*scope:system*/ id = ${id}::uuid AND status IN ('queued', 'running')`);
 }
 
-async function hourlyCount(db: Executor, automationId: string): Promise<number> {
-  const r = await db.execute(sql`SELECT count(*)::int AS n FROM automation_runs WHERE /*scope:system*/ automation_id = ${automationId}::uuid AND created_at > now() - interval '1 hour' AND status NOT IN ('skipped', 'cancelled')`);
-  return (r.rows[0] as { n: number }).n;
+/**
+ * The hourly cap counts the runs that really started (their trigger condition held), not the ones waiting in the queue or ending as "no match" (module13 13F-A).
+ * One counter per (automation, clock hour), raised in one statement: no `count(*)` over the runs, and two workers never miss each other. Returns the count including this run.
+ */
+export async function countStartedRun(db: Executor, automationId: string, now = new Date()): Promise<number> {
+  const hour = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
+  const r = await db.execute(sql`INSERT INTO automation_hour_counters (automation_id, hour_start, runs) VALUES (${automationId}::uuid, ${hour.toISOString()}::timestamptz, 1)
+    ON CONFLICT (automation_id, hour_start) DO UPDATE SET runs = automation_hour_counters.runs + 1 RETURNING runs`);
+  return (r.rows[0] as { runs: number }).runs;
 }
 
 /** Over its hourly cap an automation pauses itself and tells its owner (design 8.3). */
@@ -487,18 +493,22 @@ export async function executeRun(deps: RunnerDeps, run: Run): Promise<void> {
     if (!row.flow) return void (await setRun(deps.db, run.id, "failed", "Lượt chạy không có phiên bản luồng."));
     if (!(await canRunAs(deps.db, auto))) return void (await setRun(deps.db, run.id, "skipped", "Người chạy automation không còn hoạt động."));
     const settings = settingsOf(auto);
-    const n = await hourlyCount(deps.db, auto.id);
-    if (n > settings.hourly_cap) {
-      await setRun(deps.db, run.id, "skipped", "Automation vượt trần lượt chạy mỗi giờ.");
-      return void (await pauseOverCap(deps, auto, run, settings.hourly_cap, n));
-    }
     const flow: Flow = parseFlow(row.flow);
     const tree = buildTree(flow);
     const base = { deps, db: deps.db as Executor, auto, run: { id: run.id, chainDepth: run.chainDepth, trigger: run.trigger }, tree, mode: "real" as const };
+    let overCap = 0;
     const out = await runFlow({
       ...base,
       saved: ((run.state?.out ?? {}) as Record<string, { output: unknown; handle?: EdgeHandle | null }>),
-      start: triggerStart(base),
+      start: async (env) => {
+        const r = await triggerStart(base)(env);
+        if (typeof r === "string") return r;
+        // The trigger held: this run really starts, so it counts toward the hourly cap.
+        const n = await countStartedRun(deps.db, auto.id);
+        if (n <= settings.hourly_cap) return r;
+        overCap = n;
+        return "Automation vượt trần lượt chạy mỗi giờ.";
+      },
       async onStep(rec, saved) {
         await deps.db.execute(sql`INSERT INTO automation_run_steps (id, run_id, node_id, iteration, status, input, output, error, attempts, started_at, finished_at)
           VALUES (${newId()}::uuid, ${run.id}::uuid, ${rec.node_id}, ${rec.iteration}, ${rec.status}, ${JSON.stringify(rec.input)}::jsonb, ${JSON.stringify(rec.output)}::jsonb, ${rec.error ? JSON.stringify(rec.error) : null}::jsonb, ${rec.attempts}, ${rec.started_at}::timestamptz, ${rec.finished_at}::timestamptz)`);
@@ -507,6 +517,10 @@ export async function executeRun(deps: RunnerDeps, run: Run): Promise<void> {
         return (u.rows[0] as { status: string } | undefined)?.status === "running";
       },
     });
+    if (overCap > 0) {
+      await setRun(deps.db, run.id, "skipped", out.reason);
+      return void (await pauseOverCap(deps, auto, run, settings.hourly_cap, overCap));
+    }
     if (out.status === "skipped" && out.reason === "Đã huỷ.") return;
     if (out.status === "waiting") {
       // A Delay step: the run sleeps until its time (`available_at`); the steps above are in `state.out` and are not run again.
@@ -586,9 +600,11 @@ export function startAutomationLoop(deps: RunnerDeps, pollMs: number, concurrenc
     }
   };
   void tick();
+  setRunnerWaker(() => void tick());
   return {
     async stop() {
       stopped = true;
+      setRunnerWaker(null);
       if (timer) clearTimeout(timer);
       await Promise.all([...active]);
     },

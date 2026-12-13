@@ -10,6 +10,15 @@ import { loadPrincipal, systemScope } from "../../auth/access";
 
 /** The longest chain of automation-made changes an automation answers to (design 8.3). */
 export const MAX_CHAIN_DEPTH = 3;
+
+/** The runner loop of this process registers here; the matcher wakes it right after it queues runs (the 1 second poll is the fallback; module13 13F-A). */
+let waker: (() => void) | null = null;
+export function setRunnerWaker(fn: (() => void) | null): void {
+  waker = fn;
+}
+export function wakeRunner(): void {
+  waker?.();
+}
 /** Steps in one run (design 8.3). */
 export const MAX_STEPS_PER_RUN = 1000;
 /** A run left `running` for longer than this is taken up again (design 8.2, 6). */
