@@ -256,11 +256,15 @@ describe("automation queue under load", () => {
         user_read: stats(lat.read),
         user_write: stats(lat.write),
       };
-      // No run is lost: each of the ROWS changed rows made one run of each automation; the one whose status the row got succeeded, the others had no match.
-      expect(total.n).toBe(ROWS * AUTOS);
+      // No run is lost, none is made for a row that cannot match (13F-A: the matcher filters first): each changed row made ONE run, of the automation whose status it got.
+      expect(total.n).toBe(ROWS);
       expect(sl.byStatus["succeeded"]).toBe(ROWS);
-      expect(sl.byStatus["skipped"]).toBe(ROWS * (AUTOS - 1));
+      expect(sl.byStatus["skipped"] ?? 0).toBe(0);
       expect(sl.byStatus["failed"] ?? 0).toBe(0);
+      // With the default cap of 1000 an hour (500 runs each) no automation pauses itself.
+      const paused = (await db.execute(sql`SELECT count(*)::int AS n FROM automations WHERE /*scope:system*/ id = ANY(${`{${autoIds.join(",")}}`}::uuid[]) AND status <> 'active'`)).rows[0] as { n: number };
+      out.paused_automations = paused.n;
+      expect(paused.n).toBe(0);
     }
 
     const dead = (await db.execute(sql`SELECT count(*)::int AS n FROM outbox WHERE status = 'dead'`)).rows[0] as { n: number };
