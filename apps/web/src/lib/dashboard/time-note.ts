@@ -11,15 +11,18 @@ export function timeNotes(d: Pick<DashboardFull, "time_columns">): { note: strin
     if (r.columns.length === 0) none += 1;
     for (const c of r.columns) if (!cols.includes(c)) cols.push(c);
   }
-  const parts = [...cols, ...(none > 0 ? [`${none} biểu đồ không có cột ngày`] : [])];
+  const lines = [
+    ...(cols.length ? [`Lọc theo ngày: ${cols.join(", ")}`] : []),
+    ...(none > 0 ? [`${none} biểu đồ không lọc theo thời gian`] : []),
+  ];
   const byId = new Map(rows.map((r) => [r.chart_id, r]));
   return {
-    note: parts.length ? `Lọc theo: ${parts.join(" · ")}` : null,
+    note: lines.length ? lines.join("\n") : null,
     hint: (id) => {
       const r = byId.get(id);
       if (!r) return undefined;
       if (r.ignored) return "Bỏ qua bộ lọc chung";
-      return r.columns.length ? `Lọc thời gian theo: ${r.columns.join(", ")}` : "Không lọc theo thời gian";
+      return r.columns.length ? `Lọc thời gian theo ngày: ${r.columns.join(", ")}` : "Không lọc theo thời gian";
     },
   };
 }

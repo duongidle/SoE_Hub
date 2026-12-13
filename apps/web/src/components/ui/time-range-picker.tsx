@@ -251,7 +251,7 @@ export function TimeRangePicker({ value, onChange, quick, modes, testid = "time-
           </Button>
         }>
         <TimeRangePanel value={value} onChange={(r) => { onChange(r); setOpen(false); }} quick={quick} modes={modes} />
-        {footnote && <p className="mt-2 border-t border-border-soft pt-2 text-xs text-muted-foreground" data-testid={`${testid}-note`}>{footnote}</p>}
+        {footnote && <p className="mt-2 whitespace-pre-line border-t border-border-soft pt-2 text-xs text-muted-foreground" data-testid={`${testid}-note`}>{footnote}</p>}
       </Popover>
       {can && <Button variant="ghost" className={arrow} aria-label="Kỳ sau" data-testid={`${testid}-next`} onClick={() => step(1)}><ChevronRight size={14} aria-hidden /></Button>}
     </div>

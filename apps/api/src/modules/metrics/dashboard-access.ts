@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
 import { AppError } from "@soe/shared";
-import { DashboardConfigSchema, MetricDefSchema, parseDerived, parseJson, type ChartDef, type DashboardConfig, type MetricDef } from "@soe/metrics";
+import { DashboardConfigSchema, findColumn, MetricDefSchema, parseDerived, parseJson, type ChartDef, type DashboardConfig, type MetricDef } from "@soe/metrics";
 import { guestCanAccess } from "../guest";
 import { resolveSource, type Ctx } from "./context";
 import { normName } from "../datahub/table-schema";
+import { BUILTIN_DEFAULT_SET } from "../deal/default-templates";
 type Raw = Record<string, unknown>;
 
 /**
@@ -91,11 +92,39 @@ export interface ChartTimeColumns {
 
 const TIME_DEPTH = 5;
 
+/** Vietnamese label of a column role, from the definitions of the built-in template tables (the first column that holds the role). */
+let roleNames: Map<string, string> | null = null;
+function roleLabel(role: string): string | null {
+  if (!roleNames) {
+    roleNames = new Map();
+    for (const t of BUILTIN_DEFAULT_SET) for (const c of t.columns) if (c.role && !roleNames.has(c.role)) roleNames.set(c.role, c.name);
+  }
+  return roleNames.get(role) ?? null;
+}
+
+/**
+ * The name a person reads for a time field: a plain column is its own name; `role:<x>` (a metric of a template table, which follows the role to
+ * whatever column holds it) is resolved with the same lookup the metric engine uses (`findColumn` on the source table), so the label is the name of
+ * the column as that table shows it. When the source cannot be read here, the role's Vietnamese label from the template definition; never the code.
+ */
+async function timeLabel(cctx: Ctx, datahubId: string, def: MetricDef, field: string): Promise<string> {
+  if (def.source !== undefined) {
+    try {
+      const rs = await resolveSource(cctx, def.source, datahubId);
+      const col = findColumn(rs.base, field);
+      if (col) return col.name;
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+    }
+  }
+  return field.startsWith("role:") ? (roleLabel(field.slice(5).trim()) ?? "Cột ngày theo vai trò") : field;
+}
+
 /** The date columns of a metric definition: its own `time.field` (a series may override it), or, for a derived metric, those of the metrics in its formula. */
 async function timeFieldsOf(cctx: Ctx, datahubId: string, def: MetricDef, override: string | undefined, depth: number, out: Set<string>): Promise<void> {
   if (def.formula === undefined) {
     const f = override ?? def.time?.field;
-    if (f) out.add(f);
+    if (f) out.add(await timeLabel(cctx, datahubId, def, f));
     return;
   }
   if (depth >= TIME_DEPTH) return;
