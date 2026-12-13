@@ -16,6 +16,7 @@ export interface SkillDetail {
   id: string;
   state: string;
   name: string;
+  display_name: string | null;
   description: string;
   group: string | null;
   tags: string[];
@@ -76,7 +77,7 @@ export function SkillDrawer({ id, onClose }: { id: string; onClose: () => void }
         open
         onClose={onClose}
         title="Chi tiết skill"
-        titleNode={s && <><span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary"><Sparkles size={16} strokeWidth={1.8} /></span><span className="min-w-0 truncate" data-testid="skill-name">{s.name}</span></>}
+        titleNode={s && <><span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary"><Sparkles size={16} strokeWidth={1.8} /></span><span className="min-w-0"><span className="block truncate" data-testid="skill-name">{s.display_name || s.name}</span>{s.display_name && <span className="block truncate font-mono text-[11px] font-normal text-muted-foreground" data-testid="skill-slug">{s.name}</span>}</span></>}
         width="sm:w-[500px]"
         subHeader={s && (
           <div role="tablist" aria-label="Nội dung skill" className="flex gap-5 border-b border-border-soft px-5">

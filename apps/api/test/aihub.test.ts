@@ -67,6 +67,30 @@ describe("AI Hub skills", () => {
     expect(files.map((f) => f.path)).toEqual(["SKILL.md", "references/mau.md"]);
   });
 
+  it("display_name is stored, returned, searchable with and without accents, and can be changed or cleared in a new version", async () => {
+    const name = `hienthi-${uniq()}`;
+    const long = await userA1("skill.package.submit", { ...base(name), check_only: true, display_name: "x".repeat(81) }).catch((e) => e);
+    expect(long).toBeTruthy();
+    const sent = await userA1("skill.package.submit", { ...base(name), display_name: "  Tính  com   dự kiến Zebra  " });
+    await mgrA("review.decide", { post_id: sent.post_id, decision: "approve" });
+    const got = await userA2("skill.package.get", { id: sent.post_id });
+    expect(got.display_name).toBe("Tính com dự kiến Zebra");
+    expect(got.name).toBe(name);
+    for (const q of ["Tính com dự kiến Zebra", "tinh com du kien zebra", "zebra"]) {
+      const items = (await userA2("skill.package.search", { q })).items as { id: string; display_name: string | null }[];
+      expect(items.find((x) => x.id === sent.post_id)?.display_name).toBe("Tính com dự kiến Zebra");
+    }
+    const mine = (await userA1("skill.package.mine", {})).items as { id: string; display_name: string | null }[];
+    expect(mine.find((x) => x.id === sent.post_id)?.display_name).toBe("Tính com dự kiến Zebra");
+    // a new version without display_name keeps it; null clears it
+    const keep = await userA1("skill.package.submit", { id: sent.post_id, ...base(name), version: "1.1.0" });
+    await mgrA("review.decide", { post_id: keep.post_id, decision: "approve" });
+    expect((await userA2("skill.package.get", { id: sent.post_id })).display_name).toBe("Tính com dự kiến Zebra");
+    const clear = await userA1("skill.package.submit", { id: sent.post_id, ...base(name), version: "1.2.0", display_name: null });
+    await mgrA("review.decide", { post_id: clear.post_id, decision: "approve" });
+    expect((await userA2("skill.package.get", { id: sent.post_id })).display_name).toBeNull();
+  });
+
   it("a .env file or a key blocks the send (error has the file path, the key is never echoed); a hostile zip path is refused", async () => {
     const key = "ghp_" + "a1b2c3d4e5f6g7h8i9j0k1";
     const e = await fails(userA1("skill.package.submit", base(`khoa-${uniq()}`, { files: [...pkg(`khoa-${uniq()}`), { path: ".env", content: "A=1" }, { path: "scripts/run.sh", content: `export T=${key}` }] })));

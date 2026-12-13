@@ -14,6 +14,7 @@ export interface MineItem {
   id: string;
   state: string;
   title: string;
+  display_name?: string | null;
   summary: string;
   has_live: boolean;
   live_version: number | null;
@@ -103,7 +104,8 @@ export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedd
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary" aria-hidden><Icon size={18} /></span>
               <div className="min-w-0 flex-1 basis-64">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("text-[15px] font-semibold [overflow-wrap:anywhere]", !isArticle && "font-mono")}>{p.title || "(chưa có tiêu đề)"}</span>
+                  <span className={cn("text-[15px] font-semibold [overflow-wrap:anywhere]", !isArticle && "font-mono")}>{p.display_name || p.title || "(chưa có tiêu đề)"}</span>
+                  {p.display_name && <span className="block font-mono text-[11px] text-muted-foreground" data-testid="skill-slug">{p.title}</span>}
                   <StateBadge state={shown} />
                   {chip && <ColorChip index={3} color="blue">{chip}</ColorChip>}
                 </div>

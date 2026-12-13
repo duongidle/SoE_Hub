@@ -19,6 +19,8 @@ export interface SkillContent {
   files: SkillFile[];
   name: string;
   description: string;
+  /** Tên hiển thị tiếng Việt (Dương 14/12): tuỳ chọn, ≤ 80 ký tự; `name` vẫn là tên kỹ thuật trong SKILL.md. */
+  display_name: string;
   group: (typeof GROUPS)[number] | null;
   tags: string[];
   clients: (typeof CLIENTS)[number][];
@@ -28,7 +30,9 @@ export interface SkillContent {
   replaces: string | null;
 }
 
+export const DISPLAY_NAME_MAX = 80;
 export const SkillFields = {
+  display_name: z.string().max(DISPLAY_NAME_MAX).nullable().optional(),
   files: z.array(z.strictObject({ path: z.string().max(300), content: z.string(), encoding: z.enum(["utf8", "base64"]).optional() })).max(200).optional(),
   group: z.enum(GROUPS).nullable().optional(),
   tags: z.array(z.string().max(60)).max(10).optional(),
@@ -39,7 +43,7 @@ export const SkillFields = {
 };
 const Patch = z.strictObject(SkillFields);
 
-const empty = (): SkillContent => ({ files: [], name: "", description: "", group: null, tags: [], clients: [], version: "1.0.0", change_note: "", replaces: null });
+const empty = (): SkillContent => ({ files: [], name: "", description: "", display_name: "", group: null, tags: [], clients: [], version: "1.0.0", change_note: "", replaces: null });
 export const skillMd = (c: Pick<SkillContent, "files">): SkillFile | undefined => c.files.find((f) => f.path === "SKILL.md");
 
 function parse(input: unknown, current: SkillContent | null): SkillContent {
@@ -48,6 +52,7 @@ function parse(input: unknown, current: SkillContent | null): SkillContent {
   const p = r.data;
   const out: SkillContent = { ...(current ?? empty()) };
   if (p.files !== undefined) out.files = normFiles(p.files);
+  if (p.display_name !== undefined) out.display_name = (p.display_name ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
   if (p.group !== undefined) out.group = p.group;
   if (p.tags !== undefined) out.tags = normTags(p.tags);
   if (p.clients !== undefined) out.clients = [...new Set(p.clients)];
@@ -154,8 +159,8 @@ const skill: PostKind<SkillContent> = {
     title: c.name,
     summary: c.description,
     tags: c.tags,
-    text: [skillMd(c)?.content ?? "", c.files.map((f) => f.path).join(" ")].join("\n"),
-    facets: { name: c.name, group: c.group, clients: c.clients, version: c.version, replaces: c.replaces },
+    text: [c.display_name ?? "", skillMd(c)?.content ?? "", c.files.map((f) => f.path).join(" ")].join("\n"),
+    facets: { name: c.name, display_name: c.display_name || null, group: c.group, clients: c.clients, version: c.version, replaces: c.replaces },
   }),
   check,
   webPath: (id) => `/ai-hub/${idToPath(id)}`,
@@ -169,7 +174,7 @@ const skill: PostKind<SkillContent> = {
         left -= t.length;
         return `### ${f.path}${t.length < f.content.length ? " (cắt bớt)" : ""}\n\`\`\`\n${t}\n\`\`\``;
       });
-    return [`# ${c.name || "(chưa có name)"}`, `_${meta}_`, c.change_note ? `Ghi chú thay đổi: ${c.change_note}` : "", `Cây file: ${c.files.map((f) => f.path).join(", ")}`, `## SKILL.md\n${skillMd(c)?.content ?? ""}`, ...others].filter(Boolean).join("\n\n");
+    return [`# ${c.display_name || c.name || "(chưa có name)"}`, c.display_name ? `Tên skill: ${c.name}` : "", `_${meta}_`, c.change_note ? `Ghi chú thay đổi: ${c.change_note}` : "", `Cây file: ${c.files.map((f) => f.path).join(", ")}`, `## SKILL.md\n${skillMd(c)?.content ?? ""}`, ...others].filter(Boolean).join("\n\n");
   },
   fileIds: () => [],
   async beforePublish(ctx, c) {

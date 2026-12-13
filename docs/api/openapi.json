@@ -16755,13 +16755,6 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Tổng phiếu chờ chấm của các form bài kiểm tra."
-                        },
-                        "avg_score": {
-                          "description": "Điểm trung bình của mọi phiếu đã chấm xong của các form bài kiểm tra (bản đã xuất bản), quy về thang 100. null khi chưa có phiếu nào chấm xong.",
-                          "type": [
-                            "number",
-                            "null"
-                          ]
                         }
                       },
                       "required": [
@@ -16770,8 +16763,7 @@
                         "responses_total",
                         "drafts",
                         "quiz_forms",
-                        "pending_grade",
-                        "avg_score"
+                        "pending_grade"
                       ],
                       "additionalProperties": false
                     }
@@ -32027,6 +32019,17 @@
                     "minimum": 1,
                     "maximum": 9007199254740991
                   },
+                  "display_name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "files": {
                     "maxItems": 200,
                     "type": "array",
@@ -32265,6 +32268,17 @@
                   "check_only": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "display_name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "files": {
                     "maxItems": 200,
@@ -108580,7 +108594,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 200
                   },
                   "color": {
                     "type": "string",

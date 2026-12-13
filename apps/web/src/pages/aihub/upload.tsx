@@ -60,11 +60,14 @@ export function SkillUploadDialog({ id: initialId, name, onClose, onDone }: { id
   const result = useRef<HTMLDivElement>(null);
   const meId = useMe().data?.user.id;
   const published = useQuery({ queryKey: ["aihub", "published-names", meId], queryFn: () => api<{ id: string; name: string }[]>("GET", `/aihub/search?limit=50&sort=newest&author_id=${meId}`), enabled: !!meId });
-  const skillName = useQuery({ queryKey: ["aihub", "skill", initialId], queryFn: () => api<{ name: string }>("GET", `/aihub/skills/${initialId}`), enabled: !!initialId && !name, retry: false });
+  const skillName = useQuery({ queryKey: ["aihub", "skill", initialId], queryFn: () => api<{ name: string; display_name: string | null }>("GET", `/aihub/skills/${initialId}`), enabled: !!initialId, retry: false });
   const shownName = name ?? skillName.data?.name;
+  const [dn, setDn] = useState<string | null>(null); // null: chưa sửa, giữ tên hiển thị đang có
+  const displayName = dn ?? skillName.data?.display_name ?? "";
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   const body = () => ({
     ...(pkg ? (pkg.kind === "zip" ? { zip_base64: pkg.zip_base64 } : { files: pkg.files }) : {}),
+    ...(dn !== null ? { display_name: dn.trim() || null } : {}),
     group: form.group || null,
     tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
     clients: form.clients,
@@ -171,6 +174,7 @@ export function SkillUploadDialog({ id: initialId, name, onClose, onDone }: { id
           </div>
         </div>
         <div className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-surface">
+          <Field label="Tên hiển thị" hint="Tiếng Việt có dấu, tối đa 80 ký tự. Để trống thì hiện tên skill."><Input maxLength={80} placeholder="Ví dụ: Tính com dự kiến" value={displayName} onChange={(e) => setDn(e.target.value)} data-testid="f-display-name" /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nhóm" required>
               <Select value={form.group} onChange={(e) => set({ group: e.target.value })} data-testid="f-group">

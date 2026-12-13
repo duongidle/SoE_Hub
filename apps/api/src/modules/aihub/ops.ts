@@ -34,7 +34,7 @@ const InputFields = { ...SkillFields, zip_base64: z.string().max(ZIP_B64_MAX).op
 const SaveInput = z.strictObject({ id: Id.optional(), post_version: z.number().int().min(1).optional(), ...InputFields });
 
 const card = (x: Raw) => ({
-  id: x.id, name: x.live_title, description: x.live_summary, tags: x.live_tags, group: x.live_facets?.group ?? null, clients: x.live_facets?.clients ?? [], version: x.live_facets?.version ?? null,
+  id: x.id, name: x.live_title, display_name: x.live_facets?.display_name ?? null, description: x.live_summary, tags: x.live_tags, group: x.live_facets?.group ?? null, clients: x.live_facets?.clients ?? [], version: x.live_facets?.version ?? null,
   author: { id: x.author_id, name: x.author_name }, published_at: iso(x.first_published_at), updated_at: iso(x.live_at), view_count: x.view_count, download_count: x.download_count,
 });
 
@@ -45,7 +45,7 @@ export async function searchSkills(ctx: HandlerCtx<Actor>, i: UpdatedFilter & { 
   const where = [liveFilter(v, k)];
   if (q) {
     const nq = sql`soe_unaccent(lower(${q}))`;
-    where.push(tsq ? sql`(p.tsv @@ to_tsquery('soe_simple'::regconfig, ${tsq}) OR ${nq} <% soe_unaccent(lower(p.live_title)))` : sql`false`);
+    where.push(tsq ? sql`(p.tsv @@ to_tsquery('soe_simple'::regconfig, ${tsq}) OR ${nq} <% soe_unaccent(lower(p.live_title)) OR ${nq} <% soe_unaccent(lower(COALESCE(p.live_facets->>'display_name', ''))))` : sql`false`);
   }
   if (i.group) where.push(sql`p.live_facets->>'group' = ${i.group}`);
   if (i.client) where.push(sql`p.live_facets->'clients' @> ${JSON.stringify([i.client])}::jsonb`);
@@ -53,7 +53,7 @@ export async function searchSkills(ctx: HandlerCtx<Actor>, i: UpdatedFilter & { 
   if (i.author_id) where.push(sql`p.author_id = ${i.author_id}::uuid`);
   const upd = updatedWhere(i);
   if (upd) where.push(upd);
-  const score = tsq ? sql`(ts_rank_cd(COALESCE(p.tsv, ''::tsvector), to_tsquery('soe_simple'::regconfig, ${tsq})) + 0.5 * word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(p.live_title))))` : sql`0`;
+  const score = tsq ? sql`(ts_rank_cd(COALESCE(p.tsv, ''::tsvector), to_tsquery('soe_simple'::regconfig, ${tsq})) + 0.5 * GREATEST(word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(p.live_title))), word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(COALESCE(p.live_facets->>'display_name', ''))))))` : sql`0`;
   const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "downloads" || i.sort === "downloads_desc" ? sql`p.download_count DESC, p.live_at DESC, p.id` : (updatedOrder(i.sort) ?? sql`p.live_at DESC, p.id`);
   const head = tsq ? sql`ts_headline('soe_simple'::regconfig, COALESCE(p.live_text, ''), to_tsquery('soe_simple'::regconfig, ${tsq}), 'StartSel=⟦, StopSel=⟧, MaxFragments=1, MaxWords=30, MinWords=12, ShortWord=2')` : sql`NULL`;
   const r = await ctx.db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, p.download_count, u.full_name AS author_name, ${score} AS score, ${head} AS headline
@@ -112,7 +112,7 @@ export const aihubOperations = [
       const c = d.content as unknown as SkillContent;
       const { content: _c, markdown: _m, ...head } = d;
       const out: Raw = {
-        ...head, name: c.name, description: c.description, group: c.group, tags: c.tags, clients: c.clients, package_version: c.version, change_note: c.change_note, replaces: c.replaces,
+        ...head, name: c.name, display_name: c.display_name || null, description: c.description, group: c.group, tags: c.tags, clients: c.clients, package_version: c.version, change_note: c.change_note, replaces: c.replaces,
         tree: c.files.map((f) => ({ path: f.path, size: f.size, type: fileKind(f.path) })), skill_md: skillMd(c)?.content ?? null, install: installFor(c.name || "skill"),
       };
       const dl = await ctx.db.execute(sql`SELECT download_count FROM posts WHERE /*scope:system*/ id = ${i.id}::uuid`);

@@ -19,6 +19,7 @@ import { formatRelative } from "@soe/shared";
 interface SkillCard {
   id: string;
   name: string;
+  display_name: string | null;
   description: string;
   tags: string[];
   group: string | null;
@@ -99,8 +100,8 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
           </Menu>
         </div>
       </div>
-      {showBlocks && <WeekBlock title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.name, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
-      {showBlocks && <WeekBlock title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.name, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
+      {showBlocks && <WeekBlock title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.display_name || s.name, sub: s.display_name ? s.name : undefined, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
+      {showBlocks && <WeekBlock title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.display_name || s.name, sub: s.display_name ? s.name : undefined, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
       <ErrorText error={q.error} />
       {q.data?.length === 0 && <EmptyState title="Chưa có skill nào" hint="Đổi bộ lọc, hoặc tải lên skill đầu tiên." icon={Sparkles} />}
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="skill-list">
@@ -109,7 +110,8 @@ export function AiHubPage({ openId, upload }: { openId?: string; /** The old /ai
             <div className="flex items-center gap-3">
               <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", TONES[n % TONES.length])}><Sparkles size={18} strokeWidth={1.8} /></span>
               <div className="min-w-0">
-                <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-card hover:text-primary">{s.name}</Link>
+                <Link to="/ai-hub/$id" params={{ id: s.id }} search={(x: unknown) => x as never} className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-card hover:text-primary">{s.display_name || s.name}</Link>
+                {s.display_name && <span className="block truncate font-mono text-[11px] text-muted-foreground" data-testid="skill-slug">{s.name}</span>}
                 <span className="text-xs text-muted-foreground">{s.download_count} lượt tải · v{s.version}{s.group ? ` · ${GROUP_LABEL[s.group] ?? s.group}` : ""}{s.updated_at ? ` · cập nhật ${shortDay(s.updated_at)}` : ""}</span>
               </div>
             </div>

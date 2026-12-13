@@ -33,7 +33,7 @@ export function UpdatedFilter({ value, onChange }: { value: string; onChange: (v
   return <TimeRangePicker value={updatedRange(value)} onChange={(r) => onChange(updatedValue(r))} quick={QUICK} modes={["range"]} label="Thời gian cập nhật" testid="updated-filter" />;
 }
 
-export interface WeekItem { id: string; title: string; meta: string }
+export interface WeekItem { id: string; title: string; sub?: string; meta: string }
 /** A block above a library list ("Mới trong tuần", "Dùng nhiều"): a short list of links; nothing is drawn when it is empty. */
 export function WeekBlock({ title, items, to, testid }: { title: string; items: WeekItem[] | undefined; to: "/knowledge/$id" | "/ai-hub/$id"; testid: string }): ReactNode {
   if (!items?.length) return null;
@@ -45,6 +45,7 @@ export function WeekBlock({ title, items, to, testid }: { title: string; items: 
           <li key={x.id} className="min-w-0" data-testid="week-item">
             <Link to={to} params={{ id: x.id }} search={(s: unknown) => s as never} className="flex min-h-9 flex-col justify-center rounded-lg px-2 hover:bg-muted">
               <span className="truncate text-[13px] font-medium text-foreground">{x.title}</span>
+              {x.sub && <span className="truncate font-mono text-[11px] text-muted-foreground">{x.sub}</span>}
               <span className="truncate text-xs text-muted-foreground">{x.meta}</span>
             </Link>
           </li>

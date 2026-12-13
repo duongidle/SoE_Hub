@@ -62,7 +62,7 @@ export async function seedLibrary(e: Env): Promise<{ articles: number; skills: n
   log("Knowledge: " + posts.length + " bài (" + posts.filter((p) => p.art.state === "published").length + " đã xuất bản, " + posts.filter((p) => p.art.state !== "published").length + " chờ duyệt, " + returnFirst.size + " bài từng bị trả lại rồi sửa).");
 
   // ------------------------------------------------------------------ AI Hub
-  interface Idx { dir: string; author: string; group: string; tags: string[]; clients: string[]; version: string; change_note: string; downloads: number; views: number; published_days_ago: number; state?: string; previous?: { dir: string; version: string; change_note: string } }
+  interface Idx { dir: string; display_name?: string; author: string; group: string; tags: string[]; clients: string[]; version: string; change_note: string; downloads: number; views: number; published_days_ago: number; state?: string; previous?: { dir: string; version: string; change_note: string } }
   const index = readJson<Idx[]>("skills/index.json");
   const pack = (d: string): { path: string; content: string }[] => {
     const root = SEED_DIR + "skills/" + d + "/";
@@ -75,7 +75,7 @@ export async function seedLibrary(e: Env): Promise<{ articles: number; skills: n
   const sk: { id: string; item: Idx }[] = [];
   for (const it of [...index].sort((a, b) => b.published_days_ago - a.published_days_ago)) {
     const U = e.call(it.author);
-    const meta = { group: it.group, tags: it.tags, clients: it.clients };
+    const meta = { ...(it.display_name ? { display_name: it.display_name } : {}), group: it.group, tags: it.tags, clients: it.clients };
     let id: string;
     if (it.previous) {
       const r1 = await U("skill.package.submit", { files: pack(it.previous.dir), ...meta, version: it.previous.version, change_note: it.previous.change_note });

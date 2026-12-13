@@ -1249,3 +1249,12 @@ Lọc Thời gian cập nhật, sắp xếp theo cập nhật và khối "Mới 
 - Web: `pages/library/updated-filter.tsx` = `UpdatedFilter` (bộ chọn thời gian dùng chung `TimeRangePicker`, mốc nhanh Mọi thời gian / 6 / 9 / 12 tháng gần nhất, thêm mốc `m9` vào `QUICK_RANGES`, chế độ Khoảng ngày), giá trị ở URL `?upd=` (`6m`, `9m`, `12m` hoặc `<từ>_<đến>`), và `WeekBlock` (khối danh sách link, rỗng thì không vẽ). Dùng chung cho hai trang.
 - Knowledge trang chủ: khối "Mới trong tuần" (`/knowledge/search?sort=updated_desc&updated_within=7d&limit=6`) thay thẻ nổi tối "Mới cập nhật" (`Featured`, bỏ); chỉ hiện ở chế độ xem mặc định (không tìm, thẻ, danh mục, loại, lọc thời gian). Khối "Xem nhiều" đã bỏ từ V1-R4 nên không dựng lại: "Xem nhiều" vẫn là một kiểu sắp xếp. Nhãn thẻ bài: "Cập nhật dd-mm".
 - AI Hub: khối "Mới trong tuần" (7 ngày) và "Dùng nhiều" (`downloads_desc`, chỉ skill có lượt tải > 0) trên danh sách ở chế độ xem mặc định; thẻ skill thêm "cập nhật dd-mm". Không thêm endpoint.
+
+### V1-U7
+
+Tên hiển thị của skill AI Hub (Module 8 mục 4.1, Dương 14/12).
+- Lưu trong nội dung phiên bản (`SkillContent.display_name`) và `posts.live_facets.display_name`; không thêm cột, không migration. Tuỳ chọn, ≤ 80 ký tự, NFC, trim, gộp khoảng trắng; `null` hoặc rỗng là xoá. Phiên bản mới không gửi `display_name` thì giữ tên cũ.
+- Tìm kiếm: `summarize` đưa tên hiển thị vào đầu `live_text` (vào `tsv` trọng số C, `soe_simple` bỏ dấu nên gõ có dấu hay không dấu đều khớp) và `searchSkills` thêm so khớp gần đúng (`<%`, `word_similarity`) trên `live_facets->>'display_name'`.
+- API: `skill.package.save|submit` nhận `display_name`; `search` (thẻ), `get` và `mine` trả `display_name` (`mine` lấy từ nội dung bản đang sửa nên nháp chưa xuất bản cũng có). MCP `skill_search|skill_get` trả, `skill_submit` nhận.
+- Web: tiêu đề = `display_name` nếu có, dưới là `name` chữ nhỏ mono màu muted (thẻ, "Mới trong tuần", "Dùng nhiều" qua `WeekItem.sub`, drawer chi tiết, Skill của tôi). Form tải lên có ô "Tên hiển thị"; khi sửa, ô nạp tên hiện có và chỉ gửi nếu người dùng đã động vào.
+- Dữ liệu dev: 18 skill đã xuất bản được điền bằng SQL một lần (không commit). Seed ngoài repo `../SoE_hub_seed/skills/index.json` có `display_name` cho cả 20 skill; `test-system-b/library.ts` đọc và gửi.

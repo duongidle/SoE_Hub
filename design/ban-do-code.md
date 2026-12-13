@@ -528,6 +528,9 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Menu AI: `apps/api/src/core/ai-policy.ts` (`LIBRARY_OPS`: `review.*`, `post.*` theo loại bài, `libraryMenu` ở `apps/api/src/core/ai-gate.ts` tra `posts.kind`). MCP: `apps/api/src/http/mcp-tools.ts` `knowledgeSearch`, `knowledgeGet`, `knowledgeSubmit`, `reviewQueueTool`, `reviewGetTool`, `reviewDecideTool` (tên tool `knowledge_*`, `review_*`).
 - Thông báo: `post.pending|approved|returned` ở `apps/api/src/modules/notification/catalog.ts`, gửi từ `engine.ts`.
 
+**V1-U7 (tên hiển thị skill)**
+- `aihub/kind.ts`: `SkillContent.display_name`, `DISPLAY_NAME_MAX`, `parse` chuẩn hoá, `summarize` đưa vào `facets.display_name` và đầu `text` (để tìm được). `ops.ts`: `card` (search), `skill.package.get` trả `display_name`; `searchSkills` khớp thêm `live_facets->>'display_name'`. `publish/engine.ts` `listMine` trả `display_name` từ `v.content`. Web: tiêu đề `display_name || name` và `name` mono nhỏ bên dưới (`list.tsx`, `detail.tsx`, `knowledge/mine.tsx`, `library/updated-filter.tsx` `WeekItem.sub`); ô "Tên hiển thị" ở `aihub/upload.tsx`.
+
 **V1-S2 (góp ý bài, số đếm danh mục)**
 - `knowledge.article.feedback` (Có/Chưa + lý do một dòng, 300 ký tự, một phiếu mỗi người mỗi bài, đổi được; tác giả không góp ý bài mình; chỉ bài đang xuất bản người gọi đọc được), `knowledge.article.feedback_get` (phiếu của tôi; tác giả và người duyệt thêm tổng và lý do, không bao giờ kèm tên), `knowledge.article.counts` (số bài theo danh mục, loại, Cho sale với đúng `liveFilter` như `search`; Bài viết của tôi theo trạng thái, cùng cách chia với `mine`). Bảng `post_feedback` (migration 0065), lệnh ở `apps/api/src/modules/knowledge/ops.ts`. Cả ba `aiAllowed: false` trừ `counts`.
 
