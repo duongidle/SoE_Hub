@@ -67,7 +67,7 @@ export function DealDashboard({ home, period, periodButton }: { home: DealHome; 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="deal-dashboard">
     {/* The title bar (V1-D): the name of the default dashboard (it is read by this name, so no rename or delete here); at the right the one-line filters drawn into `filterSlot` (time, Lọc, Thêm biểu đồ). */}
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-soft pb-2">
+    <div className="flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-soft bg-card px-4 py-1.5 -mx-4 -mt-3 sm:-mx-6 sm:px-6">
       <h2 className="min-w-0 truncate text-sm font-bold text-foreground" data-testid="dashboard-title">{DEALS_DASHBOARD}</h2>
       <div ref={setFilterSlot} className="ml-auto flex min-w-0 justify-end empty:hidden" />
     </div>

@@ -232,7 +232,7 @@ export function DashboardArea({ dh, dashboardId }: { dh: DatahubBrief; dashboard
   // The title bar of the open dashboard (the list of dashboards is in the left bar): its name and menu at the left; at the right the one-line filters
   // (time, Lọc, Thêm biểu đồ; drawn into `filterSlot`) and the menu of the page (Nhập JSON, Thùng rác).
   const strip = (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-soft pb-2">
+    <div className="flex min-h-12 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-soft bg-card px-4 py-1.5 -mx-4 -mt-3 sm:-mx-6 sm:px-6">
       <div className="flex min-w-0 items-center gap-1">
         <h2 className="min-w-0 truncate text-sm font-bold text-foreground" data-testid="dashboard-title">{current?.name ?? "Dashboard"}</h2>
         {current && tabMenu(current)}
