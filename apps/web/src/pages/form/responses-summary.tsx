@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Button, Input, Select } from "@/components/ui/form";
 import { FilteredEmptyState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
-import { codeOf, fmtNum, optLetter, OptionBar, rateTone, Ring, smallBtn, topOption, type QSum, type Summary } from "./responses-parts";
+import { codeOf, fmtNum, optLetter, OptionBar, rateTone, smallBtn, topOption, type QSum, type Summary } from "./responses-parts";
 
 const PAGE = 25;
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
@@ -25,8 +25,6 @@ function ChipRate({ q, quiz }: { q: QSum; quiz: boolean }) {
 }
 
 function Body({ q, quiz, onOpen }: { q: QSum; quiz: boolean; onOpen: () => void }) {
-  const top = topOption(q);
-  const ring = q.options && (quiz ? (q.correct_rate == null ? null : { p: q.correct_rate, tone: rateTone(q.correct_rate), label: "đúng" }) : top ? { p: top.percent, tone: "text-primary", label: top.label } : null);
   return (
     <div className="flex flex-col gap-5 border-t border-border px-4 py-4 sm:flex-row sm:items-start sm:px-5">
       <div className="min-w-0 flex-1">
@@ -45,7 +43,6 @@ function Body({ q, quiz, onOpen }: { q: QSum; quiz: boolean; onOpen: () => void 
           </>
         ))}
               </div>
-      {ring && <div className="flex justify-center sm:justify-end"><Ring percent={ring.p} tone={ring.tone} label={ring.label} /></div>}
     </div>
   );
 }

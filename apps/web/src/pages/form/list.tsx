@@ -1,21 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { formatRelative } from "@soe/shared";
-import { ArrowDownUp, ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, Globe, LayoutGrid, List, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, ClipboardList, Copy, FilePlus2, FileText, Globe, ListFilter, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
 import { StatStrip, type StatItem } from "@/components/ui/v2";
 import { FilterCard, FilterDivider, FilterSearch } from "@/components/ui/filter-bar";
-import { LIST_HEAD_CLS, SectionTitle, useListView } from "@/components/ui/list-parts";
+import { LIST_HEAD_CLS, useListView } from "@/components/ui/list-parts";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
-import { homeKeys, listPins, savePins, useRecent } from "@/lib/home";
+import { homeKeys, listPins, savePins } from "@/lib/home";
 import { cn } from "@/lib/utils";
 import { can, useMe } from "@/lib/session";
 import { type FormBrief, type FormListStats, formKeys, listForms } from "./model";
@@ -219,7 +219,6 @@ export function FormListPage() {
   const q = useQuery({ queryKey: formKeys.list(mode === "trash"), queryFn: () => listForms(mode === "trash") });
   const liveQ = useQuery({ queryKey: formKeys.list(false), queryFn: () => listForms(false) });
   const pinsQ = useQuery({ queryKey: homeKeys.formPins, queryFn: () => listPins("form.pins") });
-  const recentQ = useRecent();
   const refresh = () => void qc.invalidateQueries({ queryKey: ["forms"] });
   const clone = useMutation({ mutationFn: (f: FormBrief) => api("POST", `/forms/${f.id}/clone`, {}), onSuccess: () => { notify.ok("Đã nhân bản form"); refresh(); } });
   const rm = useMutation({ mutationFn: (f: FormBrief) => api("DELETE", `/forms/${f.id}`), onSuccess: () => { setDel(null); notify.ok("Đã chuyển vào thùng rác"); refresh(); } });
@@ -245,16 +244,12 @@ export function FormListPage() {
   const byTab = tab === "open" ? open : tab === "draft" ? drafts : tab === "closed" ? closed : tab === "pinned" ? starred : all;
   const needle = fold(search.trim());
   const shown = sortForms(needle ? byTab.filter((f) => fold(f.name).includes(needle) || fold(f.table_name ?? "").includes(needle)) : byTab, sort);
-  const quick = (recentQ.data ?? [])
-    .filter((r) => r.type === "form")
-    .flatMap((r) => { const f = all.find((x) => x.id === r.id); return f ? [f] : []; })
-    .slice(0, 4);
   const trash = mode === "trash";
   const cnt = (n: number) => (liveQ.data ? n : undefined);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle actions={<><Tip label="Thùng rác"><button type="button" onClick={() => setMode(trash ? "live" : "trash")} aria-label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} aria-pressed={trash} data-testid="form-trash" className={`relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-bad hover:bg-bad-bg ${trash ? "bg-bad-bg" : ""}`}><Trash2 size={16} aria-hidden />{trashN > 0 && <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-card">{trashN}</span>}</button></Tip>{can(me, "form:response:submit") && <Link to="/form/bai-lam" className={linkBtn} data-testid="my-quizzes"><ClipboardList size={14} aria-hidden />Bài làm của tôi</Link>}<Link to="/form/cham-bai" className={linkBtn}><ClipboardCheck size={14} aria-hidden />Chấm bài</Link><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
+      <PageTitle actions={<><Tip label="Thùng rác"><button type="button" onClick={() => setMode(trash ? "live" : "trash")} aria-label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} aria-pressed={trash} data-testid="form-trash" className={`relative inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted ${trash ? "bg-muted" : ""}`}><Trash2 size={16} aria-hidden />{trashN > 0 && <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-card">{trashN}</span>}</button></Tip>{can(me, "form:response:submit") && <Link to="/form/bai-lam" className={linkBtn} data-testid="my-quizzes"><ClipboardList size={14} aria-hidden />Bài làm của tôi</Link>}<Link to="/form/cham-bai" className={linkBtn}><ClipboardCheck size={14} aria-hidden />Chấm bài</Link><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
       <ErrorText error={clone.error ?? rm.error ?? restore.error} />
       {trash ? (
         <section className="flex flex-col gap-4">
@@ -267,24 +262,6 @@ export function FormListPage() {
       ) : (
         <>
           {all.length > 0 && <FormStats stats={liveQ.data!.stats} total={all.length} />}
-          {quick.length > 0 && (
-            <section aria-label="Truy cập nhanh form gần đây" className="flex flex-col gap-3">
-              <SectionTitle>Truy cập nhanh form gần đây</SectionTitle>
-              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {quick.map((f) => (
-                  <li key={f.id}>
-                    <Link to="/form/$id" params={{ id: f.id }} data-testid="form-quick" className="group flex items-center gap-3 rounded-[14px] border border-border bg-card p-3 transition-[border-color,background-color] duration-150 hover:border-primary-border hover:bg-primary-soft/40">
-                      <FormIcon f={f} box="size-9" size={16} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold transition-colors group-hover:text-primary">{f.name}</span>
-                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{f.response_count} phản hồi · {STATUS_LABEL[f.state] ?? f.state}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           <section className="flex flex-col gap-4">
             <FilterCard>
               <Segmented role="tab" label="Lọc form" value={tab} onChange={setTab} items={[
@@ -296,12 +273,12 @@ export function FormListPage() {
               ]} />
               <FilterDivider />
               <FilterSearch value={search} onChange={setSearch} placeholder="Tìm form hoặc tên bảng…" label="Tìm form hoặc tên bảng" />
-              <Menu trigger={<Button variant="ghost" className="lg:ml-auto" aria-label={`Sắp xếp: ${SORT_LABEL[sort]}`}><ArrowDownUp size={14} aria-hidden /> Sắp xếp: {SORT_LABEL[sort]}</Button>}>
+              <Menu trigger={<Button variant="ghost" className="lg:ml-auto" aria-label={`Sắp xếp: ${SORT_LABEL[sort]}`}><ListFilter size={14} aria-hidden /> Sắp xếp: {SORT_LABEL[sort]}</Button>}>
                 {(Object.keys(SORT_LABEL) as Sort[]).map((k) => <MenuCheckItem key={k} checked={sort === k} onSelect={() => setSort(k)}>{SORT_LABEL[k]}</MenuCheckItem>)}
               </Menu>
               <Segmented role="pressed" label="Kiểu xem" value={view} onChange={setView} items={[
-                { value: "grid", icon: LayoutGrid, ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
-                { value: "list", icon: List, ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
+                { value: "grid", label: "Lưới", ariaLabel: "Dạng thẻ", title: "Dạng thẻ" },
+                { value: "list", label: "Danh sách", ariaLabel: "Dạng danh sách", title: "Dạng danh sách" },
               ]} />
             </FilterCard>
             {liveQ.isLoading ? (

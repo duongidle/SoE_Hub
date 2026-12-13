@@ -44,8 +44,7 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
   const canToggle = form.published_version > 0 && (form.status === "open" || form.status === "paused");
   const qn = Number(cau) || 1;
   const stats: StatItem[] = [
-    { label: "Phản hồi", testid: "stat-total", value: <span data-testid="response-count"><span className="sr-only">Tổng </span>{form.response_count}<span className="sr-only"> phản hồi</span></span>, sub: s?.today ? <span className="font-medium text-ok" data-testid="stat-today">+{s.today} hôm nay</span> : undefined },
-    { label: "Câu hỏi", testid: "stat-questions", value: s?.question_count ?? "—" },
+    { label: "Phản hồi", testid: "stat-total", value: <span data-testid="response-count"><span className="sr-only">Tổng </span>{form.response_count}<span className="sr-only"> phản hồi</span></span>, sub: <><span data-testid="stat-questions">{s?.question_count ?? "—"} câu hỏi</span>{s?.today ? <span className="ml-2 font-medium text-ok" data-testid="stat-today">+{s.today} hôm nay</span> : null}</> },
   ];
   if (s?.quiz) {
     stats.push({ label: "Điểm trung bình", testid: "stat-avg", value: s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<span className="ml-0.5 text-sm font-medium text-muted-foreground">/{fmtNum(s.quiz.max_score ?? 0)}</span></>, sub: s.quiz.pass_rate !== null ? `Đạt ${fmtNum(s.quiz.pass_rate)}%` : undefined });
