@@ -1186,3 +1186,23 @@ Làm lại giống mockup cho khuôn chung, Tổng quan, Datahub, Quản lý Dea
 - V1-R1: trang list: thứ tự tab Việc, Tổng quan, Tài liệu; nút "Tải tài liệu lên" ở tiêu đề khi ở tab Tài liệu (bấm ô nhập file của `docs-tab.tsx`, đã bỏ nút trùng trong tab); khung "Chọn một việc" 400px không hiện ở tab Tổng quan và Tài liệu.
 - V1-R1 (trang một list): tab Việc/Tổng quan/Tài liệu và dạng xem (Danh sách…Ma trận), icon lọc (tìm, ưu tiên, trạng thái, nhóm, sắp xếp, lọc nâng cao), View, Chọn nhiều cùng một hàng (`data-testid="list-toolbar"`; hẹp thì xuống dòng). `TaskActions` bọc cả trang để nút Chọn nhiều nằm ở hàng tab. Nút ghim, cài đặt, ⋯ cùng hàng tên list, kèm chấm thành viên (`list-members`, tối đa 4). Ô tìm, ưu tiên, trạng thái không còn nằm ngoài, e2e phải mở popover icon lọc.
 - V1-R1: cột chi tiết: dạng Danh sách chọn sẵn việc đầu (`FirstPick`), cột "Chọn một việc" chỉ hiện ở dạng Danh sách; đổi sang dạng khác thì bỏ việc đang mở (toàn chiều rộng), bấm thẻ mới mở. Tiêu đề nhóm trong list chữ thường đậm, danh sách không bọc thẻ viền (`list-views/list-view.tsx`, `field-list.tsx`). Popover Lọc ở tab Tài liệu canh lề phải.
+
+
+### V1-T3
+
+Một lượt e2e desktop cả bộ sau V1-R1…R4 (commit dda1263): 230 pass, 19 fail, 3 skip (36,6 phút). Sửa xong, chạy lại 18 file spec từng đỏ: 134 pass, 0 fail. Vitest `apps/web/test` 320 pass, `workspace-lists` + `workspace-rows` 31 pass; typecheck web và e2e, eslint sạch.
+
+- **Lỗi code thật (sửa tận gốc):**
+  - `field-input.tsx`: id `wf-<field>` trùng khi cùng một trường hiện hai nơi (ngăn chi tiết việc đang gắn bên phải, hộp "trường bắt buộc" phía trên) nên nhãn trỏ nhầm vào ô của ngăn; thêm `useId` vào id.
+  - Dải ngày của "Việc của tôi" (`MiniStrip`, `WorkloadStrip compact`): ở 1280px còn ~520px nên 14 cột rộng 31px, chữ ngày tràn đè nút ngày bên cạnh (không bấm được ngày 16/12). 14 cột chỉ từ 2xl, dưới đó 7 cột hai hàng; nhãn thứ/ngày xếp dọc, ẩn phần tràn.
+  - Knowledge: tên tác giả dài không dấu cách tràn thẻ nổi bật (`home.tsx`) và dòng tác giả ở trang đọc (`read.tsx`): `min-w-0`, `[overflow-wrap:anywhere]`, avatar `shrink-0` (test dữ liệu xấu nhất `stage12g2`).
+- **Spec lệch giao diện v1 (giữ điều kiện kiểm):**
+  - Thẻ `Card` đổi lớp `rounded-xl` thành `rounded-card` (stage1); hai token cùng tên "Claude Code" ở trang Duyệt kết nối AI nên dòng "Đang dùng" lọc thêm theo tên chủ (stage5).
+  - Knowledge: thẻ phổ biến thành menu "Thẻ" (stage12f2); AI Hub: thẻ skill mở bằng tên, nút Sao chép lệnh cài ở chân ngăn kéo (stage12f2).
+  - Điện thoại: danh mục, chọn list, nút "Tạo list từ mẫu" nằm sau ☰ `phone-menu` (workhub-core, -list, -templates).
+  - Nút "Thêm" của nhập nhanh phải chọn trong `quick-add` (ngăn chi tiết đang gắn có nút "Thêm" riêng): workhub-deal, -filters; ô nhập nhanh cũng chọn trong `quick-add` vì `fab-add` đứng trước trong DOM.
+  - Bộ lọc nằm trong popover icon lọc (`adv-filter-btn`): trạng thái, nhóm, ưu tiên (workhub-fields, -filters); "Nhóm và sắp xếp" của Các list là popover `lists-group-btn` (workhub-lists).
+  - Kanban "Cột:" là menu `board-by` (workhub-fields, -list). Tab Tài liệu: ô lọc loại có lựa chọn rỗng "Loại"; nguồn đính kèm là "Việc: tên" (workhub-docs). Tag là chip phẳng có `title` là đường dẫn, không còn cây lồng (workhub-filters). Chuỗi duyệt ghi "chuyển tiếp →", "đổi người duyệt →" chữ thường (workhub-templates). Workload cột hiện "12h05/8h" đỏ thay "+4h05"; nhắc nối lịch đổi chữ, link "Nối lịch" (workhub-workload, -google).
+- **PiP thật (workhub-focus):** khẳng định cuối đòi cửa sổ nằm trong trang (`float-inline`) hoặc trong cửa sổ PiP. Chrome thử nghiệm cho PiP mở lại (cửa sổ ở tài liệu khác), nên `getByTestId("float-external")` trên trang chính không bao giờ thấy. Đã chạy lại bằng mã nguồn T2c (9261df4): cũng đỏ, nên không do V1-R. Sửa khẳng định đọc cả hai nơi.
+- **Chập chờn:** `stage9` (Leader gắn lộ trình, tick việc có form) đỏ ở lượt đầu, không tái hiện được khi chạy riêng hoặc theo cặp. Nghi ngờ: spec chọn dòng mẫu của Leader bằng vị trí (`nth(ownIndex)`) tính trước khi worker thêm mẫu của Manager, nên thứ tự dòng đổi và nhân bản nhầm mẫu không có form. Đổi chọn dòng theo id lộ trình (link Sửa). Chưa chứng minh bằng tái hiện; nếu còn đỏ thì xem đây trước.
+- Các test đỏ khác ở lượt đầu mà chạy lại không đỏ nữa (`stage4-7` 4.7B1, `stage7` 7B1) là do spec đứng sau test hỏng nên chạy lại nguyên file không đổ; không có sửa riêng.
