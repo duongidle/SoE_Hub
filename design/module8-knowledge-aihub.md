@@ -60,7 +60,7 @@ Bài Knowledge và skill AI chạy trên cùng một engine (quy định chung m
 ### 3.3 Đọc
 
 - Trang đọc có mục lục từ đề mục, dòng chữ 65–75 ký tự (chuẩn giao diện), bài liên quan (cùng thẻ, cùng danh mục).
-- Trang chủ Knowledge: ô tìm, lọc danh mục/loại, **Mới trong tuần** (bài xuất bản hoặc cập nhật trong 7 ngày gần nhất; thay khối "bài mới", 13/12/2026), bài xem nhiều.
+- Trang chủ Knowledge: ô tìm, lọc danh mục/loại, **Mới trong tuần** (bài xuất bản hoặc cập nhật trong 7 ngày gần nhất; thay khối "bài mới", 13/12/2026). Khối "bài xem nhiều" đã bỏ ở V1-R4 theo giao diện mới; "Xem nhiều" còn là một cách sắp xếp.
 - Thẩm mỹ đầu tư thêm ở Stage 12 (chuẩn giao diện: Knowledge là một trong ba chỗ được làm đẹp hơn).
 
 ### 3.4 Kiểm tra tự động
