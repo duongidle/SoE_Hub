@@ -166,8 +166,8 @@ export function ArticlePage() {
           </Menu>
         )}
       </>}>{c.category ? (CATEGORY_LABEL[c.category] ?? "Bài viết") : "Bài viết"}</PageTitle>
-      <article className="grid items-start gap-10 lg:grid-cols-[minmax(0,720px)_220px] lg:justify-between">
-        <div className="min-w-0 pt-4">
+      <article className="grid items-start gap-10 lg:grid-cols-[minmax(0,800px)_260px] lg:justify-between">
+        <div className="min-w-0 rounded-card bg-card px-5 py-6 shadow-surface sm:px-10 sm:py-8">
           <ArticleView
             content={c}
             state={a.state}
@@ -191,7 +191,7 @@ export function ArticlePage() {
             }
           />
         </div>
-        <aside className="flex flex-col gap-5 pt-4 text-sm lg:sticky lg:top-2">
+        <aside className="flex flex-col gap-5 rounded-card bg-card p-5 text-sm shadow-surface lg:sticky lg:top-2">
           {heads.length >= 3 && (
             <nav aria-label="Mục lục" data-testid="toc" className="flex flex-col gap-2 border-b border-border-soft pb-5">
               <h2 className="text-xs font-medium text-muted-foreground">Trong bài</h2>

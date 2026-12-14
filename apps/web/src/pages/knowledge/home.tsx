@@ -71,7 +71,7 @@ const CategoryLabel = ({ a }: { a: ArticleCard }) => (
 /** One row of the list: small cover on the left, category label above the title, summary in two lines, author · time · views. */
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
-    <li className="flex gap-4 border-b border-border-soft py-4 first:pt-0 last:border-b-0" data-testid="article-card">
+    <li className="flex gap-4 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="article-card">
       <Link to="/knowledge/$id" params={{ id: a.id }} tabIndex={-1} aria-hidden className="w-28 shrink-0 self-start overflow-hidden rounded-lg sm:w-52"><ArticleCover url={a.cover_url} category={a.category} iconSize={22} className="rounded-lg" /></Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <CategoryLabel a={a} />
@@ -86,9 +86,9 @@ export function ArticleItem({ a }: { a: ArticleCard }) {
 /** The top block of the home page: the featured article (large cover, bold title, summary) and the next few as title + time. */
 function Featured({ lead, next }: { lead: ArticleCard; next: ArticleCard[] }) {
   return (
-    <section aria-label="Bài nổi bật" className="grid gap-5 border-b border-border-soft pb-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-testid="kn-featured-block">
-      <article className="flex min-w-0 flex-col gap-3" data-testid="kn-featured">
-        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden className="overflow-hidden rounded-card"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-card" /></Link>
+    <section aria-label="Bài nổi bật" className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-testid="kn-featured-block">
+      <article className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="kn-featured">
+        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden className="overflow-hidden rounded-lg"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-lg" /></Link>
         <CategoryLabel a={lead} />
         <TitleLink a={lead} className="text-[22px] leading-tight font-bold sm:text-[26px]" />
         <p className="line-clamp-3 text-[15px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{lead.summary}</p>
@@ -187,7 +187,7 @@ export function KnowledgeHomePage() {
                   {Object.entries(SORT_LABEL).filter(([k]) => k !== "relevance" || s.q).map(([k, l]) => <MenuCheckItem key={k} checked={sortOf(s) === k} onSelect={() => set({ sort: k })}>{l}</MenuCheckItem>)}
                 </Menu>
                   </div>
-                  {rows.length > 0 && <ul className="flex flex-col" data-testid="kn-list">{rows.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>}
+                  {rows.length > 0 && <ul className="flex flex-col gap-3" data-testid="kn-list">{rows.map((a) => <ArticleItem key={a.id} a={a} />)}</ul>}
                 </div>
                 {landing && (
                   <aside className="flex min-w-0 flex-col gap-4" aria-label="Khối bên phải" data-testid="kn-aside">
