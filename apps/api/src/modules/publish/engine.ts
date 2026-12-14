@@ -210,6 +210,15 @@ export async function submit(ctx: Ctx, k: PostKind, postId: string): Promise<Sub
   return { post_id: post.id, version: work.version, status: "pending", published: false, check };
 }
 
+/** Writes the search copy of a post (`live_*`, `tsv`) from a summary; the one place that computes it. Does not touch `live_at` or the live version. */
+export async function writeLiveCopy(db: Executor, postId: string, s: { title: string; summary: string; tags: string[]; text: string; facets: Record<string, unknown> }): Promise<void> {
+  const text = s.text.slice(0, 100_000);
+  await db.execute(sql`UPDATE posts SET live_title = ${s.title}, live_summary = ${s.summary}, live_tags = ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(s.tags)}::jsonb)), live_text = ${text}, live_facets = ${JSON.stringify(s.facets)}::jsonb,
+      tsv = setweight(to_tsvector('soe_simple'::regconfig, ${s.title}::text), 'A') || setweight(to_tsvector('soe_simple'::regconfig, ${s.summary}::text), 'B')
+        || setweight(to_tsvector('soe_simple'::regconfig, ${s.tags.join(" ")}::text), 'B') || setweight(to_tsvector('soe_simple'::regconfig, ${text}::text), 'C')
+    WHERE /*scope:system*/ id = ${postId}::uuid`);
+}
+
 /** Makes a version the live one: the old live version is kept as `superseded`; the search copy of the post is rebuilt. */
 async function publishVersion(ctx: Ctx, k: PostKind, post: PostRow, version: number, o: { self: boolean }): Promise<void> {
   const ver = (await loadVersion(ctx.db, post.id, version))!;
@@ -219,12 +228,8 @@ async function publishVersion(ctx: Ctx, k: PostKind, post: PostRow, version: num
   await ctx.db.execute(sql`UPDATE post_versions SET status = 'superseded' WHERE /*scope:system*/ post_id = ${post.id}::uuid AND status = 'published'`);
   await ctx.db.execute(sql`UPDATE post_versions SET status = 'published', published_at = now(), decided_by = ${me}::uuid, decided_at = now(), decided_via = ${ctx.actor.via}, self_published = ${o.self}, return_reason = NULL, updated_at = now()
     WHERE /*scope:system*/ post_id = ${post.id}::uuid AND version = ${version}`);
-  const text = s.text.slice(0, 100_000);
-  await ctx.db.execute(sql`UPDATE posts SET published_version = ${version}, first_published_at = COALESCE(first_published_at, now()), live_at = now(),
-      live_title = ${s.title}, live_summary = ${s.summary}, live_tags = ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(s.tags)}::jsonb)), live_text = ${text}, live_facets = ${JSON.stringify(s.facets)}::jsonb,
-      tsv = setweight(to_tsvector('soe_simple'::regconfig, ${s.title}::text), 'A') || setweight(to_tsvector('soe_simple'::regconfig, ${s.summary}::text), 'B')
-        || setweight(to_tsvector('soe_simple'::regconfig, ${s.tags.join(" ")}::text), 'B') || setweight(to_tsvector('soe_simple'::regconfig, ${text}::text), 'C')
-    WHERE /*scope:system*/ id = ${post.id}::uuid`);
+  await ctx.db.execute(sql`UPDATE posts SET published_version = ${version}, first_published_at = COALESCE(first_published_at, now()), live_at = now() WHERE /*scope:system*/ id = ${post.id}::uuid`);
+  await writeLiveCopy(ctx.db, post.id, s);
   await syncStatus(ctx, post.id);
   if (!o.self && post.authorId !== me) {
     await notify.send(ctx.db as never, {

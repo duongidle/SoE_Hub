@@ -539,7 +539,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 
 **V1-F web (Knowledge, AI Hub)**
 - Knowledge: `apps/web/src/pages/knowledge/home.tsx` = cây danh mục trái (số đếm từ `GET /knowledge/counts`, "Bài viết của tôi" bằng `?muc=cua-toi` vẽ `MineList embedded` của `mine.tsx`), khối "Mới trong tuần" (V1-L3, thay thẻ nổi tối; V1-R4: bỏ "Xem nhiều", thẻ phổ biến thành menu). `router.tsx` `moved(...)`: `/knowledge/cua-toi` chuyển hướng sang `/knowledge?muc=cua-toi`; `/knowledge/viet` mở trình soạn. `read.tsx`: `FeedbackBox` (Có/Chưa qua `knowledge.article.feedback`, tác giả và người duyệt thấy tổng), `useActiveHeading` tô mục lục, query bài không thử lại với lỗi 4xx.
-- Bảng Markdown: `apps/api/src/modules/publish/tiptap.ts` `fromMarkdown` đọc bảng GFM thành `table/tableRow/tableHeader/tableCell` (trước đó thành đoạn chữ có dấu |). Bài cũ đã lưu dạng đoạn chữ không tự sửa, lưu lại bài thì không đổi gì: cần soạn lại bảng.
+- Bảng Markdown: `apps/api/src/modules/publish/tiptap.ts` `fromMarkdown` đọc bảng GFM thành `table/tableRow/tableHeader/tableCell` (trước đó thành đoạn chữ có dấu |). Bài cũ đã lưu dạng đoạn chữ: chạy một lần `apps/api/src/scripts/fix-markdown-tables.ts` (V1.2-K2; `--yes` để ghi, tính lại live/tsv bằng `writeLiveCopy` ở `engine.ts`); `extractText` tách ô bảng bằng xuống dòng.
 - AI Hub: `apps/web/src/pages/aihub/list.tsx` thẻ skill kiểu thẻ thư viện; `detail.tsx` lệnh cài trong khối mã tối.
 
 **V1.2-K1 (ảnh bìa, trang chủ trang tin)**

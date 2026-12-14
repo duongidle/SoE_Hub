@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstImageSrc, fromMarkdown, toMarkdown } from "../src/modules/publish/tiptap";
+import { extractText, firstImageSrc, fromMarkdown, toMarkdown } from "../src/modules/publish/tiptap";
 
 describe("firstImageSrc", () => {
   const img = (src: unknown) => ({ type: "image", attrs: { src } });
@@ -16,6 +16,12 @@ describe("firstImageSrc", () => {
 
 describe("fromMarkdown: GFM tables", () => {
   const md = "Mở đầu\n\n| Cột A | Cột B |\n| --- | :---: |\n| 1 | a \\| b |\n| 2 |\n\nCuối";
+  it("extractText puts a space between table cells, so search sees each word", () => {
+    const text = extractText(fromMarkdown("| Ngày | Hoạt động |\n|---|---|\n| Thứ Hai | Họp đầu tuần |"));
+    expect(text).toContain("Thứ Hai");
+    expect(text).not.toMatch(/HaiHọp|NgàyHoạt/);
+    expect(text.split("\n")).toContain("Họp đầu tuần");
+  });
   it("makes a table node, not paragraphs with pipes", () => {
     const doc = fromMarkdown(md);
     expect(doc.content?.map((n) => n.type)).toEqual(["paragraph", "table", "paragraph"]);

@@ -2,7 +2,7 @@
 type Node = { type?: string; text?: string; attrs?: Record<string, unknown>; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Node[] };
 
 export const BODY_MAX_BYTES = 500_000;
-const BLOCK_TYPES = new Set(["paragraph", "heading", "listItem", "codeBlock", "blockquote", "tableRow", "callout", "horizontalRule"]);
+const BLOCK_TYPES = new Set(["paragraph", "heading", "listItem", "codeBlock", "blockquote", "tableRow", "tableHeader", "tableCell", "callout", "horizontalRule"]);
 
 /** True for a Tiptap document `{type:"doc", content:[...]}`. */
 export function isDoc(v: unknown): v is Node {
