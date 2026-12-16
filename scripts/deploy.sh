@@ -3,6 +3,11 @@
 #
 #   scripts/deploy.sh test     branch dev  -> image soe-hub:dev   -> https://$TEST_SITE_ADDRESS (database soe_hub_test)
 #   scripts/deploy.sh prod     branch main -> image soe-hub:main  -> https://$SITE_ADDRESS      (database soe_hub; pg_dump first)
+#   scripts/deploy.sh test --infra   same as test, and ALSO replaces docker-compose.yml and Caddyfile with the ones of dev (see below)
+#
+# docker-compose.yml and Caddyfile are shared by both instances and live in DEPLOY_ROOT. `prod` always copies them from main. `test` copies
+# them only on the very first run; afterwards, if dev's files differ it prints the diff and stops, unless --infra is given (an infra change
+# still on dev must not break the real instance by a test deploy).
 #
 # Steps: check .env -> update the checkout of the branch (its own folder) -> build the image -> start postgres + caddy -> create the database
 # if missing -> (prod) pg_dump, stop if it fails -> migrate -> restart api + worker of that instance only -> call /health.
@@ -15,9 +20,14 @@
 #   backups/                pg_dump of the real database, one file per prod deploy
 set -euo pipefail
 
-usage() { echo "Cách dùng: $0 test|prod" >&2; exit 2; }
-[ $# -eq 1 ] || usage
+usage() { echo "Cách dùng: $0 test [--infra] | prod" >&2; exit 2; }
+INFRA=0
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
 TARGET="$1"
+if [ $# -eq 2 ]; then
+  [ "$2" = "--infra" ] && [ "$TARGET" = test ] || usage
+  INFRA=1
+fi
 case "$TARGET" in
   test) BRANCH=dev;  TAG=dev;  DB=soe_hub_test; ROLE=soe_app_test; PFX=TEST; ADDR_VAR=TEST_SITE_ADDRESS ;;
   prod) BRANCH=main; TAG=main; DB=soe_hub;      ROLE=soe_app;      PFX=PROD; ADDR_VAR=SITE_ADDRESS ;;
@@ -69,8 +79,29 @@ else
 fi
 COMMIT="$(git -C "$SRC" rev-parse --short HEAD)"
 echo "Commit: $COMMIT"
-cp "$SRC/docker-compose.yml" "$ROOT/docker-compose.yml"
-cp "$SRC/Caddyfile" "$ROOT/Caddyfile"
+step "docker-compose.yml và Caddyfile (dùng chung hai bản)"
+INFRA_FILES=(docker-compose.yml Caddyfile)
+copy_infra() { for f in "${INFRA_FILES[@]}"; do cp "$SRC/$f" "$ROOT/$f"; done; }
+if [ "$TARGET" = prod ]; then
+  copy_infra
+  echo "Đã chép từ main."
+elif [ ! -f "$ROOT/docker-compose.yml" ] || [ ! -f "$ROOT/Caddyfile" ]; then
+  copy_infra
+  echo "Lần đầu: đã chép từ dev."
+else
+  differs=0
+  for f in "${INFRA_FILES[@]}"; do
+    if ! diff -u "$ROOT/$f" "$SRC/$f" | head -n 60; then differs=1; fi
+  done
+  if [ "$differs" -eq 0 ]; then
+    echo "Giống bản đang dùng."
+  elif [ "$INFRA" -eq 1 ]; then
+    echo "CẢNH BÁO: --infra đổi docker-compose.yml/Caddyfile dùng chung: thay đổi này áp cho CẢ BẢN THẬT (caddy nạp lại ngay, lần deploy prod sau dùng bản của main)."
+    copy_infra
+  else
+    die "docker-compose.yml hoặc Caddyfile của dev khác bản đang dùng (diff ở trên). Chưa chép để khỏi ảnh hưởng bản thật. Muốn áp: scripts/deploy.sh test --infra."
+  fi
+fi
 
 step "Build image soe-hub:$TAG"
 # Keep the image of the last deploy as soe-hub:$TAG-prev so a bad deploy can be rolled back by hand.

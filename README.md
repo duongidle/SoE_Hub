@@ -231,6 +231,8 @@ cp /opt/soe-hub/repo/.env.example /opt/soe-hub/.env && chmod 600 /opt/soe-hub/.e
 /opt/soe-hub/repo/scripts/deploy.sh prod     # nhánh main vào /opt/soe-hub/src/main
 ```
 
+`deploy.sh test` không tự thay `docker-compose.yml`/`Caddyfile` dùng chung: nếu bản của `dev` khác bản đang dùng thì script in diff và dừng; chỉ `deploy.sh test --infra` mới chép (áp cho cả bản thật), còn `prod` luôn chép từ `main`.
+
 Script (`set -euo pipefail`, in từng bước): kiểm `.env` của bản đó → lấy nhánh vào thư mục riêng → build image (giữ bản cũ là `:<tag>-prev` để quay lại bằng tay) → bật `postgres` + `caddy` → tạo database nếu chưa có → **với `prod`: `pg_dump` ra `/opt/soe-hub/backups/soe_hub-<ngày giờ>.dump` trước khi migrate, lỗi thì dừng** → migrate → khởi động lại `api` + `worker` của bản đó → gọi `/health`. Không đụng bản kia. Migration chỉ đi tới (không có lệnh lùi): lỗi sau migrate thì khôi phục từ file `.dump` (`design/ha-tang.md` mục 3). Migration đổi dữ liệu thì kiểm riêng trên bản thật, vì dữ liệu thật khác dữ liệu test.
 
 Xem log: `docker compose -p soe-hub --project-directory /opt/soe-hub logs -f api-test` (hoặc `api-prod`, `worker-*`, `caddy`).
