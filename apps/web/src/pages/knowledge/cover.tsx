@@ -6,6 +6,13 @@ import { cn } from "@/lib/utils";
 
 /** Colour and icon of each category (and type), shared by the chips, the category tree and the drawn cover. */
 export const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green", changelog: "purple" };
+/** Classes per category: text colour (labels), tile (icon square) and chip, from the theme tokens. */
+export const CAT_STYLE: Record<string, { text: string; tile: string; chip: string }> = {
+  base_app: { text: "text-primary", tile: "bg-primary-soft text-primary", chip: "bg-primary-soft text-primary" },
+  business: { text: "text-teal", tile: "bg-teal-bg text-teal", chip: "bg-teal-bg text-teal" },
+  changelog: { text: "text-warn", tile: "bg-warn-bg text-warn", chip: "bg-warn-bg text-warn" },
+};
+export const catStyle = (c: string | null | undefined) => (c && CAT_STYLE[c]) || { text: "text-muted-foreground", tile: "bg-muted text-muted-foreground", chip: "bg-muted text-muted-foreground" };
 export const CAT_ICON: Record<string, LucideIcon> = { base_app: CheckSquare, business: Briefcase, changelog: Sparkles, guide: RefreshCw, use_case: Users };
 
 /**

@@ -27,7 +27,7 @@ export interface MineItem {
 
 const STATE_NAME: Record<string, string> = { published: "Đã xuất bản", pending: "Chờ duyệt", returned: "Bị trả lại", draft: "Nháp", archived: "Đã lưu trữ" };
 const nf = new Intl.NumberFormat("vi-VN");
-const linkBtn = (primary: boolean) => cn("inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-medium transition-colors", primary ? "bg-primary-soft text-primary hover:bg-primary-border" : "border border-border bg-card hover:bg-muted");
+const linkBtn = (primary: boolean) => cn("inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-medium transition-colors", primary ? "bg-primary-soft text-primary hover:bg-primary-border" : "border border-border bg-card hover:bg-muted");
 
 function StatCard({ label, children, note, tile, icon }: { label: string; children: React.ReactNode; note?: React.ReactNode; tile: string; icon: React.ReactNode }) {
   return (
@@ -69,16 +69,16 @@ export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedd
       {!embedded && <PageTitle actions={isArticle ? <Link to="/knowledge/soan" className={newBtn}><PenLine size={14} aria-hidden />Viết bài</Link> : <Link to="/ai-hub/tai-len" className={newBtn}><Upload size={14} aria-hidden />Tải lên skill</Link>}>
         {isArticle ? "Bài viết của tôi" : "Skill của tôi"}
       </PageTitle>}
-      {embedded && <h2 className="text-[15px] font-semibold">Bài viết của tôi</h2>}
+      {embedded && <h2 className="text-base font-semibold">Bài viết của tôi</h2>}
       {all.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="mine-stats">
           <StatCard label={isArticle ? "Bài đang xuất bản" : "Skill đang xuất bản"} tile="bg-primary-soft text-primary" icon={<Sparkles size={20} />}
-            note={<Badge tone="ok">Đang hoạt động</Badge>}><span className="num text-[26px] leading-none font-bold">{count("published")}</span></StatCard>
+            note={<Badge tone="ok">Đang hoạt động</Badge>}><span className="num text-2xl leading-none font-bold">{count("published")}</span></StatCard>
           <StatCard label={isArticle ? "Tổng lượt xem" : "Tổng lượt xem & sử dụng"} tile="bg-ok-bg text-ok" icon={<Eye size={20} />}
-            note={<span className="text-xs text-muted-foreground">{isArticle ? "lượt xem" : "lượt toàn đội ngũ"}</span>}><span className="num text-[26px] leading-none font-bold">{nf.format(total)}</span></StatCard>
+            note={<span className="text-xs text-muted-foreground">{isArticle ? "lượt xem" : "lượt toàn đội ngũ"}</span>}><span className="num text-2xl leading-none font-bold">{nf.format(total)}</span></StatCard>
           <StatCard label={isArticle ? "Bài được xem nhiều nhất" : "Skill được dùng nhiều nhất"} tile="bg-primary-soft text-primary" icon={<TrendingUp size={20} />}
             note={top && <Badge tone="info" title={isArticle ? undefined : `${nf.format(top.view_count)} xem + ${nf.format(top.download_count)} tải`}>{nf.format(used(top))} lượt</Badge>}>
-            {top ? <span className={cn("max-w-full truncate text-[15px] font-semibold", !isArticle && "font-mono")} title={top.title}>{top.title}</span> : <span className="text-sm text-muted-foreground">Chưa có lượt nào</span>}
+            {top ? <span className={cn("max-w-full truncate text-base font-semibold", !isArticle && "font-mono")} title={top.title}>{top.title}</span> : <span className="text-sm text-muted-foreground">Chưa có lượt nào</span>}
           </StatCard>
         </div>
       )}
@@ -102,12 +102,12 @@ export function MineList({ kind, embedded }: { kind: "article" | "skill"; embedd
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary" aria-hidden><Icon size={18} /></span>
               <div className="min-w-0 flex-1 basis-64">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("text-[15px] font-semibold [overflow-wrap:anywhere]", !isArticle && "font-mono")}>{p.display_name || p.title || "(chưa có tiêu đề)"}</span>
-                  {p.display_name && <span className="block font-mono text-[11px] text-muted-foreground" data-testid="skill-slug">{p.title}</span>}
+                  <span className={cn("text-base font-semibold [overflow-wrap:anywhere]", !isArticle && "font-mono")}>{p.display_name || p.title || "(chưa có tiêu đề)"}</span>
+                  {p.display_name && <span className="block font-mono text-xs text-muted-foreground" data-testid="skill-slug">{p.title}</span>}
                   <StateBadge state={shown} />
                   {chip && <ColorChip index={3} color="blue">{chip}</ColorChip>}
                 </div>
-                {p.summary && <p className="mt-1 line-clamp-1 text-[13px] text-foreground/80">{p.summary}</p>}
+                {p.summary && <p className="mt-1 line-clamp-1 text-sm text-foreground/80">{p.summary}</p>}
                 <div className="mt-1 text-xs text-muted-foreground">Cập nhật {fmtTime(p.updated_at)} · {nf.format(p.view_count)} lượt xem{isArticle ? "" : ` · ${nf.format(p.download_count)} lượt tải`}{ver ? ` · ${ver}` : ""}</div>
                 {p.working?.status === "returned" && p.working.return_reason && <p className="mt-1.5 rounded-md border border-bad-border bg-bad-bg px-2 py-1 text-bad" data-testid="return-reason">Lý do trả lại: {p.working.return_reason}</p>}
               </div>

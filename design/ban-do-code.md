@@ -559,6 +559,8 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 
 **R17-WH (web AI Hub theo mockup v1.1)**
 - `aihub/home.tsx` (khối trang chủ), `aihub/ai-band.tsx` (`AiBand`, `AiBadge`, `AiSection`, tạm ở đây, R17-E gộp với Knowledge), `skill-icon.tsx` (`ClientChips`, `TeamPickBadge`). `list.tsx` chỉ ghép khối và lọc; `detail.tsx` `InstallCard` theo nền tảng; `upload.tsx` 7 phần + top bar qua `PageTitle items`.
+**R17-WK (web Knowledge theo mockup 1–3)**
+- `pages/knowledge/home.tsx` (dải lộ trình `PathBanner`, `Featured`, `ArticleItem` dạng hàng, cột phải, `muc=da-luu`, `all=1`), `read.tsx` (`ArticleView`, `PathBar`, `NextInPath`, `FeedbackBox`, bookmark), `editor.tsx` (`AiBand`, `RecomposeDialog`, `Fold`, `TagInput`, `aiOn`), `blocks.tsx`, `cover.tsx` (`catStyle`). Dùng chung: `library/compose.tsx` (`Section`, `Rail` `full/onFull`, trạng thái `ai`). Chi tiết: quyết định khi code R17-WK.
 
 **V1-U7 (tên hiển thị skill)**
 - `aihub/kind.ts`: `SkillContent.display_name`, `DISPLAY_NAME_MAX`, `parse` chuẩn hoá, `summarize` đưa vào `facets.display_name` và đầu `text` (để tìm được). `ops.ts`: `card` (search), `skill.package.get` trả `display_name`; `searchSkills` khớp thêm `live_facets->>'display_name'`. `publish/engine.ts` `listMine` trả `display_name` từ `v.content`. Web: tiêu đề `display_name || name` và `name` mono nhỏ bên dưới (`list.tsx`, `detail.tsx`, `knowledge/mine.tsx`, `library/updated-filter.tsx` `WeekItem.sub`); ô "Tên hiển thị" ở `aihub/upload.tsx`.

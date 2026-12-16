@@ -16,8 +16,8 @@ export function LibCard({ to, params, title, desc, snippet, meta, icon, tile, li
         {tile ?? <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">{icon}</span>}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-sm font-semibold text-foreground">{title}</span>
-          {snippet ? <span className={cn("block text-[13px] leading-5 text-muted-foreground [&_p]:inline [&_p]:text-[13px] [&_p]:leading-5", lines === 2 ? "line-clamp-2" : "truncate")}><Snippet html={snippet} /></span>
-            : desc && <span className={cn("text-[13px] leading-5 text-muted-foreground", lines === 2 ? "line-clamp-2" : "truncate")}>{desc}</span>}
+          {snippet ? <span className={cn("block text-sm leading-5 text-muted-foreground [&_p]:inline [&_p]:text-sm [&_p]:leading-5", lines === 2 ? "line-clamp-2" : "truncate")}><Snippet html={snippet} /></span>
+            : desc && <span className={cn("text-sm leading-5 text-muted-foreground", lines === 2 ? "line-clamp-2" : "truncate")}>{desc}</span>}
           <span className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground">{meta}</span>
         </span>
       </Link>
