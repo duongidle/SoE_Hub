@@ -66,6 +66,8 @@ export function UploadRoute() {
   const q = useQuery({ queryKey: ["aihub", "skill", id, "edit"], enabled: !!id, gcTime: 0, retry: false, queryFn: () => readForEdit<EditSkill>(`/aihub/skills/${id}`) });
   if (id && q.error) return <div className="px-6 py-6"><ErrorText error={q.error} /></div>;
   if (id && !q.data) return <p className="px-6 py-6 text-sm text-muted-foreground">Đang tải...</p>;
+  // The plain live read answers for any reader; only the author gets an editable form (the server would refuse the save anyway).
+  if (q.data && !q.data.is_author) return <div className="px-6 py-6"><ErrorText error={new Error("Chỉ tác giả sửa được skill này.")} /></div>;
   return <SkillUploadPage key={id ?? "new"} id={id} initial={q.data ?? null} />;
 }
 
@@ -121,8 +123,8 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
   const [form, setForm] = useState({
     group: initial?.group ?? "", tags: initial?.tags.join(", ") ?? "", clients: initial?.clients ?? ([] as string[]),
     version: initial?.package_version ?? "1.0.0", change_note: initial?.change_note ?? "",
-    // Opened from the live version (no draft): its `replaces` already took effect when it went live (a same-name skill is archived then),
-    // so a new version starts without it, as the old upload dialog did; sending it again would fail `replaces_invalid`.
+    // Opened from the live version (no draft): its `replaces` link is usually already applied (the replaced skill was archived when
+    // this version went live), so a new version starts without it, as the old upload dialog did; the author can pick it again.
     replaces: initial?.version_status === "published" ? "" : (initial?.replaces ?? ""),
   });
   const [displayName, setDisplayName] = useState(initial?.display_name ?? "");
