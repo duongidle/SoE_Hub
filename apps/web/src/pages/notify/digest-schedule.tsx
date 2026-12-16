@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Button, ErrorText, Input } from "@/components/ui/form";
+import { Button, ErrorText } from "@/components/ui/form";
 import { SettingsRow, Toggle } from "@/components/ui/settings-rows";
+import { TimeSelect } from "@/components/ui/time-select";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { QUIET_DAYS } from "./quiet-model";
+import { WeekdayChecks } from "./weekday-checks";
 
 export interface DigestSchedule { morning_digest_at: string; morning_digest_days: number[] }
 
@@ -21,7 +22,7 @@ export function DigestRows({ data, toggle }: { data: { morning_digest: boolean }
   const qc = useQueryClient();
   const [draft, setDraft] = useState<DigestSchedule | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const timeRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLButtonElement>(null);
   const daysRef = useRef<HTMLDivElement>(null);
   const save = useMutation({
     mutationFn: (v: DigestSchedule) => api<DigestSchedule & { morning_digest: boolean }>("PUT", "/notifications/settings", v),
@@ -50,14 +51,12 @@ export function DigestRows({ data, toggle }: { data: { morning_digest: boolean }
   return (
     <>
       <SettingsRow label="Bản tin buổi sáng" hint="Tóm tắt việc hôm nay, nhắc hẹn và deal cần xử lý, gửi vào giờ và các ngày bạn chọn">
-        {data.morning_digest && <Input ref={timeRef} type="time" step={900} value={v.morning_digest_at} aria-invalid={timeBad || undefined} onChange={(e) => set({ morning_digest_at: e.target.value })} aria-label="Giờ gửi bản tin" className="!w-28" data-testid="digest-time" />}
+        {data.morning_digest && <TimeSelect ref={timeRef} value={v.morning_digest_at} aria-invalid={timeBad || undefined} onChange={(t) => set({ morning_digest_at: t })} aria-label="Giờ gửi bản tin" data-testid="digest-time" />}
         <Toggle label="Bản tin buổi sáng" checked={data.morning_digest} onChange={onToggle} testid="digest-toggle" />
       </SettingsRow>
       {data.morning_digest && (
         <SettingsRow label="Ngày nhận bản tin" hint="Những ngày trong tuần có bản tin" stack>
-          <div ref={daysRef} className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="Ngày nhận bản tin">
-            {QUIET_DAYS.map((d) => <label key={d.day} className="flex min-h-9 items-center gap-1.5"><input type="checkbox" checked={v.morning_digest_days.includes(d.day)} onChange={(e) => set({ morning_digest_days: e.target.checked ? [...v.morning_digest_days, d.day] : v.morning_digest_days.filter((x) => x !== d.day) })} data-testid={`digest-day-${d.day}`} />{d.label}</label>)}
-          </div>
+          <WeekdayChecks ref={daysRef} days={v.morning_digest_days} onChange={(d) => set({ morning_digest_days: d })} label="Ngày nhận bản tin" testid="digest-day" />
         </SettingsRow>
       )}
       {data.morning_digest && (draft !== null || problem || save.error) && (
