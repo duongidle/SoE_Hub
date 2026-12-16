@@ -50,6 +50,8 @@ export interface ApprovalInfo {
   first_approver_id: string;
   first_approver_source: string;
   current_approver_id: string | null;
+  /** The configured approvers still to come after the current one, in order (design 3.9): the snapshot while in review, what the list would give otherwise. */
+  next_approvers: { id: string; name: string | null }[];
   can_decide: boolean;
   max_turns: number;
   steps: ApprovalStep[];
@@ -77,6 +79,8 @@ export interface TaskDetail extends Task {
   drive: DriveItem[];
   due_request: DueRequest | null;
   approval_info: ApprovalInfo;
+  /** The tasks this one waits for (`before`) and the tasks waiting for it (`after`), only those the caller sees. */
+  deps?: { before: DepTask[]; after: DepTask[] };
   can: { decide: boolean; request_due: boolean; set_approval: boolean; edit_all: boolean; edit_assignee_fields: boolean; complete: boolean; cancel: boolean; reopen: boolean; watch: boolean; fill_description_fields: boolean; fill_result_fields: boolean; fill_review_fields: boolean };
 }
 
@@ -103,6 +107,8 @@ export interface ListDetail {
   default_view: string | null;
   approval: "required" | "none";
   default_approver_id: string | null;
+  /** The approvers after the default approver, in order (design 3.9); at most 4. */
+  next_approver_ids: string[];
   /** Minutes counted for a task of the list that has no estimate (Workload); null = the table of the system. */
   default_est_min: number | null;
   version: number;
@@ -167,8 +173,14 @@ export interface DealCandidate { table_id: string; row_id: string; name: string;
 // ---- Gantt and matrix (workspace.list.gantt, workspace.list.matrix; design 9.2) -------------------------------------------------------------------
 export interface GanttTask { id: string; name: string; kind: "task" | "meeting"; status: string; priority: "high" | "medium" | "low" | null; section_id: string | null; parent_id: string | null; assignee_id: string | null; assignee_name?: string | null; due_date: string | null; due_at: string | null; plan_start: string | null; plan_end: string | null; bar_start: string; bar_end: string | null; planned: boolean; version: number }
 export interface GanttGroup { section_id: string | null; name: string; position: number; due_date: string | null; task_count: number; bar_start: string | null; bar_end: string | null }
-export interface DepWarning { code: "starts_before_predecessor_ends"; predecessor_end: string; successor_start: string }
-export interface GanttDep { before_id: string; after_id: string; warning: DepWarning | null }
+/** fs: finish-to-start (the default), ss: start-to-start, ff: finish-to-finish. */
+export type DepKind = "fs" | "ss" | "ff";
+export type DepWarningCode = "starts_before_predecessor_ends" | "starts_before_predecessor_starts" | "ends_before_predecessor_ends";
+/** `predecessor_at` / `successor_at`: the two instants the server compared for the kind. */
+export interface DepWarning { code: DepWarningCode; predecessor_at: string; successor_at: string }
+export interface GanttDep { before_id: string; after_id: string; kind: DepKind; warning: DepWarning | null }
+/** One dependency of a task in its detail (`task.get` → `deps`). */
+export interface DepTask { task_id: string; name: string; status: string; kind: DepKind; warning: DepWarning | null }
 export interface GanttData { list_id: string; tasks: GanttTask[]; groups: GanttGroup[]; deps: GanttDep[]; truncated: boolean }
 export type MatrixCellKey = "q1" | "q2" | "q3" | "q4";
 export interface MatrixTask { id: string; name: string; status: string; priority: "high" | "medium" | "low" | null; due_date: string | null; assignee_id: string | null; assignee_name?: string | null; section_id: string | null; version: number; important: boolean; urgent: boolean; overridden: boolean; cell: MatrixCellKey }

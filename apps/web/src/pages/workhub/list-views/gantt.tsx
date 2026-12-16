@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,9 +8,9 @@ import { PriorityRing } from "./chips";
 import { useGantt } from "../api";
 import { useTaskActions } from "../actions-context";
 import { isOpenStatus, vnStamp, vnToday } from "../model";
-import type { GanttTask, Task } from "../types";
+import type { DepKind, DepWarningCode, GanttTask, Task } from "../types";
 import { daysMoved, fixSpan, shiftSpan, spanOf, type BarMode, type BarSpan } from "./drag-rules";
-import { boxOf, buildLines, dayPos, dayX, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H, spanBox, ZOOM_LABEL, type Box, type Zoom } from "./gantt-model";
+import { arrowPath, boxOf, buildLines, dayPos, dayX, DEP_KIND_LABEL, DEP_KINDS, DEP_WARNING_TEXT, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H, spanBox, ZOOM_LABEL, type Box, type Zoom } from "./gantt-model";
 import type { TaskMoves } from "./moves";
 
 const ZOOMS: Zoom[] = ["day", "week", "month"];
@@ -25,6 +25,7 @@ const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
  * Gantt (design 9.2): a bar per task (Lịch làm, else from its creation to its deadline), a summary bar per group with a diamond on the group deadline, the line of today,
  * three zooms. A drag on a bar or an edge writes through `moves.dropBar` (same rules as the calendar: beyond the deadline the giver moves it and the receiver asks);
  * a drag from the dot at the end of a bar to another bar makes the dependency "finish first, then start" (a warning on the line when the dates disagree, never a refusal).
+ * A line is anchored by its kind (fs, ss, ff); clicking it opens a menu to change the kind or remove it. The warning comes from the server only.
  */
 export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }: { listId: string; status: string; rows: Task[]; visible: ReadonlySet<string> | null; moves: TaskMoves; onOpen: (id: string) => void; canMove: boolean }) {
   const act = useTaskActions();
@@ -33,7 +34,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [drag, setDrag] = useState<Drag | null>(null);
   const [link, setLink] = useState<LinkDrag | null>(null);
-  const [menu, setMenu] = useState<{ before: string; after: string; x: number; y: number; warning: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ before: string; after: string; kind: DepKind; code: DepWarningCode | null; x: number; y: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const lanes = useRef<HTMLDivElement>(null);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r] as const)), [rows]);
@@ -113,7 +114,8 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
     setLink(null);
     if (!l) return;
     const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-gantt-task]")?.getAttribute("data-gantt-task");
-    if (to && to !== l.from) void moves.addDep(l.from, to);
+    // A pair already linked keeps its kind (a new drag would turn it back into "finish first").
+    if (to && to !== l.from && !data?.deps.some((d) => d.before_id === l.from && d.after_id === to)) void moves.addDep(l.from, to);
   };
 
   const toggle = (key: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
@@ -205,20 +207,32 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
               })}
               <svg className="pointer-events-none absolute left-0 top-0" width={W} height={H} aria-hidden>
                 <line x1={todayX} x2={todayX} y1={0} y2={H} stroke="var(--bad-dot)" strokeWidth={2} data-testid="gantt-today" />
-                {links.map((k) => (
-                  <g key={`${k.before}|${k.after}`} data-testid="gantt-link" data-warning={k.warning}>
-                    <path d={linkPath(k.x1, k.y1, k.x2, k.y2)} fill="none" stroke={k.warning ? "var(--warn)" : "var(--muted-foreground)"} strokeWidth={1.5} strokeDasharray={k.warning ? "4 3" : undefined} />
-                    <path d={`M${k.x2} ${k.y2} l-6 -4 v8 z`} fill={k.warning ? "var(--warn)" : "var(--muted-foreground)"} />
-                    <path d={linkPath(k.x1, k.y1, k.x2, k.y2)} fill="none" stroke="transparent" strokeWidth={10} className="pointer-events-auto cursor-pointer" data-testid="gantt-link-hit" onClick={(e) => { const r = lanes.current!.getBoundingClientRect(); setMenu({ before: k.before, after: k.after, x: e.clientX - r.left, y: e.clientY - r.top, warning: k.warning }); }}>
-                      <title>{k.warning ? "Việc sau bắt đầu trước khi việc trước kết thúc. Bấm để bỏ phụ thuộc." : "Bấm để bỏ phụ thuộc"}</title>
-                    </path>
-                  </g>
-                ))}
+                {links.map((k) => {
+                  const line = linkPath(k.x1, k.y1, k.x2, k.y2, k.kind);
+                  const tone = k.warning ? "var(--warn)" : "var(--muted-foreground)";
+                  const warn = k.code ? DEP_WARNING_TEXT[k.code] : null;
+                  return (
+                    <g key={`${k.before}|${k.after}`} data-testid="gantt-link" data-warning={k.warning} data-kind={k.kind}>
+                      <path d={line} fill="none" stroke={tone} strokeWidth={1.5} strokeDasharray={k.warning ? "4 3" : undefined} />
+                      <path d={arrowPath(k.x2, k.y2, k.kind)} fill={tone} />
+                      <path d={line} fill="none" stroke="transparent" strokeWidth={10} className="pointer-events-auto cursor-pointer" data-testid="gantt-link-hit" aria-label={`Phụ thuộc ${DEP_KIND_LABEL[k.kind]}${warn ? `. ${warn}` : ""}`} onClick={(e) => { const r = lanes.current!.getBoundingClientRect(); setMenu({ before: k.before, after: k.after, kind: k.kind, code: k.code, x: e.clientX - r.left, y: e.clientY - r.top }); }}>
+                        <title>{`${DEP_KIND_LABEL[k.kind]}. ${warn ? `${warn} ` : ""}Bấm để đổi kiểu hoặc bỏ phụ thuộc.`}</title>
+                      </path>
+                    </g>
+                  );
+                })}
                 {link && from && fromRow !== undefined && <path d={`M${from.x + from.w} ${fromRow * ROW_H + ROW_H / 2} L${link.x} ${link.y}`} stroke="var(--primary)" strokeWidth={1.5} strokeDasharray="3 3" fill="none" />}
               </svg>
               {menu && (
                 <div data-gantt-menu className="absolute z-30 flex flex-col gap-1 rounded-pop bg-card p-2 text-xs shadow-pop" style={{ left: menu.x, top: menu.y }} data-testid="gantt-link-menu">
-                  {menu.warning && <p className="max-w-52 text-warn">Việc sau bắt đầu trước khi việc trước kết thúc.</p>}
+                  {menu.code && <p className="max-w-52 px-2 pb-1 text-warn" data-testid="gantt-link-warning">{DEP_WARNING_TEXT[menu.code]}</p>}
+                  {DEP_KINDS.map((kd) => (
+                    <button key={kd} type="button" aria-pressed={kd === menu.kind} className="flex min-h-9 items-center gap-2 rounded px-2 text-left hover:bg-muted" data-testid={`gantt-link-kind-${kd}`}
+                      onClick={() => { const m = menu; setMenu(null); if (kd !== m.kind) void moves.setDepKind(m.before, m.after, kd); }}>
+                      <span className="grid size-4 shrink-0 place-items-center">{kd === menu.kind && <Check size={16} aria-hidden className="text-primary" />}</span>{DEP_KIND_LABEL[kd]}
+                    </button>
+                  ))}
+                  <span aria-hidden className="my-0.5 h-px bg-border-soft" />
                   <button type="button" className="min-h-9 rounded px-2 text-left hover:bg-muted" data-testid="gantt-link-remove" onClick={() => { const m = menu; setMenu(null); void moves.removeDep(m.before, m.after); }}>Bỏ phụ thuộc</button>
                 </div>
               )}

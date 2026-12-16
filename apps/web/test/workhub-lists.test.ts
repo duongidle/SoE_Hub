@@ -3,6 +3,7 @@ import { flagText, groupLists, pageCount, rangeText } from "../src/pages/workhub
 import { handoverSummary } from "../src/pages/workhub/departed-model";
 import { sourceColumnToColumn, WORKHUB_SOURCE } from "../src/pages/workhub/metric-source-model";
 import { kindOf } from "../src/lib/datahub/view-config";
+import { canAddApprover, chainAdd, chainMove, chainRemove, chainReplace } from "../src/pages/workhub/approval-chain-model";
 
 describe("trang Các list", () => {
   it("chữ của cờ: nguội kèm số ngày, nhóm trễ kèm số nhóm", () => {
@@ -49,5 +50,30 @@ describe("nguồn chỉ số Việc ở trình dựng biểu đồ", () => {
     expect(kindOf(sourceColumnToColumn({ key: "focus_h", name: "Giờ Focus", kind: "number", type_label: null, options: null }, 2))).toBe("number");
     expect(kindOf(sourceColumnToColumn({ key: "assignee", name: "Người nhận", kind: "uuid", type_label: null, options: null }, 3))).toBe("user");
     expect(kindOf(sourceColumnToColumn({ key: "overdue", name: "Quá hạn", kind: "boolean", type_label: null, options: null }, 4))).toBe("boolean");
+  });
+});
+
+describe("chuỗi duyệt của list", () => {
+  it("lên, xuống, bỏ một người; ngoài phạm vi thì giữ nguyên", () => {
+    expect(chainMove(["b", "c", "d"], 1, -1)).toEqual(["c", "b", "d"]);
+    expect(chainMove(["b", "c", "d"], 1, 1)).toEqual(["b", "d", "c"]);
+    expect(chainMove(["b", "c"], 0, -1)).toEqual(["b", "c"]);
+    expect(chainMove(["b", "c"], 1, 1)).toEqual(["b", "c"]);
+    expect(chainRemove(["b", "c", "d"], 1)).toEqual(["b", "d"]);
+  });
+  it("thay người giữ thứ tự, một người chỉ một chỗ", () => {
+    expect(chainReplace(["b", "c"], 0, "x")).toEqual(["x", "c"]);
+    expect(chainReplace(["b", "c", "d"], 0, "d")).toEqual(["d", "c"]);
+  });
+  it("thêm người khi đã có người duyệt mặc định và chuỗi còn dưới 5 người", () => {
+    expect(canAddApprover(null, [])).toBe(false);
+    expect(canAddApprover("a", [])).toBe(true);
+    expect(canAddApprover("a", ["b", "c", "d"])).toBe(true);
+    expect(canAddApprover("a", ["b", "c", "d", "e"])).toBe(false);
+    expect(chainAdd(["b"], "c", "a")).toEqual(["b", "c"]);
+    expect(chainAdd(["b"], "b", "a")).toEqual(["b"]);
+    expect(chainAdd(["b"], "a", "a")).toEqual(["b"]);
+    expect(chainAdd(["b"], "c", null)).toEqual(["b"]);
+    expect(chainAdd(["b", "c", "d", "e"], "f", "a")).toEqual(["b", "c", "d", "e"]);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readOnlyReason } from "../src/lib/datahub/cells";
 import { decideBarDrop, decideDueEdit, decideMatrixDrop, fixSpan, shiftSpan, spanOf, vnInstant } from "../src/pages/workhub/list-views/drag-rules";
-import { boxOf, buildLines, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H } from "../src/pages/workhub/list-views/gantt-model";
+import { arrowPath, boxOf, buildLines, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H } from "../src/pages/workhub/list-views/gantt-model";
 import { cfKey } from "../src/pages/workhub/filter-model";
 import { matrixCells } from "../src/pages/workhub/list-views/matrix-model";
 import { allColumns, chosenColumns, columnLocks, fieldKey, readChoice, sortRows, taskRow, totalSpecs } from "../src/pages/workhub/list-views/table-model";
@@ -71,12 +71,29 @@ describe("Gantt layout", () => {
   it("draws a dependency from the end of one bar to the start of the next, with steps when they overlap", () => {
     const bars = new Map([["a", { x: 0, w: 100 }], ["b", { x: 150, w: 50 }], ["c", { x: 60, w: 50 }]]);
     const rows = new Map([["a", 0], ["b", 1], ["c", 2]]);
-    const links = linksOf([{ before_id: "a", after_id: "b", warning: null }, { before_id: "a", after_id: "c", warning: { code: "starts_before_predecessor_ends", predecessor_end: "", successor_start: "" } }, { before_id: "a", after_id: "x", warning: null }], bars, rows);
+    const links = linksOf([{ before_id: "a", after_id: "b", kind: "fs", warning: null }, { before_id: "a", after_id: "c", kind: "fs", warning: { code: "starts_before_predecessor_ends", predecessor_at: "", successor_at: "" } }, { before_id: "a", after_id: "x", kind: "fs", warning: null }], bars, rows);
     expect(links).toHaveLength(2);
-    expect(links[0]).toMatchObject({ x1: 100, y1: ROW_H / 2, x2: 150, y2: ROW_H + ROW_H / 2, warning: false });
-    expect(links[1]!.warning).toBe(true);
+    expect(links[0]).toMatchObject({ kind: "fs", x1: 100, y1: ROW_H / 2, x2: 150, y2: ROW_H + ROW_H / 2, warning: false, code: null });
+    expect(links[1]).toMatchObject({ warning: true, code: "starts_before_predecessor_ends" });
     expect(linkPath(100, 18, 150, 54)).toBe("M100 18 H110 V54 H150");
     expect(linkPath(100, 18, 60, 90)).toContain(`V${18 + ROW_H / 2}`);
+  });
+  it("anchors a line by its kind: ss joins the two starts, ff the two ends", () => {
+    const bars = new Map([["a", { x: 40, w: 100 }], ["b", { x: 80, w: 120 }]]);
+    const rows = new Map([["a", 0], ["b", 1]]);
+    const [ss] = linksOf([{ before_id: "a", after_id: "b", kind: "ss", warning: { code: "starts_before_predecessor_starts", predecessor_at: "", successor_at: "" } }], bars, rows);
+    expect(ss).toMatchObject({ kind: "ss", x1: 40, x2: 80, code: "starts_before_predecessor_starts" });
+    const [ff] = linksOf([{ before_id: "a", after_id: "b", kind: "ff", warning: null }], bars, rows);
+    expect(ff).toMatchObject({ kind: "ff", x1: 140, x2: 200, warning: false });
+    // ss goes round the left of both starts, ff round the right of both ends; both end on the anchor of the next bar
+    expect(linkPath(40, 20, 80, 60, "ss")).toBe("M40 20 H30 V60 H80");
+    expect(linkPath(90, 20, 40, 60, "ss")).toBe("M90 20 H30 V60 H40");
+    expect(linkPath(140, 20, 200, 60, "ff")).toBe("M140 20 H210 V60 H200");
+    expect(linkPath(240, 20, 200, 60, "ff")).toBe("M240 20 H250 V60 H200");
+    expect(linkPath(100, 18, 150, 54, "fs")).toBe(linkPath(100, 18, 150, 54));
+    // the arrow points into the start of the next bar (fs, ss) and into its end (ff)
+    expect(arrowPath(80, 60, "ss")).toBe("M80 60 l-6 -4 v8 z");
+    expect(arrowPath(200, 60, "ff")).toBe("M200 60 l6 -4 v8 z");
   });
   it("header: months and a mark per day, per Monday, or none", () => {
     const r = { origin: "2026-11-30", days: 14 };
