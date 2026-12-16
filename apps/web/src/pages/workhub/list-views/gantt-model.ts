@@ -1,5 +1,5 @@
 import { addDays, daysBetween, isoWeekday, vnDateOf } from "../model";
-import type { GanttData, GanttGroup, GanttTask } from "../types";
+import type { DepKind, DepWarningCode, GanttData, GanttGroup, GanttTask } from "../types";
 import { minuteOf, type BarSpan } from "./drag-rules";
 
 /** Pure layout of the Gantt (design 9.2): where a bar, a group bar, a deadline diamond and a dependency line sit. Pixels only come from `pxPerDay`. */
@@ -91,17 +91,37 @@ export function buildLines(data: Pick<GanttData, "tasks" | "groups">, collapsed:
   return out;
 }
 
-export interface Link { before: string; after: string; x1: number; y1: number; x2: number; y2: number; warning: boolean }
+export interface Link { before: string; after: string; kind: DepKind; x1: number; y1: number; x2: number; y2: number; warning: boolean; code: DepWarningCode | null }
 
-/** The elbow line from the end of one bar to the start of the next (steps round when the next one starts before the first ends). */
-export function linkPath(x1: number, y1: number, x2: number, y2: number): string {
+/** Names of the three kinds of dependency, as the line menu shows them. */
+export const DEP_KIND_LABEL: Record<DepKind, string> = { fs: "Kết thúc → Bắt đầu", ss: "Bắt đầu → Bắt đầu", ff: "Kết thúc → Kết thúc" };
+export const DEP_KINDS: DepKind[] = ["fs", "ss", "ff"];
+/** The warning the server returned, in words (the web never works out whether there is one). */
+export const DEP_WARNING_TEXT: Record<DepWarningCode, string> = {
+  starts_before_predecessor_ends: "Việc sau bắt đầu trước khi việc trước kết thúc.",
+  starts_before_predecessor_starts: "Việc sau bắt đầu trước khi việc trước bắt đầu.",
+  ends_before_predecessor_ends: "Việc sau kết thúc trước khi việc trước kết thúc.",
+};
+
+/**
+ * The elbow line between the two anchors of a dependency. fs: out of the right of the first bar, into the left of the next (steps round when the next one starts before
+ * the first ends); ss: out of the left of the first bar, round the left of both, into the left of the next; ff: out of the right, round the right of both, into the right.
+ */
+export function linkPath(x1: number, y1: number, x2: number, y2: number, kind: DepKind = "fs"): string {
   const r = 10;
+  if (kind === "ss") return `M${x1} ${y1} H${Math.min(x1, x2) - r} V${y2} H${x2}`;
+  if (kind === "ff") return `M${x1} ${y1} H${Math.max(x1, x2) + r} V${y2} H${x2}`;
   if (x2 - x1 >= 2 * r) return `M${x1} ${y1} H${x1 + r} V${y2} H${x2}`;
   const ym = y1 + (y2 >= y1 ? ROW_H / 2 : -ROW_H / 2);
   return `M${x1} ${y1} H${x1 + r} V${ym} H${x2 - r} V${y2} H${x2}`;
 }
 
-/** The dependency lines whose two ends are both on a line of the chart. `bars`: task id -> its box, `rows`: task id -> line index. */
+/** The arrow head at the end of a line: it points right into the start of the next bar (fs, ss) and left into its end (ff). */
+export function arrowPath(x2: number, y2: number, kind: DepKind = "fs"): string {
+  return kind === "ff" ? `M${x2} ${y2} l6 -4 v8 z` : `M${x2} ${y2} l-6 -4 v8 z`;
+}
+
+/** The dependency lines whose two ends are both on a line of the chart. `bars`: task id -> its box, `rows`: task id -> line index. Anchors follow the kind. */
 export function linksOf(deps: GanttData["deps"], bars: ReadonlyMap<string, Box>, rows: ReadonlyMap<string, number>): Link[] {
   const out: Link[] = [];
   for (const d of deps) {
@@ -110,7 +130,10 @@ export function linksOf(deps: GanttData["deps"], bars: ReadonlyMap<string, Box>,
     const ra = rows.get(d.before_id);
     const rb = rows.get(d.after_id);
     if (!a || !b || ra === undefined || rb === undefined) continue;
-    out.push({ before: d.before_id, after: d.after_id, x1: a.x + a.w, y1: ra * ROW_H + ROW_H / 2, x2: b.x, y2: rb * ROW_H + ROW_H / 2, warning: !!d.warning });
+    const kind = d.kind;
+    const x1 = kind === "ss" ? a.x : a.x + a.w;
+    const x2 = kind === "ff" ? b.x + b.w : b.x;
+    out.push({ before: d.before_id, after: d.after_id, kind, x1, y1: ra * ROW_H + ROW_H / 2, x2, y2: rb * ROW_H + ROW_H / 2, warning: !!d.warning, code: d.warning?.code ?? null });
   }
   return out;
 }

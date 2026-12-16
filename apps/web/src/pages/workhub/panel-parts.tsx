@@ -359,7 +359,7 @@ function valueText(field: string, v: unknown, people: Map<string, { full_name: s
   if (field === "is_private") return v === true ? "bật" : "tắt";
   if (field === "current_approver_id") return people.get(String(v))?.full_name ?? "một người";
   if (field === "row_id" || field === "row_table_id") return "một dòng";
-  if (Array.isArray(v)) return v.length === 0 ? "trống" : v.map((x) => (typeof x === "string" ? (people.get(x)?.full_name ?? (field === "watchers" ? "một người" : x)) : typeof x === "object" && x ? valueText(field, x, people) : String(x))).filter(Boolean).join(", ") || `${v.length} mục`;
+  if (Array.isArray(v)) return v.length === 0 ? "trống" : v.map((x) => (typeof x === "string" ? (people.get(x)?.full_name ?? (field === "watchers" || field === "pending_approver_ids" ? "một người" : x)) : typeof x === "object" && x ? valueText(field, x, people) : String(x))).filter(Boolean).join(", ") || `${v.length} mục`;
   if (field === "estimate_min") return `${v} phút`;
   if (field === "approval") return v === "required" ? "Cần duyệt" : "Không cần duyệt";
   if (typeof v === "object") {
@@ -375,7 +375,7 @@ function valueText(field: string, v: unknown, people: Map<string, { full_name: s
 }
 
 export function HistoryList({ items }: { items: HistoryItem[] }) {
-  const ids = items.flatMap((h) => [h.actor_id, ...[h.old, h.new].flatMap((x) => (x && typeof x === "object" ? [(x as { user_id?: string }).user_id] : typeof x === "string" && (h.field === "assignee_id" || h.field === "assigner_id" || h.field === "current_approver_id") ? [x] : Array.isArray(x) && h.field === "watchers" ? (x as unknown[]).filter((y): y is string => typeof y === "string") : []))]);
+  const ids = items.flatMap((h) => [h.actor_id, ...[h.old, h.new].flatMap((x) => (x && typeof x === "object" ? [(x as { user_id?: string }).user_id] : typeof x === "string" && (h.field === "assignee_id" || h.field === "assigner_id" || h.field === "current_approver_id") ? [x] : Array.isArray(x) && (h.field === "watchers" || h.field === "pending_approver_ids") ? (x as unknown[]).filter((y): y is string => typeof y === "string") : []))]);
   const people = usePeopleByIds(ids);
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Chưa có thay đổi nào.</p>;
   const list = [...items].reverse();

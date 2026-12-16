@@ -498,6 +498,13 @@
       "when": 1798495900000,
       "tag": "0070_notification_digest_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798754900000,
+      "tag": "0071_workhub_approval_chain_dep_kinds",
+      "breakpoints": true
     }
   ]
 }

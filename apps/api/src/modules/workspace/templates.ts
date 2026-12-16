@@ -10,7 +10,8 @@ import { CreateListInput, LIST_PERMS, MATRIX_DEFAULTS, createList, listOut, load
 import { createSection } from "./folders";
 import { assertRowSeen } from "./row-access";
 import { createTask, DateStr, MAX_CHILDREN, PRIORITIES, vnDate, type Ctx } from "./tasks";
-import { LIST_ROLES, taskVisibleSql, type ListRole } from "./visibility";
+import { LIST_ROLES, taskVisibleSql, uuidArray, type ListRole } from "./visibility";
+import { MAX_LIST_APPROVERS } from "./task-consts";
 
 /**
  * List templates (design module10 2.7, Stage 10J). A template is a list kept as data: settings, groups, fields, matrix and sample tasks. People are kept by ROLE,
@@ -79,6 +80,8 @@ export const TemplatePayload = z
       priority: z.enum(PRIORITIES).nullable().default(null),
       approval: z.enum(["required", "none"]).default("required"),
       approver: ApproverRole.nullable().default(null),
+      /** The next approvers of the list's configured chain, by role, in order (design 3.9). Older templates have none. */
+      next_approvers: z.array(ApproverRole).max(MAX_LIST_APPROVERS - 1).default([]),
       /** The list starts on day 0. */
       starts_on_day0: z.boolean().default(false),
       due_offset: Offset.nullable().default(null),
@@ -125,6 +128,13 @@ async function activeUser(ctx: Ctx, id: string | null): Promise<string | null> {
 type Org = { leaderId: string | null; managerId: string | null };
 const roleOfApprover = (id: string | null, me: string, p: Org): (typeof APPROVER_ROLES)[number] | null => (!id ? null : id === me ? "applier" : id === p.leaderId ? "leader" : id === p.managerId ? "manager" : null);
 const approverByRole = (role: (typeof APPROVER_ROLES)[number] | null, me: string, p: Org): string | null => (role === "applier" ? me : role === "leader" ? p.leaderId : role === "manager" ? p.managerId : null);
+/** Order kept, no duplicate, never the first approver, nothing empty: the next approvers of a configured chain as a list stores them (design 3.9). */
+function chainRest<T>(items: (T | null)[], first: T | null): T[] {
+  if (first === null) return [];
+  const out: T[] = [];
+  for (const x of items) if (x !== null && x !== first && !out.includes(x)) out.push(x);
+  return out;
+}
 
 /** Strips the comment marks from a document: a template must not carry the comments of the list it came from. */
 function stripAnchors(doc: unknown): unknown {
@@ -222,6 +232,8 @@ interface PlanTask extends PlanChild {
 interface Plan {
   list: Omit<z.input<typeof CreateListInput>, "name" | "kind">;
   approverId: string | null;
+  /** The next approvers of the list (design 3.9), already checked: active, no duplicate, not `approverId`; empty without `approverId`. */
+  nextApproverIds: string[];
   sections: { name: string; description: string | null; approval: "required" | "none" | null; due_date: string | null; approverId: string | null }[];
   fields: Omit<z.input<typeof CreateFieldInput>, "list_id">[];
   matrix: TemplatePayloadT["matrix"];
@@ -234,6 +246,7 @@ async function writePlan(ctx: Ctx, name: string, plan: Plan, folderId: string | 
   const list = await createList(ctx, CreateListInput.parse({ ...plan.list, name, kind: "team", folder_id: folderId ?? null }));
   const listId = list.id;
   if (plan.approverId) await ctx.db.execute(sql`UPDATE ws_lists SET default_approver_id = ${plan.approverId}::uuid WHERE /*scope:system*/ id = ${listId}::uuid`);
+  if (plan.approverId && plan.nextApproverIds.length > 0) await ctx.db.execute(sql`UPDATE ws_lists SET next_approver_ids = ${uuidArray(plan.nextApproverIds)} WHERE /*scope:system*/ id = ${listId}::uuid`);
   const skipped: string[] = [];
   for (const m of plan.members) {
     if (m.user_id === ctx.actor.userId) continue;
@@ -339,7 +352,9 @@ export async function saveTemplate(ctx: Ctx, i: z.output<typeof SaveTemplateInpu
     v: 1,
     list: {
       icon: s.list.icon, color: s.list.color, goal: s.list.goal, note: s.list.note ? stripAnchors(s.list.note) : undefined, default_view: s.list.defaultView, priority: s.list.priority,
-      approval: s.list.approval === "none" ? "none" : "required", approver: roleOfApprover(s.list.defaultApproverId, v.userId, p), starts_on_day0: !!s.list.startDate && s.list.startDate === day0, due_offset: off(s.list.dueDate),
+      approval: s.list.approval === "none" ? "none" : "required", approver: roleOfApprover(s.list.defaultApproverId, v.userId, p),
+      next_approvers: chainRest((s.list.nextApproverIds ?? []).map((id) => roleOfApprover(id, v.userId, p)), roleOfApprover(s.list.defaultApproverId, v.userId, p)),
+      starts_on_day0: !!s.list.startDate && s.list.startDate === day0, due_offset: off(s.list.dueDate),
     },
     sections: s.sections.map((x) => ({ name: x.name, description: x.description, approval: x.approval === "required" || x.approval === "none" ? x.approval : null, approver: roleOfApprover(x.default_approver_id, v.userId, p), due_offset: off(x.due_date) })),
     fields: s.fields.map((f) => ({ region: f.region, type: f.type, name: f.name, hint: f.hint, required: f.required, default_value: f.defaultValue ?? undefined, config: f.config })),
@@ -471,9 +486,13 @@ export async function createListFromTemplate(ctx: Ctx, i: z.output<typeof Create
   const approver = (role: (typeof APPROVER_ROLES)[number] | null) => activeUser(ctx, approverByRole(role, v.userId, p));
   const sections: Plan["sections"] = [];
   for (const s of t.sections) sections.push({ name: s.name, description: s.description, approval: s.approval, due_date: at(s.due_offset), approverId: await approver(s.approver) });
+  const firstId = await approver(t.list.approver);
+  const nextIds: (string | null)[] = [];
+  for (const r of t.list.next_approvers) nextIds.push(await approver(r));
   const plan: Plan = {
     list: { icon: t.list.icon, color: t.list.color, goal: t.list.goal, note: t.list.note, default_view: t.list.default_view, priority: t.list.priority, approval: t.list.approval, start_date: t.list.starts_on_day0 ? day0 : null, due_date: at(t.list.due_offset) },
-    approverId: await approver(t.list.approver),
+    approverId: firstId,
+    nextApproverIds: chainRest(nextIds, firstId),
     sections,
     fields: t.fields,
     matrix: t.matrix,
@@ -549,10 +568,12 @@ export async function duplicateList(ctx: Ctx, i: z.output<typeof DuplicateListIn
     due_date: t.dueDate, estimate_min: t.estimateMin, assigneeId: await usablePerson(ctx, t.assigneeId),
   });
   const tasks: PlanTask[] = [];
+  const dupFirst = await activeUser(ctx, s.list.defaultApproverId);
   for (const { top, kids } of treeOf(kept)) tasks.push({ ...(await copy(top)), section: top.sectionId ? (sectionIndex.get(top.sectionId) ?? null) : null, children: await Promise.all(kids.map(copy)) });
   const plan: Plan = {
     list: { icon: s.list.icon, color: s.list.color, goal: s.list.goal, note: s.list.note ?? undefined, default_view: (s.list.defaultView as never) ?? null, priority: (s.list.priority as never) ?? null, approval: s.list.approval === "none" ? "none" : "required", start_date: s.list.startDate, due_date: s.list.dueDate },
-    approverId: await activeUser(ctx, s.list.defaultApproverId),
+    approverId: dupFirst,
+    nextApproverIds: chainRest(await Promise.all((s.list.nextApproverIds ?? []).map((id) => activeUser(ctx, id))), dupFirst),
     sections: await Promise.all(s.sections.map(async (x) => ({ name: x.name, description: x.description, approval: x.approval === "required" || x.approval === "none" ? (x.approval as "required" | "none") : null, due_date: x.due_date, approverId: await activeUser(ctx, x.default_approver_id) }))),
     fields: s.fields.map((f) => ({ region: f.region, type: f.type, name: f.name, hint: f.hint, required: f.required, default_value: f.defaultValue ?? undefined, config: f.config })),
     matrix: s.matrix,

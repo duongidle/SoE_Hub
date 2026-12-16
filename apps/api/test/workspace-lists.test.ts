@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { newId } from "@soe/db";
+import { newId, orgMemberships, users } from "@soe/db";
 import { workspaceTransferHandler } from "../src/modules/workspace/transfer";
 import { seedOrg, type Org } from "./fixtures";
 import { actorOf, as, drainOutbox, fails } from "./dh-helpers";
@@ -404,6 +404,40 @@ describe("transfer (design module10 11)", () => {
     // the history of the moved task says who changed it
     const hist = (await call("userA2")("workspace.task.history", { id: openIn.id })).items;
     expect(hist.some((h: { field: string; new: string }) => h.field === "assignee_id" && h.new === A2)).toBe(true);
+  });
+});
+
+describe("transfer of approver places (design module10 3.9, 11)", () => {
+  it("the default approver and the chain of team lists, section approvers and the pending approvers of tasks in review go to the new person, without duplicates", async () => {
+    const db = t.c.db.db;
+    const person = async (key: string): Promise<string> => {
+      const [u] = await db.insert(users).values({ email: `${key}.${Math.random().toString(36).slice(2, 10)}@base.vn`, fullName: key, roles: ["user"], status: "active" }).returning({ id: users.id });
+      await db.insert(orgMemberships).values({ userId: u!.id, managerId: org.mgrA.id, leaderId: org.leaderA.id });
+      return u!.id;
+    };
+    const [X, Y] = [await person("nguoidi"), await person("nguoiden")];
+    const L = org.leaderA.id;
+    const first = await call("userA1")("workspace.list.create", { name: uniq("Chuyển duyệt 1"), default_approver_id: X, next_approver_ids: [L] });
+    const both = await call("userA1")("workspace.list.create", { name: uniq("Chuyển duyệt 2"), default_approver_id: L, next_approver_ids: [X, Y] });
+    const merge = await call("userA1")("workspace.list.create", { name: uniq("Chuyển duyệt 3"), default_approver_id: Y, next_approver_ids: [X] });
+    const sec = await call("userA1")("workspace.section.create", { id: both.id, name: "Nhóm X duyệt", default_approver_id: X });
+    const chained = await call("userA1")("workspace.list.create", { name: uniq("Chuyển duyệt 4"), default_approver_id: L, next_approver_ids: [X, org.mgrA.id] });
+    const task = await call("userA1")("workspace.task.create", { name: "Đang chờ chuỗi", assignee_id: org.userA2.id, list_id: chained.id });
+    await call("userA2")("workspace.task.complete", { id: task.id });
+    const preview = await workspaceTransferHandler.preview(db, X, Y);
+    expect(preview.filter((p) => p.type === "ws_list_approver").map((p) => p.id).sort()).toEqual([first.id, both.id, merge.id, chained.id].sort());
+    expect(preview.find((p) => p.type === "ws_section_approver")?.id).toBe(sec.id);
+    expect(preview.map((p) => p.id)).toContain(task.id);
+    await db.transaction((tx) => workspaceTransferHandler.execute(tx, X, Y, { personal_columns: "keep" }, actorOf(org.admin.id)));
+    const get = (id: string) => call("userA1")("workspace.list.get", { id });
+    expect(await get(first.id)).toMatchObject({ default_approver_id: Y, next_approver_ids: [L] });
+    expect(await get(both.id)).toMatchObject({ default_approver_id: L, next_approver_ids: [Y] });
+    expect(await get(merge.id)).toMatchObject({ default_approver_id: Y, next_approver_ids: [] });
+    expect((await get(both.id)).sections.find((x: { id: string }) => x.id === sec.id).default_approver_id).toBe(Y);
+    const p = (await db.execute(sql`SELECT pending_approver_ids AS p FROM ws_tasks WHERE /*scope:system*/ id = ${task.id}::uuid`)).rows[0] as { p: string[] };
+    expect(p.p).toEqual([Y, org.mgrA.id]);
+    const hist = (await call("userA1")("workspace.task.history", { id: task.id })).items as { field: string; new: unknown }[];
+    expect(hist.find((h) => h.field === "pending_approver_ids")?.new).toEqual([Y, org.mgrA.id]);
   });
 });
 

@@ -85,7 +85,7 @@ describe("dependencies", () => {
     const b = await mk(userA2, l, { name: "Sau", due_date: day(9), plan_start: at(2), plan_end: at(3) });
     const r = await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id });
     expect(r.warning).toMatchObject({ code: "starts_before_predecessor_ends" });
-    expect(new Date(r.warning.predecessor_end).getTime()).toBeGreaterThan(new Date(r.warning.successor_start).getTime());
+    expect(new Date(r.warning.predecessor_at).getTime()).toBeGreaterThan(new Date(r.warning.successor_at).getTime());
     expect((await get(userA2, b.id)).deps.before[0].warning).not.toBeNull();
     expect((await get(userA2, a.id)).deps.after[0].warning).not.toBeNull();
     const g = await userA2("workspace.list.gantt", { id: l });
@@ -99,6 +99,37 @@ describe("dependencies", () => {
     const early = await mk(userA2, l, { name: "Sớm", due_date: day(9), plan_start: at(0), plan_end: at(1) });
     const r2 = await userA2("workspace.task.dep.add", { before_id: free.id, after_id: early.id });
     expect(r2.warning).toBeNull();
+  });
+
+  it("kinds: finish-to-start by default, start-to-start and finish-to-finish; naming the pair again changes its kind; each kind warns on its own dates; Gantt returns the kind", async () => {
+    const l = await listWith();
+    // Trước: Lịch làm day 2..day 5. Sau: Lịch làm day 3..day 4 (starts after Trước starts, before Trước ends, ends before Trước ends).
+    const a = await mk(userA2, l, { name: "Trước", due_date: day(6), plan_start: at(2), plan_end: at(5) });
+    const b = await mk(userA2, l, { name: "Sau", due_date: day(9), plan_start: at(3), plan_end: at(4) });
+    const fs = await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id });
+    expect(fs).toMatchObject({ kind: "fs", warning: { code: "starts_before_predecessor_ends", predecessor_at: at(5), successor_at: at(3) } });
+    const ss = await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id, kind: "ss" });
+    expect(ss).toMatchObject({ kind: "ss", warning: null });
+    expect((await t.c.db.db.execute(sql`select kind from ws_task_deps /*scope:system*/ where before_id = ${a.id}::uuid and after_id = ${b.id}::uuid`)).rows).toEqual([{ kind: "ss" }]);
+    const ff = await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id, kind: "ff" });
+    expect(ff).toMatchObject({ kind: "ff", warning: { code: "ends_before_predecessor_ends", predecessor_at: at(5), successor_at: at(4) } });
+    expect((await get(userA2, b.id)).deps.before[0]).toMatchObject({ task_id: a.id, kind: "ff", warning: { code: "ends_before_predecessor_ends" } });
+    let g = await userA2("workspace.list.gantt", { id: l });
+    expect(g.deps).toEqual([expect.objectContaining({ before_id: a.id, after_id: b.id, kind: "ff" })]);
+    // Start-to-start warns when the later task starts first.
+    await userA2("workspace.task.update", { id: b.id, version: b.version, plan_start: at(1), plan_end: at(6) });
+    const ss2 = await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id, kind: "ss" });
+    expect(ss2.warning).toMatchObject({ code: "starts_before_predecessor_starts", predecessor_at: at(2), successor_at: at(1) });
+    g = await userA2("workspace.list.gantt", { id: l });
+    expect(g.deps[0]).toMatchObject({ kind: "ss", warning: { code: "starts_before_predecessor_starts" } });
+    // Naming a linked pair again without a kind keeps its kind (the menu "Nối phụ thuộc với…" never resets an ss pair to fs).
+    expect(await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id })).toMatchObject({ kind: "ss" });
+    expect((await userA2("workspace.list.gantt", { id: l })).deps[0]).toMatchObject({ kind: "ss" });
+    // Finish-to-finish with a later task that has no end gives no warning; a changed kind still refuses a cycle.
+    const open = await mk(userA2, l, { name: "Không hạn", due_date: null, priority: null, assignee_id: org.userA2.id });
+    expect((await userA2("workspace.task.dep.add", { before_id: a.id, after_id: open.id, kind: "ff" })).warning).toBeNull();
+    expect((await fails(userA2("workspace.task.dep.add", { before_id: b.id, after_id: a.id, kind: "ss" }))).details.reason).toBe("dep_cycle");
+    expect((await fails(userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id, kind: "xx" }))).code).toBe("validation_error");
   });
 
   it("hides a dependency from someone who does not see one of its ends", async () => {

@@ -81,6 +81,21 @@ function Popover2({ label, open, onOpenChange, disabled, text, children }: { lab
   );
 }
 
+/** The configured approvers in order, as "Tiếp theo: B → C" (design 3.9). The server gives the list; the web only shows it. */
+function NextApprovers({ people, label }: { people: { id: string; name: string | null }[]; label: string }) {
+  return (
+    <p className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground" data-testid="approval-next">
+      <span>{label}:</span>
+      {people.map((p, i) => (
+        <span key={p.id} className="inline-flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden className="text-faint">→</span>}
+          <span className="font-medium text-foreground"><PersonValue id={p.id} name={p.name ?? "Một người"} plain /></span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function approvalSourceText(src: string, listName?: string): string {
   switch (src) {
     case "self": return "việc tự giao";
@@ -139,7 +154,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   const [dlg, setDlg] = useState<"cancel" | "return" | "reject" | "due" | ForwardKind | null>(null);
   const [newChild, setNewChild] = useState("");
   const [composer, setComposer] = useState<HTMLElement | null>(null);
-  const people = usePeopleByIds([t?.current_approver_id, t?.due_request?.requested_by, ...(t?.approval_info.steps.map((s) => s.approver_id) ?? [])]);
+  const people = usePeopleByIds([t?.current_approver_id, t?.approval_info.first_approver_id, t?.due_request?.requested_by, ...(t?.approval_info.steps.map((s) => s.approver_id) ?? [])]);
 
   const gcalOk = useCanGcal(t);
   const focusActions = useFocusActions();
@@ -250,6 +265,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           {t.status === "review" && (
             <section className="flex flex-col gap-2.5 rounded-xl border border-warn-border bg-warn-bg p-3 text-[13px]" aria-label="Duyệt" data-testid="approval-block">
               <p className="flex items-center gap-2"><span className="rounded-full bg-warn-bg px-2 py-px text-[11px] font-semibold text-warn ring-1 ring-warn-border">{info.can_decide ? "Chờ bạn duyệt" : "Chờ duyệt"}</span><span className="text-xs text-muted-foreground">Đang chờ duyệt{approverName ? <>: <strong className="font-medium text-foreground">{approverName}</strong></> : ""}{info.steps.length > 0 ? ` · Lượt ${info.steps[info.steps.length - 1]!.round}` : ""}</span></p>
+              {info.next_approvers.length > 0 && <NextApprovers people={info.next_approvers} label="Tiếp theo" />}
               {info.steps.length > 0 && <ApprovalChain steps={info.steps} names={(id) => (id ? people.get(id)?.full_name : undefined)} />}
               {slipVisible(t.fields) && (
                 <div className="flex flex-col gap-2 rounded-[10px] bg-card p-3" data-testid="review-slip">
@@ -343,6 +359,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
                 <PlainPick label="Cần duyệt" text={info.own === "required" ? "Cần duyệt" : info.own === "none" ? "Không cần duyệt" : "Theo cấp trên"} options={[{ value: "", label: "Theo cấp trên" }, { value: "required", label: "Cần duyệt" }, { value: "none", label: "Không cần duyệt" }]} onPick={(v) => void act(() => put(taskPath(t.id, "/approval"), { approval: v || null, version: t.version }))} />
               ) : null}
               <span className="text-xs text-muted-foreground">{info.source === "meeting" ? "Việc Họp không cần duyệt" : `${info.effective === "required" ? "Cần duyệt" : "Không cần duyệt"}, ${approvalSourceText(info.source, listName)}`}</span>
+              {open && t.status !== "review" && info.effective === "required" && info.next_approvers.length > 0 && <NextApprovers people={[{ id: info.first_approver_id, name: people.get(info.first_approver_id)?.full_name ?? null }, ...info.next_approvers]} label="Người duyệt" />}
             </Row>
             <Row label="Tag"><TagEditor taskId={t.id} tags={t.tags} editable={open} /></Row>
             <Row label="Người theo dõi" testid="field-watchers">

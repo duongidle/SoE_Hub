@@ -5,7 +5,8 @@ import type { Actor } from "@soe/shared";
 import { newId, restoreRow, softDelete, versionedUpdate, wsLists, wsListMembers, wsTasks, type Executor } from "@soe/db";
 import { systemScope, type Principal } from "../../auth/access";
 import type { HandlerCtx } from "../../core/types";
-import { checkApprover } from "./approval";
+import { checkApprover, checkNextApprovers } from "./approval";
+import { MAX_LIST_APPROVERS } from "./task-consts";
 import { notifyContentMentions } from "./comments";
 import { recordVersion } from "./content-versions";
 import { extractText } from "../publish/tiptap";
@@ -49,6 +50,8 @@ export const ListOut = z.object({
   default_view: z.string().nullable(),
   approval: z.string(),
   default_approver_id: Id.nullable(),
+  /** The approvers after the default approver, in order (design 3.9): empty when the list has no configured chain. */
+  next_approver_ids: z.array(Id),
   /** Hours (in minutes) given to a task of this list that has no estimate (Workload, design 8.1); null = none. */
   default_est_min: z.number().int().nullable(),
   version: z.number().int(),
@@ -58,7 +61,7 @@ export const ListOut = z.object({
 export function listOut(l: ListRow): z.infer<typeof ListOut> {
   return {
     id: l.id, name: l.name, kind: l.kind, status: l.status, owner_id: l.ownerId, tree_id: l.treeId, folder_id: l.folderId, icon: l.icon, color: l.color, goal: l.goal, note: l.note ?? null,
-    start_date: l.startDate, due_date: l.dueDate, priority: l.priority, default_view: l.defaultView, approval: l.approval, default_approver_id: l.defaultApproverId, default_est_min: l.defaultEstMin, version: l.version, created_at: l.createdAt.toISOString(), updated_at: l.updatedAt.toISOString(),
+    start_date: l.startDate, due_date: l.dueDate, priority: l.priority, default_view: l.defaultView, approval: l.approval, default_approver_id: l.defaultApproverId, next_approver_ids: l.nextApproverIds ?? [], default_est_min: l.defaultEstMin, version: l.version, created_at: l.createdAt.toISOString(), updated_at: l.updatedAt.toISOString(),
   };
 }
 
@@ -158,6 +161,11 @@ const Fields = {
   approval: z.enum(["required", "none"]).optional(),
   /** Who approves first when the section names nobody (design 3.9). */
   default_approver_id: Id.nullable().optional(),
+  /**
+   * The approvers after the default approver, in order (design 3.9 "Chuỗi duyệt cấu hình sẵn theo list"): at most 4 (5 with the default approver), no duplicate, not the
+   * default approver, and only with a default approver. Clearing `default_approver_id` clears them. "Duyệt" of one approver hands the task to the next.
+   */
+  next_approver_ids: z.array(Id).max(MAX_LIST_APPROVERS - 1, `Chuỗi duyệt có tối đa ${MAX_LIST_APPROVERS} người, kể cả người duyệt mặc định.`).optional(),
   /** Default hours of a task of this list without an estimate, in minutes (design 8.1 "Theo list"); null removes it. Set by the list manager. */
   default_est_min: z.number().int().min(1).max(24 * 60).nullable().optional(),
 };
@@ -183,6 +191,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
   checkDates(i.start_date, i.due_date);
   const key = await assertNameFree(ctx.db, { kind: i.kind, treeId: p.managerId, ownerId: v.userId, name: i.name });
   await checkApprover(ctx, i.default_approver_id);
+  await checkNextApprovers(ctx, i.next_approver_ids ?? [], i.default_approver_id ?? null);
   if (i.folder_id) {
     if (i.kind === "personal") throw invalid("personal_list_no_shared_folder", "List cá nhân không nằm trong thư mục chung.");
     await assertSharedFolder(ctx.db, p.managerId, i.folder_id);
@@ -193,7 +202,7 @@ export async function createList(ctx: Ctx, i: z.output<typeof CreateListInput>):
     .values({
       id, createdBy: v.userId, updatedBy: v.userId, name: i.name, nameKey: key, kind: i.kind, treeId: p.managerId, ownerId: v.userId, folderId: i.folder_id ?? null, icon: i.icon ?? null, color: i.color ?? null,
       goal: i.goal ?? null, note: i.note ?? null, startDate: i.start_date ?? null, dueDate: i.due_date ?? null, priority: i.priority ?? null, defaultView: i.default_view ?? null,
-      approval: i.approval ?? "required", defaultApproverId: i.default_approver_id ?? null, defaultEstMin: i.default_est_min ?? null,
+      approval: i.approval ?? "required", defaultApproverId: i.default_approver_id ?? null, nextApproverIds: i.next_approver_ids ?? [], defaultEstMin: i.default_est_min ?? null,
     })
     .returning();
   await ctx.db.insert(wsListMembers).values({ listId: id, userId: v.userId, role: "manager" });
@@ -211,7 +220,7 @@ export async function cancelOpenTasks(ctx: Ctx, listId: string, reason: string):
   const was = new Map(before.map((b) => [b.id, b.status]));
   const rows = await ctx.db
     .update(wsTasks)
-    .set({ status: "cancelled", cancelReason: reason, updatedAt: new Date(), updatedBy: ctx.actor.userId, version: sql`${wsTasks.version} + 1` })
+    .set({ status: "cancelled", cancelReason: reason, pendingApproverIds: [], updatedAt: new Date(), updatedBy: ctx.actor.userId, version: sql`${wsTasks.version} + 1` })
     .where(open)
     .returning();
   for (const t of rows) {
@@ -243,6 +252,17 @@ export async function updateList(ctx: Ctx, i: z.output<typeof UpdateListInput>):
   if (i.default_approver_id !== undefined) {
     await checkApprover(ctx, i.default_approver_id);
     set.defaultApproverId = i.default_approver_id;
+  }
+  if (i.default_approver_id !== undefined || i.next_approver_ids !== undefined) {
+    // The chain needs approver #1: clearing the default approver clears it; a next approver who becomes the default approver leaves the next ones.
+    const first = i.default_approver_id !== undefined ? i.default_approver_id : l.defaultApproverId;
+    const old = l.nextApproverIds ?? [];
+    let next: string[];
+    if (i.next_approver_ids !== undefined) {
+      await checkNextApprovers(ctx, i.next_approver_ids, first, old);
+      next = i.next_approver_ids;
+    } else next = first ? old.filter((x) => x !== first) : [];
+    if (i.next_approver_ids !== undefined || next.length !== old.length) set.nextApproverIds = next;
   }
   if (i.default_est_min !== undefined) set.defaultEstMin = i.default_est_min;
   if (i.start_date !== undefined) set.startDate = i.start_date;
