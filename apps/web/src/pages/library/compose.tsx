@@ -35,7 +35,7 @@ export function stateOf(check: CheckResult | null, paths: string[], filled: bool
 export function StateChip({ state, text }: { state: SectionState; text?: string }) {
   const s = STATE[state];
   const I = s.icon;
-  return <span className={cn("inline-flex h-[22px] shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap", s.cls)} data-testid="section-state" data-state={state}><I size={12} aria-hidden />{text ?? s.label}</span>;
+  return <span className={cn("inline-flex h-[22px] shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap", s.cls)} data-testid="section-state" data-state={state}><I size={16} aria-hidden />{text ?? s.label}</span>;
 }
 
 /** One section of an authoring page: number, title, where the reader sees it, and its label. */
@@ -76,8 +76,8 @@ export function SectionIssues({ check, paths }: { check: CheckResult | null; pat
   if (!errors.length && !warnings.length) return null;
   return (
     <ul className="mt-3 flex flex-col gap-1.5" data-testid={`issues-${paths[0]}`}>
-      {errors.map((i, n) => <li key={`e${n}`} role="alert" className="flex items-start gap-2 rounded-[10px] bg-bad-bg px-3 py-2 text-[13px] leading-5 text-bad"><AlertTriangle size={14} aria-hidden className="mt-[3px] shrink-0" /><span><b className="font-semibold">Lỗi:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
-      {warnings.map((i, n) => <li key={`w${n}`} className="flex items-start gap-2 rounded-[10px] bg-warn-bg px-3 py-2 text-[13px] leading-5 text-foreground"><AlertTriangle size={14} aria-hidden className="mt-[3px] shrink-0 text-warn" /><span><b className="font-semibold">Nên sửa:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
+      {errors.map((i, n) => <li key={`e${n}`} role="alert" className="flex items-start gap-2 rounded-[10px] bg-bad-bg px-3 py-2 text-[13px] leading-5 text-bad"><AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" /><span><b className="font-semibold">Lỗi:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
+      {warnings.map((i, n) => <li key={`w${n}`} className="flex items-start gap-2 rounded-[10px] bg-warn-bg px-3 py-2 text-[13px] leading-5 text-foreground"><AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" /><span><b className="font-semibold">Nên sửa:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
     </ul>
   );
 }
@@ -131,14 +131,14 @@ export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint 
               return (
                 <li key={n}>
                   <a href={`#${t.to}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="flex items-start gap-2.5 rounded-[10px] px-2 py-1.5 text-[13px] leading-5 hover:bg-workspace">
-                    <span aria-hidden className={cn("mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full", s.cls)}><I size={12} /></span>
+                    <span aria-hidden className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full", s.cls)}><I size={16} /></span>
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t.text}</span>
                   </a>
                 </li>
               );
             })}
           </ul>
-        ) : <p className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground"><Circle size={12} aria-hidden />Bấm "Kiểm tra" để xem việc còn lại.</p>}
+        ) : <p className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground"><Circle size={16} aria-hidden />Bấm "Kiểm tra" để xem việc còn lại.</p>}
         {hint && <div className="mt-3">{hint}</div>}
         <div className="mt-4 border-t border-border-soft pt-4">{actions}</div>
       </section>
@@ -147,7 +147,7 @@ export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint 
           <h2 className="text-sm font-semibold">Xem trước</h2>
           <span className="inline-flex items-center gap-1 text-xs text-ok"><span aria-hidden className="size-1.5 rounded-full bg-ok-dot" />cập nhật khi gõ</span>
           <span className="flex-1" />
-          <Button variant="ghost" className="!min-h-7 !px-2 !text-xs" onClick={() => setFull(true)} data-testid="preview-full"><Expand size={14} aria-hidden />Toàn trang</Button>
+          <Button variant="ghost" className="!min-h-7 !px-2 !text-xs" onClick={() => setFull(true)} data-testid="preview-full"><Expand size={16} aria-hidden />Toàn trang</Button>
         </div>
         <div ref={box} className="h-[420px] overflow-hidden rounded-[12px] border border-border-soft bg-workspace" data-testid="preview">
           <div aria-hidden className="pointer-events-none origin-top-left" style={{ width: previewWidth, transform: `scale(${scale})` }} inert>{preview}</div>

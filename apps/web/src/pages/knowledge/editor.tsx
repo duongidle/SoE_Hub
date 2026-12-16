@@ -121,7 +121,7 @@ const fieldCls = "!min-h-9";
 /** One figure of "Nắm nhanh": the figure, what it is, what it applies to. */
 function FactBox({ f, n, onChange, bad }: { f: KeyFact; n: number; onChange: (f: KeyFact) => void; bad: boolean }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1 rounded-[12px] border bg-card p-3", bad ? "border-warn-border bg-warn-bg" : "border-border")} data-testid={`fact-${n}`}>
+    <div className={cn("flex min-w-0 flex-col gap-1 rounded-[12px] border bg-card p-3 focus-within:border-primary", bad ? "border-warn-border bg-warn-bg" : "border-border")} data-testid={`fact-${n}`}>
       <input aria-label={`Con số ${n + 1}`} placeholder="8%" value={f.value} maxLength={40} onChange={(e) => onChange({ ...f, value: e.target.value })} className="w-full bg-transparent text-[22px] leading-7 font-semibold text-primary outline-none placeholder:text-faint" />
       <input aria-label={`Nghĩa của con số ${n + 1}`} placeholder="Bán mới" value={f.label} maxLength={120} onChange={(e) => onChange({ ...f, label: e.target.value })} className="w-full bg-transparent text-sm font-medium outline-none placeholder:text-faint" />
       <input aria-label={`Áp dụng cho, con số ${n + 1}`} placeholder="trên tiền về đợt 1" value={f.sub} maxLength={160} onChange={(e) => onChange({ ...f, sub: e.target.value })} className="w-full bg-transparent text-xs text-muted-foreground outline-none placeholder:text-faint" />
@@ -209,7 +209,9 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   const tagList = form.tags.split(",").map((t) => t.trim()).filter(Boolean);
   const keptFacts = facts.filter((f) => f.value.trim() || f.label.trim() || f.sub.trim());
 
-  const blocks = (): ArticleBlocks => ({ key_facts: keptFacts, facts_note: factsNote, examples, faq, ai_prompt: aiPrompt });
+  const keptExamples = examples.filter((e) => e.title.trim() || e.intro.trim() || e.result.label.trim() || e.result.value.trim() || e.lines.some((l) => l.label.trim() || l.value.trim()));
+  const keptFaq = faq.filter((f) => f.q.trim() || f.a.trim());
+  const blocks = (): ArticleBlocks => ({ key_facts: keptFacts, facts_note: factsNote, examples: keptExamples, faq: keptFaq, ai_prompt: aiPrompt });
   const payload = () => ({
     title: form.title,
     summary: form.summary,
@@ -227,15 +229,20 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
     mutationFn: () => api<{ post_id: string; check: CheckResult }>("POST", "/knowledge/articles", { id, ...payload() }),
     onSuccess: (r) => { setId(r.post_id); setSaved(true); setCheck(r.check); notify.ok("Đã lưu nháp"); },
   });
+  // A reply to an older check never overwrites a newer one: each call carries the edit count it was made at.
+  const revRef = useRef(0);
+  useEffect(() => { revRef.current = rev; }, [rev]);
+  const [manual, setManual] = useState(false);
   const dry = useMutation({
-    mutationFn: () => api<{ ok: boolean } & CheckResult>("POST", "/knowledge/articles/submit", { id, check_only: true, ...payload() }),
-    onSuccess: (r) => setCheck({ errors: r.errors, warnings: r.warnings }),
+    mutationFn: (_at: number) => api<{ ok: boolean } & CheckResult>("POST", "/knowledge/articles/submit", { id, check_only: true, ...payload() }),
+    onSuccess: (r, at) => { if (at === revRef.current) setCheck({ errors: r.errors, warnings: r.warnings }); },
+    onSettled: () => setManual(false),
   });
   // After the first check the labels follow the edits: the same rule check runs again 1.2 s after the last change (no AI, the server's rules).
   const checked = check !== null;
   useEffect(() => {
     if (!checked || rev === 0) return;
-    const t = setTimeout(() => dry.mutate(), 1200);
+    const t = setTimeout(() => dry.mutate(rev), 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, checked]);
@@ -271,8 +278,8 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
     title: stateOf(check, ["title", "summary"], !!form.title.trim() && !!form.summary.trim(), true),
     facts: stateOf(check, ["key_facts", "facts_note"], keptFacts.length > 0 || !!factsNote.trim()),
     body: stateOf(check, ["body", "blocks"], words > 0, true),
-    examples: stateOf(check, ["examples"], examples.length > 0),
-    faq: stateOf(check, ["faq"], faq.length > 0),
+    examples: stateOf(check, ["examples"], keptExamples.length > 0),
+    faq: stateOf(check, ["faq"], keptFaq.length > 0),
     meta: stateOf(check, ["category", "type", "tags", "for_sale", "cover"], !!form.category && !!form.type, true),
     links: stateOf(check, ["ai_prompt"], !!aiPrompt.trim()),
   };
@@ -393,7 +400,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
                   {cover?.url ? <ArticleCover url={cover.url} category={form.category} /> : (
                     <button type="button" onClick={() => coverInput.current?.click()} className="relative block w-full cursor-pointer" data-testid="cover-pick" aria-label="Chọn ảnh bìa">
                       <ArticleCover url={null} category={form.category || null} />
-                      <span className="absolute top-2 right-2 rounded-md bg-card px-1.5 text-[11px] leading-5 text-muted-foreground">Bìa tự dựng</span>
+                      <span className="absolute top-2 right-2 rounded-md bg-card px-1.5 text-xs leading-5 text-muted-foreground">Bìa tự dựng</span>
                     </button>
                   )}
                   {cover && (
@@ -461,7 +468,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
           actions={
             <div className="grid grid-cols-3 gap-2">
               <Button variant="secondary" className="!min-h-10" loading={save.isPending} disabled={busy} onClick={() => save.mutate()} data-testid="save-draft">Lưu nháp</Button>
-              <Button variant="secondary" className="!min-h-10 !border-primary-border !bg-primary-soft !text-primary hover:!bg-primary-border" loading={dry.isPending} disabled={busy} onClick={() => dry.mutate()} data-testid="check">Kiểm tra</Button>
+              <Button variant="secondary" className="!min-h-10 !border-primary-border !bg-primary-soft !text-primary hover:!bg-primary-border" loading={dry.isPending && (manual || !checked)} disabled={busy} onClick={() => { setManual(true); dry.mutate(rev); }} data-testid="check">Kiểm tra</Button>
               <Button className="!min-h-10" loading={send.isPending} disabled={busy} onClick={() => send.mutate()} data-testid="submit">Gửi duyệt</Button>
             </div>
           }

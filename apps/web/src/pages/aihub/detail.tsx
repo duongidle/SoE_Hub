@@ -189,7 +189,7 @@ export function SkillPage({ id }: { id: string }) {
         <header className="flex flex-col gap-5 rounded-card bg-card p-5 shadow-surface sm:flex-row sm:items-start sm:p-6">
           <SkillIcon icon={s.icon} group={s.group} size={56} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] leading-tight font-semibold [overflow-wrap:anywhere]" data-testid="skill-name">{title}</h1>
+            <h2 className="text-[22px] leading-tight font-semibold [overflow-wrap:anywhere]" data-testid="skill-name">{title}</h2>
             {s.display_name && <p className="mt-1 font-mono text-xs text-muted-foreground" data-testid="skill-slug">{s.name}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
               <PersonChip person={{ id: s.author.id, full_name: s.author.name }} />

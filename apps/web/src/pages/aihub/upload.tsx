@@ -156,16 +156,21 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
     try { setPkg(await fn()); setCheck(null); touch(); } catch (e) { setReadErr(e instanceof Error ? e.message : "Không đọc được gói."); }
   };
   const onZip = (f: File) => void pick(async () => ({ kind: "zip", name: f.name, zip_base64: toBase64(await f.arrayBuffer()) }));
+  // A reply to an older check never overwrites a newer one: each call carries the edit count it was made at.
+  const revRef = useRef(0);
+  useEffect(() => { revRef.current = rev; }, [rev]);
+  const [checkedAt, setCheckedAt] = useState(-1);
   const dry = useMutation({
-    mutationFn: () => api<{ ok: boolean } & CheckResult>("POST", "/aihub/skills/submit", { id, check_only: true, ...body() }),
-    onSuccess: (r) => setCheck({ errors: r.errors, warnings: r.warnings }),
+    mutationFn: (_at: number) => api<{ ok: boolean } & CheckResult>("POST", "/aihub/skills/submit", { id, check_only: true, ...body() }),
+    onSuccess: (r, at) => { if (at === revRef.current) { setCheck({ errors: r.errors, warnings: r.warnings }); setCheckedAt(at); } },
   });
   const ready = !!pkg || !!id;
   // After the first check, the labels follow the edits: the same rule check runs 1.2 s after the last change (no AI).
   const checked = check !== null;
   useEffect(() => {
-    if (!checked || rev === 0 || !ready) return;
-    const t = setTimeout(() => dry.mutate(), 1200);
+    // Not while a new package is picked: each check would send the whole zip again. The author presses Kiểm tra instead.
+    if (!checked || rev === 0 || !ready || pkg) return;
+    const t = setTimeout(() => dry.mutate(rev), 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, checked]);
@@ -401,13 +406,14 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
             todo={todo}
             hint={<>
               {check && <p className="flex items-center gap-1.5 text-sm" data-testid="check-summary">{summary}</p>}
+              {check && pkg && rev !== checkedAt && <p className="text-[13px] text-muted-foreground">Sửa xong thì bấm <b className="font-semibold text-foreground">Kiểm tra</b> lại để cập nhật nhãn.</p>}
               {!check && <p className="text-[13px] text-muted-foreground">Chọn gói rồi bấm <b className="font-semibold text-foreground">Kiểm tra</b> trước khi gửi duyệt.</p>}
               <IssueList check={check} all />
               <ErrorText error={(checked ? null : dry.error) ?? (issuesOf(send.error) ? null : send.error)} />
             </>}
             actions={
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="secondary" className="!min-h-10 !border-primary-border !bg-primary-soft !text-primary" loading={dry.isPending && !checked} disabled={!ready || send.isPending} onClick={() => dry.mutate()} data-testid="check">Kiểm tra</Button>
+                <Button variant="secondary" className="!min-h-10 !border-primary-border !bg-primary-soft !text-primary" loading={dry.isPending && (!checked || !!pkg)} disabled={!ready || send.isPending} onClick={() => dry.mutate(rev)} data-testid="check">Kiểm tra</Button>
                 <Button className="!min-h-10" loading={send.isPending} disabled={!ready || busy} onClick={() => send.mutate()} data-testid="submit">Gửi duyệt</Button>
               </div>
             }

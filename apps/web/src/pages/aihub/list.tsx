@@ -108,7 +108,7 @@ export function AiHubPage() {
       <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
       {showBlocks && (
         <section className="rounded-card bg-card p-5 shadow-surface sm:p-6" data-testid="ah-hero" aria-label="AI Hub dùng thế nào">
-          <h1 className="text-[20px] leading-tight font-semibold">Skill giúp AI làm việc theo cách của đội</h1>
+          <h2 className="text-[20px] leading-tight font-semibold">Skill giúp AI làm việc theo cách của đội</h2>
           <p className="mt-1 text-sm text-muted-foreground">Mỗi skill là một cách làm đã thống nhất, đóng gói để Claude của bạn dùng lại.</p>
           <ol className="mt-4 grid gap-3 sm:grid-cols-3">
             {STEPS.map((x, i) => (
@@ -128,7 +128,7 @@ export function AiHubPage() {
               <button key={k} type="button" onClick={() => set({ group: k })} className="flex cursor-pointer items-center gap-3 rounded-xl border border-border-soft bg-card p-4 text-left transition-colors hover:bg-muted/40" data-testid="ah-group">
                 <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-[12px]", GROUP_TONE[k] ?? GROUP_TONE.other)}><I size={20} strokeWidth={1.8} /></span>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{l}</span><span className="block truncate text-xs text-muted-foreground">{GROUP_HINT[k] ?? ""}</span></span>
-                <span className="num shrink-0 text-sm font-semibold text-muted-foreground">{groupCount.get(k)}</span>
+                {(q.data?.length ?? 0) < 50 && <span className="num shrink-0 text-sm font-semibold text-muted-foreground">{groupCount.get(k)}</span>}
               </button>
             );
           })}
