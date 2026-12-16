@@ -54,9 +54,9 @@ export const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDa
 
 const when = (a: ArticleCard) => formatRelative(a.updated_at ?? a.published_at ?? "");
 const Meta = ({ a, className }: { a: ArticleCard; className?: string }) => (
-  <p className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground", className)}>
-    <span className="max-w-full truncate font-medium text-foreground/80">{a.author.name}</span><span aria-hidden>·</span><span>{when(a)}</span><span aria-hidden>·</span>
-    <span className="flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}<span className="sr-only"> lượt xem</span></span>
+  <p className={cn("flex min-w-0 items-center gap-x-1.5 whitespace-nowrap text-xs text-muted-foreground", className)}>
+    <span className="min-w-0 truncate font-medium text-foreground/80" title={a.author.name}>{a.author.name}</span><span aria-hidden className="shrink-0">·</span><span className="shrink-0">{when(a)}</span><span aria-hidden className="shrink-0">·</span>
+    <span className="flex shrink-0 items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}<span className="sr-only"> lượt xem</span></span>
   </p>
 );
 const TitleLink = ({ a, className }: { a: ArticleCard; className?: string }) => (
