@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Circle, Expand, Minus, Plus, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, Circle, Expand, Info, Plus, Sparkles, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Input, Modal } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
@@ -9,12 +9,13 @@ import type { CheckResult, Issue } from "./common";
  * from the rules of the automatic check (`check`), never from a model. A section shows where the reader will see it, so the author knows why it matters.
  */
 
-export type SectionState = "ok" | "warn" | "need" | "empty";
+export type SectionState = "ok" | "warn" | "need" | "empty" | "ai";
 const STATE: Record<SectionState, { label: string; cls: string; icon: LucideIcon }> = {
   ok: { label: "Ổn", cls: "bg-ok-bg text-ok", icon: Check },
   warn: { label: "Nên sửa", cls: "bg-warn-bg text-warn", icon: AlertTriangle },
   need: { label: "Bắt buộc", cls: "bg-bad-bg text-bad", icon: AlertTriangle },
-  empty: { label: "Để trống, trang tự ẩn", cls: "bg-muted text-muted-foreground", icon: Minus },
+  empty: { label: "Để trống, trang tự ẩn", cls: "bg-muted text-muted-foreground", icon: Info },
+  ai: { label: "AI soạn, cậu xem lại", cls: "bg-ai-bg text-ai", icon: Sparkles },
 };
 
 /** Findings whose path is one of `paths` (or below it: `key_facts.0`, `SKILL.md#name`). */
@@ -28,7 +29,7 @@ export function stateOf(check: CheckResult | null, paths: string[], filled: bool
   const { errors, warnings } = issuesFor(check, paths);
   if (errors.length) return { state: "need", text: errors.length > 1 ? `${errors.length} lỗi` : undefined };
   if (!filled) return required ? { state: "need", text: "Chưa điền" } : { state: "empty" };
-  if (warnings.length) return { state: "warn", text: warnings.length > 1 ? `${warnings.length} cảnh báo` : undefined };
+  if (warnings.length) return { state: "warn", text: `${warnings.length} cảnh báo` };
   return { state: "ok" };
 }
 
@@ -46,7 +47,7 @@ export function Section({ id, n, title, shows, state, children, testid }: { id: 
         <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{n}</span>
         <div className="min-w-0 flex-1">
           <h2 id={`${id}-h`} className="text-base leading-6 font-semibold">{title}</h2>
-          <p className="text-[13px] text-muted-foreground">{shows}</p>
+          <p className="text-sm text-muted-foreground">{shows}</p>
         </div>
         <StateChip {...state} />
       </header>
@@ -58,7 +59,7 @@ export function Section({ id, n, title, shows, state, children, testid }: { id: 
 /** Label of a field, with an optional counter or note at the right. */
 export function FieldLabel({ children, right, htmlFor, optional }: { children: ReactNode; right?: ReactNode; htmlFor?: string; optional?: boolean }) {
   return (
-    <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-medium text-foreground">
+    <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-foreground">
       <label htmlFor={htmlFor}>{children}</label>
       {optional && <span className="font-normal text-muted-foreground">(không bắt buộc)</span>}
       <span className="flex-1" />
@@ -76,8 +77,17 @@ export function SectionIssues({ check, paths }: { check: CheckResult | null; pat
   if (!errors.length && !warnings.length) return null;
   return (
     <ul className="mt-3 flex flex-col gap-1.5" data-testid={`issues-${paths[0]}`}>
-      {errors.map((i, n) => <li key={`e${n}`} role="alert" className="flex items-start gap-2 rounded-[10px] bg-bad-bg px-3 py-2 text-[13px] leading-5 text-bad"><AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" /><span><b className="font-semibold">Lỗi:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
-      {warnings.map((i, n) => <li key={`w${n}`} className="flex items-start gap-2 rounded-[10px] bg-warn-bg px-3 py-2 text-[13px] leading-5 text-foreground"><AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" /><span><b className="font-semibold">Nên sửa:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
+      {errors.map((i, n) => <li key={`e${n}`} role="alert" className="flex items-start gap-2 rounded-[10px] bg-bad-bg px-3 py-2 text-sm leading-5 text-bad"><AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" /><span><b className="font-semibold">Lỗi:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span></li>)}
+      {warnings.map((i, n) => {
+        const other = i.similar?.[0]?.id;
+        return (
+          <li key={`w${n}`} className="flex items-start gap-2 rounded-[10px] bg-warn-bg px-3 py-2 text-sm leading-5 text-foreground">
+            <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" />
+            <span className="min-w-0 flex-1"><b className="font-semibold">Nên sửa:</b> {i.message}{i.hint ? ` ${i.hint}` : ""}</span>
+            {other && <a href={`${i.code === "similar_skill" ? "/ai-hub" : "/knowledge"}/${other}`} target="_blank" rel="noreferrer" className="shrink-0 font-medium text-primary hover:underline">So sánh</a>}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -95,7 +105,7 @@ export function LineList({ value, onChange, max, placeholder, label, addLabel, m
           <button type="button" aria-label={`Xoá ${label.toLowerCase()} ${i + 1}`} title="Xoá" onClick={() => onChange(rows.filter((_, n) => n !== i))} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-bad-bg hover:text-bad"><X size={16} aria-hidden /></button>
         </div>
       ))}
-      {rows.length < max && <button type="button" onClick={() => onChange([...rows, ""])} className="inline-flex min-h-8 w-fit cursor-pointer items-center gap-1 text-[13px] font-medium text-primary hover:underline"><Plus size={16} aria-hidden />{addLabel}</button>}
+      {rows.length < max && <button type="button" onClick={() => onChange([...rows, ""])} className="inline-flex min-h-8 w-fit cursor-pointer items-center gap-1 text-sm font-medium text-primary hover:underline"><Plus size={16} aria-hidden />{addLabel}</button>}
     </div>
   );
 }
@@ -103,10 +113,12 @@ export function LineList({ value, onChange, max, placeholder, label, addLabel, m
 export interface TodoItem { state: SectionState; text: string; to: string }
 
 /** Right rail: what is left before sending (from the check), the buttons, then a live preview of the reader's page, scaled to fit. */
-export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint }: { todo: TodoItem[]; actions: ReactNode; preview: ReactNode; previewWidth: number; previewLabel: string; hint?: ReactNode }) {
+export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint, full: fullProp, onFull }: { todo: TodoItem[]; actions?: ReactNode; preview: ReactNode; previewWidth: number; previewLabel: string; hint?: ReactNode; /** The full-page preview, controlled by the page (so a top bar button can open it); without these the rail keeps its own state. */ full?: boolean; onFull?: (v: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.36);
-  const [full, setFull] = useState(false);
+  const [fullOwn, setFullOwn] = useState(false);
+  const full = fullProp ?? fullOwn;
+  const setFull = onFull ?? setFullOwn;
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -119,7 +131,7 @@ export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint 
     <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-2 lg:max-h-[calc(100dvh-80px)] lg:overflow-y-auto" aria-label="Trước khi gửi duyệt">
       <section className="rounded-card bg-card p-5 shadow-surface" data-testid="todo">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold">Trước khi gửi duyệt</h2>
+          <h2 className="text-base font-semibold">Trước khi gửi duyệt</h2>
           <span className="flex-1" />
           <span className={cn("text-xs", blocking ? "text-bad" : "text-muted-foreground")}>{blocking ? `${blocking} việc bắt buộc` : "Không có lỗi chặn"}</span>
         </div>
@@ -130,7 +142,7 @@ export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint 
               const I = s.icon;
               return (
                 <li key={n}>
-                  <a href={`#${t.to}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="flex items-start gap-2.5 rounded-[10px] px-2 py-1.5 text-[13px] leading-5 hover:bg-workspace">
+                  <a href={`#${t.to}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="flex items-start gap-2.5 rounded-[10px] px-2 py-1.5 text-sm leading-5 hover:bg-workspace">
                     <span aria-hidden className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full", s.cls)}><I size={16} /></span>
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t.text}</span>
                   </a>
@@ -138,13 +150,13 @@ export function Rail({ todo, actions, preview, previewWidth, previewLabel, hint 
               );
             })}
           </ul>
-        ) : <p className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground"><Circle size={16} aria-hidden />Bấm "Kiểm tra" để xem việc còn lại.</p>}
+        ) : <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Circle size={16} aria-hidden />Bấm "Kiểm tra" để xem việc còn lại.</p>}
         {hint && <div className="mt-3">{hint}</div>}
-        <div className="mt-4 border-t border-border-soft pt-4">{actions}</div>
+        {actions && <div className="mt-4 border-t border-border-soft pt-4">{actions}</div>}
       </section>
       <section className="rounded-card bg-card p-4 shadow-surface max-lg:hidden">
         <div className="flex items-center gap-2 px-1 pb-3">
-          <h2 className="text-sm font-semibold">Xem trước</h2>
+          <h2 className="text-base font-semibold">Xem trước</h2>
           <span className="inline-flex items-center gap-1 text-xs text-ok"><span aria-hidden className="size-1.5 rounded-full bg-ok-dot" />cập nhật khi gõ</span>
           <span className="flex-1" />
           <Button variant="ghost" className="!min-h-7 !px-2 !text-xs" onClick={() => setFull(true)} data-testid="preview-full"><Expand size={16} aria-hidden />Toàn trang</Button>

@@ -557,6 +557,9 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 **R17-SH (server AI Hub: Team chọn, bộ skill, số liệu, nguồn cũ)**
 - `apps/api/src/modules/aihub/sets.ts` `setOperations`: `skill.package.team_pick`, `skill.set.list|save|delete|download`, `skill.hub.summary`; `downloads.ts` `recordDownload` = nơi duy nhất ghi lượt tải (tải lẻ và tải bộ); `package.ts` `packSetZip`. Bảng `skill_sets`, cột `posts.team_pick` (migration 0073). `ops.ts` `pageExtras` thêm `top_team`, `whats_new`; thẻ search có `team_pick`. Cảnh báo nguồn cũ ở `kind.ts` `checkExtras` (`package_at`). Seed `scripts/demo-r17-seed.ts`. Luật: quyền quản lý bộ/Team chọn = Admin hoặc người duyệt AI Hub (`requireManage`), không thêm quyền vào danh mục; mọi nơi ghi lượt tải đi qua `recordDownload`. Test `apps/api/test/aihub-r17.test.ts`.
 
+**R17-WK (web Knowledge theo mockup 1–3)**
+- `pages/knowledge/home.tsx` (dải lộ trình `PathBanner`, `Featured`, `ArticleItem` dạng hàng, cột phải, `muc=da-luu`, `all=1`), `read.tsx` (`ArticleView`, `PathBar`, `NextInPath`, `FeedbackBox`, bookmark), `editor.tsx` (`AiBand`, `RecomposeDialog`, `Fold`, `TagInput`, `aiOn`), `blocks.tsx`, `cover.tsx` (`catStyle`). Dùng chung: `library/compose.tsx` (`Section`, `Rail` `full/onFull`, trạng thái `ai`). Chi tiết: quyết định khi code R17-WK.
+
 **V1-U7 (tên hiển thị skill)**
 - `aihub/kind.ts`: `SkillContent.display_name`, `DISPLAY_NAME_MAX`, `parse` chuẩn hoá, `summarize` đưa vào `facets.display_name` và đầu `text` (để tìm được). `ops.ts`: `card` (search), `skill.package.get` trả `display_name`; `searchSkills` khớp thêm `live_facets->>'display_name'`. `publish/engine.ts` `listMine` trả `display_name` từ `v.content`. Web: tiêu đề `display_name || name` và `name` mono nhỏ bên dưới (`list.tsx`, `detail.tsx`, `knowledge/mine.tsx`, `library/updated-filter.tsx` `WeekItem.sub`); ô "Tên hiển thị" ở `aihub/upload.tsx`.
 

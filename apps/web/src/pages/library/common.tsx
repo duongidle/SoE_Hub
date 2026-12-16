@@ -18,6 +18,8 @@ export interface Issue {
   message: string;
   path: string;
   hint?: string;
+  /** Published posts that look the same (codes `similar_title`, `similar_skill`). */
+  similar?: { id: string; title?: string }[];
 }
 export interface CheckResult {
   errors: Issue[];
@@ -144,7 +146,7 @@ export function LibraryHead({ title, desc, count, children }: { title: string; d
 /** Small chip with the option colors (dot, light fill, light border). `index` gives a stable color by position. */
 export function ColorChip({ index, color, children, className }: { index: number; color?: string; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium", className)} style={optionChipVar(color, index)}>
+    <span className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", className)} style={optionChipVar(color, index)}>
       <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: "var(--chip-dot)" }} />
       <span className="truncate">{children}</span>
     </span>
@@ -164,10 +166,10 @@ export function SearchBox({ value, onChange, onSubmit, placeholder, label, testi
   return (
     <form role="search" className="relative" onSubmit={(e) => { e.preventDefault(); submit.current(); }}>
       <Search size={16} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-      <input {...searchHotkeyProps} className="h-[34px] w-full rounded-[10px] border border-border bg-card pr-12 pl-9 text-[13px] outline-none transition-colors placeholder:text-faint focus:border-primary" aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} />
+      <input {...searchHotkeyProps} className="h-[34px] w-full rounded-[10px] border border-border bg-card pr-12 pl-9 text-sm outline-none transition-colors placeholder:text-faint focus:border-primary" aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} />
       <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
         {value ? <button type="button" aria-label="Xoá từ khoá" onClick={() => onChange("")} className="grid size-5 place-items-center rounded-full bg-muted text-muted-foreground hover:bg-border"><X size={12} aria-hidden /></button>
-          : <kbd aria-hidden className="rounded-[5px] border border-border bg-card px-1.5 font-mono text-[11px] leading-4 text-muted-foreground">/</kbd>}
+          : <kbd aria-hidden className="rounded-[5px] border border-border bg-card px-1.5 font-mono text-xs leading-4 text-muted-foreground">/</kbd>}
       </div>
     </form>
   );
@@ -178,10 +180,10 @@ export function TagStrip({ tags, active, onPick }: { tags: string[]; active: str
   if (!tags.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="popular-tags">
-      <span className="mr-1 text-[11px] font-medium text-muted-foreground">Thẻ phổ biến:</span>
+      <span className="mr-1 text-xs font-medium text-muted-foreground">Thẻ phổ biến:</span>
       {tags.map((t, i) => (
         <button key={t} type="button" aria-pressed={active === t} onClick={() => onPick(active === t ? "" : t)}
-          className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80", active === t && "ring-1 ring-current/30")} style={optionChipVar(undefined, i)}>#{t}</button>
+          className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium transition-opacity hover:opacity-80", active === t && "ring-1 ring-current/30")} style={optionChipVar(undefined, i)}>#{t}</button>
       ))}
     </div>
   );

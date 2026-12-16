@@ -18,7 +18,7 @@ function Row({ it, onPick }: { it: LibItem; onPick: () => void }) {
       <it.icon size={16} aria-hidden strokeWidth={1.8} className={cn("shrink-0", it.active ? "text-primary" : "text-muted-foreground")} />
       <span className="min-w-0 flex-1 truncate">{it.label}</span>
       {it.count != null && <span className="num text-xs font-normal tabular-nums text-faint">{it.count}</span>}
-      {it.badge != null && it.badge > 0 && <span className="num min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" data-testid="review-count">{it.badge}</span>}
+      {it.badge != null && it.badge > 0 && <span className="num min-w-4 rounded-full bg-primary px-1 text-center text-xs font-semibold leading-4 text-primary-foreground" data-testid="review-count">{it.badge}</span>}
     </>
   );
   const cls = sideRowClass(!!it.active, "w-full text-left max-sm:h-11");
@@ -30,7 +30,7 @@ function Rail({ it }: { it: LibItem }) {
   const inner = (
     <>
       <it.icon size={16} aria-hidden strokeWidth={1.8} />
-      {it.badge != null && it.badge > 0 && <span className="num absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground">{it.badge}</span>}
+      {it.badge != null && it.badge > 0 && <span className="num absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-xs font-semibold leading-4 text-primary-foreground">{it.badge}</span>}
     </>
   );
   return it.to ? <Link to={it.to} search={it.search as never} aria-label={it.label} title={it.label} className={cls}>{inner}</Link> : <button type="button" aria-label={it.label} title={it.label} aria-current={it.active ? "true" : undefined} onClick={it.onClick} className={cls}>{inner}</button>;
@@ -90,8 +90,8 @@ export function LibrarySide({ collapsed, setCollapsed, action, search, groups, l
       )}
       <SidePanel className={cn("gap-0.5 max-lg:w-full max-lg:border-b max-lg:border-r-0 max-lg:px-4 max-lg:sm:px-6", collapsed && "lg:hidden")} data-testid="lib-tree" aria-label={label}>
         {action && (action.to
-          ? <Link to={action.to} className={buttonClass({ className: "mb-1.5 w-full justify-center sm:!min-h-8 text-[13px]" })} data-testid={action.testid}>{plus}{action.label}</Link>
-          : <button type="button" onClick={action.onClick} className={buttonClass({ className: "mb-1.5 w-full justify-center sm:!min-h-8 text-[13px]" })} data-testid={action.testid}>{plus}{action.label}</button>)}
+          ? <Link to={action.to} className={buttonClass({ className: "mb-1.5 w-full justify-center sm:!min-h-8 text-sm" })} data-testid={action.testid}>{plus}{action.label}</Link>
+          : <button type="button" onClick={action.onClick} className={buttonClass({ className: "mb-1.5 w-full justify-center sm:!min-h-8 text-sm" })} data-testid={action.testid}>{plus}{action.label}</button>)}
         <SideSearchRow value={search.value} onChange={search.onChange} label={search.label} onCollapse={() => setCollapsed(true)} collapseClass="max-lg:hidden" fieldClass="max-sm:h-11" testid={search.testid} inputProps={{ ...inputProps, className: "max-sm:text-base" }}>
           {shown.length > 0 && (
             <button

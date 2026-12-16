@@ -41,7 +41,7 @@ export function WeekBlock({ title, items, to, testid, single, cards }: { title: 
   if (cards) {
     return (
       <section aria-label={title} data-testid={testid} className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((x) => <LibCard key={x.id} to={to} params={{ id: x.id }} title={x.title} desc={x.desc} meta={x.meta} icon={cards} tile={x.tile} />)}
         </ul>
@@ -50,13 +50,13 @@ export function WeekBlock({ title, items, to, testid, single, cards }: { title: 
   }
   return (
     <section aria-label={title} data-testid={testid} className="flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface">
-      <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       <ul className={single ? "flex flex-col gap-1" : "grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3"}>
         {items.map((x) => (
           <li key={x.id} className="min-w-0" data-testid="week-item">
             <Link to={to} params={{ id: x.id }} search={(s: unknown) => s as never} className="flex min-h-9 flex-col justify-center rounded-lg px-2 hover:bg-muted">
-              <span className="truncate text-[13px] font-medium text-foreground">{x.title}</span>
-              {x.sub && <span className="truncate font-mono text-[11px] text-muted-foreground">{x.sub}</span>}
+              <span className="truncate text-sm font-medium text-foreground">{x.title}</span>
+              {x.sub && <span className="truncate font-mono text-xs text-muted-foreground">{x.sub}</span>}
               <span className="truncate text-xs text-muted-foreground">{x.meta}</span>
             </Link>
           </li>

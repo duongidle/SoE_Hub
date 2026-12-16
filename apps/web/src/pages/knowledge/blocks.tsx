@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Bot, Check, ChevronDown, Clock, Copy, Zap } from "lucide-react";
+import { ArrowRight, Bot, Check, ChevronRight, Clock, Copy, Zap } from "lucide-react";
 import { useState } from "react";
 import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -26,15 +26,15 @@ export const blockAnchor = { facts: "nam-nhanh", examples: "vi-du", faq: "hoi-da
 export function KeyFactsView({ facts, note }: { facts: KeyFact[]; note: string }) {
   if (!facts.length && !note) return null;
   return (
-    <section id={blockAnchor.facts} aria-label={BLOCK_HEADS.facts} className="mt-7 scroll-mt-4 rounded-card border border-border-soft bg-card p-5" data-testid="key-facts">
-      <h2 data-toc={BLOCK_HEADS.facts} className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground"><Zap size={16} aria-hidden className="text-warn" />Nắm nhanh trong 30 giây</h2>
+    <section id={blockAnchor.facts} aria-label={BLOCK_HEADS.facts} className="mt-6 scroll-mt-4 rounded-card border border-border-soft bg-card p-5 shadow-surface" data-testid="key-facts">
+      <h2 data-toc={BLOCK_HEADS.facts} className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Zap size={16} aria-hidden className="text-warn" />Nắm nhanh trong 30 giây</h2>
       {facts.length > 0 && (
         <div className={cn("mt-3 grid gap-3", facts.length === 1 ? "sm:grid-cols-1" : facts.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
           {facts.map((f, n) => (
             <div key={n} className="min-w-0 rounded-[12px] border border-border-soft px-4 py-3">
-              <div className="text-[26px] leading-8 font-semibold tracking-tight text-primary tabular-nums [overflow-wrap:anywhere]">{f.value}</div>
-              <div className="mt-1 text-sm font-medium [overflow-wrap:anywhere]">{f.label}</div>
-              {f.sub && <div className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{f.sub}</div>}
+              <div className="text-2xl leading-8 font-semibold tracking-tight text-primary tabular-nums [overflow-wrap:anywhere]">{f.value}</div>
+              <div className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">{f.label}</div>
+              {f.sub && <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{f.sub}</div>}
             </div>
           ))}
         </div>
@@ -50,7 +50,7 @@ function Calc({ e }: { e: ArticleExample }) {
       {e.lines.map((l, n) => <div key={n} className="flex items-baseline justify-between gap-4 py-1"><span className="text-muted-foreground [overflow-wrap:anywhere]">{l.label}</span><span className="shrink-0 tabular-nums">{l.value}</span></div>)}
       {(e.result.label || e.result.value) && (
         <div className={cn("flex items-baseline justify-between gap-4", e.lines.length > 0 && "mt-1.5 border-t border-dashed border-border pt-2.5")}>
-          <span className="font-semibold [overflow-wrap:anywhere]">{e.result.label}</span><span className="shrink-0 text-[17px] font-semibold text-primary tabular-nums">{e.result.value}</span>
+          <span className="font-semibold [overflow-wrap:anywhere]">{e.result.label}</span><span className="shrink-0 text-base font-semibold text-primary tabular-nums">{e.result.value}</span>
         </div>
       )}
     </div>
@@ -62,16 +62,16 @@ export function ExamplesView({ items }: { items: ArticleExample[] }) {
   if (!items.length) return null;
   return (
     <section id={blockAnchor.examples} aria-labelledby="vi-du-h" className="mt-9 scroll-mt-4" data-testid="examples">
-      <h2 id="vi-du-h" data-toc={BLOCK_HEADS.examples} className="mb-3 text-[21px] leading-8 font-semibold">{BLOCK_HEADS.examples}</h2>
+      <h2 id="vi-du-h" data-toc={BLOCK_HEADS.examples} className="mb-3 text-xl leading-8 font-semibold">{BLOCK_HEADS.examples}</h2>
       <div className="flex flex-col gap-4">
         {items.map((e, n) => (
           <details key={n} open={n < 2} className="group rounded-card border border-border-soft bg-card">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0 flex-1 text-[13px] font-semibold text-primary [overflow-wrap:anywhere]">Ví dụ {n + 1} · {e.title}</span>
-              <ChevronDown size={16} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+              <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]"><span className="font-semibold text-foreground group-open:text-xs group-open:text-primary">Ví dụ {n + 1} · {e.title}</span></span>
+              <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
             </summary>
             <div className="px-5 pb-5">
-              {e.intro && <p className="mb-3 text-[15px] leading-6 [overflow-wrap:anywhere]">{e.intro}</p>}
+              {e.intro && <p className="mb-3 text-base leading-6 [overflow-wrap:anywhere]">{e.intro}</p>}
               <Calc e={e} />
             </div>
           </details>
@@ -86,15 +86,15 @@ export function FaqView({ items }: { items: FaqItem[] }) {
   if (!items.length) return null;
   return (
     <section id={blockAnchor.faq} aria-labelledby="hoi-dap-h" className="mt-9 scroll-mt-4" data-testid="faq">
-      <h2 id="hoi-dap-h" data-toc={BLOCK_HEADS.faq} className="mb-3 text-[21px] leading-8 font-semibold">{BLOCK_HEADS.faq}</h2>
+      <h2 id="hoi-dap-h" data-toc={BLOCK_HEADS.faq} className="mb-3 text-xl leading-8 font-semibold">{BLOCK_HEADS.faq}</h2>
       <div className="divide-y divide-border-soft rounded-card border border-border-soft bg-card">
         {items.map((f, n) => (
           <details key={n} open={n === 0} className="group">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-5 py-3 font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-5 py-3 text-base font-medium [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{f.q}</span>
-              <ChevronDown size={16} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+              <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
             </summary>
-            <p className="px-5 pb-4 text-[15px] leading-6 whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{f.a}</p>
+            <p className="px-5 pb-4 text-base leading-6 whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{f.a}</p>
           </details>
         ))}
       </div>
@@ -111,9 +111,9 @@ export function AskAiCard({ prompt }: { prompt: string }) {
   };
   return (
     <section className="rounded-card border border-ai-border bg-ai-bg p-4" data-testid="ask-ai">
-      <h2 className="flex items-center gap-2 text-[13px] font-semibold text-ai"><Bot size={16} aria-hidden />Hỏi AI của bạn</h2>
-      <p className="mt-1 text-[13px] leading-5 text-muted-foreground">AI của bạn đọc được bài này qua <Link to="/tai-khoan/token" className="text-ai underline-offset-2 hover:underline">Kết nối AI</Link>. Thử hỏi:</p>
-      <button type="button" onClick={copy} className="mt-2.5 flex w-full cursor-pointer items-start gap-2 rounded-[10px] bg-card px-3 py-2.5 text-left text-[13px] leading-5 shadow-surface hover:text-primary" aria-label={`Sao chép câu hỏi: ${prompt}`}>
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-ai"><Bot size={16} aria-hidden />Hỏi AI của bạn</h2>
+      <p className="mt-1 text-sm leading-5 text-muted-foreground">Claude đọc được bài này qua <Link to="/tai-khoan/token" className="text-ai underline-offset-2 hover:underline">Kết nối AI</Link>. Thử hỏi:</p>
+      <button type="button" onClick={copy} className="mt-2.5 flex w-full cursor-pointer items-start gap-2 rounded-[10px] bg-card px-3 py-2.5 text-left text-sm leading-5 shadow-surface hover:text-primary" aria-label={`Sao chép câu hỏi: ${prompt}`}>
         <span className="flex-1 [overflow-wrap:anywhere]">“{prompt}”</span>
         {done ? <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-ok" /> : <Copy size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />}
       </button>
@@ -123,7 +123,7 @@ export function AskAiCard({ prompt }: { prompt: string }) {
 
 export interface UsedBySkill { id: string; name: string; display_name: string | null; icon: string | null }
 
-/** "Skill dùng bài này": live skills that name this article as a source. */
+/** "Skill dùng bài này": live skills that name this article as a source; one link to the first of them in the AI Hub. */
 export function UsedBySkills({ items, plain }: { items: UsedBySkill[]; /** Inside another card: a top rule instead of a card of its own. */ plain?: boolean }) {
   if (!items.length) return null;
   return (
@@ -135,14 +135,14 @@ export function UsedBySkills({ items, plain }: { items: UsedBySkill[]; /** Insid
             <Link to="/ai-hub/$id" params={{ id: s.id }} className="group flex items-center gap-3 rounded-[10px] py-1">
               <SkillIcon icon={s.icon} size={36} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium group-hover:text-primary">{s.display_name || s.name}</span>
-                {s.display_name && <span className="block truncate font-mono text-xs text-muted-foreground">{s.name}</span>}
+                <span className="block truncate text-base font-medium group-hover:text-primary">{s.display_name || s.name}</span>
+                <span className="block truncate font-mono text-xs text-muted-foreground">{s.name}</span>
               </span>
-              <ArrowRight size={16} aria-hidden className="shrink-0 text-muted-foreground group-hover:text-primary" />
             </Link>
           </li>
         ))}
       </ul>
+      <Link to="/ai-hub/$id" params={{ id: items[0]!.id }} className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[10px] bg-primary-soft px-3 text-sm font-medium text-primary hover:bg-primary-border" data-testid="used-by-open">Xem trong AI Hub<ArrowRight size={14} aria-hidden /></Link>
     </section>
   );
 }
