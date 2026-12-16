@@ -12,7 +12,7 @@ import { TableSchema } from "../datahub/table-schema";
 import { assertColumnKey } from "../datahub/types";
 import { userIdsOf } from "../datahub/user-values";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
-import { flatten, labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
+import { conditionalIds, flatten, labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
 import { avgScoreSql, isGraded, isManual, RESULT_LABEL, rubricPoints, scoreCells, summarize, totals, round, type ItemScore, type Result } from "./quiz";
 import { Id, liveColumns, loadFormRow, ownerCtx, responseCount, stateOf, tableAlive, versionConfig, type FormRow } from "./shared";
 
@@ -158,6 +158,12 @@ async function ownAnswers(ctx: Ctx, f: FormRow, responseId: string): Promise<Rec
 const MAX_RESPONDENTS = 50;
 const isSelectInput = (input: string) => input === "single_select" || input === "multi_select";
 const NUMERIC = new Set(["number", "currency", "percent", "rating", "scale"]);
+const LEVELS = new Set(["rating", "scale"]);
+const TEXTS = new Set(["text", "long_text", "email", "phone", "url"]);
+const DATES = new Set(["date", "datetime"]);
+const TOP_PEOPLE = 5;
+/** The steps of a rating (1 to 5 stars, as the form shows) or of a scale (its min to max). */
+const levelRange = (q: { input: string; scale?: { min: number; max: number } }): [number, number] => (q.input === "rating" ? [1, 5] : [q.scale?.min ?? 1, q.scale?.max ?? 5]);
 
 const OptionStatOut = z.object({
   label: z.string(), count: z.number().int(), percent: z.number(),
@@ -170,6 +176,11 @@ const QuestionStatOut = z.object({
   options: z.array(OptionStatOut).optional(),
   number: z.object({ avg: z.number(), min: z.number(), max: z.number() }).optional(),
   latest: z.array(z.string()).optional(),
+  levels: z.array(z.object({ value: z.number(), count: z.number().int(), percent: z.number() })).optional(),
+  yes_no: z.object({ yes: z.number().int(), no: z.number().int() }).optional(),
+  range: z.object({ min: z.string(), max: z.string() }).optional(),
+  files: z.number().int().optional(),
+  people: z.object({ top: z.array(z.object({ label: z.string(), count: z.number().int(), percent: z.number() })), others: z.number().int() }).optional(),
   correct_rate: z.number().nullable().optional(),
   expected: z.unknown().optional(),
 });
@@ -256,15 +267,25 @@ async function questionStats(db: Executor, f: FormRow, live: Live, subset: Live[
       cols.push(sql`(count(*) FILTER (WHERE ${isNum}))::int AS ${a}, avg(${v}) FILTER (WHERE ${isNum}) AS ${sql.raw("v" + n)}, min(${v}) FILTER (WHERE ${isNum}) AS ${sql.raw("lo" + n)}, max(${v}) FILTER (WHERE ${isNum}) AS ${sql.raw("hi" + n)}`);
     } else {
       cols.push(sql`(count(*) FILTER (WHERE data->${k} IS NOT NULL AND data->${k} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))::int AS ${a}`);
+      if (q.input === "checkbox") cols.push(sql`(count(*) FILTER (WHERE data->${k} = 'true'::jsonb))::int AS ${sql.raw("y" + n)}, (count(*) FILTER (WHERE data->${k} = 'false'::jsonb))::int AS ${sql.raw("no" + n)}`);
+      if (DATES.has(q.input)) {
+        const isStr = sql`jsonb_typeof(data->${k}) = 'string' AND data->>${k} <> ''`;
+        cols.push(sql`min(data->>${k}) FILTER (WHERE ${isStr}) AS ${sql.raw("lo" + n)}, max(data->>${k}) FILTER (WHERE ${isStr}) AS ${sql.raw("hi" + n)}`);
+      }
+      if (q.input === "attachment") cols.push(sql`(coalesce(sum(jsonb_array_length(data->${k})) FILTER (WHERE jsonb_typeof(data->${k}) = 'array'), 0) + count(*) FILTER (WHERE jsonb_typeof(data->${k}) = 'string' AND data->>${k} <> ''))::int AS ${sql.raw("f" + n)}`);
     }
   });
   const h = (await db.execute(sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE created_at >= ${day}))::int AS today, max(created_at) AS last_at${cols.length ? sql`, ` : sql``}${sql.join(cols, sql`, `)} FROM ${from} WHERE ${where}`)).rows[0] as Raw;
   // option counts of every select question in one statement
   const counts = new Map<number, Map<string, number>>();
-  const selects = subset.map((q, n) => ({ q, n })).filter((x) => isSelectInput(x.q.input));
+  // ...and of every rating/scale step and every person of a "user" question, in the same statement
+  const selects = subset.map((q, n) => ({ q, n })).filter((x) => isSelectInput(x.q.input) || LEVELS.has(x.q.input) || x.q.input === "user");
   if (selects.length) {
     const parts = selects.map(({ q, n }) => {
       const k = keyOf(q);
+      if (LEVELS.has(q.input)) return sql`SELECT ${sql.raw(String(n))} AS n, data->>${k} AS v, count(*)::int AS c FROM ${from} WHERE ${where} AND jsonb_typeof(data->${k}) = 'number' GROUP BY data->>${k}`;
+      // both shapes of a "user" cell (one id, or a list of { id, attrs }) through the SQL twin of userIdsOf (migration 0017)
+      if (q.input === "user") return sql`SELECT ${sql.raw(String(n))} AS n, e AS v, count(*)::int AS c FROM ${from}, unnest(soe_dh_ids(data->${k})) e WHERE ${where} AND e IS NOT NULL AND e <> '' GROUP BY e`;
       return q.input === "multi_select"
         ? sql`SELECT ${sql.raw(String(n))} AS n, e AS v, count(*)::int AS c FROM ${from}, jsonb_array_elements_text(CASE WHEN jsonb_typeof(data->${k}) = 'array' THEN data->${k} ELSE '[]'::jsonb END) e WHERE ${where} AND e <> '' GROUP BY e`
         : sql`SELECT ${sql.raw(String(n))} AS n, data->>${k} AS v, count(*)::int AS c FROM ${from} WHERE ${where} AND data->>${k} IS NOT NULL AND data->>${k} <> '' GROUP BY data->>${k}`;
@@ -277,7 +298,7 @@ async function questionStats(db: Executor, f: FormRow, live: Live, subset: Live[
   }
   // the 3 latest answers of every text question in one statement
   const latest = new Map<number, string[]>();
-  const texts = subset.map((q, n) => ({ q, n })).filter((x) => x.q.input === "text" || x.q.input === "long_text");
+  const texts = subset.map((q, n) => ({ q, n })).filter((x) => TEXTS.has(x.q.input));
   if (texts.length) {
     const parts = texts.map(({ q, n }) => {
       const t = sql`data->>${keyOf(q)}`;
@@ -285,12 +306,16 @@ async function questionStats(db: Executor, f: FormRow, live: Live, subset: Live[
     });
     for (const r of (await db.execute(sql.join(parts, sql` UNION ALL `))).rows as { n: number; t: string }[]) latest.set(Number(r.n), [...(latest.get(Number(r.n)) ?? []), r.t]);
   }
+  // names of the people the "user" questions picked
+  const people = subset.flatMap((q, n) => (q.input === "user" ? [...(counts.get(n)?.keys() ?? [])] : []));
+  const names = people.length ? await userNames(db, people.filter((id) => /^[0-9a-f-]{36}$/i.test(id))) : new Map<string, string | null>();
   // quiz: share of the graded papers that got the question right (one place that computes it: form_scores.details)
   const quizOn = !!live.pub.quiz?.enabled;
   const rate = new Map<string, number>();
   if (quizOn) {
     for (const r of (await db.execute(sql`/*scope:system*/ SELECT d->>'question_id' AS qid, (count(*) FILTER (WHERE d->>'correct' = 'true'))::int AS ok, (count(*) FILTER (WHERE d->>'correct' IS NOT NULL))::int AS n FROM form_scores s, jsonb_array_elements(s.details) d WHERE s.form_id = ${f.id}::uuid AND s.result <> 'pending' AND s.row_id IN (SELECT id FROM ${from} WHERE ${where}) GROUP BY 1`)).rows as { qid: string; ok: number; n: number }[]) if (r.n > 0) rate.set(r.qid, round((r.ok / r.n) * 100));
   }
+  const conditional = conditionalIds(live.pub);
   const questions = subset.map((q, n): QuestionStat => {
     const base: QuestionStat = { question_id: q.id, label: q.label, input: q.input, index: live.qs.indexOf(q) + 1, section: live.sec.get(q.id) ?? null, answered: Number(h["a" + n] ?? 0) };
     const auto = quizOn && isGraded(q) && !isManual(q) && q.answer !== undefined && q.answer !== null;
@@ -316,8 +341,28 @@ async function questionStats(db: Executor, f: FormRow, live: Live, subset: Live[
       ];
     } else if (NUMERIC.has(q.input) && base.answered > 0) {
       base.number = { avg: round(Number(h["v" + n])), min: Number(h["lo" + n]), max: Number(h["hi" + n]) };
-    } else if (q.input === "text" || q.input === "long_text") {
+    } else if (TEXTS.has(q.input)) {
       base.latest = latest.get(n) ?? [];
+    } else if (q.input === "checkbox") {
+      // An untouched box is not stored, and neither is a question a condition hid: the stored data cannot tell them apart.
+      // Asked of everyone: every response without a tick is "no". Behind a condition: only a stored false is "no" (decision V1.2-F-A).
+      const yes = Number(h["y" + n] ?? 0);
+      base.yes_no = { yes, no: conditional.has(q.id) ? Number(h["no" + n] ?? 0) : Math.max(0, Number(h.total ?? 0) - yes) };
+    } else if (DATES.has(q.input) && h["lo" + n]) {
+      base.range = { min: String(h["lo" + n]), max: String(h["hi" + n]) };
+    } else if (q.input === "attachment") {
+      base.files = Number(h["f" + n] ?? 0);
+    } else if (q.input === "user") {
+      const all = [...(counts.get(n) ?? [])].map(([id, c]) => ({ label: names.get(id) ?? id, count: c })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      base.people = { top: all.slice(0, TOP_PEOPLE).map((p) => ({ ...p, percent: base.answered ? round((p.count / base.answered) * 100) : 0 })), others: Math.max(0, all.length - TOP_PEOPLE) };
+    }
+    if (LEVELS.has(q.input)) {
+      const [lo, hi] = levelRange(q as { input: string; scale?: { min: number; max: number } });
+      const per = new Map<number, number>();
+      for (const [v, c] of counts.get(n) ?? []) per.set(Number(v), (per.get(Number(v)) ?? 0) + c);
+      const steps = Array.from({ length: Math.max(0, hi - lo + 1) }, (_, j) => lo + j);
+      for (const v of [...per.keys()].filter((v) => !steps.includes(v)).sort((a, b) => a - b)) steps.push(v);
+      base.levels = steps.map((v) => ({ value: v, count: per.get(v) ?? 0, percent: base.answered ? round(((per.get(v) ?? 0) / base.answered) * 100) : 0 }));
     }
     return base;
   });
@@ -569,7 +614,7 @@ export const gradeOperations = [
   defineQuery({
     name: "form.response.summary",
     summary: "Tóm tắt phản hồi của form: tổng, hôm nay (giờ Việt Nam), phản hồi gần nhất, thống kê MỌI câu (có cột nối còn sống) và điểm bài kiểm tra.",
-    description: "Tính bằng SQL trên đúng các dòng mà `form.response.list` đọc (bằng quyền chủ form, không tính dòng đã xoá); cả form là vài truy vấn, không phải mỗi câu một truy vấn. Mỗi câu có `index` (số thứ tự, từ 1) và `section` (tiêu đề phần gần nhất phía trước). Câu chọn một/nhiều: MỌI lựa chọn theo thứ tự cấu hình (kể cả 0 lượt), giá trị lạ nối cuối; mẫu số là số phản hồi có trả lời câu đó (chọn nhiều thì tổng % có thể quá 100). Câu số/tiền/phần trăm/sao/thang: trung bình, nhỏ nhất, lớn nhất. Câu văn bản: 3 câu trả lời mới nhất, cắt 200 ký tự. Bài kiểm tra: mỗi lựa chọn có `correct`, mỗi câu chấm tự động có `correct_rate` (% bài đã chấm làm đúng) và `expected` (đáp án đúng; chỉ chủ form đọc được lệnh này); điểm trung bình và tỉ lệ đạt của bài đã chấm, bài chờ chấm đếm riêng.",
+    description: "Tính bằng SQL trên đúng các dòng mà `form.response.list` đọc (bằng quyền chủ form, không tính dòng đã xoá); cả form là vài truy vấn, không phải mỗi câu một truy vấn. Mỗi câu có `index` (số thứ tự, từ 1) và `section` (tiêu đề phần gần nhất phía trước). Câu chọn một/nhiều: MỌI lựa chọn theo thứ tự cấu hình (kể cả 0 lượt), giá trị lạ nối cuối; mẫu số là số phản hồi có trả lời câu đó (chọn nhiều thì tổng % có thể quá 100). Câu số/tiền/phần trăm/sao/thang: `number` (trung bình, nhỏ nhất, lớn nhất). Câu sao (1–5) và thang (min–max của câu): thêm `levels`, MỌI bậc theo thứ tự (kể cả 0 lượt), giá trị lạ nối cuối, % trên số người trả lời. Câu văn bản/đoạn văn/email/điện thoại/đường dẫn: `latest`, 3 câu trả lời mới nhất, cắt 200 ký tự. Câu đánh dấu (checkbox): `yes_no` { yes, no }; câu ai cũng được hỏi thì mọi phản hồi không tích là `no`, câu có điều kiện hiện (show_if, “khi chọn thì hiện”, của câu hoặc nhóm) thì chỉ đếm `no` khi đã lưu false (người không thấy câu không bị tính). Câu ngày/ngày giờ: `range` { min, max } (chuỗi như đã lưu; không có khi chưa ai trả lời). Câu đính kèm: `files`, tổng số file. Câu người dùng: `people` { top: 5 người được chọn nhiều nhất (tên, lượt, % trên số người trả lời), others: số người khác ngoài top }. Bài kiểm tra: mỗi lựa chọn có `correct`, mỗi câu chấm tự động có `correct_rate` (% bài đã chấm làm đúng) và `expected` (đáp án đúng; chỉ chủ form đọc được lệnh này); điểm trung bình và tỉ lệ đạt của bài đã chấm, bài chờ chấm đếm riêng.",
     permission: "form:form:create",
     aiAllowed: true,
     menu: "form",
@@ -613,8 +658,8 @@ export const gradeOperations = [
 
   defineQuery({
     name: "form.response.question",
-    summary: "Một câu hỏi của form xem theo phản hồi: câu chọn có người chọn từng lựa chọn; câu văn bản/số/ngày có danh sách câu trả lời kèm tên người điền (phân trang).",
-    description: "Chỉ chủ form. Câu chọn: như một phần tử của `form.response.summary` và mỗi lựa chọn có `respondents` (tối đa 50 người, mới nhất trước) cùng `respondent_total`. Các câu khác: `answers` mới nhất trước, phân trang bằng `cursor` (`next_cursor` của trang trước). `name` là tên tài khoản tạo dòng; form công khai không đăng nhập thì null.",
+    summary: "Một câu hỏi của form xem theo phản hồi: thống kê của câu như trong tóm tắt; câu chọn có người chọn từng lựa chọn; các câu khác có danh sách câu trả lời kèm tên người điền (phân trang).",
+    description: "Chỉ chủ form. Mọi câu: đúng các trường thống kê của câu đó trong `form.response.summary` (cùng hàm tính: `number`, `levels`, `latest`, `yes_no`, `range`, `files`, `people`, điểm bài kiểm tra), cộng `total` (số phản hồi có trả lời câu). Câu chọn: mỗi lựa chọn có `respondents` (tối đa 50 người, mới nhất trước) cùng `respondent_total`. Các câu khác: `answers` mới nhất trước, phân trang bằng `cursor` (`next_cursor` của trang trước). `name` là tên tài khoản tạo dòng; form công khai không đăng nhập thì null.",
     permission: "form:form:create",
     aiAllowed: true,
     menu: "form",
