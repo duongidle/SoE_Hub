@@ -510,6 +510,18 @@ describe("onboarding v1.2: followers (share a plan)", () => {
     expect((await leader("onboarding.plan.get", { plan_id: id })).followers).toEqual([leader2Id, org.userA2.id]);
   });
 
+  it("a follower already on the plan who was deactivated since does not block adding another: kept as is; added fresh they are refused", async () => {
+    const db = t.c.db.db;
+    const [u] = await db.insert(users).values({ email: `onbf2.${org.tag}@base.vn`, fullName: `Theo dõi nghỉ ${org.tag}`, roles: ["leader"], status: "active", passwordHash: "x" }).returning({ id: users.id });
+    await db.insert(orgMemberships).values({ userId: u!.id, managerId: org.mgrA.id });
+    await set(leader, [leader2Id, u!.id]);
+    await db.execute(sql`/*scope:system*/ UPDATE users SET status = 'locked' WHERE id = ${u!.id}::uuid`);
+    expect((await set(leader, [leader2Id, u!.id, org.userA2.id])).followers).toEqual([leader2Id, u!.id, org.userA2.id]);
+    expect((await set(leader, [leader2Id, org.userA2.id])).followers).toEqual([leader2Id, org.userA2.id]);
+    expect((await fails(set(leader, [leader2Id, org.userA2.id, u!.id]))).details.reason).toBe("follower_invalid");
+    expect((await leader("onboarding.plan.get", { plan_id: id })).followers).toEqual([leader2Id, org.userA2.id]);
+  });
+
   it("a removed follower loses the plan and the list at once; a Member row of the list is left alone, so are the giver and the person", async () => {
     // Someone made UserA2 a Member of the list by hand: removing them as a follower must not take that away.
     await t.c.db.db.execute(sql`/*scope:system*/ UPDATE ws_list_members SET role = 'member' WHERE list_id = ${listId}::uuid AND user_id = ${org.userA2.id}::uuid`);
@@ -634,10 +646,10 @@ describe("onboarding v1.2: submissions", () => {
     expect((await fails(leader2("datahub.row.list", { table_id: shared.tableId }))).code).toBe("not_found");
   });
 
-  it("the person reads only their own rows; someone who does not see the plan gets not_found", async () => {
-    const own = formOf(await subs(as(t, staff1, "web"), planA), shared.id);
-    expect(answers(own)).toEqual(["Bài 3 của A", "Bài 2 của A", "Bài 1 của A"]);
-    expect(answers(formOf(await subs(as(t, staff2, "web"), planB), shared.id))).toEqual(["Bài của B"]);
+  it("the person on the plan gets not_found like a stranger (design module9 7, 8: Manager, Leader, followers); so does someone who does not see the plan", async () => {
+    expect((await as(t, staff1, "web")("onboarding.plan.get", { plan_id: planA })).id).toBe(planA); // they still see their plan
+    expect((await fails(subs(as(t, staff1, "web"), planA))).code).toBe("not_found");
+    expect((await fails(subs(as(t, staff2, "web"), planB))).code).toBe("not_found");
     expect((await fails(subs(as(t, staff2, "web"), planA))).code).toBe("not_found");
     expect((await fails(subs(as(t, org.userA2.id, "web"), planA))).code).toBe("not_found");
     expect((await fails(subs(as(t, org.leaderB.id, "web"), planA))).code).toBe("not_found");
@@ -668,6 +680,21 @@ describe("onboarding v1.2: submissions", () => {
   it("a plan with nobody on it has no submissions", async () => {
     const tpl = await leader("onboarding.plan.create", { name: `Mẫu ${randomUUID().slice(0, 6)}`, is_template: true, structure: planWith(shared.id) });
     expect((await subs(leader, tpl.id)).forms).toEqual([]);
+  });
+
+  it("only the columns the form writes and the Leader's columns: a column added to the table by hand is left out", async () => {
+    await leader("datahub.column.create", { table_id: shared.tableId, name: "Ghi chú riêng", type: "text" });
+    const mine = (await leader("datahub.row.list", { table_id: shared.tableId, limit: 50, search: "Bài 1 của A" })).items as { id: string; version: number }[];
+    await leader("datahub.row.update", { table_id: shared.tableId, row_id: mine[0]!.id, data: { "Ghi chú riêng": "Chỉ Leader biết" }, version: mine[0]!.version });
+    const f = formOf(await subs(leader, planA), shared.id);
+    const names = f.columns.map((c: any) => c.name);
+    expect(names).toContain("Câu trả lời");
+    expect(names).toContain("Phiên bản form");
+    expect(names).toContain("Nhận xét của leader");
+    expect(names).toContain("Đánh giá");
+    expect(names).not.toContain("Ghi chú riêng");
+    expect(names).not.toContain("Người điền");
+    expect(JSON.stringify(f.rows)).not.toContain("Chỉ Leader biết");
   });
 
   it("removing the follower takes the submissions away at once", async () => {

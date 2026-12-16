@@ -26461,7 +26461,7 @@
       "get": {
         "operationId": "onboarding.plan.submissions",
         "summary": "Bài nộp của nhân sự trong lộ trình (tab \"Bài nộp\"): mỗi form gắn vào việc của lộ trình một nhóm, chỉ các dòng có cột người điền là nhân sự, mới nhất trước, kèm cột của Leader. Chỉ đọc.",
-        "description": "Ai xem được lộ trình (Manager của cây, Leader trực tiếp, người được chia sẻ, chính nhân sự) thì đọc được. Server đọc bảng của form bằng quyền chủ form (không theo quyền Datahub của người xem, không chia sẻ bảng cho ai) và lọc theo cột người điền (`filler_column` của việc chia sẻ bảng, mặc định \"Người điền\"). Gỡ người theo dõi thì mất quyền ngay. Bỏ qua form đã xoá hoặc bảng đã xoá. Không gửi `form_id`: mọi form, mỗi form trang đầu; gửi `form_id` + `cursor` (lấy `next_cursor` của form đó): trang tiếp của một form. Lộ trình mẫu hoặc chưa gắn người: danh sách rỗng. File đính kèm chỉ có tên (người xem không có quyền bảng nên không tải được).",
+        "description": "Manager của cây, Leader trực tiếp và người được chia sẻ lộ trình đọc được; nhân sự của lộ trình không đọc được (`not_found` như người không thấy lộ trình). Server đọc bảng của form bằng quyền chủ form (không theo quyền Datahub của người xem, không chia sẻ bảng cho ai) và lọc theo cột người điền (`filler_column` của việc chia sẻ bảng, mặc định \"Người điền\"). Gỡ người theo dõi thì mất quyền ngay. Bỏ qua form đã xoá hoặc bảng đã xoá. Không gửi `form_id`: mọi form, mỗi form trang đầu; gửi `form_id` + `cursor` (lấy `next_cursor` của form đó): trang tiếp của một form. Lộ trình mẫu hoặc chưa gắn người: danh sách rỗng. File đính kèm chỉ có tên (người xem không có quyền bảng nên không tải được).",
         "tags": [
           "onboarding"
         ],
@@ -26637,7 +26637,8 @@
                                     "leader"
                                   ],
                                   "additionalProperties": false
-                                }
+                                },
+                                "description": "Cột form ghi (câu hỏi của mọi phiên bản đã xuất bản, \"Phiên bản form\", cột điểm của bài kiểm tra) và cột của Leader. Không có cột người điền, cột riêng từng người, cột thêm tay khác vào bảng."
                               },
                               "total": {
                                 "type": "integer",

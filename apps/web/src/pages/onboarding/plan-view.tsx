@@ -290,8 +290,11 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const prog = useProgress(planId, plan.data?.status !== "draft" && !!plan.data?.staff_id);
   const refresh = useRefresh(planId);
   const [{ muc }, setUrl] = useUrlState(VIEWS);
-  // "Bài nộp" is a tab of the staff page only (design module9 7): the person sees their own rows in their tables.
-  const tabs = manage ? ["journey", "today", "results", "submissions"] : ["journey", "today", "results"];
+  // "Bài nộp" is for the Manager, the direct Leader and the followers (design module9 7, 8), so a tab of the staff page only, and never for the person
+  // on the plan who opened that page's URL (the server refuses them like a stranger unless they may edit the plan).
+  const isStaff = !!plan.data?.staff_id && plan.data.staff_id === me?.user.id && !plan.data.can_edit;
+  const showSubmissions = manage && !isStaff;
+  const tabs = showSubmissions ? ["journey", "today", "results", "submissions"] : ["journey", "today", "results"];
   const tab = (tabs.includes(muc) ? muc : "journey") as "journey" | "today" | "results" | "submissions";
   const [dlg, setDlg] = useState<"finish" | "stop" | "share" | null>(null);
   const [openTask, setOpenTask] = useState<string | null>(null);
@@ -322,7 +325,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
     <OpenTaskContext.Provider value={setOpenTask}>
     <div data-testid="onb-plan-view" className="flex flex-col gap-4">
       {formNeed && <FormRequiredDialog form={formNeed} onClose={() => setFormNeed(null)} onReturn={refresh} />}
-      <SubBarTabs label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }, ...(manage ? [{ value: "submissions" as const, label: "Bài nộp" }] : [])]} />
+      <SubBarTabs label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }, ...(showSubmissions ? [{ value: "submissions" as const, label: "Bài nộp" }] : [])]} />
       <PlanTopActions items={actions} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">

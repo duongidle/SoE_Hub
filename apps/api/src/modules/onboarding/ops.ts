@@ -9,7 +9,7 @@ import { CheckpointIn, checkpointOperations, copyCheckpoints, readCheckpoints, w
 import { applyGrants } from "./grants";
 import { overviewOperations } from "./overview";
 import { submissionOperations } from "./submissions";
-import { DONE_AT, TASK_JOIN, cancelPlanTasks, closePlanList, materializePlan, noticeTo, syncListFollowers, syncTasks, taskOfOccurrence } from "./workhub";
+import { DONE_AT, TASK_JOIN, cancelPlanTasks, closePlanList, lockPlanTeam, materializePlan, noticeTo, syncListFollowers, syncTasks, taskOfOccurrence } from "./workhub";
 import { applyStatus, changeStatus, loadTask } from "../workspace/tasks";
 import { viewerOf } from "../workspace/visibility";
 import {
@@ -206,10 +206,12 @@ export const onboardingOperations = [
       await guardAi(ctx);
       let plan = await requirePlan(ctx, i.plan_id, "edit");
       if (plan.status === "completed" || plan.status === "stopped") throw new AppError("conflict", "Lộ trình đã kết thúc, không sửa được.", { reason: "plan_ended" });
+      // The plan row first, then its occurrences and tasks (lock order of `lockPlanTeam`).
+      await lockPlanTeam(ctx.db, plan.id);
       if (i.name !== undefined) await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET name = ${i.name} WHERE id = ${plan.id}::uuid`);
       if (i.followers !== undefined) {
         await writeFollowers(ctx, plan.id, i.followers);
-        // Reload: `materializePlan` below puts `plan.followers` on the list, so it must see the new ones, not the removed ones.
+        // Reload so the steps below work on the saved row (`ensureList` reads the followers itself, under the plan lock).
         plan = await loadPlan(ctx.db, plan.id);
       }
       if (i.structure) {
@@ -377,6 +379,8 @@ export const onboardingOperations = [
       await guardAi(ctx);
       const plan = await requirePlan(ctx, i.plan_id, "edit");
       if (plan.status === "completed" || plan.status === "stopped") throw new AppError("conflict", "Lộ trình đã kết thúc, không sửa được.", { reason: "plan_ended" });
+      // The plan row first, then its occurrences and tasks (lock order of `lockPlanTeam`).
+      await lockPlanTeam(ctx.db, plan.id);
       const pid = plan.id;
       const dir = i.is_break ? 1 : -1;
       const wk = (await ctx.db.execute(sql`/*scope:system*/ SELECT stage_id, is_break FROM onb_weeks WHERE plan_id = ${pid}::uuid AND week_no = ${i.week_no}::int`)).rows[0] as { stage_id: string | null; is_break: boolean } | undefined;

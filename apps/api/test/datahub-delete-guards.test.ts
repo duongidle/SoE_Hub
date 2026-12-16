@@ -62,6 +62,18 @@ describe("datahub built by the system (quota_exempt)", () => {
     expect((await a("datahub.datahub.list", { scope: "mine" })).find((d: { id: string }) => d.id === id).system).toBe(true);
   });
 
+  it("restored from the trash under another name is refused like a rename; restored as it was it comes back", async () => {
+    const name = `Onboarding ${uid()}`;
+    const id = await systemHub(org.userA1.id, name);
+    // Only an older build (or a hand edit) put one in the trash: the delete command refuses it.
+    await t.c.db.db.execute(sql`/*scope:system*/ UPDATE dh_datahubs SET deleted_at = now(), deleted_by = owner_id WHERE id = ${id}::uuid`);
+    const err = await fails(a("datahub.datahub.restore", { datahub_id: id, name: "Tên khác" }));
+    expect(err).toMatchObject({ code: "forbidden", details: { reason: "system_datahub" } });
+    expect(err.message).toBe(`Datahub "${name}" do hệ thống tạo, không đổi tên được.`);
+    expect(await a("datahub.datahub.restore", { datahub_id: id, name })).toEqual({ id, restored: true });
+    expect((await a("datahub.datahub.get", { datahub_id: id })).name).toBe(name);
+  });
+
   it("stays a valid form target, and its tables follow the ordinary rules", async () => {
     const id = await systemHub(org.userA1.id);
     const f = await a("form.form.create", { name: `Bài nộp ${uid()}`, datahub_id: id });

@@ -8,7 +8,8 @@ import { activeToken, seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 import { NOTIFICATION_TYPES } from "../src/modules/notification";
 import { runOnboardingDue } from "../src/modules/onboarding/reminders";
-import { runOnboardingMaterialize } from "../src/modules/onboarding/workhub";
+import { ensureList, runOnboardingMaterialize } from "../src/modules/onboarding/workhub";
+import { loadPlan } from "../src/modules/onboarding/shared";
 import { runTimedReminders } from "../src/modules/workspace/due";
 import { invalidateMetricCache } from "../src/modules/metrics";
 import { WORKHUB_TABLE_ID } from "../src/modules/workspace/metric-source";
@@ -324,6 +325,19 @@ describe("onboarding as a view of Workhub", () => {
     expect((await taskRows(id)).filter((x) => x.status === "todo")).toHaveLength(0);
     // an ended plan makes no more tasks
     expect(await runOnboardingMaterialize(db(), new Date(Date.now() + 30 * 86400_000))).toBe(0);
+  });
+
+  it("a follower removed while another step held an old copy of the plan is not put back on the list (ensureList reads the followers itself)", async () => {
+    const id = await run();
+    await leader("onboarding.plan.followers.set", { plan_id: id, followers: [org.userA2.id] });
+    const stale = await loadPlan(db(), id); // what plan.save / week_break / a tick loaded before the followers changed
+    expect(stale.followers).toEqual([org.userA2.id]);
+    await leader("onboarding.plan.followers.set", { plan_id: id, followers: [] });
+    const { listId } = await ensureList(db(), stale);
+    const rows = (await db().execute(sql`/*scope:system*/ SELECT user_id, role FROM ws_list_members WHERE list_id = ${listId}::uuid`)).rows as { user_id: string; role: string }[];
+    expect(rows.map((r) => r.user_id)).not.toContain(org.userA2.id);
+    expect(rows.find((r) => r.user_id === org.leaderA.id)?.role).toBe("manager");
+    expect(rows.find((r) => r.user_id === org.userA1.id)?.role).toBe("member");
   });
 
   it("a person under the Manager directly: the Manager is the giver and manages the list", async () => {

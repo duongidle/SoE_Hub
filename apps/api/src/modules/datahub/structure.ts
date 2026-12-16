@@ -360,6 +360,8 @@ export const structureOperations = [
     http: { method: "POST", path: "/datahubs/:datahub_id/restore" },
     handler: async (ctx, i) => {
       const acc = await loadDatahubAccess(ctx, i.datahub_id, "owner", { state: "trashed" });
+      // Restoring under a new name is a rename: same rule as `datahub.datahub.update`.
+      if (i.name !== undefined && i.name !== acc.name) assertNotSystem(acc, "đổi tên");
       const limits = await getLimits(ctx.db, ctx.actor.userId);
       const cnt = await ctx.db.execute(sql`SELECT count(*)::int AS n FROM dh_datahubs WHERE /*scope*/ owner_id = ${ctx.actor.userId}::uuid AND deleted_at IS NULL AND NOT quota_exempt`);
       if ((cnt.rows[0] as { n: number }).n >= limits.datahubs) quotaExceeded("datahub", limits.datahubs);

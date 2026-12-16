@@ -35,11 +35,26 @@ export async function giverOf(db: Executor, plan: Pick<PlanRow, "staffId" | "tre
   return m?.leader_id ?? m?.manager_id ?? plan.treeId;
 }
 
+/**
+ * Locks the plan row for the rest of the caller's transaction and reads its followers and list as they are now. The `plan` object a caller holds may
+ * be stale (loaded before the lock), and `writeFollowers` locks the same row FOR UPDATE: so a follower removed by `plan.followers.set` is never put back
+ * on the list from an old copy. FOR NO KEY UPDATE (the lock an UPDATE of the row takes) and not FOR SHARE: callers update the plan row later in the same
+ * transaction (`list_id` below, `touch`), and two FOR SHARE holders that both upgrade would deadlock.
+ * Lock order: every path that changes the occurrences or tasks of a plan takes this lock (or a stronger one on the plan row) BEFORE it touches them
+ * (`plan.save`, `plan.week_break`, `taskOfOccurrence`, the job, `writeFollowers`, `plan.assign` by its UPDATE), so two of them never wait on each other in a circle.
+ */
+export async function lockPlanTeam(db: Executor, planId: string): Promise<{ followers: string[]; listId: string | null }> {
+  const [r] = (await db.execute(sql`/*scope:system*/ SELECT followers, list_id FROM onb_plans WHERE id = ${planId}::uuid FOR NO KEY UPDATE`)).rows as { followers: string[] | null; list_id: string | null }[];
+  return { followers: r?.followers ?? [], listId: r?.list_id ?? null };
+}
+
 /** The team list of a running plan: made on first use, its team follows the plan (Leader manages, the person is a Member, followers follow). */
 export async function ensureList(db: Executor, plan: PlanRow, requestId?: string): Promise<{ listId: string; giverId: string }> {
+  // Fresh followers and list, not the caller's copy (see `lockPlanTeam`); also keeps two runs from both making a list.
+  const team = await lockPlanTeam(db, plan.id);
   const giverId = await giverOf(db, plan);
   const staffId = plan.staffId!;
-  let listId = plan.listId;
+  let listId = team.listId;
   if (listId) {
     const ok = await db.execute(sql`/*scope:system*/ SELECT 1 FROM ws_lists WHERE id = ${listId}::uuid AND deleted_at IS NULL`);
     if (!ok.rows.length) listId = null;
@@ -61,7 +76,7 @@ export async function ensureList(db: Executor, plan: PlanRow, requestId?: string
   }
   await putMember(db, listId, giverId, "manager");
   if (staffId !== giverId) await putMember(db, listId, staffId, "member");
-  for (const f of plan.followers) if (f !== giverId && f !== staffId) await putMember(db, listId, f, "follower");
+  for (const f of team.followers) if (f !== giverId && f !== staffId) await putMember(db, listId, f, "follower");
   return { listId, giverId };
 }
 
@@ -156,6 +171,8 @@ export async function materializePlan(db: Executor, plan: PlanRow, now = new Dat
 
 /** The task of one occurrence, made now when it does not exist yet (a tick or an open of a later one). */
 export async function taskOfOccurrence(db: Executor, plan: PlanRow, occurrenceId: string, requestId?: string): Promise<string | null> {
+  // The plan row before the occurrence row, as every other path (the job, plan.save, week_break): `ensureList` locks the plan, so the reverse order could deadlock.
+  await lockPlanTeam(db, plan.id);
   const [cur] = (await db.execute(sql`/*scope:system*/ SELECT task_id FROM onb_occurrences WHERE id = ${occurrenceId}::uuid`)).rows as { task_id: string | null }[];
   if (cur?.task_id) return cur.task_id;
   const rows = (await db.execute(sql`/*scope:system*/ SELECT ${SELECT_TODO} WHERE o.id = ${occurrenceId}::uuid AND o.task_id IS NULL FOR UPDATE OF o`)).rows as unknown as Todo[];
