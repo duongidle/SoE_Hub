@@ -4,6 +4,8 @@ Cập nhật: 16/12/2026
 
 ## Trạng thái
 
+- 16/12 Giao diện: viên chọn trong `Segmented` (có khay) bo 7px, đồng tâm với khay 10px/đệm 3px. `typecheck`, eslint sạch.
+
 - **Phiên bản: v1 đóng 14/12/2026 (Dương chốt)**: Workhub, Automation, việc dời của v0.1, feedback nội bộ, đợt giao diện V1-U1…U22. Kiểm thử cả bộ chạy 13/12; sửa nhỏ sau đó Dương test tay. Push `dev` và `main`. Việc tiếp theo: `design/update_v1.2.md` (v1.2).
 - v0.1 hoàn thiện 05/12/2026 — mọi test cả bộ pass trên mã `b5e9cfb` (bên dưới).
 - **Thiết kế:** Module 0–12 đã chốt. Module 10 (Workhub) chốt 09/12/2026 trên nền đề xuất của Khuê: `design/module10-workspace.md` (quyết định ở mục 0, ba đợt ở mục 16); các module bị đổi có ghi chú "Đổi bởi Module 10" ở đầu file; `update_v1.2.md` đã gỡ Web Push và bình luận theo dòng (kéo vào Stage 10), thêm mục Module 10. Automation hoãn.

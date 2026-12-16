@@ -67,7 +67,8 @@ export function Segmented<T extends string>({ items, value, onChange, role = "ra
         const itemTone = it.tone ?? (tone === "accent" || base ? "accent" : undefined);
         const cls = cn(
           "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-[130ms] disabled:cursor-not-allowed disabled:opacity-50",
-          "min-h-11 rounded-lg px-[11px] text-xs sm:min-h-7",
+          "min-h-11 px-[11px] text-xs sm:min-h-7",
+          base ? "rounded-lg" : "rounded-[7px]",
           fill && "flex-1",
           on ? cn("font-medium", !base && "shadow-[0_1px_2px_rgba(30,27,58,0.1)]", itemTone ? TONE_ON[itemTone] : "bg-card text-foreground") : base ? "text-muted-foreground hover:bg-muted hover:text-foreground" : "text-muted-foreground hover:text-foreground",
         );
