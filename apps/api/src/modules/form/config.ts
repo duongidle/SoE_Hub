@@ -105,6 +105,27 @@ export function flatten(blocks: Block[]): Flat[] {
 }
 export const questionsOf = (cfg: FormConfig): Question[] => flatten(cfg.blocks).filter((f) => f.block.type === "question").map((f) => f.block as Question);
 
+/**
+ * Ids of the questions a condition may hide (design module7 2.4): their own `show_if` or their group's, or an option of an earlier question
+ * that reveals them or their group. A hidden field (`hidden: true`) is never conditional: it is always written. One rule for the publish check
+ * (a required column behind a condition) and the response summary (who was asked a checkbox).
+ */
+export function conditionalIds(cfg: FormConfig): Set<string> {
+  const flat = flatten(cfg.blocks);
+  const revealed = new Set(flat.flatMap((x) => (x.block.type === "question" ? Object.values((x.block as Question).reveal ?? {}).flat() : [])));
+  const out = new Set<string>();
+  for (const f of flat) {
+    if (f.block.type !== "question" || (f.block as Question).hidden) continue;
+    for (let g: Flat | null = f; g; g = g.group) {
+      if ((g.block as { show_if?: unknown }).show_if || revealed.has(g.block.id)) {
+        out.add(f.block.id);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // conditions (design module7 2.4)
 // ---------------------------------------------------------------------------------------------
