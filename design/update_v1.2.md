@@ -33,8 +33,7 @@
 |---|---|---|
 | Thông báo chung: đính kèm, hẹn giờ gửi, sửa sau khi gửi (nhãn "Đã sửa"), giới hạn 10/ngày, giữ 1 năm riêng | mục 7 | Khi dùng thật thấy cần |
 | Gom thông báo 10 phút, giới hạn 20 thông báo/giờ, tắt thông báo theo đối tượng | mục 5.1, 5.3 | Khi lượng thông báo nhiều |
-| Bản tin buổi sáng: chọn giờ, chọn ngày nhận (hiện cố định 08:00, chỉ bật/tắt) | mục 5.5 | Khi người dùng cần |
-| Loại thông báo: deal mình Leading bị người khác sửa, template Deals đổi, chính sách com mới, kỳ khoá/mở, deal Won chưa chia đủ tỉ lệ | mục 3.2 | Thêm bằng `defineNotification` khi cần |
+| Loại thông báo "Deal Won chưa chia đủ tỉ lệ" (bốn loại còn lại và bản tin chọn giờ/ngày đã làm 16/12, nhánh `feat/notify-v12`) | mục 3.2 | Dời 16/12: người chuyển deal sang Won thường là chính Manager, mà người gây ra không nhận thông báo của mình; `deal.period.review` đã liệt kê `com_below_min` khi chốt kỳ. Làm khi Leader/người khác Manager cũng chốt Won, hoặc Dương muốn nhắc trước lúc chốt kỳ |
 | Admin chỉnh thời hạn giữ thông báo, giới hạn nhắc hẹn/quy tắc | mục 10 | Hiện là hằng số |
 | Phân trang `announcement.list_*` (hiện chỉ `limit`) | mục 7 | Khi danh sách dài |
 
