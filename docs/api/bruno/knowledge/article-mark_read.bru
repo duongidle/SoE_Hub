@@ -1,0 +1,28 @@
+meta {
+  name: knowledge.article.mark_read
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/knowledge/articles/{{id}}/read
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "read": true
+  }
+}
+
+docs {
+  Đánh dấu đã đọc (hoặc bỏ đánh dấu, read=false) một bài đang xuất bản. Trả vị trí bài trong lộ trình của tôi sau khi đổi.
+  Quyền: `knowledge:article:read`.
+}

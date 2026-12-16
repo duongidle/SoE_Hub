@@ -1,0 +1,20 @@
+meta {
+  name: knowledge.path.list
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/knowledge/paths
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Mọi lộ trình đọc (cả đã tắt) để quản lý: tên, đối tượng, các chặng kèm tên bài. Admin và người duyệt Knowledge.
+  Quyền: `knowledge:article:read`.
+}

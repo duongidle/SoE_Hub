@@ -579,6 +579,13 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Thanh trái hai thư viện: `apps/web/src/pages/library/lib-side.tsx` `LibrarySide` (nút chính, ô tìm qua `SideSearchRow` của `apps/web/src/pages/datahub/side-nav.tsx`, nhóm mục; thu gọn thành thanh icon 52px từ `lg`; dưới `lg` nhóm mục ẩn sau nút "Bộ lọc" `lib-filter-toggle`, chọn xong thì đóng). Knowledge `home.tsx` và AI Hub `list.tsx` chỉ truyền nhóm và mục; sửa hành vi thanh ở đây, không sửa từng trang.
 - AI Hub: `apps/web/src/pages/aihub/skill-icon.tsx` `SkillIcon` (ô màu theo nhóm); `list.tsx` `AiHubPage` (khối cách dùng `ah-hero`, thẻ nhóm `ah-groups`, `LibCard` nhận `tile`); `detail.tsx` `SkillRoute` / `SkillPage` = trang đầy đủ ở `/ai-hub/$id` (tab Tổng quan / SKILL.md / Tệp / Phiên bản, cột phải cài đặt, nút quay lại giữ bộ lọc); `upload.tsx` `UploadRoute` / `SkillUploadPage` = trang ở `/ai-hub/tai-len[/$id]` (7 mục + `Rail`, sửa thì nạp bằng `apps/web/src/pages/library/read-for-edit.ts` `readForEdit`: bản đang sửa, không có thì bản đang xuất bản). `knowledge/mine.tsx` Tải lên/Sửa skill chuyển tới trang này.
 
+**R17-SK (server Knowledge, 16/12; quyết định ở `module8-quyet-dinh-khi-code.md` mục R17-SK)**
+- Lộ trình đọc: `apps/api/src/modules/knowledge/paths.ts` = `pathOperations` (`knowledge.path.mine|list|save|delete`, `knowledge.article.mark_read`), `pathView` (một nơi tính chặng, tiến độ, bài tiếp theo), `positionOf` (vị trí bài trong lộ trình của người xem; `article.get` và `mark_read` trả `path`), `myPath`, `readableLive`, `requireManage`. Bảng `reading_paths`, `post_reads`, `post_saves` (`packages/db/src/schema/posts.ts`, migration 0072).
+- Lưu bài: `knowledge.article.bookmark`; danh sách = `knowledge.article.search` `saved=true`; thẻ có `saved`, `words`, `minutes`, `approved_by` (`search.ts` `cardCols` + `CARD_JOINS`: thẻ mới dựng qua `card`, không tự ghép cột). `counts` có `saved`.
+- Số từ, phút đọc: `publish/reading.ts` `readingOf` (một nơi). Người duyệt: `readPost` trả `approved_by`.
+- `ai_fields`: `publish/ai-fields.ts` (`stampAiFields` do `saveDraft` gọi, `aiOf` cho lệnh đọc, `PostKind.derivedFields`). Không ghi `ai_fields`/`ai_source` ở chỗ khác.
+- MCP: `knowledge_path`, `knowledge_mark_read` (`mcp-tools.ts`). Test: `apps/api/test/knowledge-r17.test.ts`, ca `ai_fields` của skill ở `aihub.test.ts`.
+
 **Mẫu làm theo**
 - Test: `apps/api/test/knowledge.test.ts` (kết nối MCP bằng `activeToken` + `/mcp`); skill: `apps/api/test/aihub.test.ts` (zip bằng `jszip`).
 

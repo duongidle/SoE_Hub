@@ -279,3 +279,18 @@ describe("AI Hub skills", () => {
   });
 });
 
+
+describe("AI Hub skills: ai_fields (shared with Knowledge)", () => {
+  it("fields an AI connection saved are marked on the skill; the name and description that come from SKILL.md are not; a person who edits a field takes it out", async () => {
+    const tk = await activeToken(t, org.userA1.id, [], { menus: { aihub: "write" }, name: "claude-skill" });
+    const name = `soan-ai-${uniq()}`;
+    const r = await t.app.inject({ method: "POST", url: "/mcp", headers: { authorization: `Bearer ${tk.token}` }, payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "skill_submit", arguments: { files: pkg(name), group: "sales", version: "1.0.0", tags: ["email"], clients: ["claude_code"] } } } });
+    const id = r.json().result.structuredContent.post_id as string;
+    expect(id).toBeTruthy();
+    const got = await userA1("skill.package.get", { id, source: "working" });
+    expect(got.ai.fields).toEqual(["clients", "files", "group", "tags", "version"]);
+    expect(got.ai.source).toMatchObject({ connection: "claude-skill" });
+    await userA1("skill.package.save", { id, version: "1.0.1", display_name: "Soạn email" });
+    expect((await userA1("skill.package.get", { id, source: "working" })).ai.fields).toEqual(["clients", "files", "group", "tags"]);
+  });
+});

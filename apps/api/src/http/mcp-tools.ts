@@ -633,7 +633,29 @@ const knowledgeGet: ToolDef = {
   need: { menus: ["knowledge"], access: "read" },
   async run(ctx, a) {
     const d = (await ctx.call("knowledge.article.get", { id: a.id })) as Obj;
-    return { id: d.id, state: d.state, author: (d.author as Obj).name, view_count: d.view_count, cover_url: d.cover_url ?? null, attachments: d.attachments, markdown: d.markdown };
+    return { id: d.id, state: d.state, author: (d.author as Obj).name, approved_by: (d.approved_by as Obj | null)?.name ?? null, view_count: d.view_count, minutes: d.minutes, cover_url: d.cover_url ?? null, attachments: d.attachments, path: d.path ?? null, markdown: d.markdown };
+  },
+};
+
+const knowledgePath: ToolDef = {
+  name: "knowledge_path",
+  description: "My Knowledge reading path: the first path for me that still has unread articles (stages with state done/reading/todo, read/total, next article to read). path is null when there is none.",
+  inputSchema: OBJ({}),
+  annotations: { readOnlyHint: true, title: "My reading path" },
+  need: { menus: ["knowledge"], access: "read" },
+  async run(ctx) {
+    return ctx.call("knowledge.path.mine", {});
+  },
+};
+
+const knowledgeMarkRead: ToolDef = {
+  name: "knowledge_mark_read",
+  description: "Mark a published Knowledge article as read by the user (read:false to undo). Call it only when the user says they finished the article; reading it yourself does not count. Returns the article's place in their reading path.",
+  inputSchema: OBJ({ id: { type: "string" }, read: { type: "boolean" } }, ["id"]),
+  annotations: { idempotentHint: true, title: "Mark article read" },
+  need: { menus: ["knowledge"], access: "write" },
+  async run(ctx, a) {
+    return ctx.call("knowledge.article.mark_read", { id: a.id, ...(a.read !== undefined ? { read: a.read } : {}) });
   },
 };
 
@@ -771,5 +793,5 @@ const skillSubmit: ToolDef = {
 };
 
 export function selectiveTools(): ToolDef[] {
-  return [dealsList, dealGet, dealMetrics, rowsQuery, rowsWrite, metricsQuery, reminderCreate, notificationsList, formGet, formSave, formResponses, knowledgeSearch, knowledgeGet, knowledgeSubmit, skillSearch, skillGet, skillSubmit, reviewQueueTool, reviewGetTool, reviewDecideTool, ...workspaceTools()];
+  return [dealsList, dealGet, dealMetrics, rowsQuery, rowsWrite, metricsQuery, reminderCreate, notificationsList, formGet, formSave, formResponses, knowledgeSearch, knowledgeGet, knowledgePath, knowledgeMarkRead, knowledgeSubmit, skillSearch, skillGet, skillSubmit, reviewQueueTool, reviewGetTool, reviewDecideTool, ...workspaceTools()];
 }

@@ -1,0 +1,20 @@
+meta {
+  name: knowledge.path.mine
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/knowledge/paths/mine
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Lộ trình đọc của tôi: lộ trình đầu tiên khớp tôi mà còn bài chưa đọc (chặng, số bài, trạng thái từng chặng, bài tiếp theo, đã đọc/tổng). Null nếu không có.
+  Quyền: `knowledge:article:read`.
+}

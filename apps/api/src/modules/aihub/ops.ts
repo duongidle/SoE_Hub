@@ -11,6 +11,7 @@ import { articleKind } from "../knowledge/kind";
 import { CLIENTS, GROUPS, skillKind, SkillFields, skillMd, withExtras } from "./kind";
 import type { SkillContent } from "./kind";
 import { fileKind, packZip, unpackZip, ZIP_B64_MAX } from "./package";
+import { aiOf } from "../publish/ai-fields";
 
 const Id = z.uuid();
 const k = skillKind;
@@ -137,6 +138,7 @@ export const aihubOperations = [
       const out: Raw = {
         ...head, name: c.name, display_name: c.display_name || null, description: c.description, group: c.group, tags: c.tags, clients: c.clients, package_version: c.version, change_note: c.change_note, replaces: c.replaces,
         tree: c.files.map((f) => ({ path: f.path, size: f.size, type: fileKind(f.path) })), skill_md: skillMd(c)?.content ?? null, install: installFor(c.name || "skill"),
+        ai: aiOf(d.content),
       };
       const dl = await ctx.db.execute(sql`SELECT download_count FROM posts WHERE /*scope:system*/ id = ${i.id}::uuid`);
       out.download_count = Number((dl.rows[0] as Raw | undefined)?.download_count ?? 0);

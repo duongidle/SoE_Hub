@@ -42,6 +42,8 @@ export interface PostKind<C = Record<string, unknown>> {
   perms: { read: Permission; post: Permission; review: Permission };
   /** A facet a Guest needs to read a live post (Knowledge: `for_sale`). Null = guests never read it. */
   guestFacet: string | null;
+  /** Content keys computed from other keys (skill: name and description come from SKILL.md); a save never marks them as AI-filled. */
+  derivedFields?: string[];
   /** Normalises untrusted input into the stored content (partial allowed: a draft may be incomplete). Throws `validation_error`. */
   parse(input: unknown, current: C | null): C;
   summarize(c: C): Summary;

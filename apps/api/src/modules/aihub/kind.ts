@@ -239,6 +239,7 @@ const skill: PostKind<SkillContent> = {
   label: "skill AI Hub",
   perms: { read: "aihub:skill:read", post: "aihub:skill:post", review: "aihub:skill:review" },
   guestFacet: null,
+  derivedFields: ["name", "description"],
   parse,
   summarize: (c) => ({
     title: c.name,

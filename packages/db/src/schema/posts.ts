@@ -108,3 +108,62 @@ export const skillDownloads = pgTable(
   },
   (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("skill_downloads_post_last_idx").on(t.postId, t.lastAt)],
 );
+
+/** "Lưu bài" (R17): one row per person per post they saved. Private to the person. */
+export const postSaves = pgTable(
+  "post_saves",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    savedAt: timestamp("saved_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("post_saves_user_idx").on(t.userId, t.savedAt.desc())],
+);
+
+/** "Đã đọc" (R17): set when the reader presses "Đã đọc" (never when only opening). Progress of a reading path is counted from it. */
+export const postReads = pgTable(
+  "post_reads",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] })],
+);
+
+/**
+ * Reading path of Knowledge (R17): ordered stages, each an ordered list of article ids (kept in `stages`: [{name, article_ids}]).
+ * Audience: `all`, `role` (the person has one of `audience_roles`) or `team` (the person sits in one of the trees `audience_trees`, ids of Managers).
+ * `position` orders paths (the first one that matches a person and still has unread articles is shown to them).
+ */
+export const readingPaths = pgTable(
+  "reading_paths",
+  {
+    ...standardColumns(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    audienceKind: text("audience_kind").notNull().default("all"),
+    audienceRoles: text("audience_roles")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    audienceTrees: uuid("audience_trees")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    stages: jsonb("stages")
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    enabled: boolean("enabled").notNull().default(true),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("reading_paths_position_idx").on(t.position)],
+);

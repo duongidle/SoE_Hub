@@ -1,0 +1,21 @@
+meta {
+  name: knowledge.path.delete
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/knowledge/paths/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá một lộ trình đọc (người đọc không còn thấy; dấu đã đọc của bài giữ nguyên).
+  Quyền: `knowledge:article:read`.
+}

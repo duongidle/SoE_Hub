@@ -5,6 +5,7 @@ import { newId, type Executor } from "@soe/db";
 import type { HandlerCtx } from "../../core/types";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
 import { kindNames, kindOf } from "./kinds";
+import { stampAiFields } from "./ai-fields";
 import type { CheckResult, PostKind, Viewer } from "./types";
 
 /**
@@ -127,7 +128,7 @@ export async function saveDraft(ctx: Ctx, k: PostKind, a: { postId?: string; exp
   if (!v.permissions.has(k.perms.post)) throw new AppError("forbidden", `Bạn không có quyền đăng ${k.label}.`);
   const me = v.userId;
   if (!a.postId) {
-    const content = k.parse(a.input, null);
+    const content = (await stampAiFields(ctx.db, ctx.actor, k, null, k.parse(a.input, null) as Raw)) as Record<string, unknown>;
     const s = k.summarize(content);
     const check = await runCheck(ctx, k, null, me, content);
     const id = newId();
@@ -144,7 +145,7 @@ export async function saveDraft(ctx: Ctx, k: PostKind, a: { postId?: string; exp
   if (a.expectedVersion !== undefined && a.expectedVersion !== post.version) throw new AppError("conflict", "Bài đã bị đổi từ lần tải trước. Tải lại rồi sửa tiếp.", { reason: "stale" });
   const work = await workingVersion(ctx.db, post.id);
   const base = work ?? (await liveVersion(ctx.db, post));
-  const content = k.parse(a.input, base ? base.content : null);
+  const content = (await stampAiFields(ctx.db, ctx.actor, k, base ? base.content : null, k.parse(a.input, base ? base.content : null) as Raw)) as Record<string, unknown>;
   const s = k.summarize(content);
   const check = await runCheck(ctx, k, post.id, me, content);
   let version: number;
@@ -345,6 +346,8 @@ export interface PostDetail {
   markdown: string;
   is_author: boolean;
   can_review: boolean;
+  /** Who approved the version shown (a published or older published one); null for a working copy. `self` = the author published it as a reviewer. */
+  approved_by: { id: string; name: string; at: string | null; self: boolean; via: string | null } | null;
   /** Only for the author and reviewers. */
   check?: CheckResult;
   return_reason?: string | null;
@@ -381,6 +384,7 @@ export async function readPost(ctx: Ctx, k: PostKind, id: string, o: { version?:
     view_count: post.viewCount + (counted ? 1 : 0), version: row.version, version_status: row.status, live_version: post.publishedVersion,
     working: work && (author || work.status === "pending") ? { version: work.version, status: work.status } : null, content: row.content, markdown: k.markdown(row.content),
     is_author: author, can_review: reviewer,
+    approved_by: ["published", "superseded"].includes(row.status) && row.decidedBy ? { id: row.decidedBy, name: await nameOf(ctx.db, row.decidedBy), at: row.decidedAt, self: row.selfPublished, via: row.decidedVia } : null,
   };
   if (privileged) {
     out.check = row.check;
@@ -465,4 +469,4 @@ export async function listMine(ctx: Ctx, k: PostKind, o: { state?: string; limit
   };
 }
 
-for (const t of ["posts", "post_versions", "post_feedback"]) registerOwnedTable(t);
+for (const t of ["posts", "post_versions", "post_feedback", "post_saves", "post_reads"]) registerOwnedTable(t);

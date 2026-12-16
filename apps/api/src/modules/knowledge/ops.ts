@@ -10,6 +10,9 @@ import { skillKind } from "../aihub/kind";
 import { noteOpened } from "../home/recent";
 import { updatedFilterInput } from "../publish/listing";
 import { relatedArticles, searchArticles, suggestTags } from "./search";
+import { pathOperations, positionOf, readableLive } from "./paths";
+import { aiOf } from "../publish/ai-fields";
+import { readingOf } from "../publish/reading";
 import { coverSource, withCovers } from "./cover";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
@@ -21,6 +24,8 @@ const offsetOf = (cursor: string | undefined): number => {
   return n;
 };
 const k = articleKind;
+/** A query-string boolean: "false" and "0" are false (z.coerce.boolean() would read them as true). */
+const boolQ = z.preprocess((x) => (x === "false" || x === "0" ? false : x === "true" || x === "1" ? true : x), z.boolean());
 const fieldsOf = (i: Record<string, unknown>) => {
   const { id: _id, post_version: _pv, check_only: _co, ...fields } = i;
   return fields;
@@ -79,8 +84,11 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
       const v = await viewerOf(ctx);
       const used = (await ctx.db.execute(sql`SELECT p.id, p.live_title AS name, p.live_facets->>'display_name' AS display_name, p.live_facets->>'icon' AS icon FROM posts p
         WHERE /*scope:system*/ ${liveFilter(v, skillKind)} AND p.live_facets->'knowledge_sources' @> ${JSON.stringify([i.id])}::jsonb ORDER BY p.download_count DESC, p.live_at DESC LIMIT 10`)).rows as Record<string, unknown>[];
+      const [saved] = (await ctx.db.execute(sql`SELECT EXISTS (SELECT 1 FROM post_saves /*scope:system*/ WHERE post_id = ${i.id}::uuid AND user_id = ${v.userId}::uuid) AS saved`)).rows as { saved: boolean }[];
+      const [readRow] = (await ctx.db.execute(sql`SELECT EXISTS (SELECT 1 FROM post_reads /*scope:system*/ WHERE post_id = ${i.id}::uuid AND user_id = ${v.userId}::uuid) AS r`)).rows as { r: boolean }[];
       return {
         ...d, content: withBlocks(d.content as unknown as ArticleContent), cover_url: withCover!.cover_url,
+        ...readingOf(articleKind.summarize(d.content).text), saved: !!saved?.saved, read: !!readRow?.r, path: await positionOf(ctx.db, v, i.id), ai: aiOf(d.content),
         attachments: files.map((f) => ({ id: f.id, filename: f.filename, content_type: f.content_type, size_bytes: Number(f.size_bytes) })),
         used_by_skills: used.map((x) => ({ id: x.id, name: x.name, display_name: x.display_name || null, icon: x.icon ?? null })),
       };
@@ -113,7 +121,8 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
       tag: z.string().max(60).optional(),
       author_id: Id.optional(),
       for_sale: z.coerce.boolean().optional(),
-      sort: z.enum(["relevance", "newest", "updated_desc", "updated_asc", "views"]).default("relevance"),
+      saved: boolQ.optional(),
+      sort: z.enum(["relevance", "newest", "updated_desc", "updated_asc", "views", "saved_desc"]).default("relevance"),
       ...updatedFilterInput,
       limit: z.coerce.number().int().min(1).max(50).default(20),
       cursor: z.string().max(20).optional(),
@@ -143,6 +152,24 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
     handler: async (ctx, i) => {
       await loadPost(ctx.db, i.id);
       return { items: await withCovers(covers(ctx), await relatedArticles(ctx, i.id, i.limit)) };
+    },
+  }),
+  defineCommand({
+    name: "knowledge.article.bookmark",
+    summary: "Lưu bài đang xuất bản vào danh sách của tôi (saved=true, mặc định) hoặc bỏ lưu (saved=false). Danh sách đã lưu: knowledge.article.search với saved=true.",
+    description: "Riêng của từng người. Chỉ lưu được bài đang xuất bản mà tôi đọc được; bỏ lưu luôn được.",
+    permission: "knowledge:article:read",
+    aiAllowed: false,
+    audit: "none",
+    input: z.object({ id: Id, saved: z.boolean().default(true) }),
+    http: { method: "POST", path: "/knowledge/articles/:id/bookmark" },
+    handler: async (ctx, i) => {
+      const me = (await viewerOf(ctx)).userId;
+      if (i.saved) {
+        const { post } = await readableLive(ctx, i.id);
+        await ctx.db.execute(sql`INSERT INTO post_saves (post_id, user_id) /*scope:system*/ VALUES (${post.id}::uuid, ${me}::uuid) ON CONFLICT DO NOTHING`);
+      } else await ctx.db.execute(sql`DELETE FROM post_saves /*scope:system*/ WHERE post_id = ${i.id}::uuid AND user_id = ${me}::uuid`);
+      return { id: i.id, saved: i.saved };
     },
   }),
   defineCommand({
@@ -191,7 +218,7 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
   defineQuery({
     name: "knowledge.article.counts",
     summary: "Số bài cho cây danh mục: bài đã xuất bản theo danh mục và loại (đúng phạm vi bài người gọi đọc được như `knowledge.article.search`), và Bài viết của tôi theo trạng thái.",
-    description: "`total`, `by_category`, `by_type`, `for_sale`: bài đang xuất bản người gọi đọc được. `mine`: bài của người gọi (chưa xoá): `draft`, `pending`, `returned`, `published`, `archived` và `total` (không tính lưu trữ), cùng cách chia trạng thái với `knowledge.article.mine`.",
+    description: "`total`, `by_category`, `by_type`, `for_sale`: bài đang xuất bản người gọi đọc được. `saved`: số bài tôi đã lưu mà tôi còn đọc được. `mine`: bài của người gọi (chưa xoá): `draft`, `pending`, `returned`, `published`, `archived` và `total` (không tính lưu trữ), cùng cách chia trạng thái với `knowledge.article.mine`.",
     permission: "knowledge:article:read",
     aiAllowed: true,
     input: z.object({}),
@@ -203,10 +230,12 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
       const by = (key: "category" | "type") => { const o: Record<string, number> = {}; for (const r of rows) if (r[key]) o[r[key]!] = (o[r[key]!] ?? 0) + r.n; return o; };
       const mineRows = (await ctx.db.execute(sql`SELECT CASE WHEN archived_at IS NOT NULL THEN 'archived' ELSE status END AS state, count(*)::int AS n FROM posts
         WHERE /*scope:system*/ author_id = ${v.userId}::uuid AND kind = ${k.kind} AND deleted_at IS NULL GROUP BY 1`)).rows as { state: string; n: number }[];
+      const [sv] = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM post_saves sv JOIN posts p ON p.id = sv.post_id WHERE /*scope:system*/ sv.user_id = ${v.userId}::uuid AND ${liveFilter(v, articleKind)}`)).rows as { n: number }[];
       const mine: Record<string, number> = { draft: 0, pending: 0, returned: 0, published: 0, archived: 0 };
       for (const r of mineRows) mine[r.state] = r.n;
-      return { total: rows.reduce((s, r) => s + r.n, 0), by_category: by("category"), by_type: by("type"), for_sale: rows.filter((r) => r.for_sale).reduce((s, r) => s + r.n, 0), mine: { ...mine, total: mine.draft! + mine.pending! + mine.returned! + mine.published! } };
+      return { total: rows.reduce((s, r) => s + r.n, 0), by_category: by("category"), by_type: by("type"), for_sale: rows.filter((r) => r.for_sale).reduce((s, r) => s + r.n, 0), saved: sv?.n ?? 0, mine: { ...mine, total: mine.draft! + mine.pending! + mine.returned! + mine.published! } };
     },
   }),
+  ...pathOperations(),
   ];
 }

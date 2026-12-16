@@ -1,0 +1,36 @@
+meta {
+  name: knowledge.path.save
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/knowledge/paths
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "id": "{{id}}",
+    "name": "name",
+    "description": "description",
+    "audience": {},
+    "stages": [
+      {}
+    ],
+    "enabled": false,
+    "position": 0
+  }
+}
+
+docs {
+  Tạo lộ trình đọc, hoặc sửa một lộ trình (gửi id, chỉ trường cần đổi). Admin và người duyệt Knowledge.
+  Quyền: `knowledge:article:read`.
+}
