@@ -122,6 +122,9 @@ describe("dependencies", () => {
     expect(ss2.warning).toMatchObject({ code: "starts_before_predecessor_starts", predecessor_at: at(2), successor_at: at(1) });
     g = await userA2("workspace.list.gantt", { id: l });
     expect(g.deps[0]).toMatchObject({ kind: "ss", warning: { code: "starts_before_predecessor_starts" } });
+    // Naming a linked pair again without a kind keeps its kind (the menu "Nối phụ thuộc với…" never resets an ss pair to fs).
+    expect(await userA2("workspace.task.dep.add", { before_id: a.id, after_id: b.id })).toMatchObject({ kind: "ss" });
+    expect((await userA2("workspace.list.gantt", { id: l })).deps[0]).toMatchObject({ kind: "ss" });
     // Finish-to-finish with a later task that has no end gives no warning; a changed kind still refuses a cycle.
     const open = await mk(userA2, l, { name: "Không hạn", due_date: null, priority: null, assignee_id: org.userA2.id });
     expect((await userA2("workspace.task.dep.add", { before_id: a.id, after_id: open.id, kind: "ff" })).warning).toBeNull();

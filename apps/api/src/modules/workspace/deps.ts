@@ -21,7 +21,8 @@ export const WARNING_ENDS_BEFORE_END = "ends_before_predecessor_ends";
 
 const Id = z.uuid();
 const Kind = z.enum(DEP_KINDS);
-export const DepInput = z.object({ before_id: Id, after_id: Id, kind: Kind.default("fs").describe("fs: kết thúc-trước-bắt-đầu (mặc định), ss: bắt đầu-bắt đầu, ff: kết thúc-kết thúc") });
+/** `kind` left out: a new pair is `fs`, a pair already linked keeps its kind (so "link A to B" again never resets an ss or ff pair). */
+export const DepInput = z.object({ before_id: Id, after_id: Id, kind: Kind.optional().describe("fs: kết thúc-trước-bắt-đầu, ss: bắt đầu-bắt đầu, ff: kết thúc-kết thúc. Bỏ trống: cặp mới là fs, cặp đã nối giữ kiểu cũ") });
 export const DepRemoveInput = z.object({ before_id: Id, after_id: Id });
 /** `predecessor_at` / `successor_at`: the two times compared (fs: end of the earlier task and start of the later; ss: both starts; ff: both ends). */
 export const DepWarning = z.object({ code: z.enum([WARNING_STARTS_BEFORE_END, WARNING_STARTS_BEFORE_START, WARNING_ENDS_BEFORE_END]), predecessor_at: z.string(), successor_at: z.string() });
@@ -90,20 +91,21 @@ export async function addDep(ctx: Ctx, i: z.output<typeof DepInput>): Promise<z.
   const after = await loadEditable(ctx, v, i.after_id);
   if (!((before.listId !== null && before.listId === after.listId) || sameRow(before, after))) throw invalid("dep_place", "Hai việc phải cùng list hoặc cùng dòng gắn.");
   const old = (await ctx.db.execute(sql`SELECT kind FROM ws_task_deps /*scope:system*/ WHERE before_id = ${i.before_id}::uuid AND after_id = ${i.after_id}::uuid`)).rows[0] as { kind: DepKind } | undefined;
-  if (old && old.kind !== i.kind) {
+  const kind: DepKind = i.kind ?? old?.kind ?? "fs";
+  if (old && old.kind !== kind) {
     // One kind per pair: naming the pair again with another kind changes the kind (the rights were checked above; the pair already passed the cycle test).
-    await ctx.db.execute(sql`UPDATE ws_task_deps /*scope:system*/ SET kind = ${i.kind} WHERE before_id = ${i.before_id}::uuid AND after_id = ${i.after_id}::uuid`);
-    ctx.audit({ type: "ws_task", id: i.after_id, details: { action: "dep_kind", before_id: i.before_id, from: old.kind, to: i.kind } });
+    await ctx.db.execute(sql`UPDATE ws_task_deps /*scope:system*/ SET kind = ${kind} WHERE before_id = ${i.before_id}::uuid AND after_id = ${i.after_id}::uuid`);
+    ctx.audit({ type: "ws_task", id: i.after_id, details: { action: "dep_kind", before_id: i.before_id, from: old.kind, to: kind } });
   }
   if (!old) {
     if (await reaches(ctx, i.after_id, i.before_id)) throw invalid("dep_cycle", "Nối như vậy tạo vòng: việc trước lại phụ thuộc việc sau.");
     const n = await ctx.db.execute(sql`SELECT (SELECT count(*)::int FROM ws_task_deps /*scope:system*/ WHERE after_id = ${i.after_id}::uuid) AS a, (SELECT count(*)::int FROM ws_task_deps /*scope:system*/ WHERE before_id = ${i.before_id}::uuid) AS b`);
     const c = n.rows[0] as { a: number; b: number };
     if (c.a >= MAX_DEPS || c.b >= MAX_DEPS) throw invalid("dep_limit", `Một việc có tối đa ${MAX_DEPS} phụ thuộc mỗi phía.`);
-    await ctx.db.execute(sql`INSERT INTO ws_task_deps (before_id, after_id, created_by, kind) /*scope:system*/ VALUES (${i.before_id}::uuid, ${i.after_id}::uuid, ${v.userId}::uuid, ${i.kind})`);
-    ctx.audit({ type: "ws_task", id: i.after_id, details: { action: "dep_add", before_id: i.before_id, kind: i.kind } });
+    await ctx.db.execute(sql`INSERT INTO ws_task_deps (before_id, after_id, created_by, kind) /*scope:system*/ VALUES (${i.before_id}::uuid, ${i.after_id}::uuid, ${v.userId}::uuid, ${kind})`);
+    ctx.audit({ type: "ws_task", id: i.after_id, details: { action: "dep_add", before_id: i.before_id, kind } });
   }
-  return { before_id: i.before_id, after_id: i.after_id, kind: i.kind, warning: depWarning(barRowOf(before), barRowOf(after), i.kind) };
+  return { before_id: i.before_id, after_id: i.after_id, kind, warning: depWarning(barRowOf(before), barRowOf(after), kind) };
 }
 
 export async function removeDep(ctx: Ctx, i: z.output<typeof DepRemoveInput>): Promise<{ before_id: string; after_id: string }> {

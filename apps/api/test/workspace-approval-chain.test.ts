@@ -260,6 +260,29 @@ describe("configured approval chain of a list", () => {
     expect((await call("userA1")("workspace.list.get", { id: l.id })).next_approver_ids).toEqual([]);
   });
 
+  it("people already in the chain are not tested again: a list manager still reorders or removes when one of them has left; a newly added person is tested", async () => {
+    const [p1, p2, p3] = [await person("Giu Mot"), await person("Giu Hai"), await person("Giu Ba")];
+    const l = await listWith([p1, p2]);
+    await lock(p1);
+    const swapped = await call("userA1")("workspace.list.update", { id: l.id, version: l.version, next_approver_ids: [p2, p1] });
+    expect(swapped.next_approver_ids).toEqual([p2, p1]);
+    await lock(p3);
+    expect((await fails(call("userA1")("workspace.list.update", { id: l.id, version: swapped.version, next_approver_ids: [p2, p1, p3] }))).details.reason).toBe("person_not_allowed");
+    expect((await call("userA1")("workspace.list.update", { id: l.id, version: swapped.version, next_approver_ids: [p2] })).next_approver_ids).toEqual([p2]);
+  });
+
+  it("next_approvers is empty for a closed task and for a task that needs no approval", async () => {
+    const [p1] = [await person("Dong Mot")];
+    const l = await listWith([p1]);
+    const x: Task = await call("userA1")("workspace.task.create", { name: "Chưa báo xong", assignee_id: org.userA2.id, list_id: l.id });
+    expect((await info(x.id)).next_approvers.map((n) => n.id)).toEqual([p1]);
+    const fresh = await call("userA1")("workspace.task.get", { id: x.id });
+    await call("userA1")("workspace.task.approval.set", { id: x.id, approval: "none", version: fresh.version });
+    expect((await info(x.id)).next_approvers).toEqual([]);
+    await call("userA2")("workspace.task.complete", { id: x.id });
+    expect((await info(x.id)).next_approvers).toEqual([]);
+  });
+
   it("a section's own default approver replaces #1 only; the next approvers still come from the list", async () => {
     const [p1] = [await person("Nhom Mot")];
     const l = await listWith([p1]);

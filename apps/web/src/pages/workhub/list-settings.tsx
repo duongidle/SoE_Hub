@@ -164,7 +164,14 @@ function ApprovalChainSettings({ list, can }: { list: ListDetail; can: boolean }
   const next = list.next_approver_ids ?? [];
   const people = usePeopleByIds([list.default_approver_id, ...next]);
   const nameOf = (id: string | null) => (id ? people.get(id)?.full_name : null);
-  const send = (ids: string[]) => void act(() => patch(`/workspace/lists/${list.id}`, { next_approver_ids: ids, version: list.version }));
+  // One change at a time: each one carries the list version, so a second click before the answer would only meet a version conflict.
+  const [busy, setBusy] = useState(false);
+  const save = (body: Record<string, unknown>) => {
+    setBusy(true);
+    void act(() => patch(`/workspace/lists/${list.id}`, { ...body, version: list.version })).finally(() => setBusy(false));
+  };
+  const send = (ids: string[]) => save({ next_approver_ids: ids });
+  const locked = !can || busy;
   const chosen = [...(list.default_approver_id ? [list.default_approver_id] : []), ...next];
   const num = (n: number) => <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-muted-foreground">{n}</span>;
   return (
@@ -174,7 +181,7 @@ function ApprovalChainSettings({ list, can }: { list: ListDetail; can: boolean }
         <li className="flex min-h-11 items-center gap-2 border-b border-border-soft text-sm" data-testid="chain-default-row">
           {num(1)}
           <span className="min-w-0 flex-1 truncate text-muted-foreground">Người duyệt mặc định</span>
-          <PersonSelect label="Người duyệt mặc định" allowClear onPick={(p) => void act(() => patch(`/workspace/lists/${list.id}`, { default_approver_id: p?.id ?? null, version: list.version }))} trigger={<Button variant="secondary" disabled={!can}><PersonValue id={list.default_approver_id} name={nameOf(list.default_approver_id)} empty="Chưa chọn" plain /></Button>} />
+          <PersonSelect label="Người duyệt mặc định" allowClear onPick={(p) => save({ default_approver_id: p?.id ?? null })} trigger={<Button variant="secondary" disabled={locked}><PersonValue id={list.default_approver_id} name={nameOf(list.default_approver_id)} empty="Chưa chọn" plain /></Button>} />
         </li>
         {next.map((id, i) => {
           const label = `Người duyệt ${i + 2}`;
@@ -183,12 +190,12 @@ function ApprovalChainSettings({ list, can }: { list: ListDetail; can: boolean }
             <li key={id} className="flex min-h-11 items-center gap-2 border-b border-border-soft text-sm last:border-b-0" data-testid="chain-approver-row">
               {num(i + 2)}
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{label}</span>
-              <PersonSelect label={label} excludeIds={chosen} onPick={(p) => { if (p && p.id !== id) send(chainReplace(next, i, p.id)); }} trigger={<Button variant="secondary" disabled={!can}><PersonValue id={id} name={nameOf(id)} empty="Một người" plain /></Button>} />
+              <PersonSelect label={label} excludeIds={chosen} onPick={(p) => { if (p && p.id !== id) send(chainReplace(next, i, p.id)); }} trigger={<Button variant="secondary" disabled={locked}><PersonValue id={id} name={nameOf(id)} empty="Một người" plain /></Button>} />
               {can && (
                 <span className="flex shrink-0 items-center">
-                  <Button variant="ghost" className="!min-h-8 !px-2" disabled={i === 0} aria-label={`Đưa ${who} lên trên`} title="Lên trên" data-testid="chain-up" onClick={() => send(chainMove(next, i, -1))}><ArrowUp size={16} aria-hidden /></Button>
-                  <Button variant="ghost" className="!min-h-8 !px-2" disabled={i === next.length - 1} aria-label={`Đưa ${who} xuống dưới`} title="Xuống dưới" data-testid="chain-down" onClick={() => send(chainMove(next, i, 1))}><ArrowDown size={16} aria-hidden /></Button>
-                  <Button variant="ghost" className="!min-h-8 !px-2" aria-label={`Bỏ ${who} khỏi chuỗi duyệt`} title="Bỏ khỏi chuỗi" data-testid="chain-remove" onClick={() => send(chainRemove(next, i))}><X size={16} aria-hidden /></Button>
+                  <Button variant="ghost" className="!min-h-8 !px-2" disabled={busy || i === 0} aria-label={`Đưa ${who} lên trên`} title="Lên trên" data-testid="chain-up" onClick={() => send(chainMove(next, i, -1))}><ArrowUp size={16} aria-hidden /></Button>
+                  <Button variant="ghost" className="!min-h-8 !px-2" disabled={busy || i === next.length - 1} aria-label={`Đưa ${who} xuống dưới`} title="Xuống dưới" data-testid="chain-down" onClick={() => send(chainMove(next, i, 1))}><ArrowDown size={16} aria-hidden /></Button>
+                  <Button variant="ghost" className="!min-h-8 !px-2" disabled={busy} aria-label={`Bỏ ${who} khỏi chuỗi duyệt`} title="Bỏ khỏi chuỗi" data-testid="chain-remove" onClick={() => send(chainRemove(next, i))}><X size={16} aria-hidden /></Button>
                 </span>
               )}
             </li>
@@ -196,7 +203,7 @@ function ApprovalChainSettings({ list, can }: { list: ListDetail; can: boolean }
         })}
       </ol>
       {can && canAddApprover(list.default_approver_id, next) && (
-        <div><PersonSelect label="Thêm người duyệt" excludeIds={chosen} onPick={(p) => { if (p) send(chainAdd(next, p.id, list.default_approver_id)); }} trigger={<Button variant="ghost" data-testid="chain-add"><Plus size={16} aria-hidden />Thêm người duyệt</Button>} /></div>
+        <div><PersonSelect label="Thêm người duyệt" excludeIds={chosen} onPick={(p) => { if (p) send(chainAdd(next, p.id, list.default_approver_id)); }} trigger={<Button variant="ghost" disabled={busy} data-testid="chain-add"><Plus size={16} aria-hidden />Thêm người duyệt</Button>} /></div>
       )}
       <p className="text-xs text-muted-foreground">Duyệt xong lần lượt từng người; đổi chuỗi chỉ áp cho lần báo xong sau.</p>
     </div>

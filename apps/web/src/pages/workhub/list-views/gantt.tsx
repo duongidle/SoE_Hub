@@ -114,7 +114,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
     setLink(null);
     if (!l) return;
     const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-gantt-task]")?.getAttribute("data-gantt-task");
-    // A pair already linked keeps its kind (a new drag would turn it back into "finish first").
+    // A pair already linked needs no call (the server would keep its kind anyway).
     if (to && to !== l.from && !data?.deps.some((d) => d.before_id === l.from && d.after_id === to)) void moves.addDep(l.from, to);
   };
 

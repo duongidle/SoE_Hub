@@ -62204,8 +62204,8 @@
     "/api/v1/workspace/task-deps": {
       "post": {
         "operationId": "workspace.task.dep.add",
-        "summary": "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
-        "description": "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với kiểu khác thì đổi kiểu, cùng kiểu thì không đổi gì. Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
+        "summary": "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định cho cặp mới), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
+        "description": "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với `kind` khác thì đổi kiểu; cùng kiểu hoặc bỏ trống `kind` thì giữ nguyên (cặp mới bỏ trống `kind` là `fs`). Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
         "tags": [
           "workspace"
         ],
@@ -62243,8 +62243,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "kind": {
-                    "default": "fs",
-                    "description": "fs: kết thúc-trước-bắt-đầu (mặc định), ss: bắt đầu-bắt đầu, ff: kết thúc-kết thúc",
+                    "description": "fs: kết thúc-trước-bắt-đầu, ss: bắt đầu-bắt đầu, ff: kết thúc-kết thúc. Bỏ trống: cặp mới là fs, cặp đã nối giữ kiểu cũ",
                     "type": "string",
                     "enum": [
                       "fs",

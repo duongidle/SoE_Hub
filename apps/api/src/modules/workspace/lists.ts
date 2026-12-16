@@ -259,7 +259,7 @@ export async function updateList(ctx: Ctx, i: z.output<typeof UpdateListInput>):
     const old = l.nextApproverIds ?? [];
     let next: string[];
     if (i.next_approver_ids !== undefined) {
-      await checkNextApprovers(ctx, i.next_approver_ids, first);
+      await checkNextApprovers(ctx, i.next_approver_ids, first, old);
       next = i.next_approver_ids;
     } else next = first ? old.filter((x) => x !== first) : [];
     if (i.next_approver_ids !== undefined || next.length !== old.length) set.nextApproverIds = next;

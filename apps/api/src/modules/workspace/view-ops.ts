@@ -12,9 +12,9 @@ const WRITE = "workspace:task:write" as const;
 export const workspaceViewOperations = [
   defineCommand({
     name: "workspace.task.dep.add",
-    summary: "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
+    summary: "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định cho cặp mới), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
     description:
-      "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với kiểu khác thì đổi kiểu, cùng kiểu thì không đổi gì. Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
+      "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với `kind` khác thì đổi kiểu; cùng kiểu hoặc bỏ trống `kind` thì giữ nguyên (cặp mới bỏ trống `kind` là `fs`). Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
     permission: WRITE,
     aiAllowed: true,
     input: DepInput,

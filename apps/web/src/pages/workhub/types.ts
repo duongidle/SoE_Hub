@@ -79,8 +79,6 @@ export interface TaskDetail extends Task {
   drive: DriveItem[];
   due_request: DueRequest | null;
   approval_info: ApprovalInfo;
-  /** The tasks this one waits for (`before`) and the tasks waiting for it (`after`), only those the caller sees. */
-  deps?: { before: DepTask[]; after: DepTask[] };
   can: { decide: boolean; request_due: boolean; set_approval: boolean; edit_all: boolean; edit_assignee_fields: boolean; complete: boolean; cancel: boolean; reopen: boolean; watch: boolean; fill_description_fields: boolean; fill_result_fields: boolean; fill_review_fields: boolean };
 }
 
@@ -179,8 +177,6 @@ export type DepWarningCode = "starts_before_predecessor_ends" | "starts_before_p
 /** `predecessor_at` / `successor_at`: the two instants the server compared for the kind. */
 export interface DepWarning { code: DepWarningCode; predecessor_at: string; successor_at: string }
 export interface GanttDep { before_id: string; after_id: string; kind: DepKind; warning: DepWarning | null }
-/** One dependency of a task in its detail (`task.get` → `deps`). */
-export interface DepTask { task_id: string; name: string; status: string; kind: DepKind; warning: DepWarning | null }
 export interface GanttData { list_id: string; tasks: GanttTask[]; groups: GanttGroup[]; deps: GanttDep[]; truncated: boolean }
 export type MatrixCellKey = "q1" | "q2" | "q3" | "q4";
 export interface MatrixTask { id: string; name: string; status: string; priority: "high" | "medium" | "low" | null; due_date: string | null; assignee_id: string | null; assignee_name?: string | null; section_id: string | null; version: number; important: boolean; urgent: boolean; overridden: boolean; cell: MatrixCellKey }

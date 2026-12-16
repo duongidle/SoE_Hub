@@ -5,7 +5,7 @@ import { newId, versionedUpdate, wsApprovalSteps, wsTasks, wsTaskWatchers, type 
 import { emitTaskUpdated } from "./events";
 import { assertRequiredFilled, setTaskFields } from "./fields";
 import { generateNext } from "./recurrence";
-import { applyStatus, assertHumanAllowed, assertPeople, diff, loadTask, logHistory, MAX_WATCHERS, rightsOf, TRACKED, watcherIds, type Ctx, type TaskRow } from "./tasks";
+import { applyStatus, assertHumanAllowed, assertPeople, diff, isOpen, loadTask, logHistory, MAX_WATCHERS, rightsOf, TRACKED, watcherIds, type Ctx, type TaskRow } from "./tasks";
 import { recomputePrivacy, taskVisibleSql, viewerOf } from "./visibility";
 
 /**
@@ -40,6 +40,9 @@ export async function approvalOf(db: Executor, t: Pick<TaskRow, "kind" | "assign
   return { value: "required", source: "default" };
 }
 
+/** An approver named in advance (default approver, configured chain) must be an active person who uses Workhub; anyone else is skipped. */
+const USABLE_APPROVER = sql`kind = 'person' AND status = 'active' AND roles && ARRAY['manager','leader','user']::text[]`;
+
 /** Who approves first: the default approver of the section, then of the list, then the giver. Never the receiver; a person who left Workhub is skipped. */
 export async function approverOf(db: Executor, t: Pick<TaskRow, "assignerId" | "assigneeId" | "listId" | "sectionId">): Promise<{ id: string; source: "section" | "list" | "giver" }> {
   const cands: { id: string | null; source: "section" | "list" }[] = [];
@@ -47,15 +50,11 @@ export async function approverOf(db: Executor, t: Pick<TaskRow, "assignerId" | "
   if (t.listId) cands.push({ id: ((await db.execute(sql`SELECT default_approver_id AS id FROM ws_lists WHERE /*scope:system*/ id = ${t.listId}::uuid`)).rows[0] as { id: string | null } | undefined)?.id ?? null, source: "list" });
   for (const c of cands) {
     if (!c.id || c.id === t.assigneeId) continue;
-    const ok = await db.execute(sql`SELECT 1 FROM users WHERE id = ${c.id}::uuid AND kind = 'person' AND status = 'active' AND roles && ARRAY['manager','leader','user']::text[]`);
+    const ok = await db.execute(sql`SELECT 1 FROM users WHERE id = ${c.id}::uuid AND ${USABLE_APPROVER}`);
     if (ok.rows.length > 0) return { id: c.id, source: c.source };
   }
   return { id: t.assignerId, source: "giver" };
 }
-
-export { MAX_LIST_APPROVERS } from "./task-consts";
-
-const USABLE_APPROVER = sql`kind = 'person' AND status = 'active' AND roles && ARRAY['manager','leader','user']::text[]`;
 
 /** The ids among `ids` that are active people who use Workhub (the same test `approverOf` applies to a default approver). */
 async function usableApprovers(db: Executor, ids: string[]): Promise<Set<string>> {
@@ -253,8 +252,12 @@ export async function approvalDetail(ctx: Ctx, id: string, rowId?: string) {
     ctx.db.execute(sql`SELECT s.round, s.kind, s.actor_id, a.full_name AS actor_name, s.approver_id, s.note, s.created_at FROM ws_approval_steps s LEFT JOIN users a ON a.id = s.actor_id
       WHERE /*scope:system*/ s.task_id = ${t.id}::uuid ORDER BY s.created_at, s.id`),
   ]);
-  // The approvers after the current one: while in review, the snapshot taken at "Báo xong" (as "Duyệt" will walk it); before that, what the list would give now.
-  const nextIds = t.status === "review" ? (await chainAhead(ctx.db, t, await currentRound(ctx.db, t.id))).map((x) => x.id) : await approvalChainOf(ctx.db, t, first.id);
+  // The approvers after the current one: while in review, the snapshot taken at "Báo xong" (as "Duyệt" will walk it); before that, for an open task that needs
+  // approval, what the list would give now; none for a closed task or one that needs no approval (nobody is still to come).
+  const nextIds =
+    t.status === "review" ? (await chainAhead(ctx.db, t, await currentRound(ctx.db, t.id))).map((x) => x.id)
+    : isOpen(t.status) && info.value === "required" ? await approvalChainOf(ctx.db, t, first.id)
+    : [];
   const names = nextIds.length > 0 ? new Map(((await ctx.db.execute(sql`SELECT id, full_name FROM users WHERE id = ANY(${`{${nextIds.join(",")}}`}::uuid[])`)).rows as { id: string; full_name: string | null }[]).map((x) => [x.id, x.full_name])) : new Map<string, string | null>();
   return {
     own: t.approval,
@@ -279,15 +282,17 @@ export async function checkApprover(ctx: Ctx, id: string | null | undefined): Pr
 }
 
 /**
- * Validates the next approvers of a list (design 3.9; the count is capped by the input schema at MAX_LIST_APPROVERS - 1): the same people test as the default approver,
- * no duplicate, never the default approver, and only when the list has a default approver (`default` is the value the list will have after the change).
+ * Validates the next approvers of a list (design 3.9; the count is capped by the input schema at MAX_LIST_APPROVERS - 1): no duplicate, never the default approver,
+ * only when the list has a default approver (`defaultApproverId` is the value the list will have after the change), and the people test of the default approver for
+ * the people ADDED now. `kept`: the chain stored before the change; its people were tested when they were added, so reordering or removing others still works when
+ * one of them has since left Workhub or is outside the tree of the list manager who edits now (`chainAhead` skips people who left).
  */
-export async function checkNextApprovers(ctx: Ctx, ids: string[], defaultApproverId: string | null): Promise<void> {
+export async function checkNextApprovers(ctx: Ctx, ids: string[], defaultApproverId: string | null, kept: readonly string[] = []): Promise<void> {
   if (ids.length === 0) return;
   const bad = (reason: string, message: string) => new AppError("validation_error", message, { reason });
   if (!defaultApproverId) throw bad("next_approvers_need_default", "Chọn người duyệt mặc định trước khi thêm người duyệt tiếp theo.");
   if (new Set(ids).size !== ids.length) throw bad("next_approver_duplicate", "Một người chỉ có một chỗ trong chuỗi duyệt.");
   if (ids.includes(defaultApproverId)) throw bad("next_approver_is_default", "Người duyệt mặc định đã là người duyệt đầu tiên của chuỗi.");
-  await assertPeople(ctx, ids);
+  await assertPeople(ctx, ids.filter((x) => !kept.includes(x)));
 }
 
