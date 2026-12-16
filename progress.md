@@ -56,6 +56,16 @@ Cập nhật: 16/12/2026
 - **V1.2-U3 (14/12, chỉ web):** nút quay về trên top bar chỉ còn icon mũi tên, ô cố định 32×32 (title + aria-label "Về …", giữ `crumb-back`); các trang tab của Automation (Tổng quan, Automation, Lượt chạy, Cần xử lý, Mẫu, Kết nối) không có nút (`NO_BACK` ở `shell.tsx`), nên tab đầu cùng x ở mọi tab (1440: 104; Thanh toán và com, Datahub bảng: 144 ở mọi tab). Test: typecheck, lint, đo x bằng ảnh; không e2e.
 - **V1.2-U2 (14/12, chỉ web):** trang danh sách Automation: nhãn "Của tôi" đổi thành "Cá nhân" (nhóm lọc và huy hiệu Loại); nhóm lọc loại chỉ hiện khi người dùng thấy cả hai loại (có automation Quản lý Deal hoặc là Admin/chủ cây), ngược lại ẩn cả nhóm và vạch ngăn, lọc `scope` trên URL bị bỏ qua. `apps/web/src/pages/automation/list.tsx`. Test: typecheck, lint sạch; không e2e (chưa chụp ảnh).
 
+## Đang làm: R17 + 13I, giao diện theo mockup v1.1 Knowledge, AI Hub, Automation (Dương chốt 16/12, "làm hết một lượt")
+
+Quyết định: `module8-quyet-dinh-khi-code.md` R17, `module13-quyet-dinh-khi-code.md` 13I. Mockup trong `design/SoE HUB_giao dien v1/mockups/*-v1.1.html`, ảnh khổ cao `../SoE_hub_mockup_shots/`. Ước tổng 150–250M token (chưa đo).
+- [ ] R17-SK (server Knowledge): lộ trình đọc + đã đọc, Lưu bài, người duyệt, thời gian đọc, `ai_fields` dùng chung cho bài và skill. Migration mới. OpenAPI, Bruno, MCP tool.
+- [ ] R17-SH (server AI Hub + seed): Team chọn, bộ skill + "Cài cả bộ", cảnh báo nguồn cũ, số liệu hero, seed `demo-r17-seed.ts`.
+- [ ] R17-WK (web Knowledge, worktree riêng): trang chủ, đọc bài, soạn bài theo mockup 1–3.
+- [ ] R17-WH (web AI Hub, worktree riêng): trang chủ, chi tiết skill, gửi skill theo mockup 4–6.
+- [ ] 13I-1 (Automation danh sách, server nhỏ + web, worktree riêng); 13I-2 (builder, chạy thử).
+- [ ] R17-E: gộp, e2e các spec bị chạm, chụp so với mockup.
+
 ## Xong: V1.2-F trang chỉnh sửa form theo mockup (PR #6, đã gộp `main` 16/12)
 
 Dương chốt phạm vi 16/12 (`design/module7-quyet-dinh-khi-code.md` mục V1.2-F, gồm quyết định khi code). Mockup: `/mnt/project-files/mockups/form-sidebar/`, `form-steps/` (ngoài repo).
@@ -248,6 +258,8 @@ Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch,
 - `stage2c1:109` phone: nút "Tạo datahub" nằm trong menu "Thao tác của trang" ở 375px (từ 12H-38).
 
 ## Câu hỏi còn mở (chờ Dương)
+
+- R17: lộ trình đọc Knowledge hiện độc lập; có nối vào lộ trình Onboarding (Leader gắn bài) không? Màn quản lý lộ trình đọc và bộ skill dời.
 
 - Lỗi chưa rõ nguyên nhân (chập chờn chưa tái hiện): đã gác, ghi ở `design/chua-ro-nguyen-nhan.md`.
 - Việc giao diện để sau: tab đang chọn ở Onboarding rỗng; nhãn cột lưới cắt không có "…".

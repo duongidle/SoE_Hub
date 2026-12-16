@@ -324,3 +324,9 @@ Mockup: artifact "SoE Hub · Mockup Automation" (thread Mockup lại trang Autom
 - Không đổi: `shell.tsx` (badge menu trái vẫn trỏ `/automation`; hai đường dẫn cũ còn trong regex nhưng đã chuyển hướng nên vô hại), không migration.
 - Kiểm: vitest `automation-hints`, `automation-13fc`, `automation-test-run`, `automation-story` (web), `openapi`; e2e desktop `automation-runs`, `automation-flows`, `automation-builder` (16 pass; phone bỏ qua theo thiết kế); ảnh danh sách, danh sách trống, builder, chạy thử lỗi.
 
+## 13I (16/12/2026): Automation theo mockup v1.1 (Dương duyệt giao diện)
+
+Mockup: `design/SoE HUB_giao dien v1/mockups/mockup-automation-v1.1.html` (Danh sách, Builder, Chạy thử, "Vì sao thiết kế thế này"); ảnh ngoài repo: `../SoE_hub_mockup_shots/auto-1..3.png`.
+
+- **Danh sách:** "Cần bạn xử lý" dạng thẻ (đã có dữ liệu `automation.attention.list`/nhóm lỗi), chia hai nhóm "Quy trình Quản lý Deal" và "Của tôi", mỗi dòng có chuỗi bước dạng chip (Khi… → … → …, "+N bước") lấy từ cùng nguồn câu của thẻ "Luồng này làm gì" (`story.tsx`, một nơi), dải lọc có "Có lỗi", số "N lượt trong 24 giờ · X% chạy tốt" (server tính, một nơi), nút "Nhập JSON" (lệnh `automation.automation.import` đã có), "Bắt đầu nhanh từ mẫu" (`automation.template.list`).
+- **Builder:** top bar nút chữ "Chạy thử", "N chỗ chưa điền" (từ `publish_check`), "Phát hành thay đổi"; dòng "Đang chạy bản N · có thay đổi chưa phát hành"; thẻ "Luồng này làm gì" gọn (một đoạn câu, dòng trạng thái lỗi); ô "Chèn dữ liệu" hiện giá trị mẫu của dòng mẫu đang chọn; chạy thử tô kết quả lên từng bước (xanh chạy, đỏ lỗi, xám không chạy kèm lý do), panel "Kiểm tra" có "Cách sửa" với nút "Áp dụng" cho gợi ý có bản sửa xác định, "Bước này đã định làm", "Deal mẫu đang dùng", "Thử lại bước này".
