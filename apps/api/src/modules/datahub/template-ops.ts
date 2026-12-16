@@ -229,7 +229,8 @@ export async function addTemplateColumn(ctx: CoreCtx, tpl: Template, acc: TableA
  * outside the template layers never holds a role: checked here so that no caller skips it. `changed` false: nothing to do (no role to take off).
  */
 export async function setTemplateColumnRole(ctx: CoreCtx, tpl: Template, acc: TableAccess, col: DhColumn, role: string | null): Promise<{ after: DhColumn; previous: DhColumn | null; changed: boolean }> {
-  if (col.layer === "custom" || col.layer === null) throw new AppError("validation_error", "Cột riêng không giữ vai trò.", { reason: "role_layer" });
+  if (col.layer === "custom") throw new AppError("validation_error", "Cột riêng không giữ vai trò.", { reason: "role_layer" });
+  if (col.layer === null) throw new AppError("validation_error", "Cột này không giữ vai trò.", { reason: "role_layer" });
   let previous: DhColumn | null = null;
   if (role === null) {
     if (!col.role) return { after: col, previous: null, changed: false };

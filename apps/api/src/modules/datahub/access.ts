@@ -74,6 +74,28 @@ export function keyMatch(keys: string[], ids: string[], alias?: string): SQL {
   return sql`(${sql.join(keys.map((k) => sql`(soe_dh_ids(${sql.raw(data)}->${sql.raw(`'${assertColumnKey(k)}'`)}) && ${arr}::text[])`), sql` OR `)})`;
 }
 
+/** Who reads a table, as far as its columns go: what `seesColumn` needs (a `TableAccess` is one; the worker builds one per recipient). */
+export interface ColumnReader {
+  actorId: string;
+  level: Level;
+  viewer: Viewer | null;
+  guest: GuestView | null;
+}
+
+/**
+ * THE rule of `TableAccess.canSeeColumn` (design module4 3.1), callable without loading a table: an ordinary table, every column. A template table: `basic`
+ * everyone; `role` those who hold one of the roles; `team` the Leader and the members of that team (and the table's owner); `custom` ONLY the person who
+ * made it, the owner included.
+ */
+export function seesColumn(who: ColumnReader, c: Pick<DhColumn, "key" | "layer" | "layerRef" | "layerRoles">): boolean {
+  // A Guest sees exactly the columns of the grant (never a personal one: the grant refuses those, and `custom` stays out here too).
+  if (who.guest) return who.guest.columns.has(c.key) && c.layer !== "custom";
+  if (c.layer === null || c.layer === "basic") return true;
+  if (c.layer === "custom") return c.layerRef === who.actorId;
+  if (c.layer === "role") return who.level === "owner" || (c.layerRoles ?? []).some((r) => who.viewer?.roles.includes(r));
+  return who.level === "owner" || c.layerRef === who.actorId || (!!c.layerRef && who.viewer?.leaderId === c.layerRef);
+}
+
 /**
  * Proof that the actor may use one table, at this level. Row and column queries take their table condition from
  * `scope()`, so a row of another table can never be reached with a row id from the request, and the query guard
@@ -97,17 +119,9 @@ export class TableAccess {
     readonly guest: GuestView | null = null,
   ) {}
 
-  /**
-   * Does this person see this column? An ordinary table: every column. A template table (module4 3.1): `basic` everyone; `role` those who hold one of
-   * the roles; `team` the Leader and the members of that team (and the table's owner); `custom` ONLY the person who made it, the owner included.
-   */
+  /** Does this person see this column? The rule is `seesColumn`. */
   canSeeColumn(c: Pick<DhColumn, "key" | "layer" | "layerRef" | "layerRoles">): boolean {
-    // A Guest sees exactly the columns of the grant (never a personal one: the grant refuses those, and `custom` stays out here too).
-    if (this.guest) return this.guest.columns.has(c.key) && c.layer !== "custom";
-    if (c.layer === null || c.layer === "basic") return true;
-    if (c.layer === "custom") return c.layerRef === this.actorId;
-    if (c.layer === "role") return this.level === "owner" || (c.layerRoles ?? []).some((r) => this.viewer?.roles.includes(r));
-    return this.level === "owner" || c.layerRef === this.actorId || (!!c.layerRef && this.viewer?.leaderId === c.layerRef);
+    return seesColumn(this, c);
   }
 
   /**

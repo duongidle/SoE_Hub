@@ -315,8 +315,9 @@ const EXPECTED_REVENUE = { name: "Doanh thu dự kiến", role: "doanh_thu_du_ki
 
 /**
  * Gives the role to the Deals column of the default set, once per tree. Finding a column by NAME is the one exception to "columns by role": the role is new,
- * so no column holds it yet, and the column of the default set carries exactly this name. Only a live currency/number column of the template layers every
- * member sees (`basic`, `role`) with no role is taken: never a person's private column (`custom`) or a team column that happens to carry the name. Nothing
+ * so no column holds it yet, and the column of the default set carries exactly this name. Only a live currency/number column of the tree template's own
+ * layers (`basic`, or `role`, which only the roles it names see) with no role is taken: never a person's private column (`custom`) or a team column that
+ * happens to carry the name. A member who does not see a `role` column is not told about it (the notice names only the columns each person sees). Nothing
  * happens when another column already holds the role or the tree has no such column. Runs as the system (no notification, no "template changed"); the
  * change is written to the audit log with the system account.
  */
