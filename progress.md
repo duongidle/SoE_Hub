@@ -44,6 +44,16 @@ Cập nhật: 14/12/2026
 - **V1.2-U3 (14/12, chỉ web):** nút quay về trên top bar chỉ còn icon mũi tên, ô cố định 32×32 (title + aria-label "Về …", giữ `crumb-back`); các trang tab của Automation (Tổng quan, Automation, Lượt chạy, Cần xử lý, Mẫu, Kết nối) không có nút (`NO_BACK` ở `shell.tsx`), nên tab đầu cùng x ở mọi tab (1440: 104; Thanh toán và com, Datahub bảng: 144 ở mọi tab). Test: typecheck, lint, đo x bằng ảnh; không e2e.
 - **V1.2-U2 (14/12, chỉ web):** trang danh sách Automation: nhãn "Của tôi" đổi thành "Cá nhân" (nhóm lọc và huy hiệu Loại); nhóm lọc loại chỉ hiện khi người dùng thấy cả hai loại (có automation Quản lý Deal hoặc là Admin/chủ cây), ngược lại ẩn cả nhóm và vạch ngăn, lọc `scope` trên URL bị bỏ qua. `apps/web/src/pages/automation/list.tsx`. Test: typecheck, lint sạch; không e2e (chưa chụp ảnh).
 
+## Đang làm: ảnh đại diện (nhánh feat/avatar-upload)
+
+- **Nửa A (server) xong 16/12** (`d33d542` code + test, `aed23c2` OpenAPI/Bruno/bản đồ). Không migration (cột `users.avatar_file_id` có từ 0003). Bản đồ: `ban-do-code.md` Module 1 mục "Ảnh đại diện". Test: `avatar` 7 pass; `files`, `feedback`, `workspace-docs`, `workspace-comments`, `datahub-infra` 56 pass; `openapi`, `registry` pass; typecheck, lint sạch. `ban-do-code` đỏ có từ trước (23 dòng đường dẫn ngắn, ví dụ dòng 89 `components/ui/form.tsx`), không thêm lỗi mới.
+- **Bàn giao cho B (web):** tải ảnh bằng `file.upload.init` (POST `/files`) + PUT bytes + `file.upload.complete` (POST `/files/:id/complete`), rồi:
+  - `account.avatar.set` PUT `/api/v1/me/avatar` body `{file_id}` → `{avatar_file_id}`. Ảnh cũ tự vào thùng rác.
+  - `account.avatar.clear` DELETE `/api/v1/me/avatar` → `{avatar_file_id: null}`.
+  - `people.avatar.list` GET `/api/v1/people/avatars?ids=a,b,c` (≤200 id, trùng tự gộp, >200 → 400) → `{items: [{user_id, url}]}`; chỉ người có ảnh; url inline hạn 1 giờ. Guest chỉ nhận ảnh của mình (id khác bỏ qua, không lỗi). `auth.me` không có ảnh: gọi list với id của mình.
+  - Lỗi đặt ảnh: `validation_error` + `details.reason`: `avatar_invalid` (không có, chưa tải xong, đã xoá, không phải của mình), `avatar_not_image` (không phải png/jpeg/webp theo loại hoặc byte đầu), `avatar_too_large` (>2 MB); `forbidden` `avatar_not_person` (tài khoản dịch vụ). Token cá nhân/AI: `ai_not_allowed`.
+- **Còn lại cho web:** nút đổi/gỡ ảnh ở trang tài khoản (kiểm loại + 2 MB trước khi tải); `Avatar` chung (`apps/web/src/components/ui/person.tsx`) lấy url theo lô (gom id trên trang, cache ~50 phút vì link hạn 1 giờ), ảnh lỗi thì về chữ cái đầu; làm mới ảnh của mình sau khi đặt/gỡ (không có sự kiện SSE cho ảnh).
+
 ## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
 
 **Đã gộp về `dev` (800e721, 13/12), migration 0066–0068 đã chạy trên DB dev (8 automation mẫu: 2 nhắc hạn bật, 6 nháp).** Test sau gộp: vitest automation/journal/notify 179 pass; e2e automation-builder/runs/flows 16 pass.
