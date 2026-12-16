@@ -12906,16 +12906,16 @@
                         },
                         "morning_digest_at": {
                           "type": "string",
-                          "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), HH:MM."
+                          "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), dạng HH:MM, bước 15 phút. Mặc định 08:00."
                         },
                         "morning_digest_days": {
                           "type": "array",
                           "items": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "minimum": 0,
+                            "maximum": 6
                           },
-                          "description": "Các ngày nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy."
+                          "description": "Các ngày trong tuần nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy. Ít nhất một ngày; muốn tắt hẳn thì dùng morning_digest."
                         },
                         "types": {
                           "type": "array",
@@ -13120,15 +13120,17 @@
                           "type": "boolean"
                         },
                         "morning_digest_at": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), dạng HH:MM, bước 15 phút. Mặc định 08:00."
                         },
                         "morning_digest_days": {
                           "type": "array",
                           "items": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "Các ngày trong tuần nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy. Ít nhất một ngày; muốn tắt hẳn thì dùng morning_digest."
                         },
                         "disabled_types": {
                           "type": "array",
