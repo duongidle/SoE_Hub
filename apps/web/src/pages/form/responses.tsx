@@ -1,86 +1,122 @@
-// Step "Phản hồi" (design module7 7, 14; look after Google Forms): numbers on top, then the tabs Tóm tắt / Câu hỏi / Cá nhân.
+// Step "Phản hồi" (design module7 7, 14; V1.2-F mockup): a header card (count, figures, "Mở bảng", the tabs), then Tóm tắt / Câu hỏi / Cá nhân.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Copy, ExternalLink, Share2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/form";
-import { Segmented } from "@/components/ui/segmented";
-import { StatStrip, type StatItem } from "@/components/ui/v2";
-import { ErrorState } from "@/components/ui/states";
+import { Copy, Share2, Table2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button, buttonClass } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState, NoAccessState } from "@/components/ui/states";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
+import { UnderlineTabs } from "@/components/ui/v2";
 import { formatDateTime } from "@soe/shared";
 import { api } from "@/lib/api";
 import { getTable } from "@/lib/datahub/api";
 import { useUrlState } from "@/lib/use-url-state";
+import { cn } from "@/lib/utils";
 import type { FormDetail } from "./model";
-import { fmtNum, type Summary } from "./responses-parts";
+import { fmtNum, isNoAccess, TileSkeleton, type Summary } from "./responses-parts";
 import { PersonTab } from "./responses-person";
 import { QuestionTab } from "./responses-question";
 import { SummaryTab } from "./responses-summary";
 
-const STATE_LABEL: Record<string, string> = { open: "Đang nhận", paused: "Tạm dừng", closed: "Đã đóng", draft: "Nháp", not_started: "Chưa tới giờ mở" };
 const VIEWS = { muc: "tom-tat", cau: "1" };
 type View = "tom-tat" | "cau-hoi" | "ca-nhan";
+const TABS: { value: View; label: string; testid: string }[] = [
+  { value: "tom-tat", label: "Tóm tắt", testid: "resp-tab-tom-tat" },
+  { value: "cau-hoi", label: "Câu hỏi", testid: "resp-tab-cau-hoi" },
+  { value: "ca-nhan", label: "Cá nhân", testid: "resp-tab-ca-nhan" },
+];
 
-/** The "Nhận phản hồi" switch: it sits beside the step tabs in the editor bar (open or pause the form; only a published form that is open or paused can be toggled). */
+/** The "Nhận phản hồi" switch (open or pause a published form). Kept for the editor bar until its status menu replaces it (V1.2-F-B). */
 export function AcceptToggle({ form, reload }: { form: FormDetail; reload?: () => void }) {
   const status = useMutation({ mutationFn: (v: "open" | "paused") => api("POST", `/forms/${form.id}/status`, { status: v }), onSuccess: () => reload?.() });
   const canToggle = form.published_version > 0 && (form.status === "open" || form.status === "paused");
   return <Switch checked={form.status === "open"} disabled={!canToggle || status.isPending} onChange={(v) => status.mutate(v ? "open" : "paused")} label="Nhận phản hồi" className="min-h-0 items-center gap-2 py-0 sm:min-h-0" testid="accept-toggle" />;
 }
 
-/** `onShare` jumps to the Share step (the editor passes it); `reload` re-reads the form after the status changed. */
+const Dot = () => <span aria-hidden className="mx-1.5 text-faint">·</span>;
+
+/** A figure tile of a quiz (average score, pass rate, waiting to be graded). */
+function Tile({ label, testid, children, warn }: { label: string; testid: string; children: ReactNode; warn?: boolean }) {
+  return (
+    <div className="flex min-w-32 flex-col gap-1 rounded-xl bg-muted px-4 py-3" data-testid={testid}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <b className={cn("text-xl font-semibold tabular-nums", warn && "text-warn")}>{children}</b>
+    </div>
+  );
+}
+
+/** `onShare` jumps to the Share step (the editor passes it). */
 export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: () => void; reload?: () => void }) {
   const [{ muc, cau }, setUrl] = useUrlState(VIEWS);
-  const view = (["tom-tat", "cau-hoi", "ca-nhan"].includes(muc) ? muc : "tom-tat") as View;
+  const view = (TABS.some((t) => t.value === muc) ? muc : "tom-tat") as View;
   const none = form.response_count === 0;
   const sum = useQuery({ queryKey: ["form-summary", form.id, form.response_count], queryFn: () => api<Summary>("GET", `/forms/${form.id}/responses/summary`), enabled: !none });
   const table = useQuery({ queryKey: ["form-table", form.table_id], queryFn: () => getTable(form.table_id!), enabled: !!form.table_id });
   const link = `${window.location.origin}/f/${form.code}`;
   const copy = () => { void navigator.clipboard?.writeText(link).then(() => notify.ok("Đã sao chép link")); };
-  const tableTo = table.data ? { to: "/datahub/bang/$tableId" as const, params: { tableId: table.data.id } } : null;
   const s = sum.data;
-  const canToggle = form.published_version > 0 && (form.status === "open" || form.status === "paused");
   const qn = Number(cau) || 1;
-  const stats: StatItem[] = [
-    { label: "Phản hồi", testid: "stat-total", value: <span data-testid="response-count"><span className="sr-only">Tổng </span>{form.response_count}<span className="sr-only"> phản hồi</span></span>, sub: <><span data-testid="stat-questions">{s?.question_count ?? "—"} câu hỏi</span>{s?.today ? <span className="ml-2 font-medium text-ok" data-testid="stat-today">+{s.today} hôm nay</span> : null}</> },
-  ];
-  if (s?.quiz) {
-    stats.push({ label: "Điểm trung bình", testid: "stat-avg", value: s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<span className="ml-0.5 text-sm font-medium text-muted-foreground">/{fmtNum(s.quiz.max_score ?? 0)}</span></>, sub: s.quiz.pass_rate !== null ? `Đạt ${fmtNum(s.quiz.pass_rate)}%` : undefined });
-    if (s.quiz.pending > 0) stats.push({ label: "Chờ chấm", testid: "stat-pending", value: <span className="text-warn">{s.quiz.pending}</span> });
-  } else {
-    stats.push({ label: "Phản hồi gần nhất", testid: "stat-last", value: <span className="text-base">{formatDateTime(s?.last_at ?? form.last_response_at)}</span> });
-  }
+  const last = s?.last_at ?? form.last_response_at;
 
-  return (
-    <div className="flex flex-col gap-4">
-      <StatStrip label="Kết quả phản hồi" testid="resp-stats" items={stats} />
-      <div className="flex flex-wrap items-center gap-3">
-        {!none && <Segmented role="tab" label="Xem phản hồi" value={view} onChange={(v) => setUrl({ muc: v })} items={[{ value: "tom-tat", label: "Tóm tắt", testid: "resp-tab-tom-tat" }, { value: "cau-hoi", label: "Câu hỏi", testid: "resp-tab-cau-hoi" }, { value: "ca-nhan", label: "Cá nhân", testid: "resp-tab-ca-nhan" }]} />}
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          {!canToggle && <Badge tone="muted">{STATE_LABEL[form.state] ?? form.state}</Badge>}
-          {tableTo && <Link {...tableTo} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium hover:bg-muted sm:min-h-8" data-testid="open-table"><ExternalLink size={14} aria-hidden />Mở bảng</Link>}
-        </div>
-      </div>
-
-      {none ? (
-        <div className="rounded-card border border-dashed border-border bg-card px-4 py-12 text-center" data-testid="responses-empty">
-          <div aria-hidden className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Share2 size={26} /></div>
-          <h3 className="text-base font-semibold">Chưa có phản hồi</h3>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">{form.published_version === 0 ? "Xuất bản form rồi gửi link cho người cần điền, phản hồi sẽ hiện ở đây." : "Gửi link cho người cần điền, phản hồi sẽ hiện ở đây ngay khi họ nộp."}</p>
-          <div className="mt-4 flex justify-center gap-2">
-            <Button onClick={copy} data-testid="empty-copy-link"><Copy size={14} aria-hidden /> Sao chép link form</Button>
-            {onShare && <Button variant="secondary" onClick={onShare} data-testid="empty-share">Chia sẻ</Button>}
+  const hero = (
+    <section className="overflow-hidden rounded-card bg-card shadow-surface" aria-label="Kết quả phản hồi" data-testid="resp-stats">
+      <div className="flex flex-wrap items-center gap-4 px-5 py-5 sm:gap-6 sm:px-7 sm:pt-6">
+        <div className="min-w-0 flex-1" data-testid="stat-total">
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-[36px] font-semibold leading-tight tabular-nums" data-testid="response-count"><span className="sr-only">Tổng </span>{form.response_count}<span className="sr-only"> phản hồi</span></span>
+            <span aria-hidden className="text-base font-medium text-muted-foreground">phản hồi</span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center text-[13px] text-muted-foreground">
+            {sum.isLoading ? <Skeleton className="h-3.5 w-56" /> : (
+              <>
+                <span data-testid="stat-questions">{s?.question_count ?? "—"} câu hỏi</span>
+                {s?.today ? <><Dot /><span className="font-medium text-ok" data-testid="stat-today">+{s.today} hôm nay</span></> : null}
+                {last && <><Dot /><span data-testid="stat-last">Gần nhất <span className="tabular-nums">{formatDateTime(last)}</span></span></>}
+              </>
+            )}
           </div>
         </div>
-      ) : sum.error ? <ErrorState error={sum.error} onRetry={() => void sum.refetch()} /> : !s ? <p className="text-xs text-muted-foreground">Đang tải…</p> : (
-        <>
-          {view === "tom-tat" && <SummaryTab sum={s} onOpenQuestion={(n) => setUrl({ muc: "cau-hoi", cau: String(n) })} />}
-          {view === "cau-hoi" && (s.questions.length ? <QuestionTab formId={form.id} sum={s} index={qn} onIndex={(n) => setUrl({ cau: String(n) })} /> : <p className="text-xs text-muted-foreground">Form chưa có câu hỏi nối với bảng.</p>)}
-          {view === "ca-nhan" && <PersonTab formId={form.id} total={s.total} questionCount={s.question_count || s.questions.length} tableId={form.table_id} hasTasks={!!form.options.tasks?.enabled} />}
-        </>
-      )}
-    </div>
+        {s?.quiz && (
+          <div className="flex flex-wrap gap-3">
+            <Tile label="Điểm trung bình" testid="stat-avg">{s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<small className="ml-1 text-[13px] font-medium text-muted-foreground">/ {fmtNum(s.quiz.max_score ?? 0)}</small></>}</Tile>
+            <Tile label="Tỉ lệ đạt" testid="stat-pass">{s.quiz.pass_rate === null ? "—" : `${fmtNum(s.quiz.pass_rate)}%`}</Tile>
+            {s.quiz.pending > 0 && <Tile label="Chờ chấm" testid="stat-pending" warn>{s.quiz.pending}</Tile>}
+          </div>
+        )}
+        {table.data && <Link to="/datahub/bang/$tableId" params={{ tableId: table.data.id }} className={buttonClass({ variant: "secondary", className: "self-start" })} data-testid="open-table"><Table2 size={14} aria-hidden />Mở bảng</Link>}
+      </div>
+      {!none && <UnderlineTabs label="Xem phản hồi" items={TABS} value={view} onChange={(v) => setUrl({ muc: v })} className="h-12 items-end justify-center gap-8 border-b-0 border-t px-4 sm:px-7 [&>button]:mb-0" />}
+    </section>
   );
+
+  let body: ReactNode;
+  if (none) {
+    body = (
+      <div className="rounded-card bg-card px-4 py-12 text-center shadow-surface" data-testid="responses-empty">
+        <div aria-hidden className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Share2 size={26} /></div>
+        <h3 className="text-base font-semibold">Chưa có phản hồi</h3>
+        <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">{form.published_version === 0 ? "Xuất bản form rồi gửi link cho người cần điền, phản hồi sẽ hiện ở đây." : "Gửi link cho người cần điền, phản hồi sẽ hiện ở đây ngay khi họ nộp."}</p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Button onClick={copy} data-testid="empty-copy-link"><Copy size={14} aria-hidden /> Sao chép link form</Button>
+          {onShare && <Button variant="secondary" onClick={onShare} data-testid="empty-share">Chia sẻ</Button>}
+        </div>
+      </div>
+    );
+  } else if (sum.error) {
+    body = isNoAccess(sum.error) ? <NoAccessState hint="Chỉ chủ form xem được kết quả phản hồi." /> : <ErrorState error={sum.error} onRetry={() => void sum.refetch()} />;
+  } else if (!s) {
+    body = view === "tom-tat"
+      ? <div className="flex flex-col gap-4"><Skeleton className="h-9 w-80 max-w-full" /><TileSkeleton /></div>
+      : <div className="flex flex-col gap-4" aria-busy="true" aria-label="Đang tải"><Skeleton className="h-14 w-full rounded-card" /><Skeleton className="h-80 w-full rounded-card" /></div>;
+  } else if (view === "tom-tat") {
+    body = <SummaryTab sum={s} onOpenQuestion={(n) => setUrl({ muc: "cau-hoi", cau: String(n) })} />;
+  } else if (view === "cau-hoi") {
+    body = s.questions.length ? <QuestionTab formId={form.id} sum={s} index={qn} onIndex={(n) => setUrl({ cau: String(n) })} /> : <p className="text-xs text-muted-foreground">Form chưa có câu hỏi nối với bảng.</p>;
+  } else {
+    body = <PersonTab formId={form.id} total={s.total} questionCount={s.question_count || s.questions.length} tableId={form.table_id} hasTasks={!!form.options.tasks?.enabled} />;
+  }
+
+  return <div className="flex flex-col gap-4">{hero}{body}</div>;
 }
