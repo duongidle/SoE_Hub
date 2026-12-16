@@ -74,7 +74,7 @@ const CategoryLabel = ({ a }: { a: ArticleCard }) => (
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
     <li className="flex gap-4 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="article-card">
-      <Link to="/knowledge/$id" params={{ id: a.id }} tabIndex={-1} aria-hidden className="w-28 shrink-0 self-start overflow-hidden rounded-lg sm:w-52"><ArticleCover url={a.cover_url} category={a.category} iconSize={22} className="rounded-lg" /></Link>
+      <Link to="/knowledge/$id" params={{ id: a.id }} tabIndex={-1} aria-hidden aria-label={a.title} className="w-28 shrink-0 self-start overflow-hidden rounded-lg sm:w-52"><ArticleCover url={a.cover_url} category={a.category} iconSize={22} className="rounded-lg" /></Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <CategoryLabel a={a} />
         <TitleLink a={a} className="line-clamp-2 text-base leading-snug font-semibold" />
@@ -90,7 +90,7 @@ function Featured({ lead, next }: { lead: ArticleCard; next: ArticleCard[] }) {
   return (
     <section aria-label="Bài nổi bật" className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-testid="kn-featured-block">
       <article className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="kn-featured">
-        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden className="overflow-hidden rounded-lg"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-lg" /></Link>
+        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden aria-label={lead.title} className="overflow-hidden rounded-lg"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-lg" /></Link>
         <CategoryLabel a={lead} />
         <TitleLink a={lead} className="text-[22px] leading-tight font-bold sm:text-[26px]" />
         <p className="line-clamp-3 text-[15px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{lead.summary}</p>

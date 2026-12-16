@@ -103,9 +103,10 @@ test("AI Hub: thẻ skill có lệnh cài; bấm tên mở trang skill có cách
   await expect(card).toBeVisible();
   await expect(card).toContainText("Chấm BANT");
   await shot(user(), "aihub-list");
-  await up.getByRole("tab", { name: "Claude Desktop" }).click();
+  const platforms = up.getByTestId("lib-tree").getByRole("navigation", { name: "Nền tảng" }); // since U19 the platform filter is in the left sidebar
+  await platforms.getByRole("button", { name: "Claude Desktop" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toHaveCount(0);
-  await up.getByRole("tab", { name: "Claude Code" }).click();
+  await platforms.getByRole("button", { name: "Claude Code" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toBeVisible();
   await up.getByTestId("skill-card").filter({ hasText: SKILL() }).getByRole("link", { name: SKILL() }).click(); // redesign 16/12: the card opens the full skill page (was a drawer)
   await expect(up.getByTestId("skill-name")).toHaveText(SKILL());
