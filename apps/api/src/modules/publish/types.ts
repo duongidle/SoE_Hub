@@ -1,4 +1,4 @@
-import type { Permission } from "@soe/shared";
+import type { Actor, Permission } from "@soe/shared";
 import type { Executor } from "@soe/db";
 
 /** A rule result with a structure an AI can act on (design module8 2). */
@@ -54,4 +54,6 @@ export interface PostKind<C = Record<string, unknown>> {
   fileIds(c: C): string[];
   /** Runs just before a version goes live (approval or self-publish); throws to stop it (skill: one live skill per name). */
   beforePublish?(ctx: { db: Executor; postId: string }, c: C): Promise<void>;
+  /** Runs once a version is live, in the same transaction (article: tell the authors of skills that cite it). `actor` is the one who published it. */
+  afterPublish?(ctx: { db: Executor; postId: string; authorId: string; version: number; title: string; actor: Actor }, c: C): Promise<void>;
 }

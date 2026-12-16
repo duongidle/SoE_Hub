@@ -45,6 +45,7 @@ export const NOTIFICATION_TYPES = {
   postPending: "post.pending",
   postApproved: "post.approved",
   postReturned: "post.returned",
+  skillSourceUpdated: "skill.source_updated",
   feedbackNew: "feedback.new",
   feedbackUpdate: "feedback.update",
   automationChangedByAdmin: "automation.changed_by_admin",
@@ -553,6 +554,8 @@ defineNotification({ type: NOTIFICATION_TYPES.postPending, category: "library", 
   action: { resolveOn: [{ event: "post.review.decided", objects: (ev) => [{ type: "post", id: (ev.payload as { post_id: string }).post_id }] }] },
   render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.postApproved, category: "library", label: "Bài của bạn được duyệt", description: "Bài bạn đăng đã được duyệt và xuất bản.", render: () => null });
+/** Redesign 16/12: a Knowledge article that a published skill cites as a source got a new version; sent to the skill's author by `articleKind.afterPublish`. */
+defineNotification({ type: NOTIFICATION_TYPES.skillSourceUpdated, category: "library", label: "Bài nguồn của skill có bản mới", description: "Một bài Knowledge mà skill của bạn lấy làm nguồn vừa có bản mới, để bạn xem có cần cập nhật skill không.", render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.postReturned, category: "library", label: "Bài của bạn bị trả lại", description: "Bài bạn đăng bị trả lại kèm lý do để sửa.", priority: "important", render: () => null });
 
 /** Feedback (design module11 2): to the handlers of the inbox (new feedback, the sender wrote again); to the sender (a reply, a new status). Sent by `modules/feedback`. */

@@ -89,3 +89,22 @@ export const postFeedback = pgTable(
   },
   (t) => [primaryKey({ columns: [t.postId, t.userId] })],
 );
+
+/**
+ * Who downloaded a skill (redesign 16/12): one row per person, kept apart from `posts.download_count`, which counts every download.
+ * The skill page shows "người đang dùng" (distinct people) and the few who downloaded last.
+ */
+export const skillDownloads = pgTable(
+  "skill_downloads",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    firstAt: timestamp("first_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    lastAt: timestamp("last_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index("skill_downloads_post_last_idx").on(t.postId, t.lastAt)],
+);

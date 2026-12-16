@@ -188,4 +188,71 @@ describe("AI Hub skills", () => {
   it("a Guest cannot read AI Hub", async () => {
     expect((await fails(guestSale("skill.package.search", {}))).code).toBe("forbidden");
   });
+
+  it("the skill page fields: stored and returned, rule-based warnings and errors, secrets scanned", async () => {
+    const name = `trang-${uniq()}`;
+    const plain = await userA1("skill.package.submit", { ...base(name), check_only: true });
+    expect((plain.warnings as { code: string }[]).map((w) => w.code)).toEqual(expect.arrayContaining(["prompts_missing", "example_missing", "side_effects_missing"]));
+    const bad = await userA1("skill.package.submit", {
+      ...base(name), check_only: true, side_effects: "writes", sample_prompts: ["x".repeat(201)],
+      example: { user_says: "Soạn email cho khách", steps: [{ text: "Đọc mẫu" }], result_file: "examples/khong-co.md" },
+      knowledge_sources: [randomUUID()],
+    });
+    expect((bad.errors as { code: string }[]).map((e) => e.code)).toEqual(expect.arrayContaining(["stop_required", "prompt_too_long", "example_result_file_missing", "source_invalid"]));
+    const key = "ghp_" + "a1b2c3d4e5f6g7h8i9j0k1";
+    const leak = await userA1("skill.package.submit", { ...base(name), check_only: true, stop_conditions: [`Dừng khi thấy ${key}`] });
+    expect((leak.errors as { code: string }[]).map((e) => e.code)).toContain("secret_found");
+    const full = {
+      icon: "mail", sample_prompts: ["Soạn email chào hàng cho khách Hoa Sen", "  Soạn email chào hàng cho khách Hoa Sen  "],
+      example: { user_says: "Soạn email cho khách giả Công ty Hoa Sen", steps: [{ text: "Đọc mẫu email", detail: "references/mau.md" }, { text: "Điền tên khách" }], result_file: "references/mau.md" },
+      stop_conditions: ["Trước khi gửi email cho khách"], side_effects: "writes",
+    };
+    const sent = await userA1("skill.package.submit", { ...base(name), ...full });
+    expect(sent.check.errors).toEqual([]);
+    expect((sent.check.warnings as { code: string }[]).map((w) => w.code)).not.toEqual(expect.arrayContaining(["prompts_missing"]));
+    await mgrA("review.decide", { post_id: sent.post_id, decision: "approve" });
+    const got = await userA2("skill.package.get", { id: sent.post_id });
+    expect(got).toMatchObject({ icon: "mail", side_effects: "writes", stop_conditions: ["Trước khi gửi email cho khách"], knowledge_sources: [], users_count: 0, recent_users: [] });
+    expect(got.sample_prompts).toEqual(["Soạn email chào hàng cho khách Hoa Sen"]);
+    expect(got.example.steps).toEqual([{ text: "Đọc mẫu email", detail: "references/mau.md" }, { text: "Điền tên khách", detail: "" }]);
+    expect(((await userA2("skill.package.search", { q: name })).items as { id: string; icon: string }[]).find((x) => x.id === sent.post_id)?.icon).toBe("mail");
+    expect(((await userA2("skill.package.search", { q: "Hoa Sen" })).items as { id: string }[]).map((x) => x.id)).toContain(sent.post_id);
+  });
+
+  it("users_count counts people, not downloads; the last downloaders come newest first", async () => {
+    const name = `dem-${uniq()}`;
+    const sent = await userA1("skill.package.submit", base(name));
+    await mgrA("review.decide", { post_id: sent.post_id, decision: "approve" });
+    await userA2("skill.package.download", { id: sent.post_id });
+    await userA2("skill.package.download", { id: sent.post_id });
+    await mgrA("skill.package.download", { id: sent.post_id });
+    const got = await userA1("skill.package.get", { id: sent.post_id });
+    expect(got.download_count).toBe(3);
+    expect(got.users_count).toBe(2);
+    expect((got.recent_users as { id: string }[]).map((u) => u.id)).toEqual([org.mgrA.id, org.userA2.id]);
+  });
+
+  it("a source article: listed on the skill, the skill listed on the article, and a new article version tells the skill author", async () => {
+    const PARA = "Bảng giá gia hạn áp dụng cho khách giả Công ty Hoa Sen: giảm ba phần trăm khi gia hạn trước hạn ba mươi ngày, không cộng dồn với ưu đãi khác. ";
+    const doc = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Giá" }] }, { type: "paragraph", content: [{ type: "text", text: PARA.repeat(3) }] }] };
+    const a = await userA1("knowledge.article.save", { title: `Giá gia hạn ${uniq()}`, summary: "Cách tính giá gia hạn.", body: doc, category: "business", type: "guide", tags: ["gia"] });
+    await userA1("knowledge.article.submit", { id: a.post_id });
+    await mgrA("review.decide", { post_id: a.post_id, decision: "approve" });
+    const name = `nguon-${uniq()}`;
+    const sk = await userA2("skill.package.submit", { ...base(name), knowledge_sources: [a.post_id, a.post_id] });
+    expect(sk.check.errors).toEqual([]);
+    await mgrA("review.decide", { post_id: sk.post_id, decision: "approve" });
+    const got = await userA1("skill.package.get", { id: sk.post_id });
+    expect((got.knowledge_sources as { id: string; title: string }[]).map((x) => x.id)).toEqual([a.post_id]);
+    expect(((await userA1("knowledge.article.get", { id: a.post_id })).used_by_skills as { id: string }[]).map((x) => x.id)).toEqual([sk.post_id]);
+    const seen = async () => (((await userA2("notification.list", { limit: 100 })).items as { type: string }[]).filter((n) => n.type === "skill.source_updated")).length;
+    const before = await seen();
+    await userA1("knowledge.article.submit", { id: a.post_id, summary: "Cách tính giá gia hạn, bản mới." });
+    await mgrA("review.decide", { post_id: a.post_id, decision: "approve" });
+    expect(await seen()).toBe(before + 1);
+    expect(await (async () => (((await userA1("notification.list", { limit: 100 })).items as { type: string }[]).filter((n) => n.type === "skill.source_updated")).length)()).toBe(0);
+    const again = await userA2("skill.package.submit", { id: sk.post_id, change_note: "Cập nhật theo bài nguồn", version: "1.0.1", check_only: true });
+    expect((again.warnings as { code: string }[]).map((w) => w.code)).toContain("source_updated_since");
+  });
 });
+

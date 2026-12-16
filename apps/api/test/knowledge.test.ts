@@ -301,4 +301,47 @@ describe("cover image (V1.2-K1)", () => {
     expect((await call("knowledge_search", { q: word })).items[0].cover_url).toBe("https://anh.vidu.vn/m.png");
     expect((await call("knowledge_get", { id })).cover_url).toBe("https://anh.vidu.vn/m.png");
   });
+
+  it("structured blocks (Nắm nhanh, ví dụ, hỏi đáp, câu hỏi AI) are stored, checked by rules, searchable and in the Markdown; old content gets empty blocks", async () => {
+    const body = doc(longText("Khách gia hạn trước hạn được giảm 3% trên giá niêm yết Zircon. "));
+    const blocks = {
+      key_facts: [{ value: "3%", label: "Giảm khi gia hạn sớm", sub: "Trước hạn 30 ngày" }, { value: "45 ngày", label: "Hạn thanh toán" }],
+      facts_note: "Không cộng dồn với ưu đãi khác.",
+      examples: [{ title: "Gia hạn sớm", intro: "Khách giả Công ty Hoa Sen", lines: [{ label: "Giá niêm yết", value: "100.000.000 ₫" }, { label: "Giảm 3%", value: "-3.000.000 ₫" }], result: { label: "Khách trả", value: "97.000.000 ₫" } }],
+      faq: [{ q: "Có cộng dồn không?", a: "Không." }, { q: "   ", a: "  " }],
+      ai_prompt: "Tính giá gia hạn cho khách 30 user",
+    };
+    const dry = await userA1("knowledge.article.submit", { ...art({ body }), ...blocks, check_only: true });
+    expect(dry.ok).toBe(true);
+    const warns = (dry.warnings as { code: string; path: string }[]).filter((w) => w.code === "fact_not_in_body");
+    expect(warns.map((w) => w.path)).toEqual(["key_facts.1"]);
+    const bad = await userA1("knowledge.article.submit", {
+      ...art({ body }), check_only: true,
+      key_facts: [{ value: "3%", label: "" }], examples: [{ title: "Thiếu kết quả", lines: [{ label: "A", value: "" }] }], faq: [{ q: "Hỏi mà chưa trả lời", a: "" }], ai_prompt: "x".repeat(201),
+    });
+    expect(bad.ok).toBe(false);
+    expect((bad.errors as { code: string }[]).map((e) => e.code)).toEqual(expect.arrayContaining(["fact_incomplete", "example_result_required", "example_line_incomplete", "faq_incomplete", "ai_prompt_long"]));
+    const id = await publish(userA1, { body, ...blocks });
+    const got = await userA2("knowledge.article.get", { id });
+    expect(got.content.key_facts).toHaveLength(2);
+    expect(got.content.faq).toEqual([{ q: "Có cộng dồn không?", a: "Không." }]);
+    expect(got.content.examples[0].result).toEqual({ label: "Khách trả", value: "97.000.000 ₫" });
+    expect(got.content.ai_prompt).toBe("Tính giá gia hạn cho khách 30 user");
+    expect(got.markdown).toContain("## Nắm nhanh");
+    expect(got.markdown.indexOf("## Nắm nhanh")).toBeLessThan(got.markdown.indexOf("## Ví dụ tính từng bước"));
+    expect(got.markdown).toContain("## Câu hỏi thường gặp");
+    expect(got.used_by_skills).toEqual([]);
+    expect(((await userA2("knowledge.article.search", { q: "Hoa Sen" })).items as { id: string }[]).map((x) => x.id)).toContain(id);
+    const plain = await publish(userA1);
+    await t.c.db.db.execute(sql`UPDATE post_versions SET content = content - 'key_facts' - 'facts_note' - 'examples' - 'faq' - 'ai_prompt' WHERE /*scope:system*/ post_id = ${plain}::uuid`);
+    const old = await userA2("knowledge.article.get", { id: plain });
+    expect(old.content).toMatchObject({ key_facts: [], facts_note: "", examples: [], faq: [], ai_prompt: "" });
+  });
+
+  it("a key or token inside a block is an error", async () => {
+    const key = "ghp_" + "a1b2c3d4e5f6g7h8i9j0k1";
+    const r = await userA1("knowledge.article.submit", { ...art(), faq: [{ q: "Key là gì?", a: `Dùng ${key}` }], check_only: true });
+    expect((r.errors as { code: string; path: string }[]).find((e) => e.code === "secret_found")?.path).toBe("blocks");
+  });
 });
+
