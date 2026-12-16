@@ -26457,6 +26457,333 @@
         ]
       }
     },
+    "/api/v1/onboarding/plans/{plan_id}/submissions": {
+      "get": {
+        "operationId": "onboarding.plan.submissions",
+        "summary": "Bài nộp của nhân sự trong lộ trình (tab \"Bài nộp\"): mỗi form gắn vào việc của lộ trình một nhóm, chỉ các dòng có cột người điền là nhân sự, mới nhất trước, kèm cột của Leader. Chỉ đọc.",
+        "description": "Ai xem được lộ trình (Manager của cây, Leader trực tiếp, người được chia sẻ, chính nhân sự) thì đọc được. Server đọc bảng của form bằng quyền chủ form (không theo quyền Datahub của người xem, không chia sẻ bảng cho ai) và lọc theo cột người điền (`filler_column` của việc chia sẻ bảng, mặc định \"Người điền\"). Gỡ người theo dõi thì mất quyền ngay. Bỏ qua form đã xoá hoặc bảng đã xoá. Không gửi `form_id`: mọi form, mỗi form trang đầu; gửi `form_id` + `cursor` (lấy `next_cursor` của form đó): trang tiếp của một form. Lộ trình mẫu hoặc chưa gắn người: danh sách rỗng. File đính kèm chỉ có tên (người xem không có quyền bảng nên không tải được).",
+        "tags": [
+          "onboarding"
+        ],
+        "x-command-name": "onboarding.plan.submissions",
+        "x-ai-allowed": true,
+        "x-permission": "onboarding:path:read",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Chỉ một form (để lấy trang tiếp).",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Chỉ một form (để lấy trang tiếp)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`next_cursor` của form `form_id`.",
+              "type": "string",
+              "maxLength": 2000
+            },
+            "description": "`next_cursor` của form `form_id`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "plan_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "staff_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "forms": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "form_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "form_name": {
+                                "type": "string"
+                              },
+                              "table_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "filler_column": {
+                                "type": "string",
+                                "description": "Cột Người dùng chọn ra bài của nhân sự (mặc định \"Người điền\")."
+                              },
+                              "reason": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "missing_filler_column"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "`missing_filler_column`: bảng không có cột Người dùng tên `filler_column` nên không lọc được bài của nhân sự; `rows` rỗng."
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "description": "Kiểu cột Datahub."
+                                    },
+                                    "result_type": {
+                                      "description": "Cột tính (công thức, tra cứu, gộp): kiểu kết quả.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "as_text": {
+                                      "type": "boolean",
+                                      "description": "Giá trị đã là chữ để hiển thị: Người dùng = tên người (kèm thuộc tính), Liên kết = tên dòng, Đính kèm = tên file (không có link tải)."
+                                    },
+                                    "display": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "Cách hiện số (số lẻ, đơn vị) như ở lưới."
+                                    },
+                                    "precision": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "leader": {
+                                      "type": "boolean",
+                                      "description": "Cột của Leader (nhận xét, đánh giá): `leader_columns` của việc."
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "name",
+                                    "type",
+                                    "result_type",
+                                    "as_text",
+                                    "display",
+                                    "precision",
+                                    "leader"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "total": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "rows": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "created_at": {
+                                      "type": "string"
+                                    },
+                                    "updated_at": {
+                                      "type": "string"
+                                    },
+                                    "values": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "Theo `key` của cột. Lựa chọn = tên lựa chọn; cột `as_text` = chữ; còn lại = giá trị lưu (số, ngày ISO, true/false)."
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "created_at",
+                                    "updated_at",
+                                    "values"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "next_cursor": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "form_id",
+                              "form_name",
+                              "table_id",
+                              "filler_column",
+                              "reason",
+                              "columns",
+                              "total",
+                              "rows",
+                              "next_cursor"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "plan_id",
+                        "staff_id",
+                        "forms"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/onboarding/plans": {
       "post": {
         "operationId": "onboarding.plan.create",

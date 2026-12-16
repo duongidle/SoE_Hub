@@ -8,6 +8,7 @@ import type { HandlerCtx } from "../../core/types";
 import { CheckpointIn, checkpointOperations, copyCheckpoints, readCheckpoints, writeCheckpoints } from "./checkpoints";
 import { applyGrants } from "./grants";
 import { overviewOperations } from "./overview";
+import { submissionOperations } from "./submissions";
 import { DONE_AT, TASK_JOIN, cancelPlanTasks, closePlanList, materializePlan, noticeTo, syncListFollowers, syncTasks, taskOfOccurrence } from "./workhub";
 import { applyStatus, changeStatus, loadTask } from "../workspace/tasks";
 import { viewerOf } from "../workspace/visibility";
@@ -173,6 +174,7 @@ const touch = (ctx: Ctx, id: string) => ctx.db.execute(sql`/*scope:system*/ UPDA
 export const onboardingOperations = [
   ...checkpointOperations,
   ...overviewOperations,
+  ...submissionOperations,
   defineCommand({
     name: "onboarding.plan.create",
     summary: "Tạo lộ trình từ đầu (nháp hoặc mẫu), có thể kèm luôn giai đoạn, tuần, việc.",

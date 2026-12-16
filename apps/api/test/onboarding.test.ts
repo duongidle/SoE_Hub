@@ -549,3 +549,129 @@ describe("onboarding v1.2: followers (share a plan)", () => {
     expect((await leader("onboarding.plan.get", { plan_id: other.id })).staff_id).toBeNull();
   });
 });
+
+/**
+ * V1.2 tab "Bài nộp": whoever sees a plan reads the submissions of its person, read as the owner of each form and cut to that person by the
+ * filler column; nothing of the table is shared with the viewer. One form table holds the rows of two people on two plans of the same Leader.
+ */
+describe("onboarding v1.2: submissions", () => {
+  let staff1: string;
+  let staff2: string;
+  let planA: string;
+  let planB: string;
+  let shared: Awaited<ReturnType<typeof leaderForm>>;
+  let bare: { id: string; tableId: string };
+  const subs = (who: typeof leader, planId: string, extra: Record<string, unknown> = {}) => who("onboarding.plan.submissions", { plan_id: planId, ...extra });
+  const formOf = (r: any, id: string) => r.forms.find((f: any) => f.form_id === id);
+  const answers = (f: any) => f.rows.map((r: any) => r.values[f.columns.find((c: any) => c.name === "Câu trả lời").key]);
+  const planWith = (formId: string, bareId?: string) => ({
+    stages: [{ name: "Tháng 1", weeks: [{ name: "W1", items: [
+      { name: "Thu hoạch", weekday: 1, form_id: formId, share_table: true, leader_columns: ["Nhận xét của leader", "Đánh giá"] },
+      ...(bareId ? [{ name: "Khảo sát", weekday: 2, form_id: bareId }] : []),
+    ] }] }],
+  });
+  const submit = (userId: string, text: string) => as(t, userId, "web")("form.response.submit", { code: shared.code, answers: { tl: text }, attempt_id: randomUUID() });
+
+  beforeAll(async () => {
+    const db = t.c.db.db;
+    const mk = async (key: string) => {
+      const [u] = await db.insert(users).values({ email: `${key}.${org.tag}@base.vn`, fullName: `Nhân sự ${key} ${org.tag}`, roles: ["user"], status: "active", passwordHash: "x" }).returning({ id: users.id });
+      await db.insert(orgMemberships).values({ userId: u!.id, managerId: org.mgrA.id, leaderId: org.leaderA.id });
+      return u!.id;
+    };
+    staff1 = await mk("bn1");
+    staff2 = await mk("bn2");
+    shared = await leaderForm();
+    await leader("datahub.column.create", { table_id: shared.tableId, name: "Đánh giá", type: "single_select", config: { options: [{ name: "Đúng" }, { name: "Cần sửa" }, { name: "Sai" }] } });
+    // A form of the Leader without the hidden "Người điền": its table cannot be cut to one person.
+    const dh = await leader("datahub.datahub.create", { name: `DH ${randomUUID().slice(0, 8)}` });
+    const f = await leader("form.form.create", { name: `Khảo sát ${randomUUID().slice(0, 6)}`, datahub_id: dh.id });
+    await leader("form.form.save_draft", { form_id: f.id, config: { schema: "soe-form/1", title: "Khảo sát", description: "", appearance: {}, blocks: [q("tl", "long_text", "Câu trả lời")] } });
+    await leader("form.question.create_columns", { form_id: f.id });
+    await leader("form.form.publish", { form_id: f.id });
+    bare = { id: f.id, tableId: f.table_id };
+    planA = (await leader("onboarding.plan.create", { name: `Bài nộp A ${randomUUID().slice(0, 6)}`, structure: planWith(shared.id, bare.id) })).id;
+    planB = (await leader("onboarding.plan.create", { name: `Bài nộp B ${randomUUID().slice(0, 6)}`, structure: planWith(shared.id) })).id;
+    await leader("onboarding.plan.assign", { plan_id: planA, staff_id: staff1, start_date: START, followers: [leader2Id] });
+    await leader("onboarding.plan.assign", { plan_id: planB, staff_id: staff2, start_date: START });
+    for (const text of ["Bài 1 của A", "Bài 2 của A", "Bài 3 của A"]) await submit(staff1, text);
+    await submit(staff2, "Bài của B");
+    // The Leader corrects in their own table (design module9 5).
+    const mine = (await leader("datahub.row.list", { table_id: shared.tableId, limit: 50, search: "Bài 2 của A" })).items as { id: string; version: number }[];
+    await leader("datahub.row.update", { table_id: shared.tableId, row_id: mine[0]!.id, data: { "Nhận xét của leader": "Cần thêm ví dụ", "Đánh giá": "Cần sửa" }, version: mine[0]!.version });
+    await drainOutbox(t);
+  });
+
+  it("the Manager of the tree, the direct Leader and a follower each read only the person's rows, newest first, with the leader's columns (timed)", async () => {
+    for (const who of [as(t, org.mgrA.id, "web"), leader, leader2]) {
+      const t0 = Date.now();
+      const r = await subs(who, planA);
+      expect(Date.now() - t0).toBeLessThan(2000);
+      expect(r.staff_id).toBe(staff1);
+      expect(r.forms.map((f: any) => f.form_id)).toEqual([shared.id, bare.id]);
+      const f = formOf(r, shared.id);
+      expect(f.reason).toBeNull();
+      expect(f.total).toBe(3);
+      expect(answers(f)).toEqual(["Bài 3 của A", "Bài 2 của A", "Bài 1 của A"]);
+      expect(JSON.stringify(f.rows)).not.toContain("Bài của B");
+      expect(f.columns.map((c: any) => c.name)).not.toContain("Người điền");
+      const byName = Object.fromEntries(f.columns.map((c: any) => [c.name, c]));
+      expect(byName["Nhận xét của leader"].leader).toBe(true);
+      expect(byName["Đánh giá"].leader).toBe(true);
+      expect(byName["Câu trả lời"].leader).toBe(false);
+      const corrected = f.rows[1].values;
+      expect(corrected[byName["Nhận xét của leader"].key]).toBe("Cần thêm ví dụ");
+      expect(corrected[byName["Đánh giá"].key]).toBe("Cần sửa"); // the option's name, not its id
+    }
+  });
+
+  it("the viewers got nothing of the table: no share row for the Manager or the follower", async () => {
+    const rows = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT grantee_id FROM dh_shares s JOIN dh_tables tb ON tb.datahub_id = s.datahub_id WHERE tb.id = ${shared.tableId}::uuid`)).rows as { grantee_id: string }[];
+    const grantees = rows.map((r) => r.grantee_id);
+    expect(grantees).toContain(staff1); // the person, by the plan (design module9 2)
+    expect(grantees).not.toContain(leader2Id);
+    expect(grantees).not.toContain(org.mgrA.id);
+    expect((await fails(leader2("datahub.row.list", { table_id: shared.tableId }))).code).toBe("not_found");
+  });
+
+  it("the person reads only their own rows; someone who does not see the plan gets not_found", async () => {
+    const own = formOf(await subs(as(t, staff1, "web"), planA), shared.id);
+    expect(answers(own)).toEqual(["Bài 3 của A", "Bài 2 của A", "Bài 1 của A"]);
+    expect(answers(formOf(await subs(as(t, staff2, "web"), planB), shared.id))).toEqual(["Bài của B"]);
+    expect((await fails(subs(as(t, staff2, "web"), planA))).code).toBe("not_found");
+    expect((await fails(subs(as(t, org.userA2.id, "web"), planA))).code).toBe("not_found");
+    expect((await fails(subs(as(t, org.leaderB.id, "web"), planA))).code).toBe("not_found");
+  });
+
+  it("a follower of plan A does not see plan B (the other person on the same form)", async () => {
+    expect((await fails(subs(leader2, planB))).code).toBe("not_found");
+  });
+
+  it("a form whose table has no filler column is listed without rows and says why", async () => {
+    const f = formOf(await subs(leader, planA), bare.id);
+    expect(f).toMatchObject({ reason: "missing_filler_column", filler_column: "Người điền", rows: [], total: 0, next_cursor: null });
+  });
+
+  it("pages one form with its cursor", async () => {
+    const first = formOf(await subs(leader, planA, { limit: 2 }), shared.id);
+    expect(answers(first)).toEqual(["Bài 3 của A", "Bài 2 của A"]);
+    expect(first.total).toBe(3);
+    expect(first.next_cursor).toBeTruthy();
+    const next = await subs(leader, planA, { form_id: shared.id, cursor: first.next_cursor, limit: 2 });
+    expect(next.forms).toHaveLength(1);
+    expect(answers(next.forms[0])).toEqual(["Bài 1 của A"]);
+    expect(next.forms[0].next_cursor).toBeNull();
+    expect((await fails(subs(leader, planA, { cursor: first.next_cursor }))).details.reason).toBe("cursor_needs_form");
+    expect((await fails(subs(leader, planA, { form_id: randomUUID() }))).code).toBe("not_found");
+  });
+
+  it("a plan with nobody on it has no submissions", async () => {
+    const tpl = await leader("onboarding.plan.create", { name: `Mẫu ${randomUUID().slice(0, 6)}`, is_template: true, structure: planWith(shared.id) });
+    expect((await subs(leader, tpl.id)).forms).toEqual([]);
+  });
+
+  it("removing the follower takes the submissions away at once", async () => {
+    await leader("onboarding.plan.followers.set", { plan_id: planA, followers: [] });
+    expect((await fails(subs(leader2, planA))).code).toBe("not_found");
+  });
+});

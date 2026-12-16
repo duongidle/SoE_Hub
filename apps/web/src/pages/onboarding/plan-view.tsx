@@ -19,6 +19,7 @@ import { usePageChrome } from "@/lib/page-chrome";
 import type { PageAction } from "@/lib/page-actions";
 import { CP_TONE, OPS, OpenTaskContext, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
 import { JourneyTab } from "./journey";
+import { SubmissionsTab } from "./submissions";
 import { FormRequiredDialog, formNeededOf, type FormNeeded } from "../workhub/form-required";
 // The Workhub task drawer: the same component Workhub opens (module10 5.2). Loaded when a task is opened.
 const TaskPanel = lazy(() => import("../workhub/task-panel").then((m) => ({ default: m.TaskPanel })));
@@ -289,7 +290,9 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const prog = useProgress(planId, plan.data?.status !== "draft" && !!plan.data?.staff_id);
   const refresh = useRefresh(planId);
   const [{ muc }, setUrl] = useUrlState(VIEWS);
-  const tab = (["journey", "today", "results"].includes(muc) ? muc : "journey") as "journey" | "today" | "results";
+  // "Bài nộp" is a tab of the staff page only (design module9 7): the person sees their own rows in their tables.
+  const tabs = manage ? ["journey", "today", "results", "submissions"] : ["journey", "today", "results"];
+  const tab = (tabs.includes(muc) ? muc : "journey") as "journey" | "today" | "results" | "submissions";
   const [dlg, setDlg] = useState<"finish" | "stop" | "share" | null>(null);
   const [openTask, setOpenTask] = useState<string | null>(null);
   // A task with a form is finished by handing in the form (design 5.2): the server refuses the tick and names the form, so the person is sent there.
@@ -319,7 +322,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
     <OpenTaskContext.Provider value={setOpenTask}>
     <div data-testid="onb-plan-view" className="flex flex-col gap-4">
       {formNeed && <FormRequiredDialog form={formNeed} onClose={() => setFormNeed(null)} onReturn={refresh} />}
-      <SubBarTabs label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }]} />
+      <SubBarTabs label="Mục của lộ trình" value={tab} onChange={(v) => setUrl({ muc: v })} items={[{ value: "journey", label: "Hành trình" }, { value: "today", label: "Hôm nay" }, { value: "results", label: manage ? "Kết quả" : "Kết quả của tôi" }, ...(manage ? [{ value: "submissions" as const, label: "Bài nộp" }] : [])]} />
       <PlanTopActions items={actions} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -333,6 +336,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
       {tab === "journey" && <JourneyTab plan={p} prog={prog.data} manage={manage} canTick={canTick} canBreak={manage && p.can_edit && active} breakBusy={brk.isPending} onBreak={(no, isBreak) => brk.mutate({ week_no: no, is_break: isBreak })} onTick={onTick} goToday={() => setUrl({ muc: "today" })} who={me?.user.full_name ?? ""} />}
       {tab === "today" && <TodayTab plan={p} canTick={canTick} onTick={onTick} goJourney={() => setUrl({ muc: "journey" })} self={!manage} />}
       {tab === "results" && <ResultsTab plan={p} prog={prog.data} manage={manage} refresh={refresh} />}
+      {tab === "submissions" && <SubmissionsTab planId={p.id} />}
       {dlg === "finish" && <FinishDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
       {dlg === "stop" && <StopDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
       {dlg === "share" && <ShareDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
