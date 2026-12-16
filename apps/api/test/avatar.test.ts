@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { files, newId } from "@soe/db";
 import { isOperationAllowedForAutomation } from "../src/modules/automation/policy";
 import { AVATAR_MAX_BYTES } from "../src/modules/system/avatar";
+import { registerFileGate } from "../src/modules/system/file-gate";
 import { as, fails } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { devHeaders, makeApp, type TestApp } from "./helpers";
@@ -93,7 +94,29 @@ describe("avatar: set and clear your own picture", () => {
     // Declared png, but the bytes are a jpeg / a text file.
     expect(await reason(await addFile(org.userB1.id, { bytes: JPEG, contentType: "image/png" }))).toBe("avatar_not_image");
     expect(await reason(await addFile(org.userB1.id, { bytes: Buffer.from("not an image at all"), contentType: "image/webp" }))).toBe("avatar_not_image");
+    // RIFF header without WEBP at offset 8 (a WAV, say).
+    const wav = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0x24, 0, 0, 0]), Buffer.from("WAVEfmt ")]);
+    expect(await reason(await addFile(org.userB1.id, { bytes: wav, contentType: "image/webp" }))).toBe("avatar_not_image");
     expect(await avatarOf(org.userB1.id)).toBeNull();
+  });
+
+  it("setting the current picture again after it was deleted is refused, not reported as set", async () => {
+    const me = as(t, org.admin2.id);
+    const f = await addFile(org.admin2.id);
+    await me("account.avatar.set", { file_id: f });
+    await t.c.db.db.execute(sql`UPDATE files SET deleted_at = now() WHERE /*scope:system*/ id = ${f}::uuid`);
+    const e = await fails(me("account.avatar.set", { file_id: f }));
+    expect(e.code).toBe("validation_error");
+    expect(e.details.reason).toBe("avatar_invalid");
+  });
+
+  it("a service account has no picture", async () => {
+    const sa = await as(t, org.admin.id)("auth.service_account.create", { name: "Máy chia deal", scopes: ["system:whoami"] });
+    const f = await addFile(sa.id);
+    const e = await fails(as(t, sa.id)("account.avatar.set", { file_id: f }));
+    expect(e.code).toBe("forbidden");
+    expect(e.details.reason).toBe("avatar_not_person");
+    expect((await fails(as(t, sa.id)("account.avatar.clear", {}))).details.reason).toBe("avatar_not_person");
   });
 
   it("AI connections and automations cannot set or clear a picture", async () => {
@@ -130,6 +153,16 @@ describe("avatar: links for many people", () => {
     const v = (await t.c.db.db.execute(sql`SELECT version FROM files WHERE /*scope:system*/ id = ${f1}::uuid`)).rows[0] as { version: number };
     await as(t, org.mgrA.id)("file.delete", { id: f1, version: v.version });
     expect((await listIds(as(t, org.userA2.id), [org.mgrA.id]))).toEqual([]);
+  });
+
+  it("a picture hidden by a file gate is left out of the list for others", async () => {
+    const hidden = new Set<string>();
+    registerFileGate(async (ctx, fileId) => (hidden.has(fileId) && ctx.actor.userId !== org.leaderB.id ? "hidden" : "ok"));
+    const f = await addFile(org.leaderB.id);
+    await as(t, org.leaderB.id)("account.avatar.set", { file_id: f });
+    expect((await listIds(as(t, org.userA2.id), [org.leaderB.id])).map((x) => x.user_id)).toEqual([org.leaderB.id]);
+    hidden.add(f);
+    expect(await listIds(as(t, org.userA2.id), [org.leaderB.id])).toEqual([]);
   });
 
   it("GET /people/avatars takes up to 200 ids", async () => {

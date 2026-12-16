@@ -33,21 +33,14 @@ export function imageBytesMatch(contentType: string, head: Buffer): boolean {
   return false;
 }
 
-/** The first `n` bytes of a stored object (fewer when it is shorter). Stops reading once it has them. */
+/**
+ * The first `n` bytes of a stored object (fewer when it is shorter). Reads the WHOLE object on purpose: the S3 driver's `read` pipes the
+ * response into a PassThrough, so stopping early and destroying the stream leaves the S3 socket open and out of the pool. The size is
+ * already checked (at most 2 MB) before this runs, so reading it all is cheap (same way as `import-job.ts`, `file-docs.ts`).
+ */
 async function readHead(storage: StorageDriver, key: string, n: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  let got = 0;
-  const stream = storage.read(key);
-  try {
-    for await (const c of stream) {
-      const b = Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array);
-      chunks.push(b);
-      got += b.length;
-      if (got >= n) break;
-    }
-  } finally {
-    stream.destroy();
-  }
+  for await (const c of storage.read(key) as AsyncIterable<Buffer>) chunks.push(Buffer.from(c));
   return Buffer.concat(chunks).subarray(0, n);
 }
 
@@ -100,8 +93,9 @@ export function avatarOperations(cfg: Config, storage: StorageDriver) {
       http: { method: "PUT", path: "/me/avatar" },
       handler: async (ctx, i) => {
         const me = await lockSelf(ctx);
-        if (me.avatar_file_id === i.file_id) return { avatar_file_id: i.file_id };
+        // Checked even when it is the current picture: a picture deleted since then is refused, not reported as set.
         await checkAvatarFile(ctx.db, storage, ctx.actor.userId, i.file_id);
+        if (me.avatar_file_id === i.file_id) return { avatar_file_id: i.file_id };
         await writeAvatar(ctx, i.file_id);
         await trashOld(ctx, me.avatar_file_id);
         ctx.audit({ type: "user", id: ctx.actor.userId, details: { avatar_file_id: i.file_id, previous_file_id: me.avatar_file_id } });
