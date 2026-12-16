@@ -106,3 +106,12 @@
 - NFC ở nơi ghi: nhãn lựa chọn và nhãn câu hỏi của form (`form/config.ts`), tên lựa chọn (`OptionSchema`, `OptionIn`), tên cột (`DhNameSchema`) đều `.normalize("NFC")`, nên chuỗi NFD từ file ngoài không còn gây `option_missing` khi publish. Test: `form.test.ts` khối "nhãn dài và chuỗi NFD".
 
 - **Bỏ điểm trung bình gộp mọi form (Dương 14/12, V1-U8):** con số gộp điểm của nhiều bài kiểm tra khác nhau vô nghĩa. Bỏ thẻ "Điểm trung bình" ở đầu danh sách form (còn 3 thẻ: Đang nhận, Phản hồi 7 ngày, Chờ chấm) và bỏ trường `stats.avg_score` của `form.form.list` (`ListStats`; `listStats` ở `ops.ts` thành hàm đồng bộ, không còn truy vấn). Đã grep MCP, dashboard, Bruno: không nơi nào khác dùng. Giữ điểm trung bình theo từng form: thẻ danh sách (`avg_score`/`avg_score_max` của từng form), tóm tắt phản hồi, màn chấm bài.
+
+## V1.2-F: trang chỉnh sửa form theo mockup (Dương chốt phạm vi 16/12/2026)
+- Mockup đã duyệt (ngoài repo): thanh thuộc tính bước Thiết kế; các bước Thiết lập, Chia sẻ, Phản hồi (bản v5 kiểu Google Forms). Thay bố cục của mục "Trang Kết quả phản hồi kiểu Google Forms, nửa web (05/12)": Tóm tắt thành lưới 3 cột theo phần; công tắc "Nhận phản hồi" thành menu trạng thái trên top bar ở mọi bước (Đang nhận/Tạm dừng/Đã đóng; form chưa xuất bản hiện "Nháp", menu khoá). Mọi bước rộng 1120px.
+- **Đổi so với Module 7 mục 7:** biểu đồ tóm tắt từng câu KHÔNG dùng engine chỉ số Module 3; tính tiếp trong `grade.ts` `questionStats` (đã có từ 05/12, vài truy vấn cho cả form). Lý do: đang chạy, có test, Module 3 phải dựng một chỉ số cho mỗi câu. Mất đi: số tóm tắt không đưa lên dashboard được.
+- Giữ "Bỏ thay đổi" và "Có thay đổi chưa xuất bản" trên top bar (mục 2.2; mockup không vẽ), chỉ hiện khi có thay đổi chưa xuất bản.
+- Thêm dòng mờ "Nhận thông báo khi có phản hồi mới" (Sắp có) ở Thiết lập > Nhận phản hồi (mục 14 yêu cầu; trước đó chưa có).
+- QR: đã có từ V1-E (`qrcode-generator`) trong menu ⋯; đưa ra nút ở thẻ Link, theo đúng link đang hiện, thêm tải ảnh PNG (vẽ ở trình duyệt).
+- Dời: thống kê câu Liên kết dòng (phải đọc tên bản ghi ở bảng khác). Cắt: "khoảng nhiều nhất" của câu ngày; ô Trạng thái trong Thiết lập > Chung (trùng menu top bar); chip giờ nhanh (dùng bộ chọn thời gian chung).
+- Không có Sonnet trong phiên: mỗi bước F-A…F-E một agent code (Opus) trong worktree riêng, Opus điều phối rà diff và gộp; một agent rà riêng trước PR.

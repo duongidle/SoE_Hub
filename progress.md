@@ -44,6 +44,17 @@ Cập nhật: 14/12/2026
 - **V1.2-U3 (14/12, chỉ web):** nút quay về trên top bar chỉ còn icon mũi tên, ô cố định 32×32 (title + aria-label "Về …", giữ `crumb-back`); các trang tab của Automation (Tổng quan, Automation, Lượt chạy, Cần xử lý, Mẫu, Kết nối) không có nút (`NO_BACK` ở `shell.tsx`), nên tab đầu cùng x ở mọi tab (1440: 104; Thanh toán và com, Datahub bảng: 144 ở mọi tab). Test: typecheck, lint, đo x bằng ảnh; không e2e.
 - **V1.2-U2 (14/12, chỉ web):** trang danh sách Automation: nhãn "Của tôi" đổi thành "Cá nhân" (nhóm lọc và huy hiệu Loại); nhóm lọc loại chỉ hiện khi người dùng thấy cả hai loại (có automation Quản lý Deal hoặc là Admin/chủ cây), ngược lại ẩn cả nhóm và vạch ngăn, lọc `scope` trên URL bị bỏ qua. `apps/web/src/pages/automation/list.tsx`. Test: typecheck, lint sạch; không e2e (chưa chụp ảnh).
 
+## Đang làm: V1.2-F trang chỉnh sửa form theo mockup (nhánh `form-steps-redesign`, PR riêng, không merge)
+
+Dương chốt phạm vi 16/12 (rà theo `kinh-nghiem-quyet-dinh.md`, ghi ở `design/module7-quyet-dinh-khi-code.md` mục V1.2-F). Mockup: `/mnt/project-files/mockups/form-sidebar/`, `form-steps/` (ngoài repo). Ước ~42M.
+- [ ] F-A server: `form.response.summary` thêm `levels` (sao/thang), `yes_no`, `range` (ngày), `latest` cho email/điện thoại/đường dẫn, `files`, `people` (top 5) ở `grade.ts` `questionStats`; test, OpenAPI.
+- [ ] F-B web: top bar menu trạng thái (Đang nhận/Tạm dừng/Đã đóng, Nháp thì khoá) ở mọi bước, giữ "Bỏ thay đổi" + "Có thay đổi chưa xuất bản"; mọi bước 1120px; Chia sẻ (ba cách mở, Link + nút QR hiện + tải PNG, bật/tắt link, Tạo link mới, Ai đã điền có tìm).
+- [ ] F-C web: Thiết lập danh sách trái + ô phải (Chung, Nhận phản hồi + dòng mờ "Nhận thông báo khi có phản hồi mới · Sắp có", Bài kiểm tra, Tạo việc, Nâng cao).
+- [ ] F-D web: Phản hồi (thẻ đầu, Tóm tắt lưới 3 cột theo phần, Câu hỏi, Cá nhân danh sách + chi tiết).
+- [ ] F-E web: thanh thuộc tính bước Thiết kế (nhóm gập có tóm tắt, Logic, công tắc, Mục lục có dấu, panel việc còn dở).
+- [ ] F-F: rà (agent riêng), e2e spec (máy này không có Chromium: nhờ luồng khác chạy), tài liệu, gỡ dòng "Biểu đồ tóm tắt" ở `update_v1.2.md`, PR.
+Dời: thống kê Liên kết dòng. Cắt: "khoảng nhiều nhất" của câu ngày, ô Trạng thái ở Thiết lập > Chung, chip giờ nhanh (dùng bộ chọn thời gian chung).
+
 ## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
 
 **Đã gộp về `dev` (800e721, 13/12), migration 0066–0068 đã chạy trên DB dev (8 automation mẫu: 2 nhắc hạn bật, 6 nháp).** Test sau gộp: vitest automation/journal/notify 179 pass; e2e automation-builder/runs/flows 16 pass.
