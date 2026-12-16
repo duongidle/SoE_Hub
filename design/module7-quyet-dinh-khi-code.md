@@ -106,3 +106,8 @@
 - NFC ở nơi ghi: nhãn lựa chọn và nhãn câu hỏi của form (`form/config.ts`), tên lựa chọn (`OptionSchema`, `OptionIn`), tên cột (`DhNameSchema`) đều `.normalize("NFC")`, nên chuỗi NFD từ file ngoài không còn gây `option_missing` khi publish. Test: `form.test.ts` khối "nhãn dài và chuỗi NFD".
 
 - **Bỏ điểm trung bình gộp mọi form (Dương 14/12, V1-U8):** con số gộp điểm của nhiều bài kiểm tra khác nhau vô nghĩa. Bỏ thẻ "Điểm trung bình" ở đầu danh sách form (còn 3 thẻ: Đang nhận, Phản hồi 7 ngày, Chờ chấm) và bỏ trường `stats.avg_score` của `form.form.list` (`ListStats`; `listStats` ở `ops.ts` thành hàm đồng bộ, không còn truy vấn). Đã grep MCP, dashboard, Bruno: không nơi nào khác dùng. Giữ điểm trung bình theo từng form: thẻ danh sách (`avg_score`/`avg_score_max` của từng form), tóm tắt phản hồi, màn chấm bài.
+
+## Chặn xoá bảng đích form (V1.2-O, Dương chốt 16/12/2026)
+- Xoá bảng hoặc datahub bị chặn khi có form chưa vào thùng rác trỏ vào bảng đó, mọi trạng thái (`conflict` `table_used_by_form`, `details.forms`, lời báo nêu 5 form đầu rồi "và N form khác"). Form trong thùng rác không chặn. Mã ở Module 2 (`datahub/structure.ts` `assertNoFormTarget`), không đụng `form/`.
+- Khôi phục form sau khi bảng đã xoá: giữ cách cũ của `stateOf` (tạm dừng, lý do `table_deleted`), `form.fill.get` trả `config: null`, nộp bị `form_paused`, xuất bản bị `table_deleted`. Có test ở `apps/api/test/datahub-delete-guards.test.ts`.
+- Còn lại (thuộc phần form): `form.response.list` trên form mất bảng trả `not_found` "Không tìm thấy bảng." chứ không báo rõ bảng đã xoá; không 500.
