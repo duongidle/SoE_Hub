@@ -19,6 +19,23 @@ const isCondition = (n: FlowNode) => n.type === "logic.condition";
  * changes as the cards change (no model writes it).
  */
 export function storyBrief(flow: Flow, catalog: Catalog | undefined, lk: Lookups): Seg[] {
+  return tidy(build(flow, catalog, lk));
+}
+
+/** A sentence that ends in a part not filled in ("…") takes no full stop after it: "gửi thông báo cho …", not "….". */
+function tidy(segs: Seg[]): Seg[] {
+  const out: Seg[] = [];
+  for (const s of segs) {
+    const prev = out[out.length - 1];
+    if (s.k === "t" && s.s.startsWith(".") && prev && prev.s.endsWith("…")) {
+      const rest = s.s.slice(1);
+      if (rest) out.push({ ...s, s: rest });
+    } else out.push(s);
+  }
+  return out;
+}
+
+function build(flow: Flow, catalog: Catalog | undefined, lk: Lookups): Seg[] {
   const trig = triggerOf(flow);
   if (!trig) return [];
   const kids = kidsOf(flow);

@@ -41,11 +41,18 @@ describe("storyBrief: what the flow does, in one short paragraph", () => {
     expect(plain(storyBrief(flow, catalog, lk)).startsWith("Khi có dòng mới ở Bảng Khách: gửi thông báo cho")).toBe(true);
     expect(plain(storyBrief(flow, catalog, lk))).toContain(", rồi gửi thông báo cho");
   });
+  it("puts no full stop after a part that is not filled in", () => {
+    const flow = { nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), cond("c", "500", "gte", "500000000"), n("a", "notify.send"), n("b", "notify.send")], edges: [e("t1", "c"), e("c", "a", "true"), e("c", "b", "false")] } as unknown as Flow;
+    const text = plain(storyBrief(flow, catalog, lk));
+    expect(text).not.toContain("….");
+    expect(text).toContain("gửi thông báo cho … Nếu không");
+    expect(text.endsWith("…")).toBe(true);
+  });
   it("says a condition as nếu … thì …, with the value as people say it", () => {
     const flow = { nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), cond("c", "500", "gte", "500000000"), n("a", "notify.send"), n("b", "notify.send")], edges: [e("t1", "c"), e("c", "a", "true"), e("c", "b", "false")] } as unknown as Flow;
     const text = plain(storyBrief(flow, catalog, lk));
     expect(text).toContain("nếu 500 từ 500 triệu thì gửi thông báo");
-    expect(text).toContain(". Nếu không, gửi thông báo");
+    expect(text).toContain("Nếu không, gửi thông báo");
   });
   it("folds a ladder of conditions and branches that do the same into one sentence", () => {
     const flow = {

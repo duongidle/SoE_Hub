@@ -16,7 +16,7 @@ export function keepFocusIfMoved(e: Event) {
  * A panel that opens under a button, in a portal (never cut by a scroll box). Esc and a click outside close it; focus moves into
  * it and comes back to the button. `modal` traps focus in the panel and shuts the page behind it (needed when it opens from inside a dialog, whose own focus trap would otherwise pull focus back out). It never grows past the window: taller content scrolls inside.
  */
-export function Popover({ trigger, children, label, align = "start", width = "w-[22rem]", open, onOpenChange, className, fixedSide, modal, onOpenAutoFocus }: { onOpenAutoFocus?: (e: Event) => void; modal?: boolean; fixedSide?: boolean; trigger: React.ReactNode; children: React.ReactNode; label: string; align?: "start" | "center" | "end"; width?: string; open?: boolean; onOpenChange?: (open: boolean) => void; className?: string }) {
+export function Popover({ trigger, children, label, align = "start", width = "w-[22rem]", open, onOpenChange, className, fixedSide, modal, onOpenAutoFocus, side, sideOffset = 4 }: { /** Which side of the trigger it opens on (default: Radix picks below); `sideOffset` is the gap in px. */ side?: "top" | "right" | "bottom" | "left"; sideOffset?: number; onOpenAutoFocus?: (e: Event) => void; modal?: boolean; fixedSide?: boolean; trigger: React.ReactNode; children: React.ReactNode; label: string; align?: "start" | "center" | "end"; width?: string; open?: boolean; onOpenChange?: (open: boolean) => void; className?: string }) {
   return (
     <P.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <P.Trigger asChild>{trigger}</P.Trigger>
@@ -26,7 +26,8 @@ export function Popover({ trigger, children, label, align = "start", width = "w-
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={keepFocusIfMoved}
           align={align}
-          sideOffset={4}
+          side={side}
+          sideOffset={sideOffset}
           collisionPadding={8}
           // `fixedSide`: stay on the same side when the content grows (a panel that flips above and below as it grows never settles).
           avoidCollisions={!fixedSide}

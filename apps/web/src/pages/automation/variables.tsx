@@ -152,18 +152,31 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
   const sample = useContext(SampleContext);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [gap, setGap] = useState<number | null>(null);
+  const trig = useRef<HTMLSpanElement>(null);
   const needle = q.trim().toLowerCase();
   const numbers = useMemo(() => (scope ? stepNumbers(scope.flow, scope.catalog) : new Map<string, number>()), [scope?.flow, scope?.catalog]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!scope || scope.readOnly) return null;
   return (
     <Popover
       open={open}
-      onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQ("");
+        else {
+          // Beside the step's panel, over the canvas (not over its fields), when there is room on the left; else under the link as usual.
+          const panel = trig.current?.closest<HTMLElement>('[data-testid="node-panel"]')?.getBoundingClientRect();
+          const me = trig.current?.getBoundingClientRect();
+          setGap(panel && me && panel.left >= 276 ? Math.round(me.left - panel.left) + 8 : null);
+        }
+      }}
       label="Chọn dữ liệu"
-      width="w-80"
+      width={gap != null ? "w-[260px]" : "w-80"}
+      side={gap != null ? "left" : undefined}
+      sideOffset={gap ?? 4}
       trigger={
         // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
-        <span role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn dữ liệu" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+        <span ref={trig} role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn dữ liệu" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
           <Braces size={14} aria-hidden /> Chèn dữ liệu
         </span>
       }
