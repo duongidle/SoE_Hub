@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { newId } from "./columns";
 import { users } from "./users";
 
@@ -50,7 +50,7 @@ export const notifications = pgTable(
   ],
 );
 
-/** Per-person notification settings (design module6 14): types switched off (never a mandatory one) and the morning digest flag. */
+/** Per-person notification settings (design module6 14): types switched off (never a mandatory one), the morning digest flag, its time and weekdays. */
 export const notificationSettings = pgTable("notification_settings", {
   userId: uuid("user_id")
     .primaryKey()
@@ -60,6 +60,13 @@ export const notificationSettings = pgTable("notification_settings", {
     .notNull()
     .default(sql`'{}'::text[]`),
   morningDigest: boolean("morning_digest").notNull().default(true),
+  /** Vietnam time the morning digest is sent, "HH:MM" on a 15-minute step (design module6 5.5; default 08:00). */
+  morningDigestAt: text("morning_digest_at").notNull().default("08:00"),
+  /** Weekdays the digest is sent: 0 = Sunday ... 6 = Saturday (default every day). */
+  morningDigestDays: smallint("morning_digest_days")
+    .array()
+    .notNull()
+    .default(sql`'{0,1,2,3,4,5,6}'::smallint[]`),
   /** Types that are not pushed to the person's devices (Web Push, Module 10 mục 7); the bell still gets them. */
   pushDisabledTypes: text("push_disabled_types")
     .array()

@@ -517,7 +517,7 @@ export type { NotifyDeps };
 // ---- 6A2: morning digest, deal due reminders, announcements (sent directly with `notify.send`, no outbox event) ------------------------------
 
 /** Morning digest (design module6 5.5): one per person per day, can be switched off with the digest flag (not with the type list). */
-defineNotification({ type: NOTIFICATION_TYPES.morningDigest, category: "digest", label: "Bản tin buổi sáng", description: "Tóm tắt việc cần làm hôm nay, gửi lúc 08:00.", render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.morningDigest, category: "digest", label: "Bản tin buổi sáng", description: "Tóm tắt việc cần làm hôm nay, gửi vào giờ và các ngày bạn chọn (mặc định 08:00 mỗi ngày).", render: () => null });
 /** A due-date reminder of the tree's rules (6.4): the Manager's rule, so the people it names cannot switch it off. */
 /** The money of instalments confirmed: settles the "Cần xử lý" notices about those instalments (the old due rule and the sample automations of a tree). */
 const PAYMENT_CONFIRMED_RULE: ResolveRule = { event: "deal.payment.confirmed", objects: (ev) => ((ev.payload as { deals: { payment_ids?: string[] }[] }).deals ?? []).flatMap((d) => (d.payment_ids ?? []).map((id) => ({ type: "deal_payment", id }))) };

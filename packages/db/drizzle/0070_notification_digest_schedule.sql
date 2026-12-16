@@ -1,0 +1,2 @@
+ALTER TABLE "notification_settings" ADD COLUMN "morning_digest_at" text DEFAULT '08:00' NOT NULL;--> statement-breakpoint
+ALTER TABLE "notification_settings" ADD COLUMN "morning_digest_days" smallint[] DEFAULT '{0,1,2,3,4,5,6}'::smallint[] NOT NULL;

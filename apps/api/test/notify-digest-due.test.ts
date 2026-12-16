@@ -191,6 +191,31 @@ describe("morning digest", () => {
     expect(all[0]!.body).not.toContain("quá ngày dự kiến chốt");
     expect(mover.id).toBeTruthy();
   });
+
+  it("goes at the time and on the weekdays each person picked, within 3 hours of that time, once a day", async () => {
+    // 2027-02-03 is a Wednesday (3), 2027-02-04 a Thursday (4). The deal of the test above is overdue then for A1, their Leader and the Manager.
+    const vn = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
+    expect((await a1("notification.settings.set", { morning_digest_at: "10:30" })).morning_digest_at).toBe("10:30");
+    await leaderA("notification.settings.set", { morning_digest_at: "06:00" });
+    await mgrA("notification.settings.set", { morning_digest_days: [1, 2, 4, 5] });
+    expect(((await mgrA("notification.settings.get")) as { morning_digest_days: number[] }).morning_digest_days).toEqual([1, 2, 4, 5]);
+    const count = async () => ({ a1: (await mine(a1, NOTIFICATION_TYPES.morningDigest)).length, leader: (await mine(leaderA, NOTIFICATION_TYPES.morningDigest)).length, mgr: (await mine(mgrA, NOTIFICATION_TYPES.morningDigest)).length });
+    const was = await count();
+    await runMorningDigest(db(), vn("2027-02-03", "09:15"));
+    // A1: not yet 10:30. Leader: 06:00 is more than 3 hours ago. Manager: Wednesday not ticked.
+    expect(await count()).toEqual(was);
+    await runMorningDigest(db(), vn("2027-02-03", "10:30"));
+    await runMorningDigest(db(), vn("2027-02-03", "10:45"));
+    expect(await count()).toEqual({ ...was, a1: was.a1 + 1 });
+    // Thursday 09:00: the Leader's 06:00 is exactly 3 hours ago (still in), the Manager's Thursday is ticked; A1 waits for 10:30.
+    await runMorningDigest(db(), vn("2027-02-04", "09:00"));
+    await runMorningDigest(db(), vn("2027-02-04", "09:15"));
+    expect(await count()).toEqual({ a1: was.a1 + 1, leader: was.leader + 1, mgr: was.mgr + 1 });
+    // Checked on the server: 15-minute steps, at least one day, no repeats.
+    for (const bad of [{ morning_digest_at: "10:10" }, { morning_digest_at: "8:00" }, { morning_digest_days: [] }, { morning_digest_days: [1, 1] }, { morning_digest_days: [7] }])
+      expect((await fails(a1("notification.settings.set", bad))).code).toBe("validation_error");
+    for (const who of [a1, leaderA, mgrA]) await who("notification.settings.set", { morning_digest_at: "08:00", morning_digest_days: [0, 1, 2, 3, 4, 5, 6] });
+  });
 });
 
 describe("announcements", () => {

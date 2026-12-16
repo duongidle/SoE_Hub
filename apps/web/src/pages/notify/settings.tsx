@@ -10,10 +10,11 @@ import type { PageAction } from "@/lib/page-actions";
 import { currentSubscription, disablePush, enablePush } from "@/lib/push";
 import { can, useMe } from "@/lib/session";
 import { CATEGORY_LABEL } from "./inbox";
+import { DigestRows } from "./digest-schedule";
 import { QuietHours } from "./quiet-hours";
 
 interface TypeRow { type: string; category: string; label: string; description: string; mandatory: boolean; enabled: boolean; push: boolean }
-interface Settings { morning_digest: boolean; types: TypeRow[] }
+interface Settings { morning_digest: boolean; morning_digest_at: string; morning_digest_days: number[]; types: TypeRow[] }
 
 /** Nhóm theo mảng: tên, icon, thứ tự hiện (loại không có trong danh sách rơi xuống cuối với tên mã nhóm). */
 const GROUPS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -31,7 +32,7 @@ const GROUPS: Record<string, { label: string; icon: LucideIcon }> = {
   automation: { label: "Automation", icon: Workflow },
 };
 
-type Body = { disabled_types?: string[]; push_disabled_types?: string[]; morning_digest?: boolean };
+type Body = { disabled_types?: string[]; push_disabled_types?: string[]; morning_digest?: boolean; morning_digest_at?: string; morning_digest_days?: number[] };
 
 function useSettings() {
   const qc = useQueryClient();
@@ -224,11 +225,7 @@ export function NotificationSettingsPage() {
       <SettingsSection title="Cách nhận">
         <PushRows />
         <QuietHours />
-        {q.data && (
-          <SettingsRow label="Bản tin buổi sáng" hint="Tóm tắt việc hôm nay, nhắc hẹn và deal cần xử lý lúc 08:00">
-            <Toggle label="Bản tin buổi sáng" checked={q.data.morning_digest} onChange={(v) => save.mutate({ morning_digest: v })} testid="digest-toggle" />
-          </SettingsRow>
-        )}
+        {q.data && <DigestRows data={q.data} save={save} />}
       </SettingsSection>
       {q.data && <TypeSettings data={q.data} save={(b) => save.mutate(b)} />}
       {me && <DueRules />}
