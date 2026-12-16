@@ -21,7 +21,7 @@ import type { FormDetail } from "./model";
 /** A white card with a 15px/600 title. */
 const Card = ({ title, action, children, className, testid, label }: { title: string; action?: React.ReactNode; children?: React.ReactNode; className?: string; testid?: string; label?: string }) => (
   <section className={cn("flex flex-col rounded-card bg-card px-5 pb-4 pt-4 shadow-surface", className)} data-testid={testid} aria-label={label}>
-    <div className="flex min-h-9 items-center justify-between gap-3 pb-2"><h2 className="text-[15px] font-semibold">{title}</h2>{action}</div>
+    <div className="flex min-h-9 items-center justify-between gap-3 pb-2"><h2 className="text-base font-semibold">{title}</h2>{action}</div>
     {children}
   </section>
 );
@@ -136,12 +136,12 @@ function FilledCard({ form }: { form: FormDetail }) {
   else if (!a.listed) {
     body = form.access === "public" ? (
       <>
-        <p className="text-[13px]"><b className="num text-[22px]" data-testid="filled-count">{form.response_count}</b> <span className="text-muted-foreground">phản hồi qua link</span></p>
+        <p className="text-sm"><b className="num text-xl" data-testid="filled-count">{form.response_count}</b> <span className="text-muted-foreground">phản hồi qua link</span></p>
         <p className="mt-2 text-xs text-muted-foreground">Form công khai không có danh sách người cần điền nên không nhắc được. Xem từng phản hồi ở bước Phản hồi.</p>
       </>
     ) : (
       <>
-        <p className="text-[13px]"><b className="num text-[22px]" data-testid="filled-count">{a.filled}</b> <span className="text-muted-foreground">người đã điền</span></p>
+        <p className="text-sm"><b className="num text-xl" data-testid="filled-count">{a.filled}</b> <span className="text-muted-foreground">người đã điền</span></p>
         <p className="mt-2 text-xs text-muted-foreground">Form mở cho mọi tài khoản không có danh sách người cần điền nên không nhắc được. Chọn "Chọn người" để theo dõi và nhắc.</p>
       </>
     );
@@ -152,8 +152,8 @@ function FilledCard({ form }: { form: FormDetail }) {
     body = (
       <>
         <div className="flex items-baseline gap-2">
-          <b className="num text-[22px]" data-testid="filled-ratio">{a.filled}/{a.total}</b>
-          <span className="text-[13px] text-muted-foreground">người đã điền{close}</span>
+          <b className="num text-xl" data-testid="filled-ratio">{a.filled}/{a.total}</b>
+          <span className="text-sm text-muted-foreground">người đã điền{close}</span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Tỉ lệ đã điền" aria-valuemin={0} aria-valuemax={a.total ?? 0} aria-valuenow={a.filled}><div className="h-full rounded-full bg-ok-dot" style={{ width: `${a.total ? Math.round((a.filled / a.total) * 100) : 0}%` }} /></div>
         <Segmented label="Xem người" className="mt-4 w-fit" testid="filled-who" value={who} onChange={(v) => { setWho(v); setQ(""); }}
@@ -169,7 +169,7 @@ function FilledCard({ form }: { form: FormDetail }) {
         ) : (
           <ul className="contain-scroll-y mt-1 flex max-h-[420px] flex-col divide-y divide-border-soft overflow-y-auto" data-testid="filled-list" aria-label={who === "pending" ? "Người chưa điền" : "Người đã điền"}>
             {shown.map((p) => (
-              <li key={p.user_id} className="flex min-h-10 items-center gap-2.5 py-1.5 text-[13px]" data-testid="filled-person">
+              <li key={p.user_id} className="flex min-h-10 items-center gap-2.5 py-1.5 text-sm" data-testid="filled-person">
                 <Avatar name={p.name} />
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
                 {who === "pending" ? (p.leader_name && <span className="shrink-0 truncate text-xs text-muted-foreground">{p.leader_name}</span>) : (p.last_at && <span className="num shrink-0 text-xs text-muted-foreground" title={fmtTime(p.last_at)}>{formatDate(p.last_at).slice(0, 5)}{p.responses > 1 ? ` · ${p.responses} lần` : ""}</span>)}
@@ -222,7 +222,7 @@ export function ShareTab({ form, reload }: { form: FormDetail; reload: () => voi
               return (
                 <button key={v} type="button" role="radio" aria-checked={on} disabled={upd.isPending} onClick={() => !on && upd.mutate({ access: v })} data-testid={`access-${v}`}
                   className={cn("flex cursor-pointer flex-col items-start gap-1 rounded-[11px] border p-3 text-left transition-colors disabled:cursor-wait", on ? "border-primary bg-primary-soft/60" : "border-border hover:border-primary-border")}>
-                  <span className={cn("flex w-full items-center gap-2 text-[13px] font-medium", on && "text-primary")}>
+                  <span className={cn("flex w-full items-center gap-2 text-sm font-medium", on && "text-primary")}>
                     <I size={15} aria-hidden />{title}
                     <span aria-hidden className={cn("ml-auto size-4 shrink-0 rounded-full border-[1.5px] border-border bg-card", on && "border-[5px] border-primary")} />
                   </span>

@@ -96,7 +96,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
           role="combobox" aria-expanded={open} aria-controls="audience-options" aria-label="Thêm người, team hoặc nhóm" data-testid="audience-input"
           value={q} placeholder="Thêm người, team hoặc nhóm" autoComplete="off"
           onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
-          className="min-h-11 w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] outline-none transition-colors placeholder:text-faint hover:border-primary-border focus:border-primary sm:min-h-9 sm:text-sm"
+          className="min-h-11 w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-base outline-none transition-colors placeholder:text-faint hover:border-primary-border focus:border-primary sm:min-h-9 sm:text-sm"
         />
         {open && (
           <ul id="audience-options" role="listbox" className="contain-scroll-y absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-pop bg-card p-1 shadow-pop">
@@ -106,7 +106,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(o)} onMouseMove={() => setActive(i)}
                   className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left sm:min-h-9", i === active && "bg-muted")}>
                   <Icon kind={o.kind} name={o.title} />
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[13px]">{o.title}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm">{o.title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{o.sub}</span>
                 </button>
               </li>
@@ -121,7 +121,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
           {rows.map((r) => (
             <li key={`${r.kind}:${r.id}`} className="flex flex-wrap items-center gap-x-2.5 px-3 py-1.5 min-h-10">
               <Icon kind={r.kind} name={r.title} />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[13px]">{r.title}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm">{r.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{r.sub}</span>
               {r.kind === "team" && <button type="button" aria-expanded={!!openTeam[r.id]} onClick={() => setOpenTeam((o) => ({ ...o, [r.id]: !o[r.id] }))} className="shrink-0 rounded px-1.5 py-1 text-xs text-primary hover:underline" data-testid="team-members">{openTeam[r.id] ? "Ẩn từng người" : "Xem từng người"}</button>}
               <button type="button" aria-label={`Bỏ ${r.title}`} onClick={() => remove(r.kind, r.id)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><X size={14} aria-hidden /></button>

@@ -48,7 +48,7 @@ export function FormToc({ cfg, numbers, selected, unlinked, onJump }: { cfg: For
           return (
             <li key={b.id}>
               <button type="button" onClick={() => onJump(b.id)} aria-current={selected === b.id ? "true" : undefined} data-testid="toc-item"
-                className={cn("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[9px] py-1.5 pr-2 text-left text-[13px] sm:min-h-9", f.parent ? "pl-7" : "pl-2", selected === b.id ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted", b.type === "group" && "font-semibold")}>
+                className={cn("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[9px] py-1.5 pr-2 text-left text-sm sm:min-h-9", f.parent ? "pl-7" : "pl-2", selected === b.id ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted", b.type === "group" && "font-semibold")}>
                 <span className={cn("w-5 shrink-0 text-right text-xs tabular-nums", selected === b.id ? "text-primary" : "text-muted-foreground")}>{isQ ? `${numbers.get(b.id)}.` : ""}</span>
                 <span className={cn("flex shrink-0", selected === b.id ? "text-primary" : "text-muted-foreground")}><meta.icon size={14} aria-hidden /></span>
                 <span className="min-w-0 flex-1 truncate">{blockText(b)}</span>

@@ -59,10 +59,10 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
       <div className="flex flex-wrap items-center gap-4 px-5 py-5 sm:gap-6 sm:px-7 sm:pt-6">
         <div className="min-w-0 flex-1" data-testid="stat-total">
           <div className="flex items-baseline gap-2.5">
-            <span className="text-[36px] font-semibold leading-tight tabular-nums" data-testid="response-count"><span className="sr-only">Tổng </span>{form.response_count}<span className="sr-only"> phản hồi</span></span>
+            <span className="text-2xl font-semibold leading-tight tabular-nums" data-testid="response-count"><span className="sr-only">Tổng </span>{form.response_count}<span className="sr-only"> phản hồi</span></span>
             <span aria-hidden className="text-base font-medium text-muted-foreground">phản hồi</span>
           </div>
-          <div className="mt-2 flex flex-wrap items-center text-[13px] text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center text-sm text-muted-foreground">
             {sum.isLoading ? <Skeleton className="h-3.5 w-56" /> : (
               <>
                 <span data-testid="stat-questions">{s?.question_count ?? "—"} câu hỏi</span>
@@ -74,7 +74,7 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
         </div>
         {s?.quiz && (
           <div className="flex flex-wrap gap-3">
-            <Tile label="Điểm trung bình" testid="stat-avg">{s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<small className="ml-1 text-[13px] font-medium text-muted-foreground">/ {fmtNum(s.quiz.max_score ?? 0)}</small></>}</Tile>
+            <Tile label="Điểm trung bình" testid="stat-avg">{s.quiz.avg_score === null ? "—" : <>{fmtNum(s.quiz.avg_score)}<small className="ml-1 text-sm font-medium text-muted-foreground">/ {fmtNum(s.quiz.max_score ?? 0)}</small></>}</Tile>
             <Tile label="Tỉ lệ đạt" testid="stat-pass">{s.quiz.pass_rate === null ? "—" : `${fmtNum(s.quiz.pass_rate)}%`}</Tile>
             {s.quiz.pending > 0 && <Tile label="Chờ chấm" testid="stat-pending" warn>{s.quiz.pending}</Tile>}
           </div>

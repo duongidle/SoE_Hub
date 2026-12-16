@@ -83,7 +83,7 @@ export function Donut({ options, size, center }: { options: Opt[]; size: number;
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <b className={cn("font-semibold tabular-nums leading-tight", size > 120 ? "text-[28px]" : "text-lg")}>{center}</b>
+        <b className={cn("font-semibold tabular-nums leading-tight", size > 120 ? "text-2xl" : "text-lg")}>{center}</b>
         <span className="text-xs text-muted-foreground">phản hồi</span>
       </div>
     </div>
@@ -95,7 +95,7 @@ export function Legend({ options, quiz, big }: { options: Opt[]; quiz: boolean; 
   return (
     <ul className={cn("flex min-w-0 flex-1 flex-col gap-0.5", big && "w-full sm:max-w-[360px]")}>
       {options.map((o, i) => (
-        <li key={i} title={`${o.label}: ${o.count} (${fmtNum(o.percent)}%)`} className={cn("flex min-w-0 items-center gap-2", big ? "h-[30px] text-[13px]" : "h-6 text-xs")}>
+        <li key={i} title={`${o.label}: ${o.count} (${fmtNum(o.percent)}%)`} className={cn("flex min-w-0 items-center gap-2", big ? "h-[30px] text-sm" : "h-6 text-xs")}>
           <i aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(i) }} />
           <span className="min-w-0 flex-1 truncate">{o.label}</span>
           {quiz && o.correct && <Check size={14} className="shrink-0 text-ok" aria-label="Đáp án đúng" />}
@@ -134,10 +134,10 @@ export function NumberStat({ q, n, big }: { q: Pick<QSum, "input">; n: { avg: nu
   const pos = span ? ((n.avg - n.min) / span) * 100 : 50;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-0.5"><span className="text-xs text-muted-foreground">Trung bình</span><b className={cn("font-semibold leading-tight tabular-nums", big ? "text-[40px]" : "text-[32px]")}>{numIn(q, n.avg)}</b></div>
+      <div className="flex flex-col gap-0.5"><span className="text-xs text-muted-foreground">Trung bình</span><b className={cn("font-semibold leading-tight tabular-nums", big ? "text-2xl" : "text-2xl")}>{numIn(q, n.avg)}</b></div>
       <div title={`Nhỏ nhất ${numIn(q, n.min)}, trung bình ${numIn(q, n.avg)}, lớn nhất ${numIn(q, n.max)}`}>
         <div className="relative h-2 rounded-full bg-primary-soft"><i className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary" style={{ left: `${pos}%` }} /></div>
-        <div className="mt-2 flex justify-between gap-3 text-[13px]"><span><span className="text-xs text-muted-foreground">Nhỏ nhất</span> <b className="font-semibold tabular-nums">{numIn(q, n.min)}</b></span><span><span className="text-xs text-muted-foreground">Lớn nhất</span> <b className="font-semibold tabular-nums">{numIn(q, n.max)}</b></span></div>
+        <div className="mt-2 flex justify-between gap-3 text-sm"><span><span className="text-xs text-muted-foreground">Nhỏ nhất</span> <b className="font-semibold tabular-nums">{numIn(q, n.min)}</b></span><span><span className="text-xs text-muted-foreground">Lớn nhất</span> <b className="font-semibold tabular-nums">{numIn(q, n.max)}</b></span></div>
       </div>
     </div>
   );
@@ -178,7 +178,7 @@ export function LevelBars({ levels, avg, big, max }: { levels: { value: number; 
       </ul>
       {avg != null && (
         <div className={cn("flex shrink-0 flex-col", big && "flex-row items-baseline gap-2")}>
-          <b className={cn("font-semibold leading-tight tabular-nums", big ? "text-[32px]" : "text-2xl")}>{fmtNum(avg)}</b>
+          <b className={cn("font-semibold leading-tight tabular-nums", big ? "text-2xl" : "text-2xl")}>{fmtNum(avg)}</b>
           <span className="text-xs text-muted-foreground">trung bình / {fmtNum(hi)}</span>
         </div>
       )}
@@ -194,7 +194,7 @@ export function YesNo({ yes, no, big }: { yes: number; no: number; big?: boolean
       <div className={cn("flex overflow-hidden rounded-full bg-muted", big ? "h-4" : "h-3")}>
         {tot > 0 && <i className="h-full bg-primary" style={{ width: `${(yes / tot) * 100}%` }} />}
       </div>
-      <div className="flex justify-between gap-3 text-[13px]">
+      <div className="flex justify-between gap-3 text-sm">
         <span className="flex items-center gap-1.5"><i aria-hidden className="size-2.5 rounded-[3px] bg-primary" /><b className="font-semibold tabular-nums">{yes}</b> Có</span>
         <span className="flex items-center gap-1.5"><i aria-hidden className="size-2.5 rounded-[3px] bg-muted-foreground/30" /><b className="font-semibold tabular-nums">{no}</b> Không</span>
       </div>
@@ -221,7 +221,7 @@ export function DateRange({ input, range, big }: { input: string; range: { min: 
 
 /** How many files came in. */
 export const FilesCount = ({ files, answered }: { files: number; answered: number }) => (
-  <div className="flex flex-col gap-1"><b className="text-[32px] font-semibold leading-tight tabular-nums">{files}</b><span className="text-xs text-muted-foreground">tệp từ {answered} phản hồi</span></div>
+  <div className="flex flex-col gap-1"><b className="text-2xl font-semibold leading-tight tabular-nums">{files}</b><span className="text-xs text-muted-foreground">tệp từ {answered} phản hồi</span></div>
 );
 
 /** The people chosen most (top of the server, `others` = people beyond the top). `max` cuts the list for a card. */
@@ -231,7 +231,7 @@ export function PeopleTop({ people, max }: { people: NonNullable<QSum["people"]>
   return (
     <div className="flex flex-col gap-1.5">
       {shown.map((p, j) => (
-        <div key={j} className="flex min-w-0 items-center gap-2 text-[13px]">
+        <div key={j} className="flex min-w-0 items-center gap-2 text-sm">
           <Avatar name={p.label} className="size-6" />
           <span className="min-w-0 flex-1 truncate">{p.label}</span>
           <span className="shrink-0 tabular-nums text-muted-foreground">{p.count} · {fmtNum(p.percent)}%</span>
@@ -262,7 +262,7 @@ export function QuestionChart({ q, quiz, big, onMore }: { q: QSum; quiz: boolean
   if (q.number) return <NumberStat q={q} n={q.number} big={big} />;
   if (q.latest) {
     if (big) return null; // the Câu hỏi view lists every answer below
-    return q.latest.length ? <ul className="flex flex-col gap-1.5">{q.latest.map((t, i) => <li key={i} title={t} className="truncate rounded-lg bg-muted/50 px-3 py-2 text-[13px]">{t}</li>)}</ul> : <None>Chưa có câu trả lời.</None>;
+    return q.latest.length ? <ul className="flex flex-col gap-1.5">{q.latest.map((t, i) => <li key={i} title={t} className="truncate rounded-lg bg-muted/50 px-3 py-2 text-sm">{t}</li>)}</ul> : <None>Chưa có câu trả lời.</None>;
   }
   if (q.yes_no) return <YesNo yes={q.yes_no.yes} no={q.yes_no.no} big={big} />;
   if (q.range) return <DateRange input={q.input} range={q.range} big={big} />;

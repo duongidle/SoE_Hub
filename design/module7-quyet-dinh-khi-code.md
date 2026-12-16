@@ -115,6 +115,7 @@
 - QR: đã có từ V1-E (`qrcode-generator`) trong menu ⋯; đưa ra nút ở thẻ Link, theo đúng link đang hiện, thêm tải ảnh PNG (vẽ ở trình duyệt).
 - Dời: thống kê câu Liên kết dòng (phải đọc tên bản ghi ở bảng khác). Cắt: "khoảng nhiều nhất" của câu ngày; ô Trạng thái trong Thiết lập > Chung (trùng menu top bar); chip giờ nhanh (dùng bộ chọn thời gian chung).
 - Không có Sonnet trong phiên: mỗi bước F-A…F-E một agent code (Opus) trong worktree riêng, Opus điều phối rà diff và gộp; một agent rà riêng trước PR.
+- Cỡ chữ (Dương 16/12): bố cục theo mockup nhưng cỡ chữ theo lớp theme của thang app; `apps/web/src/pages/form/` bỏ hết `text-[Npx]` (10–11→`text-xs`, 13→`text-sm`, 15→`text-base`, 22→`text-xl`, 28–40→`text-2xl`), trừ `fill.tsx` và `renderer.tsx` (trang đọc).
 - **Khi code (16/12):**
   - Hộp tích, đếm "Không": câu ai cũng được hỏi thì `no = tổng phản hồi − yes` (ô trống là chưa tích, như Datahub); câu có thể bị điều kiện ẩn (`config.ts` `conditionalIds`) thì `no` = số ô đã lưu `false`, để người không thấy câu không bị tính "Không". `answered = yes + no` (rà soát bắt lỗi thẻ ghi "2 phản hồi" mà thanh hiện 1 Có / 3 Không). Giới hạn đã biết: phản hồi nộp trước khi câu được thêm, và dòng nhập thẳng ở Datahub, vẫn bị tính "Không" vì dữ liệu không phân biệt được; muốn đếm đúng phải lưu `false` cho ô hiện mà không tích, là đổi dữ liệu lưu.
   - `people.others` là số người ngoài top 5, không phải số lượt; % tính trên số người trả lời nên tổng có thể quá 100. `range` so theo chuỗi đã lưu (đúng với ngày; ngày giờ chỉ đúng khi cùng định dạng).

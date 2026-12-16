@@ -52,7 +52,7 @@ function Face({ b, num, quiz }: { b: Block; num: number | null; quiz: boolean })
           <div className="flex items-center gap-3">
             <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">NĐ</span>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5"><span className="text-sm font-medium" data-testid="block-title">{q.label || "Người điền"}</span><span className="rounded bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">Trường hệ thống</span></div>
+              <div className="flex items-center gap-1.5"><span className="text-sm font-medium" data-testid="block-title">{q.label || "Người điền"}</span><span className="rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground">Trường hệ thống</span></div>
               <span className="block text-xs text-muted-foreground">Tự động ghi nhận tài khoản nội bộ đang đăng nhập</span>
             </div>
           </div>
@@ -66,8 +66,8 @@ function Face({ b, num, quiz }: { b: Block; num: number | null; quiz: boolean })
           <span className={cn("font-medium", quiz ? "text-primary" : "text-muted-foreground")}>{quiz ? `Câu ${num}` : num}</span>
           <span aria-hidden className="text-faint">·</span>
           <span className="font-medium text-muted-foreground">{kindLabel(q.input)}</span>
-          {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-[11px] font-medium text-warn">Trường ẩn</span>}
-          {!q.column_id && <span className="rounded bg-warn-bg px-1.5 text-[11px] font-medium text-warn">Chưa nối cột</span>}
+          {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-xs font-medium text-warn">Trường ẩn</span>}
+          {!q.column_id && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
         </div>
         <p className="pr-24 text-base font-semibold leading-snug [overflow-wrap:anywhere]"><span data-testid="block-title" className={q.label ? undefined : "text-faint"}>{q.label || "(chưa có nhãn)"}</span>{q.required && <span className="ml-1 font-medium text-bad" aria-label="bắt buộc">*</span>}</p>
         {q.description && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{q.description}</p>}
@@ -159,7 +159,7 @@ export function InsertBar({ onPick, inGroup, testid, className }: { onPick: (typ
     <div className={cn("group/ins relative -my-1 flex h-[18px] items-center justify-center [@media(hover:none)]:my-0 [@media(hover:none)]:h-9", className)}>
       <span aria-hidden className="absolute inset-x-5 top-1/2 h-px bg-primary-border opacity-0 transition-opacity group-hover/ins:opacity-100 group-focus-within/ins:opacity-100 [@media(hover:none)]:opacity-100" />
       <TypePicker inGroup={inGroup} onPick={onPick} trigger={
-        <button type="button" aria-label={inGroup ? "Chèn câu hỏi vào nhóm, tại đây" : "Chèn câu hỏi vào đây"} data-testid={testid} className="relative z-10 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity hover:bg-primary-hover focus-visible:opacity-100 group-hover/ins:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-8 [@media(hover:none)]:opacity-100">
+        <button type="button" aria-label={inGroup ? "Chèn câu hỏi vào nhóm, tại đây" : "Chèn câu hỏi vào đây"} data-testid={testid} className="relative z-10 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity hover:bg-primary-hover focus-visible:opacity-100 group-hover/ins:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-8 [@media(hover:none)]:opacity-100">
           <Plus size={12} aria-hidden />{inGroup ? "Chèn câu vào nhóm" : "Chèn câu hỏi tại đây"}
         </button>
       } />

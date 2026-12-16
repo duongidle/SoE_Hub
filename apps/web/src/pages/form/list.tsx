@@ -142,7 +142,7 @@ function FormCard({ f, ...a }: Actions & { f: FormBrief }) {
       <Link to="/form/$id" params={{ id: f.id }} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg after:absolute after:inset-0 after:rounded-card" aria-label={`Mở form ${f.name}`}>
         <FormIcon f={f} />
         <span className="min-w-0 flex-1 pr-8">
-          <span className="block text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
+          <span className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">
             {f.name}
             {a.pinned && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
           </span>
@@ -177,19 +177,19 @@ function FormTable({ items, actions, restore }: { items: FormBrief[]; actions?: 
         return (
           <div key={f.id} role="row" data-testid="form-row" className={cn("relative grid min-h-[52px] items-center gap-3 border-b border-border-soft px-4 py-2 last:border-b-0 hover:bg-muted/40", cols)}>
             {restore ? (
-              <span className="flex min-w-0 items-center gap-3"><FormIcon f={f} box="size-8" size={16} /><span className="min-w-0 truncate text-[13px] font-semibold">{f.name}</span></span>
+              <span className="flex min-w-0 items-center gap-3"><FormIcon f={f} box="size-8" size={16} /><span className="min-w-0 truncate text-sm font-semibold">{f.name}</span></span>
             ) : (
               <Link to="/form/$id" params={{ id: f.id }} aria-label={`Mở form ${f.name}`} className="flex min-w-0 items-center gap-3 after:absolute after:inset-0">
                 <FormIcon f={f} box="size-8" size={16} />
-                <span className="min-w-0 truncate text-[13px] font-semibold">
+                <span className="min-w-0 truncate text-sm font-semibold">
                   {f.name}
                   {a?.pinned && <Star size={12} aria-hidden className="ml-1.5 inline fill-warn text-warn" />}
                 </span>
               </Link>
             )}
             <span role="cell" className="max-md:min-w-0 max-md:overflow-hidden"><Badge tone={STATUS_TONE[f.state]}>{STATUS_LABEL[f.state] ?? f.state}</Badge></span>
-            <span role="cell" className="text-right text-[13px] tabular-nums max-md:hidden">{f.response_count}</span>
-            <span role="cell" className="truncate text-[13px] max-md:hidden">{f.table_name ?? "—"}</span>
+            <span role="cell" className="text-right text-sm tabular-nums max-md:hidden">{f.response_count}</span>
+            <span role="cell" className="truncate text-sm max-md:hidden">{f.table_name ?? "—"}</span>
             <span role="cell" className="truncate text-xs text-muted-foreground max-md:hidden">{f.last_response_at ? formatRelative(f.last_response_at) : "—"}</span>
             <span role="cell" className="relative z-10 flex justify-end">
               {restore ? <Button variant="secondary" onClick={() => restore(f)} aria-label={`Khôi phục ${f.name}`}><RotateCcw size={16} aria-hidden /></Button> : a && <FormMenu f={f} {...a} />}
@@ -245,13 +245,13 @@ export function FormListPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle actions={<><TopAction op="trash" label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} hint="Thùng rác" pressed={trash} onClick={() => setMode(trash ? "live" : "trash")} testid="form-trash" badge={trashN > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-semibold leading-4 text-card">{trashN}</span> : null} /><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
+      <PageTitle actions={<><TopAction op="trash" label={`Thùng rác${trashN ? `, ${trashN} form` : ""}`} hint="Thùng rác" pressed={trash} onClick={() => setMode(trash ? "live" : "trash")} testid="form-trash" badge={trashN > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-xs font-semibold leading-4 text-card">{trashN}</span> : null} /><Button onClick={() => setCreating(true)} data-testid="new-form"><FilePlus2 size={14} aria-hidden />Tạo form</Button></>}>Dynamic Form</PageTitle>
       <ErrorText error={clone.error ?? rm.error ?? restore.error} />
       {trash ? (
         <section className="flex flex-col gap-4">
           <div className="flex items-center gap-2" data-testid="form-trash-head">
             <Button variant="ghost" onClick={() => setMode("live")}><ArrowLeft size={16} aria-hidden /> Quay lại</Button>
-            <h2 className="text-[15px] font-semibold">Thùng rác</h2>
+            <h2 className="text-base font-semibold">Thùng rác</h2>
           </div>
           {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data?.items.length === 0 ? <EmptyState title="Thùng rác trống" /> : q.data ? <FormTable items={q.data.items} restore={(f) => restore.mutate(f)} /> : null}
         </section>

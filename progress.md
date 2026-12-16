@@ -69,6 +69,7 @@ Quyết định: `module8-quyet-dinh-khi-code.md` R17, `module13-quyet-dinh-khi-
 - [ ] R17-E: gộp, e2e các spec bị chạm, chụp so với mockup.
 
 ## Xong: V1.2-F trang chỉnh sửa form theo mockup (PR #6, đã gộp `main` 16/12)
+- 16/12 cỡ chữ trang Form quy về lớp theme (bỏ `text-[Npx]`, trừ fill/renderer); typecheck và eslint sạch; chưa chụp ảnh (tài khoản dev bị khoá).
 
 Dương chốt phạm vi 16/12 (`design/module7-quyet-dinh-khi-code.md` mục V1.2-F, gồm quyết định khi code). Mockup: `/mnt/project-files/mockups/form-sidebar/`, `form-steps/` (ngoài repo).
 - [x] F-A server (`cbfa897`): `questionStats` thêm `levels`, `yes_no`, `range`, `files`, `people`, `latest` cho kiểu chữ; `config.ts` `conditionalIds`; test `form-summary.test.ts`; OpenAPI, Bruno.

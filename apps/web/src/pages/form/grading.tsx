@@ -59,7 +59,7 @@ function GradeForm({ detail, next, skip, onDone }: { detail: Detail; next: () =>
       <div className="flex flex-col gap-3 border-b border-border-soft px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold [overflow-wrap:anywhere]">{detail.form_name}</h2>
+            <h2 className="text-base font-semibold [overflow-wrap:anywhere]">{detail.form_name}</h2>
             <p className="mt-0.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{detail.user_name ?? "Người làm bài"}</span> · lần {detail.attempt} · {formatWhen(detail.submitted_at)}</p>
           </div>
           {(detail.owner || (detail.table_id && detail.datahub_id)) && (
@@ -237,7 +237,7 @@ function MineStat({ label, tone, icon: Icon, children }: { label: string; tone: 
     <div className="flex items-center justify-between gap-3 rounded-card bg-card p-4 shadow-surface">
       <div className="min-w-0">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="mt-1 text-[24px] font-bold leading-tight tabular-nums">{children}</p>
+        <p className="mt-1 text-2xl font-bold leading-tight tabular-nums">{children}</p>
       </div>
       <span className={"flex size-10 shrink-0 items-center justify-center rounded-[11px] " + tone}><Icon size={20} aria-hidden /></span>
     </div>
@@ -264,7 +264,7 @@ function MineList({ items }: { items: MineForm[] }) {
       </div>
       <Segmented<MineFilter> label="Lọc theo kết quả" role="radio" value={filter} onChange={setFilter} className="self-start" items={chips.map(([value, label, n]) => ({ value, label, count: n }))} />
       <div className="overflow-hidden rounded-card bg-card shadow-surface">
-        <div className="hidden grid-cols-12 gap-4 border-b border-border-soft bg-muted/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
+        <div className="hidden grid-cols-12 gap-4 border-b border-border-soft bg-muted/60 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
           <div className="col-span-5">Tên bài kiểm tra</div>
           <div className="col-span-3">Lượt làm và thời gian nộp</div>
           <div className="col-span-2">Điểm số</div>
@@ -281,16 +281,16 @@ function MineList({ items }: { items: MineForm[] }) {
                   className="group grid w-full cursor-pointer grid-cols-1 items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-primary-soft/40 lg:grid-cols-12 lg:gap-4">
                   <span className="min-w-0 lg:col-span-5">
                     <span className="block truncate text-sm font-bold group-hover:text-primary" title={f.name}>{f.name}</span>
-                    {f.state === "closed" && <span className="block text-[11px] text-muted-foreground">Form đã đóng</span>}
+                    {f.state === "closed" && <span className="block text-xs text-muted-foreground">Form đã đóng</span>}
                   </span>
-                  <span className="flex flex-col gap-0.5 text-[13px] lg:col-span-3">
+                  <span className="flex flex-col gap-0.5 text-sm lg:col-span-3">
                     <span className="font-semibold tabular-nums">Lượt {f.attempts_used}{f.max_attempts ? ` / ${f.max_attempts}` : ""}</span>
                     {f.last && <span className="text-xs tabular-nums text-muted-foreground">Nộp lúc {formatWhen(f.last.submitted_at)}</span>}
                   </span>
                   <span className="flex flex-col gap-1 lg:col-span-2">
                     {f.last ? (
                       <>
-                        <span className="flex items-baseline gap-1 tabular-nums"><span className={"text-[15px] font-bold " + (kind === "wait" ? "text-warn" : kind === "fail" ? "text-bad" : "")}>{num(f.last.score)}</span><span className="text-xs font-medium text-muted-foreground">/ {num(f.last.max)}</span></span>
+                        <span className="flex items-baseline gap-1 tabular-nums"><span className={"text-base font-bold " + (kind === "wait" ? "text-warn" : kind === "fail" ? "text-bad" : "")}>{num(f.last.score)}</span><span className="text-xs font-medium text-muted-foreground">/ {num(f.last.max)}</span></span>
                         <span className="h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-muted"><span className={"block h-full rounded-full " + (kind === "pass" ? "bg-ok" : kind === "fail" ? "bg-bad" : "bg-warn")} style={{ width: `${Math.min(pct(f.last), 100)}%` }} /></span>
                       </>
                     ) : <span className="text-xs text-muted-foreground">—</span>}
