@@ -1,12 +1,11 @@
 // Step "Phản hồi" (design module7 7, 14; V1.2-F mockup): a header card (count, figures, "Mở bảng", the tabs), then Tóm tắt / Câu hỏi / Cá nhân.
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Copy, Share2, Table2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState, NoAccessState } from "@/components/ui/states";
-import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { UnderlineTabs } from "@/components/ui/v2";
 import { formatDateTime } from "@soe/shared";
@@ -15,7 +14,7 @@ import { getTable } from "@/lib/datahub/api";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import type { FormDetail } from "./model";
-import { fmtNum, isNoAccess, TileSkeleton, type Summary } from "./responses-parts";
+import { fmtNum, isNoAccess, TileSkeleton, withLevelMax, type Summary } from "./responses-parts";
 import { PersonTab } from "./responses-person";
 import { QuestionTab } from "./responses-question";
 import { SummaryTab } from "./responses-summary";
@@ -27,13 +26,6 @@ const TABS: { value: View; label: string; testid: string }[] = [
   { value: "cau-hoi", label: "Câu hỏi", testid: "resp-tab-cau-hoi" },
   { value: "ca-nhan", label: "Cá nhân", testid: "resp-tab-ca-nhan" },
 ];
-
-/** The "Nhận phản hồi" switch (open or pause a published form). Kept for the editor bar until its status menu replaces it (V1.2-F-B). */
-export function AcceptToggle({ form, reload }: { form: FormDetail; reload?: () => void }) {
-  const status = useMutation({ mutationFn: (v: "open" | "paused") => api("POST", `/forms/${form.id}/status`, { status: v }), onSuccess: () => reload?.() });
-  const canToggle = form.published_version > 0 && (form.status === "open" || form.status === "paused");
-  return <Switch checked={form.status === "open"} disabled={!canToggle || status.isPending} onChange={(v) => status.mutate(v ? "open" : "paused")} label="Nhận phản hồi" className="min-h-0 items-center gap-2 py-0 sm:min-h-0" testid="accept-toggle" />;
-}
 
 const Dot = () => <span aria-hidden className="mx-1.5 text-faint">·</span>;
 
@@ -56,7 +48,9 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
   const table = useQuery({ queryKey: ["form-table", form.table_id], queryFn: () => getTable(form.table_id!), enabled: !!form.table_id });
   const link = `${window.location.origin}/f/${form.code}`;
   const copy = () => { void navigator.clipboard?.writeText(link).then(() => notify.ok("Đã sao chép link")); };
-  const s = sum.data;
+  // the top of each rating/scale comes from the config the server counted with (published, or the draft before the first publish)
+  const cfg = form.published ?? form.draft;
+  const s = useMemo(() => (sum.data ? withLevelMax(sum.data, cfg) : undefined), [sum.data, cfg]);
   const qn = Number(cau) || 1;
   const last = s?.last_at ?? form.last_response_at;
 

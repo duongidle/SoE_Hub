@@ -49,7 +49,7 @@ export function AppearancePanel({ cfg, change }: { cfg: FormConfig; change: (c: 
           <div role="radiogroup" aria-label="Màu nhấn" className="flex flex-wrap gap-2" data-testid="appearance-accent">
             {Object.entries(ACCENTS).map(([k, v]) => (
               <button key={k} type="button" role="radio" aria-checked={accent === k} aria-label={v.label} title={v.label} data-testid={`accent-${k}`} onClick={() => setAp({ accent: k })}
-                className={cn("inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-white transition-shadow", accent === k ? "shadow-[0_0_0_1px_var(--color-card),0_0_0_2px_var(--color-foreground)]" : "hover:opacity-90")} style={{ background: v.hex }}>
+                className={cn("inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-white ring-1 transition-shadow", accent === k ? "ring-foreground/70" : "ring-transparent hover:ring-border")} style={{ background: v.hex }}>
                 {accent === k && <Check size={14} aria-hidden />}
               </button>
             ))}

@@ -2,9 +2,10 @@
 import { Check, ChevronRight, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Input, Select } from "@/components/ui/form";
+import { fold } from "@/components/command-palette/match";
 import { FilteredEmptyState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
-import { fmtNum, fold, kindLabel, NO_TILE, QuestionChart, rateTone, type QSum, type Summary } from "./responses-parts";
+import { fmtNum, kindLabel, NO_TILE, QuestionChart, rateTone, type QSum, type Summary } from "./responses-parts";
 
 const PAGE = 25;
 

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, moveBlock, type PublishIssue, type Question, removeBlock, rid, WIDTHS, ACCENTS } from "./model";
 import { FormRenderer } from "./renderer";
 import { ResponsesTab } from "./responses";
-import { SettingsTab } from "./settings";
+import { SettingsTab } from "./settings-sections";
 import { ShareTab } from "./share";
 import { StatusMenu } from "./status-menu";
 import { BlockCard, InsertBar, TypePicker } from "./sheet";
@@ -217,7 +217,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
           <div className="mx-auto w-full max-w-[1120px]">
             {step === "share" && <ShareTab form={d} reload={refetch} />}
-            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} />}
+            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} goTo={setStep} />}
             {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} />}
           </div>
         </div>

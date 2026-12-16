@@ -2,7 +2,7 @@
 // layout V1.2-F, mockup form-sidebar). Every group folds and says what it holds while closed; the data (`column_id`, `show_if`, `reveal`,
 // `answer`, `param`…) and the commands are the same as before.
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check as CheckIcon, Database, HelpCircle, Plus, TriangleAlert, X } from "lucide-react";
+import { Check as CheckIcon, Database, Plus, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { Button, ConfirmDialog, ErrorText, Input, Select, Textarea } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -16,16 +16,6 @@ import { type Block, type Cond, flat, isNumeric, isSelect, kindLabel, opsFor, pa
 import { AddLink, Fld, Hint, PanelSection, SubLabel, useFolds } from "./panel-parts";
 
 type Patch = (patch: Record<string, unknown>) => void;
-
-/** A switch row with a hint line (kept for callers outside this panel; the panel itself uses `Switch`). */
-export function Toggle({ checked, onChange, label, hint, tip, testid }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; tip?: string; testid: string }) {
-  return <Switch checked={checked} onChange={onChange} label={<span className="flex items-center gap-1.5">{label}{tip && <Tip text={tip} />}</span>} hint={hint} testid={testid} />;
-}
-
-/** A small "?" that carries a long explanation as a tooltip. */
-const Tip = ({ text }: { text: string }) => (
-  <span title={text} aria-label={text} className="inline-flex size-4 shrink-0 cursor-help items-center justify-center text-muted-foreground hover:text-foreground"><HelpCircle size={13} aria-hidden /></span>
-);
 
 const IconX = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button type="button" aria-label={label} title={label} onClick={onClick} className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:size-7"><X size={14} aria-hidden /></button>

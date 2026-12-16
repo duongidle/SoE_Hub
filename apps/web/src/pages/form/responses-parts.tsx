@@ -4,10 +4,12 @@ import { formatDate, formatDateTime } from "@soe/shared";
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
+import { Avatar } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { PALETTE } from "@/lib/dashboard/echart-options";
 import { cn } from "@/lib/utils";
+import { questions, type FormConfig } from "./model";
 
 export interface Opt { label: string; count: number; percent: number; correct?: boolean; respondents?: { row_id: string; name: string | null }[]; respondent_total?: number }
 export interface Level { value: number; count: number; percent: number }
@@ -17,20 +19,19 @@ export interface QSum {
   /** Added in V1.2-F (optional: an older server leaves them out and the card falls back to the count of answers). */
   levels?: Level[]; yes_no?: { yes: number; no: number }; range?: { min: string; max: string }; files?: number;
   people?: { top: { label: string; count: number; percent: number }[]; others: number };
+  /** Top of the configured scale of a rating/scale question, read on the web from the form config the server counted with (`withLevelMax`). */
+  level_max?: number;
 }
 export interface QuizSum { graded: number; pending: number; avg_score: number | null; max_score: number | null; pass_rate: number | null }
 export interface Summary { total: number; today: number; last_at: string | null; question_count: number; quiz: QuizSum | null; questions: QSum[] }
 
 export const fmtNum = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(n);
-export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-export const optLetter = (i: number) => (i < 26 ? LETTERS[i]! : String(i + 1));
 /** "Q07" padded to the digits of the total, so codes line up. */
 export const codeOf = (index: number, total: number) => `Q${String(index).padStart(String(Math.max(total, 1)).length, "0")}`;
 /** An unknown or missing name is an anonymous filler. */
 export const nameOf = (n: string | null | undefined) => n || "Ẩn danh";
 /** Green from 80%, amber below (text class, token colors; module 12 V1). */
 export const rateTone = (p: number) => (p >= 80 ? "text-ok" : "text-warn");
-export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 /** The API answered 403: the region shows "Không có quyền" instead of an error. */
 export const isNoAccess = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.code === "forbidden");
 
@@ -64,12 +65,6 @@ export function showValue(v: unknown, input?: string): string {
 /** A number of a question in its unit (percent gets its sign). */
 export const numIn = (q: Pick<QSum, "input">, n: number) => (q.input === "percent" ? `${fmtNum(n)}%` : fmtNum(n));
 const dateIn = (input: string, s: string) => (input === "datetime" ? formatDateTime(s) : formatDate(s));
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]!.toUpperCase()).join("") || "?";
-
-/** Round initials (the name is always written beside it). */
-export const Initials = ({ name, className }: { name: string; className?: string }) => (
-  <span aria-hidden data-initials={initials(name)} className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-medium text-primary before:content-[attr(data-initials)]", className ?? "size-6 text-[11px]")} />
-);
 
 /** A ring split by option, the number of answers in the middle. */
 export function Donut({ options, size, center }: { options: Opt[]; size: number; center: number }) {
@@ -148,10 +143,27 @@ export function NumberStat({ q, n, big }: { q: Pick<QSum, "input">; n: { avg: nu
   );
 }
 
+/**
+ * Top of the scale when the form config is not at hand: the server sends every configured step in order (lo..hi), then the odd stored
+ * values it found after them, so the last step of the first unbroken run is the top (an odd value right after hi would still join it).
+ */
+const scaleTop = (levels: Level[]) => {
+  let j = 0;
+  while (j + 1 < levels.length && levels[j + 1]!.value === levels[j]!.value + 1) j++;
+  return levels[j]?.value ?? 0;
+};
+
+/** The top step of every rating/scale question, from the form config the summary was counted with (rating 1–5, scale its own max). */
+export function withLevelMax(sum: Summary, cfg: FormConfig | null | undefined): Summary {
+  if (!cfg) return sum;
+  const top = new Map(questions(cfg).filter((q) => q.input === "rating" || q.input === "scale").map((q) => [q.id, q.input === "rating" ? 5 : (q.scale?.max ?? 5)] as const));
+  return { ...sum, questions: sum.questions.map((q) => (top.has(q.question_id) ? { ...q, level_max: top.get(q.question_id) } : q)) };
+}
+
 /** Columns by level (stars or scale steps) and the average out of the top level. */
-export function LevelBars({ levels, avg, big }: { levels: { value: number; count: number; percent: number }[]; avg?: number; big?: boolean }) {
+export function LevelBars({ levels, avg, big, max }: { levels: { value: number; count: number; percent: number }[]; avg?: number; big?: boolean; max?: number }) {
   const top = Math.max(1, ...levels.map((l) => l.count));
-  const hi = levels.length ? Math.max(...levels.map((l) => l.value)) : 0;
+  const hi = max ?? scaleTop(levels);
   const every = levels.length <= 6 || big ? 1 : Math.ceil(levels.length / 6);
   return (
     <div className={cn("flex items-end gap-5", big && "flex-col items-stretch")}>
@@ -220,7 +232,7 @@ export function PeopleTop({ people, max }: { people: NonNullable<QSum["people"]>
     <div className="flex flex-col gap-1.5">
       {shown.map((p, j) => (
         <div key={j} className="flex min-w-0 items-center gap-2 text-[13px]">
-          <Initials name={p.label} />
+          <Avatar name={p.label} className="size-6" />
           <span className="min-w-0 flex-1 truncate">{p.label}</span>
           <span className="shrink-0 tabular-nums text-muted-foreground">{p.count} · {fmtNum(p.percent)}%</span>
         </div>
@@ -246,7 +258,7 @@ export function QuestionChart({ q, quiz, big, onMore }: { q: QSum; quiz: boolean
       </div>
     );
   }
-  if (q.levels?.length) return q.answered ? <LevelBars levels={q.levels} avg={q.number?.avg} big={big} /> : <None>Chưa có câu trả lời.</None>;
+  if (q.levels?.length) return q.answered ? <LevelBars levels={q.levels} avg={q.number?.avg} big={big} max={q.level_max} /> : <None>Chưa có câu trả lời.</None>;
   if (q.number) return <NumberStat q={q} n={q.number} big={big} />;
   if (q.latest) {
     if (big) return null; // the Câu hỏi view lists every answer below
@@ -275,6 +287,5 @@ export function TileSkeleton({ count = 6 }: { count?: number }) {
 
 export const GradeLink = ({ children }: { children: ReactNode }) => <Link to="/form/cham-bai" className="font-medium text-primary hover:underline">{children}</Link>;
 
-export const smallBtn = "inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8";
 /** A square icon button of a pager (‹ ›). */
 export const iconBtn = "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:size-9";

@@ -80,6 +80,9 @@ describe("form.response.summary by question kind", () => {
     expect(by.cb.yes_no).toEqual({ yes: 1, no: 3 });
     // behind a condition: only a stored false is a no (r3 never saw it, r4 left it untouched)
     expect(by.cc.yes_no).toEqual({ yes: 1, no: 1 });
+    // the card's count is the bar's yes + no (not only the stored ticks)
+    expect(by.cb.answered).toBe(4);
+    expect(by.cc.answered).toBe(2);
     expect(by.d.range).toEqual({ min: "2025-12-31", max: "2026-03-01" });
     expect(by.f).toMatchObject({ answered: 2, files: 4 });
     expect(by.e.latest).toEqual(["hai@vidu.vn", "mot@vidu.vn"]);
@@ -117,6 +120,18 @@ describe("form.response.summary by question kind", () => {
     });
     const one = await a("form.response.question", { form_id: x.id, question_id: "p" });
     expect(one.people).toEqual(p.people);
+  });
+
+  it("checkbox nobody ticked: asked of everyone, every response is a no and counts as answered; behind a condition, nothing stored is 0", async () => {
+    const x = await setup([q("k", "single_select", { options: [{ label: "Có" }, { label: "Không" }] }), q("cb", "checkbox"), q("cc", "checkbox", { show_if: { field: "k", op: "eq", value: "Có" } })]);
+    await submit(x.code, { k: "Có" });
+    await submit(x.code, { k: "Không" });
+    await submit(x.code, { k: "Có" });
+    const by = byId(await a("form.response.summary", { form_id: x.id }));
+    expect(by.cb).toMatchObject({ answered: 3, yes_no: { yes: 0, no: 3 } });
+    expect(by.cc).toMatchObject({ answered: 0, yes_no: { yes: 0, no: 0 } });
+    const one = await a("form.response.question", { form_id: x.id, question_id: "cb" });
+    expect(one).toMatchObject({ answered: 3, total: 3, yes_no: { yes: 0, no: 3 } });
   });
 
   it("no responses: every step at 0, yes/no 0, no range, 0 files, no people", async () => {

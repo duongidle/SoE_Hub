@@ -346,8 +346,11 @@ async function questionStats(db: Executor, f: FormRow, live: Live, subset: Live[
     } else if (q.input === "checkbox") {
       // An untouched box is not stored, and neither is a question a condition hid: the stored data cannot tell them apart.
       // Asked of everyone: every response without a tick is "no". Behind a condition: only a stored false is "no" (decision V1.2-F-A).
+      // "answered" follows the same rule (yes + no), so the card's count and its bar always agree.
       const yes = Number(h["y" + n] ?? 0);
-      base.yes_no = { yes, no: conditional.has(q.id) ? Number(h["no" + n] ?? 0) : Math.max(0, Number(h.total ?? 0) - yes) };
+      const no = conditional.has(q.id) ? Number(h["no" + n] ?? 0) : Math.max(0, Number(h.total ?? 0) - yes);
+      base.yes_no = { yes, no };
+      base.answered = yes + no;
     } else if (DATES.has(q.input) && h["lo" + n]) {
       base.range = { min: String(h["lo" + n]), max: String(h["hi" + n]) };
     } else if (q.input === "attachment") {

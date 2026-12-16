@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, DateTimeInput, ErrorText, Input, Select, Textarea } from "@/components/ui/form";
 import { PeopleField } from "@/components/ui/people-field";
 import { Segmented } from "@/components/ui/segmented";
+import { Toggle } from "@/components/ui/settings-rows";
 import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { api, fmtTime, parseVnDateTime } from "@/lib/api";
@@ -35,17 +36,9 @@ function Row({ label, hint, help, wide, disabled, children, testid }: { label: s
   );
 }
 
-/** The switch itself (also the head of the Quiz and Task panes). */
-function Switch({ checked, onChange, label, disabled, testid }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; testid?: string }) {
-  return (
-    <span className="relative h-6 w-10 shrink-0">
-      <input type="checkbox" className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testid} aria-label={label} />
-      <span aria-hidden className="absolute inset-0 rounded-full bg-border transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-knob after:shadow-sm after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-disabled:opacity-60 peer-focus-visible:ring-1 peer-focus-visible:ring-ring" />
-    </span>
-  );
-}
-const Toggle = ({ checked, onChange, label, hint, help, disabled, testid }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; help?: string; disabled?: boolean; testid?: string }) => (
-  <Row label={label} hint={hint} help={help} disabled={disabled}><Switch checked={checked} onChange={onChange} label={label} disabled={disabled} testid={testid} /></Row>
+/** A row whose control is the switch (the bare switch is `Toggle` of settings-rows, as in step Share; also the head of the Quiz and Task panes). */
+const ToggleRow = ({ checked, onChange, label, hint, help, disabled, testid }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; help?: string; disabled?: boolean; testid?: string }) => (
+  <Row label={label} hint={hint} help={help} disabled={disabled}><Toggle checked={checked} onChange={onChange} label={label} disabled={disabled} testid={testid} /></Row>
 );
 
 /** A number box with its unit after it ("phản hồi", "lần", "việc"). */
@@ -103,7 +96,7 @@ function TaskPane({ form, cfg, save, error }: { form: FormDetail; cfg: FormConfi
   };
   const bad = unknownTokens(tpl, labels);
   return (
-    <Pane title="Tạo việc" sub="Mỗi phiếu gửi tạo một việc cho người bạn chọn." testid="task-card" action={<Switch checked={on} label="Mỗi phiếu gửi tạo một việc" testid="tasks-enabled" onChange={(v) => put({ enabled: v })} />}>
+    <Pane title="Tạo việc" sub="Mỗi phiếu gửi tạo một việc cho người bạn chọn." testid="task-card" action={<Toggle checked={on} label="Mỗi phiếu gửi tạo một việc" testid="tasks-enabled" onChange={(v) => put({ enabled: v })} />}>
       {!on ? <OffPanel icon={Briefcase} title="Chưa tạo việc từ phiếu" text="Bật để mỗi phiếu gửi tạo một việc, gắn vào dòng phản hồi. Bạn là người giao." /> : (
         <div className="divide-y divide-border-soft" data-testid="task-settings">
           <Row label="Người nhận việc" wide>
@@ -210,7 +203,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
 
         {section === "receive" && (
           <Pane title="Nhận phản hồi" sub="Ai được nộp mấy lần, nhận từ lúc nào đến lúc nào." testid="settings-receive">
-            {!quiz.enabled && <Toggle checked={!!o.one_per_user && !isPublic} disabled={isPublic} onChange={(v) => setOpt({ one_per_user: v })} testid="one-per-user" label="Mỗi người một phản hồi" hint={isPublic ? "Cần đăng nhập nên không dùng cho form công khai." : "Tính theo tài khoản đang đăng nhập."} />}
+            {!quiz.enabled && <ToggleRow checked={!!o.one_per_user && !isPublic} disabled={isPublic} onChange={(v) => setOpt({ one_per_user: v })} testid="one-per-user" label="Mỗi người một phản hồi" hint={isPublic ? "Cần đăng nhập nên không dùng cho form công khai." : "Tính theo tài khoản đang đăng nhập."} />}
             <Row label="Thời gian nhận" hint="Giờ Việt Nam, dạng dd/mm/yyyy hh:mm. Bỏ trống là không giới hạn.">
               <div className="flex w-full flex-col gap-1 sm:w-44"><DateTimeInput className="w-full" value={openAt} placeholder="Mở lúc" aria-label="Mở lúc" onChange={setOpenAt} onBlur={() => saveTime("open_at", openAt)} data-testid="open-at" /></div>
               <div className="flex w-full flex-col gap-1 sm:w-44"><DateTimeInput className="w-full" value={closeAt} placeholder="Đóng lúc" aria-label="Đóng lúc" onChange={setCloseAt} onBlur={() => saveTime("close_at", closeAt)} data-testid="close-at" /></div>
@@ -222,7 +215,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
             {/* Design module7 14: shown, off, not yet clickable ("Sắp có"); the feature comes in a later update. */}
             <Row label="Nhận thông báo khi có phản hồi mới" hint="Báo cho bạn mỗi khi có người gửi phiếu." disabled testid="notify-new-response">
               <Badge tone="muted" className="!text-xs">Sắp có</Badge>
-              <Switch checked={false} onChange={() => undefined} label="Nhận thông báo khi có phản hồi mới (sắp có)" disabled />
+              <Toggle checked={false} onChange={() => undefined} label="Nhận thông báo khi có phản hồi mới (sắp có)" disabled />
             </Row>
             <ErrorText error={upd.error} />
           </Pane>
@@ -230,7 +223,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
 
         {section === "quiz" && (
           <Pane title="Bài kiểm tra" sub="Chấm điểm tự động, số lần làm và người chấm." testid="settings-quiz"
-            action={<Switch checked={quiz.enabled} label="Chế độ Bài kiểm tra" testid="quiz-enabled" disabled={quizLocked} onChange={(on) => setQuiz({ enabled: on, ...(on ? { scale: quiz.scale || "100" } : {}) })} />}>
+            action={<Toggle checked={quiz.enabled} label="Chế độ Bài kiểm tra" testid="quiz-enabled" disabled={quizLocked} onChange={(on) => setQuiz({ enabled: on, ...(on ? { scale: quiz.scale || "100" } : {}) })} />}>
             {isPublic && (
               <div className="my-1 flex items-start gap-2 rounded-lg bg-warn-bg px-3 py-2 text-[13px] text-warn" role="note" data-testid="quiz-locked">
                 <Lock size={14} aria-hidden className="mt-0.5 shrink-0" />

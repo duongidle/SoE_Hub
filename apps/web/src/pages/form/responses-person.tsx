@@ -2,8 +2,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { fold } from "@/components/command-palette/match";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input } from "@/components/ui/form";
+import { Avatar } from "@/components/ui/person";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, FilteredEmptyState, NoAccessState } from "@/components/ui/states";
@@ -13,7 +15,7 @@ import { lookupPeople } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { useRowTasks } from "@/pages/workhub/api";
 import { STATUS_LABEL } from "@/pages/workhub/model";
-import { codeOf, fmtNum, fold, GradeLink, iconBtn, Initials, isNoAccess, nameOf, showValue } from "./responses-parts";
+import { codeOf, fmtNum, GradeLink, iconBtn, isNoAccess, nameOf, showValue } from "./responses-parts";
 
 interface Row { row_id: string; created_at: string; created_by: string | null }
 interface Item { question_id: string; index: number; section: string | null; label: string; input: string; value: unknown; correct?: boolean | null; points?: number; max?: number; expected?: unknown }
@@ -120,7 +122,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
           return (
             <button key={r.row_id} type="button" onClick={() => setRowId(r.row_id)} aria-current={on} data-testid="person-row"
               className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left", on ? "bg-primary-soft" : "hover:bg-muted")}>
-              <Initials name={nm === "Ẩn danh" ? "?" : nm} className="size-7 text-[11px]" />
+              <Avatar name={nm === "Ẩn danh" ? "?" : nm} className="size-7" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-[13px] font-medium">{nm}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{formatDateTime(r.created_at)}</span>
@@ -144,7 +146,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
     const head = (
       <div className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-surface sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
-          <Initials name={curName === "Ẩn danh" ? "?" : curName} className="size-10 text-sm" />
+          <Avatar name={curName === "Ẩn danh" ? "?" : curName} size="md" className="size-10" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h3 className="truncate text-base font-semibold" data-testid="person-name">{curName}</h3>
             <span className="text-xs text-muted-foreground">Nộp lúc <span className="font-medium tabular-nums text-foreground">{formatDateTime(cur.created_at)}</span>{d?.quiz && <> · Lần làm <span className="font-medium tabular-nums text-foreground">{d.quiz.attempt}</span></>}</span>

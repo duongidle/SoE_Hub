@@ -78,7 +78,7 @@ function QuestionBody({ formId, q, quiz, hideZero }: { formId: string; q: QSum; 
     <div className="flex flex-col gap-3">
       {chart && <div className="mb-2">{chart}</div>}
       <Sub>Câu trả lời</Sub>
-      {rows.length === 0 ? <p className="text-xs text-muted-foreground">Chưa có câu trả lời.</p> : (
+      {rows.length === 0 ? <p className="text-xs text-muted-foreground">{det.yes_no && det.answered > 0 ? "Chưa ai tích ô này." : "Chưa có câu trả lời."}</p> : (
         <ul className="divide-y divide-border-soft overflow-hidden rounded-xl border border-border" data-testid="question-answers">
           {rows.map((a) => (
             <li key={a.row_id} className="px-4 py-2.5">
