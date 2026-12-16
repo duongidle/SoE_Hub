@@ -9,7 +9,7 @@ import { QUIET_DAYS } from "./quiet-model";
  */
 export function WeekdayChecks({ days, onChange, label, testid, ref }: { days: number[]; onChange: (days: number[]) => void; label: string; testid: string; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div ref={ref} role="group" aria-label={label} className="grid w-full grid-cols-7 sm:w-auto sm:grid-cols-[repeat(7,auto)] sm:gap-x-3">
+    <div ref={ref} role="group" aria-label={label} className="grid w-full grid-cols-7 sm:flex sm:w-auto sm:gap-x-3">
       {QUIET_DAYS.map((d) => (
         <label key={d.day} className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 sm:min-h-9 sm:flex-row sm:gap-1.5">
           <input type="checkbox" className="m-0 cursor-pointer" checked={days.includes(d.day)} onChange={(e) => onChange(e.target.checked ? [...days, d.day] : days.filter((x) => x !== d.day))} data-testid={`${testid}-${d.day}`} />

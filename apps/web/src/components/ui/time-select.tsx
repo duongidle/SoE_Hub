@@ -35,18 +35,18 @@ type SelectProps = React.ComponentProps<typeof Select>;
  * caller validates as before. `ref` reaches the trigger button, so a form can move focus to it; `data-testid`, `aria-*` go on the trigger too.
  * The fixed width (112px) fits "23:45" and the chevron at the phone's 16px font: see the note at `TIME_SELECT_WIDTH`.
  */
-export function TimeSelect({ value, onChange, step = 15, className, ref, ...rest }: Omit<SelectProps, "value" | "onChange" | "children" | "defaultValue" | "ref"> & { value: string; onChange: (value: string) => void; /** Minutes between two options (default 15). */ step?: number; ref?: React.Ref<HTMLButtonElement> }) {
+export function TimeSelect({ value, onChange, step = 15, className, ref, ...rest }: Omit<SelectProps, "value" | "onChange" | "children" | "defaultValue" | "ref" | "searchable"> & { value: string; onChange: (value: string) => void; /** Minutes between two options (default 15). */ step?: number; ref?: React.Ref<HTMLButtonElement> }) {
   const valid = HHMM.test(value);
+  // Accepted: once another time is picked, an old off-step saved value drops out of the list until the page reloads.
   const options = React.useMemo(() => timeOptions(step, value), [step, value]);
   return (
     <Select
-      // Select spreads the props it does not use onto its trigger button, so the ref lands on the button (React 19: ref is a plain prop).
-      ref={ref as unknown as React.Ref<HTMLSelectElement>}
+      ref={ref}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      searchable={false}
       className={cn(TIME_SELECT_WIDTH, "shrink-0 tabular-nums", !valid && "text-faint", className)}
       {...rest}
+      searchable={false}
     >
       {!valid && <option value={value} disabled>—</option>}
       {options.map((t) => <option key={t} value={t}>{t}</option>)}
