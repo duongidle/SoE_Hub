@@ -63,6 +63,14 @@ Dương chốt phạm vi 16/12 (`design/module7-quyet-dinh-khi-code.md` mục V1
 - [x] Chạy lại `stage7` ở mã `2f43b90`: 6/6 desktop qua (6 bỏ qua là phone, giống `main`). E2E của PR xong.
 - [x] PR #6 vào `main` đã mở, chờ Dương duyệt.
 
+## Đang làm: ảnh đại diện (nhánh feat/avatar-upload)
+
+- **Server + web xong 16/12.** Server: `d33d542`, `aed23c2` (lệnh `account.avatar.set|clear`, `people.avatar.list`, OpenAPI, Bruno). Web: `0187fe6` (`lib/avatars.ts` `useAvatarUrl` gom id theo lô; `Avatar` nhận `id`, thẻ/chip/ô chọn người tự truyền; top bar; sơ đồ tổ chức; trang Tài khoản Đổi ảnh / Gỡ ảnh, cắt vuông 256px WebP ở trình duyệt). Quyết định: `module1-tai-khoan-phan-quyen.md` mục "Ảnh đại diện (v1.2, 16/12/2026)"; việc dời ở `update_v1.2.md` (Module 9 bảng).
+- **Test:** server `avatar` 7 pass, `files`/`feedback`/`workspace-docs`/`workspace-comments`/`datahub-infra` 56 pass, `openapi`, `registry` pass (mã `d33d542`/`aed23c2`). Web mã `0187fe6`: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test/avatars.test.ts apps/web/test/people.test.ts` 11 pass / 0 fail / 0 skip; `ban-do-code` 23 lỗi đường dẫn có từ trước, không thêm lỗi mới.
+- **Rà Opus 16/12, đã sửa:** server `dba6ea0` (kiểm byte đầu đọc hết file vì driver S3 dừng sớm không trả socket; đặt lại ảnh hiện tại vẫn kiểm file; test RIFF không WEBP, tài khoản dịch vụ, file bị cổng ẩn), web `0861d46` (link làm mới mỗi 45 phút, không dùng link cache quá 55 phút; xoay theo EXIF; nền trắng khi xuất JPEG; đặt ảnh bị từ chối thì xoá file vừa tải, `uploadFile` trả thêm `version`). Rủi ro còn lại ghi ở Module 1 mục ảnh đại diện. Test: `avatar` 10 pass / 0 fail / 0 skip (mã `dba6ea0`); web `avatars` + `people` 12 pass / 0 fail / 0 skip (mã `0861d46`); `pnpm typecheck`, `pnpm lint` sạch; `ban-do-code` vẫn 23 lỗi cũ.
+- **E2e chưa chạy** (máy không có Chromium). Cần chạy: `avatar.spec.ts` (mới); bị ảnh hưởng vì top bar và mọi `PersonChip`/`PersonOption` giờ gọi `GET /people/avatars`: `stage2c4` (thẻ người), `stage12f2` và `workhub-google` (trang Tài khoản), `stage12g2` (kiểm `img` có `alt`), `stage11` (trang Cài đặt). Lệnh: `node apps/web/e2e/run.mjs --project=desktop avatar stage2c4 stage12f2 stage12g2 stage11 workhub-google`.
+- **Bước tiếp:** Opus rà riêng, chạy e2e trên máy có Chromium, mở PR (Dương yêu cầu mới push).
+
 ## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
 
 **Đã gộp về `dev` (800e721, 13/12), migration 0066–0068 đã chạy trên DB dev (8 automation mẫu: 2 nhắc hạn bật, 6 nháp).** Test sau gộp: vitest automation/journal/notify 179 pass; e2e automation-builder/runs/flows 16 pass.

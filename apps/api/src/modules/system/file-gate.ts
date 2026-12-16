@@ -22,11 +22,18 @@ export function registerFileGate(g: Gate): void {
   if (!gates.includes(g)) gates.push(g);
 }
 
-/** Throws when the caller may not download the file: not_found for a file hidden from them (no hint that it exists), forbidden for a blocked download. */
-export async function assertFileDownload(ctx: GateCtx, fileId: string): Promise<void> {
+/** The first refusal of a gate for the caller, or "ok". For a place that leaves a refused file out of a list instead of failing (avatars, `system/avatar.ts`). */
+export async function fileDownloadVerdict(ctx: GateCtx, fileId: string): Promise<GateVerdict> {
   for (const g of gates) {
     const v = await g(ctx, fileId);
-    if (v === "hidden") throw new AppError("not_found", "Không tìm thấy file.");
-    if (v === "download_blocked") throw new AppError("forbidden", "Người đăng đã chặn tải về tài liệu này. Bạn chỉ xem trước được.", { reason: "download_blocked", file_id: fileId });
+    if (v !== "ok") return v;
   }
+  return "ok";
+}
+
+/** Throws when the caller may not download the file: not_found for a file hidden from them (no hint that it exists), forbidden for a blocked download. */
+export async function assertFileDownload(ctx: GateCtx, fileId: string): Promise<void> {
+  const v = await fileDownloadVerdict(ctx, fileId);
+  if (v === "hidden") throw new AppError("not_found", "Không tìm thấy file.");
+  if (v === "download_blocked") throw new AppError("forbidden", "Người đăng đã chặn tải về tài liệu này. Bạn chỉ xem trước được.", { reason: "download_blocked", file_id: fileId });
 }

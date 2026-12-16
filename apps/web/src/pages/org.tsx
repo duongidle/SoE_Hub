@@ -186,7 +186,7 @@ function OrgCard({ n, collapsed, onToggle, onOpen, onEdit, mine, dim, hit }: { n
         data-me={mine ? "true" : undefined}
         className={cn("flex w-[200px] items-center gap-2.5 rounded-[14px] border bg-card px-3 py-2.5 text-left shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-primary-border", mine ? "border-primary" : hit ? "border-primary-border" : "border-border")}
       >
-        <Avatar name={n.p.full_name} size="md" className="!size-[34px]" />
+        <Avatar name={n.p.full_name} id={n.p.id} size="md" className="!size-[34px]" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-[13px] font-semibold leading-5">{n.p.full_name}</span>
@@ -479,7 +479,7 @@ function MemberDetail({ row, onClose }: { row: Row; onClose: () => void }) {
     <Drawer title={row.full_name} open onClose={onClose} width="sm:w-[480px]">
       <div className="flex flex-col gap-4 text-sm">
         <div className="flex items-start gap-3 rounded-lg border border-border-soft bg-muted p-3">
-          <Avatar name={row.full_name} size="md" />
+          <Avatar name={row.full_name} id={row.id} size="md" />
           <div className="min-w-0">
           <div className="[overflow-wrap:anywhere]">{row.email}</div>
           <div className="text-muted-foreground">

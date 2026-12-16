@@ -72,7 +72,11 @@
 | Nhập đề bài test từ Excel/Google Sheet (mẫu cột: Câu hỏi, Loại câu, Lựa chọn A–F, Đáp án, Điểm) | Module 9 mục 2 | Hiện dựng bằng AI (`form_save`) hoặc JSON |
 | Trình sửa checkpoint: chọn cột từ danh sách cột của bảng (hiện gõ tay tên cột), ô sửa bộ lọc thêm của điều kiện | Module 9 mục 3, 7 | Khi leader dùng thật |
 | **Nhân bản datahub và bảng kiểu Lark** (Dương chốt 22/11): chủ nhân bản kèm dữ liệu; người được chia sẻ nhân bản cấu trúc về datahub của mình (kèm dữ liệu chỉ những dòng đang thấy, nếu cho phép). Form (`form.form.clone`), lộ trình (`onboarding.plan.clone`), dashboard đã nhân bản được | Module 9 mục 2 | Update v1 |
-| Ảnh đại diện người dùng (tải ảnh); thẻ chi tiết người khi rê chuột trong ô grid canvas (ngoài grid đã có `PersonChip`) | `chuan-giao-dien.md` "Hiển thị người dùng" | Chưa có tải ảnh, dùng chữ cái đầu; trong grid xem thẻ ở panel dòng |
+| Thẻ chi tiết người khi rê chuột trong ô grid canvas (ngoài grid đã có `PersonChip`) | `chuan-giao-dien.md` "Hiển thị người dùng" | Trong grid xem thẻ ở panel dòng. Tải ảnh đại diện đã làm (16/12/2026, Module 1 "Quyết định khi code") |
+| Ảnh đại diện ở Workhub (`PersonDot`, chip riêng của Workhub) | Module 10 | Giao diện Module 10 đang vẽ lại; chỗ Workhub dùng `PersonChip` chung thì đã có ảnh |
+| Ảnh đại diện trong ô lưới canvas (cột Người dùng) | Module 2, `chuan-giao-dien.md` "Hiển thị người dùng" | Lưới vẽ bằng canvas, cần tải và vẽ ảnh riêng; ô vẫn hiện tên |
+| Ảnh ở các chỗ còn gọi `Avatar` không có `id`: form/settings, audience-picker, knowledge/read, onboarding follow/journey, workhub/fields, staff-workload | `chuan-giao-dien.md` "Hiển thị người dùng" | Các file này đang có PR khác sửa hoặc thuộc Workhub; truyền `id` vào `Avatar` là đủ |
+| Lấy ảnh đại diện từ tài khoản Google | Module 1 | Chưa cần; hiện người dùng tự tải ảnh |
 
 ## Module 10 — Workhub (Dương chốt 09/12/2026, Module 10 mục 15)
 
