@@ -55,6 +55,11 @@ export interface NotificationDef {
   /** Merges events into one notification: same key (and same person) = one row whose text is rewritten (and shown as unread) by the later event (onboarding daily summary). */
   mergeKey?: (ev: OutboxRow) => string;
   /**
+   * Dedupes across events without rewriting: the source of the notifications is this key instead of the event, so with the recipient's `key` a person gets
+   * one notification per (key, recipient key) whatever the number of events; a later event is dropped (new commission policy date: one per table and date).
+   */
+  sourceKey?: (ev: OutboxRow) => string;
+  /**
    * The person has something TO DO about this notification (tab "Cần xử lý"): it is created `open`. Absent = only to know.
    * `resolveOn`: outbox events that mean the underlying work is handled; they turn the open notifications of the same type about the same
    * object `done` (`notification/actions.ts`). No `resolveOn` = only the person's own "Xong".
@@ -226,7 +231,7 @@ export async function deliverEvent(ev: OutboxRow, deps: NotifyDeps): Promise<voi
         recipients,
         actor: (ev.actor as ActorRef | null) ?? null,
         object: def.object?.(ev) ?? null,
-        sourceEventId: stableId(def.mergeKey ? def.mergeKey(ev) : ev.id, def.type),
+        sourceEventId: stableId(def.mergeKey ? def.mergeKey(ev) : def.sourceKey ? def.sourceKey(ev) : ev.id, def.type),
         merge: !!def.mergeKey,
         render: (r, by, ctx) => def.render(ev, r, by, ctx, deps),
         canView: def.canView ? (r, ctx) => def.canView!(ev, r, ctx, deps) : undefined,
