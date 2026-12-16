@@ -27,7 +27,21 @@ type Ctx = Pick<HandlerCtx, "db" | "actor" | "emit" | "audit" | "requestId" | "a
 /** What the template code that needs no principal uses (the default set of a new tree runs it as the Manager, without a request). */
 type CoreCtx = Pick<HandlerCtx, "db" | "actor" | "emit" | "audit" | "requestId">;
 
-const EMITS = [STRUCTURE_EVENT, "datahub.share.changed", TEMPLATE_CONFLICT_EVENT];
+export const TEMPLATE_CHANGED_EVENT = "datahub.template.changed";
+const EMITS = [STRUCTURE_EVENT, "datahub.share.changed", TEMPLATE_CONFLICT_EVENT, TEMPLATE_CHANGED_EVENT];
+type TemplateChange = "created" | "updated" | "archived" | "restored" | "column_created" | "column_updated" | "column_type_changed" | "column_deleted" | "column_restored" | "column_role_set";
+
+/**
+ * One `datahub.template.changed` per structural template command a person runs (design module6 3.2: the Manager hears of a template of their tree changed by
+ * someone else). Only the command handlers call it: the core functions the system runs (default set, backfills) stay silent.
+ */
+async function templateChanged(ctx: Ctx, tpl: Template, change: TemplateChange, column: string | null = null): Promise<void> {
+  await ctx.emit(TEMPLATE_CHANGED_EVENT, {
+    aggregateType: "datahub_template",
+    aggregateId: tpl.id,
+    payload: { template_id: tpl.id, template_name: tpl.name, manager_id: tpl.managerId, leader_id: tpl.leaderId, scope: tpl.scope, role_set: tpl.roleSet, change, column, actor: ctx.actor.userId },
+  });
+}
 
 // ================================================================================================
 // who may do what (design module4 3.1, 3.5, 3.8): Manager for the tree, Leader for the team; Admin has no say (no business permissions)
@@ -209,6 +223,38 @@ export async function addTemplateColumn(ctx: CoreCtx, tpl: Template, acc: TableA
   return created;
 }
 
+/**
+ * Gives `role` to a template column (null: takes the column's role off), leaving the column that held it, as `datahub.template.column.set_role` does after
+ * its checks of who may. The one-time backfills call it as the system (no `datahub.template.changed`).
+ */
+export async function setTemplateColumnRole(ctx: CoreCtx, tpl: Template, acc: TableAccess, col: DhColumn, role: string | null): Promise<{ after: DhColumn; previous: DhColumn | null }> {
+  let previous: DhColumn | null = null;
+  if (role === null) {
+    if (!col.role) return { after: col, previous: null };
+    const def = assertRoleOfSet(acc.table.roleSet, col.role);
+    if (def.required) {
+      const others = def.multi ? await ctx.db.execute(sql`SELECT 1 FROM dh_columns WHERE /*scope:system*/ table_id = ${acc.tableId}::uuid AND role = ${col.role} AND deleted_at IS NULL AND id <> ${col.id}::uuid LIMIT 1`) : null;
+      if (!others?.rows[0]) throw new AppError("conflict", `Vai trò "${def.label}" luôn phải có một cột. Gắn nó vào cột khác thay vì bỏ.`, { reason: "role_required", role: col.role });
+    }
+    await ctx.db.execute(sql`UPDATE dh_columns SET role = NULL, version = version + 1, updated_at = now() WHERE /*scope:system*/ id = ${col.id}::uuid`);
+  } else {
+    const def = assertRoleOfSet(acc.table.roleSet, role);
+    if (!fitsRole(col, def)) throw new AppError("validation_error", `Cột "${col.name}" không đúng kiểu của vai trò "${def.label}" (${def.types.join(" / ")}).`, { reason: "role_type" });
+    const holder = def.multi ? { rows: [] } : await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ table_id = ${acc.tableId}::uuid AND role = ${role} AND deleted_at IS NULL AND id <> ${col.id}::uuid`);
+    if (holder.rows[0]) {
+      previous = columnFromDb(holder.rows[0] as Raw);
+      await ctx.db.execute(sql`UPDATE dh_columns SET role = NULL, version = version + 1, updated_at = now() WHERE /*scope:system*/ id = ${previous.id}::uuid`);
+    }
+    // A role of a column that was set to leave another is taken first; the column now holds only this one.
+    await ctx.db.execute(sql`UPDATE dh_columns SET role = ${role}, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE /*scope:system*/ id = ${col.id}::uuid`);
+  }
+  if (tpl.kind === "personal") for (const c of await copiesOf(ctx.db, tpl)) await syncCopyColumns(ctx, tpl, { id: acc.tableId, datahubId: acc.datahub.id }, c, new Set([col.id, ...(previous ? [previous.id] : [])]));
+  await ctx.emit(STRUCTURE_EVENT, { aggregateType: "datahub_table", aggregateId: acc.tableId, payload: { datahub_id: acc.datahub.id, table_id: acc.tableId, change: "column_updated" } });
+  ctx.audit({ type: "datahub_template", id: tpl.id, details: { column: col.name, role, previous: previous?.name ?? null } });
+  const after = columnFromDb(((await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ id = ${col.id}::uuid`)).rows[0]) as Raw);
+  return { after, previous };
+}
+
 /** The master table of a template as its OWNER sees it (exported for the default template set). */
 export { masterAccess };
 
@@ -260,7 +306,9 @@ export const templateOperations = [
       const used = await ctx.db.execute(sql`SELECT count(*)::int AS n FROM dh_templates WHERE /*scope:system*/ deleted_at IS NULL AND manager_id = ${managerId}::uuid AND scope = ${scope} AND leader_id IS NOT DISTINCT FROM ${leaderId}::uuid`);
       if ((used.rows[0] as { n: number }).n >= limit) quotaExceeded(scope === "tree" ? "bảng template mỗi cây" : "bảng template mỗi team", limit);
       const { id } = await createTemplateCore(ctx, { name: i.name, kind: i.kind, scope, managerId, leaderId, memberPermission: i.member_permission, roleSet: i.role_set ?? null, actorId: p.userId });
-      return templateOut(ctx, p, (await loadTemplate(ctx.db, id))!);
+      const created = (await loadTemplate(ctx.db, id))!;
+      await templateChanged(ctx, created, "created");
+      return templateOut(ctx, p, created);
     },
   }),
 
@@ -423,7 +471,9 @@ export const templateOperations = [
       }
       await syncTemplate(ctx, tpl.id);
       ctx.audit({ type: "datahub_template", id: tpl.id, details: { name: i.name, member_permission: i.member_permission, leader_can_add_columns: i.leader_can_add_columns } });
-      return templateOut(ctx, p, (await loadTemplate(ctx.db, tpl.id))!);
+      const updated = (await loadTemplate(ctx.db, tpl.id))!;
+      await templateChanged(ctx, updated, "updated");
+      return templateOut(ctx, p, updated);
     },
   }),
 
@@ -480,6 +530,7 @@ export const templateOperations = [
       const tables = await ctx.db.execute(sql`UPDATE dh_tables SET archived = true, deleted_at = now(), deleted_by = ${p.userId}::uuid, version = version + 1, updated_at = now() WHERE /*scope:system*/ template_id = ${tpl.id}::uuid AND deleted_at IS NULL RETURNING id, datahub_id`);
       for (const t of tables.rows as { id: string; datahub_id: string }[]) await ctx.emit(STRUCTURE_EVENT, { aggregateType: "datahub_table", aggregateId: t.id, payload: { datahub_id: t.datahub_id, table_id: t.id, change: "table_deleted" } });
       ctx.audit({ type: "datahub_template", id: tpl.id, details: { name: tpl.name } });
+      await templateChanged(ctx, tpl, "archived");
       return templateOut(ctx, p, (await loadTemplate(ctx.db, tpl.id, { withDeleted: true }))!);
     },
   }),
@@ -507,6 +558,7 @@ export const templateOperations = [
       // People who left the scope while it was archived stay hidden: the sync archives their copies again.
       await syncTemplate(ctx, tpl.id);
       ctx.audit({ type: "datahub_template", id: tpl.id, details: { name: tpl.name } });
+      await templateChanged(ctx, tpl, "restored");
       return templateOut(ctx, p, (await loadTemplate(ctx.db, tpl.id))!);
     },
   }),
@@ -560,6 +612,7 @@ export const templateOperations = [
       }
       const created = await addTemplateColumn(ctx, tpl, acc, i, teamLeader);
       ctx.audit({ type: "datahub_template", id: tpl.id, details: { column: created.name, layer: i.layer, role: i.role ?? null } });
+      await templateChanged(ctx, tpl, "column_created", created.name);
       return created;
     },
   }),
@@ -597,6 +650,7 @@ export const templateOperations = [
       await assertRoleStillFits(ctx, acc, col.id);
       if (tpl.kind === "personal") for (const c of await copiesOf(ctx.db, tpl)) await syncCopyColumns(ctx, tpl, { id: acc.tableId, datahubId: acc.datahub.id }, c, new Set([col.id]));
       ctx.audit({ type: "datahub_template", id: tpl.id, details: { column: col.name, by: p.userId } });
+      await templateChanged(ctx, tpl, "column_updated", column.name);
       return { column, usage };
     },
   }),
@@ -621,6 +675,7 @@ export const templateOperations = [
       const usage = await usageOf(ctx, acc, col);
       const schema = await TableSchema.load(ctx.db, acc);
       const r = await changeColumnType(ctx, acc, schema, col, i);
+      await templateChanged(ctx, tpl, "column_type_changed", col.name);
       return { column: r.column, usage, cannot_convert: r.report.cannot_convert };
     },
   }),
@@ -645,6 +700,7 @@ export const templateOperations = [
       }
       const r = await deleteColumn(ctx, acc, col);
       if (tpl.kind === "personal") for (const c of await copiesOf(ctx.db, tpl)) await syncCopyColumns(ctx, tpl, { id: acc.tableId, datahubId: acc.datahub.id }, c, new Set([col.id]));
+      await templateChanged(ctx, tpl, "column_deleted", col.name);
       return { ...r, usage };
     },
   }),
@@ -663,6 +719,7 @@ export const templateOperations = [
       await renameCustomColumnsTaking(ctx.db, ctx.emit as Emit, tpl, acc.tableId, acc.datahub.id, tpl.name, [i.name ?? col.name]);
       const r = await restoreColumn(ctx, acc, col, i.name);
       if (tpl.kind === "personal") for (const c of await copiesOf(ctx.db, tpl)) await syncCopyColumns(ctx, tpl, { id: acc.tableId, datahubId: acc.datahub.id }, c, new Set([col.id]));
+      await templateChanged(ctx, tpl, "column_restored", i.name ?? col.name);
       return r;
     },
   }),
@@ -682,30 +739,9 @@ export const templateOperations = [
     handler: async (ctx, i) => {
       const { acc, col, tpl } = await loadTemplateColumn(ctx, i.template_id, i.column);
       if (col.layer === "custom") throw new AppError("validation_error", "Cột riêng không giữ vai trò.");
-      let previous: DhColumn | null = null;
-      if (i.role === null) {
-        if (!col.role) return { column: columnOut(col, null), previous: null, usage: await usageOf(ctx, acc, col) };
-        const def = assertRoleOfSet(acc.table.roleSet, col.role);
-        if (def.required) {
-          const others = def.multi ? await ctx.db.execute(sql`SELECT 1 FROM dh_columns WHERE /*scope:system*/ table_id = ${acc.tableId}::uuid AND role = ${col.role} AND deleted_at IS NULL AND id <> ${col.id}::uuid LIMIT 1`) : null;
-          if (!others?.rows[0]) throw new AppError("conflict", `Vai trò "${def.label}" luôn phải có một cột. Gắn nó vào cột khác thay vì bỏ.`, { reason: "role_required", role: col.role });
-        }
-        await ctx.db.execute(sql`UPDATE dh_columns SET role = NULL, version = version + 1, updated_at = now() WHERE /*scope:system*/ id = ${col.id}::uuid`);
-      } else {
-        const def = assertRoleOfSet(acc.table.roleSet, i.role);
-        if (!fitsRole(col, def)) throw new AppError("validation_error", `Cột "${col.name}" không đúng kiểu của vai trò "${def.label}" (${def.types.join(" / ")}).`, { reason: "role_type" });
-        const holder = def.multi ? { rows: [] } : await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ table_id = ${acc.tableId}::uuid AND role = ${i.role} AND deleted_at IS NULL AND id <> ${col.id}::uuid`);
-        if (holder.rows[0]) {
-          previous = columnFromDb(holder.rows[0] as Raw);
-          await ctx.db.execute(sql`UPDATE dh_columns SET role = NULL, version = version + 1, updated_at = now() WHERE /*scope:system*/ id = ${previous.id}::uuid`);
-        }
-        // A role of a column that was set to leave another is taken first; the column now holds only this one.
-        await ctx.db.execute(sql`UPDATE dh_columns SET role = ${i.role}, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE /*scope:system*/ id = ${col.id}::uuid`);
-      }
-      if (tpl.kind === "personal") for (const c of await copiesOf(ctx.db, tpl)) await syncCopyColumns(ctx, tpl, { id: acc.tableId, datahubId: acc.datahub.id }, c, new Set([col.id, ...(previous ? [previous.id] : [])]));
-      await ctx.emit(STRUCTURE_EVENT, { aggregateType: "datahub_table", aggregateId: acc.tableId, payload: { datahub_id: acc.datahub.id, table_id: acc.tableId, change: "column_updated" } });
-      ctx.audit({ type: "datahub_template", id: tpl.id, details: { column: col.name, role: i.role, previous: previous?.name ?? null } });
-      const after = columnFromDb(((await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ id = ${col.id}::uuid`)).rows[0]) as Raw);
+      if (i.role === null && !col.role) return { column: columnOut(col, null), previous: null, usage: await usageOf(ctx, acc, col) };
+      const { after, previous } = await setTemplateColumnRole(ctx, tpl, acc, col, i.role);
+      await templateChanged(ctx, tpl, "column_role_set", col.name);
       const usage = await usageOf(ctx, acc, previous ?? after);
       return { column: columnOut(after, null), previous: previous ? columnOut(columnFromDb(((await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ id = ${previous.id}::uuid`)).rows[0]) as Raw), null) : null, usage };
     },

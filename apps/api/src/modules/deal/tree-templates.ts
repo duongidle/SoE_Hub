@@ -5,7 +5,7 @@ import type { Logger } from "pino";
 import { assertRoleOfSet } from "../datahub/column-roles";
 import { columnTx } from "../datahub/change-queue";
 import { setShareOptions } from "../datahub/split-ops";
-import { addTemplateColumn, createTemplateCore, masterAccess } from "../datahub/template-ops";
+import { addTemplateColumn, createTemplateCore, masterAccess, setTemplateColumnRole } from "../datahub/template-ops";
 import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/template-sync";
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { writeSetting } from "../notification/due-engine";
@@ -16,7 +16,7 @@ import { displayConfig, OwnerIndex } from "../datahub/computed";
 import { updateColumn } from "../datahub/columns";
 import { loadTableAccess } from "../datahub/access";
 import type { DhColumn } from "../datahub/types";
-import { TableSchema } from "../datahub/table-schema";
+import { columnFromDb, TableSchema } from "../datahub/table-schema";
 import type { z } from "zod";
 
 type Table = z.output<typeof DefaultTableSchema>;
@@ -307,6 +307,45 @@ export async function ensureExternalIdForAllTrees(db: Db, only?: string): Promis
 }
 
 // ------------------------------------------------------------------------------------------------
+// Role `doanh_thu_du_kien` for trees that exist (design module6 3.2: "Deal bạn Leading bị người khác sửa" watches it)
+// ------------------------------------------------------------------------------------------------
+
+const expectedRevenueKey = (tableId: string): string => `deal.doanh_thu_du_kien_role:${tableId}`;
+const EXPECTED_REVENUE = { name: "Doanh thu dự kiến", role: "doanh_thu_du_kien" } as const;
+
+/**
+ * Gives the role to the Deals column of the default set, once per tree. Finding a column by NAME is the one exception to "columns by role": the role is new,
+ * so no column holds it yet, and the column of the default set carries exactly this name. Only a live currency/number column with no role is taken, and
+ * nothing happens when another column already holds the role or the tree has no such column. Runs as the system (no notification, no "template changed").
+ */
+export async function ensureExpectedRevenueRoleForTree(ctx: Ctx, managerId: string): Promise<boolean> {
+  const ref = await tplOfRoleSet(ctx.db, managerId, "deals");
+  if (!ref) return false;
+  const cols = (await ctx.db.execute(sql`SELECT * FROM dh_columns /*scope:system*/ WHERE table_id = ${ref.tableId}::uuid AND deleted_at IS NULL AND (role = ${EXPECTED_REVENUE.role} OR (name = ${EXPECTED_REVENUE.name} AND role IS NULL AND type IN ('currency', 'number')))`)).rows as Record<string, unknown>[];
+  if (cols.length !== 1 || cols[0]!.role) return false;
+  const tpl = (await loadTemplate(ctx.db, ref.id))!;
+  const acc = await masterAccess(ctx, tpl);
+  await setTemplateColumnRole(ctx, tpl, acc, columnFromDb(cols[0]!), EXPECTED_REVENUE.role);
+  return true;
+}
+
+/** Every Deals template not caught up yet, once (marker per table): a role the Manager moves or takes off later is left alone. Returns the trees looked at. */
+export async function ensureExpectedRevenueRoleForAllTrees(db: Db, only?: string): Promise<number> {
+  const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.doanh_thu_du_kien_role:' || t.master_table_id::text)`);
+  let n = 0;
+  for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
+    await columnTx(db, async (tx) => {
+      const ctx = systemCtx(tx, workerEmit(tx), r.manager_id);
+      await ensureExpectedRevenueRoleForTree(ctx, r.manager_id);
+      await writeSetting(tx as Db, expectedRevenueKey(r.master_table_id), { at: new Date().toISOString() });
+    }, { bulk: true });
+    n++;
+  }
+  return n;
+}
+
+// ------------------------------------------------------------------------------------------------
 // The com rules of 13/12/2026 for trees that exist (module4 4.1 mục 17e-17f, 4.5, 6, 9): the Deals columns, the formulas, the KPI Data column
 // ------------------------------------------------------------------------------------------------
 
@@ -463,6 +502,7 @@ export async function dealDefaultsBeat(d: Db): Promise<void> {
   await ensureMissingTables(d);
   await ensureNextTaskForAllTrees(d);
   await ensureExternalIdForAllTrees(d);
+  await ensureExpectedRevenueRoleForAllTrees(d);
   await ensureComRulesForAllTrees(d);
   await patchForecastMatchForAllTrees(d);
 }

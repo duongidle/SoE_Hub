@@ -204,7 +204,7 @@ const DEALS: DefaultTable = {
     { name: "Việc tiếp theo", type: "next_task", role: "viec_tiep_theo", description: "Việc mở gắn deal có hạn sớm nhất (Workhub điền, không sửa tay). Trống: deal chưa có việc nào đang mở." },
     { name: "Hạn việc tiếp theo", type: "next_task_due", role: "han_viec_tiep_theo", description: "Hạn của việc tiếp theo (Workhub điền, không sửa tay)." },
     { name: "Sale", type: "text", allow_edit: true, description: "Email hoặc tên sale (sale không phải người dùng SoE Hub)." },
-    { name: "Doanh thu dự kiến", type: "currency", allow_edit: true },
+    { name: "Doanh thu dự kiến", type: "currency", allow_edit: true, role: "doanh_thu_du_kien" },
     { name: "Đã thu", type: "rollup", config: { relation: DOT_LINK, target_column: "Số tiền về (chưa VAT)", fn: "sum" }, role: "da_thu", hidden: true, description: "Tổng số tiền về (chưa VAT) của các đợt của deal." },
     { name: "Doanh thu", type: "formula", config: { formula: '=IF([Status]="Won",[Đã thu],[Doanh thu dự kiến])', result_type: "number" }, role: "doanh_thu" },
     { name: "Nguồn lead", type: "single_select", role: "nguon_lead", config: opts(["ML", "SH"]), allow_edit: true },
