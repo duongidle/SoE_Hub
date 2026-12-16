@@ -400,13 +400,13 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
   const marker = await readSetting<{ day: string; ids: string[] }>(db, DIGEST_CHECKED_KEY);
   const checked = marker?.day === day ? marker.ids : [];
   const atMin = sql`(split_part(coalesce(s.morning_digest_at, ${DIGEST_DEFAULT_AT}), ':', 1)::int * 60 + split_part(coalesce(s.morning_digest_at, ${DIGEST_DEFAULT_AT}), ':', 2)::int)`;
-  const people = (await db.execute(sql`SELECT u.id, m.manager_id FROM users u LEFT JOIN org_memberships m ON m.user_id = u.id AND m.valid_to IS NULL
+  const people = (await db.execute(sql`SELECT u.id, m.manager_id, s.updated_at::text AS seen FROM users u LEFT JOIN org_memberships m ON m.user_id = u.id AND m.valid_to IS NULL
     LEFT JOIN notification_settings s ON /*scope:system*/ s.user_id = u.id
     WHERE u.kind = 'person' AND u.status = 'active' AND coalesce(s.morning_digest, true)
       AND ${weekday}::smallint = ANY(coalesce(s.morning_digest_days, ${`{${DIGEST_ALL_DAYS.join(",")}}`}::smallint[]))
       AND ${atMin} <= ${minutes} AND ${minutes} - ${atMin} <= ${DIGEST_WINDOW_MIN}
       AND NOT (u.id = ANY(${`{${checked.join(",")}}`}::uuid[]))
-      AND NOT EXISTS (SELECT 1 FROM notifications n WHERE /*scope:system*/ n.user_id = u.id AND n.source_event_id = ${source})`)).rows as { id: string; manager_id: string | null }[];
+      AND NOT EXISTS (SELECT 1 FROM notifications n WHERE /*scope:system*/ n.user_id = u.id AND n.source_event_id = ${source})`)).rows as { id: string; manager_id: string | null; seen: string | null }[];
   if (people.length === 0) return 0;
   // Reminders of the day, per person (Vietnam day).
   const start = new Date(Date.parse(`${day}T00:00:00+07:00`));
@@ -442,7 +442,8 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
   const extra = await collectDigest(db, day, people.map((p) => p.id));
   const ready = [...counts].filter(([id, c]) => digestText(c) || extra.has(id));
   // People with nothing to say today are not rebuilt by the next runs of the day (the job runs every 15 minutes); those sent are left out by their notification.
-  const empty = people.map((p) => p.id).filter((id) => !ready.some(([r]) => r === id));
+  // Only people whose settings are still the ones read above: a change made during this run is not undone by it.
+  const empty = people.filter((p) => !ready.some(([r]) => r === p.id)).map((p) => ({ id: p.id, seen: p.seen }));
   await markDigestChecked(db, day, empty);
   return notify.send(db, {
     type: NOTIFICATION_TYPES.morningDigest,

@@ -43,12 +43,18 @@ export function vnClock(now: Date): { minutes: number; weekday: number } {
 /** Marker in `system_settings` of the people the job checked today and found with nothing to say (`{ day, ids }`): not rebuilt again that day. */
 export const DIGEST_CHECKED_KEY = "digest.morning.checked";
 
-/** Adds people to today's marker, in one statement (a marker of another day is replaced). */
-export async function markDigestChecked(db: Db, day: string, ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const add = JSON.stringify(ids);
-  await db.execute(sql`INSERT INTO system_settings (id, key, value, created_at, updated_at, version) VALUES (gen_random_uuid(), ${DIGEST_CHECKED_KEY}, jsonb_build_object('day', ${day}::text, 'ids', ${add}::jsonb), now(), now(), 1)
-    ON CONFLICT (key) DO UPDATE SET value = jsonb_build_object('day', ${day}::text, 'ids', (CASE WHEN system_settings.value ->> 'day' = ${day}::text THEN coalesce(system_settings.value -> 'ids', '[]'::jsonb) ELSE '[]'::jsonb END) || ${add}::jsonb),
+/**
+ * Adds people to today's marker, in one statement (a marker of another day is replaced). `seen` is the `updated_at` of the person's settings row as the
+ * run read it (Postgres text, full precision; null = no row): a person whose settings changed since (a new time, new days, switched on) is not marked, so
+ * a change made while the run was working is not undone by it (the change's `forgetDigestChecked` may already have run).
+ */
+export async function markDigestChecked(db: Db, day: string, people: { id: string; seen: string | null }[]): Promise<void> {
+  if (people.length === 0) return;
+  const cand = JSON.stringify(people);
+  await db.execute(sql`WITH c AS (SELECT x.id, x.seen FROM jsonb_to_recordset(${cand}::jsonb) AS x(id uuid, seen text)),
+      ok AS (SELECT coalesce(jsonb_agg(c.id::text), '[]'::jsonb) AS add FROM c LEFT JOIN notification_settings s ON /*scope:system*/ s.user_id = c.id WHERE s.updated_at IS NOT DISTINCT FROM c.seen::timestamptz)
+    INSERT INTO system_settings (id, key, value, created_at, updated_at, version) SELECT gen_random_uuid(), ${DIGEST_CHECKED_KEY}, jsonb_build_object('day', ${day}::text, 'ids', ok.add), now(), now(), 1 FROM ok WHERE ok.add <> '[]'::jsonb
+    ON CONFLICT (key) DO UPDATE SET value = jsonb_build_object('day', ${day}::text, 'ids', (CASE WHEN system_settings.value ->> 'day' = ${day}::text THEN coalesce(system_settings.value -> 'ids', '[]'::jsonb) ELSE '[]'::jsonb END) || (EXCLUDED.value -> 'ids')),
       updated_at = now(), version = system_settings.version + 1`);
 }
 

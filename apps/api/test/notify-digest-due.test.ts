@@ -8,6 +8,7 @@ import { BUILTIN_DEFAULT_SET, ensureTreeTemplates, runDueRules, runMorningDigest
 import { NOTIFICATION_TYPES } from "../src/modules/notification";
 import { workerEmit } from "../src/modules/datahub/template-sync";
 import { processPendingColumns } from "../src/modules/datahub";
+import { markDigestChecked } from "../src/modules/notification/digest-schedule";
 
 /**
  * Stage 6A2: morning digest, deal due reminders, general announcements (design module6 5.5, 6.4, 6.5, 7, 14). Invented data only.
@@ -251,6 +252,22 @@ describe("morning digest", () => {
     await b1("notification.settings.set", { morning_digest_days: [0, 1, 2, 3, 4, 5] });
     expect((await marked())!.ids).not.toContain(org.userB1.id);
     await b1("notification.settings.set", { morning_digest_at: "08:00", morning_digest_days: [0, 1, 2, 3, 4, 5, 6] });
+  });
+
+  it("a run never marks a person whose settings changed after it read them", async () => {
+    const marked = async () => ((await db().execute(sql`SELECT value FROM system_settings WHERE key = 'digest.morning.checked'`)).rows[0] as { value: { day: string; ids: string[] } } | undefined)?.value;
+    const [s] = (await db().execute(sql`SELECT updated_at::text AS seen FROM notification_settings WHERE /*scope:system*/ user_id = ${org.userB1.id}::uuid`)).rows as { seen: string }[];
+    // As read by a run that started before this change of B1's time:
+    await b1("notification.settings.set", { morning_digest_at: "09:00" });
+    // Admin2 has no settings row (read so, still so): marked. B1's row changed since it was read: not marked.
+    await db().execute(sql`DELETE FROM notification_settings WHERE /*scope:system*/ user_id = ${org.admin2.id}::uuid`);
+    await markDigestChecked(db(), "2027-06-01", [{ id: org.userB1.id, seen: s!.seen }, { id: org.admin2.id, seen: null }]);
+    expect(await marked()).toEqual({ day: "2027-06-01", ids: [org.admin2.id] });
+    // With the settings as they are now, B1 is marked.
+    const [now] = (await db().execute(sql`SELECT updated_at::text AS seen FROM notification_settings WHERE /*scope:system*/ user_id = ${org.userB1.id}::uuid`)).rows as { seen: string }[];
+    await markDigestChecked(db(), "2027-06-01", [{ id: org.userB1.id, seen: now!.seen }]);
+    expect((await marked())!.ids).toContain(org.userB1.id);
+    await b1("notification.settings.set", { morning_digest_at: "08:00" });
   });
 });
 
