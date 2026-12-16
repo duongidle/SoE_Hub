@@ -34,7 +34,7 @@ export function UpdatedFilter({ value, onChange }: { value: string; onChange: (v
   return <TimeRangePicker value={updatedRange(value)} onChange={(r) => onChange(updatedValue(r))} quick={QUICK} modes={["range"]} label="Thời gian cập nhật" testid="updated-filter" />;
 }
 
-export interface WeekItem { id: string; title: string; sub?: string; meta: string; /** One line under the title (cards only). */ desc?: string }
+export interface WeekItem { id: string; title: string; sub?: string; meta: string; /** One line under the title (cards only). */ desc?: string; /** A ready tile (cards only), see LibCard. */ tile?: ReactNode }
 /** A block above a library list ("Mới trong tuần", "Dùng nhiều"): a short list of links; nothing is drawn when it is empty. */
 export function WeekBlock({ title, items, to, testid, single, cards }: { title: string; items: WeekItem[] | undefined; to: "/knowledge/$id" | "/ai-hub/$id"; testid: string; single?: boolean; /** Tidy cards (AI Hub, V1.2-U17): an icon tile, the name, one line of description, a small meta line; no technical slug. */ cards?: ReactNode }): ReactNode {
   if (!items?.length) return null;
@@ -43,7 +43,7 @@ export function WeekBlock({ title, items, to, testid, single, cards }: { title: 
       <section aria-label={title} data-testid={testid} className="flex flex-col gap-2">
         <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((x) => <LibCard key={x.id} to={to} params={{ id: x.id }} title={x.title} desc={x.desc} meta={x.meta} icon={cards} />)}
+          {items.map((x) => <LibCard key={x.id} to={to} params={{ id: x.id }} title={x.title} desc={x.desc} meta={x.meta} icon={cards} tile={x.tile} />)}
         </ul>
       </section>
     );

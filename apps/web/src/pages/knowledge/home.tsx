@@ -35,6 +35,8 @@ export interface ArticleCard {
   /** Cover image address (the chosen file, else the first image of the body); null = the web draws one from the category. */
   cover_url: string | null;
 }
+/** Tile colours of the category row, from the theme tokens (light and dark). */
+const CAT_TONE = ["bg-primary-soft text-primary", "bg-teal-bg text-teal", "bg-warn-bg text-warn", "bg-pink-bg text-pink", "bg-ok-bg text-ok", "bg-gray-bg text-gray"];
 const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance", muc: "", upd: "" };
 /** `newest` is the old URL value of `updated_desc`. */
 const sortOf = (s: Search) => (s.sort === "newest" ? "updated_desc" : !s.q && s.sort === "relevance" ? "updated_desc" : s.sort);
@@ -176,6 +178,19 @@ export function KnowledgeHomePage() {
               <div className={cn("grid items-start gap-6", landing && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
                 <div className="flex min-w-0 flex-col gap-6" data-testid="kn-results">
                   {lead && <Featured lead={lead} next={next} />}
+                  {landing && c && (
+                    <section aria-label="Đọc theo danh mục" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" data-testid="kn-cats">
+                      {Object.entries(CATEGORY_LABEL).filter(([v]) => (c.by_category[v] ?? 0) > 0).map(([v, l], i) => {
+                        const I = CAT_ICON[v] ?? CheckSquare;
+                        return (
+                          <button key={v} type="button" onClick={() => set({ category: v, type: "", muc: "" })} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl border border-border-soft bg-card p-3 text-left transition-colors hover:bg-muted/40" data-testid="kn-cat">
+                            <span aria-hidden className={cn("flex size-9 shrink-0 items-center justify-center rounded-[10px]", CAT_TONE[i % CAT_TONE.length])}><I size={16} strokeWidth={1.8} /></span>
+                            <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{l}</span><span className="num block text-xs text-muted-foreground">{c.by_category[v]} bài</span></span>
+                          </button>
+                        );
+                      })}
+                    </section>
+                  )}
                   <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-testid="kn-tools">
                 {tagList.length > 0 && (
                   <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={s.tag ? `Thẻ: #${s.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {s.tag ? `#${s.tag}` : "Thẻ"}</Button>}>

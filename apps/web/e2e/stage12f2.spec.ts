@@ -6,7 +6,7 @@ import { API, Session, type ProjectName } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
- * Stage 12F-2: Knowledge and AI Hub libraries (list, read an article, skill drawer), the review queue and the org chart,
+ * Stage 12F-2: Knowledge and AI Hub libraries (list, read an article, skill page), the review queue and the org chart,
  * on desktop and at 375px: the lists open, one item opens, the page never scrolls sideways. Invented data only.
  */
 test.describe.configure({ mode: "serial" });
@@ -96,7 +96,7 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   await shot(user(), "knowledge-read");
 });
 
-test("AI Hub: thẻ skill có lệnh cài; Xem mở ngăn kéo có cách cài, cây file, phiên bản, tải zip", async () => {
+test("AI Hub: thẻ skill có lệnh cài; bấm tên mở trang skill có cách cài, cây file, phiên bản; quay lại giữ bộ lọc", async () => {
   const up = user().page;
   await up.goto("/ai-hub");
   const card = up.getByTestId("skill-card").filter({ hasText: SKILL() });
@@ -107,20 +107,20 @@ test("AI Hub: thẻ skill có lệnh cài; Xem mở ngăn kéo có cách cài, c
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toHaveCount(0);
   await up.getByRole("tab", { name: "Claude Code" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toBeVisible();
-  await up.getByTestId("skill-card").filter({ hasText: SKILL() }).getByRole("link", { name: SKILL() }).click(); // V1-R4: the card name opens the drawer, the copy button moved to the drawer footer
+  await up.getByTestId("skill-card").filter({ hasText: SKILL() }).getByRole("link", { name: SKILL() }).click(); // redesign 16/12: the card opens the full skill page (was a drawer)
   await expect(up.getByTestId("skill-name")).toHaveText(SKILL());
   await expect(up.getByTestId("install-cmd")).toContainText(`~/.claude/skills/${SKILL()}`);
   await expect(up.getByRole("button", { name: "Sao chép lệnh cài" })).toBeVisible();
-  await expect(up).toHaveURL(/client=claude_code/); // the filters stay while the drawer is open
+  await expect(up).toHaveURL(/\/ai-hub\/[0-9a-f-]+\?.*client=claude_code/); // the filters ride along in the URL, for the way back
   await up.waitForTimeout(500);
-  await shot(user(), "aihub-drawer");
+  await shot(user(), "aihub-skill");
   await up.getByRole("tab", { name: /Tệp/ }).click();
   await expect(up.getByTestId("tree")).toContainText("references/bant-guide.md");
   await up.getByRole("tab", { name: "Phiên bản" }).click();
   await expect(up.getByTestId("versions")).toContainText("Bản 1");
-  await up.getByRole("button", { name: "Đóng" }).click();
+  await up.getByTestId("back-to-hub").click();
   await expect(up.getByTestId("skill-name")).toHaveCount(0);
-  await expect(up).toHaveURL(/\/ai-hub(\?|$)/);
+  await expect(up).toHaveURL(/\/ai-hub\?.*client=claude_code/);
 });
 
 test("Duyệt bài: hàng chờ gọn, mở một bài thấy lệnh Duyệt và Trả lại (cần lý do)", async () => {
