@@ -128,7 +128,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const published = d.published_version > 0;
   const accent = ACCENTS[cfg.appearance?.accent ?? "blue"]?.hex ?? ACCENTS.blue!.hex;
 
-  /** A list of blocks with the "+" line before each one and after the last. */
+  /** A list of blocks with the "+" line before each one and after the last. On a touch screen the last line of the form is left out: the "Thêm câu hỏi" button right under it does the same. */
   const list = (blocks: Block[], parentId: string | null): React.ReactNode => (
     <>
       {blocks.map((b, i) => (
@@ -145,7 +145,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
           </BlockCard>
         </div>
       ))}
-      <InsertBar inGroup={!!parentId} testid={`insert-${parentId ?? "root"}-${blocks.length}`} onPick={(t) => addAt(t, parentId, blocks.length)} />
+      <InsertBar inGroup={!!parentId} className={parentId ? undefined : "[@media(hover:none)]:hidden"} testid={`insert-${parentId ?? "root"}-${blocks.length}`} onPick={(t) => addAt(t, parentId, blocks.length)} />
     </>
   );
 
