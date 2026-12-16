@@ -2,17 +2,27 @@ import { useQuery } from "@tanstack/react-query";
 import { Mail, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "@/components/ui/popover";
-import { lookupPeople } from "@/lib/datahub/api";
+import { useAvatarUrl } from "@/lib/avatars";
+import { lookupPeople, storageAddress } from "@/lib/datahub/api";
 import { initialsOf, roleLabels, statusLabel, type PersonInfo } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
 export { disambiguate } from "@/lib/people";
 export type { PersonInfo } from "@/lib/people";
 
-/** Round avatar: the initials (no photo yet), drawn by CSS so they are not part of the text (copying or searching a name never picks them up). Decorative: the name is always written next to it. */
-export function Avatar({ name, size = "sm", className }: { name: string; size?: "sm" | "md"; className?: string }) {
+/**
+ * Round avatar: the person's photo when `id` is given and they have one, else the initials, drawn by CSS so they are not part of the
+ * text (copying or searching a name never picks them up). A photo that fails to load falls back to the initials. Decorative: the name
+ * is always written next to it.
+ */
+export function Avatar({ name, id, size = "sm", className }: { name: string; id?: string; size?: "sm" | "md"; className?: string }) {
+  const url = useAvatarUrl(id);
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const photo = url && brokenUrl !== url ? url : null;
   return (
-    <span aria-hidden data-initials={initialsOf(name) || "?"} className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-medium text-primary before:content-[attr(data-initials)]", size === "sm" ? "size-5 text-xs" : "size-9 text-sm", className)} />
+    <span aria-hidden data-initials={initialsOf(name) || "?"} data-photo={photo ? "true" : undefined} className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-soft font-medium text-primary", !photo && "before:content-[attr(data-initials)]", size === "sm" ? "size-5 text-xs" : "size-9 text-sm", className)}>
+      {photo && <img src={storageAddress(photo)} alt="" decoding="async" onError={() => setBrokenUrl(photo)} className="size-full rounded-full object-cover" />}
+    </span>
   );
 }
 
@@ -35,7 +45,7 @@ export function PersonCard({ person }: { person: PersonInfo }) {
   return (
     <div className="flex w-72 max-w-full flex-col gap-2 p-3" data-testid="person-card">
       <div className="flex items-center gap-2">
-        <Avatar name={person.full_name} size="md" />
+        <Avatar name={person.full_name} id={person.id} size="md" />
         <div className="min-w-0">
           <div className="text-sm font-medium [overflow-wrap:anywhere]">{person.full_name}</div>
           {status && <div className={cn("text-xs", person.status === "active" ? "text-ok" : "text-muted-foreground")}>{status}</div>}
@@ -93,7 +103,7 @@ export function PersonChip({ person, label, className, avatarClassName }: { pers
           }}
           className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-left text-sm hover:bg-muted", className)}
         >
-          <Avatar name={person.full_name} className={avatarClassName} />
+          <Avatar name={person.full_name} id={person.id} className={avatarClassName} />
           <span className="min-w-0 [overflow-wrap:anywhere]">{label ?? person.full_name}</span>
         </button>
       }
@@ -109,7 +119,7 @@ export function PersonChip({ person, label, className, avatarClassName }: { pers
 export function PersonOption({ person, className }: { person: PersonInfo; className?: string }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-2", className)}>
-      <Avatar name={person.full_name} />
+      <Avatar name={person.full_name} id={person.id} />
       <span className="flex min-w-0 flex-col">
         <span className="[overflow-wrap:anywhere]">{person.full_name}</span>
         {person.email && <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{person.email}</span>}

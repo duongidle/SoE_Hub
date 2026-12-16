@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Avatar } from "@/components/ui/person";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, ErrorText, Field, Input, Modal, Notice, PageTitle, Select, Table } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, Field, Input, Modal, Notice, PageTitle, Select, Table } from "@/components/ui/form";
+import { notify } from "@/components/ui/toast";
+import { AVATAR_TYPES, avatarErrorText, prepareAvatar, refreshAvatar, useAvatarUrl } from "@/lib/avatars";
+import { uploadFile } from "@/lib/datahub/api";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-rows";
 import { StatusDot } from "@/components/ui/v2";
 import { formatRelative } from "@soe/shared";
-import { api, fmtTime } from "@/lib/api";
+import { api, ApiError, fmtTime } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
 import { roleLabels } from "@/lib/people";
-import { useMe } from "@/lib/session";
+import { useMe, type Me } from "@/lib/session";
 import { GoogleCard } from "./google-card";
 
 /** The rule the server enforces (`assertPasswordPolicy`): 6 to 128 characters, no composition rules, common passwords refused. */
@@ -23,13 +26,7 @@ export function AccountPage() {
       <PageTitle>Tài khoản</PageTitle>
       {me && (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded-card bg-card p-[18px] shadow-surface" data-testid="account-profile">
-            <Avatar name={me.user.full_name} size="md" className="!size-14 !text-xl" />
-            <div className="min-w-0 flex-1 basis-60">
-              <div className="text-[17px] font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>
-              <div className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{[me.user.email, me.user.title].filter(Boolean).join(", ")}</div>
-            </div>
-          </div>
+          <ProfileCard me={me} />
           <SettingsSection title="Thông tin cá nhân">
             <SettingsRow label="Họ và tên"><span>{me.user.full_name}</span></SettingsRow>
             <SettingsRow label="Số điện thoại"><span className={me.user.phone ? "" : "text-muted-foreground"}>{me.user.phone || "Chưa có"}</span></SettingsRow>
@@ -41,6 +38,67 @@ export function AccountPage() {
       <Security />
       <GoogleCard />
       <Devices />
+    </div>
+  );
+}
+
+/** Who I am, with my photo: I change or remove it myself (the server takes only my own photo). */
+function ProfileCard({ me }: { me: Me }) {
+  const qc = useQueryClient();
+  const photo = useAvatarUrl(me.user.id);
+  const picker = useRef<HTMLInputElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const failed = (e: unknown) => notify.error(e instanceof ApiError ? (avatarErrorText(e.code, e.details?.reason) ?? e.message) : e instanceof Error ? e.message : "Không đổi được ảnh đại diện. Thử lại sau ít phút.");
+  const set = useMutation({
+    mutationFn: async (source: File) => {
+      const file = await prepareAvatar(source);
+      const uploaded = await uploadFile(file, file.type);
+      return api<{ avatar_file_id: string }>("PUT", "/me/avatar", { file_id: uploaded.id });
+    },
+    onSuccess: async () => {
+      await refreshAvatar(qc, me.user.id);
+      notify.ok("Đã đổi ảnh đại diện");
+    },
+    onError: failed,
+  });
+  const clear = useMutation({
+    mutationFn: () => api<{ avatar_file_id: null }>("DELETE", "/me/avatar"),
+    onSuccess: async () => {
+      setConfirmClear(false);
+      await refreshAvatar(qc, me.user.id);
+      notify.ok("Đã gỡ ảnh đại diện");
+    },
+    onError: (e) => {
+      setConfirmClear(false);
+      failed(e);
+    },
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-card bg-card p-[18px] shadow-surface" data-testid="account-profile">
+      <Avatar name={me.user.full_name} id={me.user.id} size="md" className="!size-14 !text-xl" />
+      <div className="min-w-0 flex-1 basis-60">
+        <div className="text-[17px] font-semibold [overflow-wrap:anywhere]">{me.user.full_name}</div>
+        <div className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{[me.user.email, me.user.title].filter(Boolean).join(", ")}</div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input
+          ref={picker}
+          type="file"
+          accept={AVATAR_TYPES.join(",")}
+          hidden
+          data-testid="avatar-input"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) set.mutate(file);
+          }}
+        />
+        <Button variant="secondary" loading={set.isPending} disabled={clear.isPending} onClick={() => picker.current?.click()} data-testid="avatar-change">Đổi ảnh</Button>
+        {photo && (
+          <Button variant="ghost" disabled={set.isPending} onClick={() => setConfirmClear(true)} data-testid="avatar-clear">Gỡ ảnh</Button>
+        )}
+      </div>
+      {confirmClear && <ConfirmDialog title="Gỡ ảnh đại diện?" message="Mọi nơi sẽ hiện chữ cái đầu tên bạn thay cho ảnh." confirmLabel="Gỡ ảnh" busy={clear.isPending} onConfirm={() => clear.mutate()} onClose={() => setConfirmClear(false)} />}
     </div>
   );
 }
