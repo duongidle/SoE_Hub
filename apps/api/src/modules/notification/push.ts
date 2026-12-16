@@ -107,8 +107,9 @@ export function createPushSubscriber(): Subscriber {
     match: (event) => event === "notification.notification.created",
     handle: async (ev: OutboxRow, db: Db) => {
       if (!keys) return;
-      const p = ev.payload as { notification_id: string; user_id: string; type: string };
-      if (NEVER_PUSHED.has(p.type)) return;
+      const p = ev.payload as { notification_id: string; user_id: string; type: string; merged?: boolean };
+      // A rewrite of a merged group (design module6 5.3): only the first notice of the group is pushed.
+      if (p.merged || NEVER_PUSHED.has(p.type)) return;
       try {
         const [s] = await db.select({ off: notificationSettings.pushDisabledTypes }).from(notificationSettings).where(ownedBy(notificationSettings.userId, p.user_id)).limit(1);
         if (s?.off.includes(p.type)) return;

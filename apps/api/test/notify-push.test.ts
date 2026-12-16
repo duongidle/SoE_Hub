@@ -116,6 +116,21 @@ describe("Web Push", () => {
     expect(JSON.parse(body)).toMatchObject({ title: "Có việc mới", link: "/workhub" });
   });
 
+  it("a merged group is pushed once: a rewrite refreshes the bell but is not pushed (design module6 5.3)", async () => {
+    await a1("notification.push.subscribe", sub(1));
+    const group = (title: string) => notify.send(t.c.db.db, { type: NOTIFICATION_TYPES.datahubShared, recipients: [org.userA1.id], sourceEventId: "11111111-2222-5333-a444-555555555555", merge: true, render: () => ({ title, body: "Nội dung thử", link: "/workhub" }) });
+    expect(await group("Lần đầu")).toBe(1);
+    await drainOutbox(t);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await group("Viết lại")).toBe(1);
+    const [ev] = (await t.c.db.db.execute(sql`SELECT payload FROM outbox WHERE event = 'notification.notification.created' AND payload ->> 'user_id' = ${org.userA1.id} ORDER BY created_at DESC LIMIT 1`)).rows as { payload: { merged?: boolean } }[];
+    expect(ev!.payload.merged).toBe(true);
+    await drainOutbox(t);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [n] = (await t.c.db.db.execute(sql`SELECT title, read_at FROM notifications WHERE /*scope:system*/ user_id = ${org.userA1.id}::uuid AND source_event_id = '11111111-2222-5333-a444-555555555555'`)).rows as { title: string; read_at: string | null }[];
+    expect(n).toMatchObject({ title: "Viết lại", read_at: null });
+  });
+
   it("a type switched off for push is not pushed, but the bell still gets it", async () => {
     await a1("notification.push.subscribe", sub(1));
     await a1("notification.settings.set", { push_disabled_types: [NOTIFICATION_TYPES.datahubShared] });

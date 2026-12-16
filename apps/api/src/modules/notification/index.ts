@@ -68,8 +68,8 @@ export const notificationEvents: EventDef[] = [
   {
     name: "notification.notification.created",
     version: 1,
-    description: "Một thông báo mới cho một người (chuông cập nhật qua SSE).",
-    schema: z.object({ notification_id: z.uuid(), user_id: z.uuid(), type: z.string(), priority: z.string().optional() }),
+    description: "Một thông báo mới cho một người, hoặc một thông báo gộp được viết lại (`merged`: true; chuông cập nhật qua SSE, không đẩy tới thiết bị).",
+    schema: z.object({ notification_id: z.uuid(), user_id: z.uuid(), type: z.string(), priority: z.string().optional(), merged: z.boolean().optional() }),
     audience: (p: { user_id: string }) => ({ users: [p.user_id] }),
   },
   {
