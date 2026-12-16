@@ -340,6 +340,7 @@ Một việc chỉ có ba vai trò người: **người giao**, **người nhậ
 - **Có cần duyệt không:** theo cài đặt duyệt ba cấp (mục 3.5).
 - **Ai duyệt lượt đầu:** người duyệt mặc định của **nhóm công việc** chứa việc → nếu trống thì của **list** → nếu trống thì **người giao**. Cùng một thứ tự với cài đặt duyệt, nên không có hai luật chồng nhau.
 - **Cần nhiều người duyệt:** người duyệt dùng Chuyển tiếp hoặc Duyệt và chuyển tiếp (mục 3.5).
+- **Chuỗi duyệt cấu hình sẵn (Dương chốt 16/12/2026, v1.2):** list đặt thêm tối đa 4 **người duyệt tiếp theo** sau người duyệt mặc định (cả chuỗi tối đa 5 người, chỉ ở cấp list; muốn có chuỗi phải có người duyệt mặc định, bỏ người duyệt mặc định thì bỏ cả chuỗi). Nhóm có người duyệt mặc định riêng chỉ thay **người đầu**; người sau vẫn theo list. Chuỗi được **chốt vào việc lúc Báo xong**: đổi chuỗi giữa chừng chỉ áp cho lần Báo xong sau. Người đang duyệt bấm **Duyệt** mà chuỗi còn người thì việc tự sang người kế (ghi bước Duyệt và chuyển tiếp), người cuối Duyệt thì Xong. Bỏ qua người nhận, người không còn dùng Workhub, người đã duyệt ở vòng này. Chuyển tiếp tay giữ nguyên phần còn lại của chuỗi; Trả lại xoá phần còn lại, lần Báo xong sau chạy lại từ người đầu. Đủ 10 lượt (trần của chuỗi) thì Duyệt là Xong. Chi tiết việc hiện "Tiếp theo: …".
 - Người duyệt mặc định chỉ quyết **ai duyệt**. Thời hạn, ưu tiên, Xin dời hạn vẫn thuộc người giao.
 
 | Ví dụ: Khuê giao việc cho Linh; list "Demo HRM" có người duyệt mặc định là Hà, nhóm "Kỹ thuật" có người duyệt mặc định là Dương | Người duyệt lượt đầu |
@@ -634,7 +635,7 @@ Mỗi list và các trang tổng chuyển được giữa các dạng xem sau, *
 | **Danh sách**          | Nhóm theo ưu tiên (Cao / Trung bình / Thấp), thời hạn, trạng thái, người, tag, nhóm của list hoặc một custom field. Tạo nhanh một dòng. Tick hoàn thành trên dòng                                                                                                                                                                               |
 | **Bảng**               | Mỗi việc một dòng, cột chọn được (kể cả custom field), sửa ngay trên ô, ghim cột, sắp xếp, tổng cuối cột số. Dạng xem này thêm vào so với TickTick vì custom field cần nơi hiện thành cột                                                                                                                                                       |
 | **Lịch**               | Chế độ **Ngày**; **N ngày** (chọn 1–14, mặc định 5); **N tuần** (chọn 1–6; 1 tuần là chế độ Tuần); **Tháng** (lưới tháng, mỗi ngày hiện số việc và giờ, bấm ngày để xuống chế độ ngày). Hiện Lịch làm, khối họp [M], nghỉ trưa bị khoá, đường "bây giờ", dải việc không giờ ở đầu ngày                                                          |
-| **Gantt**              | Thanh việc = Lịch làm, hoặc từ ngày tạo tới thời hạn nếu chưa có; **nhóm** = thanh tổng hợp kèm dấu thời hạn hình thoi, gập được; đường "hôm nay"; zoom ngày/tuần/tháng; **kéo thanh** đổi Lịch làm, **kéo mép** đổi độ dài; **phụ thuộc kết thúc-trước-bắt-đầu** (nối thanh A sang B; cảnh báo khi B bắt đầu trước khi A kết thúc, không chặn) |
+| **Gantt**              | Thanh việc = Lịch làm, hoặc từ ngày tạo tới thời hạn nếu chưa có; **nhóm** = thanh tổng hợp kèm dấu thời hạn hình thoi, gập được; đường "hôm nay"; zoom ngày/tuần/tháng; **kéo thanh** đổi Lịch làm, **kéo mép** đổi độ dài; **phụ thuộc** ba kiểu: kết thúc-trước-bắt-đầu (mặc định), bắt đầu-bắt-đầu, kết thúc-kết-thúc (v1.2, Dương 16/12/2026); nối thanh A sang B tạo kiểu mặc định, bấm đường nối để đổi kiểu hoặc bỏ; cảnh báo không chặn khi B bắt đầu trước khi A kết thúc / B bắt đầu trước A / B kết thúc trước A theo kiểu. Đường găng dời (`update_v1.2.md`) |
 | **Kanban**             | Cột theo trạng thái, theo nhóm, hoặc theo một trường chọn; kéo thẻ giữa các cột (với cột trạng thái, chỉ đi đúng luồng mục 3.4; cột không được phép không nhận thả và báo lý do)                                                                                                                                                                |
 | **Ma trận Eisenhower** | Bốn ô theo Quan trọng (ưu tiên là Cao) và Gấp (thời hạn trong 2 ngày); kéo theo trục Quan trọng đổi ưu tiên (người có quyền sửa ưu tiên); kéo theo trục Gấp đổi thời hạn nếu là người giao, nếu không thì chỉ đổi ô xếp riêng                                                                                                               |
 
@@ -798,7 +799,8 @@ Mỗi bảng có chủ đăng ký `registerOwnedTable`; mọi truy vấn có đi
 | `ws_list_members`, `ws_list_permissions`, `ws_list_pins`, `ws_folders`, `ws_list_folder_links`, `ws_sections` | Như bản Khuê |
 | **`ws_templates`** | Mẫu list (mục 2.7): chủ hoặc cây, nội dung mẫu (JSON: nhóm, trường, cài đặt duyệt, việc mẫu với hạn tương đối và người nhận theo vai trò) |
 | `ws_list_documents`, `ws_document_acl` | Như bản Khuê; phiên bản file dùng thành phần chung của Module 0 (mục 2.5) |
-| `ws_approval_steps`, `ws_due_requests`, `ws_task_deps`, `ws_recurrences` | Như bản Khuê |
+| `ws_approval_steps`, `ws_due_requests`, `ws_task_deps`, `ws_recurrences` | Như bản Khuê; `ws_task_deps.kind` (`fs`/`ss`/`ff`, v1.2) |
+| Chuỗi duyệt (v1.2) | `ws_lists.next_approver_ids` (người duyệt 2–5), `ws_tasks.pending_approver_ids` (phần chuỗi chốt lúc Báo xong) |
 | `ws_task_watchers` | Việc, người |
 | `ws_task_history` | Lịch sử thay đổi trường (mục 3.8), chỉ ghi thêm, giữ vĩnh viễn |
 | `ws_field_defs`, `ws_field_values` | Custom field (mục 3.3) |
@@ -923,8 +925,7 @@ Ghi cùng ở `update_v1.2.md` mục Module 10.
 | Tự động tạo việc theo sự kiện (deal Won tự áp mẫu…) | Thuộc Automation (đang hoãn); hiện áp mẫu bằng tay |
 | Việc đổ về từ Gmail, thông báo và nhắc việc của Base | Cần nối thêm từng nguồn ngoài; dùng lại `workspace.task.create` |
 | Nhập việc từ công cụ khác | Team đang làm tay (Dương 09/12) |
-| Chuỗi duyệt cấu hình sẵn theo list | Người duyệt mặc định đặt lượt đầu; lượt sau người duyệt tự chọn |
-| Phụ thuộc Gantt kiểu bắt đầu-bắt đầu, kết thúc-kết thúc; đường găng | Bản này chỉ kết thúc-trước-bắt-đầu, cảnh báo không chặn |
+| Đường găng trên Gantt | Dời 16/12/2026: thanh Gantt phần lớn chưa theo Lịch làm thật nên dễ sai (`update_v1.2.md`) |
 | Chạy offline | PWA chỉ để cài và nhận Web Push |
 | OCR file ảnh, xem trước DOCX/XLSX giữ định dạng cho người bị chặn tải | Cần công cụ nặng trên VPS; hiện xem bằng văn bản trích |
 | Nguồn Ctrl+K của datahub, form, dashboard | Câu hỏi mở ⌘K trong `progress.md` |

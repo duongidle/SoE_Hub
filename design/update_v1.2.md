@@ -88,8 +88,7 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 | Habit, Countdown | Module 10 mục 15 | Chưa có nhu cầu của team; không chạm mô hình dữ liệu |
 | Đồng soạn thời gian thực trong editor (Yjs) | Module 10 mục 3.2 | Hiện chống ghi đè bằng `version`; làm khi nhiều người cùng sửa một việc |
 | Việc đổ về từ Gmail, thông báo và nhắc việc của Base | Module 10 mục 15 | Nối từng nguồn ngoài, dùng lại `workspace.task.create` |
-| Chuỗi duyệt cấu hình sẵn theo list | Module 10 mục 3.9 | Khi việc cần duyệt cố định nhiều người |
-| Phụ thuộc Gantt bắt đầu-bắt đầu, kết thúc-kết thúc; đường găng | Module 10 mục 9.2 | Khi dùng Gantt cho dự án lớn |
+| Đường găng trên Gantt | Module 10 mục 9.2 | Dương dời 16/12/2026 khi làm chuỗi duyệt và kiểu phụ thuộc (bắt đầu-bắt đầu, kết thúc-kết thúc đã làm). Phần lớn thanh Gantt tính từ ngày tạo đến hạn, không phải lịch làm thật, nên đường găng tính ra dễ sai; làm khi các list dùng Lịch làm đều đặn |
 | Chạy offline | Module 10 mục 7 | PWA chỉ để cài và nhận Web Push |
 | OCR file ảnh; xem trước DOCX/XLSX giữ định dạng cho người bị chặn tải | Module 10 mục 2.5 | Cần công cụ nặng trên VPS |
 
