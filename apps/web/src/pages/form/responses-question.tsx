@@ -15,7 +15,7 @@ interface Answer { row_id: string; name: string | null; value: unknown; created_
 type Detail = QSum & { total: number; answers?: Answer[]; next_cursor?: string | null };
 
 const Chip = ({ children }: { children: React.ReactNode }) => <span className="inline-flex max-w-full items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium"><span className="truncate">{children}</span></span>;
-const Sub = ({ children }: { children: React.ReactNode }) => <h4 className="mb-2.5 mt-1 text-[14px] font-semibold">{children}</h4>;
+const Sub = ({ children }: { children: React.ReactNode }) => <h4 className="mb-2.5 mt-1 text-[13px] font-semibold">{children}</h4>;
 
 function OptionRow({ o, i, quiz, hideZero, form }: { o: Opt; i: number; quiz: boolean; hideZero: boolean; form: string }) {
   if (hideZero && o.count === 0) return null;
@@ -25,7 +25,7 @@ function OptionRow({ o, i, quiz, hideZero, form }: { o: Opt; i: number; quiz: bo
   return (
     <div className={cn("rounded-xl border bg-card p-3", quiz && o.correct ? "border-ok-border" : "border-border", dim && "opacity-60")} data-testid={`opt-${form}-${i}`}>
       <div className="flex items-start justify-between gap-3">
-        <div className={cn("flex min-w-0 items-start gap-2 text-[14px]", !dim && "font-medium")}>
+        <div className={cn("flex min-w-0 items-start gap-2 text-[13px]", !dim && "font-medium")}>
           <i aria-hidden className="mt-1 size-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(i) }} />
           <span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span>
         </div>
@@ -82,7 +82,7 @@ function QuestionBody({ formId, q, quiz, hideZero }: { formId: string; q: QSum; 
         <ul className="divide-y divide-border-soft overflow-hidden rounded-xl border border-border" data-testid="question-answers">
           {rows.map((a) => (
             <li key={a.row_id} className="px-4 py-2.5">
-              <div className="text-[14px] [overflow-wrap:anywhere]">{showValue(a.value, q.input) || <span className="text-muted-foreground">Bỏ trống</span>}</div>
+              <div className="text-[13px] [overflow-wrap:anywhere]">{showValue(a.value, q.input) || <span className="text-muted-foreground">Bỏ trống</span>}</div>
               <div className="mt-0.5 text-xs text-muted-foreground">{nameOf(a.name)} · {q.input === "date" ? formatDate(a.created_at) : formatDateTime(a.created_at)}</div>
             </li>
           ))}

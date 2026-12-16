@@ -31,7 +31,7 @@ function Tile({ q, quiz, showSection, wide, onOpen }: { q: QSum; quiz: boolean; 
   let chart: React.ReactNode;
   if (!q.options && q.answered === 0) chart = <p className="text-xs text-muted-foreground">Chưa có câu trả lời.</p>;
   else if (!hasFigure(q)) chart = <p className="text-center text-xs text-muted-foreground">Xem từng câu trả lời ở tab Câu hỏi.</p>;
-  else if (wide && texts) chart = <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">{q.latest!.map((t, i) => <li key={i} title={t} className="truncate rounded-lg bg-muted/50 px-3 py-2 text-[14px]">{t}</li>)}</ul>;
+  else if (wide && texts) chart = <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">{q.latest!.map((t, i) => <li key={i} title={t} className="truncate rounded-lg bg-muted/50 px-3 py-2 text-[13px]">{t}</li>)}</ul>;
   else chart = <QuestionChart q={q} quiz={quiz} onMore={onOpen} />;
   return (
     <article className={cn("flex min-w-0 flex-col rounded-card bg-card p-5 shadow-surface transition-shadow hover:ring-1 hover:ring-primary-border sm:h-[304px]", wide && "sm:col-span-2 lg:col-span-3")} data-testid="question-summary">
@@ -116,7 +116,7 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
             <div key={`${g.s ?? ""}-${i}`} className="flex flex-col">
               {g.s && (
                 <div className="mb-3 mt-4 flex items-baseline gap-2 border-b border-border pb-2" data-testid="resp-section-head">
-                  <h3 className="text-[16px] font-semibold [overflow-wrap:anywhere]">{g.s}</h3>
+                  <h3 className="text-[15px] font-semibold [overflow-wrap:anywhere]">{g.s}</h3>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">Câu {g.q[0]!.index}{g.q.length > 1 ? `–${g.q[g.q.length - 1]!.index}` : ""}</span>
                 </div>
               )}

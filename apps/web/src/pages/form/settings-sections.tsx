@@ -28,7 +28,7 @@ function Row({ label, hint, help, wide, disabled, children, testid }: { label: s
   return (
     <div className={cn("flex gap-x-6 gap-y-2 py-3", wide ? "flex-col" : "flex-col sm:flex-row sm:items-center sm:justify-between", disabled && "opacity-50")} data-testid={testid}>
       <div className="min-w-0">
-        <div className="flex items-center gap-1.5 text-[14px] font-medium text-foreground">{label}{help && <Help text={help} />}</div>
+        <div className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">{label}{help && <Help text={help} />}</div>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
       {children && <div className={cn(wide ? "w-full" : "flex shrink-0 flex-wrap items-center gap-2 sm:justify-end")}>{children}</div>}
@@ -51,7 +51,7 @@ function Pane({ title, sub, action, children, testid }: { title: string; sub: st
   return (
     <section className="rounded-card bg-card shadow-surface" data-testid={testid} aria-label={title}>
       <div className="flex items-start gap-3 px-5 pt-[18px] pb-2">
-        <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{sub}</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-[13px] text-muted-foreground">{sub}</p></div>
         {action}
       </div>
       <div className="divide-y divide-border-soft px-5 pb-3">{children}</div>
@@ -65,7 +65,7 @@ function OffPanel({ icon: Icon, title, text }: { icon: LucideIcon; title: string
     <div className="flex flex-col items-center gap-1.5 border-t border-border-soft px-4 pt-7 pb-6 text-center text-muted-foreground" data-testid="settings-off">
       <Icon size={20} aria-hidden />
       <b className="mt-1 text-sm font-semibold text-foreground">{title}</b>
-      <span className="max-w-[360px] text-xs">{text}</span>
+      <span className="max-w-[360px] text-[13px]">{text}</span>
     </div>
   );
 }
@@ -185,7 +185,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
             <button key={id} type="button" aria-current={on ? "page" : undefined} onClick={() => setSection(id)} data-testid={`settings-nav-${id}`}
               className={cn("flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-left transition-colors duration-[130ms] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring", on ? "bg-primary-soft text-primary [&_[data-tone=muted]]:bg-card" : "text-foreground hover:bg-muted")}>
               <Icon size={16} aria-hidden className={on ? "text-primary" : "text-muted-foreground"} />
-              <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{label}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{label}</span>
               {badge}
             </button>
           );
@@ -225,7 +225,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
           <Pane title="Bài kiểm tra" sub="Chấm điểm tự động, số lần làm và người chấm." testid="settings-quiz"
             action={<Toggle checked={quiz.enabled} label="Chế độ Bài kiểm tra" testid="quiz-enabled" disabled={quizLocked} onChange={(on) => setQuiz({ enabled: on, ...(on ? { scale: quiz.scale || "100" } : {}) })} />}>
             {isPublic && (
-              <div className="my-1 flex items-start gap-2 rounded-lg bg-warn-bg px-3 py-2 text-[14px] text-warn" role="note" data-testid="quiz-locked">
+              <div className="my-1 flex items-start gap-2 rounded-lg bg-warn-bg px-3 py-2 text-[13px] text-warn" role="note" data-testid="quiz-locked">
                 <Lock size={14} aria-hidden className="mt-0.5 shrink-0" />
                 <span>Form đang công khai nên không dùng được Bài kiểm tra: bài kiểm tra cần biết ai làm bài.{" "}
                   {goTo ? <button type="button" className="font-medium underline underline-offset-2" onClick={() => goTo("share")} data-testid="quiz-to-share">Đổi ở Chia sẻ</button> : "Đổi cách mở ở bước Chia sẻ."}

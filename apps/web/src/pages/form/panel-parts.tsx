@@ -18,7 +18,7 @@ export function PanelSection({ id, title, summary, folds, children, testid }: { 
     <section className="border-t border-border-soft first:border-t-0" data-testid={testid}>
       <h3 className="m-0">
         <button type="button" aria-expanded={open} onClick={() => folds.toggle(id)} data-testid={`fold-${id}`} className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-5 py-3 text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
-          <span className="shrink-0 text-[14px] font-semibold text-foreground">{title}</span>
+          <span className="shrink-0 text-[13px] font-semibold text-foreground">{title}</span>
           <span className={cn("min-w-0 flex-1 truncate text-right text-xs text-muted-foreground", open && "invisible")}>{summary}</span>
           <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
         </button>
@@ -46,7 +46,7 @@ export const Hint = ({ children, className }: { children: React.ReactNode; class
 /** "+ Thêm …" as a text button of the accent color. */
 export function AddLink({ children, onClick, testid }: { children: React.ReactNode; onClick: () => void; testid?: string }) {
   return (
-    <button type="button" onClick={onClick} data-testid={testid} className="flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-[14px] font-medium text-primary hover:underline sm:min-h-8">
+    <button type="button" onClick={onClick} data-testid={testid} className="flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-[13px] font-medium text-primary hover:underline sm:min-h-8">
       <Plus size={14} aria-hidden />{children}
     </button>
   );

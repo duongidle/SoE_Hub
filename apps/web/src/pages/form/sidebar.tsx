@@ -25,7 +25,7 @@ function TodoList({ cfg, numbers, unlinked, onJump }: { cfg: FormConfig; numbers
     <div className="mx-5 my-2 rounded-xl border border-border-soft" data-testid="form-todo">
       <h3 className="m-0 px-3 pb-1 pt-2.5 text-xs font-semibold">Còn {items.length} việc trên form</h3>
       {items.map(({ q, kind }) => (
-        <button key={`${q.id}:${kind}`} type="button" onClick={() => onJump(q.id)} data-testid="todo-item" className="flex min-h-11 w-full cursor-pointer items-center gap-2 border-t border-border-soft px-3 py-2 text-left text-[14px] hover:bg-muted sm:min-h-9">
+        <button key={`${q.id}:${kind}`} type="button" onClick={() => onJump(q.id)} data-testid="todo-item" className="flex min-h-11 w-full cursor-pointer items-center gap-2 border-t border-border-soft px-3 py-2 text-left text-[13px] hover:bg-muted sm:min-h-9">
           <Dot />
           <span className="min-w-0 flex-1 truncate">Câu {numbers.get(q.id)}. {q.label.trim() || "(chưa có tiêu đề)"}</span>
           <Badge tone="warn" className="shrink-0 text-xs">{kind}</Badge>
@@ -41,7 +41,7 @@ function NothingChosen(p: { cfg: FormConfig; numbers: Map<string, number>; unlin
       <div className="px-6 pb-4 pt-10 text-center">
         <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground"><MousePointerClick size={20} aria-hidden /></span>
         <p className="m-0 text-sm font-semibold">Chưa chọn câu nào</p>
-        <p className="m-0 mt-1 text-xs text-muted-foreground">Bấm một câu trên form để sửa tiêu đề, lựa chọn và logic của câu đó.</p>
+        <p className="m-0 mt-1 text-[13px] text-muted-foreground">Bấm một câu trên form để sửa tiêu đề, lựa chọn và logic của câu đó.</p>
       </div>
       <TodoList {...p} />
       <Hint className="px-6 py-3 text-center">Xem cả form ở tab Mục lục, đổi màu và ảnh bìa ở tab Giao diện.</Hint>
