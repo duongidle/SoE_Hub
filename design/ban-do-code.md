@@ -115,6 +115,7 @@ Dương chốt 21/11/2026. File này giúp agent code module mới gọi đúng 
 - Muốn lấy cấp dưới (cây của Manager, team của Leader) → không tự query `org_memberships`. Gọi `ctx.access.scope("deal")` hoặc `scope("org")` rồi dùng `scopeSql`. Hàm gốc: `computeScope` ở `apps/api/src/auth/access.ts`.
 - Muốn đếm người dưới quyền → `countReports` ở `apps/api/src/modules/org/service.ts`. Đổi vai trò hoặc vị trí → `validatePlacement`, `assertNoOrphans`, `writePlacement` cùng file.
 - Muốn lấy mọi người có một vai trò (ví dụ Admin để gửi thông báo) → `activeUsersWithRole` ở `apps/api/src/auth/access.ts`.
+- Đăng nhập Google: `apps/api/src/modules/auth/google.ts` (`googleSignIn` không bắt đặt mật khẩu, lấy `name` cho Guest tự tạo; route `start` gửi `hd` khi chỉ có một tên miền). Chưa có mật khẩu → `auth.password.set` (`operations.ts`, chỉ khi `password_hash` rỗng, không hỏi mật khẩu cũ); `auth.me` trả `has_password`; web `apps/web/src/pages/account.tsx` `Security` đổi nhãn "Đặt/Đổi mật khẩu". Cờ `must_set_password` chỉ Google từng bật, nay luôn xoá khi đăng nhập Google.
 
 ### Kiểm quyền và phạm vi dữ liệu
 - Kiểm quyền thao tác: khai `permission` trong lệnh, `RoleAuthorizer` (`apps/api/src/auth/access.ts`) kiểm tài khoản, quyền theo vai trò và scope của token. Trong handler cần kiểm thêm → `ctx.access.can(...)`.

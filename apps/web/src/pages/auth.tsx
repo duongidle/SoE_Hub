@@ -186,7 +186,7 @@ export function SetPasswordPage() {
   });
   return (
     <AuthCard title="Đặt mật khẩu">
-      <p className="text-sm text-muted-foreground">Lần đầu đăng nhập bằng Google cần đặt mật khẩu, để sau này vẫn đăng nhập được bằng email + mật khẩu.</p>
+      <p className="text-sm text-muted-foreground">Đặt mật khẩu để đăng nhập được bằng email + mật khẩu.</p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {

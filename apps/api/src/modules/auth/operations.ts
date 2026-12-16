@@ -138,6 +138,7 @@ export function authOperations(cfg: Config) {
         user: UserOut,
         permissions: z.array(z.string()),
         must_set_password: z.boolean(),
+        has_password: z.boolean(),
         via: z.string(),
         token_id: z.uuid().nullable(),
         csrf_token: z.string().nullable(),
@@ -147,10 +148,12 @@ export function authOperations(cfg: Config) {
         const p = await ctx.access.requirePrincipal();
         const view = await getUserView(ctx.db, ctx.actor.userId);
         if (!view) throw new AppError("not_found");
+        const [pw] = await ctx.db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, ctx.actor.userId)).limit(1);
         return {
           user: view,
           permissions: [...effectivePermissions(p, ctx.actor)].sort(),
           must_set_password: p.mustSetPassword,
+          has_password: !!pw?.hash,
           via: ctx.actor.via,
           token_id: ctx.actor.connectionId,
           csrf_token: ctx.actor.sessionId ? csrfFor(cfg.AUTH_SECRET, ctx.actor.sessionId) : null,
@@ -299,19 +302,20 @@ export function authOperations(cfg: Config) {
 
     defineCommand({
       name: "auth.password.set",
-      summary: "Đặt mật khẩu lần đầu sau khi đăng nhập Google (bắt buộc trước khi dùng hệ thống).",
+      summary: "Đặt mật khẩu cho tài khoản chưa có mật khẩu (không cần mật khẩu cũ). Mọi phiên khác bị đăng xuất.",
       permission: "auth:self",
       aiAllowed: false,
       input: z.object({ new_password: passwordSchema }),
-      output: z.object({ changed: z.literal(true) }),
+      output: z.object({ changed: z.literal(true), other_sessions_revoked: z.number().int() }),
       http: { method: "POST", path: "/auth/password/set" },
       handler: async (ctx, i) => {
         const [u] = await ctx.db.select().from(users).where(eq(users.id, ctx.actor.userId)).limit(1).for("update");
-        if (!u?.mustSetPassword) throw new AppError("validation_error", "Tài khoản đã có mật khẩu. Dùng Đổi mật khẩu.");
+        if (!u || u.passwordHash) throw new AppError("validation_error", "Tài khoản đã có mật khẩu. Dùng Đổi mật khẩu.");
         assertPasswordPolicy(i.new_password, { email: u.email });
         await ctx.db.update(users).set({ passwordHash: await hashPassword(i.new_password), passwordChangedAt: sql`now()`, mustSetPassword: false, version: sql`${users.version} + 1`, updatedAt: sql`now()` }).where(eq(users.id, u.id));
-        ctx.audit({ type: "user", id: u.id });
-        return { changed: true as const };
+        const n = await revokeUserSessions(ctx.db, u.id, { except: ctx.actor.sessionId, by: u.id, reason: "Đặt mật khẩu" });
+        ctx.audit({ type: "user", id: u.id, details: { other_sessions_revoked: n } });
+        return { changed: true as const, other_sessions_revoked: n };
       },
     }),
 

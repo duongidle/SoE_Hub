@@ -231,7 +231,10 @@ Hệ thống sẽ được bàn giao nên hạn chế phụ thuộc Google:
 
 - Cài đặt `auth.google_enabled`, mặc định **tắt**. Admin bật khi đã cấu hình Google Cloud ([ha-tang.md](ha-tang.md) mục 4).
 - Khi bật: email Google phải đúng tên miền và có trong org chart (hoặc thoả `auto_guest_sale`). Google đã chứng minh chủ email nên **bỏ qua bước xin mã**.
-- Đăng nhập Google lần đầu **bắt buộc đặt mật khẩu**, để sau này đăng nhập được bằng email + mật khẩu khi tắt Google.
+- ~~Đăng nhập Google lần đầu bắt buộc đặt mật khẩu~~ **Đổi 16/12/2026 (Dương):** không bắt đặt mật khẩu. Người chưa có mật khẩu vẫn vào được khi tắt Google bằng luồng Quên mật khẩu (6.3); Tài khoản có mục "Đặt mật khẩu" (không hỏi mật khẩu cũ) cho người chưa có mật khẩu.
+- Gửi kèm `hd=<tên miền>` khi chỉ có một tên miền cho phép, để Google ưu tiên tài khoản công ty; server vẫn kiểm tên miền như cũ.
+- Guest tự tạo qua Google lấy tên hiển thị từ Google (`name`), không cắt từ email.
+- Đăng nhập (openid, email, profile) và nối Lịch/Drive của Workhub (Module 10 mục 8.2) là hai lần đồng ý riêng.
 
 ## 7. Token và tài khoản hệ thống
 

@@ -192,7 +192,7 @@ Toán tử: `eq`, `neq`, `in`, `nin`, `gt`, `gte`, `lt`, `lte`, `between`, `cont
 
 - **Đăng nhập chính:** email + mật khẩu (tài khoản do hệ thống cấp).
 - **Đăng nhập phụ:** Google (OAuth, loại External). Server chỉ chấp nhận email đã có tài khoản trong hệ thống. Không tự tạo tài khoản mới khi đăng nhập Google.
-- Tài khoản đăng nhập bằng Google được **đặt mật khẩu** để sau này đăng nhập bằng email + mật khẩu mà không cần Google.
+- Tài khoản đăng nhập bằng Google không bắt đặt mật khẩu (đổi 16/12/2026, Module 1 mục 6.7).
 - **Quên mật khẩu không dùng email:**
   1. User bấm "Quên mật khẩu", nhập email.
   2. Hệ thống tạo yêu cầu đặt lại, gửi **thông báo trong ứng dụng** kèm mã xác thực cho leader trực tiếp, manager và admin của user đó.

@@ -22,6 +22,7 @@ export interface Me {
   user: UserView;
   permissions: string[];
   must_set_password: boolean;
+  has_password: boolean;
   via: string;
 }
 

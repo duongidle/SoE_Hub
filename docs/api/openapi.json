@@ -2724,6 +2724,9 @@
                         "must_set_password": {
                           "type": "boolean"
                         },
+                        "has_password": {
+                          "type": "boolean"
+                        },
                         "via": {
                           "type": "string"
                         },
@@ -2750,6 +2753,7 @@
                         "user",
                         "permissions",
                         "must_set_password",
+                        "has_password",
                         "via",
                         "token_id",
                         "csrf_token"
@@ -3455,7 +3459,7 @@
     "/api/v1/auth/password/set": {
       "post": {
         "operationId": "auth.password.set",
-        "summary": "Đặt mật khẩu lần đầu sau khi đăng nhập Google (bắt buộc trước khi dùng hệ thống).",
+        "summary": "Đặt mật khẩu cho tài khoản chưa có mật khẩu (không cần mật khẩu cũ). Mọi phiên khác bị đăng xuất.",
         "tags": [
           "auth"
         ],
@@ -3512,10 +3516,16 @@
                         "changed": {
                           "type": "boolean",
                           "const": true
+                        },
+                        "other_sessions_revoked": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
-                        "changed"
+                        "changed",
+                        "other_sessions_revoked"
                       ],
                       "additionalProperties": false
                     }

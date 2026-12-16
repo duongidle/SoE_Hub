@@ -47,28 +47,37 @@ export function AccountPage() {
 
 function Security() {
   const [open, setOpen] = useState(false);
+  const hasPassword = useMe().data?.has_password ?? true;
   return (
     <SettingsSection title="Đăng nhập">
       <SettingsRow label="Mật khẩu" hint={PASSWORD_RULE}>
-        <Button variant="secondary" onClick={() => setOpen(true)}>Đổi mật khẩu</Button>
+        <Button variant="secondary" onClick={() => setOpen(true)}>{hasPassword ? "Đổi mật khẩu" : "Đặt mật khẩu"}</Button>
       </SettingsRow>
-      {open && <ChangePasswordDialog onClose={() => setOpen(false)} />}
+      {open && <ChangePasswordDialog hasPassword={hasPassword} onClose={() => setOpen(false)} />}
     </SettingsSection>
   );
 }
 
-function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
+function ChangePasswordDialog({ hasPassword: initialHasPassword, onClose }: { hasPassword: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  // Frozen at open: the refetch of `me` after setting must not turn this dialog into "change" mid-way.
+  const [hasPassword] = useState(initialHasPassword);
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
+  const title = hasPassword ? "Đổi mật khẩu" : "Đặt mật khẩu";
   const m = useMutation({
-    mutationFn: () => api<{ other_sessions_revoked: number }>("POST", "/auth/password", { current_password: cur, new_password: next }),
+    mutationFn: () =>
+      hasPassword
+        ? api<{ other_sessions_revoked: number }>("POST", "/auth/password", { current_password: cur, new_password: next })
+        : api<{ other_sessions_revoked: number }>("POST", "/auth/password/set", { new_password: next }),
     onSuccess: () => {
       setCur("");
       setNext("");
+      if (!hasPassword) void qc.invalidateQueries({ queryKey: ["me"] });
     },
   });
   return (
-    <Modal title="Đổi mật khẩu" open onClose={onClose} dirty={!m.data && (cur !== "" || next !== "")} maxWidth="max-w-[420px]">
+    <Modal title={title} open onClose={onClose} dirty={!m.data && (cur !== "" || next !== "")} maxWidth="max-w-[420px]">
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -76,21 +85,23 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
           m.mutate();
         }}
       >
-        <Field label="Mật khẩu hiện tại">
-          <Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
-        </Field>
+        {hasPassword && (
+          <Field label="Mật khẩu hiện tại">
+            <Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
+          </Field>
+        )}
         <Field label="Mật khẩu mới" hint={`${PASSWORD_RULE} Đổi xong, các thiết bị khác bị đăng xuất.`}>
           <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
         </Field>
         <ErrorText error={m.error} />
-        {m.data && <Notice>Đã đổi mật khẩu. {m.data.other_sessions_revoked} thiết bị khác đã bị đăng xuất.</Notice>}
+        {m.data && <Notice>{hasPassword ? "Đã đổi mật khẩu." : "Đã đặt mật khẩu."} {m.data.other_sessions_revoked} thiết bị khác đã bị đăng xuất.</Notice>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {m.data ? "Đóng" : "Huỷ"}
           </Button>
           {!m.data && (
             <Button type="submit" disabled={m.isPending}>
-              Đổi mật khẩu
+              {title}
             </Button>
           )}
         </div>

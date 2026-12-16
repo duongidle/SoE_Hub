@@ -359,20 +359,69 @@ describe("Google login (module1 6.7)", () => {
     expect(r.statusCode).toBe(404);
   });
 
-  it("activates an org-chart email without a code, and forces a password before anything else", async () => {
+  it("activates an org-chart email without a code and without forcing a password (16/12/2026)", async () => {
     const u = await addPerson(["user"], o.mgrA.id, o.leaderA.id);
     const r = await googleSignIn(t.c.db.db, t.c.config, { email: u.email!.toUpperCase(), emailVerified: true, sub: "g-1" }, { ip: "127.0.0.1", userAgent: "t" });
-    expect(r.mustSetPassword).toBe(true);
     const cookie = `soe_session=${r.session.token}; soe_csrf=${r.session.csrf}`;
     const h = { cookie };
-    expect((await get("/auth/me", h)).json().data.must_set_password).toBe(true);
-    const blocked = await get("/org/members", h);
-    expect(blocked.statusCode).toBe(403);
-    expect(blocked.json().error.code).toBe("password_setup_required");
-    expect((await post("/auth/password/set", { new_password: PASSWORD }, { ...h, "x-csrf-token": r.session.csrf })).statusCode).toBe(200);
+    const me = (await get("/auth/me", h)).json().data;
+    expect(me.must_set_password).toBe(false);
+    expect(me.has_password).toBe(false);
     expect((await get("/org/members", h)).statusCode).toBe(200);
+    // Setting a password needs no old password while there is none; a second time is refused.
+    const w = { ...h, "x-csrf-token": r.session.csrf };
+    expect((await post("/auth/password/set", { new_password: PASSWORD }, w)).statusCode).toBe(200);
+    expect((await get("/auth/me", h)).json().data.has_password).toBe(true);
+    const again = await post("/auth/password/set", { new_password: PASSWORD }, w);
+    expect(again.statusCode).toBe(400);
     // Next time with password works.
     await login(t, u.email!);
+  });
+
+  it("clears the flag of someone stuck by the old rule", async () => {
+    const u = await addPerson(["user"], o.mgrA.id, o.leaderA.id);
+    await t.c.db.db.update(users).set({ mustSetPassword: true }).where(eq(users.id, u.id));
+    await googleSignIn(t.c.db.db, t.c.config, { email: u.email!, emailVerified: true, sub: "g-stuck" }, { ip: "127.0.0.1", userAgent: "t" });
+    const [row] = await t.c.db.db.select().from(users).where(eq(users.id, u.id));
+    expect(row!.mustSetPassword).toBe(false);
+  });
+
+  it("a self-created guest takes the name claim from Google, falls back to the email local part", async () => {
+    await setSetting("auth.auto_guest_sale", true);
+    try {
+      const req = { ip: "127.0.0.1", userAgent: "t" };
+      const e1 = `gname${Math.random().toString(36).slice(2, 8)}@base.vn`;
+      const r1 = await googleSignIn(t.c.db.db, t.c.config, { email: e1, emailVerified: true, sub: "gn-1", name: "Nguyễn Thị Lan" }, req);
+      const [u1] = await t.c.db.db.select().from(users).where(eq(users.id, r1.userId));
+      expect(u1!.fullName).toBe("Nguyễn Thị Lan");
+      expect(u1!.mustSetPassword).toBe(false);
+      const e2 = `gnone${Math.random().toString(36).slice(2, 8)}@base.vn`;
+      const r2 = await googleSignIn(t.c.db.db, t.c.config, { email: e2, emailVerified: true, sub: "gn-2" }, req);
+      const [u2] = await t.c.db.db.select().from(users).where(eq(users.id, r2.userId));
+      expect(u2!.fullName).toBe(e2.split("@")[0]);
+    } finally {
+      await setSetting("auth.auto_guest_sale", false);
+    }
+  });
+
+  it("start sends hd only when exactly one domain is allowed", async () => {
+    const g = await makeApp({ GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" });
+    try {
+      await setSetting("auth.google_enabled", true);
+      const hdOf = async () => {
+        const r = await g.app.inject({ method: "GET", url: "/api/auth/google/start" });
+        expect(r.statusCode).toBe(302);
+        return new URL(r.headers.location as string).searchParams.get("hd");
+      };
+      await setSetting("auth.allowed_domains", ["base.vn"]);
+      expect(await hdOf()).toBe("base.vn");
+      await setSetting("auth.allowed_domains", ["base.vn", "example.com"]);
+      expect(await hdOf()).toBeNull();
+    } finally {
+      await setSetting("auth.google_enabled", false);
+      await setSetting("auth.allowed_domains", ["base.vn"]);
+      await g.close();
+    }
   });
 
   it("refuses unknown emails, other domains, unverified emails and locked accounts", async () => {
