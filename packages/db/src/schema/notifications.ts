@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { newId } from "./columns";
 import { users } from "./users";
 
@@ -73,7 +73,11 @@ export const notificationSettings = pgTable("notification_settings", {
     .notNull()
     .default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+}, (t) => [
+  // The same rules as the API's (notification/digest-schedule.ts), so no write that skips the API stores a time or day the digest job cannot read.
+  check("notification_settings_digest_at_chk", sql`${t.morningDigestAt} ~ '^([01][0-9]|2[0-3]):(00|15|30|45)$'`),
+  check("notification_settings_digest_days_chk", sql`${t.morningDigestDays} <@ '{0,1,2,3,4,5,6}'::smallint[] AND cardinality(${t.morningDigestDays}) >= 1`),
+]);
 
 /** One browser or phone that turned Web Push on (design module6 8). A dead endpoint (404/410) is removed on the first failed send. */
 export const pushSubscriptions = pgTable(

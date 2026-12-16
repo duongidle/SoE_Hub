@@ -10,7 +10,7 @@ import type { ListOutput } from "../../core/types";
 import { CODE_TTL_HOURS } from "../auth/codes";
 import { NOTIFICATION_TYPES } from "./catalog";
 import { notificationActionOperations, openNow, resolveActions } from "./actions";
-import { DIGEST_ALL_DAYS, DIGEST_DEFAULT_AT, DigestAt, DigestDays } from "./digest-schedule";
+import { DIGEST_ALL_DAYS, DIGEST_DEFAULT_AT, DigestAt, DigestAtOut, DigestDays, DigestDaysOut, forgetDigestChecked } from "./digest-schedule";
 import { defsForEvent, deliverEvent, notificationDefs, resolversForEvent } from "./notify";
 
 import "./reminders";
@@ -265,8 +265,8 @@ export const notificationOperations = [
     input: z.object({}),
     output: z.object({
       morning_digest: z.boolean(),
-      morning_digest_at: z.string().describe("Giờ gửi bản tin buổi sáng (giờ Việt Nam), HH:MM."),
-      morning_digest_days: z.array(z.number().int()).describe("Các ngày nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy."),
+      morning_digest_at: DigestAtOut,
+      morning_digest_days: DigestDaysOut,
       types: z.array(z.object({ type: z.string(), category: z.string(), label: z.string(), description: z.string(), mandatory: z.boolean(), enabled: z.boolean(), push: z.boolean() })),
     }),
     http: { method: "GET", path: "/notifications/settings" },
@@ -285,7 +285,7 @@ export const notificationOperations = [
     aiAllowed: true,
     audit: "none",
     input: z.object({ disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại tắt."), push_disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại không đẩy tới thiết bị (Web Push); chuông vẫn nhận."), morning_digest: z.boolean().optional(), morning_digest_at: DigestAt.optional(), morning_digest_days: DigestDays.optional() }),
-    output: z.object({ morning_digest: z.boolean(), morning_digest_at: z.string(), morning_digest_days: z.array(z.number().int()), disabled_types: z.array(z.string()), push_disabled_types: z.array(z.string()) }),
+    output: z.object({ morning_digest: z.boolean(), morning_digest_at: DigestAtOut, morning_digest_days: DigestDaysOut, disabled_types: z.array(z.string()), push_disabled_types: z.array(z.string()) }),
     http: { method: "PUT", path: "/notifications/settings" },
     handler: async (ctx, i) => {
       const known = new Map(notificationDefs().map((d) => [d.type, d]));
@@ -309,6 +309,8 @@ export const notificationOperations = [
         .insert(notificationSettings)
         .values({ userId: ctx.actor.userId, ...row })
         .onConflictDoUpdate({ target: notificationSettings.userId, set: { ...row, updatedAt: sql`now()` } });
+      // A new time or new days, or the digest switched on: a person the job already found empty today is looked at again by a later run of today.
+      if ((digest && !cur.morningDigest) || digestAt !== cur.morningDigestAt || digestDays.join(",") !== cur.morningDigestDays.join(",")) await forgetDigestChecked(ctx.db, ctx.actor.userId);
       return { morning_digest: digest, morning_digest_at: digestAt, morning_digest_days: digestDays, disabled_types: disabled, push_disabled_types: pushDisabled };
     },
   }),

@@ -8,7 +8,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { NOTIFICATION_TYPES } from "../notification/catalog";
 import { notify, stableId } from "../notification/notify";
 import { addDays, collectDigest, milestoneSchema, dueFor, GROUP_OVER, readSetting, runCaughtUp, sendDueByPerson, vnShow, whenText, writeSetting, type Milestone as EngineMilestone } from "../notification/due-engine";
-import { DIGEST_ALL_DAYS, DIGEST_DEFAULT_AT, DIGEST_WINDOW_MIN, vnClock } from "../notification/digest-schedule";
+import { DIGEST_ALL_DAYS, DIGEST_CHECKED_KEY, DIGEST_DEFAULT_AT, DIGEST_WINDOW_MIN, markDigestChecked, vnClock } from "../notification/digest-schedule";
 import { roleTable, type RoleTable } from "./forecast";
 import { entryRole, isLeadingRole, storedRoles } from "./participants";
 
@@ -396,8 +396,8 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
   const { minutes, weekday } = vnClock(now);
   // Who is due now (module6 5.5): digest on, today ticked, chosen time already passed but not more than DIGEST_WINDOW_MIN ago (defaults 08:00, every day
   // when the person has no settings row). Left out: who already got today's digest, and who was checked today with nothing to say (marker below).
-  const checkedKey = "digest.morning.checked";
-  const marker = await readSetting<{ day: string; ids: string[] }>(db, checkedKey);
+  // Both clocks are minutes since today's Vietnam midnight, so the catch-up window ends at midnight (digest-schedule.ts).
+  const marker = await readSetting<{ day: string; ids: string[] }>(db, DIGEST_CHECKED_KEY);
   const checked = marker?.day === day ? marker.ids : [];
   const atMin = sql`(split_part(coalesce(s.morning_digest_at, ${DIGEST_DEFAULT_AT}), ':', 1)::int * 60 + split_part(coalesce(s.morning_digest_at, ${DIGEST_DEFAULT_AT}), ':', 2)::int)`;
   const people = (await db.execute(sql`SELECT u.id, m.manager_id FROM users u LEFT JOIN org_memberships m ON m.user_id = u.id AND m.valid_to IS NULL
@@ -443,7 +443,7 @@ export async function runMorningDigest(db: Db, now = new Date()): Promise<number
   const ready = [...counts].filter(([id, c]) => digestText(c) || extra.has(id));
   // People with nothing to say today are not rebuilt by the next runs of the day (the job runs every 15 minutes); those sent are left out by their notification.
   const empty = people.map((p) => p.id).filter((id) => !ready.some(([r]) => r === id));
-  if (empty.length > 0) await writeSetting(db, checkedKey, { day, ids: [...checked, ...empty] });
+  await markDigestChecked(db, day, empty);
   return notify.send(db, {
     type: NOTIFICATION_TYPES.morningDigest,
     recipients: ready.map(([id, c]) => ({ userId: id, ctx: { c, more: extra.get(id) ?? null } })),

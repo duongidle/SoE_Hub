@@ -2928,7 +2928,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "notification_settings_digest_at_chk": {
+          "name": "notification_settings_digest_at_chk",
+          "value": "\"notification_settings\".\"morning_digest_at\" ~ '^([01][0-9]|2[0-3]):(00|15|30|45)$'"
+        },
+        "notification_settings_digest_days_chk": {
+          "name": "notification_settings_digest_days_chk",
+          "value": "\"notification_settings\".\"morning_digest_days\" <@ '{0,1,2,3,4,5,6}'::smallint[] AND cardinality(\"notification_settings\".\"morning_digest_days\") >= 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.notifications": {
