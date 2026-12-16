@@ -149,14 +149,18 @@ export function TypePicker({ trigger, onPick, inGroup }: { trigger: React.ReactN
   );
 }
 
-/** The line between two blocks. The "+" shows when the mouse is over it, always on touch screens, and as soon as the keyboard reaches it. */
-export function InsertBar({ onPick, inGroup, testid }: { onPick: (type: string) => void; inGroup?: boolean; testid: string }) {
+/**
+ * The line between two blocks. The "+" shows when the mouse is over it, always on touch screens, and as soon as the keyboard reaches it.
+ * Inside a group it says "Chèn câu vào nhóm": on a touch screen the last line of a group and the line after the group show one under the other,
+ * and the two labels tell apart "into the group" from "after the group".
+ */
+export function InsertBar({ onPick, inGroup, testid, className }: { onPick: (type: string) => void; inGroup?: boolean; testid: string; className?: string }) {
   return (
-    <div className="group/ins relative -my-1 flex h-[18px] items-center justify-center [@media(hover:none)]:my-0 [@media(hover:none)]:h-9">
+    <div className={cn("group/ins relative -my-1 flex h-[18px] items-center justify-center [@media(hover:none)]:my-0 [@media(hover:none)]:h-9", className)}>
       <span aria-hidden className="absolute inset-x-5 top-1/2 h-px bg-primary-border opacity-0 transition-opacity group-hover/ins:opacity-100 group-focus-within/ins:opacity-100 [@media(hover:none)]:opacity-100" />
       <TypePicker inGroup={inGroup} onPick={onPick} trigger={
-        <button type="button" aria-label="Chèn câu hỏi vào đây" data-testid={testid} className="relative z-10 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity hover:bg-primary-hover focus-visible:opacity-100 group-hover/ins:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-8 [@media(hover:none)]:opacity-100">
-          <Plus size={12} aria-hidden />Chèn câu hỏi tại đây
+        <button type="button" aria-label={inGroup ? "Chèn câu hỏi vào nhóm, tại đây" : "Chèn câu hỏi vào đây"} data-testid={testid} className="relative z-10 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity hover:bg-primary-hover focus-visible:opacity-100 group-hover/ins:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-8 [@media(hover:none)]:opacity-100">
+          <Plus size={12} aria-hidden />{inGroup ? "Chèn câu vào nhóm" : "Chèn câu hỏi tại đây"}
         </button>
       } />
     </div>
