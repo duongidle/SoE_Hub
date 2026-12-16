@@ -171,9 +171,11 @@ test.describe("7B1", () => {
     await page.getByTestId("q-label").fill("Họ và tên");
     await expect(page.getByTestId("unpublished-note")).toBeVisible();
 
-    // settings: the unbuilt notification switch is not shown (12H-9)
+    // settings: the notification line is shown greyed out with "Sắp có", not clickable (design module7 14, V1.2-F)
     await page.getByRole("tab", { name: "Thiết lập" }).click();
-    await expect(page.getByTestId("notify-new-response")).toHaveCount(0);
+    await page.getByTestId("settings-nav-receive").click();
+    await expect(page.getByTestId("notify-new-response")).toContainText("Sắp có");
+    await expect(page.getByTestId("notify-new-response").getByRole("checkbox")).toBeDisabled();
     await page.getByRole("tab", { name: "Chia sẻ" }).click();
     await expect(page.getByTestId("form-link")).toHaveValue(/\/f\/[A-Za-z0-9]{10}$/);
 
@@ -202,6 +204,7 @@ test.describe("7B1", () => {
 
     await page.goto(`/form/${f.id}`);
     await page.getByRole("tab", { name: "Thiết lập" }).click();
+    await page.getByTestId("settings-nav-quiz").click();
     await page.getByTestId("quiz-enabled").check();
     await page.getByTestId("quiz-pass").fill("50");
     await chooseOption(page.getByTestId("quiz-show"), "score");
