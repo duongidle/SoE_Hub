@@ -18,17 +18,17 @@
 ## 2. Sơ đồ triển khai
 
 ```
-Internet ──► Caddy (443, TLS tự động) ──┬──► api (Node)  ──┐
-                                         │   (REST, MCP,    │
-                                         │    web tĩnh,     ├──► PostgreSQL 17 (không mở ra ngoài)
-                                         │    form công khai)│
-                                         └──► worker (Node) ─┘
+                        ┌─ hub.<domain> ──────► api-prod (Node: REST, MCP, web tĩnh, form công khai) ─┐
+Internet ─► Caddy ──────┤                       worker-prod (Node)  ─── DB soe_hub, role soe_app ──────┤
+(443, TLS tự động,      │                                                                            ├─► PostgreSQL 17
+ một Caddyfile,         └─ test.hub.<domain> ─► api-test  (APP_ENV=test)                             │   (một server, hai
+ hai site)                                      worker-test ─── DB soe_hub_test, role soe_app_test ──┘   database, không mở ra ngoài)
                                                    │
-                                                   └──► S3 (R2 / MinIO): file
-Backup hằng đêm ──► bucket backup (khác máy)
+                                                   └──► S3 (R2 / MinIO): bucket riêng mỗi bản
+Backup hằng đêm (bản thật) ──► bucket backup (khác máy)
 ```
 
-Tất cả chạy bằng Docker Compose trên một VPS. Chỉ mở cổng 80, 443 và SSH.
+Tất cả chạy bằng Docker Compose trên một VPS (hai bản dùng chung `postgres` và `caddy`, xem mục 7). Chỉ mở cổng 80, 443 và SSH. Triển khai bằng `scripts/deploy.sh test|prod`; cách làm ở README mục "Deploy".
 
 ## 3. Backup và khôi phục
 
@@ -79,3 +79,11 @@ Mỗi người tự nối trong Cài đặt cá nhân; tách khỏi đăng nhậ
 - Bật cập nhật bảo mật tự động của Ubuntu.
 - Postgres chỉ nghe trong mạng nội bộ Docker.
 - Secret chỉ nằm trong `.env` trên server và trong password manager, không nằm trong git.
+
+## 7. Hai bản: thật và test (Dương chốt 16/12/2026)
+
+- **Hai subdomain, chung một VPS:** `hub.<domain>` (bản thật, nhánh `main`) và `test.hub.<domain>` (bản test, nhánh `dev`). Phân biệt bằng địa chỉ, không tự chuyển theo tài khoản (một email có thể có ở cả hai; trang đăng nhập bản thật không tra DB test). VPS khuyến nghị 8 GB.
+- **Dùng chung:** Caddy (một cổng 443, hai site), một Postgres. **Riêng từng bản:** database và role DB, `AUTH_SECRET`, `STORAGE_SIGNING_SECRET`, bucket hoặc tiền tố file, `PUBLIC_URL`, redirect URI Google (thêm cả hai vào Google Cloud), image (`soe-hub:main`, `soe-hub:dev`), cặp api + worker.
+- **DB:** bản test bắt đầu từ bản sao DB dev hiện tại (`pg_dump` từ máy Dương); bản thật bắt đầu trống, `admin:create` rồi nhập org chart thật. Backup hằng đêm (mục 3) bắt buộc cho bản thật; bản test không bắt buộc.
+- **`APP_ENV=test`:** bản test không tác động ra ngoài: chặn HTTP ra của automation, ghi lịch/Drive lên Google, Web Push (thông báo trong ứng dụng vẫn chạy). Mỗi chỗ chặn báo rõ "bị chặn ở bản test", không im lặng. Đọc từ Google (đăng nhập, xem lịch) vẫn cho. Web hiện dải "BẢN TEST" ở mọi trang. Đã làm ở V1.2-D1: `apps/api/src/core/outbound.ts`, `docker-compose.yml`, `Caddyfile`, `scripts/deploy.sh`; chi tiết chỗ tự quyết ở `module0-nen-tang.md` mục "Quyết định khi code" (V1.2-D1).
+- **Quy trình deploy:** code lên `dev` → deploy bản test → thử → gộp `main` → deploy bản thật. Migration chạy trên DB test trước nên đó là lần tập dượt, nhưng dữ liệu thật khác dữ liệu test: migration đổi dữ liệu thì vẫn kiểm riêng trên bản thật (backup ngay trước khi deploy bản thật).

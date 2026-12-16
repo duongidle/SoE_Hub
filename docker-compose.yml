@@ -1,32 +1,68 @@
-# Production stack on one VPS: Postgres 17, api, worker, Caddy (TLS).
-# Usage:
-#   cp .env.example .env      # fill the production values listed at the bottom of .env.example
-#   docker compose up -d --build
+# One VPS, two instances: the real one ("prod", branch main, image soe-hub:main, database soe_hub) and the test one
+# ("test", branch dev, image soe-hub:dev, database soe_hub_test). They share ONE postgres and ONE caddy; everything else is per instance
+# (design/ha-tang.md section 7).
+#
+# Do not run this file by hand: `scripts/deploy.sh test|prod` builds the image, checks the .env, backs up (prod), migrates and restarts only
+# the instance asked for. The services of an instance carry the profile "prod" or "test", so a bare `docker compose up -d` starts only
+# postgres and caddy.
+#
+# One .env next to this file (see .env.example, "Hai bản trên VPS"): shared values plus PROD_* and TEST_* values.
+# Why one file with prefixes: compose can only interpolate from one env file, so DATABASE_URL, PUBLIC_URL and the migrate URL are built from
+# the passwords once (no password written twice), and there is one secret file to back up. Required values are checked by deploy.sh, not
+# here, so deploying "test" does not need the PROD_* values filled in (and the other way round).
 # Only ports 80 and 443 are published. Postgres is reachable only inside the compose network.
 
-x-app-env: &app-env
+x-common-env: &common-env
   NODE_ENV: production
   TRUST_PROXY: "true"
-  PUBLIC_URL: https://${SITE_ADDRESS:?set SITE_ADDRESS in .env}
-  DATABASE_URL: postgres://soe_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@postgres:5432/soe_hub
   LOG_LEVEL: ${LOG_LEVEL:-info}
-  AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (random, 32+ chars: openssl rand -hex 32)}
   SESSION_IDLE_DAYS: ${SESSION_IDLE_DAYS:-7}
   SESSION_ABSOLUTE_DAYS: ${SESSION_ABSOLUTE_DAYS:-30}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+  GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+  GOOGLE_APP_ID: ${GOOGLE_APP_ID:-}
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
   STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
-  STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
   S3_ENDPOINT: ${S3_ENDPOINT:-}
   S3_REGION: ${S3_REGION:-auto}
-  S3_BUCKET: ${S3_BUCKET:-}
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
   S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
   TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-7}
   FILE_MAX_BYTES: ${FILE_MAX_BYTES:-26214400}
   FILE_USER_QUOTA_BYTES: ${FILE_USER_QUOTA_BYTES:-2147483648}
+
+x-env-prod: &env-prod
+  <<: *common-env
+  APP_ENV: prod
+  PUBLIC_URL: https://${SITE_ADDRESS:-}
+  DATABASE_URL: postgres://soe_app:${PROD_APP_DB_PASSWORD:-}@postgres:5432/soe_hub
+  AUTH_SECRET: ${PROD_AUTH_SECRET:-}
+  STORAGE_SIGNING_SECRET: ${PROD_STORAGE_SIGNING_SECRET:-}
+  S3_BUCKET: ${PROD_S3_BUCKET:-}
+  GOOGLE_REDIRECT_URI: ${PROD_GOOGLE_REDIRECT_URI:-}
+  GOOGLE_LINK_REDIRECT_URI: ${PROD_GOOGLE_LINK_REDIRECT_URI:-}
+
+x-env-test: &env-test
+  <<: *common-env
+  APP_ENV: test
+  PUBLIC_URL: https://${TEST_SITE_ADDRESS:-}
+  DATABASE_URL: postgres://soe_app_test:${TEST_APP_DB_PASSWORD:-}@postgres:5432/soe_hub_test
+  AUTH_SECRET: ${TEST_AUTH_SECRET:-}
+  STORAGE_SIGNING_SECRET: ${TEST_STORAGE_SIGNING_SECRET:-}
+  S3_BUCKET: ${TEST_S3_BUCKET:-}
+  GOOGLE_REDIRECT_URI: ${TEST_GOOGLE_REDIRECT_URI:-}
+  GOOGLE_LINK_REDIRECT_URI: ${TEST_GOOGLE_LINK_REDIRECT_URI:-}
+
+x-api-health: &api-health
+  test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 15s
 
 services:
   postgres:
@@ -44,48 +80,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # One-shot: applies migrations as the schema owner and sets the password of the runtime role.
-  migrate:
-    build: .
-    command: ["node", "dist/migrate.js"]
-    restart: "no"
-    environment:
-      DATABASE_MIGRATE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/soe_hub
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  api:
-    build: .
-    image: soe-hub:latest
-    command: ["node", "dist/server.js"]
-    restart: unless-stopped
-    environment:
-      <<: *app-env
-      PORT: "3000"
-    expose:
-      - "3000"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
-  worker:
-    image: soe-hub:latest
-    command: ["node", "dist/worker.js"]
-    restart: unless-stopped
-    environment:
-      <<: *app-env
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-
+  # Shared TLS front. Two sites (see Caddyfile); an instance that is not deployed yet answers 502 on its address.
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -93,13 +88,94 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS}
+      # Unset = a plain-HTTP port that is not published, so that site stays off.
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://:8080}
+      TEST_SITE_ADDRESS: ${TEST_SITE_ADDRESS:-http://:8081}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+
+  # ---- real instance ("prod": branch main, image soe-hub:main, database soe_hub, role soe_app) --------------------------------------------
+  # One-shot: applies migrations as the schema owner and sets the password of the runtime role. The database itself is created by deploy.sh.
+  migrate-prod:
+    image: soe-hub:main
+    profiles: ["prod"]
+    command: ["node", "dist/migrate.js"]
+    restart: "no"
+    environment:
+      DATABASE_MIGRATE_URL: postgres://postgres:${POSTGRES_PASSWORD:-}@postgres:5432/soe_hub
+      APP_DB_ROLE: soe_app
+      APP_DB_PASSWORD: ${PROD_APP_DB_PASSWORD:-}
     depends_on:
-      - api
+      postgres:
+        condition: service_healthy
+
+  api-prod:
+    image: soe-hub:main
+    profiles: ["prod"]
+    command: ["node", "dist/server.js"]
+    restart: unless-stopped
+    environment:
+      <<: *env-prod
+      PORT: "3000"
+    expose:
+      - "3000"
+    healthcheck: *api-health
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker-prod:
+    image: soe-hub:main
+    profiles: ["prod"]
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment:
+      <<: *env-prod
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---- test instance ("test": branch dev, image soe-hub:dev, database soe_hub_test, role soe_app_test, APP_ENV=test) -------------------------
+  migrate-test:
+    image: soe-hub:dev
+    profiles: ["test"]
+    command: ["node", "dist/migrate.js"]
+    restart: "no"
+    environment:
+      DATABASE_MIGRATE_URL: postgres://postgres:${POSTGRES_PASSWORD:-}@postgres:5432/soe_hub_test
+      APP_DB_ROLE: soe_app_test
+      APP_DB_PASSWORD: ${TEST_APP_DB_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-test:
+    image: soe-hub:dev
+    profiles: ["test"]
+    command: ["node", "dist/server.js"]
+    restart: unless-stopped
+    environment:
+      <<: *env-test
+      PORT: "3000"
+    expose:
+      - "3000"
+    healthcheck: *api-health
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker-test:
+    image: soe-hub:dev
+    profiles: ["test"]
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment:
+      <<: *env-test
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

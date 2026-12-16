@@ -1,10 +1,13 @@
-# Caddy terminates TLS (automatic certificates) and forwards everything to the api.
-# SITE_ADDRESS is the public domain, for example hub.example.com (DNS A record pointing to this VPS).
-{$SITE_ADDRESS} {
+# One Caddy for both instances (design/ha-tang.md section 7). It terminates TLS (automatic certificates) and forwards each site to the api of its instance.
+#   SITE_ADDRESS       = domain of the real instance, for example hub.example.com
+#   TEST_SITE_ADDRESS  = domain of the test instance, for example test.hub.example.com
+# Both need a DNS A record pointing to this VPS. A name that is not set falls back (docker-compose.yml) to a plain-HTTP port that is not published, so that site stays off.
+
+(app) {
 	encode zstd gzip
 
 	# Server-Sent Events must not be buffered.
-	reverse_proxy api:3000 {
+	reverse_proxy {args[0]} {
 		flush_interval -1
 	}
 
@@ -16,4 +19,12 @@
 		output stdout
 		format json
 	}
+}
+
+{$SITE_ADDRESS} {
+	import app api-prod:3000
+}
+
+{$TEST_SITE_ADDRESS} {
+	import app api-test:3000
 }

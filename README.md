@@ -63,7 +63,7 @@ pnpm cli admin:create --email ten@base.vn --name "Họ tên"
 
 Lệnh in ra mã kích hoạt 6 số (hiệu lực 6 giờ). Mở trang **Đăng ký** (`/dang-ky`), nhập email, bấm **Tôi đã có mã**, nhập mã và đặt mật khẩu. Sau đó Admin thêm Manager, Leader, User trong **Org chart**. Người mới vào trang Đăng ký, bấm **Xin mã**; mã hiện trong chuông thông báo của leader trực tiếp, manager và Admin, người dùng xin mã từ họ.
 
-Trên Docker: `docker compose exec api node dist/cli.js admin:create --email ten@base.vn`.
+Trên VPS: xem "Khởi tạo bản thật" ở mục Deploy.
 
 ### Quên mật khẩu của Admin duy nhất
 
@@ -189,12 +189,84 @@ design/         Thiết kế từng module
 Thêm một thao tác mới: khai báo bằng `defineCommand` / `defineQuery` (xem `apps/api/src/modules/system/`), thêm vào `apps/api/src/modules/index.ts`.
 REST, OpenAPI và (sau này) MCP đều sinh từ registry. Nhớ thêm request vào `docs/api/bruno/` và chạy `pnpm docs:openapi`; test `openapi.test.ts` sẽ báo nếu thiếu.
 
-## Production (một VPS)
+## Deploy (một VPS, hai bản: thật và test)
+
+Một VPS chạy hai bản cạnh nhau (thiết kế: `design/ha-tang.md` mục 7). Dùng chung `postgres` (không mở ra ngoài) và `caddy` (TLS tự động, cổng 80/443); mỗi bản có database, role DB, secret, bucket, `PUBLIC_URL`, image, `migrate`, `api`, `worker` riêng.
+
+| | Bản test | Bản thật |
+|---|---|---|
+| Nhánh | `dev` | `main` |
+| Tên miền | `test.hub.<domain>` (`TEST_SITE_ADDRESS`) | `hub.<domain>` (`SITE_ADDRESS`) |
+| Image | `soe-hub:dev` | `soe-hub:main` |
+| Database / role | `soe_hub_test` / `soe_app_test` | `soe_hub` / `soe_app` |
+| `APP_ENV` | `test`: chặn HTTP ra của automation, ghi Google (lịch, Drive), Web Push; web hiện dải "BẢN TEST" | `prod` |
+| Lệnh | `scripts/deploy.sh test` | `scripts/deploy.sh prod` |
+
+Quy trình: code lên `dev` → `scripts/deploy.sh test` → thử → gộp `main` → `scripts/deploy.sh prod`.
+
+### Chuẩn bị VPS (một lần)
+
+1. Ubuntu 24.04, 8 GB RAM khuyến nghị (4 GB tối thiểu). SSH bằng key. Tường lửa chỉ mở 22, 80, 443 (`ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable`).
+2. Cài Docker Engine kèm plugin compose (`docker compose version` chạy được) và `git`, `curl`.
+3. **DNS:** hai bản ghi A cùng trỏ về IP của VPS: `hub.<domain>` và `test.hub.<domain>`. Chờ DNS lan xong rồi mới deploy lần đầu (Caddy xin chứng chỉ khi có yêu cầu đầu tiên).
+4. **Google Cloud** (cùng một OAuth client): thêm vào "Authorized redirect URIs" của **cả hai** tên miền:
+   - `https://hub.<domain>/api/auth/callback/google` và `https://hub.<domain>/api/google/link/callback`
+   - `https://test.hub.<domain>/api/auth/callback/google` và `https://test.hub.<domain>/api/google/link/callback`
+5. **Hai bucket S3** (R2) riêng cho hai bản, một cặp khoá truy cập có quyền trên cả hai bucket.
+6. Lấy mã nguồn một lần để có script, rồi tạo thư mục triển khai và file bí mật:
 
 ```bash
-cp .env.example .env     # điền SITE_ADDRESS, POSTGRES_PASSWORD, APP_DB_PASSWORD, AUTH_SECRET, STORAGE_DRIVER=s3 và S3_*
-docker compose up -d --build
+sudo mkdir -p /opt/soe-hub && sudo chown $USER /opt/soe-hub
+git clone https://github.com/duongidle/SoE_Hub.git /opt/soe-hub/repo
+cp /opt/soe-hub/repo/.env.example /opt/soe-hub/.env && chmod 600 /opt/soe-hub/.env
+# Mở /opt/soe-hub/.env, điền mục "Hai bản trên VPS" (sinh secret: openssl rand -hex 32). Hai AUTH_SECRET phải khác nhau.
 ```
 
-Compose chạy `postgres` (không mở ra ngoài), `migrate` (chạy một lần), `api`, `worker`, `caddy` (TLS tự động, cổng 80/443). Chi tiết hạ tầng: `design/ha-tang.md`.
-Tệp `docker-compose.yml` chưa được chạy thử trên máy dev vì máy không có Docker; các bản build api/worker/migrate đã được chạy thử bằng `node dist/*.js`.
+`.env` không bao giờ vào git; giữ thêm một bản trong trình quản lý mật khẩu. Script nằm trong clone `repo`: khi `scripts/deploy.sh` đổi thì `git -C /opt/soe-hub/repo pull` trước khi chạy. Nơi triển khai khác `/opt/soe-hub`: đặt `DEPLOY_ROOT`. Script lấy địa chỉ repo từ `origin` của chính nó (hoặc `REPO_URL`).
+
+### Deploy hằng ngày
+
+```bash
+/opt/soe-hub/repo/scripts/deploy.sh test     # nhánh dev vào /opt/soe-hub/src/dev
+/opt/soe-hub/repo/scripts/deploy.sh prod     # nhánh main vào /opt/soe-hub/src/main
+```
+
+Script (`set -euo pipefail`, in từng bước): kiểm `.env` của bản đó → lấy nhánh vào thư mục riêng → build image (giữ bản cũ là `:<tag>-prev` để quay lại bằng tay) → bật `postgres` + `caddy` → tạo database nếu chưa có → **với `prod`: `pg_dump` ra `/opt/soe-hub/backups/soe_hub-<ngày giờ>.dump` trước khi migrate, lỗi thì dừng** → migrate → khởi động lại `api` + `worker` của bản đó → gọi `/health`. Không đụng bản kia. Migration chỉ đi tới (không có lệnh lùi): lỗi sau migrate thì khôi phục từ file `.dump` (`design/ha-tang.md` mục 3). Migration đổi dữ liệu thì kiểm riêng trên bản thật, vì dữ liệu thật khác dữ liệu test.
+
+Xem log: `docker compose -p soe-hub --project-directory /opt/soe-hub logs -f api-test` (hoặc `api-prod`, `worker-*`, `caddy`).
+
+### Khởi tạo bản thật
+
+Bản thật bắt đầu trống. Sau lần `deploy.sh prod` đầu tiên:
+
+```bash
+docker compose -p soe-hub --project-directory /opt/soe-hub exec api-prod node dist/cli.js admin:create --email ten@base.vn --name "Họ tên"
+```
+
+Rồi vào `/dang-ky` nhập mã kích hoạt và nhập org chart thật (xem "Tạo Admin đầu tiên"). Backup hằng đêm (`design/ha-tang.md` mục 3) bắt buộc cho bản thật.
+
+### Chép DB dev lên bản test
+
+Chạy khi bản test chưa có dữ liệu cần giữ (lệnh **ghi đè** `soe_hub_test`). Bản dump giữ nguyên quyền của role `soe_app`; lệnh `sed` đổi tên role sang `soe_app_test` giống cách `migrate` làm với migration. `pg_dump` trên máy dev phải cùng bản chính hoặc cũ hơn Postgres 17 của VPS.
+
+```bash
+# 1. Trên máy dev
+pg_dump -Fc --no-owner "postgres://localhost:5432/soe_hub" -f soe_hub_dev.dump
+scp soe_hub_dev.dump vps:/opt/soe-hub/
+
+# 2. Trên VPS (đã deploy test ít nhất một lần, để có image và .env)
+cd /opt/soe-hub
+DC="docker compose -p soe-hub --project-directory /opt/soe-hub"
+$DC stop api-test worker-test
+$DC exec -T postgres psql -U postgres -c "DROP DATABASE IF EXISTS soe_hub_test" -c "CREATE DATABASE soe_hub_test"
+$DC exec -T postgres psql -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'soe_app_test'" | grep -q 1 \
+  || $DC exec -T postgres psql -U postgres -c "CREATE ROLE soe_app_test LOGIN"
+pg_restore --no-owner -f - soe_hub_dev.dump | sed -E 's/\bsoe_app\b/soe_app_test/g' \
+  | $DC exec -T postgres psql -U postgres -d soe_hub_test -v ON_ERROR_STOP=1 -q
+# 3. Migration (chỉ làm phần chưa có và đặt mật khẩu cho role), rồi bật lại
+/opt/soe-hub/repo/scripts/deploy.sh test
+```
+
+`pg_restore` cần có trên VPS (`apt install postgresql-client-17`), hoặc chạy `$DC exec -T postgres pg_restore` với file đặt vào container. Tài khoản dev đăng nhập được ở bản test như ở máy dev. Tệp trên máy dev chứa dữ liệu dev: xoá file `.dump` sau khi xong, không commit.
+
+Tài liệu hạ tầng đầy đủ (backup, Google, bảo mật): `design/ha-tang.md`. Compose và script **chưa chạy thử trên VPS thật** (máy dev không có Docker).

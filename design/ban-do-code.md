@@ -103,6 +103,7 @@ Dương chốt 21/11/2026. File này giúp agent code module mới gọi đúng 
 - Thay đổi do công thức tính lại không ghi lịch sử, audit hay đổi `version`.
 - Không xoá cứng bản ghi nghiệp vụ. Dùng `softDelete`; bảng không bao giờ xoá cứng đăng ký `neverHardDelete`.
 - Ghi tay vào `audit_log` ngoài `writeAudit` và executor là không được; audit chỉ ghi thêm.
+- **Hai bản VPS, `APP_ENV` (V1.2-D1):** hạ tầng ở `docker-compose.yml`, `Caddyfile`, `scripts/deploy.sh`, README mục Deploy. Chặn gửi ra ngoài của bản test ở MỘT hàm `assertOutboundAllowed`/`isTestInstance` (`apps/api/src/core/outbound.ts`); chỗ gọi: node HTTP `apps/api/src/modules/automation/steps.ts` `httpRequest`, `apps/api/src/modules/workspace/google/client.ts` `guardWrites` (trong `googleApi`), `apps/api/src/modules/notification/push.ts` `blockedHere`. `auth.config` trả `app_env`; web `apps/web/src/lib/auth-config.ts` `useAuthConfig`, `apps/web/src/components/test-banner.tsx`. Cấm: gọi HTTP ra, ghi Google (kể cả Drive) hoặc gửi push mà không qua các chỗ đó; rải `if (APP_ENV === "test")` ở nơi khác; chặn `safeFetch` toàn cục (đọc vào vẫn cho). Test: `apps/api/test/outbound.test.ts`, ca `APP_ENV=test` trong `automation-http.test.ts`.
 
 ## Module 1: Tài khoản, phân quyền
 
