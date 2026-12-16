@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { SYSTEM_USER_ID } from "@soe/db";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { outbox, SYSTEM_USER_ID } from "@soe/db";
 import { as, drainOutbox, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 import { BUILTIN_DEFAULT_SET, DEAL_SETTINGS, ensureExpectedRevenueRoleForAllTrees, ensureTreeTemplates } from "../src/modules/deal";
 import { NOTIFICATION_TYPES } from "../src/modules/notification";
+import { deliverEvent } from "../src/modules/notification/notify";
+import { resetDealNotifyCaches } from "../src/modules/deal/notify";
 import { loadTemplate, systemCtx, workerEmit } from "../src/modules/datahub/template-sync";
 import { masterAccess, setTemplateColumnRole } from "../src/modules/datahub/template-ops";
 import { columnFromDb } from "../src/modules/datahub/table-schema";
@@ -27,10 +29,11 @@ const db = () => t.c.db.db;
 const person = (id: string, attrs: Record<string, unknown>) => ({ id, attrs });
 let seq = 0;
 
-type Got = { id: string; title: string; body: string; link: string | null; read_at: string | null; data: Record<string, string> & { columns?: string[] } };
+type Got = { id: string; title: string; body: string; link: string | null; read_at: string | null; data: Record<string, string> & { columns?: string[]; events?: string[] } };
 const got = async (userId: string, type: string): Promise<Got[]> =>
   (await db().execute(sql`SELECT id, title, body, link, read_at, data FROM notifications WHERE /*scope:system*/ user_id = ${userId}::uuid AND type = ${type} ORDER BY created_at`)).rows as Got[];
 const aboutRow = async (userId: string, rowId: string) => (await got(userId, NOTIFICATION_TYPES.dealLeadingEdited)).filter((n) => n.data.row_id === rowId);
+const tableOf = async (call: ReturnType<typeof as>, name: string) => ((await call("datahub.template.list")) as { name: string; my_table_id: string }[]).find((x) => x.name === name)!.my_table_id;
 const upd = async (call: ReturnType<typeof as>, table: string, id: string, data: Record<string, unknown>) =>
   call("datahub.row.update", { table_id: table, row_id: id, data, version: (await call("datahub.row.get", { table_id: table, row_id: id })).version });
 
@@ -116,6 +119,93 @@ describe("deal you lead edited by someone else", () => {
     expect(await aboutRow(org.userA1.id, other.id)).toHaveLength(0);
   });
 
+  it("two editors within 10 minutes: two notices, each with its own editor and its own columns; a later edit joins its editor's notice", async () => {
+    const d = await newDeal([{ id: org.userA1.id, role: "Leading" }, { id: org.userA2.id, role: "Associate" }], { "Ngày dự kiến chốt": "2026-08-01", "Doanh thu dự kiến": 50_000_000 });
+    await upd(mgrA, tables["Deals"]!, d.id, { "Ngày dự kiến chốt": "2026-08-15" });
+    await drainOutbox(t);
+    await upd(as(t, org.userA2.id), await tableOf(as(t, org.userA2.id), "Deals"), d.id, { "Doanh thu dự kiến": 60_000_000 });
+    await drainOutbox(t);
+    const n = await aboutRow(org.userA1.id, d.id);
+    expect(n).toHaveLength(2);
+    expect(n[0]!.body).toContain(org.mgrA.name);
+    expect(n[0]!.body).not.toContain(org.userA2.name);
+    expect(n[0]!.data.columns).toEqual(["Ngày dự kiến chốt"]);
+    expect(n[1]!.body).toContain(org.userA2.name);
+    expect(n[1]!.body).not.toContain(org.mgrA.name);
+    expect(n[1]!.data.columns).toEqual(["Doanh thu dự kiến"]);
+    // The Manager edits again: into the Manager's own notice (still unread, in its window), not into the other editor's newer one.
+    await upd(mgrA, tables["Deals"]!, d.id, { Status: "Pending" });
+    await drainOutbox(t);
+    const m = await aboutRow(org.userA1.id, d.id);
+    expect(m).toHaveLength(2);
+    expect(m[0]!.data.columns).toEqual(["Ngày dự kiến chốt", "Status"]);
+    expect(m[0]!.data.events).toHaveLength(2);
+    expect(m[1]!.data.columns).toEqual(["Doanh thu dự kiến"]);
+  });
+
+  it("a retried event tells nobody twice and never marks a read notice unread", async () => {
+    const d = await newDeal([{ id: org.userA1.id, role: "Leading" }, { id: org.userA2.id, role: "Associate" }]);
+    await upd(mgrA, tables["Deals"]!, d.id, { "Ngày dự kiến chốt": "2026-11-01" });
+    await drainOutbox(t);
+    await upd(as(t, org.userA2.id), await tableOf(as(t, org.userA2.id), "Deals"), d.id, { "Ngày dự kiến chốt": "2026-11-02" });
+    await drainOutbox(t);
+    await upd(mgrA, tables["Deals"]!, d.id, { "Doanh thu dự kiến": 10_000_000 });
+    await drainOutbox(t);
+    const before = await aboutRow(org.userA1.id, d.id);
+    expect(before).toHaveLength(2);
+    await a1("notification.mark_read", { ids: before.map((n) => n.id) });
+    // Every event of the deal delivered again (as the outbox does after a failure): nothing new, nothing rewritten, nothing unread.
+    const evs = await db().select().from(outbox).where(and(eq(outbox.event, "datahub.row.updated"), sql`${outbox.payload} -> 'row_ids' ? ${d.id}::text`)).orderBy(asc(outbox.createdAt));
+    expect(evs.length).toBeGreaterThanOrEqual(3);
+    for (const ev of evs) await deliverEvent(ev, { db: db(), secret: t.c.config.AUTH_SECRET });
+    const after = await aboutRow(org.userA1.id, d.id);
+    expect(after.map((n) => [n.id, n.body, n.read_at !== null])).toEqual(before.map((n) => [n.id, n.body, true]));
+  });
+
+  it("names only the columns the Leading person sees; nothing when they see none of the edited ones", async () => {
+    const deals = tables["Deals"]!;
+    const [was] = (await db().execute(sql`SELECT id, layer, layer_roles FROM dh_columns WHERE /*scope:system*/ table_id = ${deals}::uuid AND role = 'doanh_thu_du_kien' AND deleted_at IS NULL`)).rows as { id: string; layer: string; layer_roles: string[] | null }[];
+    expect(was).toBeTruthy();
+    // The column becomes a `role` column that only Managers see (A1 is a user): changed in the database, so the remembered columns are dropped by hand.
+    await db().execute(sql`UPDATE dh_columns SET layer = 'role', layer_roles = '{manager}' WHERE /*scope:system*/ id = ${was!.id}::uuid`);
+    resetDealNotifyCaches();
+    try {
+      const d = await newDeal([{ id: org.userA1.id, role: "Leading" }], { "Doanh thu dự kiến": 5_000_000 });
+      await upd(mgrA, tables["Deals"]!, d.id, { "Doanh thu dự kiến": 6_000_000 });
+      await drainOutbox(t);
+      expect(await aboutRow(org.userA1.id, d.id)).toHaveLength(0);
+      await upd(mgrA, tables["Deals"]!, d.id, { "Ngày dự kiến chốt": "2026-12-01", "Doanh thu dự kiến": 7_000_000 });
+      await drainOutbox(t);
+      const n = await aboutRow(org.userA1.id, d.id);
+      expect(n).toHaveLength(1);
+      expect(n[0]!.data.columns).toEqual(["Ngày dự kiến chốt"]);
+      expect(n[0]!.body).not.toContain("Doanh thu");
+    } finally {
+      await db().execute(sql`UPDATE dh_columns SET layer = ${was!.layer}, layer_roles = ${was!.layer_roles ? `{${was!.layer_roles.join(",")}}` : null}::text[] WHERE /*scope:system*/ id = ${was!.id}::uuid`);
+      resetDealNotifyCaches();
+    }
+  });
+
+  it("a renamed column shows under its new name at once (the remembered columns are dropped on the structure change)", async () => {
+    const d = await newDeal([{ id: org.userA1.id, role: "Leading" }]);
+    // Remembered now: the next edit of a deal reads the columns from the cache.
+    await upd(mgrA, tables["Deals"]!, d.id, { "Ngày dự kiến chốt": "2026-12-10" });
+    await drainOutbox(t);
+    await a1("notification.mark_read", { ids: (await aboutRow(org.userA1.id, d.id)).map((n) => n.id) });
+    await mgrA("datahub.template.column.update", { template_id: tplId, column: "Ngày dự kiến chốt", name: "Ngày dự kiến chốt V12" });
+    await drainOutbox(t);
+    try {
+      await upd(mgrA, tables["Deals"]!, d.id, { "Ngày dự kiến chốt V12": "2026-12-11" });
+      await drainOutbox(t);
+      const n = await aboutRow(org.userA1.id, d.id);
+      expect(n).toHaveLength(2);
+      expect(n[1]!.data.columns).toEqual(["Ngày dự kiến chốt V12"]);
+    } finally {
+      await mgrA("datahub.template.column.update", { template_id: tplId, column: "Ngày dự kiến chốt V12", name: "Ngày dự kiến chốt" });
+      await drainOutbox(t);
+    }
+  });
+
   it("not to a Leading person who cannot see the row", async () => {
     // A2 is Leading, then the Deals table stops being shared with A2 (as when a person leaves the tree): A2 no longer sees the row.
     const d = await newDeal([{ id: org.userA2.id, role: "Leading" }]);
@@ -165,6 +255,7 @@ describe("deal you lead edited by someone else", () => {
     expect(await ensureExpectedRevenueRoleForAllTrees(db(), org.mgrA.id)).toBe(0);
     expect(await col()).toBeNull();
     await db().execute(sql`UPDATE dh_columns SET role = 'doanh_thu_du_kien' WHERE /*scope:system*/ table_id = ${tables["Deals"]!}::uuid AND name = 'Doanh thu dự kiến'`);
+    resetDealNotifyCaches();
     await drainOutbox(t);
     expect((await got(org.mgrA.id, NOTIFICATION_TYPES.dealTemplateChanged)).length).toBe(before);
     // Written to the audit log as the system.
@@ -190,6 +281,7 @@ describe("deal you lead edited by someone else", () => {
     // Back as it was for the tests below.
     await db().execute(sql`UPDATE dh_columns SET deleted_at = now() WHERE /*scope:system*/ id = ${priv!.id as string}::uuid`);
     await db().execute(sql`UPDATE dh_columns SET role = 'doanh_thu_du_kien', name = 'Doanh thu dự kiến' WHERE /*scope:system*/ table_id = ${deals}::uuid AND name = 'Doanh thu dự kiến (cũ)'`);
+    resetDealNotifyCaches();
     await drainOutbox(t);
   });
 });

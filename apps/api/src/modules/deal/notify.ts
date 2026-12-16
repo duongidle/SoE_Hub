@@ -1,12 +1,15 @@
 import { sql, type SQL } from "drizzle-orm";
 import { idToPath, type ActorRef } from "@soe/shared";
 import type { Db, OutboxRow } from "@soe/db";
-import { rowAudience, tableAudience } from "../datahub/access";
+import type { Subscriber } from "../../core/outbox-dispatcher";
+import { loadViewer, rowAudience, seesColumn, tableAudience, type Level, type Viewer } from "../datahub/access";
+import { STRUCTURE_EVENT } from "../datahub/shared";
+import type { DhColumn } from "../datahub/types";
 import { userIdsOf } from "../datahub/user-values";
 import { CELL_GROUP_MINUTES, historyOf, NOTIFICATION_TYPES, roleSetOfTable, type RowEvent } from "../notification/catalog";
-import { defineNotification } from "../notification/notify";
+import { defineNotification, describeActor } from "../notification/notify";
 import { DEAL_SETTINGS } from "./tree-templates";
-import { dateOfCell, leadingOfRows } from "./due";
+import { leadingOfRows } from "./due";
 import { roleTable } from "./forecast";
 
 /**
@@ -23,35 +26,73 @@ const bySystem = (ev: OutboxRow): boolean => {
 
 /**
  * Remembered for a minute, like `roleSetOfTable`: the lookups below run for every row event of a Deals or commission policy table, most of which change
- * nothing watched. A column renamed or a role moved shows in the notices within that minute.
+ * nothing watched. Every entry is keyed by its table first: a structure change of that table (a column added, renamed, given or stripped of a role, layer
+ * changed, owner changed: `datahub.structure.changed`, which `setTemplateColumnRole` and the backfills emit too) drops the table's entries through
+ * `dealNotifyCacheSubscriber`, in the worker that reads them.
  */
 const TTL_MS = 60_000;
-function remembered<T>(load: (db: Db, ...args: string[]) => Promise<T>): (db: Db, ...args: string[]) => Promise<T> {
-  const cache = new Map<string, { value: T; at: number }>();
-  return async (db, ...args) => {
-    const k = args.join("\u0000");
+const caches: Map<string, { value: unknown; at: number }>[] = [];
+function remembered<T>(load: (db: Db, tableId: string, ...args: string[]) => Promise<T>): (db: Db, tableId: string, ...args: string[]) => Promise<T> {
+  const cache = new Map<string, { value: unknown; at: number }>();
+  caches.push(cache);
+  return async (db, tableId, ...args) => {
+    const k = [tableId, ...args].join("\u0000");
     const hit = cache.get(k);
-    if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
-    const value = await load(db, ...args);
+    if (hit && Date.now() - hit.at < TTL_MS) return hit.value as T;
+    const value = await load(db, tableId, ...args);
     cache.set(k, { value, at: Date.now() });
+    if (cache.size > 2000) cache.delete(cache.keys().next().value!);
     return value;
   };
 }
 
+/** Drops what is remembered about one table (every table: null). */
+export function forgetDealNotifyTable(tableId: string | null): void {
+  for (const c of caches) {
+    if (tableId === null) c.clear();
+    else for (const k of [...c.keys()]) if (k === tableId || k.startsWith(`${tableId}\u0000`)) c.delete(k);
+  }
+}
+
+/** Tests only: forgets everything remembered (a test that changes columns straight in the database). */
+export const resetDealNotifyCaches = (): void => forgetDealNotifyTable(null);
+
+/** Worker: a structure change of a table drops its remembered columns, owner and Manager; one of a whole datahub (no table) drops everything. */
+export const dealNotifyCacheSubscriber: Subscriber = {
+  name: "deal.notify.cache",
+  match: (event) => event === STRUCTURE_EVENT,
+  handle: async (ev) => {
+    forgetDealNotifyTable((ev.payload as { table_id?: string | null }).table_id ?? null);
+  },
+};
+
 /** The Manager whose tree a template table belongs to (the master table of a tree template of that role set). */
 const managerOfTable = remembered(async (db, tableId, roleSet) => {
-  const [t] = (await db.execute(sql`SELECT manager_id FROM dh_templates WHERE /*scope:system*/ master_table_id = ${tableId}::uuid AND scope = 'tree' AND role_set = ${roleSet} AND deleted_at IS NULL LIMIT 1`)).rows as { manager_id: string }[];
+  const [t] = (await db.execute(sql`SELECT manager_id FROM dh_templates WHERE /*scope:system*/ master_table_id = ${tableId}::uuid AND scope = 'tree' AND role_set = ${roleSet!} AND deleted_at IS NULL LIMIT 1`)).rows as { manager_id: string }[];
   return t?.manager_id ?? null;
+});
+
+/** The owner of the datahub of a table: sees every template column (`seesColumn`). */
+const ownerOfTable = remembered(async (db, tableId) => {
+  const [t] = (await db.execute(sql`SELECT d.owner_id FROM dh_tables t JOIN dh_datahubs d ON d.id = t.datahub_id WHERE /*scope:system*/ t.id = ${tableId}::uuid`)).rows as { owner_id: string }[];
+  return t?.owner_id ?? null;
 });
 
 interface RoleColumn {
   key: string;
   name: string;
   role: string;
+  layer: DhColumn["layer"];
+  layerRef: string | null;
+  layerRoles: string[] | null;
   config: { options?: { id: string; meaning?: string }[] } | null;
 }
-/** The live columns of a table that hold a role. */
-const roleColumnsOf = remembered(async (db, tableId) => (await db.execute(sql`SELECT key, name, role, config FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL AND role IS NOT NULL`)).rows as unknown as RoleColumn[]);
+/** The live columns of a table that hold a role, with their template layer (who sees them). */
+const roleColumnsOf = remembered(async (db, tableId) =>
+  ((await db.execute(sql`SELECT key, name, role, config, layer, layer_ref, layer_roles FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL AND role IS NOT NULL`)).rows as Record<string, unknown>[]).map(
+    (r): RoleColumn => ({ key: r.key as string, name: r.name as string, role: r.role as string, config: (r.config as RoleColumn["config"]) ?? null, layer: (r.layer as DhColumn["layer"]) ?? null, layerRef: (r.layer_ref as string | null) ?? null, layerRoles: (r.layer_roles as string[] | null) ?? null }),
+  ),
+);
 
 /** The event says which column keys it changed (`columns`): nothing watched among them, nothing to read. An event without the list is read in full. */
 const touches = (p: RowEvent, keys: string[]): boolean => !Array.isArray(p.columns) || p.columns.some((k) => keys.includes(k));
@@ -70,26 +111,43 @@ interface LeadingCtx {
   tableId: string;
   rowId: string;
   group: string;
+  /** Outbox events folded into the notice: a retried event finds itself here and tells nobody twice. */
+  events: string[];
+}
+
+interface LastNotice {
+  /** The person already has a notice of this event about this row (a retried event, or its group): nothing more to send. */
+  hasEvent: boolean;
+  /** The newest notice about the row that may take this edit: inside the window, unread, by the same person through the same channel. */
+  open: { group: string; columns: string[]; events: string[] } | null;
 }
 
 /**
- * Grouping (design module6 5.3): within `CELL_GROUP_MINUTES` of a person's last notice about the same deal, an UNREAD notice is rewritten with the union of
- * the columns (its `data.group` is its recipient key, so the send lands on the same row; `mergeKey` makes the send rewrite it, the way the onboarding daily
- * summary does). A notice already read is left as it is and a new one is sent.
+ * Grouping (design module6 5.3): an UNREAD notice of a person about a deal is rewritten with the union of the columns when the same editor (same `actor_id`
+ * and channel `via`) edits the deal again within `CELL_GROUP_MINUTES` of the group's FIRST notice (its `created_at`; a rewrite does not move it). The
+ * notice's `data.group` is its recipient key, so the send lands on the same row (`mergeKey` makes the send rewrite it, the way the onboarding daily summary
+ * does, and only the first notice of the group is pushed). Another editor, a notice already read, or the window passed: a new notice, so a notice never
+ * credits one editor with the columns of another.
+ * Retries: `data.events` lists the events folded in; a person whose notices about the row already hold this event is skipped, so a retried event never
+ * rewrites (and marks unread) a notice the person read meanwhile, and the new group key of an event (`row:event`) never meets a notice of another event.
  */
-async function lastNotices(db: Db, userIds: string[], rowId: string): Promise<Map<string, { unread: boolean; group: string | null; columns: string[] }>> {
+async function lastNotices(db: Db, userIds: string[], rowId: string, evId: string, actor: { actorId: string | null; via: string | null }): Promise<Map<string, LastNotice>> {
   if (userIds.length === 0) return new Map();
-  const r = (await db.execute(sql`SELECT DISTINCT ON (user_id) user_id, read_at IS NULL AS unread, data FROM notifications WHERE /*scope:system*/ type = ${NOTIFICATION_TYPES.dealLeadingEdited}
-    AND user_id = ANY(${`{${userIds.join(",")}}`}::uuid[]) AND data->>'row_id' = ${rowId} AND created_at > now() - make_interval(mins => ${CELL_GROUP_MINUTES}::int)
-    ORDER BY user_id, created_at DESC`)).rows as { user_id: string; unread: boolean; data: { group?: string; columns?: string[] } }[];
-  return new Map(r.map((x) => [x.user_id, { unread: x.unread, group: typeof x.data?.group === "string" ? x.data.group : null, columns: Array.isArray(x.data?.columns) ? x.data.columns : [] }]));
+  const r = (await db.execute(sql`SELECT user_id,
+      bool_or(coalesce(data -> 'events' ? ${evId}::text, false) OR coalesce(data ->> 'group' = ${`${rowId}:${evId}`}, false)) AS has_event,
+      (array_agg(data ORDER BY created_at DESC) FILTER (WHERE read_at IS NULL AND created_at > now() - make_interval(mins => ${CELL_GROUP_MINUTES}::int)
+        AND actor_id IS NOT DISTINCT FROM ${actor.actorId}::uuid AND via IS NOT DISTINCT FROM ${actor.via}::text))[1] AS open
+    FROM notifications WHERE /*scope:system*/ type = ${NOTIFICATION_TYPES.dealLeadingEdited} AND user_id = ANY(${`{${userIds.join(",")}}`}::uuid[]) AND data ->> 'row_id' = ${rowId}
+    GROUP BY user_id`)).rows as { user_id: string; has_event: boolean; open: { group?: unknown; columns?: unknown; events?: unknown } | null }[];
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  return new Map(r.map((x) => [x.user_id, { hasEvent: x.has_event, open: x.open && typeof x.open.group === "string" ? { group: x.open.group, columns: list(x.open.columns), events: list(x.open.events) } : null }]));
 }
 
 defineNotification({
   type: NOTIFICATION_TYPES.dealLeadingEdited,
   category: "deal",
   label: "Deal bạn Leading bị người khác sửa",
-  description: "Người khác sửa Status, Ngày dự kiến chốt hoặc Doanh thu dự kiến của deal bạn là Leading (chỉ tên cột, không có giá trị; các lần sửa trong 10 phút gộp vào tin chưa đọc).",
+  description: "Người khác sửa Status, Ngày dự kiến chốt hoặc Doanh thu dự kiến của deal bạn là Leading (chỉ tên cột bạn xem được, không có giá trị; các lần sửa của cùng một người trong 10 phút gộp vào tin chưa đọc).",
   on: "datahub.row.updated",
   // One source for the type: the recipient key (`group`) decides whether a send makes a new notice or rewrites the unread one of the group.
   mergeKey: () => NOTIFICATION_TYPES.dealLeadingEdited,
@@ -106,7 +164,7 @@ defineNotification({
       .filter((h) => h.op === "update")
       .map((h) => ({
         rowId: h.row_id,
-        columns: watched.filter((c) => h.changes.some((ch) => ch.field === c.key && !(c.role === "trang_thai" && (won.has(ch.old as string) || won.has(ch.new as string))))).map((c) => c.name),
+        columns: watched.filter((c) => h.changes.some((ch) => ch.field === c.key && !(c.role === "trang_thai" && (won.has(ch.old as string) || won.has(ch.new as string))))),
       }))
       .filter((x) => x.columns.length > 0);
     if (changes.length === 0) return [];
@@ -116,19 +174,33 @@ defineNotification({
     const nameKey = cols.find((c) => c.role === "ten_cong_ty")?.key;
     const rows = (await db.execute(sql`SELECT id, data FROM dh_rows WHERE /*scope:system*/ id = ANY(${`{${changes.map((c) => c.rowId).join(",")}}`}::uuid[])`)).rows as { id: string; data: Record<string, unknown> }[];
     const data = new Map(rows.map((r) => [r.id, r.data]));
+    // The editor as the notices store it (`actor_id`, `via` with the connection's name): a group takes only edits of the same person through the same channel.
+    const actor = await describeActor(db, ev.actor as ActorRef | null);
+    const owner = await ownerOfTable(db, p.table_id);
+    const viewers = new Map<string, Promise<Viewer>>();
+    // Each person is told only the columns they see (a `role` or `team` column of the template is not seen by every member): `seesColumn`, the rule of the grid.
+    const visible = async (userId: string, cs: RoleColumn[]): Promise<string[]> => {
+      if (!viewers.has(userId)) viewers.set(userId, loadViewer(db, userId));
+      const who = { actorId: userId, level: (userId === owner ? "owner" : "view") as Level, viewer: await viewers.get(userId)!, guest: null };
+      return cs.filter((c) => seesColumn(who, c)).map((c) => c.name);
+    };
     const out: { userId: string; key: string; ctx: LeadingCtx }[] = [];
     for (const c of changes) {
       const lead = leading.get(c.rowId) ?? [];
       if (lead.length === 0) continue;
       const seeing = new Set(await rowAudience(db, p.table_id, [c.rowId]));
       const ids = lead.filter((id) => seeing.has(id));
-      const last = await lastNotices(db, ids, c.rowId);
+      const last = await lastNotices(db, ids, c.rowId, ev.id, actor);
       for (const id of ids) {
         const prev = last.get(id);
-        const rewrite = prev?.unread && prev.group ? prev : null;
-        const group = rewrite?.group ?? `${c.rowId}:${ev.id}`;
-        const columns = rewrite ? [...rewrite.columns, ...c.columns.filter((n) => !rewrite.columns.includes(n))] : c.columns;
-        out.push({ userId: id, key: group, ctx: { deal: nameOf(data.get(c.rowId), nameKey), columns, tableId: p.table_id, rowId: c.rowId, group } });
+        if (prev?.hasEvent) continue;
+        const mine = await visible(id, c.columns);
+        if (mine.length === 0) continue;
+        const open = prev?.open ?? null;
+        const group = open?.group ?? `${c.rowId}:${ev.id}`;
+        const columns = open ? [...open.columns, ...mine.filter((n) => !open.columns.includes(n))] : mine;
+        const events = [...(open?.events ?? []), ev.id];
+        out.push({ userId: id, key: group, ctx: { deal: nameOf(data.get(c.rowId), nameKey), columns, tableId: p.table_id, rowId: c.rowId, group, events } });
       }
     }
     return out;
@@ -141,15 +213,20 @@ defineNotification({
       title: "Deal bạn Leading vừa được sửa",
       body: `${who} đã sửa ${x.columns.length === 1 ? "cột" : "các cột"} ${x.columns.map((n) => `"${n}"`).join(", ")} ở deal "${x.deal}".`,
       link: `/quan-ly-deal/${idToPath(x.tableId)}`,
-      data: { row_id: x.rowId, table_id: x.tableId, columns: x.columns, group: x.group },
+      data: { row_id: x.rowId, table_id: x.tableId, columns: x.columns, group: x.group, events: x.events },
     };
   },
 });
 
 // ---- Kỳ bị khoá hoặc mở lại ------------------------------------------------------------------------------------------------------------------------
 
-/** YYYY-MM of a stored date or datetime cell, read as a Vietnam date (`dateOfCell`); null for a cell that holds no date. */
-const monthOfCell = (key: string): SQL => sql`(CASE WHEN data ->> ${key}::text ~ ${"^\\d{4}-\\d{2}-\\d{2}"} THEN to_char(${dateOfCell(key)}, 'YYYY-MM') END)`;
+/**
+ * YYYY-MM of a stored date or datetime cell by the rule of the period lock itself, so people are told about exactly what gets frozen: the first 10
+ * characters of the stored value when it starts with a date (`inLock` in datahub/period-guard.ts, `dateStr` in deal/period.ts); null otherwise.
+ * Known follow-up, for both places together: a datetime cell is stored in UTC, so one between 00:00 and 07:00 Vietnam time counts in the UTC date (the
+ * day before in Vietnam), and on the first of a month in the month before.
+ */
+const monthOfCell = (key: string): SQL => sql`(CASE WHEN data ->> ${key}::text ~ ${"^\\d{4}-\\d{2}-\\d{2}"} THEN substr(data ->> ${key}::text, 1, 7) END)`;
 
 interface PeriodEv {
   manager_id: string;
@@ -171,8 +248,7 @@ defineNotification({
     if (people.length === 0) return [];
     const ids = new Set<string>();
     // The same two things the period lock freezes (datahub/period-guard.ts): a deal whose closing date (role `ngay_chot`) is in the month, and an
-    // instalment whose money arrived (role `ngay_tien_ve`, the received date, not the due date) in the month. Dates are read as Vietnam dates (the guard
-    // reads the first 10 characters of the stored value: the same for a date cell, the UTC date for a datetime cell).
+    // instalment whose money arrived (role `ngay_tien_ve`, the received date, not the due date) in the month, with the guard's month rule (`monthOfCell`).
     const kClose = deals.key("ngay_chot");
     if (kClose) {
       const r = (await db.execute(sql`SELECT id FROM dh_rows WHERE /*scope:system*/ table_id = ${deals.tableId}::uuid AND deleted_at IS NULL AND ${monthOfCell(kClose)} = ${p.month}`)).rows as { id: string }[];
