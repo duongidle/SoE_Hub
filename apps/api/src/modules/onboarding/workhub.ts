@@ -59,13 +59,33 @@ export async function ensureList(db: Executor, plan: PlanRow, requestId?: string
     if (!listId) throw new AppError("conflict", "Không đặt được tên list onboarding.", { reason: "onboarding_list_name" });
     await db.execute(sql`/*scope:system*/ UPDATE onb_plans SET list_id = ${listId}::uuid WHERE id = ${plan.id}::uuid`);
   }
-  // The team: direct SQL (no "added to list" notice for something the system does), never lowering a Manager of the list.
-  const put = (userId: string, role: string) => db.execute(sql`INSERT INTO ws_list_members (list_id, user_id, role) VALUES (${listId}::uuid, ${userId}::uuid, ${role}) /*scope:system*/
-    ON CONFLICT (list_id, user_id) DO UPDATE SET role = CASE WHEN ws_list_members.role = 'manager' OR EXCLUDED.role = 'manager' THEN 'manager' WHEN EXCLUDED.role = 'member' THEN 'member' ELSE ws_list_members.role END`);
-  await put(giverId, "manager");
-  if (staffId !== giverId) await put(staffId, "member");
-  for (const f of plan.followers) if (f !== giverId && f !== staffId) await put(f, "follower");
+  await putMember(db, listId, giverId, "manager");
+  if (staffId !== giverId) await putMember(db, listId, staffId, "member");
+  for (const f of plan.followers) if (f !== giverId && f !== staffId) await putMember(db, listId, f, "follower");
   return { listId, giverId };
+}
+
+/** One person into the team of a plan's list: direct SQL (no "added to list" notice for something the system does), never lowering a Manager or a Member. */
+const putMember = (db: Executor, listId: string, userId: string, role: "manager" | "member" | "follower") => db.execute(sql`INSERT INTO ws_list_members (list_id, user_id, role) VALUES (${listId}::uuid, ${userId}::uuid, ${role}) /*scope:system*/
+    ON CONFLICT (list_id, user_id) DO UPDATE SET role = CASE WHEN ws_list_members.role = 'manager' OR EXCLUDED.role = 'manager' THEN 'manager' WHEN EXCLUDED.role = 'member' THEN 'member' ELSE ws_list_members.role END`);
+
+/**
+ * The followers of a plan changed (`plan.followers.set`, `plan.save`): its live list follows at once (module10 5.2). Followers join as Theo dõi with the
+ * same rule as `ensureList`; a removed follower leaves the list only where their role there is Theo dõi (a Manager or Member row stays, so does the giver
+ * and the person on the plan). No list yet: nothing to do, `ensureList` adds `plan.followers` when it makes the list. Tasks of the plan carry no
+ * followers of their own (`makeTasks` sets none), so nothing else to take away.
+ */
+export async function syncListFollowers(db: Executor, plan: PlanRow, before: readonly string[], after: readonly string[]): Promise<void> {
+  if (!plan.listId || !plan.staffId) return;
+  const live = await db.execute(sql`/*scope:system*/ SELECT 1 FROM ws_lists WHERE id = ${plan.listId}::uuid AND deleted_at IS NULL`);
+  if (!live.rows.length) return;
+  const keep = new Set([await giverOf(db, plan), plan.staffId]);
+  const removed = before.filter((f) => !after.includes(f) && !keep.has(f));
+  // Every current follower is put again (the upsert is idempotent), so a list that missed one catches up.
+  for (const f of after) if (!keep.has(f)) await putMember(db, plan.listId, f, "follower");
+  if (removed.length) {
+    await db.execute(sql`DELETE FROM ws_list_members WHERE /*scope:system*/ list_id = ${plan.listId}::uuid AND role = 'follower' AND user_id = ANY(${`{${removed.join(",")}}`}::uuid[])`);
+  }
 }
 
 interface Todo {
@@ -153,7 +173,8 @@ export async function runOnboardingMaterialize(db: Db, now = new Date()): Promis
   let n = 0;
   for (const { id } of ids) {
     n += await db.transaction(async (tx) => {
-      const [r] = (await tx.execute(sql`/*scope:system*/ SELECT * FROM onb_plans WHERE id = ${id}::uuid`)).rows as Record<string, unknown>[];
+      // Locked like `writeFollowers` does, so the list never gets back a follower removed while the job ran.
+      const [r] = (await tx.execute(sql`/*scope:system*/ SELECT * FROM onb_plans WHERE id = ${id}::uuid FOR UPDATE`)).rows as Record<string, unknown>[];
       if (!r) return 0;
       return materializePlan(tx, planFrom(r), now);
     });

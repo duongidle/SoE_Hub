@@ -197,7 +197,7 @@ export function DatahubListPage() {
 
       {dialog?.kind === "import" && <ImportDialog target={{}} onClose={() => setDialog(null)} />}
       {dialog?.kind === "create" && <NameDialog title="Tạo datahub" submit="Tạo datahub" onClose={() => setDialog(null)} />}
-      {dialog?.kind === "rename" && <NameDialog title="Đổi tên datahub" submit="Lưu" dh={dialog.dh} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "rename" && <NameDialog title={dialog.dh.system ? "Sửa datahub" : "Đổi tên datahub"} submit="Lưu" dh={dialog.dh} onClose={() => setDialog(null)} />}
     </div>
   );
 }
@@ -210,7 +210,10 @@ interface RowActions {
   onDelete: () => void;
 }
 
-/** The "•••" menu of the owner: rename (with the icon), pin, delete. A person the datahub is shared with gets only a star to pin it. */
+/**
+ * The "•••" menu of the owner: rename (with the icon), pin, delete. A person the datahub is shared with gets only a star to pin it.
+ * A datahub the system keeps (`system`) has no delete and its dialog keeps the name; the server refuses both anyway.
+ */
 function CardMenu({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions & { dh: DatahubBrief }) {
   if (!mine) {
     return (
@@ -223,9 +226,9 @@ function CardMenu({ dh, mine, pinned, onPin, onRename, onDelete }: RowActions & 
   }
   return (
     <Menu trigger={<button type="button" aria-label={`Tuỳ chọn cho ${dh.name}`} className={cn(iconButtonClass, "!text-faint")}><MoreHorizontal size={16} aria-hidden /></button>}>
-      <MenuItem onSelect={onRename}><Pencil size={16} aria-hidden /> Đổi tên và icon</MenuItem>
+      <MenuItem onSelect={onRename}><Pencil size={16} aria-hidden /> {dh.system ? "Đổi icon và mô tả" : "Đổi tên và icon"}</MenuItem>
       <MenuItem onSelect={onPin}>{pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />} {pinned ? "Bỏ ghim" : "Ghim"}</MenuItem>
-      <MenuItem danger onSelect={onDelete}><Trash2 size={16} aria-hidden /> Xoá datahub</MenuItem>
+      {!dh.system && <MenuItem danger onSelect={onDelete}><Trash2 size={16} aria-hidden /> Xoá datahub</MenuItem>}
     </Menu>
   );
 }
@@ -349,9 +352,11 @@ function NameDialog({ title, submit, dh, onClose }: { title: string; submit: str
   const [icon, setIcon] = useState<string | null>(dh?.icon ?? null);
   const [touched, setTouched] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const clientError = touched ? nameError(name) : null;
+  // A datahub the system keeps cannot be renamed: the name stays read-only and is not sent.
+  const fixedName = !!dh?.system;
+  const clientError = touched && !fixedName ? nameError(name) : null;
   const m = useMutation({
-    mutationFn: () => (dh ? updateDatahub(dh.id, { name: name.trim(), description: description.trim() || null, icon, version: dh.version }) : createDatahub(name.trim(), description.trim(), icon)),
+    mutationFn: () => (dh ? updateDatahub(dh.id, { ...(fixedName ? {} : { name: name.trim() }), description: description.trim() || null, icon, version: dh.version }) : createDatahub(name.trim(), description.trim(), icon)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: dhKeys.list });
       void qc.invalidateQueries({ queryKey: dhKeys.limits });
@@ -371,12 +376,12 @@ function NameDialog({ title, submit, dh, onClose }: { title: string; submit: str
         onSubmit={(e) => {
           e.preventDefault();
           setTouched(true);
-          if (nameError(name)) return input.current?.focus();
+          if (!fixedName && nameError(name)) return input.current?.focus();
           m.mutate();
         }}
       >
-        <Field label="Tên *" hint="Tối đa 100 ký tự, không chứa dấu [ hoặc ]. Không trùng với datahub khác của bạn.">
-          <Input ref={input} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} aria-invalid={!!clientError || !!m.error} aria-describedby="dh-name-error" maxLength={200} autoFocus autoComplete="off" />
+        <Field label="Tên *" hint={fixedName ? "Datahub do hệ thống tạo nên không đổi tên được. Icon và mô tả vẫn sửa được." : "Tối đa 100 ký tự, không chứa dấu [ hoặc ]. Không trùng với datahub khác của bạn."}>
+          <Input ref={input} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} readOnly={fixedName} className={fixedName ? "text-muted-foreground" : undefined} aria-invalid={!!clientError || !!m.error} aria-describedby="dh-name-error" maxLength={200} autoFocus={!fixedName} autoComplete="off" />
         </Field>
         <div id="dh-name-error" className="-mt-3">
           {clientError && <p role="alert" className="text-xs text-bad">{clientError}</p>}

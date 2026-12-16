@@ -36,6 +36,7 @@ export const DatahubOut = z.object({
   owner_name: z.string().nullable(),
   /** Your level on this datahub. For a person who got only some tables it is the best level among them. */
   access: LevelOut,
+  system: z.boolean().describe("Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."),
   version: z.number().int(),
   created_at: Ts,
   updated_at: Ts,
@@ -79,6 +80,7 @@ function datahubOut(r: Raw, tables: z.infer<typeof TableBrief>[], me: string): z
     owner_id: r.owner_id as string,
     owner_name: (r.owner_name as string | null) ?? null,
     access,
+    system: !!r.system_key || r.quota_exempt === true,
     version: r.version as number,
     created_at: r.created_at as Date,
     updated_at: r.updated_at as Date,
@@ -156,6 +158,47 @@ export async function indexFor(db: Executor, ownerId: string, cols: { type: stri
 /** Datahub "Quản lý Deal" (and its protected tables) is not renamed or deleted from the ordinary commands (design module4 1.3). */
 function protectedDatahub(what: string): AppError {
   return new AppError("forbidden", `Datahub "Quản lý Deal" là datahub của hệ thống, không ${what} được.`, { reason: "template_protected" });
+}
+
+/**
+ * A datahub the system keeps (module4 1.3, module9 9C2): "Quản lý Deal" (`system_key`) and the datahub a sample plan builds (`quota_exempt`)
+ * are not renamed or deleted. The second stays an ordinary datahub otherwise (forms write to it, description and icon change).
+ */
+function assertNotSystem(acc: DatahubAccess, what: string): void {
+  if (acc.systemKey) throw protectedDatahub(what);
+  if (acc.systemBuilt) throw new AppError("forbidden", `Datahub "${acc.name}" do hệ thống tạo, không ${what} được.`, { reason: "system_datahub" });
+}
+
+/** A live form (any status, not in the trash) writing to one of these tables (design update_v1.2, module 9). */
+export interface FormOnTable { id: string; name: string; code: string; table_id: string; table_name: string }
+
+/** The live forms whose target is one of `tableIds`. System read: a form writes only to its owner's own table, so the caller (the table owner) owns them. */
+export async function formsUsingTables(db: Executor, tableIds: string[]): Promise<FormOnTable[]> {
+  if (tableIds.length === 0) return [];
+  const res = await db.execute(sql`/*scope:system*/ SELECT f.id, f.name, f.code, f.table_id, t.name AS table_name FROM forms f JOIN dh_tables t ON t.id = f.table_id
+    WHERE f.table_id = ANY(${`{${tableIds.join(",")}}`}::uuid[]) AND f.deleted_at IS NULL ORDER BY t.position, t.created_at, f.created_at, f.id`);
+  return res.rows as unknown as FormOnTable[];
+}
+
+const NAMES_SHOWN = 5;
+/** `"A", "B"` (first five, then "và N form khác"). */
+function nameList(items: string[]): string {
+  const head = items.slice(0, NAMES_SHOWN).join(", ");
+  return items.length > NAMES_SHOWN ? `${head} và ${items.length - NAMES_SHOWN} form khác` : head;
+}
+
+/**
+ * Refuses to delete a table, or a datahub, that a live form writes to (Dương 23/11, approved 16/12): the form would lose where it writes.
+ * A form in the trash does not block (restored later, it pauses with "table_deleted").
+ */
+async function assertNoFormTarget(db: Executor, target: { kind: "table"; id: string; name: string } | { kind: "datahub"; id: string; name: string; tableIds: string[] }): Promise<void> {
+  const forms = await formsUsingTables(db, target.kind === "table" ? [target.id] : target.tableIds);
+  if (forms.length === 0) return;
+  const details = { reason: "table_used_by_form", [target.kind]: { id: target.id, name: target.name }, forms: forms.map((f) => ({ id: f.id, name: f.name, code: f.code, table_id: f.table_id, table_name: f.table_name })) };
+  if (target.kind === "table") {
+    throw new AppError("conflict", `Bảng "${target.name}" đang là bảng đích của form ${nameList(forms.map((f) => `"${f.name}"`))}. Xoá form trước rồi mới xoá bảng.`, details);
+  }
+  throw new AppError("conflict", `Datahub "${target.name}" có bảng đang là đích của form ${nameList(forms.map((f) => `"${f.name}" (bảng "${f.table_name}")`))}. Xoá form trước.`, details);
 }
 
 function protectedTable(name: string, what: string): AppError {
@@ -269,7 +312,7 @@ export const structureOperations = [
     http: { method: "PATCH", path: "/datahubs/:datahub_id" },
     handler: async (ctx, i) => {
       const acc = await loadDatahubAccess(ctx, i.datahub_id, "owner");
-      if (acc.systemKey && i.name !== undefined && i.name !== acc.name) throw protectedDatahub("đổi tên");
+      if (i.name !== undefined && i.name !== acc.name) assertNotSystem(acc, "đổi tên");
       if (i.version !== undefined && i.version !== acc.version) throw new AppError("conflict", undefined, { current_version: acc.version, sent_version: i.version });
       try {
         await ctx.db.execute(sql`UPDATE dh_datahubs SET name = coalesce(${i.name ?? null}, name), description = ${i.description === undefined ? sql`description` : sql`${i.description}`}, icon = ${i.icon === undefined ? sql`icon` : sql`${i.icon}`},
@@ -296,7 +339,9 @@ export const structureOperations = [
     http: { method: "DELETE", path: "/datahubs/:datahub_id" },
     handler: async (ctx, i) => {
       const acc = await loadDatahubAccess(ctx, i.datahub_id, "owner");
-      if (acc.systemKey) throw protectedDatahub("xoá");
+      assertNotSystem(acc, "xoá");
+      const live = await ctx.db.execute(sql`SELECT id FROM dh_tables WHERE /*scope*/ datahub_id = ${acc.id}::uuid AND deleted_at IS NULL`);
+      await assertNoFormTarget(ctx.db, { kind: "datahub", id: acc.id, name: acc.name, tableIds: (live.rows as { id: string }[]).map((r) => r.id) });
       await ctx.db.execute(sql`UPDATE dh_datahubs SET deleted_at = now(), deleted_by = ${ctx.actor.userId}::uuid, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE /*scope*/ id = ${acc.id}::uuid`);
       ctx.audit({ type: "datahub", id: acc.id, details: { name: acc.name } });
       await emitStructure(ctx, acc.id, null, "datahub_deleted");
@@ -405,6 +450,7 @@ export const structureOperations = [
     handler: async (ctx, i) => {
       const acc = await loadTableAccess(ctx, i.table_id, "owner");
       if (acc.table.protected) throw protectedTable(acc.table.name, "xoá");
+      await assertNoFormTarget(ctx.db, { kind: "table", id: acc.tableId, name: acc.table.name });
       await ctx.db.execute(sql`UPDATE dh_tables SET deleted_at = now(), deleted_by = ${ctx.actor.userId}::uuid, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE /*scope*/ id = ${acc.tableId}::uuid`);
       ctx.audit({ type: "datahub_table", id: acc.tableId, details: { name: acc.table.name } });
       await emitStructure(ctx, acc.datahub.id, acc.tableId, "table_deleted");

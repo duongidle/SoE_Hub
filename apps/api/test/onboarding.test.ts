@@ -460,3 +460,92 @@ describe("onboarding 9C", () => {
     expect(back[0].done_at).not.toBeNull();
   });
 });
+
+/** V1.2 "Chia sẻ" a plan: the followers are set at any time (at most 20, people of the tree), and the plan's Workhub list follows at once. */
+describe("onboarding v1.2: followers (share a plan)", () => {
+  let staffId: string;
+  let id: string;
+  let listId: string;
+  const members = async () => Object.fromEntries(((await t.c.db.db.execute(sql`/*scope:system*/ SELECT user_id, role FROM ws_list_members WHERE list_id = ${listId}::uuid`)).rows as { user_id: string; role: string }[]).map((r) => [r.user_id, r.role]));
+  const set = (who: typeof leader, followers: string[], planId = id) => who("onboarding.plan.followers.set", { plan_id: planId, followers });
+
+  beforeAll(async () => {
+    const db = t.c.db.db;
+    const [u] = await db.insert(users).values({ email: `onbf.${org.tag}@base.vn`, fullName: `Nhân sự chia sẻ ${org.tag}`, roles: ["user"], status: "active", passwordHash: "x" }).returning({ id: users.id });
+    staffId = u!.id;
+    await db.insert(orgMemberships).values({ userId: staffId, managerId: org.mgrA.id, leaderId: org.leaderA.id });
+    const made = await leader("onboarding.plan.create", { name: `Chia sẻ ${randomUUID().slice(0, 6)}`, structure: structure() });
+    id = made.id;
+    await leader("onboarding.plan.assign", { plan_id: id, staff_id: staffId, start_date: START }); // past dates: the tasks and the list are made now
+    listId = (await leader("onboarding.plan.get", { plan_id: id })).list_id;
+    expect(listId).toBeTruthy();
+  });
+
+  it("the editor sets two followers: both see the plan and follow its list; duplicates are dropped", async () => {
+    const p = await set(leader, [leader2Id, org.userA2.id, leader2Id]);
+    expect(p.followers).toEqual([leader2Id, org.userA2.id]);
+    expect((await leader2("onboarding.plan.get", { plan_id: id })).id).toBe(id);
+    expect((await as(t, org.userA2.id, "web")("onboarding.plan.get", { plan_id: id })).id).toBe(id);
+    expect((await leader2("onboarding.plan.list", { scope: "following" })).map((x: any) => x.id)).toContain(id);
+    const m = await members();
+    expect(m[leader2Id]).toBe("follower");
+    expect(m[org.userA2.id]).toBe("follower");
+    expect(m[org.leaderA.id]).toBe("manager");
+    expect(m[staffId]).toBe("member");
+  });
+
+  it("only an editor sets them: a follower and the person are refused, someone who does not see the plan gets not_found", async () => {
+    expect((await fails(set(leader2, []))).details.reason).toBe("not_plan_editor");
+    expect((await fails(set(as(t, staffId, "web"), []))).code).toBe("forbidden");
+    expect((await fails(set(as(t, org.leaderB.id, "web"), []))).code).toBe("not_found");
+    expect((await leader("onboarding.plan.get", { plan_id: id })).followers).toEqual([leader2Id, org.userA2.id]);
+  });
+
+  it("each follower is checked: outside the tree, the person on the plan, a Guest, more than 20", async () => {
+    expect((await fails(set(leader, [org.leaderB.id]))).details.reason).toBe("follower_not_in_tree");
+    expect((await fails(set(leader, [staffId]))).details.reason).toBe("follower_is_staff");
+    expect((await fails(set(leader, [org.guestData.id]))).details.reason).toBe("follower_invalid");
+    expect((await fails(set(leader, [randomUUID()]))).details.reason).toBe("follower_invalid");
+    expect((await fails(set(leader, Array.from({ length: 21 }, () => randomUUID())))).code).toBe("validation_error");
+    expect((await leader("onboarding.plan.get", { plan_id: id })).followers).toEqual([leader2Id, org.userA2.id]);
+  });
+
+  it("a removed follower loses the plan and the list at once; a Member row of the list is left alone, so are the giver and the person", async () => {
+    // Someone made UserA2 a Member of the list by hand: removing them as a follower must not take that away.
+    await t.c.db.db.execute(sql`/*scope:system*/ UPDATE ws_list_members SET role = 'member' WHERE list_id = ${listId}::uuid AND user_id = ${org.userA2.id}::uuid`);
+    await set(leader, []);
+    expect((await fails(leader2("onboarding.plan.get", { plan_id: id }))).code).toBe("not_found");
+    expect((await fails(as(t, org.userA2.id, "web")("onboarding.plan.get", { plan_id: id }))).code).toBe("not_found");
+    const m = await members();
+    expect(m[leader2Id]).toBeUndefined();
+    expect(m[org.userA2.id]).toBe("member");
+    expect(m[org.leaderA.id]).toBe("manager");
+    expect(m[staffId]).toBe("member");
+  });
+
+  it("plan.save changes them the same way (checked, list follows)", async () => {
+    expect((await fails(leader("onboarding.plan.save", { plan_id: id, followers: [org.leaderB.id] }))).details.reason).toBe("follower_not_in_tree");
+    await leader("onboarding.plan.save", { plan_id: id, followers: [leader2Id] });
+    expect((await members())[leader2Id]).toBe("follower");
+    await leader("onboarding.plan.save", { plan_id: id, followers: [], structure: structure() }); // the structure step must not put the removed follower back
+    expect((await members())[leader2Id]).toBeUndefined();
+    expect((await fails(leader2("onboarding.plan.get", { plan_id: id }))).code).toBe("not_found");
+  });
+
+  it("works on a stopped plan (plan.save does not)", async () => {
+    await leader("onboarding.plan.stop", { plan_id: id, reason: "Thử chia sẻ sau khi dừng" });
+    expect((await fails(leader("onboarding.plan.save", { plan_id: id, followers: [leader2Id] }))).details.reason).toBe("plan_ended");
+    expect((await set(leader, [leader2Id])).followers).toEqual([leader2Id]);
+    expect((await leader2("onboarding.plan.get", { plan_id: id })).status).toBe("stopped");
+    expect((await members())[leader2Id]).toBe("follower");
+    await set(leader, []);
+    expect((await members())[leader2Id]).toBeUndefined();
+  });
+
+  it("plan.assign checks the followers too", async () => {
+    const other = await leader("onboarding.plan.create", { name: `Chia sẻ 2 ${randomUUID().slice(0, 6)}`, structure: structure() });
+    expect((await fails(leader("onboarding.plan.assign", { plan_id: other.id, staff_id: staffId, start_date: START, followers: [org.leaderB.id] }))).details.reason).toBe("follower_not_in_tree");
+    expect((await fails(leader("onboarding.plan.assign", { plan_id: other.id, staff_id: staffId, start_date: START, followers: [staffId] }))).details.reason).toBe("follower_is_staff");
+    expect((await leader("onboarding.plan.get", { plan_id: other.id })).staff_id).toBeNull();
+  });
+});

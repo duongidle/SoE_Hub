@@ -52,9 +52,9 @@ export async function loadPerson(db: Executor, id: string): Promise<Person | nul
   const x = r.rows[0] as { id: string; roles: string[]; kind: string; status: string; full_name: string; manager_id: string | null; leader_id: string | null } | undefined;
   return x ? { id: x.id, roles: x.roles, managerId: x.manager_id, leaderId: x.leader_id, kind: x.kind, status: x.status, name: x.full_name } : null;
 }
-export const isManager = (p: Person) => p.roles.includes("manager");
+export const isManager = (p: Pick<Person, "roles">) => p.roles.includes("manager");
 /** The tree of a person is their Manager's id (a Manager is the root of their own tree). */
-export const treeOf = (p: Person): string | null => (isManager(p) ? p.id : p.managerId);
+export const treeOf = (p: Pick<Person, "id" | "roles" | "managerId">): string | null => (isManager(p) ? p.id : p.managerId);
 
 export interface PlanRow {
   id: string;
@@ -105,6 +105,31 @@ export async function requirePlan(ctx: HandlerCtx<Actor>, id: string, need: "vie
   if (!r.view) throw new AppError("not_found", "Không tìm thấy lộ trình.");
   if (need === "edit" && !r.edit) throw new AppError("forbidden", "Chỉ Leader trực tiếp của nhân sự hoặc Manager của cây được sửa lộ trình này.", { reason: "not_plan_editor" });
   return plan;
+}
+
+export const MAX_FOLLOWERS = 20;
+
+/**
+ * The followers of a plan (design module9 7, 8: "Chia sẻ", at most 20), checked in ONE place for every command that writes them (`plan.save`,
+ * `plan.assign`, `plan.followers.set`). Returns the list without duplicates, in the order given. Each one must be an active person who can use
+ * Workhub (Manager, Leader or User: a follower joins the plan's Workhub list as Theo dõi), in the tree of the plan, and not the person on the plan.
+ */
+export async function checkFollowers(db: Executor, plan: Pick<PlanRow, "treeId">, staffId: string | null, ids: readonly string[]): Promise<string[]> {
+  const uniq = [...new Set(ids)];
+  if (uniq.length > MAX_FOLLOWERS) throw new AppError("validation_error", `Một lộ trình có tối đa ${MAX_FOLLOWERS} người theo dõi.`, { reason: "followers_too_many", max: MAX_FOLLOWERS });
+  if (!uniq.length) return uniq;
+  const rows = (await db.execute(sql`SELECT u.id, u.full_name, u.kind, u.status, u.roles, m.manager_id FROM users u LEFT JOIN org_memberships m ON m.user_id = u.id AND m.valid_to IS NULL
+    WHERE /*scope:system*/ u.id = ANY(${`{${uniq.join(",")}}`}::uuid[])`)).rows as { id: string; full_name: string; kind: string; status: string; roles: string[]; manager_id: string | null }[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const id of uniq) {
+    const u = byId.get(id);
+    if (!u || u.kind !== "person" || u.status !== "active" || !u.roles.some((r) => r === "manager" || r === "leader" || r === "user")) {
+      throw new AppError("validation_error", `${u ? `${u.full_name} không` : "Có người không"} còn hoạt động hoặc không dùng được Onboarding, không thêm làm người theo dõi được.`, { reason: "follower_invalid", user_id: id });
+    }
+    if (id === staffId) throw new AppError("validation_error", `${u.full_name} là nhân sự của lộ trình, không làm người theo dõi được.`, { reason: "follower_is_staff", user_id: id });
+    if (treeOf({ id: u.id, roles: u.roles, managerId: u.manager_id }) !== plan.treeId) throw new AppError("validation_error", `${u.full_name} không thuộc cây của lộ trình, không thêm làm người theo dõi được.`, { reason: "follower_not_in_tree", user_id: id });
+  }
+  return uniq;
 }
 
 /** A person who is only being onboarded may not use Onboarding through an AI connection (design module9 10). */

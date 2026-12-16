@@ -27280,6 +27280,7 @@
                     "maxLength": 200
                   },
                   "followers": {
+                    "description": "Gửi lại toàn bộ người theo dõi (tối đa 20, người đang hoạt động trong cây của lộ trình, không phải nhân sự của lộ trình).",
                     "maxItems": 20,
                     "type": "array",
                     "items": {
@@ -28095,6 +28096,180 @@
                         "deleted"
                       ],
                       "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/onboarding/plans/{plan_id}/followers": {
+      "put": {
+        "operationId": "onboarding.plan.followers.set",
+        "summary": "Chia sẻ lộ trình: đặt lại toàn bộ người theo dõi (tối đa 20). Thêm/gỡ lúc nào cũng được, kể cả lộ trình đã dừng hoặc hoàn thành.",
+        "description": "Người theo dõi xem được lộ trình và vào list Workhub của lộ trình với vai trò Theo dõi. Gỡ thì mất quyền xem lộ trình và rời list ngay (chỉ khi vai trò của họ trong list là Theo dõi; Quản lý list, Thành viên giữ nguyên). Mỗi người phải đang hoạt động, thuộc cây của lộ trình và không phải nhân sự của lộ trình. Chỉ người sửa được lộ trình (Leader trực tiếp của nhân sự, Manager của cây, chủ lộ trình chưa gắn ai) đặt được.",
+        "tags": [
+          "onboarding"
+        ],
+        "x-command-name": "onboarding.plan.followers.set",
+        "x-ai-allowed": true,
+        "x-permission": "onboarding:path:create",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "followers": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "description": "Toàn bộ người theo dõi sau khi lưu; mảng rỗng = gỡ hết."
+                  }
+                },
+                "required": [
+                  "followers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
                     }
                   }
                 }
@@ -90726,6 +90901,10 @@
                             "view"
                           ]
                         },
+                        "system": {
+                          "type": "boolean",
+                          "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -90811,6 +90990,7 @@
                         "owner_id",
                         "owner_name",
                         "access",
+                        "system",
                         "version",
                         "created_at",
                         "updated_at",
@@ -91016,6 +91196,10 @@
                               "view"
                             ]
                           },
+                          "system": {
+                            "type": "boolean",
+                            "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -91101,6 +91285,7 @@
                           "owner_id",
                           "owner_name",
                           "access",
+                          "system",
                           "version",
                           "created_at",
                           "updated_at",
@@ -91282,6 +91467,10 @@
                             "view"
                           ]
                         },
+                        "system": {
+                          "type": "boolean",
+                          "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -91367,6 +91556,7 @@
                         "owner_id",
                         "owner_name",
                         "access",
+                        "system",
                         "version",
                         "created_at",
                         "updated_at",
@@ -91635,6 +91825,10 @@
                             "view"
                           ]
                         },
+                        "system": {
+                          "type": "boolean",
+                          "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -91720,6 +91914,7 @@
                         "owner_id",
                         "owner_name",
                         "access",
+                        "system",
                         "version",
                         "created_at",
                         "updated_at",

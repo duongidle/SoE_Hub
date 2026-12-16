@@ -6,6 +6,7 @@ import { idToPath } from "@soe/shared";
 import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { PeopleField } from "@/components/ui/people-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
@@ -235,6 +236,34 @@ function StopDialog({ plan, onClose, refresh }: { plan: PlanFull; onClose: () =>
 
 
 
+const MAX_FOLLOWERS = 20;
+
+/** "Chia sẻ" (design module9 7): the followers of the plan, added or removed at any time. The server checks each person and updates the Workhub list. */
+function ShareDialog({ plan, onClose, refresh }: { plan: PlanFull; onClose: () => void; refresh: () => Promise<unknown> }) {
+  const [followers, setFollowers] = useState<string[]>(plan.followers);
+  const over = followers.length > MAX_FOLLOWERS;
+  const dirty = followers.length !== plan.followers.length || followers.some((f) => !plan.followers.includes(f));
+  const m = useMutation({ mutationFn: () => api("PUT", `/onboarding/plans/${plan.id}/followers`, { followers }), onSuccess: async () => { await refresh(); notify.ok("Đã lưu người theo dõi."); onClose(); } });
+  return (
+    <Modal title="Chia sẻ lộ trình" open onClose={onClose} dirty={dirty && !m.isPending}>
+      <div className="flex flex-col gap-3" data-testid="plan-share-dialog">
+        <p className="text-sm text-muted-foreground">Người theo dõi xem được lộ trình này và list việc của nhân sự trong Workhub. Gỡ thì họ mất quyền xem ngay.</p>
+        <Field label="Người theo dõi">
+          <PeopleField label="Người theo dõi" value={followers} onChange={setFollowers} teams={false} excludeIds={plan.staff_id ? [plan.staff_id] : []} accept={(x) => !x.roles || x.roles.some((r) => r === "leader" || r === "manager")} testid="plan-share-followers" />
+        </Field>
+        <p className={cn("num text-xs", over ? "text-bad" : "text-muted-foreground")} data-testid="plan-share-count" role={over ? "alert" : undefined}>
+          {followers.length === 0 ? "Chưa có ai theo dõi." : `${followers.length}/${MAX_FOLLOWERS} người`}{over ? `: tối đa ${MAX_FOLLOWERS} người, bỏ bớt ${followers.length - MAX_FOLLOWERS} người.` : ""}
+        </p>
+        <ErrorText error={m.error} />
+        <div className="flex justify-between gap-2">
+          <Button variant="secondary" onClick={onClose}>Huỷ</Button>
+          <Button loading={m.isPending} disabled={over || !dirty} onClick={() => m.mutate()} data-testid="plan-share-save">Lưu</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 const VIEWS = { muc: "journey" };
 
 /** The plan ended with Workhub tasks still open: the Leader may cancel them all (the default is to keep them). */
@@ -261,7 +290,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   const refresh = useRefresh(planId);
   const [{ muc }, setUrl] = useUrlState(VIEWS);
   const tab = (["journey", "today", "results"].includes(muc) ? muc : "journey") as "journey" | "today" | "results";
-  const [dlg, setDlg] = useState<"finish" | "stop" | null>(null);
+  const [dlg, setDlg] = useState<"finish" | "stop" | "share" | null>(null);
   const [openTask, setOpenTask] = useState<string | null>(null);
   // A task with a form is finished by handing in the form (design 5.2): the server refuses the tick and names the form, so the person is sent there.
   const [formNeed, setFormNeed] = useState<FormNeeded | null>(null);
@@ -279,6 +308,8 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
   // Top bar (V1.2-U20): one primary, the list link icon-only, the rest in the "..." menu (Dừng is danger there).
   const actions: PageAction[] = [];
   if (p.list_id) actions.push({ key: "list", label: "Mở list trong Workhub", icon: ListChecks, priority: "secondary", testid: "plan-list-link", onClick: () => void navigate({ to: "/workhub", search: { list: idToPath(p.list_id!) } }) });
+  // Followers can be added or removed at any time, ended plans included (design module9 7).
+  if (manage && p.can_edit) actions.push({ key: "share", label: "Chia sẻ", op: "share", priority: "secondary", testid: "plan-share", onClick: () => setDlg("share") });
   if (manage && p.can_edit && !active && (p.status === "stopped" || p.status === "completed")) actions.push({ key: "cancel-open", label: "Huỷ việc còn mở", icon: Ban, priority: "menu", testid: "plan-cancel-open", loading: cancelOpen.isPending, onClick: () => cancelOpen.mutate() });
   if (manage && p.can_edit && active) {
     actions.push({ key: "stop", label: "Dừng", icon: CircleStop, priority: "menu", danger: true, testid: "plan-stop", onClick: () => setDlg("stop") });
@@ -304,6 +335,7 @@ export function PlanView({ planId, manage = false }: { planId: string; manage?: 
       {tab === "results" && <ResultsTab plan={p} prog={prog.data} manage={manage} refresh={refresh} />}
       {dlg === "finish" && <FinishDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
       {dlg === "stop" && <StopDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
+      {dlg === "share" && <ShareDialog plan={p} onClose={() => setDlg(null)} refresh={refresh} />}
       {openTask && me && (
         <Suspense fallback={null}>
           <TaskPanel key={openTask} id={openTask} me={me.user.id} onClose={() => { setOpenTask(null); void refresh(); }} onOpenTask={setOpenTask} />
