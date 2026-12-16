@@ -38213,6 +38213,54 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "config": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "config"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "from_sample": {
+                            "type": "boolean"
+                          },
+                          "fill_gaps": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "next_run_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -38235,7 +38283,11 @@
                           "runs_24h",
                           "recent_runs",
                           "fail_streak",
-                          "trigger"
+                          "trigger",
+                          "steps",
+                          "from_sample",
+                          "fill_gaps",
+                          "next_run_at"
                         ],
                         "additionalProperties": false
                       }
@@ -38588,6 +38640,54 @@
                             }
                           ]
                         },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "config"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "from_sample": {
+                          "type": "boolean"
+                        },
+                        "fill_gaps": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -38653,6 +38753,10 @@
                         "recent_runs",
                         "fail_streak",
                         "trigger",
+                        "steps",
+                        "from_sample",
+                        "fill_gaps",
+                        "next_run_at",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -38706,6 +38810,128 @@
           },
           "422": {
             "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/automation-health": {
+      "get": {
+        "operationId": "automation.automation.health",
+        "summary": "Số lượt chạy 24 giờ qua và tỉ lệ chạy tốt, chỉ tính các automation tôi thấy.",
+        "description": "`ok_percent` = lượt xong / (lượt xong + lượt lỗi), làm tròn; null khi chưa có lượt nào xong hay lỗi. Lượt bỏ qua (trigger xem dòng rồi bỏ) không tính.",
+        "tags": [
+          "automation"
+        ],
+        "x-command-name": "automation.automation.health",
+        "x-ai-allowed": true,
+        "x-permission": "automation:automation:use",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "runs_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed_24h": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "ok_percent": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "runs_24h",
+                        "failed_24h",
+                        "ok_percent"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -38942,6 +39168,54 @@
                             }
                           ]
                         },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "config"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "from_sample": {
+                          "type": "boolean"
+                        },
+                        "fill_gaps": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -39007,6 +39281,10 @@
                         "recent_runs",
                         "fail_streak",
                         "trigger",
+                        "steps",
+                        "from_sample",
+                        "fill_gaps",
+                        "next_run_at",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -39362,6 +39640,54 @@
                             }
                           ]
                         },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "config"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "from_sample": {
+                          "type": "boolean"
+                        },
+                        "fill_gaps": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -39427,6 +39753,10 @@
                         "recent_runs",
                         "fail_streak",
                         "trigger",
+                        "steps",
+                        "from_sample",
+                        "fill_gaps",
+                        "next_run_at",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -39922,6 +40252,54 @@
                             }
                           ]
                         },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "config"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "from_sample": {
+                          "type": "boolean"
+                        },
+                        "fill_gaps": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -39987,6 +40365,10 @@
                         "recent_runs",
                         "fail_streak",
                         "trigger",
+                        "steps",
+                        "from_sample",
+                        "fill_gaps",
+                        "next_run_at",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -41559,6 +41941,54 @@
                             }
                           ]
                         },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "config"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "from_sample": {
+                          "type": "boolean"
+                        },
+                        "fill_gaps": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -41624,6 +42054,10 @@
                         "recent_runs",
                         "fail_streak",
                         "trigger",
+                        "steps",
+                        "from_sample",
+                        "fill_gaps",
+                        "next_run_at",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -42091,6 +42525,54 @@
                             }
                           ]
                         },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "config"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "from_sample": {
+                          "type": "boolean"
+                        },
+                        "fill_gaps": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_run_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -42156,6 +42638,10 @@
                         "recent_runs",
                         "fail_streak",
                         "trigger",
+                        "steps",
+                        "from_sample",
+                        "fill_gaps",
+                        "next_run_at",
                         "settings",
                         "draft",
                         "draft_etag"
@@ -44105,11 +44591,44 @@
                                           "retry",
                                           "none"
                                         ]
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string"
+                                            },
+                                            "action": {
+                                              "type": "string",
+                                              "enum": [
+                                                "setup",
+                                                "connections",
+                                                "settings",
+                                                "retry",
+                                                "none"
+                                              ]
+                                            },
+                                            "apply": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip_on_error"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "text",
+                                            "action"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "text",
-                                      "action"
+                                      "action",
+                                      "suggestions"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -45114,6 +45633,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "first_at": {
+                                "type": "string"
+                              },
                               "run_ids": {
                                 "type": "array",
                                 "items": {
@@ -45269,11 +45791,44 @@
                                           "retry",
                                           "none"
                                         ]
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string"
+                                            },
+                                            "action": {
+                                              "type": "string",
+                                              "enum": [
+                                                "setup",
+                                                "connections",
+                                                "settings",
+                                                "retry",
+                                                "none"
+                                              ]
+                                            },
+                                            "apply": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip_on_error"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "text",
+                                            "action"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "text",
-                                      "action"
+                                      "action",
+                                      "suggestions"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -45286,6 +45841,7 @@
                             "required": [
                               "key",
                               "count",
+                              "first_at",
                               "run_ids",
                               "latest",
                               "step_name",
@@ -45739,11 +46295,44 @@
                                           "retry",
                                           "none"
                                         ]
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string"
+                                            },
+                                            "action": {
+                                              "type": "string",
+                                              "enum": [
+                                                "setup",
+                                                "connections",
+                                                "settings",
+                                                "retry",
+                                                "none"
+                                              ]
+                                            },
+                                            "apply": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip_on_error"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "text",
+                                            "action"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "text",
-                                      "action"
+                                      "action",
+                                      "suggestions"
                                     ],
                                     "additionalProperties": false
                                   },

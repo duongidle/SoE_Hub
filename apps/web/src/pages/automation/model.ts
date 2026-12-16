@@ -19,6 +19,13 @@ export function kidsOf(flow: Flow): Kids {
   }
   return m;
 }
+/** The number each step shows (the trigger has none), in the order the canvas places them: one place, so "Dừng ở bước 3" and the card agree. */
+export function stepNumbers(flow: Flow, cat: Catalog | undefined): Map<string, number> {
+  const m = new Map<string, number>();
+  let n = 0;
+  for (const p of layoutFlow(flow, cat).placed) if (p.kind === "step") m.set(p.id, n++);
+  return m;
+}
 export const nodeMap = (flow: Flow): Map<string, FlowNode> => new Map(flow.nodes.map((n) => [n.id, n]));
 export const triggerOf = (flow: Flow): FlowNode | undefined => flow.nodes.find((n) => isTriggerType(n.type));
 

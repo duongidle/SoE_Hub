@@ -66,6 +66,9 @@ describe("automation.draft.test", () => {
     expect(full.status).toBe("failed");
     expect(full.steps.at(-1).status).toBe("failed");
     expect(full.steps.at(-1).hint).toMatchObject({ action: expect.any(String), text: expect.any(String) });
+    expect(full.steps.at(-1).hint.suggestions.length).toBeGreaterThan(0);
+    // a failed step still says what it meant to do: its settings with the variables filled in
+    expect(full.steps.at(-1).input).toMatchObject({ table_id: a.tableId });
     expect(full.steps[0].hint).toBeNull();
     await expect(as(t, org.userA2.id)("automation.draft.test", { id: d.id })).rejects.toBeTruthy();
   });

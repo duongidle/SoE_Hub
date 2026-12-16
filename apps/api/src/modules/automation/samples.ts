@@ -212,6 +212,8 @@ const SAMPLES: Sample[] = [
   },
 ];
 
+/** Names of the sample automations a tree gets (the list tags them "Mẫu của cây"). */
+export const SAMPLE_NAMES: string[] = SAMPLES.map((s) => s.name);
 const lastRunKey = (managerId: string): string => `deal.due_rules.last_run:${managerId}`;
 
 /** From when an ON sample counts moments: the days the old rules have not covered yet (the day after their last run), so a switch-over loses and doubles nothing. */

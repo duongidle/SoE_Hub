@@ -50,6 +50,23 @@ export function scheduleHits(c: ScheduleConfig, t: VnTime): boolean {
   return t.day === Math.min(c.day_of_month ?? 1, t.daysInMonth);
 }
 
+/** The next minute after `now` that belongs to the schedule (null: none within 400 days, e.g. an impossible config). Vietnam has no daylight saving, so a day is 24 hours of UTC. */
+export function nextScheduleRun(c: ScheduleConfig, now = new Date()): Date | null {
+  const start = Math.floor(now.getTime() / 60_000) * 60_000 + 60_000;
+  if (c.frequency === "hourly") {
+    for (let i = 0; i < 61; i++) if (scheduleHits(c, vnTime(new Date(start + i * 60_000)))) return new Date(start + i * 60_000);
+    return null;
+  }
+  const [h, m] = (c.time ?? "00:00").split(":").map(Number);
+  const vn = vnTime(new Date(start));
+  const first = start - (vn.hour * 60 + vn.minute) * 60_000 + ((h ?? 0) * 60 + (m ?? 0)) * 60_000;
+  for (let d = 0; d < 400; d++) {
+    const at = first + d * 86_400_000;
+    if (at >= start && scheduleHits(c, vnTime(new Date(at)))) return new Date(at);
+  }
+  return null;
+}
+
 /** How far back a missed minute is made up (the worker was down). */
 const CATCH_UP_MINUTES = 10;
 

@@ -2,18 +2,33 @@ import type { Flow, FlowNode } from "@soe/shared";
 import type { AutoSummary, Catalog } from "./api";
 import { describeNode, useLookups, type Seg } from "./describe";
 
-const triggerNode = (a: AutoSummary): FlowNode | null => (a.trigger ? ({ id: a.trigger.id, type: a.trigger.type, label: "", config: a.trigger.config } as FlowNode) : null);
+type Brief = { id: string; type: string; config: Record<string, unknown> };
+const asNode = (n: Brief): FlowNode => ({ id: n.id, type: n.type, label: "", config: n.config }) as FlowNode;
 
-/** The trigger of each automation of a list, in a sentence ("Khi có dòng mới ở Danh sách khách"), from the trigger the server sends with each row (no draft is loaded). */
-export function useTriggerSentences(rows: AutoSummary[], catalog: Catalog | undefined): { segs: Map<string, Seg[]>; type: Map<string, string> } {
-  const flows: Flow[] = [];
-  for (const a of rows) { const n = triggerNode(a); if (n) flows.push({ nodes: [n], edges: [] } as unknown as Flow); }
+/** One automation of the list as a chain: the trigger's sentence, then the sentence of each of the first steps. Same `describeNode` as the builder's "Luồng này làm gì" card. */
+export interface Chain {
+  trigger: { type: string; segs: Seg[] } | null;
+  steps: { id: string; type: string; group: string; segs: Seg[] }[];
+}
+
+/** The chain of each automation of a list, from the trigger and first steps the server sends with each row (no draft is loaded). */
+export function useChains(rows: AutoSummary[], catalog: Catalog | undefined): Map<string, Chain> {
+  const flowOf = (a: AutoSummary): Flow | null => {
+    if (!a.trigger) return null;
+    const nodes = [a.trigger, ...a.steps].map(asNode);
+    return { nodes, edges: nodes.slice(1).map((n, i) => ({ source: nodes[i]!.id, target: n.id, handle: null })) } as unknown as Flow;
+  };
+  const flows = rows.map(flowOf).filter((f): f is Flow => !!f);
   const lk = useLookups(flows, catalog, { system: true });
-  const segs = new Map<string, Seg[]>();
-  const type = new Map<string, string>();
+  const out = new Map<string, Chain>();
   for (const a of rows) {
-    const n = triggerNode(a);
-    if (n) { segs.set(a.id, describeNode(n, { nodes: [n], edges: [] } as unknown as Flow, lk, { short: true })); type.set(a.id, n.type); }
+    const flow = flowOf(a);
+    if (!flow || !a.trigger) { out.set(a.id, { trigger: null, steps: [] }); continue; }
+    const [t, ...rest] = flow.nodes;
+    out.set(a.id, {
+      trigger: { type: t!.type, segs: describeNode(t!, flow, lk, { short: true }) },
+      steps: rest.map((n) => ({ id: n.id, type: n.type, group: catalog?.nodes.find((c) => c.type === n.type)?.group ?? n.type.split(".")[0]!, segs: describeNode(n, flow, lk, { short: true }) })),
+    });
   }
-  return { segs, type };
+  return out;
 }

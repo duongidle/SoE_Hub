@@ -14,9 +14,9 @@ import { type StepData } from "./expressions";
 import { isOperationAllowedForAutomation } from "./policy";
 import { markIndexDirty } from "./matcher";
 import { setJsPoolSize } from "./js-pool";
-import { nodeDef, stepName } from "./node-catalog";
+import { nodeDef, NO_VARIABLE_KEYS, stepName } from "./node-catalog";
 import { MAX_ITERATION, STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
-import { evaluateCondition, type ConditionSpec } from "./expressions";
+import { evaluateCondition, resolveDeep, type ConditionSpec } from "./expressions";
 import { MAX_STEPS_PER_RUN, STALE_RUN_MS, setRunnerWaker, wakeRunner, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
 
 /**
@@ -221,7 +221,9 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
           }
           const error = { code: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) };
           const inHttpLane = f.lane === "http" && node.type === "http.request";
-          const cont = await record(node, iteration, started, attempt, "failed", input, null, error, inHttpLane && policy.mode === "skip" ? { key, output: { error: error.message }, handle: null } : null);
+          // A failed step still says what it meant to do: its settings with the variables filled in (an empty one shows up empty).
+          const planned = input ?? resolveDeep(node.config, data, NO_VARIABLE_KEYS);
+          const cont = await record(node, iteration, started, attempt, "failed", planned, null, error, inHttpLane && policy.mode === "skip" ? { key, output: { error: error.message }, handle: null } : null);
           if (!cont) throw CANCELLED;
           if (policy.mode === "skip") {
             data[nodeId] = { error: error.message };

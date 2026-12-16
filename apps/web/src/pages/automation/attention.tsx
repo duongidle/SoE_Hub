@@ -1,22 +1,40 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { CheckCheck, CircleX, PauseCircle, RotateCcw } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { CircleAlert, PauseCircle } from "lucide-react";
 import { useState } from "react";
 import { Button, ConfirmDialog, errorMessage } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { formatWhen } from "@/lib/format-date";
-import { auKeys, type AttentionGroup, type PausedBrief } from "./api";
-import { EventText } from "./run-text";
+import { formatClock } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
+import { AU, auKeys, setStatus, type AttentionGroup, type PausedBrief } from "./api";
+
+/** The look of a card of "Cần bạn xử lý": a tile, the automation's name with the time on the right, one sentence, two buttons. */
+function AttentionCard({ tone, icon, name, when, children, actions, testid, count }: { tone: "bad" | "warn"; icon: React.ReactNode; name: string; when: string; children: React.ReactNode; actions: React.ReactNode; testid: string; count?: number }) {
+  return (
+    <li className={cn("flex gap-3 rounded-card bg-card p-4", tone === "bad" ? "shadow-[0_0_0_1px_var(--bad-border),0_1px_2px_rgba(30,27,58,0.04)]" : "shadow-[0_0_0_1px_var(--warn-border),0_1px_2px_rgba(30,27,58,0.04)]")} data-testid={testid} data-count={count}>
+      <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone === "bad" ? "bg-bad-bg text-bad" : "bg-warn-bg text-warn")}>{icon}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+          <span className="truncate text-sm font-semibold">{name}</span>
+          <span className={cn("text-xs font-medium sm:shrink-0", tone === "bad" ? "text-bad" : "text-warn")}>{when}</span>
+        </div>
+        {children}
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">{actions}</div>
+      </div>
+    </li>
+  );
+}
+const BTN = "whitespace-nowrap !px-2.5 text-xs sm:!min-h-7";
 
 /** A group of failed runs nobody dismissed (same automation, step and error): why, which automation, when, and what to do with all of them. */
-export function FailedCard({ group, compact }: { group: AttentionGroup; compact?: boolean }) {
+export function FailedCard({ group }: { group: AttentionGroup }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [asking, setAsking] = useState(false);
   const run = group.latest;
   const many = group.count > 1;
-  const after = () => { void qc.invalidateQueries({ queryKey: auKeys.attention }); void qc.invalidateQueries({ queryKey: auKeys.runs }); };
+  const after = () => { void qc.invalidateQueries({ queryKey: auKeys.attention }); void qc.invalidateQueries({ queryKey: auKeys.runs }); void qc.invalidateQueries({ queryKey: [AU, "list"] }); void qc.invalidateQueries({ queryKey: auKeys.health }); };
   const dismiss = useMutation({
     mutationFn: () => (many ? api("POST", "/automation-runs/dismiss-many", { ids: group.run_ids }) : api("POST", `/automation-runs/${run.id}/dismiss`, {})),
     onSuccess: () => { after(); notify.ok(many ? `Đã đánh dấu đã xử lý ${group.count} lượt` : "Đã đánh dấu đã xử lý"); },
@@ -31,40 +49,41 @@ export function FailedCard({ group, compact }: { group: AttentionGroup; compact?
     },
     onError: (e) => { setAsking(false); notify.error(errorMessage(e)); },
   });
+  const open = () => void (many ? nav({ to: "/automation/luot-chay", search: { auto: run.automation_id, status: "failed" } }) : nav({ to: "/automation/luot-chay/$runId", params: { runId: run.id } }));
   return (
-    <li className="relative flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="attention-run" data-count={group.count}>
-      <div className="flex items-start gap-3">
-        <span aria-hidden className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-bad-bg text-bad"><CircleX size={17} /></span>
-        <Link to="/automation/luot-chay/$runId" params={{ runId: run.id }} aria-label={`Xem lượt lỗi của ${run.automation_name}`} className="min-w-0 flex-1 after:absolute after:inset-0">
-          <span className="block text-[13px] font-medium [overflow-wrap:anywhere]">{run.reason ?? "Lượt chạy bị lỗi."}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{run.automation_name} · <EventText run={run} /> · {formatWhen(run.created_at)}</span>
-        </Link>
-        {many && <span className="relative z-10 shrink-0 rounded-full bg-bad-bg px-2 py-0.5 text-xs font-semibold tabular-nums text-bad" data-testid="attention-count">{group.count} lượt</span>}
-      </div>
-      {group.hint && <p className="pl-11 text-xs text-muted-foreground" data-testid="attention-hint"><span className="font-medium text-foreground">Cách sửa:</span> {group.hint.text}</p>}
-      <div className="relative z-10 flex flex-wrap gap-2 pl-11">
-        <Button variant="secondary" onClick={() => (many ? setAsking(true) : retry.mutate())} loading={retry.isPending} data-testid="attention-retry"><RotateCcw size={14} aria-hidden /> {many ? "Chạy lại cả nhóm" : "Chạy lại"}</Button>
-        <Button variant="ghost" onClick={() => void nav({ to: "/automation/luot-chay/$runId", params: { runId: run.id } })}>Mở</Button>
-        {!compact && <Button variant="ghost" onClick={() => dismiss.mutate()} loading={dismiss.isPending} data-testid="attention-dismiss"><CheckCheck size={14} aria-hidden /> {many ? "Đánh dấu cả nhóm đã xử lý" : "Đánh dấu đã xử lý"}</Button>}
-      </div>
+    <AttentionCard tone="bad" icon={<CircleAlert size={18} />} name={run.automation_name} when={many ? `Lỗi ${group.count} lần, lần đầu lúc ${formatClock(group.first_at)}` : `Lỗi lúc ${formatClock(run.created_at)}`} testid="attention-run" count={group.count}
+      actions={(
+        <>
+          <Button variant="secondary" className={BTN} onClick={open} data-testid="attention-open">{many ? `Xem ${group.count} lượt lỗi` : "Xem lượt lỗi"}</Button>
+          <Button variant="ghost" className={BTN} onClick={() => (many ? setAsking(true) : retry.mutate())} loading={retry.isPending} data-testid="attention-retry">{many ? `Chạy lại cả ${group.count}` : "Chạy lại"}</Button>
+          <Button variant="ghost" className={BTN} onClick={() => dismiss.mutate()} loading={dismiss.isPending} data-testid="attention-dismiss">{many ? "Đã xử lý cả nhóm" : "Đã xử lý"}</Button>
+        </>
+      )}>
+      <p className="text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{run.reason ?? "Lượt chạy bị lỗi."}</p>
+      {group.hint && <p className="text-xs leading-[18px] text-muted-foreground" data-testid="attention-hint"><span className="font-medium text-foreground">Cách sửa:</span> {group.hint.text}</p>}
       {asking && <ConfirmDialog title="Chạy lại cả nhóm" message={<>Chạy lại <b>{group.count} lượt</b> lỗi của <b>{run.automation_name}</b>? Mỗi lượt tạo một lượt chạy mới.</>} confirmLabel={`Chạy lại ${group.count} lượt`} busy={retry.isPending} onConfirm={() => retry.mutate()} onClose={() => setAsking(false)} />}
-    </li>
+    </AttentionCard>
   );
 }
 
 /** An automation that stopped by itself, with the reason. */
 export function PausedCard({ a }: { a: PausedBrief }) {
   const nav = useNavigate();
+  const qc = useQueryClient();
+  const resume = useMutation({
+    mutationFn: () => setStatus(a.id, "active"),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: [AU, "list"] }); void qc.invalidateQueries({ queryKey: auKeys.attention }); notify.ok("Đã bật lại"); },
+    onError: (e) => notify.error(errorMessage(e)),
+  });
   return (
-    <li className="relative flex flex-col gap-2 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="attention-paused-item">
-      <div className="flex items-start gap-3">
-        <span aria-hidden className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-warn-bg text-warn"><PauseCircle size={17} /></span>
-        <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="min-w-0 flex-1 after:absolute after:inset-0">
-          <span className="block text-[13px] font-medium [overflow-wrap:anywhere]">{a.paused_reason ?? "Automation này bị tạm dừng."}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{a.name} · {formatWhen(a.updated_at)}</span>
-        </Link>
-      </div>
-      <div className="relative z-10 pl-11"><Button variant="secondary" onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })}>Mở</Button></div>
-    </li>
+    <AttentionCard tone="warn" icon={<PauseCircle size={18} />} name={a.name} when={`Tự tạm dừng lúc ${formatClock(a.updated_at)}`} testid="attention-paused-item"
+      actions={(
+        <>
+          <Button variant="secondary" className={BTN} onClick={() => void nav({ to: "/automation/luot-chay", search: { auto: a.id } })}>Xem lượt chạy</Button>
+          <Button variant="ghost" className={BTN} onClick={() => resume.mutate()} loading={resume.isPending} data-testid="attention-resume">Bật lại</Button>
+        </>
+      )}>
+      <p className="text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{a.paused_reason ?? "Automation này bị tạm dừng."}</p>
+    </AttentionCard>
   );
 }

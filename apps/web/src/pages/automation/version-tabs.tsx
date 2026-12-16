@@ -12,7 +12,7 @@ import { auKeys, type Catalog, type VersionBrief } from "./api";
 import { RunsList } from "./run-list";
 import { FlowCanvas, type CanvasApi } from "./canvas";
 import { NodePanel } from "./node-panel";
-import { triggerOf } from "./model";
+import { stepNumbers, triggerOf } from "./model";
 import { describeNode, useLookups } from "./describe";
 
 const noop = () => undefined;
@@ -29,7 +29,7 @@ export function FlowViewer({ flow, catalog, automationId, tree }: { flow: Flow; 
       <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
         {triggerOf(flow) ? <FlowCanvas api={api} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
       </div>
-      {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} step={null} onTestNode={noop} testing={false} tab={tab} onTab={setTab} />}
+      {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} number={stepNumbers(flow, catalog).get(node.id) ?? null} sample={null} onChangeSample={noop} step={null} onTestNode={noop} testing={false} tab={tab} onTab={setTab} />}
     </div>
   );
 }
