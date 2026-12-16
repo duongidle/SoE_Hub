@@ -6,7 +6,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { loadDatahubAccess, loadTableAccess, type TableAccess } from "../datahub/access";
 import { createColumn } from "../datahub/columns";
-import { columnTypeOf, compatibleTypes, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, questionsOf, type FormConfig, type Question } from "./config";
+import { columnTypeOf, compatibleTypes, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, questionsOf, type FormConfig, type Question } from "./config";
 import { STRUCTURE_EVENT } from "../datahub/shared";
 import { createTableIn } from "../datahub/structure";
 import { updateColumn } from "../datahub/columns";
@@ -324,18 +324,13 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
   }
   if (cfg.quiz?.enabled) issues.push(...checkQuiz(cfg, access, disabled));
   if (hasTable) {
-    const conditional = (q: Question, f: (typeof flat)[number]): boolean => {
-      if (q.hidden) return false;
-      for (let g: typeof f | null = f; g; g = g.group) if ((g.block as { show_if?: unknown }).show_if) return true;
-      return flat.some((x) => x.block.type === "question" && Object.values((x.block as Question).reveal ?? {}).some((t) => t.includes(f.block.id) || (f.group && t.includes(f.group.block.id))));
-    };
+    const conditional = conditionalIds(cfg);
     for (const c of cols.values()) {
       if (!c.required || !fillable(c) || c.hasDefault || c.name.toLowerCase() === VERSION_COLUMN_NAME.toLowerCase()) continue;
       const qid = linked.get(c.key);
       if (!qid) issues.push({ code: "required_column_missing", message: `Cột ${c.name} là bắt buộc trong bảng nhưng form chưa có câu này.`, column: c.name });
       else {
-        const f = flat.find((x) => x.block.id === qid)!;
-        if (conditional(f.block as Question, f)) issues.push({ code: "required_column_conditional", message: `Cột ${c.name} là bắt buộc trong bảng nhưng câu nối vào có thể bị ẩn bởi điều kiện.`, block_id: qid, column: c.name });
+        if (conditional.has(qid)) issues.push({ code: "required_column_conditional", message: `Cột ${c.name} là bắt buộc trong bảng nhưng câu nối vào có thể bị ẩn bởi điều kiện.`, block_id: qid, column: c.name });
       }
     }
   }
