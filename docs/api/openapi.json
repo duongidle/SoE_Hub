@@ -34774,6 +34774,21 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "recent_runs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "running",
+                                "waiting",
+                                "succeeded",
+                                "failed",
+                                "skipped",
+                                "cancelled"
+                              ]
+                            }
+                          },
                           "trigger": {
                             "anyOf": [
                               {
@@ -34824,6 +34839,7 @@
                           "last_run_at",
                           "failed_24h",
                           "runs_24h",
+                          "recent_runs",
                           "trigger"
                         ],
                         "additionalProperties": false
@@ -35126,6 +35142,21 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35219,6 +35250,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
                         "trigger",
                         "settings",
                         "draft",
@@ -35458,6 +35490,21 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35551,6 +35598,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
                         "trigger",
                         "settings",
                         "draft",
@@ -35856,6 +35904,21 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35949,6 +36012,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
                         "trigger",
                         "settings",
                         "draft",
@@ -36394,6 +36458,21 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -36487,6 +36566,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
                         "trigger",
                         "settings",
                         "draft",
@@ -38009,6 +38089,21 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -38102,6 +38197,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
                         "trigger",
                         "settings",
                         "draft",
@@ -38519,6 +38615,21 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -38612,6 +38723,7 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
                         "trigger",
                         "settings",
                         "draft",
@@ -40545,6 +40657,36 @@
                               "input": {},
                               "output": {},
                               "error": {},
+                              "hint": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "setup",
+                                          "connections",
+                                          "settings",
+                                          "retry",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "action"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "attempts": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -40570,6 +40712,7 @@
                               "input",
                               "output",
                               "error",
+                              "hint",
                               "attempts",
                               "started_at",
                               "finished_at"
@@ -41677,6 +41820,36 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "hint": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "setup",
+                                          "connections",
+                                          "settings",
+                                          "retry",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "action"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -41685,7 +41858,8 @@
                               "run_ids",
                               "latest",
                               "step_name",
-                              "error_code"
+                              "error_code",
+                              "hint"
                             ],
                             "additionalProperties": false
                           }
@@ -42117,6 +42291,36 @@
                               "input": {},
                               "output": {},
                               "error": {},
+                              "hint": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "setup",
+                                          "connections",
+                                          "settings",
+                                          "retry",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "action"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "attempts": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -42138,6 +42342,7 @@
                               "input",
                               "output",
                               "error",
+                              "hint",
                               "attempts",
                               "started_at",
                               "finished_at"

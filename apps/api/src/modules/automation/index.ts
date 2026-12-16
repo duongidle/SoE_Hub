@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AutomationSettingsSchema, EMPTY_FLOW, toActorRef, type Flow } from "@soe/shared";
+import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AutomationSettingsSchema, EMPTY_FLOW, RUN_STATUSES, toActorRef, type Flow, type RunStatus } from "@soe/shared";
 import { automations, automationVersions, newId, softDelete, versionedUpdate, type AutomationRow, type Executor } from "@soe/db";
 import { loadPrincipal, systemScope, type Principal } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
@@ -104,6 +104,8 @@ const Summary = z.object({
   failed_24h: z.number().int(),
   /** Runs of the last 24 hours (hidden "no match" runs are not counted). */
   runs_24h: z.number().int(),
+  /** Statuses of the last 20 runs people see, oldest first (the list draws them as a strip; hidden "no match" runs are left out). */
+  recent_runs: z.array(z.enum(RUN_STATUSES)),
   /** The trigger of the running version (the draft when it was never published): the list prints its sentence without loading each draft. */
   trigger: z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) }).nullable(),
 });
@@ -125,6 +127,7 @@ const nodeCount = (a: AutomationRow): number => ((a.draft as Flow | null)?.nodes
 async function summaries(db: Executor, rows: AutomationRow[]) {
   const nums = await publishedNumbers(db, rows);
   const stats = await runStats(db, rows.map((r) => r.id));
+  const recent = await recentRuns(db, rows.map((r) => r.id));
   const names = await namesOf(db, [...new Set(rows.flatMap((r) => [r.ownerUserId ?? r.treeManagerId]).filter((x): x is string => !!x))]);
   return rows.map((a) => ({
     id: a.id, kind: a.kind as "tree" | "personal", name: a.name, description: a.description, status: a.status as "draft" | "active" | "paused", paused_reason: a.pausedReason,
@@ -133,6 +136,7 @@ async function summaries(db: Executor, rows: AutomationRow[]) {
     trigger: (a.publishedVersionId ? nums.get(a.publishedVersionId)?.trigger : null) ?? draftTrigger(a),
     created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
     last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0, runs_24h: stats.get(a.id)?.runs ?? 0,
+    recent_runs: recent.get(a.id) ?? [],
   }));
 }
 /** The latest run and the failures of 24 hours of many automations, in one grouped query (no query per automation). A "no match" run (a trigger that looked at a row and let it go) is not a run people see. */
@@ -142,6 +146,22 @@ async function runStats(db: Executor, ids: string[]): Promise<Map<string, { last
       count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS runs
     FROM automation_runs WHERE /*scope:system*/ automation_id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND NOT (status = 'skipped' AND reason = ${NO_MATCH_REASON}) GROUP BY automation_id`);
   return new Map((r.rows as { automation_id: string; last: Date | string | null; failed: number; runs: number }[]).map((x) => [x.automation_id, { last: x.last ? new Date(x.last).toISOString() : null, failed: x.failed, runs: x.runs }]));
+}
+/** The statuses of the last `RECENT_RUNS` runs of many automations, oldest first: one query, at most 20 index reads per automation (`automation_runs_automation_idx`). */
+const RECENT_RUNS = 20;
+async function recentRuns(db: Executor, ids: string[]): Promise<Map<string, RunStatus[]>> {
+  if (!ids.length) return new Map();
+  const r = await db.execute(sql`SELECT a.id AS automation_id, x.status FROM unnest(${`{${ids.join(",")}}`}::uuid[]) AS a(id)
+    CROSS JOIN LATERAL (SELECT status, created_at, id FROM automation_runs WHERE /*scope:system*/ automation_id = a.id AND NOT (status = 'skipped' AND reason = ${NO_MATCH_REASON})
+      ORDER BY created_at DESC, id DESC LIMIT ${RECENT_RUNS}) x
+    ORDER BY a.id, x.created_at, x.id`);
+  const out = new Map<string, RunStatus[]>();
+  for (const x of r.rows as { automation_id: string; status: RunStatus }[]) {
+    const list = out.get(x.automation_id) ?? [];
+    list.push(x.status);
+    out.set(x.automation_id, list);
+  }
+  return out;
 }
 async function detail(db: Executor, a: AutomationRow) {
   const [s] = await summaries(db, [a]);
