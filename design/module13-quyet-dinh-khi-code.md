@@ -311,3 +311,16 @@ Dương hỏi "4 lượt chạy" và "8 làn trên 4 vCPU". Chốt: **không nâ
 ### Opus rà 13G (13/12)
 
 Kịch bản (c) p95 sự kiện→bắt đầu 1,00–1,02 s, mục tiêu < 1 s. Thời gian chờ trong hàng của lượt nội bộ là **0 s**: làn HTTP treo không ảnh hưởng gì; phần ~1 s là nhịp đọc outbox 1 giây của worker, có cả lúc rảnh (0,98 s). Mục tiêu "< 1 s" của (c) đặt sai thước đo (đo cả nhịp outbox, không đo riêng ảnh hưởng HTTP). Chấp nhận (c) theo thước đo đúng là "chờ trong hàng = 0". Không đổi nhịp outbox (phần dùng chung Module 0, lợi nhỏ). Mục tiêu thiết kế 8.7 (p95 < 2 s) vẫn đạt.
+
+## 13H danh sách và builder Automation làm lại (16/12/2026, theo mockup Dương duyệt)
+
+Mockup: artifact "SoE Hub · Mockup Automation" (thread Mockup lại trang Automation và builder). Dương chốt 16/12: câu tóm tắt luồng và gợi ý sửa lỗi **ghép theo mẫu câu và theo mã lỗi**, không gọi AI (hub không có sẵn model).
+
+- **Bỏ trang Tổng quan và Cần xử lý.** Dải mục còn Automation, Lượt chạy, Mẫu, Kết nối; số đếm Cần xử lý chuyển lên mục Automation. Phần "Cần bạn xử lý" nằm đầu trang danh sách (dùng lại `FailedCard`, `PausedCard`). Link cũ `/automation/tong-quan`, `/automation/can-xu-ly` chuyển về `/automation` (`moved` ở `router.tsx`). **Đảo lại được:** khôi phục `overview.tsx` và `AttentionPage` từ commit trước 13H, hai route `lazyPage`, hai mục trong `nav.tsx`.
+- **Danh sách:** nhóm theo loại (Quản lý Deal trước, Cá nhân sau) khi xem tất cả và có cả hai loại; mỗi dòng: câu trigger + số bước, dải 20 lượt gần nhất, cột "Tình hình", công tắc có chữ Đang chạy/Tạm dừng; nháp có nút "Tiếp tục dựng"; danh sách trống hiện 4 mẫu.
+- **Server tính, web chỉ đọc:** `automation.list` thêm `recent_runs` (20 lượt gần nhất, cũ trước, bỏ lượt không khớp) và `fail_streak` (số lượt lỗi liên tiếp tính từ lượt mới nhất, `failStreak` ở `index.ts`). Cột Tình hình (`healthOf` ở `list.tsx`) chỉ chọn câu từ các số đó, theo thứ tự: tạm dừng (tự dừng hay tay) → lỗi liên tiếp → lỗi 24 giờ → chạy tốt → chưa chạy.
+- **Gợi ý sửa lỗi theo mã:** `fixHint(error)` ở `packages/shared/src/automation-hints.ts` trả câu tiếng Việt cố định và một hành động (`setup`, `connections`, `settings`, `retry`, `none`). Server gắn `hint` vào bước lỗi của `run.get`, `draft.test` và vào nhóm của `attention.list`. `need()` ở `steps.ts` ném `missing_value` kèm `details.field` (nhãn tiếng Việt) thay cho lỗi chung. Thêm mã lỗi mới thì thêm câu ở `automation-hints.ts` (mã lạ rơi về câu chung).
+- **Builder:** thẻ "Luồng này làm gì" (`story.tsx`, `storyOf` đi cây từ trigger bằng `describeNode`, mỗi nhánh một dòng, nhánh rỗng ghi "không làm gì"; bấm dòng thì nhảy tới bước), thu gọn được, tự gập khi panel bên phải mở để không che bước đầu; ghi chú "Đang chạy bản N · có thay đổi chưa phát hành" cạnh công tắc; thanh chạy thử gọi tên bước lỗi kèm thông báo lỗi, nút "Xem bước lỗi" và "Chạy lại" (dùng lại mẫu vừa chọn); tab Kiểm tra của bước lỗi có hộp "Cách sửa" với nút theo hành động.
+- Không đổi: `shell.tsx` (badge menu trái vẫn trỏ `/automation`; hai đường dẫn cũ còn trong regex nhưng đã chuyển hướng nên vô hại), không migration.
+- Kiểm: vitest `automation-hints`, `automation-13fc`, `automation-test-run`, `automation-story` (web), `openapi`; e2e desktop `automation-runs`, `automation-flows`, `automation-builder` (16 pass; phone bỏ qua theo thiết kế); ảnh danh sách, danh sách trống, builder, chạy thử lỗi.
+

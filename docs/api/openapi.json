@@ -34789,6 +34789,11 @@
                               ]
                             }
                           },
+                          "fail_streak": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "trigger": {
                             "anyOf": [
                               {
@@ -34840,6 +34845,7 @@
                           "failed_24h",
                           "runs_24h",
                           "recent_runs",
+                          "fail_streak",
                           "trigger"
                         ],
                         "additionalProperties": false
@@ -35157,6 +35163,11 @@
                             ]
                           }
                         },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35251,6 +35262,7 @@
                         "failed_24h",
                         "runs_24h",
                         "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -35505,6 +35517,11 @@
                             ]
                           }
                         },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35599,6 +35616,7 @@
                         "failed_24h",
                         "runs_24h",
                         "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -35919,6 +35937,11 @@
                             ]
                           }
                         },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -36013,6 +36036,7 @@
                         "failed_24h",
                         "runs_24h",
                         "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -36473,6 +36497,11 @@
                             ]
                           }
                         },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -36567,6 +36596,7 @@
                         "failed_24h",
                         "runs_24h",
                         "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -38104,6 +38134,11 @@
                             ]
                           }
                         },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -38198,6 +38233,7 @@
                         "failed_24h",
                         "runs_24h",
                         "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -38630,6 +38666,11 @@
                             ]
                           }
                         },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -38724,6 +38765,7 @@
                         "failed_24h",
                         "runs_24h",
                         "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",

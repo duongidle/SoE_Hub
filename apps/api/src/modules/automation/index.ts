@@ -106,6 +106,8 @@ const Summary = z.object({
   runs_24h: z.number().int(),
   /** Statuses of the last 20 runs people see, oldest first (the list draws them as a strip; hidden "no match" runs are left out). */
   recent_runs: z.array(z.enum(RUN_STATUSES)),
+  /** How many of the latest runs failed in a row (0: the latest did not fail); the list says "3 lượt gần nhất bị lỗi" from it. */
+  fail_streak: z.number().int(),
   /** The trigger of the running version (the draft when it was never published): the list prints its sentence without loading each draft. */
   trigger: z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) }).nullable(),
 });
@@ -137,6 +139,7 @@ async function summaries(db: Executor, rows: AutomationRow[]) {
     created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
     last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0, runs_24h: stats.get(a.id)?.runs ?? 0,
     recent_runs: recent.get(a.id) ?? [],
+    fail_streak: failStreak(recent.get(a.id) ?? []),
   }));
 }
 /** The latest run and the failures of 24 hours of many automations, in one grouped query (no query per automation). A "no match" run (a trigger that looked at a row and let it go) is not a run people see. */
@@ -146,6 +149,12 @@ async function runStats(db: Executor, ids: string[]): Promise<Map<string, { last
       count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS runs
     FROM automation_runs WHERE /*scope:system*/ automation_id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND NOT (status = 'skipped' AND reason = ${NO_MATCH_REASON}) GROUP BY automation_id`);
   return new Map((r.rows as { automation_id: string; last: Date | string | null; failed: number; runs: number }[]).map((x) => [x.automation_id, { last: x.last ? new Date(x.last).toISOString() : null, failed: x.failed, runs: x.runs }]));
+}
+/** Failed runs in a row at the newest end of `runs` (oldest first). */
+export function failStreak(runs: RunStatus[]): number {
+  let n = 0;
+  for (let i = runs.length - 1; i >= 0 && runs[i] === "failed"; i--) n++;
+  return n;
 }
 /** The statuses of the last `RECENT_RUNS` runs of many automations, oldest first: one query, at most 20 index reads per automation (`automation_runs_automation_idx`). */
 const RECENT_RUNS = 20;

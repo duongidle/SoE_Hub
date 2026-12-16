@@ -1,6 +1,6 @@
 # Tiến độ
 
-Cập nhật: 14/12/2026
+Cập nhật: 16/12/2026
 
 ## Trạng thái
 
@@ -13,6 +13,7 @@ Cập nhật: 14/12/2026
 - **Sửa 05/12 (lỗi 500 danh sách phản hồi form >50 câu):** `dataSelect` (`rows-read.ts`) dùng một `jsonb_build_object` cho mọi cột chọn, Postgres giới hạn 100 đối số (50 cặp) nên form Work+ Advanced (~125 cột) lỗi; nay chia từng 50 cặp rồi nối `||`. Lỗi có từ trước 39a26a3. Test `form-quiz` (60 câu): `form-quiz` + `form` 45 pass, typecheck, lint sạch.
 - **Việc dời:** thiết kế đã chốt nhưng dời → `design/update_v1.2.md`; giao diện → `design/stage12.md`.
 
+- **13H (16/12): danh sách và builder Automation làm lại theo mockup** (nhánh `automation-redesign`). Bỏ trang Tổng quan và Cần xử lý (link cũ về danh sách; đảo lại được), "Cần bạn xử lý" lên đầu danh sách, dải 20 lượt, cột Tình hình; builder có thẻ "Luồng này làm gì" ghép câu, ghi chú bản, Chạy lại; gợi ý sửa lỗi theo mã (`fixHint`, không AI). Server: `recent_runs`, `fail_streak`, `hint`; không migration. Test: typecheck, lint, vitest 4 file, e2e desktop automation 16 pass. Chi tiết: `design/module13-quyet-dinh-khi-code.md` mục 13H.
 - **V1.2-K2 (14/12): bảng Markdown trong bài Knowledge dev.** `fromMarkdown` đã đọc bảng GFM từ V1-F (183c9b9d); bài seed lưu trước đó còn là MỘT đoạn chữ "| a | b | | --- | ...". Script một lần `apps/api/src/scripts/fix-markdown-tables.ts` (xem trước mặc định, `--yes` ghi) dựng lại bảng, sửa 28 bản của 27 bài trên DB dev, tính lại `live_*`/`tsv` của 20 bản xuất bản bằng `writeLiveCopy` (engine, tách từ `publishVersion`); không đổi `updated_at`/`live_at`. `extractText` tách ô bảng bằng xuống dòng (trước đó chữ các ô dính nhau trong tìm kiếm). Test: `publish-tiptap` + `knowledge` 23 pass, typecheck, lint sạch. Ảnh `kn-table.png`.
 - **V1.2-U21 (14/12, chỉ web):** Knowledge: thẻ bài trong danh sách (`ArticleItem`), bài nổi bật và trang đọc bài (cột bài + cột phải) có nền thẻ `rounded-card bg-card shadow-surface` (thẻ bấm được thêm `hover:shadow-surface-hover`); grid trang đọc nới 800px + 260px để chữ vẫn ~720px; testid giữ, `ArticleView` không đổi. typecheck, lint sạch; ảnh 1440 + 375 ở scratchpad `kn-card-*.png`; không e2e.
 - **V1.2-U11 (sửa, 14/12):** `dashTimeColumns` resolve `time.field` dạng `role:<x>` ra TÊN CỘT hiển thị bằng đúng `findColumn` của engine trên bảng nguồn (`resolveSource`); không resolve được thì nhãn vai trò từ `BUILTIN_DEFAULT_SET`, không bao giờ lộ mã. Web: "Lọc theo ngày: A, B" + dòng 2 "n biểu đồ không lọc theo thời gian"; tooltip "Lọc thời gian theo ngày: …". Thêm ca role vào `metrics-time-columns.test.ts` (2 test pass). Popup ở dashboard Deals (`/quan-ly-deal/dashboard`) khoá kỳ chung nên không mở được; ảnh chụp ở dashboard Datahub.

@@ -105,8 +105,9 @@ export const router = createRouter({
     lazyPage("/quan-ly-deal/$tableId", () => import("@/pages/deal/home"), "DealHomePage", "tableId"),
     lazyPage("/f/$code", () => import("@/pages/form/fill"), "FillPage"),
     lazyPage("/automation", () => import("@/pages/automation/list"), "AutomationListPage"),
-    lazyPage("/automation/tong-quan", () => import("@/pages/automation/overview"), "OverviewPage"),
-    lazyPage("/automation/can-xu-ly", () => import("@/pages/automation/attention"), "AttentionPage"),
+    // "Tổng quan" and "Cần xử lý" are on the list page now (its top section); old links still open it.
+    moved("/automation/tong-quan", "/automation"),
+    moved("/automation/can-xu-ly", "/automation"),
     lazyPage("/automation/luot-chay", () => import("@/pages/automation/runs"), "RunsPage"),
     lazyPage("/automation/luot-chay/$runId", () => import("@/pages/automation/run-detail"), "RunDetailPage", "runId"),
     lazyPage("/automation/mau", () => import("@/pages/automation/templates"), "TemplatesPage"),

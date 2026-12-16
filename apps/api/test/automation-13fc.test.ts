@@ -148,11 +148,12 @@ describe("list and connections (13F-C 4, 5)", () => {
       nodes: [node("t1", "trigger.row.created", { table_id: mine.tableId }), node("n1", "data.row.create", { table_id: theirs.tableId, values: { [theirs.cols["Tên"]!.key]: fixed("lén") } })],
       edges: [edge("t1", "n1")],
     });
-    const summary = async () => (await userA1("automation.automation.list", { limit: 100 })).items.find((x: { id: string }) => x.id === id) as { recent_runs: string[] };
+    const summary = async () => (await userA1("automation.automation.list", { limit: 100 })).items.find((x: { id: string }) => x.id === id) as { recent_runs: string[]; fail_streak: number };
     expect((await summary()).recent_runs).toEqual([]);
     for (let i = 0; i < 2; i++) await userA1("datahub.row.create", { table_id: mine.tableId, data: {} });
     await settle();
     expect((await summary()).recent_runs).toEqual(["failed", "failed"]);
+    expect((await summary()).fail_streak).toBe(2);
     const [run] = await runsOf(userA1, id);
     const got = await userA1("automation.run.get", { id: run!.id });
     const steps = got.steps as { node_id: string; status: string; hint: { text: string; action: string } | null }[];
