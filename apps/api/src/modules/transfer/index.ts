@@ -49,19 +49,22 @@ export function listTransferHandlers(): TransferHandler[] {
   return [...handlers.values()];
 }
 
-/** Files: the owner changes to the target (design module1 section 8). */
+/** A file that is someone's profile picture (`users.avatar_file_id`, `system/avatar.ts`) is personal: it never moves with a transfer. */
+const notAvatar = sql`${files.id} NOT IN (SELECT avatar_file_id FROM users WHERE avatar_file_id IS NOT NULL)`;
+
+/** Files: the owner changes to the target (design module1 section 8). Profile pictures stay with the source. */
 export const fileTransferHandler: TransferHandler = {
   key: "files",
   label: "File",
   async preview(ex, from) {
-    const rows = await ex.select({ id: files.id, filename: files.filename }).from(files).where(and(ownedBy(files.ownerId, from), isNull(files.deletedAt)));
+    const rows = await ex.select({ id: files.id, filename: files.filename }).from(files).where(and(ownedBy(files.ownerId, from), isNull(files.deletedAt), notAvatar));
     return rows.map((r) => ({ type: "file", id: r.id, label: r.filename, action: "move" as const }));
   },
   async execute(ex, from, to) {
     const rows = await ex
       .update(files)
       .set({ ownerId: to, version: sql`${files.version} + 1`, updatedAt: sql`now()` })
-      .where(and(ownedBy(files.ownerId, from), isNull(files.deletedAt)))
+      .where(and(ownedBy(files.ownerId, from), isNull(files.deletedAt), notAvatar))
       .returning({ id: files.id, filename: files.filename });
     return rows.map((r) => ({ type: "file", id: r.id, label: r.filename, action: "move" as const }));
   },
