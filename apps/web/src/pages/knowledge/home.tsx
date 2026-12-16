@@ -166,7 +166,7 @@ function Featured({ lead, next, onAll }: { lead: ArticleCard; next: ArticleCard[
             <p className="line-clamp-3 text-base leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{lead.summary}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Avatar name={lead.author.name} id={lead.author.id} size="sm" className="!size-6 shrink-0" />
-              <span className="font-medium text-foreground">{lead.author.name}</span>
+              <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">{lead.author.name}</span>
               <span>· {readLine(lead)}</span>
               <span className="flex-1" />
               {lead.for_sale && <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-bg px-2.5 py-0.5 text-xs font-medium text-teal"><span aria-hidden className="size-1.5 rounded-full bg-teal-dot" />Dành cho sale</span>}

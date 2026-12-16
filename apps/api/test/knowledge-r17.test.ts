@@ -192,3 +192,17 @@ describe("ai_fields", () => {
     expect((await userA1("knowledge.article.get", { id, source: "working" })).ai).toBeNull();
   });
 });
+
+describe("query-string booleans", () => {
+  it("for_sale=\"false\" lists the articles that are not for sale (z.coerce.boolean read it as true)", async () => {
+    const open = await publish(mgrA, { for_sale: true });
+    const closed = await publish();
+    const ids = async (v: unknown) => ((await userA1("knowledge.article.search", { for_sale: v, limit: 50 })).items as { id: string }[]).map((x) => x.id);
+    const no = await ids("false");
+    expect(no).toContain(closed);
+    expect(no).not.toContain(open);
+    const yes = await ids("true");
+    expect(yes).toContain(open);
+    expect(yes).not.toContain(closed);
+  });
+});

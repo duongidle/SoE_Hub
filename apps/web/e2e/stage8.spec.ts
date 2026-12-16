@@ -94,7 +94,7 @@ test("skill AI Hub: tải zip có đường dẫn cá nhân, gửi kèm cảnh b
   await chooseOption(up.getByTestId("f-group"), "sales");
   await up.getByTestId("check").click();
   await expect(up.getByText(/Đạt, \d+ cảnh báo/)).toBeVisible();
-  await expect(up.getByTestId("issues-all")).toContainText("đường dẫn máy cá nhân");
+  await expect(up.getByTestId("issues-files")).toContainText("đường dẫn máy cá nhân");
   await up.getByTestId("submit").click();
   await expect(up.getByRole("dialog")).toHaveCount(0);
   await expect(up).toHaveURL(/\/ai-hub$/);
@@ -114,6 +114,7 @@ test("skill AI Hub: tải zip có đường dẫn cá nhân, gửi kèm cảnh b
   await up.getByTestId("ah-search").press("Enter");
   await up.getByTestId("skill-card").filter({ hasText: name }).getByRole("link", { name }).click();
   await expect(up.getByTestId("skill-name")).toHaveText(name);
+  await up.getByTestId("install").getByRole("tab", { name: "Claude Code" }).click();
   await expect(up.getByTestId("install-cmd")).toContainText(`~/.claude/skills/${name}`);
   const dl = up.waitForEvent("download");
   await up.getByTestId("download-skill").click();

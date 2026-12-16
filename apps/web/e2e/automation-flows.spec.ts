@@ -163,9 +163,9 @@ test("(b) chạy thử: thấy kết quả từng node, không để lại dòng
   const page = sUsr.page;
   await page.goto(`/automation/${a.id}`);
   await expect(page.getByTestId("flow-node")).toHaveCount(2);
-  // The card "Luồng này làm gì" reads the flow as sentences, one line per step.
+  // The card "Luồng này làm gì" reads the flow as one short paragraph with the real table names.
   await expect(page.getByTestId("flow-story")).toBeVisible();
-  await expect(page.getByTestId("flow-story-line")).toHaveCount(2);
+  await expect(page.getByTestId("flow-story-text")).toContainText("Khi có dòng mới");
   await page.getByTestId("auto-test").click();
   await page.getByTestId("sample-row").first().click();
   await page.getByTestId("test-run").click();
@@ -194,14 +194,16 @@ test("(c) lượt lỗi: Cần xử lý, Chạy lại tạo lượt mới, Đã 
   // The list: the row says the latest run failed, its strip has one red bar; "Cần bạn xử lý" on top carries the run with how to fix it.
   await page.goto("/automation");
   const row = page.getByTestId("automation-row").filter({ hasText: `Gây lỗi ${RUN}` });
-  await expect(row.getByTestId("row-health")).toHaveAttribute("data-tone", "bad");
-  await expect(row.getByTestId("row-health")).toContainText("Lượt gần nhất bị lỗi");
+  // The row draws the state twice (one copy per breakpoint); the visible one is the one a person reads.
+  const health = row.getByTestId("row-health").locator("visible=true");
+  await expect(health).toHaveAttribute("data-tone", "bad");
+  await expect(health).toContainText("Lượt gần nhất bị lỗi");
   await expect(row.getByTestId("run-strip")).toHaveAttribute("aria-label", /1 lỗi/);
   // The detail of the failed run: the step error, the button "Chạy lại", a new run opens.
   const item = page.getByTestId("list-attention").getByTestId("attention-run").filter({ hasText: `Gây lỗi ${RUN}` });
   await expect(item).toBeVisible();
   await expect(item.getByTestId("attention-hint")).toContainText("không tìm thấy dữ liệu");
-  await item.getByRole("link").click();
+  await item.getByTestId("attention-open").click();
   await expect(page.getByTestId("run-detail")).toHaveAttribute("data-status", "failed");
   await page.getByTestId("flow-node").last().click();
   await expect(page.getByTestId("step-error")).toBeVisible();

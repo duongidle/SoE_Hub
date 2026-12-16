@@ -83,11 +83,9 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   const up = user().page;
   await up.goto("/knowledge");
   await expect(up.getByTestId("kn-search")).toBeVisible();
-  // V1-R4: the popular tags are a "Thẻ" menu next to the search box
-  await up.getByTestId("popular-tags").click();
-  await expect(up.getByRole("menu")).toContainText("#đối soát");
-  await up.keyboard.press("Escape");
-  // V1-F: with no filter the newest article is the dark featured card, the others are cards.
+  // R17: on the landing page the popular tags are the "Chủ đề hot" chips in the right column; once a filter is on they are a "Thẻ" menu above the list.
+  await expect(up.getByTestId("kn-hot")).toContainText("#đối soát");
+  // R17: with no filter the newest article is the large "Nổi bật" card, the next ones are horizontal cards and rows.
   await expect(up.locator('[data-testid="article-card"], [data-testid="kn-featured"]').filter({ hasText: TOKEN() })).toHaveCount(2);
   await shot(user(), "knowledge-home");
   await openFilters(up);
@@ -100,8 +98,7 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   }
   await openFilters(up);
   await up.getByRole("navigation", { name: "Danh mục" }).getByRole("button", { name: /^Tất cả bài viết/ }).click();
-  await up.getByTestId("popular-tags").click();
-  await up.getByRole("menu").getByText("#đối soát").click();
+  await up.getByTestId("kn-hot").getByRole("button", { name: /#đối soát/ }).click();
   await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(2);
   await up.getByTestId("article-card").filter({ hasText: TITLE() }).getByRole("link", { name: TITLE() }).click();
   await expect(up.getByTestId("article-title")).toHaveText(TITLE());

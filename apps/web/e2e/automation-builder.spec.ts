@@ -53,9 +53,10 @@ test("tạo từ trống, thêm bước, chèn biến, kiểm, phát hành", asy
   await expect(page.getByTestId("flow-node")).toHaveCount(2);
   await expect(page.getByTestId("node-panel")).toBeVisible();
 
-  // Chưa điền gì: danh sách "việc cần sửa" có mục, bấm nhảy tới node.
+  // Chưa điền gì: thẻ chưa đủ cấu hình có dòng đỏ ngay trên canvas; nút kiểm nhảy tới node đó.
+  await expect(page.getByTestId("node-issue").first()).toBeVisible();
   await page.getByTestId("check-button").click();
-  await expect(page.getByTestId("check-list")).toBeVisible();
+  await expect(page.getByTestId("node-panel")).toBeVisible();
 });
 
 test("nhân bản, xoá node và hoàn tác", async () => {

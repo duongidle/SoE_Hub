@@ -118,7 +118,7 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
       type: z.enum(ARTICLE_TYPES).optional(),
       tag: z.string().max(60).optional(),
       author_id: Id.optional(),
-      for_sale: z.coerce.boolean().optional(),
+      for_sale: boolQ.optional(),
       saved: boolQ.optional(),
       sort: z.enum(["relevance", "newest", "updated_desc", "updated_asc", "views", "saved_desc"]).default("relevance"),
       ...updatedFilterInput,
