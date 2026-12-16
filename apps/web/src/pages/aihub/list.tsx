@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Briefcase, ChevronDown, Code2, Database, Download, FileText, Globe, Layers, MessageSquare, Monitor, Search, Sparkles, Tag, Terminal, type LucideIcon } from "lucide-react";
+import { Briefcase, ChevronDown, Code2, Database, FileText, Globe, Layers, Monitor, Sparkles, Tag, Terminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { cn } from "@/lib/utils";
 import { Button, ErrorText, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { useReviewQueue } from "../review/review-link";
@@ -15,9 +14,9 @@ import { can, useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { CLIENT_LABEL, GROUP_LABEL } from "../library/common";
 import { LibCard } from "../library/lib-card";
-import { GROUP_TONE, SkillIcon } from "./skill-icon";
-import { UpdatedFilter, updatedParams, WeekBlock } from "../library/updated-filter";
-import { formatRelative } from "@soe/shared";
+import { SkillIcon } from "./skill-icon";
+import { Hero, SendCta, SetsRow, TopGrid, WeekList, type HomeCard } from "./home";
+import { UpdatedFilter, updatedParams } from "../library/updated-filter";
 
 interface SkillCard {
   id: string;
@@ -34,18 +33,11 @@ interface SkillCard {
   updated_at: string | null;
   snippet?: string;
 }
-const DEFAULTS = { q: "", group: "", client: "", tag: "", sort: "relevance", upd: "" };
+const DEFAULTS = { q: "", group: "", client: "", tag: "", sort: "relevance", upd: "", all: "" };
 const SORT_LABEL: Record<string, string> = { relevance: "Độ khớp", updated_desc: "Mới cập nhật", updated_asc: "Cũ nhất", downloads_desc: "Tải nhiều" };
 /** `newest` and `downloads` are the old URL values. */
 const sortOf = (f: typeof DEFAULTS) => (f.sort === "newest" ? "updated_desc" : f.sort === "downloads" ? "downloads_desc" : !f.q && f.sort === "relevance" ? "updated_desc" : f.sort);
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
-
-const STEPS = [
-  { icon: Search, title: "Tìm skill hợp việc", text: "Theo nhóm việc hoặc gõ việc cần làm" },
-  { icon: Download, title: "Cài một lần", text: "Một lệnh cho Claude Code, hoặc tải zip cho Claude Desktop" },
-  { icon: MessageSquare, title: "Nói với AI như câu mẫu", text: "AI làm theo cách đội đã thống nhất" },
-];
-const GROUP_HINT: Record<string, string> = { sales: "Báo giá, email, chuẩn bị gặp khách", data: "Bảng tính, báo cáo, số liệu", docs: "Tài liệu, slide, biên bản", dev: "Code, kiểm thử, tích hợp", other: "Việc khác" };
 
 /** The library of skills (redesign 16/12): on the landing a short "how it works", the groups with their counts, then the cards with each skill's icon. */
 export function AiHubPage() {
@@ -53,12 +45,13 @@ export function AiHubPage() {
   const nav = useNavigate();
   const [f, set] = useUrlState(DEFAULTS);
   const [text, setText] = useState(f.tag ? `#${f.tag}` : f.q);
+  const showBlocks = !f.q && !f.tag && !f.group && !f.client && !f.upd && !f.all;
   const p = new URLSearchParams({ limit: "50", sort: sortOf(f), ...updatedParams(f.upd) });
   for (const k of ["q", "group", "client", "tag"] as const) if (f[k]) p.set(k, f[k]);
   const q = useQuery({ queryKey: ["aihub", "search", p.toString()], queryFn: () => api<SkillCard[]>("GET", `/aihub/search?${p}`) });
-  const showBlocks = !f.q && !f.tag && !f.group && !f.client && !f.upd;
-  const week = useQuery({ queryKey: ["aihub", "week"], enabled: showBlocks, queryFn: () => api<SkillCard[]>("GET", "/aihub/search?limit=6&sort=updated_desc&updated_within=7d") });
-  const top = useQuery({ queryKey: ["aihub", "top"], enabled: showBlocks, queryFn: () => api<SkillCard[]>("GET", "/aihub/search?limit=6&sort=downloads_desc") });
+  const summary = useQuery({ queryKey: ["aihub", "summary"], enabled: showBlocks, queryFn: () => api<{ skills_total: number; users_total: number; team_picks: number }>("GET", "/aihub/summary") });
+  const week = useQuery({ queryKey: ["aihub", "week"], enabled: showBlocks, queryFn: () => api<HomeCard[]>("GET", "/aihub/search?limit=5&sort=updated_desc&updated_within=7d") });
+  const top = useQuery({ queryKey: ["aihub", "top"], enabled: showBlocks, queryFn: () => api<HomeCard[]>("GET", "/aihub/search?limit=6&sort=downloads_desc") });
   const popular = useMemo(() => {
     const n = new Map<string, number>();
     for (const s of q.data ?? []) for (const t of s.tags) n.set(t, (n.get(t) ?? 0) + 1);
@@ -70,11 +63,6 @@ export function AiHubPage() {
     if (t.startsWith("#")) set({ q: "", tag: t.slice(1).trim().toLowerCase() });
     else set({ q: t, tag: "" });
   };
-  const groupCount = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const s of q.data ?? []) if (s.group) n.set(s.group, (n.get(s.group) ?? 0) + 1);
-    return n;
-  }, [q.data]);
   const tagMenu = popular.length > 0 && (
     <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={f.tag ? `Thẻ: #${f.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {f.tag ? `#${f.tag}` : "Thẻ"}</Button>}>
       {popular.map((x) => <MenuCheckItem key={x} checked={f.tag === x} onSelect={() => { const v = f.tag === x ? "" : x; setText(v ? `#${v}` : ""); set({ tag: v, q: "" }); }}>#{x}</MenuCheckItem>)}
@@ -95,7 +83,7 @@ export function AiHubPage() {
         search={{ value: text, onChange: setText, label: "Tìm skill", testid: "ah-search", onSubmit: submit }}
         groups={[
           { title: "Nền tảng", items: [
-            { key: "all", icon: Sparkles, label: "Tất cả", active: !f.client, onClick: () => set({ client: "" }), testid: "ah-client-all" },
+            { key: "all", icon: Sparkles, label: "Tất cả", active: !f.client && !f.group, onClick: () => set({ client: "", group: "", all: "" }), testid: "ah-client-all" },
             ...Object.entries(CLIENT_LABEL).map(([v, l]) => ({ key: v, icon: CLIENT_ICON[v] ?? Layers, label: l, active: f.client === v, onClick: () => set({ client: f.client === v ? "" : v }) })),
           ] },
           { title: "Nhóm", items: Object.entries(GROUP_LABEL).map(([v, l]) => ({ key: v, icon: GROUP_ICON[v] ?? Layers, label: l, active: f.group === v, onClick: () => set({ group: f.group === v ? "" : v }) })) },
@@ -107,35 +95,19 @@ export function AiHubPage() {
       />
       <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
       {showBlocks && (
-        <section className="rounded-card bg-card p-5 shadow-surface sm:p-6" data-testid="ah-hero" aria-label="AI Hub dùng thế nào">
-          <h2 className="text-[20px] leading-tight font-semibold">Skill giúp AI làm việc theo cách của đội</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Mỗi skill là một cách làm đã thống nhất, đóng gói để Claude của bạn dùng lại.</p>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
-            {STEPS.map((x, i) => (
-              <li key={x.title} className="flex items-start gap-3 rounded-[12px] bg-workspace p-3">
-                <span className="num flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-sm font-semibold text-primary">{i + 1}</span>
-                <span className="min-w-0"><span className="flex items-center gap-1.5 text-sm font-medium"><x.icon size={16} aria-hidden className="text-muted-foreground" />{x.title}</span><span className="mt-0.5 block text-xs text-muted-foreground">{x.text}</span></span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <>
+          <Hero summary={summary.data} />
+          <SetsRow />
+          <TopGrid items={top.data} total={summary.data?.skills_total} onAll={() => set({ all: "1" })} />
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <WeekList items={week.data} />
+            <SendCta canPost={canPost} onUpload={() => void nav({ to: "/ai-hub/tai-len" })} />
+          </div>
+        </>
       )}
-      {showBlocks && groupCount.size > 0 && (
-        <section aria-label="Nhóm việc" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="ah-groups">
-          {Object.entries(GROUP_LABEL).filter(([k]) => groupCount.get(k)).map(([k, l]) => {
-            const I = GROUP_ICON[k] ?? Layers;
-            return (
-              <button key={k} type="button" onClick={() => set({ group: k })} className="flex cursor-pointer items-center gap-3 rounded-xl border border-border-soft bg-card p-4 text-left transition-colors hover:bg-muted/40" data-testid="ah-group">
-                <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-[12px]", GROUP_TONE[k] ?? GROUP_TONE.other)}><I size={20} strokeWidth={1.8} /></span>
-                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{l}</span><span className="block truncate text-xs text-muted-foreground">{GROUP_HINT[k] ?? ""}</span></span>
-                {(q.data?.length ?? 0) < 50 && <span className="num shrink-0 text-sm font-semibold text-muted-foreground">{groupCount.get(k)}</span>}
-              </button>
-            );
-          })}
-        </section>
-      )}
-      {showBlocks && <WeekBlock cards={<Sparkles size={16} strokeWidth={1.8} />} title="Mới trong tuần" testid="ah-week" to="/ai-hub/$id" items={week.data?.map((s) => ({ id: s.id, title: s.display_name || s.name, desc: s.description, tile: <SkillIcon icon={s.icon} group={s.group} size={32} />, meta: `v${s.version ?? "?"} · cập nhật ${formatRelative(s.updated_at ?? "")}` }))} />}
-      {showBlocks && <WeekBlock cards={<Sparkles size={16} strokeWidth={1.8} />} title="Dùng nhiều" testid="ah-top" to="/ai-hub/$id" items={top.data?.filter((s) => s.download_count > 0).map((s) => ({ id: s.id, title: s.display_name || s.name, desc: s.description, tile: <SkillIcon icon={s.icon} group={s.group} size={32} />, meta: `${s.download_count} lượt tải · v${s.version ?? "?"}` }))} />}
+      {!showBlocks && !f.q && !f.tag && !f.group && !f.client && !f.upd && f.all && <h2 className="text-lg font-semibold">Tất cả skill</h2>}
+      {!showBlocks && (
+        <>
       <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-testid="ah-tools">
         <UpdatedFilter value={f.upd} onChange={(v) => set({ upd: v })} />
         {tagMenu}
@@ -151,6 +123,8 @@ export function AiHubPage() {
             meta={`${s.download_count} lượt tải · v${s.version}${s.group ? ` · ${GROUP_LABEL[s.group] ?? s.group}` : ""}${s.updated_at ? ` · cập nhật ${shortDay(s.updated_at)}` : ""}`} />
         ))}
       </ul>
+        </>
+      )}
       </div>
     </div>
   );
