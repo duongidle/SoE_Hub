@@ -225,12 +225,14 @@ export async function addTemplateColumn(ctx: CoreCtx, tpl: Template, acc: TableA
 
 /**
  * Gives `role` to a template column (null: takes the column's role off), leaving the column that held it, as `datahub.template.column.set_role` does after
- * its checks of who may. The one-time backfills call it as the system (no `datahub.template.changed`).
+ * its checks of who may. The one-time backfills call it as the system (no `datahub.template.changed`). A private column (`custom`, one person's) or a column
+ * outside the template layers never holds a role: checked here so that no caller skips it. `changed` false: nothing to do (no role to take off).
  */
-export async function setTemplateColumnRole(ctx: CoreCtx, tpl: Template, acc: TableAccess, col: DhColumn, role: string | null): Promise<{ after: DhColumn; previous: DhColumn | null }> {
+export async function setTemplateColumnRole(ctx: CoreCtx, tpl: Template, acc: TableAccess, col: DhColumn, role: string | null): Promise<{ after: DhColumn; previous: DhColumn | null; changed: boolean }> {
+  if (col.layer === "custom" || col.layer === null) throw new AppError("validation_error", "Cột riêng không giữ vai trò.", { reason: "role_layer" });
   let previous: DhColumn | null = null;
   if (role === null) {
-    if (!col.role) return { after: col, previous: null };
+    if (!col.role) return { after: col, previous: null, changed: false };
     const def = assertRoleOfSet(acc.table.roleSet, col.role);
     if (def.required) {
       const others = def.multi ? await ctx.db.execute(sql`SELECT 1 FROM dh_columns WHERE /*scope:system*/ table_id = ${acc.tableId}::uuid AND role = ${col.role} AND deleted_at IS NULL AND id <> ${col.id}::uuid LIMIT 1`) : null;
@@ -252,7 +254,7 @@ export async function setTemplateColumnRole(ctx: CoreCtx, tpl: Template, acc: Ta
   await ctx.emit(STRUCTURE_EVENT, { aggregateType: "datahub_table", aggregateId: acc.tableId, payload: { datahub_id: acc.datahub.id, table_id: acc.tableId, change: "column_updated" } });
   ctx.audit({ type: "datahub_template", id: tpl.id, details: { column: col.name, role, previous: previous?.name ?? null } });
   const after = columnFromDb(((await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ id = ${col.id}::uuid`)).rows[0]) as Raw);
-  return { after, previous };
+  return { after, previous, changed: true };
 }
 
 /** The master table of a template as its OWNER sees it (exported for the default template set). */
@@ -738,9 +740,8 @@ export const templateOperations = [
     http: { method: "PUT", path: "/datahub/templates/:template_id/columns/:column/role" },
     handler: async (ctx, i) => {
       const { acc, col, tpl } = await loadTemplateColumn(ctx, i.template_id, i.column);
-      if (col.layer === "custom") throw new AppError("validation_error", "Cột riêng không giữ vai trò.");
-      if (i.role === null && !col.role) return { column: columnOut(col, null), previous: null, usage: await usageOf(ctx, acc, col) };
-      const { after, previous } = await setTemplateColumnRole(ctx, tpl, acc, col, i.role);
+      const { after, previous, changed } = await setTemplateColumnRole(ctx, tpl, acc, col, i.role);
+      if (!changed) return { column: columnOut(col, null), previous: null, usage: await usageOf(ctx, acc, col) };
       await templateChanged(ctx, tpl, "column_role_set", col.name);
       const usage = await usageOf(ctx, acc, previous ?? after);
       return { column: columnOut(after, null), previous: previous ? columnOut(columnFromDb(((await ctx.db.execute(sql`SELECT * FROM dh_columns WHERE /*scope:system*/ id = ${previous.id}::uuid`)).rows[0]) as Raw), null) : null, usage };

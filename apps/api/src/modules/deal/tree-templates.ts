@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { AppError } from "@soe/shared";
-import { newId, type Db, type Executor } from "@soe/db";
+import { newId, SYSTEM_USER_ID, writeAudit, type Db, type Executor } from "@soe/db";
 import type { Logger } from "pino";
 import { assertRoleOfSet } from "../datahub/column-roles";
 import { columnTx } from "../datahub/change-queue";
@@ -315,17 +315,29 @@ const EXPECTED_REVENUE = { name: "Doanh thu dự kiến", role: "doanh_thu_du_ki
 
 /**
  * Gives the role to the Deals column of the default set, once per tree. Finding a column by NAME is the one exception to "columns by role": the role is new,
- * so no column holds it yet, and the column of the default set carries exactly this name. Only a live currency/number column with no role is taken, and
- * nothing happens when another column already holds the role or the tree has no such column. Runs as the system (no notification, no "template changed").
+ * so no column holds it yet, and the column of the default set carries exactly this name. Only a live currency/number column of the template layers every
+ * member sees (`basic`, `role`) with no role is taken: never a person's private column (`custom`) or a team column that happens to carry the name. Nothing
+ * happens when another column already holds the role or the tree has no such column. Runs as the system (no notification, no "template changed"); the
+ * change is written to the audit log with the system account.
  */
 export async function ensureExpectedRevenueRoleForTree(ctx: Ctx, managerId: string): Promise<boolean> {
   const ref = await tplOfRoleSet(ctx.db, managerId, "deals");
   if (!ref) return false;
-  const cols = (await ctx.db.execute(sql`SELECT * FROM dh_columns /*scope:system*/ WHERE table_id = ${ref.tableId}::uuid AND deleted_at IS NULL AND (role = ${EXPECTED_REVENUE.role} OR (name = ${EXPECTED_REVENUE.name} AND role IS NULL AND type IN ('currency', 'number')))`)).rows as Record<string, unknown>[];
+  const cols = (await ctx.db.execute(sql`SELECT * FROM dh_columns /*scope:system*/ WHERE table_id = ${ref.tableId}::uuid AND deleted_at IS NULL
+    AND (role = ${EXPECTED_REVENUE.role} OR (name = ${EXPECTED_REVENUE.name} AND role IS NULL AND type IN ('currency', 'number') AND layer IN ('basic', 'role')))`)).rows as Record<string, unknown>[];
   if (cols.length !== 1 || cols[0]!.role) return false;
   const tpl = (await loadTemplate(ctx.db, ref.id))!;
   const acc = await masterAccess(ctx, tpl);
-  await setTemplateColumnRole(ctx, tpl, acc, columnFromDb(cols[0]!), EXPECTED_REVENUE.role);
+  const col = columnFromDb(cols[0]!);
+  await setTemplateColumnRole(ctx, tpl, acc, col, EXPECTED_REVENUE.role);
+  await writeAudit(ctx.db, {
+    command: "deal.backfill.expected_revenue_role",
+    result: "success",
+    actor: { userId: SYSTEM_USER_ID, via: "worker", connectionId: null, automationId: null, sessionId: null, scopes: [], ip: null, userAgent: "soe-worker" },
+    targetType: "datahub_template",
+    targetId: tpl.id,
+    details: { column: col.name, role: EXPECTED_REVENUE.role, backfill: true },
+  });
   return true;
 }
 
