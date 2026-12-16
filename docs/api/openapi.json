@@ -12880,7 +12880,7 @@
     "/api/v1/notifications/settings": {
       "get": {
         "operationId": "notification.settings.get",
-        "summary": "Cài đặt thông báo của mình: loại nào đang tắt và bản tin buổi sáng.",
+        "summary": "Cài đặt thông báo của mình: loại nào đang tắt và bản tin buổi sáng (bật/tắt, giờ, các ngày).",
         "tags": [
           "notification"
         ],
@@ -12903,6 +12903,19 @@
                       "properties": {
                         "morning_digest": {
                           "type": "boolean"
+                        },
+                        "morning_digest_at": {
+                          "type": "string",
+                          "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), HH:MM."
+                        },
+                        "morning_digest_days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "description": "Các ngày nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy."
                         },
                         "types": {
                           "type": "array",
@@ -12946,6 +12959,8 @@
                       },
                       "required": [
                         "morning_digest",
+                        "morning_digest_at",
+                        "morning_digest_days",
                         "types"
                       ],
                       "additionalProperties": false
@@ -13018,7 +13033,7 @@
       },
       "put": {
         "operationId": "notification.settings.set",
-        "summary": "Tắt hoặc bật loại thông báo (trừ loại bắt buộc) và bản tin buổi sáng.",
+        "summary": "Tắt hoặc bật loại thông báo (trừ loại bắt buộc) và bản tin buổi sáng (bật/tắt, giờ gửi bước 15 phút, các ngày trong tuần).",
         "tags": [
           "notification"
         ],
@@ -13065,6 +13080,22 @@
                   },
                   "morning_digest": {
                     "type": "boolean"
+                  },
+                  "morning_digest_at": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):(00|15|30|45)$",
+                    "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), dạng HH:MM, bước 15 phút. Mặc định 08:00."
+                  },
+                  "morning_digest_days": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "description": "Các ngày trong tuần nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy. Ít nhất một ngày; muốn tắt hẳn thì dùng morning_digest."
                   }
                 }
               }
@@ -13088,6 +13119,17 @@
                         "morning_digest": {
                           "type": "boolean"
                         },
+                        "morning_digest_at": {
+                          "type": "string"
+                        },
+                        "morning_digest_days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
                         "disabled_types": {
                           "type": "array",
                           "items": {
@@ -13103,6 +13145,8 @@
                       },
                       "required": [
                         "morning_digest",
+                        "morning_digest_at",
+                        "morning_digest_days",
                         "disabled_types",
                         "push_disabled_types"
                       ],
