@@ -11,7 +11,7 @@ import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CATEGORY_LABEL, headingsOf, RichView, StateBadge, TagChips, TYPE_LABEL } from "../library/common";
-import { shortDate, type ArticleCard } from "./home";
+import { shortDate } from "./home";
 import { catStyle } from "./cover";
 import { AskAiCard, BLOCK_HEADS, blocksOf, ExamplesView, FaqView, KeyFactsView, UsedBySkills, type ArticleBlocks, type UsedBySkill } from "./blocks";
 
@@ -57,7 +57,6 @@ export function ArticleView({ content: c, state, meta, foot, hideTags }: { conte
       </div>
       <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]" data-testid="article-title">{c.title}</h1>
       {meta}
-      {c.summary && <p className="mt-4 text-base leading-[1.7] text-muted-foreground [overflow-wrap:anywhere]">{c.summary}</p>}
       <KeyFactsView facts={b.key_facts} note={b.facts_note} />
       <div className="mt-6"><RichView doc={c.body} /></div>
       <ExamplesView items={b.examples} />
@@ -184,7 +183,6 @@ export function ArticlePage() {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState<"unpublish" | "archive" | null>(null);
   const q = useQuery({ queryKey: ["knowledge", "article", id], retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<ArticleDetail>("GET", `/knowledge/articles/${id}`) });
-  const rel = useQuery({ queryKey: ["knowledge", "related", id], queryFn: () => api<{ items: ArticleCard[] }>("GET", `/knowledge/articles/${id}/related`) });
   const act = useMutation({
     mutationFn: (op: "unpublish" | "archive") => api("POST", `/posts/${id}/${op}`, {}),
     onSuccess: (_d, op) => {
@@ -278,12 +276,6 @@ export function ArticlePage() {
             <ul className="flex flex-wrap gap-1.5" aria-label="Thẻ" data-testid="article-tags">
               {c.tags.map((t) => <li key={t}><Link to="/knowledge" search={{ tag: t } as never} className="inline-flex h-7 items-center rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground hover:text-primary">#{t}</Link></li>)}
             </ul>
-          )}
-          {!!rel.data?.items.length && (
-            <section data-testid="related" className="flex flex-col gap-2 border-t border-border-soft pt-5">
-              <h2 className="text-xs font-semibold text-muted-foreground">Bài liên quan</h2>
-              <ul className="flex flex-col gap-2">{rel.data.items.map((r) => <li key={r.id}><Link to="/knowledge/$id" params={{ id: r.id }} className="[overflow-wrap:anywhere] text-foreground hover:text-primary">{r.title}</Link></li>)}</ul>
-            </section>
           )}
         </aside>
       </div>

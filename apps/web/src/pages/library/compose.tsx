@@ -39,17 +39,17 @@ export function StateChip({ state, text }: { state: SectionState; text?: string 
   return <span className={cn("inline-flex h-[22px] shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap", s.cls)} data-testid="section-state" data-state={state}><I size={16} aria-hidden />{text ?? s.label}</span>;
 }
 
-/** One section of an authoring page: number, title, where the reader sees it, and its label. */
-export function Section({ id, n, title, shows, state, children, testid }: { id: string; n: number; title: string; shows: string; state: { state: SectionState; text?: string }; children: ReactNode; testid?: string }) {
+/** One section of an authoring page: number, title, where the reader sees it, and its label. `ai`: the AI filled it and nobody edited it yet, so "Ổn" reads "AI soạn, cậu xem lại". */
+export function Section({ id, n, title, shows, state, ai, children, testid }: { id: string; n: number; title: string; shows: string; state: { state: SectionState; text?: string }; ai?: boolean; children: ReactNode; testid?: string }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className={cn("scroll-mt-4 rounded-card bg-card shadow-surface", state.state === "warn" && "ring-1 ring-warn-border", state.state === "need" && state.text !== "Chưa điền" && "ring-1 ring-bad-border")} data-testid={testid}>
-      <header className="flex items-start gap-3 px-4 pt-5 sm:px-6">
+      <header className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pt-5 sm:px-6">
         <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{n}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-40 flex-1">
           <h2 id={`${id}-h`} className="text-base leading-6 font-semibold">{title}</h2>
           <p className="text-sm text-muted-foreground">{shows}</p>
         </div>
-        <StateChip {...state} />
+        <StateChip {...(ai && state.state === "ok" ? { state: "ai" as const } : state)} />
       </header>
       <div className="px-4 pt-4 pb-6 sm:px-6">{children}</div>
     </section>

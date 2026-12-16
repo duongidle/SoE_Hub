@@ -14,7 +14,7 @@ import { SkillIcon } from "./skill-icon";
 import { cn } from "@/lib/utils";
 import { CopyButton, StateBadge } from "../library/common";
 import { ClientChips, TeamPickBadge } from "./skill-icon";
-import type { AiInfo } from "./ai-band";
+import type { AiInfo } from "../library/ai-band";
 
 export interface SkillDetail {
   id: string;

@@ -1,11 +1,9 @@
 import { Briefcase, CheckSquare, FileText, RefreshCw, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { storageAddress } from "@/lib/datahub/api";
-import { optionChipVar } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /** Colour and icon of each category (and type), shared by the chips, the category tree and the drawn cover. */
-export const CAT_COLOR: Record<string, string> = { base_app: "blue", business: "green", changelog: "purple" };
 /** Classes per category: text colour (labels), tile (icon square) and chip, from the theme tokens. */
 export const CAT_STYLE: Record<string, { text: string; tile: string; chip: string }> = {
   base_app: { text: "text-primary", tile: "bg-primary-soft text-primary", chip: "bg-primary-soft text-primary" },
@@ -25,11 +23,13 @@ export function ArticleCover({ url, category, className, eager, iconSize = 28 }:
     return <img src={storageAddress(url)} alt="" loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBrokenUrl(url)} className={cn("aspect-video w-full bg-muted object-cover", className)} data-testid="cover-img" />;
   }
   const Icon = (category && CAT_ICON[category]) || FileText;
-  const s = optionChipVar(category ? CAT_COLOR[category] : undefined, 0);
+  const st = catStyle(category);
+  const bg = st.chip.split(" ")[0]!;
   return (
-    <div aria-hidden className={cn("relative flex aspect-video w-full items-center justify-center overflow-hidden", className)} style={{ background: s.background, color: s.color }} data-testid="cover-drawn">
-      <Icon size={iconSize * 3} strokeWidth={1} className="absolute -right-3 -bottom-4 opacity-15" />
-      <Icon size={iconSize} strokeWidth={1.6} />
+    <div aria-hidden className={cn("relative flex aspect-video w-full items-center justify-center overflow-hidden", bg, className)} data-testid="cover-drawn">
+      <span className={cn("flex items-center justify-center rounded-2xl bg-card shadow-surface", st.text)} style={{ width: iconSize * 2.2, height: iconSize * 2.2 }}>
+        <Icon size={iconSize} strokeWidth={1.6} />
+      </span>
     </div>
   );
 }

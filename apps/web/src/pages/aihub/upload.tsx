@@ -9,8 +9,9 @@ import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { CLIENT_LABEL, GROUP_LABEL, issuesOf, type CheckResult, type Issue } from "../library/common";
-import { Count, FieldLabel, issuesFor, LineList, Rail, SectionIssues, stateOf, type TodoItem } from "../library/compose";
-import { AiBadge, AiBand, AiSection, type AiInfo } from "./ai-band";
+import { Count, FieldLabel, issuesFor, LineList, Rail, Section, SectionIssues, stateOf, type TodoItem } from "../library/compose";
+import { AiBadge, AiBand, type AiInfo } from "../library/ai-band";
+import { AskClaudeDialog } from "./ask-claude";
 import { readForEdit } from "../library/read-for-edit";
 import { Overview, type SkillDetail, type SkillExample } from "./detail";
 import { SKILL_ICON, SkillIcon } from "./skill-icon";
@@ -151,6 +152,7 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [readErr, setReadErr] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
+  const [askOpen, setAskOpen] = useState(false);
   const touch = () => setRev((r) => r + 1);
   const folder = useRef<HTMLInputElement>(null);
   const zipIn = useRef<HTMLInputElement>(null);
@@ -292,8 +294,8 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
   const staleFor = (sid: string) => stale.find((w) => w.post_id === sid);
   const secs = [st.pkg, st.intro, st.prompts, st.example, st.sources, st.safety, st.version];
   const keys = ["pkg", "intro", "prompts", "example", "sources", "safety", "version"] as const;
-  const counts = { ok: 0, ai: 0, fix: 0, empty: 0 };
-  secs.forEach((x, n) => { if (x.state === "warn" || x.state === "need") counts.fix++; else if (x.state === "empty") counts.empty++; else if (aiIn(keys[n]!)) counts.ai++; else counts.ok++; });
+  const counts = { ok: 0, review: 0, fix: 0, empty: 0 };
+  secs.forEach((x, n) => { if (x.state === "warn" || x.state === "need") counts.fix++; else if (x.state === "empty") counts.empty++; else if (aiIn(keys[n]!)) counts.review++; else counts.ok++; });
   const askCommand = `Soạn lại bản nháp skill "${initial?.display_name || initial?.name || shownName || "skill"}" trên AI Hub (id ${id ?? "chưa có"}): đọc SKILL.md và các tệp trong gói, điền lại tên hiển thị, câu mẫu, ví dụ thực tế, điểm dừng, rồi lưu bằng skill_submit (không gửi duyệt).`;
   const actions: PageAction[] = [
     { key: "preview", label: "Xem trước", icon: Eye, priority: "secondary", onClick: () => setPreviewOpen(true), testid: "preview-open" },
@@ -317,8 +319,17 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
       <div className="mx-auto w-full max-w-[1400px] px-4 py-6 pb-16 sm:px-6">
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex min-w-0 flex-col gap-5">
-            {ai && <AiBand ai={ai} name={initial?.display_name || initial?.name || "skill"} counts={counts} command={askCommand} />}
-            <AiSection id="s-package" n={1} title={initialId && shownName ? `Gói skill ${shownName}` : "Gói skill"} shows="Phần người dùng tải về và cài. Hệ thống kiểm tra theo chuẩn Agent Skills." state={st.pkg}>
+            {ai && (
+              <AiBand
+                label="Bản nháp do Claude soạn"
+                description={`Gửi qua ${ai.source?.connection ?? "Kết nối AI"}${ai.source ? ` lúc ${new Date(ai.source.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} hôm nay` : ""}${ai.source?.files?.length ? `, kèm gói ${ai.source.files[0]}` : ""}. Claude đọc SKILL.md và các tệp trong gói để điền phần giới thiệu bên dưới.`}
+                tally={counts}
+                onRedo={() => setAskOpen(true)}
+                redoTestid="ask-claude"
+                countsTestid="ai-band-counts"
+              />
+            )}
+            <Section id="s-package" n={1} title={initialId && shownName ? `Gói skill ${shownName}` : "Gói skill"} shows="Phần người dùng tải về và cài. Hệ thống kiểm tra theo chuẩn Agent Skills." state={st.pkg}>
               {ready && treeRows.length > 0 && (
                 <div className="mb-4 grid gap-5 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]" data-testid="pkg-tree">
                   <div className="rounded-[12px] border border-border-soft bg-workspace p-3">
@@ -372,9 +383,9 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
                 </div>
               </div>
               <SectionIssues check={check} paths={["files", "SKILL.md"]} />
-            </AiSection>
+            </Section>
 
-            <AiSection id="s-intro" n={2} title="Tên và giới thiệu" shows="Đầu trang skill và thẻ skill trong AI Hub" state={st.intro} ai={aiIn("intro")}>
+            <Section id="s-intro" n={2} title="Tên và giới thiệu" shows="Đầu trang skill và thẻ skill trong AI Hub" state={st.intro} ai={aiIn("intro")}>
               <div className="grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
                 <div>
                   <FieldLabel optional>Biểu tượng</FieldLabel>
@@ -428,14 +439,14 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
                 <Input id="f-tags" aria-label="Thẻ" placeholder="bant, deal, hoa-hong" value={form.tags} onChange={(e) => { set({ tags: e.target.value }); mark("tags"); }} data-testid="f-tags" />
               </div>
               <SectionIssues check={check} paths={["display_name", "group", "tags", "clients", "icon"]} />
-            </AiSection>
+            </Section>
 
-            <AiSection id="s-prompts" n={3} title="Nhờ Claude bằng lời thường" shows="Ba câu mẫu ở đầu phần tổng quan. Người dùng copy để thử." state={st.prompts} ai={aiIn("prompts")} testid="prompts-section">
+            <Section id="s-prompts" n={3} title="Nhờ Claude bằng lời thường" shows="Ba câu mẫu ở đầu phần tổng quan. Người dùng copy để thử." state={st.prompts} ai={aiIn("prompts")} testid="prompts-section">
               <LineList value={prompts} onChange={(v) => { setPrompts(v); mark("sample_prompts"); touch(); }} max={MAX.prompts} maxLen={MAX.prompt} placeholder="Làm báo giá cho khách 30 user, gói Pro" label="Câu mẫu" addLabel="Thêm câu" marker={<MessageSquare size={16} className="text-primary" />} testid="f-prompts" />
               <SectionIssues check={check} paths={["sample_prompts"]} />
-            </AiSection>
+            </Section>
 
-            <AiSection id="s-example" n={4} title="Ví dụ thực tế" shows="Cho người dùng thấy trước kết quả khi cài. Dùng tên khách giả." state={st.example} ai={aiIn("example")} testid="example-section">
+            <Section id="s-example" n={4} title="Ví dụ thực tế" shows="Cho người dùng thấy trước kết quả khi cài. Dùng tên khách giả." state={st.example} ai={aiIn("example")} testid="example-section">
               {!example ? (
                 <Button variant="secondary" className="w-fit" onClick={() => { setExample(blankExample()); touch(); }} data-testid="add-example"><Plus size={16} aria-hidden />Thêm ví dụ</Button>
               ) : (
@@ -481,14 +492,14 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
                 </div>
               )}
               <SectionIssues check={check} paths={["example"]} />
-            </AiSection>
+            </Section>
 
-            <AiSection id="s-sources" n={5} title="Skill lấy thông tin từ đâu" shows="Người dùng biết số trong skill có nguồn đã duyệt." state={stale.length ? { state: "warn", text: `${stale.length} việc nên làm` } : st.sources} ai={aiIn("sources")} testid="sources-section">
+            <Section id="s-sources" n={5} title="Skill lấy thông tin từ đâu" shows="Người dùng biết số trong skill có nguồn đã duyệt." state={stale.length ? { state: "warn", text: `${stale.length} việc nên làm` } : st.sources} ai={aiIn("sources")} testid="sources-section">
               <SourcePicker value={sources} onChange={(v) => { setSources(v); mark("knowledge_sources"); touch(); }} stale={staleFor} onDismiss={(sid) => setDismissed((d) => new Set([...d, sid]))} />
               <SectionIssues check={check ? { errors: check.errors, warnings: check.warnings.filter((w) => w.code !== "source_updated_since") } : null} paths={["knowledge_sources"]} />
-            </AiSection>
+            </Section>
 
-            <AiSection id="s-safety" n={6} title="Khi nào skill dừng lại hỏi" shows="Người dùng và người duyệt biết skill được làm gì, không được làm gì." state={st.safety} ai={aiIn("safety")} testid="safety-section">
+            <Section id="s-safety" n={6} title="Khi nào skill dừng lại hỏi" shows="Người dùng và người duyệt biết skill được làm gì, không được làm gì." state={st.safety} ai={aiIn("safety")} testid="safety-section">
               <FieldLabel optional={sideEffects !== "writes"}>Skill sẽ hỏi lại người dùng khi{aiOn("stop_conditions") && <AiBadge className="ml-2" />}</FieldLabel>
               <LineList value={stops} onChange={(v) => { setStops(v); mark("stop_conditions"); touch(); }} max={MAX.stops} maxLen={MAX.prompt} placeholder="Trước khi gửi email cho khách" label="Điểm dừng" addLabel="Thêm điểm dừng" marker={<span className="size-2 rounded-full bg-warn-dot" />} testid="f-stops" />
               <p className="mt-5 mb-1.5 text-sm font-medium">Skill có tự gửi gì ra ngoài không?</p>
@@ -501,9 +512,9 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
                 ))}
               </div>
               <SectionIssues check={check} paths={["stop_conditions", "side_effects"]} />
-            </AiSection>
+            </Section>
 
-            <AiSection id="s-version" n={7} title="Phiên bản" shows='Khối "Có gì mới" và lịch sử phiên bản.' state={st.version} ai={aiIn("version")}>
+            <Section id="s-version" n={7} title="Phiên bản" shows='Khối "Có gì mới" và lịch sử phiên bản.' state={st.version} ai={aiIn("version")}>
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 <div>
                   <FieldLabel htmlFor="f-version">Số phiên bản <span className="text-bad" aria-hidden>*</span></FieldLabel>
@@ -524,7 +535,7 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
                 <LineList value={notes} onChange={(v) => { set({ change_note: v.join("\n") }); mark("change_note"); }} max={6} maxLen={200} placeholder="Điểm mới hoặc cải tiến chính của bản này" label="Điểm mới" addLabel="Thêm dòng" marker={<span className="size-2 rounded-full bg-primary" />} />
               </div>
               <SectionIssues check={check} paths={["version", "replaces", "change_note"]} />
-            </AiSection>
+            </Section>
           </div>
 
           <Rail
@@ -545,6 +556,7 @@ export function SkillUploadPage({ id: initialId, initial }: { id?: string; initi
         </div>
       </div>
       {previewOpen && <Modal title="Xem trước" open onClose={() => setPreviewOpen(false)} maxWidth="max-w-[1200px]"><div className="bg-workspace p-2" inert>{previewNode}</div></Modal>}
+      {askOpen && <AskClaudeDialog name={initial?.display_name || initial?.name || "skill"} command={askCommand} onClose={() => setAskOpen(false)} />}
     </div>
   );
 }

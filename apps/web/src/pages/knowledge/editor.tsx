@@ -6,7 +6,7 @@ import { MarkdownButtons, NotionEditorView, useNotionEditor } from "@/components
 import { lookupPeople } from "@/lib/datahub/api";
 import { useLeafChip } from "@/lib/page-chrome";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight, Bot, Calculator, ChevronDown, ChevronRight, Eye, FileText, HelpCircle, ImagePlus, ListChecks, Paperclip, Plus, Send, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Bot, Calculator, ChevronDown, ChevronRight, Eye, FileText, HelpCircle, ImagePlus, ListChecks, Paperclip, Plus, Send, Trash2, X } from "lucide-react";
 import { Button, ErrorText, Input, Modal, Notice, PageTitle, Select, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
@@ -14,6 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { uploadFile } from "@/lib/datahub/api";
 import { CATEGORY_LABEL, CodeFrame, CopyButton, IssueList, issuesOf, otherIssues, STATE_LABEL, TYPE_LABEL, type CheckResult } from "../library/common";
 import { Count, FieldLabel, issuesFor, Rail, Section, SectionIssues, stateOf, type TodoItem } from "../library/compose";
+import { AiBadge, AiBand } from "../library/ai-band";
 import { SkillIcon } from "../aihub/skill-icon";
 import { ArticleView, type ArticleDetail } from "./read";
 import { ArticleCover } from "./cover";
@@ -331,7 +332,7 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   const previewContent: ArticleDetail["content"] = { title: form.title || "Tiêu đề bài", summary: form.summary, body: previewDoc, category: form.category || null, type: form.type || null, tags: tagList, for_sale: form.for_sale, ...blocks() };
   const others = otherIssues(check, FIELDS);
   const hhmm = (d: Date) => d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  const aiTag = (k: string) => (aiOn(k) ? <AiMark /> : null);
+  const aiTag = (k: string) => (aiOn(k) ? <AiBadge /> : null);
   return (
     <div className="mx-auto max-w-[1400px] pb-16">
       <PageTitle actions={<>
@@ -342,8 +343,16 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
       </>}>{initialId ? "Sửa bài" : "Viết bài"}</PageTitle>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-w-0 flex-col gap-5">
-          {ai && <AiBand ai={ai} tally={tally} onRedo={() => setRecompose(true)} />}
-          <Section id="s-title" n={1} title="Tiêu đề và tóm tắt" shows="Hiện ở đầu trang đọc, thẻ bài và kết quả tìm" state={st.title}>
+          {ai && (
+            <AiBand
+              label="Bản nháp do AI soạn"
+              description={<>{ai.source ? `Soạn qua Kết nối AI lúc ${hhmmOf(ai.source.at)}${ai.source.files.length ? `, từ tệp ${ai.source.files.join(", ")}` : ""}. ` : "Soạn qua Kết nối AI. "}Ô có dấu <span className="font-medium text-ai">✦ AI</span> là Claude điền, cậu sửa ô nào thì dấu đó mất.</>}
+              tally={tally}
+              onRedo={() => setRecompose(true)}
+              redoTestid="ai-redo"
+            />
+          )}
+          <Section id="s-title" n={1} title="Tiêu đề và tóm tắt" shows="Hiện ở thẻ bài và kết quả tìm" state={st.title}>
             <FieldLabel htmlFor="f-title" right={<Count n={form.title.length} max={150} />}>Tiêu đề <span className="text-bad" aria-hidden>*</span>{aiTag("title")}</FieldLabel>
             <Input id="f-title" className="font-semibold" aria-label="Tiêu đề" placeholder="Ví dụ: Cách tính com cho deal gia hạn từ kỳ tháng 1" value={form.title} maxLength={1000} onChange={(e) => set({ title: e.target.value })} data-testid="f-title" />
             <SectionIssues check={check} paths={["title"]} />
@@ -530,11 +539,6 @@ function ArticleEditor({ id: initialId, initial }: { id?: string; initial: Artic
   );
 }
 
-/** The mark "✦ AI" next to a field the AI filled and the person has not changed. */
-function AiMark() {
-  return <span className="inline-flex items-center gap-1 rounded-md bg-ai-bg px-1.5 text-xs font-medium text-ai" data-testid="ai-mark"><Sparkles size={12} aria-hidden />AI</span>;
-}
-
 /** A folded block of the body (an example, the FAQ): one row that opens in place. */
 function Fold({ icon: I, label, open, onToggle, children }: { icon: typeof Calculator; label: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
@@ -578,41 +582,12 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
   );
 }
 
-const SEG = { ok: "bg-ok-dot", review: "bg-ai-dot", fix: "bg-warn-dot", empty: "bg-border" } as const;
 const hhmmOf = (iso: string) => {
   const d = new Date(iso);
   const same = d.toDateString() === new Date().toDateString();
   const t = d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
   return same ? `${t} hôm nay` : `${t} ${d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}`;
 };
-
-/** "Claude đã soạn sẵn bản nháp": shown only when the last save came from an AI connection (module8 R17). The hub itself never calls a model. */
-function AiBand({ ai, tally, onRedo }: { ai: NonNullable<ArticleDetail["ai"]>; tally: { ok: number; review: number; fix: number; empty: number }; onRedo: () => void }) {
-  const src = ai.source;
-  const parts = [
-    tally.ok > 0 && `${tally.ok} phần ổn`,
-    tally.review > 0 && `${tally.review} phần AI soạn cần xem`,
-    tally.fix > 0 && `${tally.fix} phần nên sửa`,
-    tally.empty > 0 && `${tally.empty} phần để trống`,
-  ].filter(Boolean);
-  return (
-    <section className="flex flex-wrap items-center gap-4 rounded-card border border-ai-border bg-ai-bg px-5 py-4" aria-label="Bản nháp do AI soạn" data-testid="ai-band">
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-ai shadow-surface"><Bot size={20} /></span>
-      <div className="min-w-0 flex-1 basis-80">
-        <h2 className="text-base font-semibold">Claude đã soạn sẵn bản nháp, cậu chỉ cần xem lại</h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {src ? `Soạn qua Kết nối AI lúc ${hhmmOf(src.at)}${src.files.length ? `, từ tệp ${src.files.join(", ")}` : ""}. ` : "Soạn qua Kết nối AI. "}
-          Ô có dấu <span className="font-medium text-ai">✦ AI</span> là Claude điền, cậu sửa ô nào thì dấu đó mất.
-        </p>
-        <div className="mt-3 flex h-1 gap-1 overflow-hidden rounded-full" role="img" aria-label={parts.join(", ")}>
-          {(["ok", "review", "fix", "empty"] as const).filter((k) => tally[k] > 0).map((k) => <span key={k} className={SEG[k]} style={{ flexGrow: tally[k] }} />)}
-        </div>
-        <p className="mt-1.5 text-xs text-muted-foreground">{parts.join(" · ")}</p>
-      </div>
-      <Button variant="secondary" onClick={onRedo} data-testid="ai-redo"><Sparkles size={14} aria-hidden />Nhờ Claude soạn lại</Button>
-    </section>
-  );
-}
 
 /** "Nhờ Claude soạn lại": a sentence to copy into the person's own Claude. The reply goes back through Kết nối AI. */
 function RecomposeDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
