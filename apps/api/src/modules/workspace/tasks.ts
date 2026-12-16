@@ -8,7 +8,7 @@ import { isHumanOnlyBlockedActor } from "../../core/ai-gate";
 import { formOfTask } from "./form-gate";
 import type { HandlerCtx } from "../../core/types";
 import { assertRowSeen } from "./row-access";
-import { addStep, approvalOf, approverOf, currentRound } from "./approval";
+import { addStep, approvalChainOf, approvalOf, approverOf, currentRound } from "./approval";
 import { applyFieldDefaults, assertRequiredFilled, setTaskFields } from "./fields";
 import { emitTaskCreated, emitTaskStatus, emitTaskUpdated } from "./events";
 import { activeChain, attachRecurrence, assertCanRecur, endRecurrence, generateNext } from "./recurrence";
@@ -562,7 +562,12 @@ async function loadParent(ctx: Ctx, id: string): Promise<TaskRow | null> {
 
 const hist = (ctx: Ctx) => (toActorRef(ctx.actor));
 
+/**
+ * The one writer of a status change. A task that leaves `review`, or loses its current approver, drops the configured approvers still to come (design 3.9): the next
+ * "Báo xong" takes a fresh snapshot from approver #1.
+ */
 export async function applyStatus(ctx: Ctx, v: Viewer, t: TaskRow, version: number | undefined, set: Record<string, unknown>, o: { reason?: string } = {}): Promise<TaskRow> {
+  if (((set.status !== undefined && set.status !== "review") || set.currentApproverId === null) && set.pendingApproverIds === undefined) set = { ...set, pendingApproverIds: [] };
   const upd = (await versionedUpdate(ctx.db, wsTasks, {
     id: t.id, expectedVersion: version ?? t.version, set, actor: hist(ctx), where: sql`${wsTasks.id} IN (${taskVisibleSql(v, { ids: [t.id] })})`,
   })) as unknown as TaskRow;
@@ -616,7 +621,7 @@ export async function changeStatus(
       if (kids.length > 0 && i.children === "complete") {
         const closed = await ctx.db
           .update(wsTasks)
-          .set({ status: "done", completedAt: new Date(), updatedAt: new Date(), updatedBy: ctx.actor.userId, version: sql`${wsTasks.version} + 1` })
+          .set({ status: "done", completedAt: new Date(), pendingApproverIds: [], updatedAt: new Date(), updatedBy: ctx.actor.userId, version: sql`${wsTasks.version} + 1` })
           .where(and(systemScope(), inArray(wsTasks.id, kids.map((k) => k.id))))
           .returning();
         for (const k of closed) {
@@ -627,7 +632,7 @@ export async function changeStatus(
       const ap = await approvalOf(ctx.db, t);
       if (ap.value === "required") {
         const first = await approverOf(ctx.db, t);
-        const upd = await applyStatus(ctx, v, t, i.version, { status: "review", currentApproverId: first.id });
+        const upd = await applyStatus(ctx, v, t, i.version, { status: "review", currentApproverId: first.id, pendingApproverIds: await approvalChainOf(ctx.db, t, first.id) });
         await addStep(ctx, t.id, (await currentRound(ctx.db, t.id)) + 1, "submit", first.id, null);
         return upd;
       }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { actorOf, as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
@@ -139,6 +140,32 @@ describe("make a list from a template", () => {
     expect((await call("userA1")("workspace.template.get", { id: tpl.id })).payload.list.approver).toBe("leader");
     const again = await call("userA1")("workspace.template.create_list", { id: tpl.id, name: uniq("A1 lần hai"), day0: today() });
     expect(again.list.default_approver_id).toBe(org.leaderA.id);
+  });
+});
+
+describe("configured approval chain in templates and copies (design 3.9)", () => {
+  it("saves the next approvers as roles (unmappable people dropped), maps them back for the person who applies, drops them without approver #1; older templates read as none", async () => {
+    const list = await call("userA1")("workspace.list.create", { name: uniq("Chuỗi mẫu"), default_approver_id: org.leaderA.id, next_approver_ids: [org.mgrA.id, org.userA2.id, org.userA1.id] });
+    const tpl = await call("userA1")("workspace.template.save", { list_id: list.id, name: uniq("Mẫu chuỗi") });
+    expect((await call("userA1")("workspace.template.get", { id: tpl.id })).payload.list).toMatchObject({ approver: "leader", next_approvers: ["manager", "applier"] });
+    const mine = await call("userA1")("workspace.template.create_list", { id: tpl.id, name: uniq("Từ mẫu chuỗi"), day0: today() });
+    expect(mine.list).toMatchObject({ default_approver_id: org.leaderA.id, next_approver_ids: [org.mgrA.id, org.userA1.id] });
+    // The same roles for MgrA: the "leader" role has nobody, so the list has no approver #1 and no chain.
+    const tplTree = await call("userA1")("workspace.template.save", { list_id: list.id, name: uniq("Mẫu chuỗi chung"), scope: "mine" });
+    await db().execute(sql`UPDATE ws_templates SET scope = 'tree' WHERE /*scope:system*/ id = ${tplTree.id}::uuid`);
+    const byMgr = await call("mgrA")("workspace.template.create_list", { id: tplTree.id, name: uniq("Manager từ mẫu chuỗi"), day0: today() });
+    expect(byMgr.list).toMatchObject({ default_approver_id: null, next_approver_ids: [] });
+    // A template saved before the chain existed has no `next_approvers`: it still reads, as none.
+    await db().execute(sql`UPDATE ws_templates SET payload = payload #- '{list,next_approvers}' WHERE /*scope:system*/ id = ${tpl.id}::uuid`);
+    expect((await call("userA1")("workspace.template.get", { id: tpl.id })).payload.list.next_approvers).toEqual([]);
+    const old = await call("userA1")("workspace.template.create_list", { id: tpl.id, name: uniq("Từ mẫu cũ"), day0: today() });
+    expect(old.list).toMatchObject({ default_approver_id: org.leaderA.id, next_approver_ids: [] });
+  });
+
+  it("duplicating a list copies the chain", async () => {
+    const list = await call("leaderA")("workspace.list.create", { name: uniq("Chuỗi bản sao"), default_approver_id: org.mgrA.id, next_approver_ids: [org.userA2.id, org.userA1.id] });
+    const copy = await call("leaderA")("workspace.list.duplicate", { id: list.id, name: uniq("Bản sao chuỗi") });
+    expect(copy.list).toMatchObject({ default_approver_id: org.mgrA.id, next_approver_ids: [org.userA2.id, org.userA1.id] });
   });
 });
 

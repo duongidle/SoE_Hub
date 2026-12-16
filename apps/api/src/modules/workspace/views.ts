@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { BAR_COLUMNS, barOf, depWarning, DepWarning, type BarSource } from "./deps";
+import { BAR_COLUMNS, barOf, DEP_KINDS, depWarning, DepWarning, type BarSource, type DepKind } from "./deps";
 import { loadList } from "./lists";
 import { loadTask, vnDate, type Ctx } from "./tasks";
 import { taskVisibleSql, uuidArray, viewerOf } from "./visibility";
@@ -54,7 +54,7 @@ export const GanttGroup = z.object({
   bar_start: Iso.nullable(),
   bar_end: Iso.nullable(),
 });
-export const GanttDep = z.object({ before_id: Id, after_id: Id, warning: DepWarning.nullable() });
+export const GanttDep = z.object({ before_id: Id, after_id: Id, kind: z.enum(DEP_KINDS), warning: DepWarning.nullable() });
 export const GanttOut = z.object({ list_id: Id, tasks: z.array(GanttTask), groups: z.array(GanttGroup), deps: z.array(GanttDep), truncated: z.boolean() });
 
 interface GanttRow extends BarSource {
@@ -101,9 +101,9 @@ export async function listGantt(ctx: Ctx, i: z.output<typeof ViewInput>): Promis
   const deps: z.infer<typeof GanttDep>[] = [];
   if (rows.length > 0) {
     const ids = rows.map((x) => x.id);
-    const d = await ctx.db.execute(sql`SELECT before_id, after_id FROM ws_task_deps /*scope:system*/ WHERE before_id = ANY(${uuidArray(ids)}) AND after_id = ANY(${uuidArray(ids)}) ORDER BY created_at, before_id, after_id`);
+    const d = await ctx.db.execute(sql`SELECT before_id, after_id, kind FROM ws_task_deps /*scope:system*/ WHERE before_id = ANY(${uuidArray(ids)}) AND after_id = ANY(${uuidArray(ids)}) ORDER BY created_at, before_id, after_id`);
     const byId = new Map(rows.map((x) => [x.id, x]));
-    for (const x of d.rows as { before_id: string; after_id: string }[]) deps.push({ before_id: x.before_id, after_id: x.after_id, warning: depWarning(byId.get(x.before_id)!, byId.get(x.after_id)!) });
+    for (const x of d.rows as { before_id: string; after_id: string; kind: DepKind }[]) deps.push({ before_id: x.before_id, after_id: x.after_id, kind: x.kind, warning: depWarning(byId.get(x.before_id)!, byId.get(x.after_id)!, x.kind) });
   }
   return { list_id: i.id, tasks, groups, deps, truncated };
 }

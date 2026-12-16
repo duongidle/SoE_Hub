@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { BulkInput, BulkOut, bulkUpdate } from "./bulk";
-import { addDep, DepInput, DepOut, removeDep } from "./deps";
+import { addDep, DepInput, DepOut, DepRemoveInput, removeDep } from "./deps";
 import { clearMatrixCell, GanttOut, listGantt, listMatrix, MatrixOut, MatrixSetInput, setMatrixCell, ViewInput } from "./views";
 
 const Id = z.uuid();
@@ -12,9 +12,9 @@ const WRITE = "workspace:task:write" as const;
 export const workspaceViewOperations = [
   defineCommand({
     name: "workspace.task.dep.add",
-    summary: "Nối phụ thuộc kết thúc-trước-bắt-đầu: việc `after_id` bắt đầu sau khi việc `before_id` kết thúc.",
+    summary: "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
     description:
-      "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Nối lại cặp đã nối không đổi gì. Kết quả kèm `warning` (mã `starts_before_predecessor_ends`) khi việc sau bắt đầu (Lịch làm, hoặc ngày tạo) trước khi việc trước kết thúc (Lịch làm cuối, hoặc thời hạn); cảnh báo không chặn.",
+      "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với kiểu khác thì đổi kiểu, cùng kiểu thì không đổi gì. Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
     permission: WRITE,
     aiAllowed: true,
     input: DepInput,
@@ -27,14 +27,14 @@ export const workspaceViewOperations = [
     summary: "Bỏ một phụ thuộc giữa hai việc (cần sửa được cả hai việc).",
     permission: WRITE,
     aiAllowed: true,
-    input: DepInput,
+    input: DepRemoveInput,
     output: z.object({ before_id: Id, after_id: Id }),
     http: { method: "DELETE", path: "/workspace/task-deps/:before_id/:after_id" },
     handler: async (ctx, i) => removeDep(ctx, i),
   }),
   defineQuery({
     name: "workspace.list.gantt",
-    summary: "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm cảnh báo.",
+    summary: "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm kiểu (fs, ss, ff) và cảnh báo.",
     description: "Chỉ việc người gọi thấy được; phụ thuộc chỉ hiện khi cả hai đầu nằm trong kết quả. `status`: open (mặc định), closed hoặc all. Tối đa 2.000 việc (`truncated`).",
     permission: LREAD,
     aiAllowed: true,

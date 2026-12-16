@@ -32,11 +32,12 @@ body:json {
     "default_view": "list",
     "folder_id": "{{folder_id}}",
     "approval": "required",
-    "default_approver_id": "{{default_approver_id}}"
+    "default_approver_id": "{{default_approver_id}}",
+    "next_approver_ids": ["{{next_approver_id}}"]
   }
 }
 
 docs {
-  Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung.
+  Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung, người duyệt mặc định và chuỗi duyệt (next_approver_ids: tối đa 4 người sau người duyệt mặc định).
   Quyền: `workspace:list:write`.
 }

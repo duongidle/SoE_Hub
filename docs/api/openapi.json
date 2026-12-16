@@ -48375,6 +48375,15 @@
                       }
                     ]
                   },
+                  "next_approver_ids": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
                   "default_est_min": {
                     "anyOf": [
                       {
@@ -48517,6 +48526,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -48559,6 +48576,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -48793,8 +48811,8 @@
     "/api/v1/workspace/lists/{id}": {
       "patch": {
         "operationId": "workspace.list.update",
-        "summary": "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung.",
-        "description": "Cần `version`. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
+        "summary": "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung, người duyệt mặc định và chuỗi duyệt.",
+        "description": "Cần `version`. `next_approver_ids`: người duyệt sau người duyệt mặc định, theo thứ tự (tối đa 4); cần có `default_approver_id`, không trùng nhau, không trùng người duyệt mặc định; bỏ người duyệt mặc định thì chuỗi bị xoá. Đổi chuỗi chỉ áp cho lần Báo xong sau. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
         "tags": [
           "workspace"
         ],
@@ -48977,6 +48995,15 @@
                       }
                     ]
                   },
+                  "next_approver_ids": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
                   "default_est_min": {
                     "anyOf": [
                       {
@@ -49119,6 +49146,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -49161,6 +49196,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -49725,6 +49761,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -49767,6 +49811,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -50057,6 +50102,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -50099,6 +50152,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -50358,6 +50412,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -50400,6 +50462,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -59923,6 +59986,19 @@
                                     }
                                   ]
                                 },
+                                "next_approvers": {
+                                  "default": [],
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "applier",
+                                      "leader",
+                                      "manager"
+                                    ]
+                                  }
+                                },
                                 "starts_on_day0": {
                                   "default": false,
                                   "type": "boolean"
@@ -59949,6 +60025,7 @@
                                 "priority",
                                 "approval",
                                 "approver",
+                                "next_approvers",
                                 "starts_on_day0",
                                 "due_offset"
                               ],
@@ -61337,6 +61414,14 @@
                                 }
                               ]
                             },
+                            "next_approver_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
                             "default_est_min": {
                               "anyOf": [
                                 {
@@ -61379,6 +61464,7 @@
                             "default_view",
                             "approval",
                             "default_approver_id",
+                            "next_approver_ids",
                             "default_est_min",
                             "version",
                             "created_at",
@@ -61939,6 +62025,14 @@
                                 }
                               ]
                             },
+                            "next_approver_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
                             "default_est_min": {
                               "anyOf": [
                                 {
@@ -61981,6 +62075,7 @@
                             "default_view",
                             "approval",
                             "default_approver_id",
+                            "next_approver_ids",
                             "default_est_min",
                             "version",
                             "created_at",
@@ -62109,8 +62204,8 @@
     "/api/v1/workspace/task-deps": {
       "post": {
         "operationId": "workspace.task.dep.add",
-        "summary": "Nối phụ thuộc kết thúc-trước-bắt-đầu: việc `after_id` bắt đầu sau khi việc `before_id` kết thúc.",
-        "description": "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Nối lại cặp đã nối không đổi gì. Kết quả kèm `warning` (mã `starts_before_predecessor_ends`) khi việc sau bắt đầu (Lịch làm, hoặc ngày tạo) trước khi việc trước kết thúc (Lịch làm cuối, hoặc thời hạn); cảnh báo không chặn.",
+        "summary": "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
+        "description": "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với kiểu khác thì đổi kiểu, cùng kiểu thì không đổi gì. Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
         "tags": [
           "workspace"
         ],
@@ -62146,6 +62241,16 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "kind": {
+                    "default": "fs",
+                    "description": "fs: kết thúc-trước-bắt-đầu (mặc định), ss: bắt đầu-bắt đầu, ff: kết thúc-kết thúc",
+                    "type": "string",
+                    "enum": [
+                      "fs",
+                      "ss",
+                      "ff"
+                    ]
                   }
                 },
                 "required": [
@@ -62180,6 +62285,14 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "fs",
+                            "ss",
+                            "ff"
+                          ]
+                        },
                         "warning": {
                           "anyOf": [
                             {
@@ -62187,19 +62300,23 @@
                               "properties": {
                                 "code": {
                                   "type": "string",
-                                  "const": "starts_before_predecessor_ends"
+                                  "enum": [
+                                    "starts_before_predecessor_ends",
+                                    "starts_before_predecessor_starts",
+                                    "ends_before_predecessor_ends"
+                                  ]
                                 },
-                                "predecessor_end": {
+                                "predecessor_at": {
                                   "type": "string"
                                 },
-                                "successor_start": {
+                                "successor_at": {
                                   "type": "string"
                                 }
                               },
                               "required": [
                                 "code",
-                                "predecessor_end",
-                                "successor_start"
+                                "predecessor_at",
+                                "successor_at"
                               ],
                               "additionalProperties": false
                             },
@@ -62212,6 +62329,7 @@
                       "required": [
                         "before_id",
                         "after_id",
+                        "kind",
                         "warning"
                       ],
                       "additionalProperties": false
@@ -62477,7 +62595,7 @@
     "/api/v1/workspace/lists/{id}/gantt": {
       "get": {
         "operationId": "workspace.list.gantt",
-        "summary": "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm cảnh báo.",
+        "summary": "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm kiểu (fs, ss, ff) và cảnh báo.",
         "description": "Chỉ việc người gọi thấy được; phụ thuộc chỉ hiện khi cả hai đầu nằm trong kết quả. `status`: open (mặc định), closed hoặc all. Tối đa 2.000 việc (`truncated`).",
         "tags": [
           "workspace"
@@ -62742,6 +62860,14 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "fs",
+                                  "ss",
+                                  "ff"
+                                ]
+                              },
                               "warning": {
                                 "anyOf": [
                                   {
@@ -62749,19 +62875,23 @@
                                     "properties": {
                                       "code": {
                                         "type": "string",
-                                        "const": "starts_before_predecessor_ends"
+                                        "enum": [
+                                          "starts_before_predecessor_ends",
+                                          "starts_before_predecessor_starts",
+                                          "ends_before_predecessor_ends"
+                                        ]
                                       },
-                                      "predecessor_end": {
+                                      "predecessor_at": {
                                         "type": "string"
                                       },
-                                      "successor_start": {
+                                      "successor_at": {
                                         "type": "string"
                                       }
                                     },
                                     "required": [
                                       "code",
-                                      "predecessor_end",
-                                      "successor_start"
+                                      "predecessor_at",
+                                      "successor_at"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -62774,6 +62904,7 @@
                             "required": [
                               "before_id",
                               "after_id",
+                              "kind",
                               "warning"
                             ],
                             "additionalProperties": false
@@ -73470,7 +73601,7 @@
       "post": {
         "operationId": "workspace.task.approval.decide",
         "summary": "Người duyệt hiện tại: Duyệt (việc sang Xong), Chuyển tiếp, Duyệt và chuyển tiếp (việc vẫn Chờ duyệt, người nhận quyền duyệt tự thành người theo dõi) hoặc Trả lại (về Đang làm, lý do bắt buộc).",
-        "description": "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối.",
+        "description": "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối. List có chuỗi duyệt cấu hình sẵn (`next_approver_ids`): Duyệt chuyển việc cho người kế tiếp trong chuỗi (ghi là Duyệt và chuyển tiếp, việc vẫn Chờ duyệt) cho tới người cuối; bỏ qua người đã nghỉ, người nhận việc, người đã duyệt; hết 10 lượt thì Duyệt kết thúc chuỗi. Trả lại xoá phần còn lại của chuỗi; Chuyển tiếp và đổi người duyệt giữ nguyên.",
         "tags": [
           "workspace"
         ],
@@ -73909,7 +74040,7 @@
       },
       "get": {
         "operationId": "workspace.task.approval.get",
-        "summary": "Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, chuỗi duyệt.",
+        "summary": "Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, người duyệt tiếp theo của chuỗi cấu hình sẵn (`next_approvers`), chuỗi duyệt.",
         "tags": [
           "workspace"
         ],

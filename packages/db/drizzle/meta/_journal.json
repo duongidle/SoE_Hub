@@ -484,6 +484,13 @@
       "when": 1798495700000,
       "tag": "0068_automation_hour_counters",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798754900000,
+      "tag": "0072_workhub_approval_chain_dep_kinds",
+      "breakpoints": true
     }
   ]
 }
