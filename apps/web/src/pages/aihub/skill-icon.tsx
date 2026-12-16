@@ -1,5 +1,6 @@
-import { BarChart3, Calculator, Code2, FileSpreadsheet, FileText, Handshake, Mail, MessageSquare, PenTool, Presentation, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { BarChart3, Star, Calculator, Code2, FileSpreadsheet, FileText, Handshake, Mail, MessageSquare, PenTool, Presentation, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CLIENT_LABEL } from "../library/common";
 
 /** The icons an author can pick for a skill (same list as the server, aihub/kind.ts SKILL_ICONS). No icon = sparkles. */
 export const SKILL_ICON: Record<string, { icon: LucideIcon; label: string }> = {
@@ -35,3 +36,11 @@ export function SkillIcon({ icon, group, size = 40, className }: { icon: string 
     </span>
   );
 }
+
+export const TeamPickBadge = () => <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warn-bg px-1.5 py-px text-xs font-medium text-warn" data-testid="team-pick"><Star size={12} aria-hidden fill="currentColor" />Team chọn</span>;
+
+/** The chip row of clients (small grey chips). */
+export const ClientChips = ({ clients }: { clients: string[] }) => (
+  <span className="flex flex-wrap gap-1.5">{clients.map((c) => <span key={c} className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{CLIENT_LABEL[c] ?? c}</span>)}</span>
+);
+
