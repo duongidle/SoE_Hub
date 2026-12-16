@@ -1,12 +1,12 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { idToPath, type ActorRef } from "@soe/shared";
 import type { Db, OutboxRow } from "@soe/db";
 import { rowAudience, tableAudience } from "../datahub/access";
 import { userIdsOf } from "../datahub/user-values";
-import { CELL_GROUP_MINUTES, historyOf, NOTIFICATION_TYPES, recentlyNotified, roleSetOfTable, type RowEvent } from "../notification/catalog";
+import { CELL_GROUP_MINUTES, historyOf, NOTIFICATION_TYPES, roleSetOfTable, type RowEvent } from "../notification/catalog";
 import { defineNotification } from "../notification/notify";
 import { DEAL_SETTINGS } from "./tree-templates";
-import { leadingOfRows } from "./due";
+import { dateOfCell, leadingOfRows } from "./due";
 import { roleTable } from "./forecast";
 
 /**
@@ -21,11 +21,40 @@ const bySystem = (ev: OutboxRow): boolean => {
   return !a || a.via === "worker";
 };
 
+/**
+ * Remembered for a minute, like `roleSetOfTable`: the lookups below run for every row event of a Deals or commission policy table, most of which change
+ * nothing watched. A column renamed or a role moved shows in the notices within that minute.
+ */
+const TTL_MS = 60_000;
+function remembered<T>(load: (db: Db, ...args: string[]) => Promise<T>): (db: Db, ...args: string[]) => Promise<T> {
+  const cache = new Map<string, { value: T; at: number }>();
+  return async (db, ...args) => {
+    const k = args.join("\u0000");
+    const hit = cache.get(k);
+    if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
+    const value = await load(db, ...args);
+    cache.set(k, { value, at: Date.now() });
+    return value;
+  };
+}
+
 /** The Manager whose tree a template table belongs to (the master table of a tree template of that role set). */
-async function managerOfTable(db: Db, tableId: string, roleSet: string): Promise<string | null> {
+const managerOfTable = remembered(async (db, tableId, roleSet) => {
   const [t] = (await db.execute(sql`SELECT manager_id FROM dh_templates WHERE /*scope:system*/ master_table_id = ${tableId}::uuid AND scope = 'tree' AND role_set = ${roleSet} AND deleted_at IS NULL LIMIT 1`)).rows as { manager_id: string }[];
   return t?.manager_id ?? null;
+});
+
+interface RoleColumn {
+  key: string;
+  name: string;
+  role: string;
+  config: { options?: { id: string; meaning?: string }[] } | null;
 }
+/** The live columns of a table that hold a role. */
+const roleColumnsOf = remembered(async (db, tableId) => (await db.execute(sql`SELECT key, name, role, config FROM dh_columns WHERE /*scope:system*/ table_id = ${tableId}::uuid AND deleted_at IS NULL AND role IS NOT NULL`)).rows as unknown as RoleColumn[]);
+
+/** The event says which column keys it changed (`columns`): nothing watched among them, nothing to read. An event without the list is read in full. */
+const touches = (p: RowEvent, keys: string[]): boolean => !Array.isArray(p.columns) || p.columns.some((k) => keys.includes(k));
 
 const nameOf = (data: Record<string, unknown> | undefined, key: string | undefined): string => (key && typeof data?.[key] === "string" && (data[key] as string).trim() ? (data[key] as string) : "(chưa đặt tên)");
 const ddmmyyyy = (d: string): string => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -40,22 +69,37 @@ interface LeadingCtx {
   columns: string[];
   tableId: string;
   rowId: string;
+  group: string;
+}
+
+/**
+ * Grouping (design module6 5.3): within `CELL_GROUP_MINUTES` of a person's last notice about the same deal, an UNREAD notice is rewritten with the union of
+ * the columns (its `data.group` is its recipient key, so the send lands on the same row; `mergeKey` makes the send rewrite it, the way the onboarding daily
+ * summary does). A notice already read is left as it is and a new one is sent.
+ */
+async function lastNotices(db: Db, userIds: string[], rowId: string): Promise<Map<string, { unread: boolean; group: string | null; columns: string[] }>> {
+  if (userIds.length === 0) return new Map();
+  const r = (await db.execute(sql`SELECT DISTINCT ON (user_id) user_id, read_at IS NULL AS unread, data FROM notifications WHERE /*scope:system*/ type = ${NOTIFICATION_TYPES.dealLeadingEdited}
+    AND user_id = ANY(${`{${userIds.join(",")}}`}::uuid[]) AND data->>'row_id' = ${rowId} AND created_at > now() - make_interval(mins => ${CELL_GROUP_MINUTES}::int)
+    ORDER BY user_id, created_at DESC`)).rows as { user_id: string; unread: boolean; data: { group?: string; columns?: string[] } }[];
+  return new Map(r.map((x) => [x.user_id, { unread: x.unread, group: typeof x.data?.group === "string" ? x.data.group : null, columns: Array.isArray(x.data?.columns) ? x.data.columns : [] }]));
 }
 
 defineNotification({
   type: NOTIFICATION_TYPES.dealLeadingEdited,
   category: "deal",
   label: "Deal bạn Leading bị người khác sửa",
-  description: "Người khác sửa Status, Ngày dự kiến chốt hoặc Doanh thu dự kiến của deal bạn là Leading (chỉ tên cột, không có giá trị; tối đa một tin mỗi deal trong 10 phút).",
+  description: "Người khác sửa Status, Ngày dự kiến chốt hoặc Doanh thu dự kiến của deal bạn là Leading (chỉ tên cột, không có giá trị; các lần sửa trong 10 phút gộp vào tin chưa đọc).",
   on: "datahub.row.updated",
+  // One source for the type: the recipient key (`group`) decides whether a send makes a new notice or rewrites the unread one of the group.
+  mergeKey: () => NOTIFICATION_TYPES.dealLeadingEdited,
   recipients: async (ev, { db }) => {
     const p = ev.payload as RowEvent;
+    // Cheapest first: no query for a system write, one remembered lookup for a table that is not Deals, no history read when no watched column changed.
     if (bySystem(ev) || (await roleSetOfTable(db, p.table_id)) !== "deals") return [];
-    const managerId = await managerOfTable(db, p.table_id, "deals");
-    if (!managerId) return [];
-    const cols = (await db.execute(sql`SELECT key, name, role, config FROM dh_columns WHERE /*scope:system*/ table_id = ${p.table_id}::uuid AND deleted_at IS NULL AND role IN ('trang_thai', 'ngay_du_kien_chot', 'doanh_thu_du_kien', 'ten_cong_ty')`)).rows as { key: string; name: string; role: string; config: { options?: { id: string; meaning?: string }[] } | null }[];
+    const cols = await roleColumnsOf(db, p.table_id);
     const watched = cols.filter((c) => (WATCHED as readonly string[]).includes(c.role));
-    if (watched.length === 0) return [];
+    if (watched.length === 0 || !touches(p, watched.map((c) => c.key))) return [];
     const status = cols.find((c) => c.role === "trang_thai");
     const won = new Set((status?.config?.options ?? []).filter((o) => o.meaning === "won").map((o) => o.id));
     const changes = (await historyOf(ev, db))
@@ -66,6 +110,8 @@ defineNotification({
       }))
       .filter((x) => x.columns.length > 0);
     if (changes.length === 0) return [];
+    const managerId = await managerOfTable(db, p.table_id, "deals");
+    if (!managerId) return [];
     const leading = await leadingOfRows(db, managerId, p.table_id, changes.map((c) => c.rowId));
     const nameKey = cols.find((c) => c.role === "ten_cong_ty")?.key;
     const rows = (await db.execute(sql`SELECT id, data FROM dh_rows WHERE /*scope:system*/ id = ANY(${`{${changes.map((c) => c.rowId).join(",")}}`}::uuid[])`)).rows as { id: string; data: Record<string, unknown> }[];
@@ -76,23 +122,34 @@ defineNotification({
       if (lead.length === 0) continue;
       const seeing = new Set(await rowAudience(db, p.table_id, [c.rowId]));
       const ids = lead.filter((id) => seeing.has(id));
-      const skip = await recentlyNotified(db, NOTIFICATION_TYPES.dealLeadingEdited, ids, c.rowId, CELL_GROUP_MINUTES);
-      for (const id of ids) if (!skip.has(id)) out.push({ userId: id, key: c.rowId, ctx: { deal: nameOf(data.get(c.rowId), nameKey), columns: c.columns, tableId: p.table_id, rowId: c.rowId } });
+      const last = await lastNotices(db, ids, c.rowId);
+      for (const id of ids) {
+        const prev = last.get(id);
+        const rewrite = prev?.unread && prev.group ? prev : null;
+        const group = rewrite?.group ?? `${c.rowId}:${ev.id}`;
+        const columns = rewrite ? [...rewrite.columns, ...c.columns.filter((n) => !rewrite.columns.includes(n))] : c.columns;
+        out.push({ userId: id, key: group, ctx: { deal: nameOf(data.get(c.rowId), nameKey), columns, tableId: p.table_id, rowId: c.rowId, group } });
+      }
     }
     return out;
   },
-  render: (_ev, _r, by, c) => {
+  render: (ev, _r, by, c) => {
     const x = c as LeadingCtx;
+    // An automation acts under its owner's name; say so (the door adds the channel only for an AI connection).
+    const who = (ev.actor as ActorRef | null)?.via === "automation" ? `${by} (qua Automation)` : by;
     return {
       title: "Deal bạn Leading vừa được sửa",
-      body: `${by} đã sửa ${x.columns.length === 1 ? "cột" : "các cột"} ${x.columns.map((n) => `"${n}"`).join(", ")} ở deal "${x.deal}".`,
+      body: `${who} đã sửa ${x.columns.length === 1 ? "cột" : "các cột"} ${x.columns.map((n) => `"${n}"`).join(", ")} ở deal "${x.deal}".`,
       link: `/quan-ly-deal/${idToPath(x.tableId)}`,
-      data: { row_id: x.rowId, table_id: x.tableId },
+      data: { row_id: x.rowId, table_id: x.tableId, columns: x.columns, group: x.group },
     };
   },
 });
 
 // ---- Kỳ bị khoá hoặc mở lại ------------------------------------------------------------------------------------------------------------------------
+
+/** YYYY-MM of a stored date or datetime cell, read as a Vietnam date (`dateOfCell`); null for a cell that holds no date. */
+const monthOfCell = (key: string): SQL => sql`(CASE WHEN data ->> ${key}::text ~ ${"^\\d{4}-\\d{2}-\\d{2}"} THEN to_char(${dateOfCell(key)}, 'YYYY-MM') END)`;
 
 interface PeriodEv {
   manager_id: string;
@@ -113,16 +170,19 @@ defineNotification({
     const people = deals.keys("nguoi_tham_gia");
     if (people.length === 0) return [];
     const ids = new Set<string>();
+    // The same two things the period lock freezes (datahub/period-guard.ts): a deal whose closing date (role `ngay_chot`) is in the month, and an
+    // instalment whose money arrived (role `ngay_tien_ve`, the received date, not the due date) in the month. Dates are read as Vietnam dates (the guard
+    // reads the first 10 characters of the stored value: the same for a date cell, the UTC date for a datetime cell).
     const kClose = deals.key("ngay_chot");
     if (kClose) {
-      const r = (await db.execute(sql`SELECT id FROM dh_rows WHERE /*scope:system*/ table_id = ${deals.tableId}::uuid AND deleted_at IS NULL AND substr(data ->> ${kClose}::text, 1, 7) = ${p.month}`)).rows as { id: string }[];
+      const r = (await db.execute(sql`SELECT id FROM dh_rows WHERE /*scope:system*/ table_id = ${deals.tableId}::uuid AND deleted_at IS NULL AND ${monthOfCell(kClose)} = ${p.month}`)).rows as { id: string }[];
       for (const x of r) ids.add(x.id);
     }
     const pay = await roleTable(db, p.manager_id, "payments");
     const kIn = pay?.key("ngay_tien_ve");
     const kDeal = pay?.key("deal");
     if (pay && kIn && kDeal) {
-      const r = (await db.execute(sql`SELECT DISTINCT data -> ${kDeal}::text ->> 0 AS deal_id FROM dh_rows WHERE /*scope:system*/ table_id = ${pay.tableId}::uuid AND deleted_at IS NULL AND substr(data ->> ${kIn}::text, 1, 7) = ${p.month}`)).rows as { deal_id: string | null }[];
+      const r = (await db.execute(sql`SELECT DISTINCT data -> ${kDeal}::text ->> 0 AS deal_id FROM dh_rows WHERE /*scope:system*/ table_id = ${pay.tableId}::uuid AND deleted_at IS NULL AND ${monthOfCell(kIn)} = ${p.month}`)).rows as { deal_id: string | null }[];
       for (const x of r) if (x.deal_id) ids.add(x.deal_id);
     }
     if (ids.size === 0) return [];
@@ -164,9 +224,10 @@ defineNotification({
   sourceKey: (ev) => `commission.policy.version:${(ev.payload as RowEvent).table_id}`,
   recipients: async (ev, { db }) => {
     const p = ev.payload as RowEvent;
+    // Cheapest first, as for the Leading type: no history read when the event did not touch the date column.
     if (bySystem(ev) || (await roleSetOfTable(db, p.table_id)) !== "com_policy") return [];
-    const [col] = (await db.execute(sql`SELECT key FROM dh_columns WHERE /*scope:system*/ table_id = ${p.table_id}::uuid AND deleted_at IS NULL AND role = 'hieu_luc_tu' LIMIT 1`)).rows as { key: string }[];
-    if (!col) return [];
+    const col = (await roleColumnsOf(db, p.table_id)).find((c) => c.role === "hieu_luc_tu");
+    if (!col || !touches(p, [col.key])) return [];
     const dates = new Set<string>();
     for (const h of await historyOf(ev, db)) {
       const ch = h.changes.find((c) => c.field === col.key);
@@ -199,7 +260,7 @@ defineNotification({
   },
 });
 
-// ---- Template Deals thay đổi ------------------------------------------------------------------------------------------------------------------------
+// ---- Template Quản lý Deal thay đổi ----------------------------------------------------------------------------------------------------------------
 
 interface TemplateEv {
   template_id: string;
@@ -227,8 +288,8 @@ const CHANGE_TEXT: Record<string, (column: string | null) => string> = {
 defineNotification({
   type: NOTIFICATION_TYPES.dealTemplateChanged,
   category: "deal",
-  label: "Template Deals thay đổi",
-  description: "Người khác sửa template của cây bạn quản lý, hoặc Admin sửa bộ template mặc định của Quản lý Deal.",
+  label: "Template Quản lý Deal thay đổi",
+  description: "Người khác sửa một bảng template của cây bạn quản lý (Deals, Đợt thanh toán, Chính sách com...), hoặc Admin sửa bộ template mặc định của Quản lý Deal.",
   on: ["datahub.template.changed", "system.setting.changed"],
   recipients: async (ev, { db }) => {
     if (ev.event === "system.setting.changed") {
@@ -243,7 +304,7 @@ defineNotification({
   },
   render: (ev, _r, by) => {
     if (ev.event === "system.setting.changed")
-      return { title: "Bộ template mặc định của Quản lý Deal đã đổi", body: `${by} đã sửa bộ template mặc định của Quản lý Deal. Cây tạo sau dùng bộ mới; template của cây đang chạy không đổi.`, link: "/quan-ly-deal/template", data: { key: DEAL_SETTINGS.defaultTemplates.key } };
+      return { title: "Bộ template mặc định của Quản lý Deal đã đổi", body: `${by} đã sửa bộ template mặc định của Quản lý Deal. Cây tạo sau dùng bộ mới. Bảng có trong bộ mà cây đang chạy chưa có sẽ được thêm vào cây đó; bảng cây đã có không đổi.`, link: "/quan-ly-deal/template", data: { key: DEAL_SETTINGS.defaultTemplates.key } };
     const p = ev.payload as TemplateEv;
     return {
       title: "Template của cây vừa được sửa",

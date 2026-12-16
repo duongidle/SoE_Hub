@@ -273,7 +273,7 @@ export async function roleSetOfTable(db: Db, tableId: string): Promise<string | 
 
 /**
  * Of these people, who already got a notification of this type about this row in the last `minutes` (one per person and row in that time: the column option
- * "báo người ở cột X" and "Deal bạn Leading bị người khác sửa").
+ * "báo người ở cột X").
  */
 export async function recentlyNotified(db: Db, type: string, userIds: string[], rowId: string, minutes: number): Promise<Set<string>> {
   if (userIds.length === 0) return new Set();
