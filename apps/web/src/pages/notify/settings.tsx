@@ -225,7 +225,7 @@ export function NotificationSettingsPage() {
       <SettingsSection title="Cách nhận">
         <PushRows />
         <QuietHours />
-        {q.data && <DigestRows data={q.data} save={save} />}
+        {q.data && <DigestRows data={q.data} toggle={(on) => save.mutate({ morning_digest: on })} />}
       </SettingsSection>
       {q.data && <TypeSettings data={q.data} save={(b) => save.mutate(b)} />}
       {me && <DueRules />}
