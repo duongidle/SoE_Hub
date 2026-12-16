@@ -39032,6 +39032,12 @@
                               "name": {
                                 "type": "string"
                               },
+                              "deal_tree": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "columns": {
                                 "type": "array",
                                 "items": {
@@ -39055,6 +39061,7 @@
                             "required": [
                               "id",
                               "name",
+                              "deal_tree",
                               "columns"
                             ],
                             "additionalProperties": false

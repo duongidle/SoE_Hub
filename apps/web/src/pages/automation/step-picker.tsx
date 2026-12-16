@@ -50,7 +50,7 @@ export function StepList({ catalog, triggers, onPick, exclude }: { catalog: Cata
 /** The side panel that shows the step list: where a new step goes, or what to change a step into. */
 export function PickerPanel({ title, catalog, triggers, exclude, onPick, onClose }: { title: string; catalog: Catalog | undefined; triggers: boolean; exclude?: NodeType; onPick: (t: NodeType) => void; onClose: () => void }) {
   return (
-    <aside aria-label={title} data-testid="picker-panel" className="flex h-full w-[380px] shrink-0 flex-col gap-3 overflow-hidden rounded-card bg-card p-4 shadow-surface">
+    <aside aria-label={title} data-testid="picker-panel" className="flex h-full w-[380px] shrink-0 flex-col gap-3 overflow-hidden border-l border-border-soft bg-card p-4">
       <header className="flex items-center justify-between">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         <Button variant="ghost" className="!px-2" aria-label="Đóng" onClick={onClose}><X size={18} aria-hidden /></Button>

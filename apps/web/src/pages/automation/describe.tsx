@@ -19,7 +19,7 @@ export function Describe({ segs, className }: { segs: Seg[]; className?: string 
     <span className={className}>
       {segs.map((s, i) =>
         s.k === "t" ? <span key={i}>{s.s}</span> : s.k === "v" ? <b key={i} className={cn("font-medium text-foreground", s.s === "…" && "text-faint")}>{s.s}</b> : (
-          <span key={i} data-testid="desc-chip" className={cn("mx-px inline-block max-w-full rounded-full border px-1.5 align-baseline text-[11px] leading-[18px]", s.bad ? "border-bad-border bg-bad-bg text-bad" : "border-primary-border bg-primary-soft text-primary")}>{s.s}</span>
+          <span key={i} data-testid="desc-chip" className={cn("mx-px inline-block max-w-full rounded-full border px-1.5 align-baseline text-xs leading-[18px]", s.bad ? "border-bad-border bg-bad-bg text-bad" : "border-primary-border bg-primary-soft text-primary")}>{s.s}</span>
         ),
       )}
     </span>
@@ -38,6 +38,8 @@ export interface Lookups {
   template: (id: unknown) => string;
   connection: (id: unknown) => string;
   person: (id: unknown) => string;
+  /** The Manager of the tree whose Deals table this is (made from the tree's Deals template); null for any other table. */
+  dealTree?: (tableId: unknown) => string | null;
 }
 const isId = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(x);
 
@@ -101,6 +103,7 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
       template: (id) => (!isId(id) ? PENDING : pick(!!templates.data || templates.isError, templates.data?.find((x) => x.id === id)?.name, templates.isError ? "một mẫu" : "mẫu đã xoá")),
       connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data || conns.isError, conns.data?.find((x) => x.id === id)?.name, conns.isError ? "một kết nối" : "kết nối đã xoá")),
       person: (id) => (!isId(id) ? PENDING : people.get(id)?.full_name ?? PENDING),
+      dealTree: (id) => (isId(id) ? named.get(id)?.deal_tree ?? null : null),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog, tables.data, lists.data, lists.isError, forms.data, forms.isError, templates.data, templates.isError, conns.data, conns.isError, people, sig, idsKey, served.isLoading]);
@@ -123,7 +126,7 @@ const showValue = (x: unknown): string => {
 };
 
 /** A big number the way people say it: 500000000 -> "500 triệu", 1500000000 -> "1,5 tỷ" (only for round numbers; others keep the dots). */
-const compactNumber = (s: string): string | null => {
+export const compactNumber = (s: string): string | null => {
   if (!NUM.test(s)) return null;
   const n = Number(s);
   const unit = Math.abs(n) >= 1e9 ? { d: 1e9, w: "tỷ" } : Math.abs(n) >= 1e6 ? { d: 1e6, w: "triệu" } : null;
@@ -137,7 +140,8 @@ export const OP_LABEL: Record<string, string> = { eq: "bằng", neq: "khác", gt
 const UNIT: Record<string, string> = { minute: "phút", hour: "giờ", day: "ngày", week: "tuần", month: "tháng" };
 const WEEKDAY = ["Chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"];
 
-export const stepName = (node: FlowNode, cat: Catalog | undefined): string => (node.label && node.label !== node.id ? node.label : "") || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
+export const stepName = (node: FlowNode, cat: Catalog | undefined, lk?: Lookups): string =>
+  (node.label && node.label !== node.id ? node.label : "") || (node.type === "trigger.row.created" && lk?.dealTree?.(node.config.table_id) ? "Có deal mới" : "") || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
 
 /** The label of a field of a step's output ("Vốn", "Giá trị cũ"); the code of a column is turned into its name. */
 function fieldLabel(fields: OutputField[], path: string, config: Record<string, unknown>, lk: Lookups): string | null {
@@ -242,7 +246,12 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     return keys.length ? [t(": "), v(keys.map((k) => lk.column(c.table_id, k)).join(", "))] : [];
   };
   switch (node.type) {
-    case "trigger.row.created": return [t("Khi có dòng mới ở "), tb(c.table_id)];
+    case "trigger.row.created": {
+      // The Deals table of a tree reads as deals (a person thinks "a new deal", not "a new row of the table Deals").
+      const tree = lk.dealTree?.(c.table_id);
+      if (tree) return brief ? [t("Khi có deal mới")] : [t("Khi có dòng mới ở bảng "), tb(c.table_id), t(` của cây ${tree}`)];
+      return [t("Khi có dòng mới ở "), tb(c.table_id)];
+    }
     case "trigger.row.updated": return [t("Khi dòng ở "), tb(c.table_id), t(" thay đổi"), ...cols(c.columns, c.table_id)];
     case "trigger.row.changed": return [t("Khi có dòng mới hoặc thay đổi ở "), tb(c.table_id), ...cols(c.columns, c.table_id)];
     case "trigger.row.deleted": return [t("Khi dòng ở "), tb(c.table_id), t(" bị xoá")];

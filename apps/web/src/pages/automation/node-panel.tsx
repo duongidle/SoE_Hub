@@ -189,7 +189,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const isTrigger = group === "trigger";
   return (
     <ScopeContext.Provider value={{ flow, nodeId: node.id, catalog, readOnly, lk }}>
-      <aside aria-label="Cấu hình bước" data-testid="node-panel" className="flex h-full w-full flex-col overflow-hidden rounded-card bg-card shadow-surface lg:w-[380px] lg:shrink-0">
+      <aside aria-label="Cấu hình bước" data-testid="node-panel" className="flex h-full w-full flex-col overflow-hidden border-l border-border-soft bg-card lg:w-[380px] lg:shrink-0">
         <header className="flex items-start gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
           <div className="min-w-0 flex-1">
@@ -224,7 +224,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
                       label="Khi bước này lỗi"
                       value={onErr.mode}
                       onChange={(mode) => onPatch({ on_error: mode === "stop" ? undefined : { mode, retries: onErr.retries ?? 3 } })}
-                      items={[{ value: "stop", label: "Dừng lượt chạy", disabled: readOnly }, { value: "skip", label: "Bỏ qua, đi tiếp", disabled: readOnly }, { value: "retry", label: "Thử lại", disabled: readOnly || !def.retryable, title: def.retryable ? undefined : "Bước ghi dữ liệu không tự thử lại" }]}
+                      items={[{ value: "stop", label: "Dừng lượt chạy", disabled: readOnly }, { value: "skip", label: "Bỏ qua, đi tiếp", disabled: readOnly }, ...(def.retryable || onErr.mode === "retry" ? [{ value: "retry" as const, label: "Thử lại", disabled: readOnly }] : [])]}
                     />
                     {onErr.mode === "retry" && (
                       <label className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -135,10 +135,10 @@ export const cloneNode = (flow: Flow, id: string): FlowNode | null => {
 
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
 
-export const NODE_W = 300;
-export const NODE_H = 84;
+export const NODE_W = 280;
+export const NODE_H = 88;
 export const COL_GAP = 56;
-export const ROW_GAP = 72;
+export const ROW_GAP = 80;
 export const END_H = 32;
 const TOP = 16;
 

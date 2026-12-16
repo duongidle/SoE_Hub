@@ -13,7 +13,7 @@ import { RunsList } from "./run-list";
 import { FlowCanvas, type CanvasApi } from "./canvas";
 import { NodePanel } from "./node-panel";
 import { stepNumbers, triggerOf } from "./model";
-import { describeNode, useLookups } from "./describe";
+import { describeNode, stepName, useLookups } from "./describe";
 
 const noop = () => undefined;
 
@@ -22,11 +22,11 @@ export function FlowViewer({ flow, catalog, automationId }: { flow: Flow; catalo
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<"setup" | "check">("setup");
   const lk = useLookups([flow], catalog);
-  const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk) : []; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
+  const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk) : []; }, title: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? stepName(n, catalog, lk) : ""; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
   const node = flow.nodes.find((n) => n.id === sel) ?? null;
   return (
-    <div className="flex min-h-0 flex-1 gap-3">
-      <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
+    <div className="flex min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft">
+      <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden bg-workspace">
         {triggerOf(flow) ? <FlowCanvas api={api} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
       </div>
       {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} number={stepNumbers(flow, catalog).get(node.id) ?? null} sample={null} onChangeSample={noop} step={null} onTestNode={noop} testing={false} tab={tab} onTab={setTab} />}

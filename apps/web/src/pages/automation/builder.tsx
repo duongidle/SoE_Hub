@@ -18,7 +18,7 @@ import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { AU, auKeys, checkPublish, getAutomation, publish, saveDraft, setStatus, testDraft, useCatalog, type AutoDetail, type PublishResult, type TestResult } from "./api";
 import { FlowCanvas, type CanvasApi, type FocusRequest, type RunMark } from "./canvas";
-import { describeNode, useLookups } from "./describe";
+import { describeNode, stepName, useLookups } from "./describe";
 import { changeType, cloneNode, flowWithTrigger, hasBranches, insertAt, newNodeId, patchNode, removeNode, slotsOf, stepNumbers, triggerOf } from "./model";
 import { NodePanel, type SampleCard } from "./node-panel";
 import { SettingsTab } from "./settings-tab";
@@ -32,7 +32,7 @@ import { downloadExport } from "./transfer";
 
 const TABS = [{ value: "flow", label: "Luồng" }, { value: "runs", label: "Lượt chạy" }, { value: "versions", label: "Phiên bản" }, { value: "settings", label: "Cài đặt" }] as const;
 type Tab = (typeof TABS)[number]["value"];
-const TAB_DEFAULT = { tab: "flow" as string, step: "" };
+const TAB_DEFAULT = { tab: "flow" as string, step: "", status: "all" as string };
 
 /** The same JSON whatever the order of keys (the server returns jsonb, which sorts them). */
 export const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
@@ -104,7 +104,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const [published, setPublished] = useState<PublishResult | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [jump, setJump] = useState<FocusRequest | null>(null);
-  useReportSave("automation-draft", saveState, { prefix: "Đã lưu nháp lúc" });
+  useReportSave("automation-draft", saveState, { prefix: "Đã lưu" });
   useEffect(() => { if (tabState.step) setTab({ step: "" }); /* the step of the address was read once */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- saving the draft: a short wait after the last edit, one save at a time, a conflict stops it ---------------------------------------
@@ -226,6 +226,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const canvasApi: CanvasApi = {
     catalog, flow, selected, issues, marks, trial: trial.nodes, walked: trial.walked, readOnly, canPaste: !!clip,
     describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; },
+    title: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? stepName(n, catalog, lk) : ""; },
     adding: picker?.kind === "insert" ? { parent: picker.parent, slot: picker.slot } : null,
     onSelect: select,
     onAdd: (parent, slot) => { setSelected(null); setPicker({ kind: "insert", parent, slot }); },
@@ -336,11 +337,11 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const sampleCard: SampleCard | null = sampleSubject ? { name: sampleSubject, source: trig?.type === "trigger.webhook" ? "Nội dung mẫu của webhook" : `Dòng mẫu của bảng ${typeof trig?.config.table_id === "string" ? lk.table(trig.config.table_id) : "…"}` } : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="automation-builder">
+    <div className="-mx-4 -my-4 flex min-h-0 flex-1 flex-col sm:-mx-6" data-testid="automation-builder">
       <PageTitle actions={actions}>{detail.name}</PageTitle>
-      <div className="flex items-end justify-between gap-4 border-b border-border-soft">
-        <UnderlineTabs className="!border-b-0" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.value === "runs" && detail.fail_streak > 0 ? <>{t.label}<span className="rounded-full bg-bad-bg px-1.5 text-xs font-medium text-bad" data-testid="tab-runs-fails">{detail.fail_streak} lỗi</span></> : t.label, testid: `tab-${t.value}` }))} />
-        <div className="flex items-center gap-3 pb-1.5">
+      <div className="flex items-end justify-between gap-4 border-b border-border-soft bg-card px-4 sm:px-6">
+        <UnderlineTabs className="!border-b-0 [&>button]:sm:!min-h-12" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.value === "runs" && detail.fail_streak > 0 ? <>{t.label}<span className="rounded-full bg-bad-bg px-1.5 text-xs font-medium text-bad" data-testid="tab-runs-fails">{detail.fail_streak} lỗi</span></> : t.label, testid: `tab-${t.value}` }))} />
+        <div className="flex items-center gap-3 pb-2.5">
           {cur.published_version != null && (
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="auto-version-note">
               <History size={14} aria-hidden />
@@ -352,20 +353,20 @@ function Builder({ detail }: { detail: AutoDetail }) {
         </div>
       </div>
       {conflict && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[12px] border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn" data-testid="conflict">
+        <div role="alert" className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn sm:mx-6" data-testid="conflict">
           Bản nháp đã được sửa ở nơi khác, nên bản của bạn chưa lưu.
           <Button variant="secondary" onClick={() => void reload()}>Tải lại bản mới</Button>
         </div>
       )}
-      {!canEdit && <p className="rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="readonly-note">{detail.kind === "tree" ? "Chỉ Admin hoặc chủ cây sửa được." : "Chỉ người tạo sửa được."}</p>}
+      {!canEdit && <p className="mx-4 mt-3 rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground sm:mx-6" data-testid="readonly-note">{detail.kind === "tree" ? "Chỉ Admin hoặc chủ cây sửa được." : "Chỉ người tạo sửa được."}</p>}
       {tab === "flow" && (
-        <div className="flex min-h-0 flex-1 gap-3">
-          <div className="flex min-h-[420px] min-w-0 flex-1 flex-col gap-2">
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-[420px] min-w-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1 overflow-hidden bg-workspace">
             {trig ? (
               <>
                 <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}`} inset={STORY_W + 32} /></div>
-                <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs" })} />
+                <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs", status: "failed" })} />
                 {result && (
                   <div className="absolute left-[292px] right-4 top-4 z-10 flex min-h-10 flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-4 py-1.5 text-sm shadow-surface" data-testid="test-banner" role="status">
                     <span className="min-w-0 truncate">Chạy thử với <b className="font-medium">{sampleSubject ?? "dữ liệu mẫu"}</b>, không lưu dữ liệu</span>
@@ -432,9 +433,13 @@ function Builder({ detail }: { detail: AutoDetail }) {
           ) : null}
         </div>
       )}
-      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} />}
-      {tab === "runs" && <RunsTab automationId={id} />}
-      {tab === "settings" && <SettingsTab detail={cur} canEdit={canEdit} />}
+      {tab !== "flow" && (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6">
+          {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} />}
+          {tab === "runs" && <RunsTab automationId={id} />}
+          {tab === "settings" && <SettingsTab detail={cur} canEdit={canEdit} />}
+        </div>
+      )}
 
       {testOpen && <TestDialog flow={flow} onClose={() => setTestOpen(false)} busy={run.isPending} error={run.error} onRun={(sample) => run.mutate({ sample })} />}
       {removing && <ConfirmDialog title="Xoá bước và các nhánh" message="Bước này có nhiều nhánh. Xoá sẽ xoá cả các bước nằm trong nhánh." confirmLabel="Xoá cả nhánh" onConfirm={() => { doRemove(removing, true); setRemoving(null); }} onClose={() => setRemoving(null)} />}

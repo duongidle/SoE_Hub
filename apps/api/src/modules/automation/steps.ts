@@ -134,7 +134,10 @@ const decide = (cfg: Record<string, unknown>, env: StepEnv): boolean => {
 
 const condition: StepFn = async (env, _n, cfg) => {
   const result = decide(cfg, env);
-  return { output: { result }, handle: result ? "true" : "false" };
+  // A "rules" condition keeps the values it compared (the builder says "Đúng: 820 triệu ≥ 500 triệu"); a formula has no values to show.
+  const spec = cfg.condition as { mode?: string } | undefined;
+  const input = spec?.mode === "rules" ? { condition: resolveDeep(spec, env.data) } : undefined;
+  return { output: { result }, handle: result ? "true" : "false", ...(input ? { input } : {}) };
 };
 const filter: StepFn = async (env, _n, cfg) => {
   const result = decide(cfg, env);

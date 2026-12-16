@@ -276,7 +276,7 @@ export const useTableNames = (ids: string[]) =>
     queryKey: [AU, "table-names", ids.join()],
     enabled: ids.length > 0,
     staleTime: 60_000,
-    queryFn: () => api<{ tables: { id: string; name: string; columns: { key: string; name: string }[] }[] }>("GET", `/automation-table-names?table_ids=${ids.join(",")}`).then((r) => r.tables),
+    queryFn: () => api<{ tables: { id: string; name: string; deal_tree: string | null; columns: { key: string; name: string }[] }[] }>("GET", `/automation-table-names?table_ids=${ids.join(",")}`).then((r) => r.tables),
   });
 export const useTableColumns = (tableId: string | null | undefined) => useQuery({ queryKey: [AU, "columns", tableId], enabled: !!tableId, staleTime: 60_000, queryFn: () => getTable(tableId!).then((t) => t.columns) });
 export const useFormList = () => useQuery({ queryKey: [AU, "forms"], staleTime: 60_000, queryFn: () => listForms(false) });

@@ -1,13 +1,13 @@
-import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, Handle, getSmoothStepPath, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, getSmoothStepPath, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Check, Circle, CircleAlert, ClipboardPaste, Copy, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
+import { Check, Circle, CircleAlert, ClipboardPaste, Copy, Maximize2, Minus, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
-import { Describe, stepName, type Seg } from "./describe";
+import { Describe, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
 import { labelOf } from "./schema-form";
 import type { NodeTrial } from "./trial";
@@ -30,6 +30,8 @@ export interface CanvasApi {
   canPaste: boolean;
   /** The sentence of a step (names come from the lookups; "…" while they load). */
   describe: (id: string) => Seg[];
+  /** The name of a step (its own name, or the kind's; a new row in a tree's Deals table is "Có deal mới"). */
+  title: (id: string) => string;
   /** The "+" being used: it stays lit while the step list is open in the side panel. */
   adding?: { parent: string; slot: string } | null;
   onSelect: (id: string | null) => void;
@@ -70,49 +72,55 @@ function StepCard({ id }: NodeProps) {
   const isTrigger = group === "trigger";
   const number = c.numbers.get(id);
   const segs = c.describe(id);
+  const title = c.title(id);
+  const selected = c.selected === id;
+  const showIssue = bad.length > 0 && !mark && !tr;
   return (
     <div
       data-testid="flow-node"
       data-node-id={id}
       data-type={node.type}
       data-mark={mark}
-      style={{ width: NODE_W, height: NODE_H }}
+      style={{ width: NODE_W }}
       className={cn(
-        "group relative flex cursor-pointer items-center gap-3 rounded-[14px] border bg-card px-3 py-2.5 shadow-surface transition-[border-color,box-shadow]",
-        c.selected === id ? "border-primary" : "border-border-soft hover:border-primary-border hover:shadow-surface-hover",
-        tr?.state === "ok" && "!border-ok-border",
-        tr?.state === "failed" && "!border-bad-border",
+        "group relative cursor-pointer rounded-[14px] border bg-card shadow-surface transition-[border-color,box-shadow]",
+        selected ? "border-primary ring-1 ring-primary" : "border-border-soft hover:border-primary-border hover:shadow-surface-hover",
+        showIssue && !selected && "!border-bad-border",
+        tr?.state === "ok" && "!border-ok-border ring-1 ring-ok-border",
+        tr?.state === "failed" && "!border-bad-border ring-1 ring-bad-border",
         tr?.state === "off" && "opacity-50",
         !tr && mark === "succeeded" && "!border-ok-border",
         !tr && mark === "failed" && "!border-bad-border",
       )}
     >
       <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
-      <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={node.type} group={group} size={18} /></span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          {isTrigger ? <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold leading-4 tracking-wide text-primary">KHI</span> : <span data-testid="step-number" className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-xs font-semibold tabular-nums text-muted-foreground">{number}</span>}
-          <span className="truncate text-sm font-semibold text-foreground">{stepName(node, c.catalog)}</span>
+      <div style={{ height: NODE_H }} className="flex items-start gap-3 px-3 py-3">
+        <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={node.type} group={group} size={18} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 pr-7">
+            {isTrigger ? <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold leading-4 tracking-wide text-primary">KHI</span> : <span data-testid="step-number" className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-xs font-semibold tabular-nums text-muted-foreground">{number}</span>}
+            <span className="truncate text-sm font-semibold text-foreground">{title}</span>
+          </div>
+          <p data-testid="step-sentence" className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]"><Describe segs={segs} /></p>
         </div>
-        <p data-testid="step-sentence" className="mt-0.5 line-clamp-2 text-xs leading-[17px] text-muted-foreground [overflow-wrap:anywhere]"><Describe segs={segs} /></p>
       </div>
-      {bad.length > 0 && !mark && !tr && (
+      {showIssue && (
         <Tip label={bad.map((b) => b.message).join(" ")}>
-          <div data-testid="node-issue" className="absolute left-0 right-0 top-full -mt-px flex items-center gap-1.5 rounded-b-[14px] border border-t-0 border-bad-border bg-bad-bg px-3 py-1 text-xs font-medium text-bad">
+          <div data-testid="node-issue" className="flex items-center gap-1.5 rounded-b-[13px] border-t border-bad-border bg-bad-bg px-3 py-1.5 text-sm font-medium text-bad">
             <CircleAlert size={14} aria-hidden className="shrink-0" />
             <span className="truncate">{issueLine(node.type, bad[0]!)}{bad.length > 1 ? ` (+${bad.length - 1})` : ""}</span>
           </div>
         </Tip>
       )}
       {tr && (
-        <div data-testid="node-trial" data-state={tr.state} className={cn("absolute left-0 right-0 top-full -mt-px flex items-center gap-1.5 rounded-b-[14px] border border-t-0 bg-card px-3 py-1 text-xs font-medium", tr.state === "ok" && "border-ok-border text-ok", tr.state === "failed" && "border-bad-border bg-bad-bg text-bad", tr.state === "off" && "border-border-soft text-muted-foreground")}>
+        <div data-testid="node-trial" data-state={tr.state} className={cn("flex items-center gap-1.5 rounded-b-[13px] border-t px-3 py-1.5 text-sm font-medium", tr.state === "ok" && "border-ok-border bg-ok-bg text-ok", tr.state === "failed" && "border-bad-border bg-bad-bg text-bad", tr.state === "off" && "border-border-soft text-muted-foreground")}>
           {tr.state === "ok" ? <Check size={14} aria-hidden className="shrink-0" /> : tr.state === "failed" ? <CircleAlert size={14} aria-hidden className="shrink-0" /> : <Circle size={14} aria-hidden className="shrink-0" />}
           <span className="truncate">{tr.line}</span>
         </div>
       )}
-      {!c.readOnly && !mark && (
-        <span className="nodrag nopan -mr-1 -mt-1 shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
-          <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${stepName(node, c.catalog)}`} data-testid="node-menu" className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
+      {!c.readOnly && (
+        <span className="nodrag nopan absolute right-2 top-2.5" onClick={(e) => e.stopPropagation()}>
+          <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${title}`} data-testid="node-menu" className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
             <MenuItem data-testid="node-change" onSelect={() => c.onChange(id)}><Repeat2 size={16} aria-hidden /> Đổi bước</MenuItem>
             <MenuItem data-testid="node-duplicate" disabled={isTrigger} onSelect={() => c.onDuplicate(id)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
             <MenuItem data-testid="node-paste" disabled={!c.canPaste} onSelect={() => c.onPaste(id)}><ClipboardPaste size={16} aria-hidden /> Dán sau</MenuItem>
@@ -136,14 +144,14 @@ function EndPill() {
 }
 
 /** The "+" on an edge: asks the builder to open the step list in the side panel for this slot. */
-function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; walked?: boolean }>>) {
+function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; walked?: boolean; dashed?: boolean }>>) {
   const c = useCanvas();
   const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 12 });
   const branch = data?.branch ?? null;
   const on = !!data && c.adding?.parent === data.parent && c.adding.slot === data.slot;
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke: data?.walked ? "var(--color-ok-dot)" : "var(--color-border)", strokeWidth: data?.walked ? 2 : 1.5 }} />
+      <BaseEdge id={id} path={path} style={{ stroke: data?.walked ? "var(--color-ok-dot)" : "var(--color-border)", strokeWidth: data?.walked ? 2 : 1.5, ...(data?.dashed ? { strokeDasharray: "5 4" } : {}) }} />
       <EdgeLabelRenderer>
         <div className="nodrag nopan absolute flex items-center gap-1.5" style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}>
           {branch && <span className="rounded-full border border-border-soft bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="branch-label">{branch}</span>}
@@ -158,6 +166,23 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   );
 }
 
+/** "− 100% + ⤢": one row at the bottom left of the picture. */
+function ZoomBar() {
+  const rf = useReactFlow();
+  const { zoom } = useViewport();
+  const btn = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground";
+  return (
+    <Panel position="bottom-left" className="!m-4">
+      <div className="flex items-center gap-0.5 rounded-[12px] border border-border-soft bg-card px-1 py-1 shadow-surface" data-testid="zoom-bar">
+        <button type="button" className={btn} aria-label="Thu nhỏ" onClick={() => void rf.zoomOut({ duration: 150 })}><Minus size={16} aria-hidden /></button>
+        <span className="min-w-12 text-center text-sm tabular-nums text-muted-foreground" data-testid="zoom-percent">{Math.round(zoom * 100)}%</span>
+        <button type="button" className={btn} aria-label="Phóng to" onClick={() => void rf.zoomIn({ duration: 150 })}><Plus size={16} aria-hidden /></button>
+        <button type="button" className={btn} aria-label="Vừa khung" onClick={() => void rf.fitView({ maxZoom: 1, padding: 0.15, duration: 200 })}><Maximize2 size={16} aria-hidden /></button>
+      </div>
+    </Panel>
+  );
+}
+
 /** The text of a step is never smaller than this (a flow that does not fit is scrolled, not shrunk). */
 const MIN_ZOOM = 0.8;
 /** Width kept free on the left for the zoom buttons. */
@@ -169,7 +194,7 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
   const rf = useReactFlow();
   const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog), [api.flow, api.catalog]);
   const nodes: Node[] = useMemo(() => placed.map((p) => ({ id: p.id, type: p.kind, position: { x: p.x, y: p.y }, data: {}, draggable: false, selectable: false, connectable: false, ...(p.kind === "step" ? { style: { width: NODE_W } } : {}) })), [placed]);
-  const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null, walked: !!api.walked?.has(l.target) } })), [links, api.walked]);
+  const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null, walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target) } })), [links, api.walked, api.trial]);
   const numbers = useMemo(() => { const m = new Map<string, number>(); let n = 0; for (const p of placed) if (p.kind === "step") m.set(p.id, n++); return m; }, [placed]);
   const count = api.flow.nodes.length;
   const fitted = useRef(false);
@@ -245,7 +270,7 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
         aria-label="Luồng automation"
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--color-border)" />
-        <Controls showInteractive={false} position="bottom-left" />
+        <ZoomBar />
       </ReactFlow>
     </Ctx.Provider>
   );

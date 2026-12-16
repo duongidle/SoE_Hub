@@ -27,6 +27,13 @@ describe("trialOf: what a trial run did to each step", () => {
     expect(t.failedNumber).toBe(2);
   });
   it("is empty without a result", () => expect(trialOf(flow, catalog, null).nodes.size).toBe(0));
+  it("says what a condition compared, with the numbers as people say them", () => {
+    const rule = (left: unknown, op = "gte") => ({ condition: { mode: "rules", match: "all", rules: [{ left, op, right: "500000000" }] } });
+    const run = (input: unknown, result: boolean) => trialOf(flow, catalog, { status: "succeeded", reason: null, rolled_back: true, steps: [step("t1", "succeeded"), { ...step("c1", "succeeded", { result }), input }] } as TestResult).nodes.get("c1")?.line;
+    expect(run(rule("820000000"), true)).toBe("Đúng: 820 triệu ≥ 500 triệu");
+    expect(run(rule(300000000), false)).toBe("Không đúng: 300 triệu, cần ≥ 500 triệu");
+    expect(run({ condition: { mode: "formula", formula: "1" } }, true)).toBe("Đúng, đi nhánh Nếu đúng");
+  });
 });
 
 describe("sample values", () => {

@@ -10,7 +10,7 @@ import { makeApp, type TestApp } from "./helpers";
 let t: TestApp;
 let org: Org;
 type Who = ReturnType<typeof as>;
-let userA1: Who, userB1: Who;
+let userA1: Who, userB1: Who, mgrA: Who;
 let deps: RunnerDeps;
 
 beforeAll(async () => {
@@ -18,6 +18,8 @@ beforeAll(async () => {
   org = await seedOrg(t);
   userA1 = as(t, org.userA1.id);
   userB1 = as(t, org.userB1.id);
+  mgrA = as(t, org.mgrA.id);
+  await unlimit(t, org.mgrA.id);
   await unlimit(t, org.userA1.id);
   await unlimit(t, org.userB1.id);
   deps = { db: t.c.db.db, executor: t.c.executor, registry: t.c.registry, logger: t.c.logger, retryBaseMs: 1 };
@@ -78,6 +80,39 @@ describe("table names for the sentences (13I-3)", () => {
     expect(a.tables[0]!.columns.map((c) => c.name)).toEqual(expect.arrayContaining(["Tên", "Ghi chú"]));
     expect((await names(userB1, [mine.tableId])).tables).toEqual([]);
     expect((await names(userA1, ["not-an-id"])).tables).toEqual([]);
+  });
+});
+
+describe("Deals table of a tree (13I-4)", () => {
+  it("table_names says which table is the Deals table of which tree (made from the Deals template)", async () => {
+    const tpl = await mgrA("datahub.template.create", { name: "Deals 13I4", kind: "shared", role_set: "deals" });
+    const ordinary = await table(mgrA);
+    const a = await mgrA("automation.automation.create", { kind: "tree", name: "Deal mới 13I4", flow: { nodes: [node("t1", "trigger.row.created", { table_id: tpl.master_table_id }), node("t2", "trigger.row.created", { table_id: ordinary.tableId })], edges: [] } });
+    expect(a.id).toBeTruthy();
+    const r = (await mgrA("automation.automation.table_names", { table_ids: [tpl.master_table_id, ordinary.tableId].join(",") })) as { tables: { id: string; deal_tree: string | null }[] };
+    expect(r.tables.find((x) => x.id === tpl.master_table_id)?.deal_tree).toBe(org.mgrA.name);
+    expect(r.tables.find((x) => x.id === ordinary.tableId)?.deal_tree).toBeNull();
+  });
+});
+
+describe("condition keeps what it compared (13I-4)", () => {
+  it("a trial run of a rules condition records the values with the variables filled in; a formula records none", async () => {
+    const m = await table(userA1);
+    const key = m.cols["Tên"]!.key;
+    const row = await userA1("datahub.row.create", { table_id: m.tableId, data: { [key]: "820000000" } });
+    const flowOf = (condition: unknown) => ({ nodes: [node("t1", "trigger.row.created", { table_id: m.tableId }), node("c1", "logic.condition", { condition })], edges: [edge("t1", "c1")] });
+    const stepOf = async (condition: unknown) => {
+      const a = await userA1("automation.automation.create", { kind: "personal", name: `Điều kiện ${randomUUID().slice(0, 6)}`, flow: flowOf(condition) });
+      const r = await userA1("automation.draft.test", { id: a.id, sample: { row_id: row.id } });
+      return r.steps.find((s: { node_id: string }) => s.node_id === "c1") as { input: unknown; output: { result: boolean } };
+    };
+    const rules = await stepOf({ mode: "rules", match: "all", rules: [{ left: `{t1.row.${key}}`, op: "gte", right: "500000000" }] });
+    expect(rules.output.result).toBe(true);
+    expect(JSON.stringify(rules.input)).toContain("820000000");
+    expect(JSON.stringify(rules.input)).toContain("500000000");
+    expect(JSON.stringify(rules.input)).not.toContain("t1.row");
+    const formula = await stepOf({ mode: "formula", formula: "1 = 1" });
+    expect(formula.input ?? null).toBeNull();
   });
 });
 

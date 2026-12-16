@@ -1,7 +1,7 @@
 import type { Flow } from "@soe/shared";
 import { describe, expect, it } from "vitest";
 import type { AutoSummary, Catalog } from "@/pages/automation/api";
-import { plain, type Lookups } from "@/pages/automation/describe";
+import { describeNode, plain, stepName, type Lookups } from "@/pages/automation/describe";
 import { healthOf } from "@/pages/automation/list";
 import { storyBrief } from "@/pages/automation/story";
 
@@ -18,6 +18,21 @@ const n = (id: string, type: string, config: Record<string, unknown> = {}) => ({
 
 const cond = (id: string, left: string, op: string, right: string) => n(id, "logic.condition", { condition: { mode: "rules", match: "all", rules: [{ left, op, right }] } });
 const e = (source: string, target: string, handle: "true" | "false" | null = null) => ({ source, target, handle });
+
+describe("the Deals table of a tree reads as deals", () => {
+  const deals: Lookups = { ...lk, dealTree: (id) => (id === "D" ? "Mai Hà" : null) };
+  const t1 = n("t1", "trigger.row.created", { table_id: "D" });
+  it("says the table and the tree in a card, and \"deal mới\" in a chip", () => {
+    expect(plain(describeNode(t1, { nodes: [t1], edges: [] } as unknown as Flow, deals))).toBe("Khi có dòng mới ở bảng Bảng D của cây Mai Hà");
+    expect(plain(describeNode(t1, { nodes: [t1], edges: [] } as unknown as Flow, deals, { brief: true }))).toBe("Khi có deal mới");
+    expect(stepName(t1, catalog, deals)).toBe("Có deal mới");
+  });
+  it("leaves any other table alone", () => {
+    const o = n("t1", "trigger.row.created", { table_id: "X" });
+    expect(plain(describeNode(o, { nodes: [o], edges: [] } as unknown as Flow, deals, { brief: true }))).toBe("Khi có dòng mới ở Bảng X");
+    expect(stepName(o, catalog, deals)).toBe("Dòng mới");
+  });
+});
 
 describe("storyBrief: what the flow does, in one short paragraph", () => {
   it("is empty without a trigger, and follows a straight flow in order", () => {

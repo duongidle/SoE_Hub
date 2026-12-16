@@ -107,7 +107,7 @@ export function RunDetailPage() {
   const catalog: Catalog | undefined = catalogQ.data;
   const node = flow?.nodes.find((n) => n.id === sel) ?? null;
   const nodeTitle = node ? stepName(node, catalog) : "";
-  const canvasApi: CanvasApi | null = flow ? { catalog, flow, selected: sel, issues: [], marks, readOnly: true, canPaste: false, describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop } : null;
+  const canvasApi: CanvasApi | null = flow ? { catalog, flow, selected: sel, issues: [], marks, readOnly: true, canPaste: false, describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; }, title: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? stepName(n, catalog, lk) : ""; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop } : null;
   const failedNode = flow ? (run.steps.find((s) => s.status === "failed")?.node_id ?? null) : null;
   const live = ["queued", "running", "waiting"].includes(run.status);
   const canRetry = ["failed", "cancelled", "skipped"].includes(run.status);

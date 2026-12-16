@@ -1,5 +1,6 @@
 import type { Flow } from "@soe/shared";
 import type { Catalog, TestResult, TestStep } from "./api";
+import { compactNumber } from "./describe";
 import { stepErrorText } from "./io-table";
 import { kidsOf, nodeMap, parentOf, slotsOf, stepNumbers } from "./model";
 
@@ -49,6 +50,20 @@ export function subjectOf(step: TestStep | undefined): string | null {
   return null;
 }
 
+const SYMBOL: Record<string, string> = { eq: "=", neq: "≠", gt: ">", gte: "≥", lt: "<", lte: "≤" };
+const WORD: Record<string, string> = { contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", in: "nằm trong" };
+/** What a condition compared, from the values the server filled in ("820 triệu ≥ 500 triệu"); null for a formula or several rules. */
+export function comparisonOf(input: unknown): { left: string; op: string; right: string } | null {
+  const c = isObj(input) && isObj(input.condition) ? input.condition : null;
+  if (!c || c.mode !== "rules" || !Array.isArray(c.rules) || c.rules.length !== 1 || !isObj(c.rules[0])) return null;
+  const r = c.rules[0];
+  const show = (x: unknown): string => (typeof x === "number" ? compactNumber(String(x)) ?? x.toLocaleString("vi-VN") : typeof x === "string" ? compactNumber(x) ?? (sampleText(x) ?? "trống") : sampleText(x) ?? "trống");
+  const op = typeof r.op === "string" ? r.op : "eq";
+  const sym = SYMBOL[op];
+  if (!sym && !WORD[op] && op !== "empty" && op !== "not_empty") return null;
+  return { left: show(r.left), op: sym ?? WORD[op] ?? (op === "empty" ? "là trống" : "có giá trị"), right: op === "empty" || op === "not_empty" ? "" : show(r.right) };
+}
+
 /** The last record of each step (a step in a loop ran many times; a failure wins). */
 function lastByNode(steps: TestStep[]): Map<string, TestStep> {
   const m = new Map<string, TestStep>();
@@ -93,7 +108,8 @@ export function trialOf(flow: Flow, catalog: Catalog | undefined, result: TestRe
       const name = subjectOf(s);
       line = name ? `${n.type.startsWith("trigger.deal") ? "Deal" : "Dòng"} ${name}` : "Đã đọc dữ liệu mẫu";
     } else if (isObj(s.output) && typeof s.output.result === "boolean" && slotsOf(catalog, n.type).length > 1) {
-      line = s.output.result ? "Đúng, đi nhánh Nếu đúng" : "Không đúng, đi nhánh Nếu không";
+      const cmp = comparisonOf(s.input);
+      line = s.output.result ? (cmp ? `Đúng: ${cmp.left} ${cmp.op} ${cmp.right}`.trim() : "Đúng, đi nhánh Nếu đúng") : cmp ? `Không đúng: ${cmp.left}, cần ${cmp.op} ${cmp.right}`.trim() : "Không đúng, đi nhánh Nếu không";
     } else if (s.status === "skipped") line = "Bỏ qua";
     out.nodes.set(n.id, { state: "ok", line });
   }

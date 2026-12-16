@@ -101,10 +101,12 @@ export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
   return useMemo(() => {
     if (!scope) return [];
     const look: ExpandLookups = { columns: new Map(tableIds.map((id, i) => [id, cols[i]?.data ?? []])), operations: new Map(opNames.map((n, i) => [n, ops[i]?.data?.output_schema ?? null])) };
-    return nodes.map((node) => {
+    const items = nodes.map((node) => {
       const def = defOf(scope.catalog, node.type);
-      return { node, title: stepName(node, scope.catalog), fields: expand(def?.output_fields ?? [], node.config, look) };
+      return { node, title: stepName(node, scope.catalog, scope.lk), fields: expand(def?.output_fields ?? [], node.config, look) };
     });
+    // The trigger first (as the flow reads), then the steps nearest to this one.
+    return [...items.filter((i) => i.node.type.startsWith("trigger.")), ...items.filter((i) => !i.node.type.startsWith("trigger."))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope?.flow, scope?.nodeId, scope?.catalog, colSig, opSig]);
 }
@@ -167,7 +169,10 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
       }
     >
       <div className="flex flex-col gap-2">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trường" aria-label="Tìm dữ liệu" className="!min-h-9 !text-sm" />
+        <div className="relative">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trường" aria-label="Tìm dữ liệu" className="!min-h-9 !pr-12 !text-sm" />
+          <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint">Esc</span>
+        </div>
         {items.length === 0 ? (
           <p className="px-1 py-2 text-xs text-muted-foreground">Chưa có bước nào phía trên để lấy dữ liệu.</p>
         ) : (
