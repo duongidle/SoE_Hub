@@ -31,7 +31,7 @@ export function RowPicker({ tableId, value, onChange }: { tableId: string; value
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm dòng" aria-label="Tìm dòng mẫu" />
       <div role="listbox" aria-label="Dòng mẫu" className="max-h-56 overflow-y-auto rounded-[10px] border border-border-soft">
         {(rows.data ?? []).map((r) => (
-          <button key={r.id} type="button" role="option" aria-selected={value === r.id} onClick={() => onChange(r.id)} data-testid="sample-row" className={cn("flex w-full items-center px-3 py-2 text-left text-[13px] hover:bg-primary-soft", value === r.id && "bg-primary-soft font-medium text-primary")}>
+          <button key={r.id} type="button" role="option" aria-selected={value === r.id} onClick={() => onChange(r.id)} data-testid="sample-row" className={cn("flex w-full items-center px-3 py-2 text-left text-sm hover:bg-primary-soft", value === r.id && "bg-primary-soft font-medium text-primary")}>
             <span className="truncate">{label(r)}</span>
           </button>
         ))}

@@ -38194,6 +38194,9 @@
                                   "type": {
                                     "type": "string"
                                   },
+                                  "label": {
+                                    "type": "string"
+                                  },
                                   "config": {
                                     "type": "object",
                                     "propertyNames": {
@@ -38223,6 +38226,9 @@
                                   "type": "string"
                                 },
                                 "type": {
+                                  "type": "string"
+                                },
+                                "label": {
                                   "type": "string"
                                 },
                                 "config": {
@@ -38620,6 +38626,9 @@
                                 "type": {
                                   "type": "string"
                                 },
+                                "label": {
+                                  "type": "string"
+                                },
                                 "config": {
                                   "type": "object",
                                   "propertyNames": {
@@ -38649,6 +38658,9 @@
                                 "type": "string"
                               },
                               "type": {
+                                "type": "string"
+                              },
+                              "label": {
                                 "type": "string"
                               },
                               "config": {
@@ -38972,6 +38984,155 @@
         ]
       }
     },
+    "/api/v1/automation-table-names": {
+      "get": {
+        "operationId": "automation.automation.table_names",
+        "summary": "Tên bảng và tên cột để viết câu mô tả bước (\"Khi có deal mới ở Deals\"), cho các bảng mà automation tôi thấy đang dùng.",
+        "description": "`table_ids`: các mã bảng, cách nhau dấu phẩy (tối đa 50). Chỉ trả bảng được nhắc tới trong bản nháp hoặc bản đã phát hành của một automation tôi thấy (bảng Deals của cây không nằm trong Datahub của mọi người xem automation); mã khác bị bỏ qua.",
+        "tags": [
+          "automation"
+        ],
+        "x-command-name": "automation.automation.table_names",
+        "x-ai-allowed": true,
+        "x-permission": "automation:automation:use",
+        "parameters": [
+          {
+            "name": "table_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "tables": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "columns"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "tables"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/automations/{id}": {
       "get": {
         "operationId": "automation.automation.get",
@@ -39148,6 +39309,9 @@
                                 "type": {
                                   "type": "string"
                                 },
+                                "label": {
+                                  "type": "string"
+                                },
                                 "config": {
                                   "type": "object",
                                   "propertyNames": {
@@ -39177,6 +39341,9 @@
                                 "type": "string"
                               },
                               "type": {
+                                "type": "string"
+                              },
+                              "label": {
                                 "type": "string"
                               },
                               "config": {
@@ -39620,6 +39787,9 @@
                                 "type": {
                                   "type": "string"
                                 },
+                                "label": {
+                                  "type": "string"
+                                },
                                 "config": {
                                   "type": "object",
                                   "propertyNames": {
@@ -39649,6 +39819,9 @@
                                 "type": "string"
                               },
                               "type": {
+                                "type": "string"
+                              },
+                              "label": {
                                 "type": "string"
                               },
                               "config": {
@@ -40232,6 +40405,9 @@
                                 "type": {
                                   "type": "string"
                                 },
+                                "label": {
+                                  "type": "string"
+                                },
                                 "config": {
                                   "type": "object",
                                   "propertyNames": {
@@ -40261,6 +40437,9 @@
                                 "type": "string"
                               },
                               "type": {
+                                "type": "string"
+                              },
+                              "label": {
                                 "type": "string"
                               },
                               "config": {
@@ -41921,6 +42100,9 @@
                                 "type": {
                                   "type": "string"
                                 },
+                                "label": {
+                                  "type": "string"
+                                },
                                 "config": {
                                   "type": "object",
                                   "propertyNames": {
@@ -41950,6 +42132,9 @@
                                 "type": "string"
                               },
                               "type": {
+                                "type": "string"
+                              },
+                              "label": {
                                 "type": "string"
                               },
                               "config": {
@@ -42505,6 +42690,9 @@
                                 "type": {
                                   "type": "string"
                                 },
+                                "label": {
+                                  "type": "string"
+                                },
                                 "config": {
                                   "type": "object",
                                   "propertyNames": {
@@ -42534,6 +42722,9 @@
                                 "type": "string"
                               },
                               "type": {
+                                "type": "string"
+                              },
+                              "label": {
                                 "type": "string"
                               },
                               "config": {

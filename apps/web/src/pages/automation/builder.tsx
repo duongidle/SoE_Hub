@@ -24,7 +24,7 @@ import { NodePanel, type SampleCard } from "./node-panel";
 import { SettingsTab } from "./settings-tab";
 import { sampleText, subjectOf, trialOf, valueAt } from "./trial";
 import { SampleContext, type SampleValues } from "./variables";
-import { StoryCard } from "./story";
+import { STORY_W, StoryCard } from "./story";
 import { PickerPanel } from "./step-picker";
 import { RunsTab, VersionsTab } from "./version-tabs";
 import { sampleKindOf, TestDialog } from "./test-dialog";
@@ -167,7 +167,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const numbers = useMemo(() => stepNumbers(flow, catalog), [flow, catalog]);
   const trial = useMemo(() => trialOf(flow, catalog, result), [flow, catalog, result]);
   const node = flow.nodes.find((n) => n.id === selected) ?? null;
-  const lk = useLookups([flow], catalog, { system: detail.kind === "tree" });
+  const lk = useLookups([flow], catalog);
   const currentQ = useQuery({
     queryKey: [...auKeys.version("current"), id, detail.published_version],
     enabled: !!detail.published_version,
@@ -364,7 +364,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace">
             {trig ? (
               <>
-                <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}`} /></div>
+                <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}`} inset={STORY_W + 32} /></div>
                 <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs" })} />
                 {result && (
                   <div className="absolute left-[292px] right-4 top-4 z-10 flex min-h-10 flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-4 py-1.5 text-sm shadow-surface" data-testid="test-banner" role="status">
@@ -432,7 +432,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
           ) : null}
         </div>
       )}
-      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} tree={detail.kind === "tree"} canEdit={canEdit} onRestore={restore} />}
+      {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} />}
       {tab === "runs" && <RunsTab automationId={id} />}
       {tab === "settings" && <SettingsTab detail={cur} canEdit={canEdit} />}
 

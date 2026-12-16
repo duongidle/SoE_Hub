@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { findVariables, type Flow, type FlowNode } from "@soe/shared";
 import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
-import { AU, useConnections, useDatahubTables, useMyLists, useTemplates, type Catalog, type OutputField } from "./api";
+import { AU, useConnections, useDatahubTables, useMyLists, useTableNames, useTemplates, type Catalog, type OutputField } from "./api";
 import { usePeopleByIds } from "../workhub/api";
 
 /** A sentence in pieces: plain words, a value (bold), a variable (chip). */
@@ -47,9 +47,11 @@ const walk = (x: unknown, fn: (k: string, v: unknown) => void): void => {
   else if (x && typeof x === "object") for (const [k, val] of Object.entries(x)) { fn(k, val); walk(val, fn); }
 };
 
-/** Loads, once for a set of flows, the names the sentences need. Until a name is loaded the sentence shows "…", never the code. */
-/** `system`: the flows belong to a deal tree, whose tables (Deals, Đợt thanh toán) are not in the Datahub list but may be read. */
-export function useLookups(flows: Flow[], catalog: Catalog | undefined, opts: { system?: boolean } = {}): Lookups {
+/**
+ * Loads, once for a set of flows, the names the sentences need. Until a name is loaded the sentence shows "…", never the code.
+ * Table and column names come from the server first (`automation.automation.table_names`: the Deals table of a tree is not in every viewer's Datahub list), then from the person's own Datahub.
+ */
+export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups {
   const configs = configsOf(flows);
   const tableIds = new Set<string>();
   const peopleIds = new Set<string>();
@@ -71,31 +73,37 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined, opts: { 
   const people = usePeopleByIds([...peopleIds]);
   const ids = [...tableIds].sort();
   const idsKey = ids.join();
-  // A table that is not in the person's Datahub list is not asked for (the answer would be a 404 in the console), unless it is a deal-tree flow.
-  const readable = (id: string) => (tables.data ? opts.system || tables.data.some((t) => t.id === id) : false);
-  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "table-meta", id], enabled: readable(id), staleTime: 60_000, queryFn: () => getTable(id).then((tb) => ({ name: tb.name, columns: tb.columns })) })) });
-  const sig = cols.map((c) => c.dataUpdatedAt).join();
+  const served = useTableNames(ids);
+  const named = new Map((served.data ?? []).map((x) => [x.id, x] as const));
+  // A table the server did not name and that is not in the person's Datahub list is not asked for (the answer would be a 404 in the console).
+  const readable = (id: string) => !named.has(id) && !!tables.data?.some((t) => t.id === id);
+  const cols = useQueries({ queries: ids.map((id) => ({ queryKey: [AU, "table-meta", id], enabled: !served.isLoading && readable(id), staleTime: 60_000, queryFn: () => getTable(id).then((tb) => ({ name: tb.name, columns: tb.columns })) })) });
+  const sig = cols.map((c) => c.dataUpdatedAt).join() + (served.dataUpdatedAt ?? 0);
   return useMemo(() => {
     const pick = (loaded: boolean, name: string | undefined, gone: string) => (name ? name : loaded ? gone : PENDING);
-    const colMap = new Map(ids.map((id, i) => [id, cols[i]?.data?.columns] as const));
-    const hidden = new Set(ids.filter((id) => !!tables.data && !readable(id)));
-    const metaName = new Map(ids.map((id, i) => [id, cols[i]?.data?.name] as const));
+    const metaOf = (id: string) => named.get(id) ?? cols[ids.indexOf(id)]?.data;
+    // Names are final once the server answered and the person's own tables are known.
+    const settled = !served.isLoading && !!tables.data;
     return {
       catalog,
-      table: (id) => (!isId(id) ? PENDING : hidden.has(id) ? "bảng không xem được" : pick(!!tables.data && !cols[ids.indexOf(id)]?.isFetching, tables.data?.find((x) => x.id === id)?.name ?? metaName.get(id), "bảng đã xoá")),
+      table: (id) => {
+        if (!isId(id)) return PENDING;
+        const name = metaOf(id)?.name ?? tables.data?.find((x) => x.id === id)?.name;
+        return name ?? (settled && !cols[ids.indexOf(id)]?.isFetching ? "bảng không xem được" : PENDING);
+      },
       column: (tid, key) => {
-        const cs = typeof tid === "string" ? colMap.get(tid) : undefined;
-        if (!cs) return typeof tid === "string" && hidden.has(tid) ? "một cột" : PENDING;
+        const cs = typeof tid === "string" ? metaOf(tid)?.columns : undefined;
+        if (!cs) return typeof tid === "string" && settled && !cols[ids.indexOf(tid)]?.isFetching ? "một cột" : PENDING;
         return cs.find((c) => c.key === key)?.name ?? "cột đã xoá";
       },
-      list: (id) => (!isId(id) ? PENDING : pick(!!lists.data, lists.data?.find((x) => x.id === id)?.name, "list đã xoá")),
-      form: (id) => (!isId(id) ? PENDING : pick(!!forms.data, forms.data?.items.find((x) => x.id === id)?.name, "form đã xoá")),
-      template: (id) => (!isId(id) ? PENDING : pick(!!templates.data, templates.data?.find((x) => x.id === id)?.name, "mẫu đã xoá")),
-      connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data, conns.data?.find((x) => x.id === id)?.name, "kết nối đã xoá")),
+      list: (id) => (!isId(id) ? PENDING : pick(!!lists.data || lists.isError, lists.data?.find((x) => x.id === id)?.name, lists.isError ? "một list" : "list đã xoá")),
+      form: (id) => (!isId(id) ? PENDING : pick(!!forms.data || forms.isError, forms.data?.items.find((x) => x.id === id)?.name, forms.isError ? "một form" : "form đã xoá")),
+      template: (id) => (!isId(id) ? PENDING : pick(!!templates.data || templates.isError, templates.data?.find((x) => x.id === id)?.name, templates.isError ? "một mẫu" : "mẫu đã xoá")),
+      connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data || conns.isError, conns.data?.find((x) => x.id === id)?.name, conns.isError ? "một kết nối" : "kết nối đã xoá")),
       person: (id) => (!isId(id) ? PENDING : people.get(id)?.full_name ?? PENDING),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, tables.data, lists.data, forms.data, templates.data, conns.data, people, sig, idsKey, opts.system]);
+  }, [catalog, tables.data, lists.data, lists.isError, forms.data, forms.isError, templates.data, templates.isError, conns.data, conns.isError, people, sig, idsKey, served.isLoading]);
 }
 
 // ---- operations: the name and the group come from the catalog (the server makes them) --------------------------------------------------
@@ -114,12 +122,22 @@ const showValue = (x: unknown): string => {
   return NUM.test(s) ? Number(s).toLocaleString("vi-VN") : s;
 };
 
+/** A big number the way people say it: 500000000 -> "500 triệu", 1500000000 -> "1,5 tỷ" (only for round numbers; others keep the dots). */
+const compactNumber = (s: string): string | null => {
+  if (!NUM.test(s)) return null;
+  const n = Number(s);
+  const unit = Math.abs(n) >= 1e9 ? { d: 1e9, w: "tỷ" } : Math.abs(n) >= 1e6 ? { d: 1e6, w: "triệu" } : null;
+  if (!unit) return null;
+  const x = n / unit.d;
+  return Math.abs(x * 10 - Math.round(x * 10)) < 1e-9 ? `${String(Math.round(x * 10) / 10).replace(".", ",")} ${unit.w}` : null;
+};
+
 const ENUM: Record<string, string> = { open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "được duyệt", returned: "bị trả lại" };
 export const OP_LABEL: Record<string, string> = { eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "không trống", in: "nằm trong" };
 const UNIT: Record<string, string> = { minute: "phút", hour: "giờ", day: "ngày", week: "tuần", month: "tháng" };
 const WEEKDAY = ["Chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"];
 
-export const stepName = (node: FlowNode, cat: Catalog | undefined): string => node.label || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
+export const stepName = (node: FlowNode, cat: Catalog | undefined): string => (node.label && node.label !== node.id ? node.label : "") || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
 
 /** The label of a field of a step's output ("Vốn", "Giá trị cũ"); the code of a column is turned into its name. */
 function fieldLabel(fields: OutputField[], path: string, config: Record<string, unknown>, lk: Lookups): string | null {
@@ -150,31 +168,39 @@ export function varLabel(flow: Flow, lk: Lookups, nodeId: string, path: string):
 }
 
 /** Text that may hold variables, as pieces: the words stay, each {id.path} becomes a chip. */
-export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = false): Seg[] {
-  if (typeof text !== "string") return [v(showValue(text))];
+export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = false, brief = false): Seg[] {
+  const show = (x: unknown): string => (brief && (typeof x === "string" || typeof x === "number") ? compactNumber(String(x)) : null) ?? showValue(x);
+  if (typeof text !== "string") return [v(show(text))];
   if (text === "") return [v("(trống)")];
   const out: Seg[] = [];
   let at = 0;
   const refs = bracket ? [...text.matchAll(/\[([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\]/g)].map((m) => ({ raw: m[0], nodeId: m[1]!, path: m[2]!, start: m.index!, end: m.index! + m[0].length })) : findVariables(text);
   for (const r of refs) {
-    if (r.start > at) out.push(v(showValue(text.slice(at, r.start))));
+    if (r.start > at) out.push(v(show(text.slice(at, r.start))));
     const l = varLabel(flow, lk, r.nodeId, r.path);
-    out.push({ k: "chip", s: l.s, bad: l.bad });
+    // Brief: a variable is just the name of its field ("Giá trị"), not "Step › Field".
+    out.push(brief && !l.bad ? v(l.field) : { k: "chip", s: l.s, bad: l.bad });
     at = r.end;
   }
-  if (at < text.length) out.push(v(showValue(text.slice(at))));
+  if (at < text.length) out.push(v(show(text.slice(at))));
   return out;
 }
 
 interface Rule { left?: string; op?: string; right?: string }
 interface Cond { mode?: string; match?: string; rules?: Rule[]; formula?: string }
 /** One condition as a sentence: "Vốn lớn hơn 1.000.000"; `short` keeps the first rule and counts the rest. */
-export function conditionSegs(c: unknown, flow: Flow, lk: Lookups, short: boolean): Seg[] {
+const BRIEF_OP: Record<string, string> = { eq: "là", neq: "khác", gt: "trên", gte: "từ", lt: "dưới", lte: "tối đa", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "có giá trị", in: "thuộc" };
+/** `brief`: for chips and the story: "Giá trị từ 500 triệu" (the field's name, a short word for the comparison, a number as people say it). */
+export function conditionSegs(c: unknown, flow: Flow, lk: Lookups, short: boolean, brief = false): Seg[] {
   const cond = (c ?? {}) as Cond;
   if (cond.mode === "formula") return [t("thoả công thức đã nhập")];
   const rules = cond.rules ?? [];
   if (rules.length === 0) return [t("(chưa có điều kiện)")];
-  const one = (r: Rule): Seg[] => [...templateSegs(r.left ?? "", flow, lk), t(` ${OP_LABEL[r.op ?? "eq"] ?? ""} `), ...(r.op === "empty" || r.op === "not_empty" ? [] : templateSegs(r.right ?? "", flow, lk))];
+  const word = (op: string | undefined) => (brief ? BRIEF_OP : OP_LABEL)[op ?? "eq"] ?? "";
+  const one = (r: Rule): Seg[] => {
+    const noRight = r.op === "empty" || r.op === "not_empty";
+    return [...templateSegs(r.left ?? "", flow, lk, false, brief), t(` ${word(r.op)}${noRight ? "" : " "}`), ...(noRight ? [] : templateSegs(r.right ?? "", flow, lk, false, brief))];
+  };
   const joiner = cond.match === "any" ? " hoặc " : " và ";
   if (short || rules.length === 1) {
     const first = one(rules[0]!);
@@ -203,12 +229,13 @@ const recipientSegs = (r: Record<string, unknown>, flow: Flow, lk: Lookups): Seg
 void recipientSegs;
 
 /** What a step does, in one sentence. Never a code of a node, a column or a command. */
-export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { short?: boolean } = {}): Seg[] {
+export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { short?: boolean; /** chips and the story: no times, no "Step › Field", numbers as people say them */ brief?: boolean } = {}): Seg[] {
   const c = node.config as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const short = opts.short ?? true;
   const tb = (id: unknown) => v(lk.table(id));
-  const T = (x: unknown) => templateSegs(x, flow, lk);
-  const cond = (x: unknown) => conditionSegs(x, flow, lk, short);
+  const brief = !!opts.brief;
+  const T = (x: unknown) => templateSegs(x, flow, lk, false, brief);
+  const cond = (x: unknown) => conditionSegs(x, flow, lk, short, brief);
   const cols = (keys: unknown, tid: unknown): Seg[] => (Array.isArray(keys) && keys.length ? [t(" (cột "), v(keys.map((k) => lk.column(tid, String(k))).join(", ")), t(")")] : []);
   const written = (): Seg[] => {
     const keys = Object.keys((c.values ?? {}) as object);
@@ -228,9 +255,13 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     case "trigger.task.decided": return [t("Khi việc "), v(c.decision === "approved" ? "được duyệt" : c.decision === "returned" ? "bị trả lại" : "được duyệt hoặc trả lại")];
     case "trigger.date_offset": {
       const n = Number(c.amount ?? 0);
-      const when = n === 0 ? "Đúng ngày" : `${c.direction === "after" ? "Sau" : "Trước"} ${n} ${UNIT[String(c.unit ?? "day")] ?? ""}`;
+      const col = c.column ? lk.column(c.table_id, String(c.column)) : "…";
+      const colText = col === "…" ? col : col.charAt(0).toLowerCase() + col.slice(1);
+      const span = `${n} ${UNIT[String(c.unit ?? "day")] ?? ""}`.trim();
+      const head: Seg[] = n === 0 ? [t("Đúng "), t(colText)] : c.direction === "after" ? [t("Khi đã qua "), v(span), t(" kể từ "), t(colText)] : [t("Khi còn "), v(span), t(" tới "), t(colText)];
+      if (brief) return Array.isArray(c.more) && c.more.length ? [...head, t(` (${c.more.length + 1} mốc)`)] : head;
       const more = Array.isArray(c.more) && c.more.length ? [t(` và ${c.more.length} mốc nữa`)] : [];
-      return [v(when), t(" so với cột "), v(c.column ? lk.column(c.table_id, String(c.column)) : "…"), t(" ở "), tb(c.table_id), ...(c.at_time ? [t(" lúc "), v(String(c.at_time))] : []), ...more];
+      return [...head, ...(c.at_time ? [t(", lúc "), v(String(c.at_time))] : []), ...more];
     }
     case "trigger.schedule": {
       const time = c.time ? [t(" lúc "), v(String(c.time))] : [];
@@ -242,7 +273,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     }
     case "trigger.webhook": return [t("Khi hệ thống ngoài gọi vào địa chỉ riêng của automation")];
     case "trigger.manual": return [t("Khi bấm nút chạy tay"), ...(c.table_id ? [t(" ở "), tb(c.table_id)] : [])];
-    case "logic.condition": return [t("Nếu "), ...cond(c.condition)];
+    case "logic.condition": return brief ? cond(c.condition) : [t("Nếu "), ...cond(c.condition)];
     case "logic.filter": return [t("Chỉ đi tiếp nếu "), ...cond(c.condition)];
     case "logic.loop": return c.source === "count" ? [t("Lặp "), v(String(c.count ?? "…")), t(" lần")] : [t("Với mỗi phần tử của "), ...T(c.list ?? "")];
     case "logic.delay": return c.mode === "until" ? [t("Chờ tới "), ...T(c.until ?? "")] : [t("Chờ "), v(`${c.amount ?? "…"} ${UNIT[String(c.unit)] ?? ""}`.trim())];

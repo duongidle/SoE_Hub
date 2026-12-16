@@ -134,7 +134,7 @@ describe("list and connections (13F-C 4, 5)", () => {
   it("the summary carries the trigger of the running version, or of the draft before publishing", async () => {
     const m = await table(userA1);
     const draft = await userA1("automation.automation.create", { kind: "personal", name: "Chỉ nháp", flow: { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId })], edges: [] } });
-    expect(draft.trigger).toEqual({ id: "t1", type: "trigger.row.created", config: { table_id: m.tableId } });
+    expect(draft.trigger).toEqual({ id: "t1", type: "trigger.row.created", label: "t1", config: { table_id: m.tableId } });
     const id = await publish(userA1, { nodes: [node("t1", "trigger.row.updated", { table_id: m.tableId }), node("n1", "logic.stop", {})], edges: [edge("t1", "n1")] });
     const row = (await userA1("automation.automation.list", { limit: 100 })).items.find((x: { id: string }) => x.id === id);
     expect(row.trigger.type).toBe("trigger.row.updated");

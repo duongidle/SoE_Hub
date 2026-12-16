@@ -1,4 +1,4 @@
-import { ChevronRight, Play } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { plain, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
@@ -28,15 +28,15 @@ export function ChainLine({ chain, nodeCount }: { chain: Chain | undefined; node
     <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={plain([...t.segs, ...steps.flatMap((s) => [{ k: "t", s: " → " } as Seg, ...s.segs])])} data-testid="row-chain">
       <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-primary-soft/70 px-1.5 py-[1px] text-primary md:shrink-0" data-testid="row-trigger">
         <NodeIcon type={t.type} group="trigger" size={12} />
-        <span className="truncate md:max-w-[300px]"><ChipText segs={t.segs} /></span>
+        <span className="truncate md:max-w-[340px]" title={plain(t.segs)}><ChipText segs={t.segs} /></span>
       </span>
-      {steps.length > 0 && <ChevronRight size={12} aria-hidden className="shrink-0 text-faint max-md:hidden" />}
+      {steps.length > 0 && <ArrowRight size={12} aria-hidden className="shrink-0 text-faint max-md:hidden" />}
       <span className="flex min-w-0 items-center gap-1.5 overflow-hidden max-md:hidden">
         {steps.map((s, i) => (
           <span key={s.id} className="inline-flex min-w-0 items-center gap-1" data-testid="row-step-chip">
             {i > 0 && <span aria-hidden className="text-faint">·</span>}
             <span aria-hidden className={cn("inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px]", toneOf(s.group).tile)}><NodeIcon type={s.type} group={s.group} size={11} /></span>
-            <span className="truncate text-foreground/80">{plain(s.segs)}</span>
+            <span className="truncate text-foreground/80 max-w-[220px]" title={plain(s.segs)}>{plain(s.segs)}</span>
           </span>
         ))}
       </span>

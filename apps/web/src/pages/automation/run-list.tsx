@@ -93,7 +93,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
             <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Số bước</span><span role="columnheader" className="max-md:hidden">Thời gian chạy</span><span role="columnheader">Bắt đầu</span>
           </div>
           {items.map((r) => (
-            <Link key={r.id} to="/automation/luot-chay/$runId" params={{ runId: r.id }} role="row" data-testid="run-row" data-status={r.status} className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-[13px] last:border-b-0 hover:bg-primary-soft/40", cols)}>
+            <Link key={r.id} to="/automation/luot-chay/$runId" params={{ runId: r.id }} role="row" data-testid="run-row" data-status={r.status} className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-sm last:border-b-0 hover:bg-primary-soft/40", cols)}>
               <span role="cell" className="flex items-center gap-2"><RunStatusIcon status={r.status} label={RUN_LABEL[r.status] ?? r.status} /><span className="text-xs max-md:hidden">{RUN_LABEL[r.status] ?? r.status}{r.status === "failed" && r.dismissed ? " · đã xử lý" : ""}</span></span>
               <span role="cell" className="min-w-0">
                 <span className="block truncate font-semibold">{automationId ? <EventText run={r} /> : r.automation_name}</span>

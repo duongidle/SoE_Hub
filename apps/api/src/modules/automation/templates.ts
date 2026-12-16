@@ -17,7 +17,7 @@ export interface AutomationTemplate {
 }
 
 type Node = Flow["nodes"][number];
-const node = (id: string, type: string, config: Record<string, unknown>, label?: string): Node => ({ id, type, label: label ?? id, config }) as Node;
+const node = (id: string, type: string, config: Record<string, unknown>, label?: string): Node => ({ id, type, label: label ?? "", config }) as Node;
 const edge = (source: string, target: string) => ({ source, target, handle: null });
 
 export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [

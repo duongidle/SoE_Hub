@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { AutoSummary, Catalog } from "@/pages/automation/api";
 import { plain, type Lookups } from "@/pages/automation/describe";
 import { healthOf } from "@/pages/automation/list";
-import { storyOf } from "@/pages/automation/story";
+import { storyBrief } from "@/pages/automation/story";
 
 const catalog = { groups: [], limits: { max_nodes: 50 }, operations: [], nodes: [
   { type: "trigger.row.created", group: "trigger", label: "Dòng mới", description: "", handles: [], on_error: false, retryable: false, config_schema: null, output_fields: [] },
   { type: "logic.if", group: "logic", label: "Nếu", description: "", handles: [true, false], on_error: false, retryable: false, config_schema: null, output_fields: [] },
+  { type: "logic.condition", group: "logic", label: "Điều kiện", description: "", handles: ["true", "false"], on_error: false, retryable: false, config_schema: null, output_fields: [] },
   { type: "logic.loop", group: "logic", label: "Lặp", description: "", handles: ["body", "done"], on_error: false, retryable: false, config_schema: null, output_fields: [] },
   { type: "notify.send", group: "notify", label: "Gửi thông báo", description: "", handles: [], on_error: true, retryable: true, config_schema: null, output_fields: [] },
 ] } as unknown as Catalog;
@@ -15,31 +16,35 @@ const name = (id: unknown) => (id ? `Bảng ${String(id)}` : "…");
 const lk: Lookups = { catalog, table: name, column: (_t, k) => k, list: name, form: name, template: name, connection: name, person: name };
 const n = (id: string, type: string, config: Record<string, unknown> = {}) => ({ id, type, label: "", config }) as Flow["nodes"][number];
 
-describe("storyOf: what the flow does, one line per step", () => {
+const cond = (id: string, left: string, op: string, right: string) => n(id, "logic.condition", { condition: { mode: "rules", match: "all", rules: [{ left, op, right }] } });
+const e = (source: string, target: string, handle: "true" | "false" | null = null) => ({ source, target, handle });
+
+describe("storyBrief: what the flow does, in one short paragraph", () => {
   it("is empty without a trigger, and follows a straight flow in order", () => {
-    expect(storyOf({ nodes: [], edges: [] } as unknown as Flow, catalog, lk)).toEqual([]);
-    const flow = { nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), n("n1", "notify.send"), n("n2", "notify.send")], edges: [{ source: "t1", target: "n1", handle: null }, { source: "n1", target: "n2", handle: null }] } as unknown as Flow;
-    const lines = storyOf(flow, catalog, lk);
-    expect(lines.map((l) => [l.node, l.depth])).toEqual([["t1", 0], ["n1", 0], ["n2", 0]]);
-    expect(plain(lines[0]!.segs)).toBe("Khi có dòng mới ở Bảng Khách");
+    expect(storyBrief({ nodes: [], edges: [] } as unknown as Flow, catalog, lk)).toEqual([]);
+    const flow = { nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), n("n1", "notify.send"), n("n2", "notify.send")], edges: [e("t1", "n1"), e("n1", "n2")] } as unknown as Flow;
+    expect(plain(storyBrief(flow, catalog, lk)).startsWith("Khi có dòng mới ở Bảng Khách: gửi thông báo cho")).toBe(true);
+    expect(plain(storyBrief(flow, catalog, lk))).toContain(", rồi gửi thông báo cho");
   });
-  it("puts each branch on its own line, its steps under it, and says when a branch does nothing", () => {
+  it("says a condition as nếu … thì …, with the value as people say it", () => {
+    const flow = { nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), cond("c", "500", "gte", "500000000"), n("a", "notify.send"), n("b", "notify.send")], edges: [e("t1", "c"), e("c", "a", "true"), e("c", "b", "false")] } as unknown as Flow;
+    const text = plain(storyBrief(flow, catalog, lk));
+    expect(text).toContain("nếu 500 từ 500 triệu thì gửi thông báo");
+    expect(text).toContain(". Nếu không, gửi thông báo");
+  });
+  it("folds a ladder of conditions and branches that do the same into one sentence", () => {
     const flow = {
-      nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), n("if", "logic.if"), n("a", "notify.send"), n("lp", "logic.loop", { source: "count", count: 3 }), n("b", "notify.send")],
-      edges: [{ source: "t1", target: "if", handle: null }, { source: "if", target: "a", handle: true }, { source: "a", target: "lp", handle: null }, { source: "lp", target: "b", handle: "body" }],
+      nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), cond("c1", "1", "eq", "0"), n("a", "notify.send", { recipients: [{ kind: "manager" }] }), cond("c2", "1", "eq", "1"), n("b", "notify.send", { recipients: [{ kind: "manager" }] }), n("z", "notify.send", { recipients: [{ kind: "leader" }] })],
+      edges: [e("t1", "c1"), e("c1", "a", "true"), e("c1", "c2", "false"), e("c2", "b", "true"), e("c2", "z", "false")],
     } as unknown as Flow;
-    const lines = storyOf(flow, catalog, lk).map((l) => ({ node: l.node, branch: l.branch, depth: l.depth, text: plain(l.segs) }));
-    expect(lines).toEqual([
-      { node: "t1", branch: null, depth: 0, text: "Khi có dòng mới ở Bảng Khách" },
-      { node: "if", branch: null, depth: 0, text: expect.any(String) },
-      { node: null, branch: "Nếu đúng", depth: 1, text: "" },
-      { node: "a", branch: null, depth: 2, text: expect.any(String) },
-      { node: "lp", branch: null, depth: 2, text: "Lặp 3 lần" },
-      { node: null, branch: "Với mỗi phần tử", depth: 3, text: "" },
-      { node: "b", branch: null, depth: 4, text: expect.any(String) },
-      { node: null, branch: "Sau khi lặp xong", depth: 3, text: "không làm gì" },
-      { node: null, branch: "Nếu không", depth: 1, text: "không làm gì" },
-    ]);
+    const text = plain(storyBrief(flow, catalog, lk));
+    expect(text).toContain("nếu một trong 2 điều kiện đúng thì gửi thông báo cho Manager");
+    expect(text).toContain("Nếu không điều kiện nào đúng, gửi thông báo cho Leader");
+    expect((text.match(/Manager/g) ?? []).length).toBe(1);
+  });
+  it("says a loop with its branches", () => {
+    const flow = { nodes: [n("t1", "trigger.row.created", { table_id: "Khách" }), n("lp", "logic.loop", { source: "count", count: 3 }), n("b", "notify.send")], edges: [e("t1", "lp"), { source: "lp", target: "b", handle: "body" }] } as unknown as Flow;
+    expect(plain(storyBrief(flow, catalog, lk))).toContain("lặp 3 lần. Với mỗi phần tử: Gửi thông báo");
   });
 });
 

@@ -23,8 +23,8 @@ export function TemplateCard({ t }: { t: TemplateInfo }) {
   return (
     <li className="flex min-h-[168px] flex-col gap-2 rounded-card bg-card p-4 shadow-surface" data-testid="template-card">
       <span aria-hidden className={cn("inline-flex size-9 items-center justify-center rounded-[10px]", toneOf("trigger").tile)}>{t.trigger_type ? <NodeIcon type={t.trigger_type} group="trigger" size={18} /> : <LayoutTemplate size={18} />}</span>
-      <h2 className="text-[14px] font-semibold leading-snug">{t.name}</h2>
-      <p className="line-clamp-3 text-[13px] text-muted-foreground">{t.description}</p>
+      <h2 className="text-base font-semibold leading-snug">{t.name}</h2>
+      <p className="line-clamp-3 text-sm text-muted-foreground">{t.description}</p>
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         <span className="text-xs text-muted-foreground">{t.node_count} bước</span>
         <Button variant="secondary" onClick={() => use.mutate()} loading={use.isPending} data-testid="template-use">Dùng mẫu</Button>

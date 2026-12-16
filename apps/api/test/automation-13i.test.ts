@@ -67,6 +67,20 @@ describe("health 24h (13I-1)", () => {
   });
 });
 
+describe("table names for the sentences (13I-3)", () => {
+  it("names a table and its columns only for tables an automation the viewer sees uses", async () => {
+    const mine = await table(userA1);
+    const other = await table(userA1);
+    await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: mine.tableId })], edges: [] });
+    const names = async (who: Who, ids: string[]) => (await who("automation.automation.table_names", { table_ids: ids.join(",") })) as { tables: { id: string; name: string; columns: { key: string; name: string }[] }[] };
+    const a = await names(userA1, [mine.tableId, other.tableId]);
+    expect(a.tables.map((x) => x.id)).toEqual([mine.tableId]);
+    expect(a.tables[0]!.columns.map((c) => c.name)).toEqual(expect.arrayContaining(["Tên", "Ghi chú"]));
+    expect((await names(userB1, [mine.tableId])).tables).toEqual([]);
+    expect((await names(userA1, ["not-an-id"])).tables).toEqual([]);
+  });
+});
+
 describe("next schedule run (13I-1)", () => {
   it("finds the next slot in Vietnam time for each frequency", () => {
     const now = new Date("2026-12-16T01:00:00Z"); // 08:00 on Wed 16/12 in Vietnam

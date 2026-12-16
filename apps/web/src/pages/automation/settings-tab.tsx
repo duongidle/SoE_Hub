@@ -13,7 +13,7 @@ import { auKeys, getAutomation, type AutoDetail } from "./api";
 function Row({ label, tip, children }: { label: string; tip?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-[52px] items-center justify-between gap-6 border-b border-border-soft px-4 py-2 last:border-b-0">
-      <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+      <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
         {label}
         {tip && <Tip label={tip}><span tabIndex={0} aria-label={tip} className="inline-flex text-faint"><CircleHelp size={14} aria-hidden /></span></Tip>}
       </span>

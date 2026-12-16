@@ -21,7 +21,7 @@ interface Marker {
 }
 
 type Node = Flow["nodes"][number];
-const node = (id: string, type: string, config: Record<string, unknown>, label?: string): Node => ({ id, type, label: label ?? id, config }) as Node;
+const node = (id: string, type: string, config: Record<string, unknown>, label?: string): Node => ({ id, type, label: label ?? "", config }) as Node;
 type Handle = "body" | "true" | "false" | "done" | null;
 const edge = (source: string, target: string, handle: Handle = null) => ({ source, target, handle });
 

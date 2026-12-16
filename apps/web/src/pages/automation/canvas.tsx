@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
 import { Describe, stepName, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
+import { labelOf } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { defOf, END_H, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W } from "./model";
 
@@ -46,6 +47,15 @@ const useCanvas = (): CanvasCtx => {
   return c;
 };
 
+
+/** The red line under a step that is not filled in: "Người nhận chưa điền" (the field's name), or the server's message when it says more than "empty". */
+function issueLine(type: string, i: FlowIssue): string {
+  const key = i.path.split(".").find((p) => p && !/^\d+$/.test(p)) ?? "";
+  const label = key ? labelOf(type, key) : "";
+  const named = label && label !== key;
+  if (/chưa điền/i.test(i.message)) return named ? `${label} chưa điền` : i.message;
+  return named ? `${label}: ${i.message}` : i.message;
+}
 
 function StepCard({ id }: NodeProps) {
   const c = useCanvas();
@@ -86,9 +96,12 @@ function StepCard({ id }: NodeProps) {
         </div>
         <p data-testid="step-sentence" className="mt-0.5 line-clamp-2 text-xs leading-[17px] text-muted-foreground [overflow-wrap:anywhere]"><Describe segs={segs} /></p>
       </div>
-      {bad.length > 0 && !mark && (
+      {bad.length > 0 && !mark && !tr && (
         <Tip label={bad.map((b) => b.message).join(" ")}>
-          <span data-testid="node-issue" className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-card bg-bad" aria-label={bad[0]!.message} />
+          <div data-testid="node-issue" className="absolute left-0 right-0 top-full -mt-px flex items-center gap-1.5 rounded-b-[14px] border border-t-0 border-bad-border bg-bad-bg px-3 py-1 text-xs font-medium text-bad">
+            <CircleAlert size={14} aria-hidden className="shrink-0" />
+            <span className="truncate">{issueLine(node.type, bad[0]!)}{bad.length > 1 ? ` (+${bad.length - 1})` : ""}</span>
+          </div>
         </Tip>
       )}
       {tr && (
@@ -152,7 +165,7 @@ const GUTTER = 56;
 const nodeTypes = { step: StepCard, end: EndPill };
 const edgeTypes = { plus: PlusEdge };
 
-function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string; wrap: RefObject<HTMLDivElement | null> }) {
+function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string; wrap: RefObject<HTMLDivElement | null>; inset: number }) {
   const rf = useReactFlow();
   const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog), [api.flow, api.catalog]);
   const nodes: Node[] = useMemo(() => placed.map((p) => ({ id: p.id, type: p.kind, position: { x: p.x, y: p.y }, data: {}, draggable: false, selectable: false, connectable: false, ...(p.kind === "step" ? { style: { width: NODE_W } } : {}) })), [placed]);
@@ -179,7 +192,9 @@ function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusReque
       const b = rf.getNodesBounds(nodesNow);
       const w = el.clientWidth;
       const h = el.clientHeight;
-      const room = w - GUTTER - 24;
+      // A card laid over the left of the canvas (the builder's story) keeps its strip free too, unless the canvas is too narrow to give it up.
+      const left = inset > 0 && w >= inset + 560 ? inset : GUTTER;
+      const room = w - left - 24;
       const whole = Math.min(room / b.width, (h - 60) / b.height);
       const fitW = room / b.width;
       const cur = rf.getViewport();
@@ -194,7 +209,7 @@ function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusReque
       }
       const top = nodesNow.find((n) => n.type === "step") ?? nodesNow[0]!;
       const cx = b.width * zoom <= room ? b.x + b.width / 2 : top.position.x + NODE_W / 2;
-      const x = GUTTER + 12 + room / 2 - cx * zoom;
+      const x = left + 12 + room / 2 - cx * zoom;
       const sel = selectedRef.current ? nodesNow.find((n) => n.id === selectedRef.current) : undefined;
       if (sel) {
         const topPx = sel.position.y * zoom + y;
@@ -205,7 +220,7 @@ function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusReque
       void rf.setViewport({ x, y, zoom }, { duration });
     }, 30);
     return () => clearTimeout(tm);
-  }, [count, fitKey, rf, wrap]);
+  }, [count, fitKey, rf, wrap, inset]);
   useEffect(() => {
     if (focus) void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1, padding: 1.4 });
   }, [focus, rf]);
@@ -241,12 +256,12 @@ export interface FocusRequest {
   id: string;
   n: number;
 }
-export function FlowCanvas({ api, focus, fitKey = "" }: { api: CanvasApi; focus: FocusRequest | null; /** A change of this value fits the picture again (the side panel opens or closes). */ fitKey?: string }): ReactNode {
+export function FlowCanvas({ api, focus, fitKey = "", inset = 0 }: { api: CanvasApi; focus: FocusRequest | null; /** A change of this value fits the picture again (the side panel opens or closes). */ fitKey?: string; /** Width of a card laid over the left of the canvas; the picture is fitted to the right of it. */ inset?: number }): ReactNode {
   const wrap = useRef<HTMLDivElement>(null);
   return (
     <div ref={wrap} className="h-full min-h-[420px] w-full" data-testid="flow-canvas">
       <ReactFlowProvider>
-        <Inner api={api} focus={focus} fitKey={fitKey} wrap={wrap} />
+        <Inner api={api} focus={focus} fitKey={fitKey} wrap={wrap} inset={inset} />
       </ReactFlowProvider>
     </div>
   );

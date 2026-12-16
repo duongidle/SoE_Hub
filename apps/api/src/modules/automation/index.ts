@@ -111,9 +111,9 @@ const Summary = z.object({
   /** How many of the latest runs failed in a row (0: the latest did not fail); the list says "3 lượt gần nhất bị lỗi" from it. */
   fail_streak: z.number().int(),
   /** The trigger of the running version (the draft when it was never published): the list prints its sentence without loading each draft. */
-  trigger: z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) }).nullable(),
+  trigger: z.object({ id: z.string(), type: z.string(), label: z.string().optional(), config: z.record(z.string(), z.unknown()) }).nullable(),
   /** The first steps after the trigger, in the order the flow runs them (at most `OUTLINE_STEPS`); the list draws them as chips, `node_count` says how many more there are. */
-  steps: z.array(z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) })),
+  steps: z.array(z.object({ id: z.string(), type: z.string(), label: z.string().optional(), config: z.record(z.string(), z.unknown()) })),
   /** A sample automation the tree got by itself (not one a person made). */
   from_sample: z.boolean(),
   /** For a draft that was never published: how many cells `publish_check` still finds empty (null: published, or not computed). */
@@ -123,9 +123,9 @@ const Summary = z.object({
 });
 const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
 
-type TriggerOut = { id: string; type: string; config: Record<string, unknown> };
+type TriggerOut = { id: string; type: string; label?: string; config: Record<string, unknown> };
 const OUTLINE_STEPS = 2;
-const outNode = (n: { id: string; type: string; config?: unknown }): TriggerOut => ({ id: n.id, type: n.type, config: (n.config ?? {}) as Record<string, unknown> });
+const outNode = (n: { id: string; type: string; label?: string; config?: unknown }): TriggerOut => ({ id: n.id, type: n.type, ...(n.label ? { label: n.label } : {}), config: (n.config ?? {}) as Record<string, unknown> });
 /** The trigger and the first steps of a flow, in the order it runs them (the first branch first, a step is listed once). The list draws these as chips. */
 export function flowOutline(flow: Flow | null | undefined): { trigger: TriggerOut | null; steps: TriggerOut[] } {
   const nodes = flow?.nodes ?? [];
@@ -283,6 +283,32 @@ export const automationOperations = (registry: () => Registry, config: Config) =
           .where(and(systemScope(), isNull(automations.deletedAt), visibleSql(w), sql`${automationRuns.createdAt} > now() - interval '24 hours'`, sql`NOT (${automationRuns.status} = 'skipped' AND ${automationRuns.reason} = ${NO_MATCH_REASON})`));
         const done = (r?.ok ?? 0) + (r?.failed ?? 0);
         return { runs_24h: r?.runs ?? 0, failed_24h: r?.failed ?? 0, ok_percent: done ? Math.round(((r?.ok ?? 0) * 100) / done) : null };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.automation.table_names",
+      summary: "Tên bảng và tên cột để viết câu mô tả bước (\"Khi có deal mới ở Deals\"), cho các bảng mà automation tôi thấy đang dùng.",
+      description: "`table_ids`: các mã bảng, cách nhau dấu phẩy (tối đa 50). Chỉ trả bảng được nhắc tới trong bản nháp hoặc bản đã phát hành của một automation tôi thấy (bảng Deals của cây không nằm trong Datahub của mọi người xem automation); mã khác bị bỏ qua.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({ table_ids: z.string().min(1).max(2000) }),
+      output: z.object({ tables: z.array(z.object({ id: z.string(), name: z.string(), columns: z.array(z.object({ key: z.string(), name: z.string() })) })) }),
+      http: { method: "GET", path: "/automation-table-names" },
+      handler: async (ctx, i) => {
+        const w = await who(ctx);
+        const ids = [...new Set(i.table_ids.split(",").map((x) => x.trim()).filter((x) => Id.safeParse(x).success))].slice(0, 50);
+        const tables: { id: string; name: string; columns: { key: string; name: string }[] }[] = [];
+        for (const id of ids) {
+          const like = `%${id}%`;
+          const used = await ctx.db.execute(sql`SELECT 1 FROM automations WHERE /*scope:system*/ automations.deleted_at IS NULL AND ${visibleSql(w)} AND (automations.draft::text LIKE ${like} OR EXISTS (SELECT 1 FROM automation_versions v WHERE v.id = automations.published_version_id AND v.flow::text LIKE ${like})) LIMIT 1`);
+          if (!used.rows.length) continue;
+          const t = (await ctx.db.execute(sql`SELECT name FROM dh_tables WHERE /*scope:system*/ id = ${id}::uuid AND deleted_at IS NULL`)).rows[0] as { name: string } | undefined;
+          if (!t) continue;
+          const cols = (await ctx.db.execute(sql`SELECT key, name FROM dh_columns WHERE /*scope:system*/ table_id = ${id}::uuid AND deleted_at IS NULL ORDER BY position, id`)).rows as { key: string; name: string }[];
+          tables.push({ id, name: t.name, columns: cols });
+        }
+        return { tables };
       },
     }),
 

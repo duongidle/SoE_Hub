@@ -18,10 +18,10 @@ import { describeNode, useLookups } from "./describe";
 const noop = () => undefined;
 
 /** A flow that is only looked at (a published version): the picture, and the panel of a step with its fields locked. */
-export function FlowViewer({ flow, catalog, automationId, tree }: { flow: Flow; catalog: Catalog | undefined; automationId: string; tree: boolean }) {
+export function FlowViewer({ flow, catalog, automationId }: { flow: Flow; catalog: Catalog | undefined; automationId: string }) {
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<"setup" | "check">("setup");
-  const lk = useLookups([flow], catalog, { system: tree });
+  const lk = useLookups([flow], catalog);
   const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk) : []; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
   const node = flow.nodes.find((n) => n.id === sel) ?? null;
   return (
@@ -38,7 +38,7 @@ const fetchVersion = (vid: string) => api<{ id: string; version: number; flow: F
 const useVersions = (id: string) => useQuery({ queryKey: auKeys.versions(id), queryFn: () => apiList<VersionBrief>(`/automations/${id}/versions`).then((p) => p.data) });
 
 /** "Phiên bản": every published version, newest first; one opens read only; it can be brought back as the draft. */
-export function VersionsTab({ automationId, catalog, tree, canEdit, onRestore }: { automationId: string; catalog: Catalog | undefined; tree: boolean; canEdit: boolean; onRestore: (f: Flow) => Promise<void> }) {
+export function VersionsTab({ automationId, catalog, canEdit, onRestore }: { automationId: string; catalog: Catalog | undefined; canEdit: boolean; onRestore: (f: Flow) => Promise<void> }) {
   const list = useVersions(automationId);
   const [picked, setPicked] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -66,7 +66,7 @@ export function VersionsTab({ automationId, catalog, tree, canEdit, onRestore }:
               <span className="text-sm font-semibold">Phiên bản {one.data.version}{one.data.is_current ? <Badge tone="ok" className="ml-2">Đang chạy</Badge> : null}</span><span className="text-xs text-muted-foreground">{formatWhen(one.data.published_at)}</span>
               {canEdit && <Button variant="secondary" className="ml-auto" onClick={() => setAsking(true)} data-testid="version-restore">Khôi phục thành bản nháp</Button>}
             </div>
-            <FlowViewer key={one.data.id} flow={one.data.flow} catalog={catalog} automationId={automationId} tree={tree} />
+            <FlowViewer key={one.data.id} flow={one.data.flow} catalog={catalog} automationId={automationId} />
             {asking && <ConfirmDialog title="Khôi phục thành bản nháp" message={`Bản nháp hiện tại sẽ được thay bằng phiên bản ${one.data.version}. Automation đang chạy không đổi cho tới khi bạn phát hành.`} confirmLabel="Khôi phục" onConfirm={() => { setAsking(false); void onRestore(one.data!.flow); }} onClose={() => setAsking(false)} />}
           </>
         ) : <Skeleton className="h-96" />}

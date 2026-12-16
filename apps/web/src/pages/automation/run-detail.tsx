@@ -101,7 +101,7 @@ export function RunDetailPage() {
   const run = q.data;
   const flow: Flow | null = run?.flow && Array.isArray((run.flow as Flow).nodes) ? run.flow : null;
   const marks = useMemo(() => marksOfRun(run?.steps ?? []), [run?.steps]);
-  const lk = useLookups(flow ? [flow] : [], catalogQ.data, { system: run?.kind === "tree" });
+  const lk = useLookups(flow ? [flow] : [], catalogQ.data);
   if (q.isLoading) return <div className="flex flex-col gap-3" aria-busy="true"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px]" /></div>;
   if (q.error || !run) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không mở được lượt chạy" />;
   const catalog: Catalog | undefined = catalogQ.data;

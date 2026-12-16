@@ -32,9 +32,9 @@ export interface AutoSummary {
   /** Failed runs in a row at the newest end (from the server). */
   fail_streak: number;
   /** The trigger of the running version (the draft before it is published); the list prints its sentence from this. */
-  trigger: { id: string; type: string; config: Record<string, unknown> } | null;
+  trigger: { id: string; type: string; label?: string; config: Record<string, unknown> } | null;
   /** The first steps after the trigger, in the order the flow runs them (at most two); `node_count` says how many more there are. */
-  steps: { id: string; type: string; config: Record<string, unknown> }[];
+  steps: { id: string; type: string; label?: string; config: Record<string, unknown> }[];
   /** A sample automation the tree got by itself. */
   from_sample: boolean;
   /** A never-published draft: how many cells `publish_check` still finds empty (null: published). */
@@ -269,6 +269,14 @@ export const useDatahubTables = () =>
     queryKey: [AU, "tables"],
     staleTime: 60_000,
     queryFn: async () => (await listDatahubs("all")).flatMap((d) => d.tables.map((t) => ({ id: t.id, name: t.name, datahub: d.name }))),
+  });
+/** Names of tables and columns for sentences, from the server (it reads the Deals table of a tree for everyone who sees an automation that uses it). */
+export const useTableNames = (ids: string[]) =>
+  useQuery({
+    queryKey: [AU, "table-names", ids.join()],
+    enabled: ids.length > 0,
+    staleTime: 60_000,
+    queryFn: () => api<{ tables: { id: string; name: string; columns: { key: string; name: string }[] }[] }>("GET", `/automation-table-names?table_ids=${ids.join(",")}`).then((r) => r.tables),
   });
 export const useTableColumns = (tableId: string | null | undefined) => useQuery({ queryKey: [AU, "columns", tableId], enabled: !!tableId, staleTime: 60_000, queryFn: () => getTable(tableId!).then((t) => t.columns) });
 export const useFormList = () => useQuery({ queryKey: [AU, "forms"], staleTime: 60_000, queryFn: () => listForms(false) });
