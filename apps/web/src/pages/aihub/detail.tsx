@@ -249,9 +249,10 @@ export function SkillPage({ id }: { id: string }) {
                 <button type="button" aria-label="Sao chép lệnh" className="absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded text-background/70 hover:text-background" onClick={() => { void navigator.clipboard?.writeText(s.install.claude_code).then(() => notify.ok("Đã sao chép lệnh")); }}><Copy size={16} aria-hidden /></button>
               </div>
               <p className="text-xs text-muted-foreground">Cần file zip đã tải ở thư mục hiện tại. Skill nằm ở <code>{s.install.claude_code_path}</code>.</p>
-              <div className="grid grid-cols-2 gap-2">
-                <CopyButton variant="primary" getText={() => s.install.claude_code} testid="copy-install">Sao chép lệnh cài</CopyButton>
-                <Button variant="secondary" onClick={() => dl.mutate()} loading={dl.isPending} data-testid="download-skill"><Download size={16} aria-hidden />Tải về</Button>
+              {/* The copy button takes the room the short "Tải về" leaves (two equal halves of 320px wrapped its label). */}
+              <div className="flex gap-2">
+                <CopyButton variant="primary" className="min-w-0 flex-1 whitespace-nowrap" getText={() => s.install.claude_code} testid="copy-install">Sao chép lệnh cài</CopyButton>
+                <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => dl.mutate()} loading={dl.isPending} data-testid="download-skill"><Download size={16} aria-hidden />Tải về</Button>
               </div>
               <div className="flex flex-col gap-2 border-t border-border-soft pt-3 text-sm">
                 <div className="flex items-center gap-1.5 font-medium"><Monitor size={16} aria-hidden />Claude Desktop, claude.ai</div>
