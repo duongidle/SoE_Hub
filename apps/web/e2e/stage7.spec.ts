@@ -142,7 +142,8 @@ test.describe("7B1", () => {
     await page.getByTestId("fold-logic").click();
     await page.getByTestId("cond-on").click();
     const cond = page.getByTestId("cond-editor");
-    await chooseOption(cond.getByLabel("Câu hỏi"), { label: "Bạn thích gì" });
+    // order now: Họ tên, Tuổi, Bạn thích gì, Ghi chú; the picker labels a question "Câu N. tên" (blockName in pages/form/props.tsx)
+    await chooseOption(cond.getByLabel("Câu hỏi"), { label: "Câu 3. Bạn thích gì" });
     await chooseOption(cond.getByLabel("Giá trị"), "Lựa chọn 1");
     await saved();
 
