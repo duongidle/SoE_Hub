@@ -143,6 +143,29 @@ describe("AI Hub skills", () => {
     expect(old.archived_at).not.toBeNull();
   });
 
+  it("editing a published skill with no draft (page /ai-hub/tai-len/$id): no working version, the author's plain read is the live one, a submit with id starts version 2", async () => {
+    // The edit page reads ?source=working and falls back to the plain read on not_found (web library/read-for-edit.ts, test apps/web/test/read-for-edit.test.ts).
+    const name = `sua-ban-song-${uniq()}`;
+    const old = await userA1("skill.package.submit", base(name));
+    await mgrA("review.decide", { post_id: old.post_id, decision: "approve" });
+    const sent = await userA1("skill.package.submit", base(name, { replaces: old.post_id, version: "1.1.0", change_note: "Bản đầu." }));
+    await mgrA("review.decide", { post_id: sent.post_id, decision: "approve" });
+    expect((await fails(userA1("skill.package.get", { id: sent.post_id, source: "working" }))).code).toBe("not_found");
+    const live = await userA1("skill.package.get", { id: sent.post_id });
+    expect(live).toMatchObject({ version: 1, version_status: "published", working: null, replaces: old.post_id, package_version: "1.1.0", view_count: 0, is_author: true });
+    expect(live.tree.map((x: { path: string }) => x.path)).toEqual(["SKILL.md", "references/mau.md"]);
+    // What the page sends from that state: the fields without a new package, `replaces` cleared (the replaced skill is archived now).
+    const again = await fails(userA1("skill.package.submit", { id: sent.post_id, version: "1.2.0", replaces: old.post_id }));
+    expect(again.details.errors.map((x: { code: string }) => x.code)).toEqual(["replaces_invalid"]);
+    const v2 = await userA1("skill.package.submit", { id: sent.post_id, group: "sales", tags: ["email"], clients: ["claude_code"], version: "1.2.0", change_note: "Thêm mẫu.", replaces: null });
+    expect(v2).toMatchObject({ post_id: sent.post_id, version: 2, status: "pending" });
+    expect((await userA1("skill.package.get", { id: sent.post_id, source: "working" })).version).toBe(2);
+    await mgrA("review.decide", { post_id: sent.post_id, decision: "approve" });
+    const after = await userA2("skill.package.get", { id: sent.post_id, include_files: true });
+    expect(after).toMatchObject({ version: 2, live_version: 2, package_version: "1.2.0", change_note: "Thêm mẫu.", replaces: null, name });
+    expect(after.files.map((f: { path: string }) => f.path)).toEqual(["SKILL.md", "references/mau.md"]);
+  });
+
   it("check_only creates nothing", async () => {
     const before = (await t.c.db.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM posts`)).rows[0];
     const bad = await userA1("skill.package.submit", { files: [{ path: "README.md", content: "x" }], check_only: true });

@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { CLIENT_LABEL, GROUP_LABEL, IssueList, issuesOf, type CheckResult } from "../library/common";
 import { Count, FieldLabel, LineList, Rail, Section, SectionIssues, stateOf, type TodoItem } from "../library/compose";
+import { readForEdit } from "../library/read-for-edit";
 import { Overview, type SkillDetail, type SkillExample } from "./detail";
 import { SKILL_ICON, SkillIcon } from "./skill-icon";
 
@@ -55,10 +56,14 @@ const MAX = { prompts: 5, prompt: 200, steps: 6, sources: 10, stops: 6 };
 const blankExample = (): SkillExample => ({ user_says: "", steps: [{ text: "", detail: "" }], result_file: null, result_text: "" });
 type Source = { id: string; title: string };
 
+/** What the edit page loads: the working version, or the live one (`version_status` "published") when there is no draft. */
+type EditSkill = SkillDetail & { replaces: string | null; version_status: string };
+
 /** The routes /ai-hub/tai-len and /ai-hub/tai-len/$id: send a new skill, or a new version of one of mine. */
 export function UploadRoute() {
   const { id } = useParams({ strict: false }) as { id?: string };
-  const q = useQuery({ queryKey: ["aihub", "skill", id, "working"], enabled: !!id, gcTime: 0, retry: false, queryFn: () => api<SkillDetail & { replaces: string | null }>("GET", `/aihub/skills/${id}?source=working`) });
+  // The working version, or the live one when a published skill has no draft yet.
+  const q = useQuery({ queryKey: ["aihub", "skill", id, "edit"], enabled: !!id, gcTime: 0, retry: false, queryFn: () => readForEdit<EditSkill>(`/aihub/skills/${id}`) });
   if (id && q.error) return <div className="px-6 py-6"><ErrorText error={q.error} /></div>;
   if (id && !q.data) return <p className="px-6 py-6 text-sm text-muted-foreground">Đang tải...</p>;
   return <SkillUploadPage key={id ?? "new"} id={id} initial={q.data ?? null} />;
@@ -108,14 +113,17 @@ function SourcePicker({ value, onChange }: { value: Source[]; onChange: (v: Sour
   );
 }
 
-export function SkillUploadPage({ id: initialId, initial }: { id?: string; initial: (SkillDetail & { replaces: string | null }) | null }) {
+export function SkillUploadPage({ id: initialId, initial }: { id?: string; initial: EditSkill | null }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [id, setId] = useState(initialId);
   const [pkg, setPkg] = useState<Pkg | null>(null);
   const [form, setForm] = useState({
     group: initial?.group ?? "", tags: initial?.tags.join(", ") ?? "", clients: initial?.clients ?? ([] as string[]),
-    version: initial?.package_version ?? "1.0.0", change_note: initial?.change_note ?? "", replaces: initial?.replaces ?? "",
+    version: initial?.package_version ?? "1.0.0", change_note: initial?.change_note ?? "",
+    // Opened from the live version (no draft): its `replaces` already took effect when it went live (a same-name skill is archived then),
+    // so a new version starts without it, as the old upload dialog did; sending it again would fail `replaces_invalid`.
+    replaces: initial?.version_status === "published" ? "" : (initial?.replaces ?? ""),
   });
   const [displayName, setDisplayName] = useState(initial?.display_name ?? "");
   const [icon, setIcon] = useState<string | null>(initial?.icon ?? null);
