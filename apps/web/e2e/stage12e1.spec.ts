@@ -128,16 +128,23 @@ test("Thiết lập: công tắc Chế độ Bài kiểm tra ẩn Mỗi người
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/form/${formId}`);
   await page.getByRole("tab", { name: "Thiết lập" }).click();
+  // V1.2-F: one section at a time, chosen in the list on the left.
+  await page.getByTestId("settings-nav-receive").click();
   await expect(page.getByTestId("one-per-user")).toBeVisible();
-  await expect(page.getByTestId("quiz-settings")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Tổng số phản hồi của cả form/ })).toBeVisible();
+  await page.getByTestId("settings-nav-quiz").click();
+  await expect(page.getByTestId("quiz-settings")).toHaveCount(0);
+  await expect(page.getByTestId("settings-nav-quiz")).toContainText("Tắt");
   await page.getByTestId("quiz-enabled").check();
   await expect(page.getByTestId("quiz-settings")).toBeVisible();
-  await expect(page.getByTestId("one-per-user")).toHaveCount(0);
+  await expect(page.getByTestId("settings-nav-quiz")).toContainText("Bật");
   await expect(page.getByTestId("quiz-settings").getByRole("button", { name: /Khác với “Số phản hồi tối đa”/ })).toBeVisible();
-  await page.getByTestId("quiz-settings").scrollIntoViewIfNeeded();
   await shot(mgr, "settings-quiz-1440");
+  await page.getByTestId("settings-nav-receive").click();
+  await expect(page.getByTestId("one-per-user")).toHaveCount(0);
+  await page.getByTestId("settings-nav-quiz").click();
   await page.getByTestId("quiz-enabled").uncheck();
+  await page.getByTestId("settings-nav-receive").click();
   await expect(page.getByTestId("one-per-user")).toBeVisible();
   await expect(page.getByTestId("save-status")).toHaveText(/^Đã lưu nháp/);
 });
