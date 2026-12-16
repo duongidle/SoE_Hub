@@ -7,7 +7,7 @@ import ExcelJS from "exceljs";
 import { and, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, TimeFilterSchema, filterParam, jsonParam, type FilterNode } from "@soe/shared";
-import { dhJobs, files, newId, type Db } from "@soe/db";
+import { dhJobs, files, newId, type Db, type Executor } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import { defineCommand } from "../../core/registry";
 import { loadDatahubAccess, loadTableAccess, readableRows } from "./access";
@@ -50,7 +50,7 @@ export interface ExportParams {
   aggs?: Record<string, GroupFn>;
 }
 
-interface Col {
+export interface Col {
   /** Set on the extra email column: the person column it follows (its cells are read from that column's key). */
   emailOf?: string;
   key: string;
@@ -77,9 +77,9 @@ function vnDateTime(iso: string): { text: string; wall: Date } {
   return { text, wall };
 }
 
-type Cell = { kind: "empty" } | { kind: "text"; v: string } | { kind: "number"; v: number; fmt?: string } | { kind: "bool"; v: boolean } | { kind: "date"; v: Date; fmt: string };
+export type Cell = { kind: "empty" } | { kind: "text"; v: string } | { kind: "number"; v: number; fmt?: string } | { kind: "bool"; v: boolean } | { kind: "date"; v: Date; fmt: string };
 
-interface Lookups {
+export interface Lookups {
   users: Map<string, string>;
   emails: Map<string, string>;
   links: Map<string, string>;
@@ -102,8 +102,8 @@ function cellOf(col: Col, data: Raw, lk: Lookups): Cell {
   return emails.some(Boolean) ? { kind: "text", v: emails.join(", ") } : { kind: "empty" };
 }
 
-/** One cell as plain, typed content. Used by all three formats so they always agree. */
-function toCell(col: Col, v: unknown, lk: Lookups): Cell {
+/** One cell as plain, typed content. Used by all three formats so they always agree, and by `onboarding.plan.submissions` (names of people, linked rows, files). */
+export function toCell(col: Col, v: unknown, lk: Lookups): Cell {
   if (v === null || v === undefined || v === "") return { kind: "empty" };
   const resultType = col.type === "formula" || col.type === "lookup" || col.type === "rollup" ? ((col.config.result_type as string | undefined) ?? "text") : col.type;
   const arr = Array.isArray(v) ? v : null;
@@ -229,7 +229,8 @@ async function buildGroupExport(db: Db, acc: Awaited<ReturnType<typeof loadTable
 const uuidArray = (ids: string[]) => `{${ids.join(",")}}`;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function loadLookups(db: Db, cols: Col[], rows: Raw[], ownerId: string, tableAccessScope: (alias?: string) => ReturnType<typeof sql>, lk: Lookups): Promise<void> {
+/** Names of the people, labels of the linked rows and names of the files in `rows`, read as `ownerId` (the owner of the table), added to `lk`. */
+export async function loadLookups(db: Executor, cols: Col[], rows: Raw[], ownerId: string, tableAccessScope: (alias?: string) => ReturnType<typeof sql>, lk: Lookups): Promise<void> {
   const need = { users: new Set<string>(), links: new Map<string, Set<string>>(), files: new Set<string>() };
   for (const r of rows) {
     const data = r.data as Raw;

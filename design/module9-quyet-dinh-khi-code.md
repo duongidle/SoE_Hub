@@ -102,3 +102,12 @@ Code: `apps/api/src/scripts/test-system-b/onboarding.ts`. Onboarding đã hoàn 
 ### Sửa bốn lỗi lộ ra khi dựng dữ liệu test (29/11/2026)
 
 - **Bài kiểm tra trong lộ trình chuẩn nộp được:** `samplePlan` (`onboarding/sample.ts`) gắn `share_table: true` và `leader_columns` (cột điểm do bài kiểm tra tự điền: Điểm, Điểm tối đa, Kết quả, Lần làm, Người chấm, Ngày chấm) cho mọi mục có form bài kiểm tra, như mục Q&A và on-job. Trước đó người được gắn lộ trình không là thành viên bảng nên nộp lỗi "Người điền chưa là thành viên của bảng". Test: `onboarding.test.ts` (lộ trình chuẩn: 3 mục test chia sẻ bảng, người được gắn có quyền ở bảng). Seed (`test-system-b/onboarding.ts`) bỏ đoạn gắn tạm.
+
+## V1.2-O: Chia sẻ, Bài nộp, chặn xoá (16/12/2026)
+
+Dương chốt phạm vi và 4 đề xuất ngày 16/12. Mã và luật ghi xem `ban-do-code.md` Module 9 mục V1.2-O.
+- **Datahub "Onboarding" hệ thống** (`quota_exempt`): không xoá, không đổi tên (kể cả khôi phục dưới tên khác); vẫn đổi icon, mô tả, vẫn là đích form. Datahub chuyển giao giữ `quota_exempt` (`datahub/transfer.ts`) nên người nhận có thêm một datahub không xoá được: để ngỏ, chưa sửa.
+- **Chia sẻ:** chỉ người sửa được lộ trình bấm (Leader trực tiếp, Manager cây; chủ lộ trình chưa giao). Tối đa 20, không phải nhân sự, cùng cây. Server nhận vai Manager/Leader/User; ô chọn trên web chỉ gợi Leader/Manager như trang giao. Chỉ kiểm người MỚI thêm, để một người cũ đã nghỉ không chặn mọi lần lưu.
+- **Gỡ người theo dõi** gỡ luôn vai Theo dõi của họ ở list Workhub của lộ trình, nhưng chỉ xoá dòng `role = 'follower'` (không đụng người giao, nhân sự, người có vai khác). Người theo dõi lộ trình không thành người theo dõi việc. Dòng follower còn sót từ trước nhánh này (gỡ qua `plan.save` cũ) chưa dọn.
+- **Bài nộp:** nhân sự của lộ trình không xem được tab này (`not_found`) trừ khi sửa được lộ trình. Đọc bằng quyền chủ form, lọc người điền = nhân sự, chỉ đọc. Chỉ trả cột câu hỏi của các bản đã xuất bản, "Phiên bản form", cột quiz, cột leader; ẩn cột cá nhân, cột hệ thống, cột người điền. Form chưa có cột người điền vẫn hiện, kèm `reason: missing_filler_column`.
+- Để Dương xem: Manager sửa lộ trình của Leader có thể gắn form của Leader hay đặt cột người điền rồi đọc các dòng đó bằng quyền Leader. Đúng thiết kế đã duyệt nhưng là quyền đọc rộng.

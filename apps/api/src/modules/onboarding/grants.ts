@@ -10,7 +10,7 @@ import { FILLER_COLUMN_DEFAULT, type PlanRow } from "./shared";
 
 type Ctx = Pick<HandlerCtx, "db" | "actor" | "emit" | "audit" | "requestId">;
 
-interface FormUse {
+export interface FormUse {
   formId: string;
   ownerId: string;
   tableId: string | null;
@@ -20,10 +20,13 @@ interface FormUse {
   leaderColumns: string[];
 }
 
-/** Forms attached to the items of a plan, with what to do to their tables. One entry per form (the same form may serve many items). */
-async function formsOf(ctx: Ctx, plan: PlanRow): Promise<FormUse[]> {
+/**
+ * Forms attached to the items of a plan, with what to do to their tables. One entry per form (the same form may serve many items), in the order of
+ * the plan (week, then position of the first item using it). Also read by `onboarding.plan.submissions` (same filler and leader columns).
+ */
+export async function formsOf(ctx: Ctx, plan: PlanRow): Promise<FormUse[]> {
   const rows = (await ctx.db.execute(sql`/*scope:system*/ SELECT i.form_id, i.share_table, i.filler_column, i.leader_columns, f.owner_id, f.table_id, f.access
-    FROM onb_items i JOIN forms f ON f.id = i.form_id AND f.deleted_at IS NULL WHERE i.plan_id = ${plan.id}::uuid AND i.form_id IS NOT NULL`)).rows as Record<string, unknown>[];
+    FROM onb_items i JOIN forms f ON f.id = i.form_id AND f.deleted_at IS NULL WHERE i.plan_id = ${plan.id}::uuid AND i.form_id IS NOT NULL ORDER BY i.week_no, i.position, i.id`)).rows as Record<string, unknown>[];
   const by = new Map<string, FormUse>();
   for (const r of rows) {
     const id = r.form_id as string;

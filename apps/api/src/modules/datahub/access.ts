@@ -294,6 +294,8 @@ export interface DatahubAccess {
   deleted: boolean;
   /** `deal` = the protected datahub "Quản lý Deal" (module4 1.1): no rename, no delete. */
   systemKey: string | null;
+  /** Built by the system for a person (`quota_exempt`, the datahub "Onboarding" of the sample plan, module9 9C2): no rename, no delete, still a form target. */
+  systemBuilt: boolean;
   level: Level;
   /** For a person who was given only some tables: those table ids. Null = the whole datahub (or the owner). */
   tableIds: string[] | null;
@@ -305,7 +307,7 @@ export interface DatahubAccess {
 export async function loadDatahubAccess(ctx: Ctx, datahubId: string, need: Level = "view", opts: LoadOptions = {}): Promise<DatahubAccess> {
   const u = ctx.actor.userId;
   const res = await ctx.db.execute(sql`
-    SELECT d.id, d.owner_id, d.name, d.description, d.version, d.deleted_at, d.created_at, d.updated_at, d.system_key,
+    SELECT d.id, d.owner_id, d.name, d.description, d.version, d.deleted_at, d.created_at, d.updated_at, d.system_key, d.quota_exempt,
       CASE
         WHEN d.owner_id = ${u}::uuid THEN 'owner'
         WHEN EXISTS (SELECT 1 FROM dh_shares s WHERE s.grantee_id = ${u}::uuid AND s.datahub_id = d.id AND s.table_id IS NULL AND s.permission = 'edit_data') THEN 'edit_data'
@@ -330,6 +332,7 @@ export async function loadDatahubAccess(ctx: Ctx, datahubId: string, need: Level
     version: r.version as number,
     deleted: !!r.deleted_at,
     systemKey: (r.system_key as string | null) ?? null,
+    systemBuilt: r.quota_exempt === true,
     level,
     tableIds: isOwner || r.whole ? null : (r.shared_tables as string[]),
     createdAt: r.created_at as Date,

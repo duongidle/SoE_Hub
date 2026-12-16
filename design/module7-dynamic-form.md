@@ -45,7 +45,7 @@ Tiêu đề, đoạn chữ (Tiptap), ảnh, video nhúng (YouTube), đường k�
 | Đổi tên cột | Nhãn câu hỏi giữ nguyên (nhãn và tên cột tách riêng) |
 | Đổi kiểu cột | Ô nhập đổi theo kiểu mới; trình soạn báo nếu cấu hình cũ không còn hợp (ví dụ đáp án đúng của câu lựa chọn) |
 | Xoá cột | Câu hỏi bị tắt, form vẫn nhận phản hồi các câu còn lại; chủ nhận thông báo |
-| Xoá bảng | Form **tạm dừng nhận phản hồi**; khôi phục bảng thì chạy lại |
+| Xoá bảng | **Không xoá được** khi bảng (hay datahub chứa nó) đang là đích của một form chưa vào thùng rác, dù form ở trạng thái nào (nháp, mở, tạm dừng, đã đóng); lỗi nêu tên các form. Form trong thùng rác không chặn. Nếu khôi phục form đó sau khi bảng đã bị xoá thì form **không còn đích ghi**: tạm dừng (lý do bảng đã xoá), không nhận phản hồi, xuất bản bị từ chối với lời báo "Bảng đích đã bị xoá. Khôi phục bảng trước khi xuất bản."; khôi phục bảng thì chạy lại |
 
 ## 2. Trình soạn
 

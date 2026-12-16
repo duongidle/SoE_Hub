@@ -23,6 +23,8 @@ export interface DatahubBrief {
   owner_id: string;
   owner_name: string | null;
   access: Level;
+  /** Kept by the system ("Quản lý Deal", the datahub "Onboarding" of the sample plan): no rename, no delete; description and icon still change. */
+  system: boolean;
   version: number;
   created_at: string;
   updated_at: string;

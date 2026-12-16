@@ -8,11 +8,12 @@ import type { HandlerCtx } from "../../core/types";
 import { CheckpointIn, checkpointOperations, copyCheckpoints, readCheckpoints, writeCheckpoints } from "./checkpoints";
 import { applyGrants } from "./grants";
 import { overviewOperations } from "./overview";
-import { DONE_AT, TASK_JOIN, cancelPlanTasks, closePlanList, materializePlan, noticeTo, syncTasks, taskOfOccurrence } from "./workhub";
+import { submissionOperations } from "./submissions";
+import { DONE_AT, TASK_JOIN, cancelPlanTasks, closePlanList, lockPlanTeam, materializePlan, noticeTo, syncListFollowers, syncTasks, taskOfOccurrence } from "./workhub";
 import { applyStatus, changeStatus, loadTask } from "../workspace/tasks";
 import { viewerOf } from "../workspace/visibility";
 import {
-  Id, StructureIn, dropUntouchedTasks, guardAi, isMonday, loadPerson, loadPlan, planFrom, requirePlan, rights, syncOccurrences, treeOf, type ItemInput, type PlanRow, type Structure,
+  Id, MAX_FOLLOWERS, StructureIn, checkFollowers, dropUntouchedTasks, guardAi, isMonday, loadPerson, loadPlan, planFrom, requirePlan, rights, syncOccurrences, treeOf, type ItemInput, type PlanRow, type Structure,
 } from "./shared";
 
 type Ctx = HandlerCtx<Actor>;
@@ -153,11 +154,27 @@ async function insertPlan(ctx: Ctx, p: { name: string; isTemplate: boolean; sour
   await ctx.db.execute(sql`INSERT INTO onb_plans (id, created_by, updated_by, owner_id, tree_id, name, is_template, source_plan_id) VALUES (${id}::uuid, ${ctx.actor.userId}::uuid, ${ctx.actor.userId}::uuid, ${ctx.actor.userId}::uuid, ${tree}::uuid, ${p.name}, ${p.isTemplate}, ${p.sourcePlanId ?? null}::uuid)`);
   return loadPlan(ctx.db, id);
 }
+/**
+ * Writes the followers of a plan (the one writer for `plan.save` and `plan.followers.set`): the plan row is locked so two edits never both read the old list,
+ * the list is checked by `checkFollowers`, and the plan's Workhub list follows at once (`syncListFollowers`). A removed follower loses the plan right away,
+ * because `rights` reads `onb_plans.followers`.
+ */
+async function writeFollowers(ctx: Ctx, planId: string, ids: readonly string[]): Promise<{ added: string[]; removed: string[] }> {
+  const [r] = (await ctx.db.execute(sql`/*scope:system*/ SELECT * FROM onb_plans WHERE id = ${planId}::uuid FOR UPDATE`)).rows as Record<string, unknown>[];
+  if (!r) throw new AppError("not_found", "Không tìm thấy lộ trình.");
+  const plan = planFrom(r);
+  const after = await checkFollowers(ctx.db, plan, plan.staffId, ids);
+  await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET followers = ${`{${after.join(",")}}`}::uuid[] WHERE id = ${plan.id}::uuid`);
+  await syncListFollowers(ctx.db, plan, plan.followers, after);
+  return { added: after.filter((f) => !plan.followers.includes(f)), removed: plan.followers.filter((f) => !after.includes(f)) };
+}
+
 const touch = (ctx: Ctx, id: string) => ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${id}::uuid`);
 
 export const onboardingOperations = [
   ...checkpointOperations,
   ...overviewOperations,
+  ...submissionOperations,
   defineCommand({
     name: "onboarding.plan.create",
     summary: "Tạo lộ trình từ đầu (nháp hoặc mẫu), có thể kèm luôn giai đoạn, tuần, việc.",
@@ -182,15 +199,20 @@ export const onboardingOperations = [
     description: "Việc giữ `id` thì giữ trạng thái tick. Lộ trình đã gắn nhân sự: ngày thật tính lại, việc mới được cấp quyền form/bảng cho nhân sự. Leader trực tiếp của nhân sự và Manager sửa được.",
     ...C,
     emits: GRANT_EVENTS,
-    input: z.object({ plan_id: Id, name: z.string().trim().min(1).max(200).optional(), followers: z.array(Id).max(20).optional(), structure: StructureIn.optional(), checkpoints: z.array(CheckpointIn).max(200).optional().describe("Gửi lại toàn bộ checkpoint (giữ `id` thì giữ xác nhận tay; không còn trong danh sách thì xoá).") }),
+    input: z.object({ plan_id: Id, name: z.string().trim().min(1).max(200).optional(), followers: z.array(Id).max(MAX_FOLLOWERS).optional().describe("Gửi lại toàn bộ người theo dõi (tối đa 20, người đang hoạt động trong cây của lộ trình, không phải nhân sự của lộ trình)."), structure: StructureIn.optional(), checkpoints: z.array(CheckpointIn).max(200).optional().describe("Gửi lại toàn bộ checkpoint (giữ `id` thì giữ xác nhận tay; không còn trong danh sách thì xoá).") }),
     output: Out,
     http: { method: "PUT", path: "/onboarding/plans/:plan_id" },
     handler: async (ctx, i) => {
       await guardAi(ctx);
-      const plan = await requirePlan(ctx, i.plan_id, "edit");
+      let plan = await requirePlan(ctx, i.plan_id, "edit");
       if (plan.status === "completed" || plan.status === "stopped") throw new AppError("conflict", "Lộ trình đã kết thúc, không sửa được.", { reason: "plan_ended" });
-      if (i.name !== undefined || i.followers !== undefined) {
-        await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET name = ${i.name ?? plan.name}, followers = ${`{${(i.followers ?? plan.followers).join(",")}}`}::uuid[] WHERE id = ${plan.id}::uuid`);
+      // The plan row first, then its occurrences and tasks (lock order of `lockPlanTeam`).
+      await lockPlanTeam(ctx.db, plan.id);
+      if (i.name !== undefined) await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET name = ${i.name} WHERE id = ${plan.id}::uuid`);
+      if (i.followers !== undefined) {
+        await writeFollowers(ctx, plan.id, i.followers);
+        // Reload so the steps below work on the saved row (`ensureList` reads the followers itself, under the plan lock).
+        plan = await loadPlan(ctx.db, plan.id);
       }
       if (i.structure) {
         await writeStructure(ctx, plan, i.structure);
@@ -206,6 +228,26 @@ export const onboardingOperations = [
       if (i.checkpoints) await writeCheckpoints(ctx, plan, i.checkpoints);
       await touch(ctx, plan.id);
       ctx.audit({ type: "onboarding_plan", id: plan.id });
+      return planOut(await loadPlan(ctx.db, plan.id));
+    },
+  }),
+
+  defineCommand({
+    name: "onboarding.plan.followers.set",
+    summary: "Chia sẻ lộ trình: đặt lại toàn bộ người theo dõi (tối đa 20). Thêm/gỡ lúc nào cũng được, kể cả lộ trình đã dừng hoặc hoàn thành.",
+    description: "Người theo dõi xem được lộ trình và vào list Workhub của lộ trình với vai trò Theo dõi. Gỡ thì mất quyền xem lộ trình và rời list ngay (chỉ khi vai trò của họ trong list là Theo dõi; Quản lý list, Thành viên giữ nguyên). Mỗi người phải đang hoạt động, thuộc cây của lộ trình và không phải nhân sự của lộ trình. Chỉ người sửa được lộ trình (Leader trực tiếp của nhân sự, Manager của cây, chủ lộ trình chưa gắn ai) đặt được.",
+    ...C,
+    input: z.object({ plan_id: Id, followers: z.array(Id).max(MAX_FOLLOWERS).describe("Toàn bộ người theo dõi sau khi lưu; mảng rỗng = gỡ hết.") }),
+    output: Out,
+    http: { method: "PUT", path: "/onboarding/plans/:plan_id/followers" },
+    handler: async (ctx, i) => {
+      await guardAi(ctx);
+      const plan = await requirePlan(ctx, i.plan_id, "edit");
+      const { added, removed } = await writeFollowers(ctx, plan.id, i.followers);
+      if (added.length || removed.length) {
+        await touch(ctx, plan.id);
+        ctx.audit({ type: "onboarding_plan", id: plan.id, details: { followers_added: added, followers_removed: removed } });
+      }
       return planOut(await loadPlan(ctx.db, plan.id));
     },
   }),
@@ -289,7 +331,7 @@ export const onboardingOperations = [
     description: "Mỗi người một lộ trình đang chạy. Chỉ Leader trực tiếp của nhân sự hoặc Manager của cây gắn được. Form gắn trong lộ trình: nhân sự vào danh sách người điền; form đánh dấu chia sẻ bảng: bảng chia sẻ quyền Sửa, khoá phân chia theo cột người điền, cột của leader nhân sự không sửa được.",
     ...C,
     emits: ["onboarding.plan.assigned", ...GRANT_EVENTS],
-    input: z.object({ plan_id: Id, staff_id: Id, start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), followers: z.array(Id).max(20).optional() }),
+    input: z.object({ plan_id: Id, staff_id: Id, start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), followers: z.array(Id).max(MAX_FOLLOWERS).optional() }),
     output: Out,
     http: { method: "POST", path: "/onboarding/plans/:plan_id/assign", status: 201 },
     handler: async (ctx, i) => {
@@ -311,7 +353,9 @@ export const onboardingOperations = [
         await copyCheckpoints(ctx.db, plan.id, copy.id, "keep");
         plan = copy;
       }
-      await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET staff_id = ${staff.id}::uuid, start_date = ${i.start_date}::date, status = 'active', followers = ${`{${(i.followers ?? plan.followers).join(",")}}`}::uuid[] WHERE id = ${plan.id}::uuid`);
+      // No list exists before the plan is assigned: `ensureList` puts these followers on it when it makes it.
+      const followers = await checkFollowers(ctx.db, plan, staff.id, i.followers ?? plan.followers);
+      await ctx.db.execute(sql`/*scope:system*/ UPDATE onb_plans SET staff_id = ${staff.id}::uuid, start_date = ${i.start_date}::date, status = 'active', followers = ${`{${followers.join(",")}}`}::uuid[] WHERE id = ${plan.id}::uuid`);
       plan = await loadPlan(ctx.db, plan.id);
       await syncOccurrences(ctx.db, plan);
       await materializePlan(ctx.db, plan, new Date(), ctx.requestId);
@@ -335,6 +379,8 @@ export const onboardingOperations = [
       await guardAi(ctx);
       const plan = await requirePlan(ctx, i.plan_id, "edit");
       if (plan.status === "completed" || plan.status === "stopped") throw new AppError("conflict", "Lộ trình đã kết thúc, không sửa được.", { reason: "plan_ended" });
+      // The plan row first, then its occurrences and tasks (lock order of `lockPlanTeam`).
+      await lockPlanTeam(ctx.db, plan.id);
       const pid = plan.id;
       const dir = i.is_break ? 1 : -1;
       const wk = (await ctx.db.execute(sql`/*scope:system*/ SELECT stage_id, is_break FROM onb_weeks WHERE plan_id = ${pid}::uuid AND week_no = ${i.week_no}::int`)).rows[0] as { stage_id: string | null; is_break: boolean } | undefined;
