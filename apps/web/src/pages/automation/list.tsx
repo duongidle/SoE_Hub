@@ -93,7 +93,7 @@ function TemplateTile({ t }: { t: TemplateInfo }) {
       <button type="button" onClick={() => use.mutate()} disabled={use.isPending} className="flex cursor-pointer items-start gap-3 rounded-card bg-card p-3.5 text-left shadow-surface transition-shadow hover:shadow-surface-hover disabled:opacity-60" data-testid="template-tile">
         <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[9px]", toneOf(TEMPLATE_GROUP(t.trigger_type)).tile)}><NodeIcon type={t.trigger_type ?? ""} group={TEMPLATE_GROUP(t.trigger_type)} size={16} /></span>
         <span className="min-w-0">
-          <span className="block text-[13px] font-semibold">{t.name}</span>
+          <span className="block text-sm font-semibold">{t.name}</span>
           <span className="line-clamp-2 block text-xs leading-[18px] text-muted-foreground">{t.description}</span>
         </span>
       </button>
@@ -167,7 +167,7 @@ export function AutomationListPage() {
           <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] max-sm:hidden", draft ? "bg-muted text-muted-foreground" : toneOf("trigger").tile)}>{a.trigger ? <NodeIcon type={a.trigger.type} group="trigger" size={18} /> : <Workflow size={18} />}</span>
           <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="flex min-w-0 flex-col gap-1 after:absolute after:inset-0">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-[13px] font-semibold">{a.name}</span>
+              <span className="truncate text-sm font-semibold">{a.name}</span>
               {a.from_sample && <Badge tone="muted" className="shrink-0" data-testid="row-sample">Mẫu của cây</Badge>}
             </span>
             <ChainLine chain={chain} nodeCount={a.node_count} />
@@ -231,7 +231,7 @@ export function AutomationListPage() {
         {health && health.runs_24h > 0 && (
           <>
             <span className="shrink-0 text-xs text-muted-foreground max-md:hidden" data-testid="list-health">
-              <b className="font-semibold text-foreground">{health.runs_24h.toLocaleString("vi-VN")}</b> lượt trong 24 giờ{health.ok_percent != null && <> · <b className="font-semibold text-ok">{health.ok_percent}%</b> chạy tốt</>}
+              <b className="font-medium text-foreground">{health.runs_24h.toLocaleString("vi-VN")}</b> lượt trong 24 giờ{health.ok_percent != null && <> · <b className="font-medium text-ok">{health.ok_percent}%</b> chạy tốt</>}
             </span>
             <FilterDivider />
           </>
@@ -263,7 +263,7 @@ export function AutomationListPage() {
           {groups.map((g) => (
             <section key={g.kind} className="flex flex-col gap-2.5" aria-label={KIND_LABEL[g.kind]} data-testid="automation-group" data-kind={g.kind}>
               <div className="flex items-baseline gap-2 px-1">
-                <h2 className="text-[15px] font-semibold text-foreground">{KIND_LABEL[g.kind]}</h2>
+                <h2 className="text-base font-semibold text-foreground">{KIND_LABEL[g.kind]}</h2>
                 <span className="text-xs tabular-nums text-faint">{g.rows.length}</span>
                 <span className="text-xs text-muted-foreground">· {caption(g.kind)}</span>
               </div>

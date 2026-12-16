@@ -64,7 +64,7 @@ Quyết định: `module8-quyet-dinh-khi-code.md` R17, `module13-quyet-dinh-khi-
 - [ ] R17-WK (web Knowledge, worktree riêng): trang chủ, đọc bài, soạn bài theo mockup 1–3.
 - [ ] R17-WH (web AI Hub, worktree riêng): trang chủ, chi tiết skill, gửi skill theo mockup 4–6.
 - [x] 13I-1 (Automation danh sách, nhánh `r17-auto`): server `automation.automation.health`, `steps`/`from_sample`/`fill_gaps`/`next_run_at` ở `list`, `first_at` ở nhóm lỗi; web `list.tsx`, `chain.tsx`, `attention.tsx`. Test: typecheck, eslint, vitest `automation-13i|13fc|templates|flow|test-run|openapi|registry` (44 pass, DB `soe_hub_test_13i`). Chưa chụp ảnh, chưa e2e (R17-E). Chưa có "Lần tới" cho trigger ngày hẹn; "Mẫu của cây" theo tên (xem 13I-1 ở file quyết định).
-- [ ] 13I-2 (builder, chạy thử).
+- [x] 13I-2 (builder, chạy thử): web `builder.tsx`, `node-panel.tsx`, `story.tsx`, `variables.tsx`, `canvas.tsx`, mới `trial.ts`; server gợi ý sửa lỗi dạng danh sách (`suggestions`, "Áp dụng" bỏ qua bước) và `input` của bước lỗi = cấu hình đã điền biến. Test: typecheck web+api, eslint, vitest `automation-trial`+`automation-story` (web), `automation-hints`, `automation-test-run|13fc|runner|flow|13i`, `openapi`. Chưa chụp ảnh, chưa e2e (R17-E: `flow-story-line/toggle`, `check-list` đã bỏ).
 - [ ] R17-E: gộp, e2e các spec bị chạm, chụp so với mockup.
 
 ## Xong: V1.2-F trang chỉnh sửa form theo mockup (PR #6, đã gộp `main` 16/12)

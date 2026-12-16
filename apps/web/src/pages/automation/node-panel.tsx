@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Copy, KeyRound, Lightbulb, Play, Trash2, X } from "lucide-react";
+import { CircleAlert, Copy, KeyRound, Lightbulb, Pencil, Play, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import type { FixAction, FixHint, Flow, FlowNode } from "@soe/shared";
+import type { FixAction, FixApply, FixHint, Flow, FlowNode } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Field, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
@@ -10,9 +10,10 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { auKeys, type Catalog, type FlowIssue, type TestStep, type WebhookInfo } from "./api";
 import { stepName, type Lookups } from "./describe";
-import { IoTable, StepError } from "./io-table";
+import { IoTable, stepErrorText } from "./io-table";
+import { plannedRows } from "./trial";
 import { NodeIcon, toneOf } from "./meta";
-import { ConfigForm } from "./schema-form";
+import { ConfigForm, labelOf } from "./schema-form";
 import { ScopeContext } from "./variables";
 
 const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => notify.ok("Đã chép"));
@@ -52,43 +53,109 @@ function WebhookBox({ automationId, nodeId, published, secret, onSecret, readOnl
   );
 }
 
-const STEP_TEXT: Record<string, string> = { succeeded: "Xong", failed: "Lỗi", skipped: "Bỏ qua", running: "Đang chạy", waiting: "Đang chờ" };
-
-/** "Kiểm tra": what this step got and gave in the last trial run, as tables. */
+/** "Kiểm tra": what this step did in the last trial run. */
 const HINT_BUTTON: Partial<Record<FixAction, string>> = { setup: "Mở thiết lập", retry: "Chạy thử lại", connections: "Mở Kết nối", settings: "Mở Cài đặt" };
 
-/** How to fix a failed step: one fixed sentence the server picked by the error code, and the button that leads to the fix. */
-function HintBox({ hint, onAction, canAct }: { hint: FixHint; onAction: (a: FixAction) => void; canAct: boolean }) {
-  const label = HINT_BUTTON[hint.action];
+const ID_LOOKUP: Record<string, keyof Lookups> = { list_id: "list", table_id: "table", row_table_id: "table", assignee_id: "person", user_id: "person", form_id: "form", template_id: "template", connection_id: "connection" };
+const isUuid = (x: string): boolean => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(x);
+
+/** The settings a step meant to use, labelled like the form and with names instead of codes; an empty one is flagged in red. */
+function PlannedTable({ node, input, lk }: { node: FlowNode; input: unknown; lk: Lookups }) {
+  const rows = plannedRows(input).filter((r) => r.label !== "on_error");
+  if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border-soft bg-muted/50 px-3 py-2.5" data-testid="step-hint">
-      <p className="flex gap-2 text-[13px] leading-5"><Lightbulb size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" /><span><span className="font-semibold">Cách sửa: </span>{hint.text}</span></p>
-      {label && canAct && <div className="pl-6"><Button variant="secondary" className="!min-h-8" onClick={() => onAction(hint.action)} data-testid="step-hint-action">{label}</Button></div>}
+    <section className="flex flex-col gap-2" data-testid="step-planned">
+      <h3 className="text-sm font-medium">Bước này đã định làm</h3>
+      <dl className="overflow-hidden rounded-[9px] border border-border-soft text-sm">
+        {rows.map((r) => {
+          const last = r.label.split(".").pop() ?? r.label;
+          const look = ID_LOOKUP[last];
+          const value = r.value && look && isUuid(r.value) ? (lk[look] as (id: unknown) => string)(r.value) : r.value;
+          return (
+            <div key={r.label} className={cn("flex gap-3 border-b border-border-soft px-3 py-2 last:border-b-0", value === null && "bg-bad-bg")}>
+              <dt className="w-2/5 shrink-0 truncate text-muted-foreground" title={r.label}>{labelOf(node.type, last)}</dt>
+              <dd className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", value === null && "font-medium text-bad")}>{value ?? "trống"}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
+/** "Cách sửa": the suggestions the server picked by the error code; an exact one has "Áp dụng", the others lead to where the fix is made. */
+function FixList({ hint, onAction, onApply, canAct, canApply }: { hint: FixHint; onAction: (a: FixAction) => void; onApply: (a: FixApply) => void; canAct: boolean; canApply: boolean }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid="step-hint">
+      <p className="text-sm font-medium">Cách sửa</p>
+      <ul className="flex flex-col gap-2">
+        {hint.suggestions.map((s, i) => {
+          const label = HINT_BUTTON[s.action];
+          return (
+            <li key={i} className="flex items-start gap-3 rounded-[9px] bg-card px-3 py-2 text-sm shadow-btn-secondary" data-testid="step-hint-item">
+              <Lightbulb size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.text}</span>
+              {s.apply ? (canApply && canAct && <button type="button" onClick={() => onApply(s.apply!)} className="shrink-0 text-xs font-medium text-primary hover:underline" data-testid="step-hint-apply">Áp dụng</button>)
+                : label && canAct && <button type="button" onClick={() => onAction(s.action)} className="shrink-0 text-xs font-medium text-primary hover:underline" data-testid="step-hint-action">{label}</button>}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-function CheckTab({ node, flow, lk, step, onTestNode, testing, canTest, onHint }: { node: FlowNode; flow: Flow; lk: Lookups; step: TestStep | null; onTestNode: () => void; testing: boolean; canTest: boolean; onHint: (a: FixAction) => void }) {
+export interface SampleCard {
+  name: string;
+  source: string;
+}
+
+function CheckTab({ node, flow, lk, step, sample, onChangeSample, canTest, canApply, onHint, onApply }: { node: FlowNode; flow: Flow; lk: Lookups; step: TestStep | null; sample: SampleCard | null; onChangeSample: () => void; canTest: boolean; canApply: boolean; onHint: (a: FixAction) => void; onApply: (a: FixApply) => void }) {
+  const failed = step?.status === "failed";
   return (
     <div className="flex flex-col gap-4" data-testid="node-check">
-      {canTest && <div><Button variant="secondary" onClick={onTestNode} loading={testing} data-testid="test-node"><Play size={14} aria-hidden /> Chạy thử bước này</Button></div>}
       {!step ? (
         <p className="text-sm text-muted-foreground">Chưa có kết quả chạy thử cho bước này.</p>
       ) : (
         <div className="flex flex-col gap-4" data-testid="node-result">
-          <p className={cn("text-sm font-semibold", step.status === "succeeded" ? "text-ok" : step.status === "failed" ? "text-bad" : "text-muted-foreground")}>{STEP_TEXT[step.status] ?? step.status}</p>
-          {step.error != null && <StepError error={step.error} />}
-          {step.hint && <HintBox hint={step.hint} onAction={onHint} canAct={canTest} />}
-          <section className="flex flex-col gap-1.5"><h3 className="text-xs font-semibold text-muted-foreground">Đầu vào</h3><IoTable value={step.input} nodeId={node.id} flow={flow} lk={lk} /></section>
-          <section className="flex flex-col gap-1.5"><h3 className="text-xs font-semibold text-muted-foreground">Đầu ra</h3><IoTable value={step.output} nodeId={node.id} flow={flow} lk={lk} testid="node-output" /></section>
+          {failed ? (
+            <div className="flex flex-col gap-3 rounded-[12px] border border-bad-border bg-bad-bg p-3" data-testid="step-error">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-bad"><CircleAlert size={16} aria-hidden /> Không chạy được bước này</p>
+              <p className="text-sm [overflow-wrap:anywhere]">{stepErrorText(step.error)}</p>
+              {step.hint && <FixList hint={step.hint} onAction={onHint} onApply={onApply} canAct={canTest} canApply={canApply} />}
+            </div>
+          ) : (
+            <p className={cn("text-sm font-medium", step.status === "succeeded" ? "text-ok" : "text-muted-foreground")} data-testid="step-status">{step.status === "succeeded" ? "Xong" : step.status === "skipped" ? "Bỏ qua" : step.status}</p>
+          )}
+          {failed ? <PlannedTable node={node} input={step.input} lk={lk} /> : (
+            <>
+              <section className="flex flex-col gap-1.5"><h3 className="text-xs font-medium text-muted-foreground">Đầu vào</h3><IoTable value={step.input} nodeId={node.id} flow={flow} lk={lk} /></section>
+              <section className="flex flex-col gap-1.5"><h3 className="text-xs font-medium text-muted-foreground">Đầu ra</h3><IoTable value={step.output} nodeId={node.id} flow={flow} lk={lk} testid="node-output" /></section>
+            </>
+          )}
+          {failed && (
+            <details data-testid="step-tech">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground underline decoration-dotted">Chi tiết kỹ thuật</summary>
+              <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap rounded-[9px] bg-muted p-2 text-xs">{JSON.stringify(step.error, null, 2)}</pre>
+            </details>
+          )}
         </div>
+      )}
+      {sample && (
+        <section className="flex flex-col gap-2" data-testid="sample-card">
+          <div className="flex items-center justify-between"><h3 className="text-sm font-medium">Dữ liệu mẫu đang dùng</h3>{canTest && <button type="button" onClick={onChangeSample} className="text-xs font-medium text-primary hover:underline" data-testid="sample-change">Đổi mẫu</button>}</div>
+          <div className="flex items-center gap-3 rounded-[12px] bg-card px-3 py-2 shadow-btn-secondary">
+            <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-warn-bg text-xs font-semibold text-warn">{sample.name.slice(0, 2).toUpperCase()}</span>
+            <div className="min-w-0"><p className="truncate text-sm font-medium">{sample.name}</p><p className="truncate text-xs text-muted-foreground">{sample.source}</p></div>
+          </div>
+        </section>
       )}
     </div>
   );
 }
 
 /** The panel on the right (380px): the step's name, "Thiết lập" (the form) and "Kiểm tra" (the last trial result). */
-export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onClose, onRemove, step, onTestNode, testing, tab, onTab, onHint }: {
+export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onClose, onRemove, number, step, sample, onChangeSample, onTestNode, testing, tab, onTab, onHint }: {
   flow: Flow;
   node: FlowNode;
   catalog: Catalog | undefined;
@@ -102,7 +169,11 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   onPatch: (patch: Partial<FlowNode>) => void;
   onClose: () => void;
   onRemove: () => void;
+  /** The number the step has on the canvas (null for the trigger). */
+  number: number | null;
   step: TestStep | null;
+  sample: SampleCard | null;
+  onChangeSample: () => void;
   onTestNode: () => void;
   testing: boolean;
   tab: "setup" | "check";
@@ -122,15 +193,18 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
         <header className="flex items-start gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">{catalog?.groups.find((g) => g.key === group)?.label ?? ""} · {def?.label ?? ""}</p>
-            <input value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="-ml-1 mt-0.5 w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[15px] font-semibold outline-none hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
+            <p className="truncate text-xs text-muted-foreground" data-testid="node-crumb">{number != null ? `Bước ${number} · ` : ""}{catalog?.groups.find((g) => g.key === group)?.label ?? ""} › {def?.label ?? ""}</p>
+            <div className="relative mt-0.5">
+              <input value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="-ml-1 w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-6 text-base font-semibold outline-none hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
+              {!readOnly && <Pencil size={14} aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-faint" />}
+            </div>
           </div>
           <Button variant="ghost" className="!px-2" aria-label="Đóng cấu hình" onClick={onClose}><X size={18} aria-hidden /></Button>
         </header>
-        <UnderlineTabs className="px-4" label="Phần của bước" value={tab} onChange={onTab} items={[{ value: "setup", label: "Thiết lập", testid: "panel-tab-setup" }, { value: "check", label: "Kiểm tra", testid: "panel-tab-check" }]} />
+        <UnderlineTabs className="px-4" label="Phần của bước" value={tab} onChange={onTab} items={[{ value: "setup", label: "Thiết lập", testid: "panel-tab-setup" }, { value: "check", label: <>Kiểm tra{step?.status === "failed" && <span aria-label="Bước này lỗi" data-testid="panel-check-dot" className="size-1.5 rounded-full bg-bad-dot" />}</>, testid: "panel-tab-check" }]} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
           {tab === "check" ? (
-            <CheckTab node={node} flow={flow} lk={lk} step={step} onTestNode={onTestNode} testing={testing} canTest={!readOnly} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} />
+            <CheckTab node={node} flow={flow} lk={lk} step={step} sample={sample} onChangeSample={onChangeSample} canTest={!readOnly} canApply={!readOnly && !!def?.on_error && !isTrigger} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} onApply={() => { onPatch({ on_error: { mode: "skip", retries: onErr.retries ?? 3 } }); notify.ok("Đã áp dụng. Chạy thử lại để xem kết quả"); }} />
           ) : (
             <>
               {mine.length > 0 && (
@@ -141,34 +215,35 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
               <ConfigForm type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} />
               {node.type === "trigger.webhook" && <WebhookBox automationId={automationId} nodeId={node.id} published={published} secret={secret} onSecret={onSecret} readOnly={readOnly} />}
               {def?.on_error && !isTrigger && (
-                <Field label="Khi lỗi">
+                <div className="flex flex-col gap-2 border-t border-border-soft pt-4"><Field label="Khi bước này lỗi">
                   <div className="flex flex-col gap-2">
                     <Segmented
                       role="radio"
                      
                       fill
-                      label="Khi lỗi"
+                      label="Khi bước này lỗi"
                       value={onErr.mode}
                       onChange={(mode) => onPatch({ on_error: mode === "stop" ? undefined : { mode, retries: onErr.retries ?? 3 } })}
-                      items={[{ value: "stop", label: "Dừng lượt", disabled: readOnly }, { value: "skip", label: "Bỏ qua", disabled: readOnly }, { value: "retry", label: "Thử lại", disabled: readOnly || !def.retryable, title: def.retryable ? undefined : "Bước ghi dữ liệu không tự thử lại" }]}
+                      items={[{ value: "stop", label: "Dừng lượt chạy", disabled: readOnly }, { value: "skip", label: "Bỏ qua, đi tiếp", disabled: readOnly }, { value: "retry", label: "Thử lại", disabled: readOnly || !def.retryable, title: def.retryable ? undefined : "Bước ghi dữ liệu không tự thử lại" }]}
                     />
                     {onErr.mode === "retry" && (
                       <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         Số lần thử
-                        <Select value={String(onErr.retries ?? 3)} disabled={readOnly} onChange={(e) => onPatch({ on_error: { mode: "retry", retries: Number(e.target.value) } })} className="!w-[72px] !min-h-8 !px-2.5 !text-[13px]" aria-label="Số lần thử lại">
+                        <Select value={String(onErr.retries ?? 3)} disabled={readOnly} onChange={(e) => onPatch({ on_error: { mode: "retry", retries: Number(e.target.value) } })} className="!w-[72px] !min-h-8 !px-2.5 !text-sm" aria-label="Số lần thử lại">
                           {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
                         </Select>
                       </label>
                     )}
                   </div>
-                </Field>
+                </Field></div>
               )}
             </>
           )}
         </div>
-        {!readOnly && !isTrigger && (
-          <footer className="flex items-center border-t border-border-soft px-4 py-3">
-            <Button variant="ghost" className="text-bad" onClick={onRemove} data-testid="panel-remove"><Trash2 size={15} aria-hidden /> Xoá bước</Button>
+        {!readOnly && (
+          <footer className="flex items-center justify-between gap-2 border-t border-border-soft px-4 py-3">
+            <Button variant="secondary" onClick={onTestNode} loading={testing} data-testid="test-node"><Play size={14} aria-hidden /> {step ? "Thử lại bước này" : "Thử bước này"}</Button>
+            {!isTrigger && <Button variant="ghost" className="text-muted-foreground" onClick={onRemove} data-testid="panel-remove"><Trash2 size={15} aria-hidden /> Xoá bước</Button>}
           </footer>
         )}
       </aside>

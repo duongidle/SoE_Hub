@@ -39,7 +39,7 @@ const ENUM_LABELS: Record<string, string> = {
 /** Fields that hold a name or a fixed format, never a variable. */
 const NO_VARS = new Set(["idempotency_field", "at_time", "time"]);
 const WEEKDAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
-const labelOf = (type: string, key: string): string => LABELS[`${type}.${key}`] ?? LABELS[key] ?? key;
+export const labelOf = (type: string, key: string): string => LABELS[`${type}.${key}`] ?? LABELS[key] ?? key;
 
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const asObj = (v: unknown): Obj => (isObj(v) ? v : {});

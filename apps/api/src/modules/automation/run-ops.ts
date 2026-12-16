@@ -17,7 +17,8 @@ import { NO_MATCH_REASON, runFlow, triggerStart, type FlowResult } from "./runne
 import { runExtras } from "./run-view";
 import { buildTree, parseFlow, type RunTrigger, type TriggerKind } from "./run-model";
 /** A plain fix for a failed step, from fixed rules on the error code (`@soe/shared` `fixHint`); null when the step did not fail or the code has no rule. */
-const HintOut = z.object({ text: z.string(), action: z.enum(["setup", "connections", "settings", "retry", "none"]) }).nullable();
+const HintAction = z.enum(["setup", "connections", "settings", "retry", "none"]);
+const HintOut = z.object({ text: z.string(), action: HintAction, suggestions: z.array(z.object({ text: z.string(), action: HintAction, apply: z.enum(["skip_on_error"]).optional() })) }).nullable();
 const hintOf = (status: string, error: unknown) => (status === "failed" ? fixHint(error) : null);
 
 /** Module 13 (13A-2): reading and handling runs, running by hand, the trial run. Design `module13-automation.md` 4, 5, 8.5. */

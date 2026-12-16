@@ -1,6 +1,6 @@
 import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, Handle, getSmoothStepPath, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ClipboardPaste, Copy, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
+import { Check, Circle, CircleAlert, ClipboardPaste, Copy, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
 import { Describe, stepName, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
+import type { NodeTrial } from "./trial";
 import { defOf, END_H, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W } from "./model";
 
 export { GROUP_TONE, toneOf } from "./meta";
@@ -21,6 +22,9 @@ export interface CanvasApi {
   issues: FlowIssue[];
   /** The result of a trial run (or of a real run) per node. */
   marks: Map<string, RunMark>;
+  /** What a trial run did to each step (the line under the card), and the steps it walked (their edges turn green). */
+  trial?: Map<string, NodeTrial>;
+  walked?: Set<string>;
   readOnly: boolean;
   canPaste: boolean;
   /** The sentence of a step (names come from the lookups; "…" while they load). */
@@ -42,7 +46,6 @@ const useCanvas = (): CanvasCtx => {
   return c;
 };
 
-const MARK_TEXT: Record<string, string> = { succeeded: "Xong", failed: "Lỗi", skipped: "Bỏ qua", running: "Đang chạy", waiting: "Đang chờ" };
 
 function StepCard({ id }: NodeProps) {
   const c = useCanvas();
@@ -53,6 +56,7 @@ function StepCard({ id }: NodeProps) {
   const tone = toneOf(group);
   const bad = issuesOf(c.issues, id);
   const mark = c.marks.get(id);
+  const tr = c.trial?.get(id);
   const isTrigger = group === "trigger";
   const number = c.numbers.get(id);
   const segs = c.describe(id);
@@ -66,17 +70,19 @@ function StepCard({ id }: NodeProps) {
       className={cn(
         "group relative flex cursor-pointer items-center gap-3 rounded-[14px] border bg-card px-3 py-2.5 shadow-surface transition-[border-color,box-shadow]",
         c.selected === id ? "border-primary" : "border-border-soft hover:border-primary-border hover:shadow-surface-hover",
-        mark === "succeeded" && "!border-ok-border bg-ok-bg/50",
-        mark === "failed" && "!border-bad-border bg-bad-bg/50",
-        (mark === "skipped" || mark === "waiting") && "!border-border-soft opacity-60",
+        tr?.state === "ok" && "!border-ok-border",
+        tr?.state === "failed" && "!border-bad-border",
+        tr?.state === "off" && "opacity-50",
+        !tr && mark === "succeeded" && "!border-ok-border",
+        !tr && mark === "failed" && "!border-bad-border",
       )}
     >
       <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
       <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={node.type} group={group} size={18} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          {isTrigger ? <span className="rounded bg-primary-soft px-1.5 text-[10px] font-semibold leading-4 tracking-wide text-primary">KHI</span> : <span data-testid="step-number" className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-[10px] font-semibold tabular-nums text-muted-foreground">{number}</span>}
-          <span className="truncate text-[13px] font-semibold text-foreground">{stepName(node, c.catalog)}</span>
+          {isTrigger ? <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold leading-4 tracking-wide text-primary">KHI</span> : <span data-testid="step-number" className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-xs font-semibold tabular-nums text-muted-foreground">{number}</span>}
+          <span className="truncate text-sm font-semibold text-foreground">{stepName(node, c.catalog)}</span>
         </div>
         <p data-testid="step-sentence" className="mt-0.5 line-clamp-2 text-xs leading-[17px] text-muted-foreground [overflow-wrap:anywhere]"><Describe segs={segs} /></p>
       </div>
@@ -85,7 +91,12 @@ function StepCard({ id }: NodeProps) {
           <span data-testid="node-issue" className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-card bg-bad" aria-label={bad[0]!.message} />
         </Tip>
       )}
-      {mark && <span className={cn("shrink-0 text-[11px] font-medium", mark === "succeeded" ? "text-ok" : mark === "failed" ? "text-bad" : "text-muted-foreground")}>{MARK_TEXT[mark] ?? ""}</span>}
+      {tr && (
+        <div data-testid="node-trial" data-state={tr.state} className={cn("absolute left-0 right-0 top-full -mt-px flex items-center gap-1.5 rounded-b-[14px] border border-t-0 bg-card px-3 py-1 text-xs font-medium", tr.state === "ok" && "border-ok-border text-ok", tr.state === "failed" && "border-bad-border bg-bad-bg text-bad", tr.state === "off" && "border-border-soft text-muted-foreground")}>
+          {tr.state === "ok" ? <Check size={14} aria-hidden className="shrink-0" /> : tr.state === "failed" ? <CircleAlert size={14} aria-hidden className="shrink-0" /> : <Circle size={14} aria-hidden className="shrink-0" />}
+          <span className="truncate">{tr.line}</span>
+        </div>
+      )}
       {!c.readOnly && !mark && (
         <span className="nodrag nopan -mr-1 -mt-1 shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
           <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${stepName(node, c.catalog)}`} data-testid="node-menu" className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
@@ -112,17 +123,17 @@ function EndPill() {
 }
 
 /** The "+" on an edge: asks the builder to open the step list in the side panel for this slot. */
-function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null }>>) {
+function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; walked?: boolean }>>) {
   const c = useCanvas();
   const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 12 });
   const branch = data?.branch ?? null;
   const on = !!data && c.adding?.parent === data.parent && c.adding.slot === data.slot;
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke: "var(--color-border)", strokeWidth: 1.5 }} />
+      <BaseEdge id={id} path={path} style={{ stroke: data?.walked ? "var(--color-ok-dot)" : "var(--color-border)", strokeWidth: data?.walked ? 2 : 1.5 }} />
       <EdgeLabelRenderer>
         <div className="nodrag nopan absolute flex items-center gap-1.5" style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}>
-          {branch && <span className="rounded-full border border-border-soft bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground" data-testid="branch-label">{branch}</span>}
+          {branch && <span className="rounded-full border border-border-soft bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="branch-label">{branch}</span>}
           {!c.readOnly && data && (
             <button type="button" aria-label="Thêm bước vào đây" data-testid="edge-plus" onClick={() => c.onAdd(data.parent, data.slot)} className={cn("inline-flex size-6 items-center justify-center rounded-full border bg-card shadow-sm hover:border-primary-border hover:text-primary", on ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground" : "border-border text-muted-foreground")}>
               <Plus size={13} aria-hidden />
@@ -145,7 +156,7 @@ function Inner({ api, focus, fitKey, wrap }: { api: CanvasApi; focus: FocusReque
   const rf = useReactFlow();
   const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog), [api.flow, api.catalog]);
   const nodes: Node[] = useMemo(() => placed.map((p) => ({ id: p.id, type: p.kind, position: { x: p.x, y: p.y }, data: {}, draggable: false, selectable: false, connectable: false, ...(p.kind === "step" ? { style: { width: NODE_W } } : {}) })), [placed]);
-  const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null } })), [links]);
+  const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null, walked: !!api.walked?.has(l.target) } })), [links, api.walked]);
   const numbers = useMemo(() => { const m = new Map<string, number>(); let n = 0; for (const p of placed) if (p.kind === "step") m.set(p.id, n++); return m; }, [placed]);
   const count = api.flow.nodes.length;
   const fitted = useRef(false);

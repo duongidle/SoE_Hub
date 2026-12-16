@@ -6,7 +6,7 @@ import type { Chain } from "./trigger-sentences";
 
 /** A sentence inside a chip: plain words, values a little heavier, variables as their text. */
 function ChipText({ segs }: { segs: Seg[] }) {
-  return <>{segs.map((s, i) => (s.k === "v" ? <b key={i} className="font-semibold">{s.s}</b> : <span key={i}>{s.s}</span>))}</>;
+  return <>{segs.map((s, i) => (s.k === "v" ? <b key={i} className="font-medium">{s.s}</b> : <span key={i}>{s.s}</span>))}</>;
 }
 
 /**
@@ -40,7 +40,7 @@ export function ChainLine({ chain, nodeCount }: { chain: Chain | undefined; node
           </span>
         ))}
       </span>
-      {more > 0 && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] font-medium text-muted-foreground max-md:hidden" data-testid="row-steps">+{more} bước</span>}
+      {more > 0 && <span className="shrink-0 rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground max-md:hidden" data-testid="row-steps">+{more} bước</span>}
     </span>
   );
 }

@@ -16,7 +16,7 @@ function AttentionCard({ tone, icon, name, when, children, actions, testid, coun
       <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone === "bad" ? "bg-bad-bg text-bad" : "bg-warn-bg text-warn")}>{icon}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-          <span className="truncate text-[13px] font-semibold">{name}</span>
+          <span className="truncate text-sm font-semibold">{name}</span>
           <span className={cn("text-xs font-medium sm:shrink-0", tone === "bad" ? "text-bad" : "text-warn")}>{when}</span>
         </div>
         {children}
@@ -59,7 +59,7 @@ export function FailedCard({ group }: { group: AttentionGroup }) {
           <Button variant="ghost" className={BTN} onClick={() => dismiss.mutate()} loading={dismiss.isPending} data-testid="attention-dismiss">{many ? "Đã xử lý cả nhóm" : "Đã xử lý"}</Button>
         </>
       )}>
-      <p className="text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{run.reason ?? "Lượt chạy bị lỗi."}</p>
+      <p className="text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{run.reason ?? "Lượt chạy bị lỗi."}</p>
       {group.hint && <p className="text-xs leading-[18px] text-muted-foreground" data-testid="attention-hint"><span className="font-medium text-foreground">Cách sửa:</span> {group.hint.text}</p>}
       {asking && <ConfirmDialog title="Chạy lại cả nhóm" message={<>Chạy lại <b>{group.count} lượt</b> lỗi của <b>{run.automation_name}</b>? Mỗi lượt tạo một lượt chạy mới.</>} confirmLabel={`Chạy lại ${group.count} lượt`} busy={retry.isPending} onConfirm={() => retry.mutate()} onClose={() => setAsking(false)} />}
     </AttentionCard>
@@ -83,7 +83,7 @@ export function PausedCard({ a }: { a: PausedBrief }) {
           <Button variant="ghost" className={BTN} onClick={() => resume.mutate()} loading={resume.isPending} data-testid="attention-resume">Bật lại</Button>
         </>
       )}>
-      <p className="text-[13px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{a.paused_reason ?? "Automation này bị tạm dừng."}</p>
+      <p className="text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{a.paused_reason ?? "Automation này bị tạm dừng."}</p>
     </AttentionCard>
   );
 }

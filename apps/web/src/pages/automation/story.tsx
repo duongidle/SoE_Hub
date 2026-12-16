@@ -1,7 +1,5 @@
 import type { Flow } from "@soe/shared";
-import { BookOpenText, ChevronDown, ChevronUp } from "lucide-react";
-import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { FlaskConical, Sparkles } from "lucide-react";
 import type { Catalog } from "./api";
 import { describeNode, Describe, type Lookups, type Seg } from "./describe";
 import { HANDLE_LABEL, kidsOf, NO_HANDLE, slotsOf, triggerOf } from "./model";
@@ -43,35 +41,54 @@ export function storyOf(flow: Flow, catalog: Catalog | undefined, lk: Lookups): 
   return out;
 }
 
-/** "Luồng này làm gì": the story of the flow on a card over the canvas; a line opens its step. Folds to one row so it never hides the cards. */
-/** `roomy` is false while a side panel takes part of the canvas: the card then starts folded, so it does not cover the first step. A press decides from then on. */
-export function StoryCard({ flow, catalog, lk, selected, onOpen, roomy = true }: { flow: Flow; catalog: Catalog | undefined; lk: Lookups; selected: string | null; onOpen: (id: string) => void; roomy?: boolean }) {
-  const [chosen, setChosen] = useState<boolean | null>(null);
-  const open = chosen ?? roomy;
-  const setOpen = (f: (v: boolean) => boolean) => setChosen(f(open));
+/** A sentence's first letter in lower case (it follows "Nếu đúng:" or ", rồi"). */
+const lower = (segs: Seg[]): Seg[] => segs.map((s, i) => (i === 0 && s.k === "t" ? { ...s, s: s.s.charAt(0).toLowerCase() + s.s.slice(1) } : s));
+
+/** The lines as one short paragraph: the trigger's sentence, then the steps joined with ", rồi", each branch as "Nếu đúng: …". Same sentences as `storyOf`. */
+export function storyParagraph(lines: StoryLine[]): Seg[] {
+  const out: Seg[] = [];
+  let open = false;
+  let afterHeading = false;
+  const end = () => { if (open) { out.push({ k: "t", s: ". " }); open = false; } };
+  lines.forEach((l, i) => {
+    if (l.node && i === 0) { out.push(...l.segs, { k: "t", s: ". " }); return; }
+    if (!l.node) {
+      end();
+      out.push({ k: "t", s: `${l.branch}: ` });
+      if (l.segs.length) out.push(...l.segs, { k: "t", s: ". " });
+      else afterHeading = true;
+      return;
+    }
+    if (open) out.push({ k: "t", s: ", rồi " }, ...lower(l.segs));
+    else out.push(...(afterHeading ? lower(l.segs) : l.segs));
+    afterHeading = false;
+    open = true;
+  });
+  end();
+  const last = out[out.length - 1];
+  if (last?.k === "t") out[out.length - 1] = { k: "t", s: last.s.trimEnd() };
+  return out;
+}
+
+/**
+ * "Luồng này làm gì": a small card over the canvas with the story as one paragraph, a line, and the state under it: the failing runs (with "Xem") or, during a
+ * trial run, "Đang xem kết quả chạy thử".
+ */
+export function StoryCard({ flow, catalog, lk, failStreak, trialing, onSeeRuns }: { flow: Flow; catalog: Catalog | undefined; lk: Lookups; failStreak: number; trialing: boolean; onSeeRuns: () => void }) {
   const lines = storyOf(flow, catalog, lk);
   if (lines.length === 0) return null;
   return (
-    <section className="absolute left-3 top-3 z-10 flex max-h-[calc(100%-24px)] w-[340px] max-w-[calc(100%-24px)] flex-col rounded-card bg-card shadow-surface" aria-label="Luồng này làm gì" data-testid="flow-story">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left" data-testid="flow-story-toggle">
-        <BookOpenText size={16} aria-hidden className="shrink-0 text-primary" />
-        <span className="flex-1 text-[13px] font-semibold">Luồng này làm gì</span>
-        {open ? <ChevronUp size={16} aria-hidden className="text-muted-foreground" /> : <ChevronDown size={16} aria-hidden className="text-muted-foreground" />}
-      </button>
-      {open && (
-        <ol className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-t border-border-soft px-2 py-2 text-[13px] leading-5" data-testid="flow-story-lines">
-          {lines.map((l) => (
-            <li key={l.key} style={{ paddingLeft: l.depth * 16 }} data-depth={l.depth}>
-              {l.node ? (
-                <button type="button" onClick={() => onOpen(l.node!)} className={cn("w-full rounded-md px-1.5 py-1 text-left text-muted-foreground hover:bg-primary-soft/60", selected === l.node && "bg-primary-soft/60")} data-testid="flow-story-line">
-                  <Describe segs={l.segs} />
-                </button>
-              ) : (
-                <span className="block px-1.5 py-1 text-xs font-semibold text-foreground" data-testid="flow-story-branch">{l.branch}{l.segs.length > 0 && <span className="font-normal text-muted-foreground">: <Describe segs={l.segs} /></span>}</span>
-              )}
-            </li>
-          ))}
-        </ol>
+    <section className="absolute left-4 top-4 z-10 flex max-h-[calc(100%-32px)] w-[260px] max-w-[calc(100%-32px)] flex-col overflow-y-auto rounded-card bg-card p-4 shadow-surface" aria-label="Luồng này làm gì" data-testid="flow-story">
+      <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground"><Sparkles size={16} aria-hidden className="text-primary" /> Luồng này làm gì</h2>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground" data-testid="flow-story-text"><Describe segs={storyParagraph(lines)} /></p>
+      {(trialing || failStreak > 0) && (
+        <div className="mt-3 flex items-center gap-1.5 border-t border-border-soft pt-3 text-xs">
+          {trialing ? (
+            <><FlaskConical size={16} aria-hidden className="shrink-0 text-primary" /><span className="text-muted-foreground" data-testid="flow-story-trial">Đang xem kết quả chạy thử</span></>
+          ) : (
+            <><span aria-hidden className="size-1.5 shrink-0 rounded-full bg-bad-dot" /><span className="text-bad" data-testid="flow-story-fails">{failStreak} lượt gần nhất bị lỗi</span><button type="button" onClick={onSeeRuns} className="ml-auto font-medium text-primary hover:underline" data-testid="flow-story-see">Xem</button></>
+          )}
+        </div>
       )}
     </section>
   );

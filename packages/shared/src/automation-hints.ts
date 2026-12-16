@@ -7,10 +7,22 @@
 /** What a hint's button does on the web: open the step's setup, the Connections page, the automation's settings, run it again, or nothing (ask an Admin). */
 export type FixAction = "setup" | "connections" | "settings" | "retry" | "none";
 
+/** What a suggestion can do by itself to the draft: `skip_on_error` sets the failed step to "Bỏ qua, đi tiếp" (only a step that has the "Khi bước này lỗi" choice). */
+export type FixApply = "skip_on_error";
+
+/** One line of the "Cách sửa" list: a sentence, where to go to do it, and (when the fix is exact) what the "Áp dụng" button changes. */
+export interface FixSuggestion {
+  text: string;
+  action: FixAction;
+  apply?: FixApply;
+}
+
 export interface FixHint {
   /** One sentence, in Vietnamese, that says what to change. */
   text: string;
   action: FixAction;
+  /** The same fix as a list, the exact ones first (the builder shows these; `text` and `action` stay for the lists that print one sentence). Never empty. */
+  suggestions: FixSuggestion[];
 }
 
 interface ErrorLike {
@@ -27,6 +39,29 @@ function fieldOf(details: unknown): string | null {
 
 /** The hint for a step error (`{code, message, details}` as the runner stores it); null when the code has no rule. */
 export function fixHint(error: unknown): FixHint | null {
+  const base = baseHint(error);
+  if (!base) return null;
+  const e = error as ErrorLike;
+  if (str(e.code) === "missing_value") {
+    const f = fieldOf(e.details);
+    const what = f ? `ô "${f}"` : "một ô của bước này";
+    return {
+      ...base,
+      suggestions: [
+        { text: `Bỏ qua bước này khi ${what} trống, để lượt chạy đi tiếp`, action: "setup", apply: "skip_on_error" },
+        { text: `Thêm bước Điều kiện phía trước để bỏ qua bản ghi thiếu dữ liệu ở ${what}`, action: "setup" },
+      ],
+    };
+  }
+  return base;
+}
+
+function baseHint(error: unknown): FixHint | null {
+  const h = rawHint(error);
+  return h ? { ...h, suggestions: [{ text: h.text, action: h.action }] } : null;
+}
+
+function rawHint(error: unknown): { text: string; action: FixAction } | null {
   if (!error || typeof error !== "object") return null;
   const e = error as ErrorLike;
   const code = str(e.code);

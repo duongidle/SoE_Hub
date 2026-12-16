@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { Braces, ChevronRight } from "lucide-react";
+import { Braces } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Flow, FlowNode } from "@soe/shared";
 import { Input, Textarea } from "@/components/ui/form";
@@ -8,9 +8,8 @@ import { api, qs } from "@/lib/api";
 import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { auKeys, type Catalog, type JsonSchema, type OutputField } from "./api";
-import { ancestorsOf, defOf } from "./model";
+import { ancestorsOf, defOf, stepNumbers } from "./model";
 import { stepName, varLabel, type Lookups } from "./describe";
-import { iconOf, toneOf } from "./meta";
 
 /** What a field of the panel needs to offer variables: the flow, the node being edited and the catalog. */
 export interface ScopeValue {
@@ -113,68 +112,85 @@ export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
 
 const flat = (fields: OutputField[], needle: string): OutputField[] => fields.flatMap((f) => (f.children?.length ? [f, ...flat(f.children, needle)] : [f])).filter((f) => !needle || f.label.toLowerCase().includes(needle));
 
-function FieldRow({ f, onPick, depth }: { f: OutputField; onPick: (path: string) => void; depth: number }) {
+/** The value the sample row gives a field (from the last trial run), and the sentence that says whose it is; null value: the sample has nothing there. */
+export interface SampleValues {
+  valueOf: (nodeId: string, path: string) => string | null;
+  /** True when the last trial run has an output for this step. */
+  has: (nodeId: string) => boolean;
+  note: string;
+}
+export const SampleContext = createContext<SampleValues | null>(null);
+
+function FieldRow({ f, onPick, depth, nodeId, sample }: { f: OutputField; onPick: (path: string) => void; depth: number; nodeId: string; sample: SampleValues | null }) {
+  const shown = sample && !f.children?.length ? sample.valueOf(nodeId, f.path) : null;
   return (
-    <button type="button" onClick={() => onPick(f.path)} data-testid="var-field" style={{ paddingLeft: 10 + depth * 14 }} className="flex w-full min-w-0 items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-[13px] hover:bg-primary-soft">
-      {f.children?.length ? <ChevronRight size={12} aria-hidden className="shrink-0 rotate-90 text-faint" /> : null}
+    <button type="button" onClick={() => onPick(f.path)} data-testid="var-field" style={{ paddingLeft: 8 + depth * 14 }} className="flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 pr-2 text-left text-sm hover:bg-primary-soft">
       <span className="truncate">{f.label}</span>
+      {sample && !f.children?.length && <span data-testid="var-sample" className={cn("ml-auto max-w-[45%] shrink-0 truncate text-right text-xs", shown === null ? "italic text-faint" : "text-muted-foreground")}>{shown ?? "trống"}</span>}
     </button>
   );
 }
-function FieldTree({ fields, onPick, depth = 0 }: { fields: OutputField[]; onPick: (path: string) => void; depth?: number }) {
+function FieldTree({ fields, onPick, nodeId, sample, depth = 0 }: { fields: OutputField[]; onPick: (path: string) => void; nodeId: string; sample: SampleValues | null; depth?: number }) {
   return (
     <>
       {fields.map((f) => (
         <div key={f.path}>
-          <FieldRow f={f} onPick={onPick} depth={depth} />
-          {f.children?.length ? <FieldTree fields={f.children} onPick={onPick} depth={depth + 1} /> : null}
+          <FieldRow f={f} onPick={onPick} depth={depth} nodeId={nodeId} sample={sample} />
+          {f.children?.length ? <FieldTree fields={f.children} onPick={onPick} nodeId={nodeId} sample={sample} depth={depth + 1} /> : null}
         </div>
       ))}
     </>
   );
 }
 
-/** The `{ }` button: a list of the steps above the node, each with the fields it hands on ("Tên bước › Trường"), with a search box. */
+/** The "{ } Chèn dữ liệu" link: a list of the steps above the node, each with the fields it hands on, with a search box; with a sample row chosen, each field shows its value. */
 export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) => void }) {
   const scope = useScope();
   const items = useScopeItems(scope);
+  const sample = useContext(SampleContext);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
+  const numbers = useMemo(() => (scope ? stepNumbers(scope.flow, scope.catalog) : new Map<string, number>()), [scope?.flow, scope?.catalog]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!scope || scope.readOnly) return null;
   return (
     <Popover
       open={open}
       onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}
-      label="Chọn biến"
+      label="Chọn dữ liệu"
       width="w-80"
       trigger={
         // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
-        <span role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn biến" title="Chèn biến" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-          <Braces size={14} aria-hidden />
+        <span role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn dữ liệu" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Braces size={14} aria-hidden /> Chèn dữ liệu
         </span>
       }
     >
       <div className="flex flex-col gap-2">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bước hoặc trường" aria-label="Tìm biến" className="!min-h-9 !text-[13px]" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trường" aria-label="Tìm dữ liệu" className="!min-h-9 !text-sm" />
         {items.length === 0 ? (
-          <p className="px-1 py-2 text-xs text-muted-foreground">Chưa có bước nào phía trên để lấy biến.</p>
+          <p className="px-1 py-2 text-xs text-muted-foreground">Chưa có bước nào phía trên để lấy dữ liệu.</p>
         ) : (
           <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
             {items.map((it) => {
               const shown = needle ? flat(it.fields, needle) : it.fields;
               if (needle && shown.length === 0 && !it.title.toLowerCase().includes(needle)) return null;
-              const Icon = iconOf(it.node.type);
-              const tone = toneOf(defOf(scope.catalog, it.node.type)?.group ?? "logic");
+              const isTrigger = it.node.type.startsWith("trigger.");
+              const pick = (p: string) => { onPick(it.node.id, p); setOpen(false); };
               return (
                 <section key={it.node.id} className="flex flex-col">
-                  <h4 className="flex items-center gap-1.5 px-2 pb-0.5 text-xs font-semibold text-muted-foreground"><span aria-hidden className={cn("inline-flex size-4 items-center justify-center rounded", tone.tile)}><Icon size={10} /></span>{it.title}</h4>
-                  {shown.length === 0 ? <p className="px-2 pb-1 text-xs text-faint">Bước này chưa có trường nào để chọn.</p> : needle ? shown.map((f) => <FieldRow key={f.path} f={f} depth={0} onPick={(p) => { onPick(it.node.id, p); setOpen(false); }} />) : <FieldTree fields={it.fields} onPick={(p) => { onPick(it.node.id, p); setOpen(false); }} />}
+                  <h4 className="flex items-center gap-1.5 px-2 pb-0.5 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-xs font-medium text-muted-foreground">{isTrigger ? "KHI" : numbers.get(it.node.id)}</span>
+                    <span className="truncate text-foreground">{it.title}</span>
+                    {sample && !sample.has(it.node.id) && <span className="ml-auto shrink-0 font-normal text-faint">không có dữ liệu</span>}
+                  </h4>
+                  {shown.length === 0 ? <p className="px-2 pb-1 text-xs text-faint">Bước này chưa có trường nào để chọn.</p> : needle ? shown.map((f) => <FieldRow key={f.path} f={f} depth={0} nodeId={it.node.id} sample={sample} onPick={pick} />) : <FieldTree fields={it.fields} nodeId={it.node.id} sample={sample} onPick={pick} />}
                 </section>
               );
             })}
           </div>
         )}
+        {sample && <p className="border-t border-border-soft px-1 pt-2 text-xs text-muted-foreground" data-testid="var-sample-note">{sample.note}</p>}
       </div>
     </Popover>
   );
@@ -183,8 +199,8 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
 // ---- the text field with chips inside ---------------------------------------------------------------------------------------------------
 
 const ZW = String.fromCharCode(0x200b);
-const CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-primary-border bg-primary-soft px-2 align-baseline text-[11px] leading-[18px] text-primary";
-const BAD_CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-bad-border bg-bad-bg px-2 align-baseline text-[11px] leading-[18px] text-bad";
+const CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-primary-border bg-primary-soft px-2 align-baseline text-xs leading-[18px] text-primary";
+const BAD_CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-bad-border bg-bad-bg px-2 align-baseline text-xs leading-[18px] text-bad";
 const REF_RE = /\{([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\}/g;
 const REF_BRACKET_RE = /\[([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\]/g;
 
@@ -210,8 +226,8 @@ export function VarInput({ value, onChange, multiline, mono, placeholder, bracke
   const disabled = !!scope?.readOnly;
   if (noVars) {
     return multiline
-      ? <Textarea value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-[13px]", mono && "font-mono")} />
-      : <Input value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-[13px]", mono && "font-mono")} />;
+      ? <Textarea value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-sm", mono && "font-mono")} />
+      : <Input value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-sm", mono && "font-mono")} />;
   }
   return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} />;
 }
@@ -301,9 +317,9 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
         onBlur={() => { remember(); onBlur?.(); }}
         onKeyDown={(e) => { if (e.key === "Enter" && !multiline) e.preventDefault(); }}
         onPaste={(e) => { e.preventDefault(); const txt = e.clipboardData.getData("text/plain"); document.execCommand("insertText", false, multiline ? txt : txt.replace(/\s*\n\s*/g, " ")); }}
-        className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] pr-9 text-[13px] leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
+        className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] text-sm leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
       />
-      {!disabled && <div className="absolute right-1.5 top-1.5"><VarPicker onPick={insert} /></div>}
+      {!disabled && <div className="absolute bottom-full right-0 mb-0.5"><VarPicker onPick={insert} /></div>}
     </div>
   );
 }

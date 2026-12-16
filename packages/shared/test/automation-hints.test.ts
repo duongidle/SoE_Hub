@@ -15,6 +15,16 @@ describe("fixHint", () => {
     expect(fixHint({ code: "forbidden" })?.action).toBe("none");
     expect(fixHint({ code: "quota_exceeded" })?.action).toBe("settings");
   });
+  it("a missing value offers one exact fix (skip the step) first, then the guidance", () => {
+    const h = fixHint({ code: "missing_value", details: { field: "Giao cho" } });
+    expect(h?.suggestions[0]).toMatchObject({ apply: "skip_on_error" });
+    expect(h?.suggestions[0]?.text).toContain('ô "Giao cho"');
+    expect(h?.suggestions).toHaveLength(2);
+  });
+  it("every other hint is a list of one sentence", () => {
+    const h = fixHint({ code: "http_network" });
+    expect(h?.suggestions).toEqual([{ text: h?.text, action: "retry" }]);
+  });
   it("an unknown code or no error gives no hint", () => {
     expect(fixHint({ code: "something_new" })).toBeNull();
     expect(fixHint(null)).toBeNull();

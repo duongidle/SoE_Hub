@@ -42885,11 +42885,44 @@
                                           "retry",
                                           "none"
                                         ]
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string"
+                                            },
+                                            "action": {
+                                              "type": "string",
+                                              "enum": [
+                                                "setup",
+                                                "connections",
+                                                "settings",
+                                                "retry",
+                                                "none"
+                                              ]
+                                            },
+                                            "apply": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip_on_error"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "text",
+                                            "action"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "text",
-                                      "action"
+                                      "action",
+                                      "suggestions"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -44052,11 +44085,44 @@
                                           "retry",
                                           "none"
                                         ]
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string"
+                                            },
+                                            "action": {
+                                              "type": "string",
+                                              "enum": [
+                                                "setup",
+                                                "connections",
+                                                "settings",
+                                                "retry",
+                                                "none"
+                                              ]
+                                            },
+                                            "apply": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip_on_error"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "text",
+                                            "action"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "text",
-                                      "action"
+                                      "action",
+                                      "suggestions"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -44523,11 +44589,44 @@
                                           "retry",
                                           "none"
                                         ]
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "text": {
+                                              "type": "string"
+                                            },
+                                            "action": {
+                                              "type": "string",
+                                              "enum": [
+                                                "setup",
+                                                "connections",
+                                                "settings",
+                                                "retry",
+                                                "none"
+                                              ]
+                                            },
+                                            "apply": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip_on_error"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "text",
+                                            "action"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "text",
-                                      "action"
+                                      "action",
+                                      "suggestions"
                                     ],
                                     "additionalProperties": false
                                   },
