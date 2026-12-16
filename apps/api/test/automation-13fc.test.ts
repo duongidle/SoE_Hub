@@ -141,6 +141,28 @@ describe("list and connections (13F-C 4, 5)", () => {
     expect(row.trigger.config.table_id).toBe(m.tableId);
   });
 
+  it("the summary carries the last runs oldest first, and a failed step carries a fix hint (16/12/2026)", async () => {
+    const mine = await table(userA1);
+    const theirs = await table(userA2);
+    const id = await publish(userA1, {
+      nodes: [node("t1", "trigger.row.created", { table_id: mine.tableId }), node("n1", "data.row.create", { table_id: theirs.tableId, values: { [theirs.cols["Tên"]!.key]: fixed("lén") } })],
+      edges: [edge("t1", "n1")],
+    });
+    const summary = async () => (await userA1("automation.automation.list", { limit: 100 })).items.find((x: { id: string }) => x.id === id) as { recent_runs: string[]; fail_streak: number };
+    expect((await summary()).recent_runs).toEqual([]);
+    for (let i = 0; i < 2; i++) await userA1("datahub.row.create", { table_id: mine.tableId, data: {} });
+    await settle();
+    expect((await summary()).recent_runs).toEqual(["failed", "failed"]);
+    expect((await summary()).fail_streak).toBe(2);
+    const [run] = await runsOf(userA1, id);
+    const got = await userA1("automation.run.get", { id: run!.id });
+    const steps = got.steps as { node_id: string; status: string; hint: { text: string; action: string } | null }[];
+    expect(steps.find((s) => s.node_id === "t1")!.hint).toBeNull();
+    const bad = steps.find((s) => s.status === "failed")!;
+    expect(bad.hint?.text.length).toBeGreaterThan(10);
+    expect(bad.hint?.action).toBe("setup"); // another person's table reads as "not found" (design: never tell that it exists)
+  });
+
   it("a connection says how many automations use it and when it was made", async () => {
     const c = await userA1("automation.connection.create", { kind: "personal", name: "Khoá đếm", auth_kind: "bearer", secret: "s" });
     expect(c.used_by).toBe(0);
@@ -173,6 +195,7 @@ describe("attention grouped (13F-C 7)", () => {
     expect(mineGroups[0]!.run_ids).toHaveLength(3);
     expect(mineGroups[0]!.latest.id).toBe(runs[0]!.id);
     expect(mineGroups[0]!.step_name).toBe("n1");
+    expect((mineGroups[0] as unknown as { hint: { action: string } | null }).hint?.action).toBe("setup");
 
     // Retry the group: a succeeded run in the list is skipped, not an error.
     const okId = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: mine.tableId }), node("n1", "logic.stop", {})], edges: [edge("t1", "n1")] });

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { AutomationKind, AutomationSettings, AutomationStatus, EdgeHandle, Flow, NodeType, RunStatus } from "@soe/shared";
+import type { AutomationKind, AutomationSettings, AutomationStatus, EdgeHandle, FixHint, Flow, NodeType, RunStatus } from "@soe/shared";
 import { api, apiList, qs } from "@/lib/api";
 import { getTable, listDatahubs } from "@/lib/datahub/api";
 import { listForms } from "../form/model";
@@ -27,6 +27,10 @@ export interface AutoSummary {
   last_run_at: string | null;
   failed_24h: number;
   runs_24h: number;
+  /** The last 20 runs that people see, oldest first (the strip of dots on the list). */
+  recent_runs: RunStatus[];
+  /** Failed runs in a row at the newest end (from the server). */
+  fail_streak: number;
   /** The trigger of the running version (the draft before it is published); the list prints its sentence from this. */
   trigger: { id: string; type: string; config: Record<string, unknown> } | null;
 }
@@ -105,6 +109,8 @@ export interface TestStep {
   attempts: number;
   started_at: string;
   finished_at: string;
+  /** How to fix a failed step, a fixed sentence picked by its error code (null: not failed, or no known fix). */
+  hint: FixHint | null;
 }
 export interface TestResult {
   status: "succeeded" | "failed" | "skipped";
@@ -181,6 +187,7 @@ export interface RunStepOut {
   attempts: number;
   started_at: string | null;
   finished_at: string | null;
+  hint: FixHint | null;
 }
 export interface RunDetail extends RunOut {
   steps: RunStepOut[];
@@ -202,6 +209,7 @@ export interface AttentionGroup {
   latest: RunOut;
   step_name: string | null;
   error_code: string | null;
+  hint: FixHint | null;
 }
 export interface Attention {
   groups: AttentionGroup[];

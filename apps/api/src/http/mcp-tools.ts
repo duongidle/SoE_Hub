@@ -649,13 +649,18 @@ const knowledgeSubmit: ToolDef = {
     type: { type: "string", enum: ["guide", "use_case"] },
     tags: { type: "array", items: { type: "string" } },
     for_sale: { type: "boolean" },
+    key_facts: { type: "array", maxItems: 3, items: OBJ({ value: { type: "string", description: "The figure, max 12 chars, e.g. \"3%\"." }, label: { type: "string", description: "What it is, max 60 chars." }, sub: { type: "string", description: "Condition or note, max 80 chars." } }, ["value", "label"]), description: "\"Nắm nhanh\" box: up to 3 key figures. Each value must also appear in the body." },
+    facts_note: { type: "string", description: "One rule shown under the key facts, max 300 chars." },
+    examples: { type: "array", maxItems: 5, items: OBJ({ title: { type: "string" }, intro: { type: "string" }, lines: { type: "array", items: OBJ({ label: { type: "string" }, value: { type: "string" } }, ["label", "value"]) }, result: OBJ({ label: { type: "string" }, value: { type: "string" } }, ["label", "value"]) }, ["title"]), description: "Step-by-step worked examples (fictional customers): lines of label/value, then the result." },
+    faq: { type: "array", maxItems: 10, items: OBJ({ q: { type: "string" }, a: { type: "string" } }, ["q", "a"]) },
+    ai_prompt: { type: "string", description: "A sentence readers can copy to ask their own AI about this article, max 200 chars." },
     check_only: { type: "boolean" },
   }),
   annotations: { title: "Submit article" },
   need: { menus: ["knowledge"], access: "write" },
   async run(ctx, a) {
     const input: Obj = {};
-    for (const k of ["id", "title", "summary", "body", "category", "type", "tags", "for_sale", "check_only"]) if (a[k] !== undefined) input[k] = a[k];
+    for (const k of ["id", "title", "summary", "body", "category", "type", "tags", "for_sale", "key_facts", "facts_note", "examples", "faq", "ai_prompt", "check_only"]) if (a[k] !== undefined) input[k] = a[k];
     return ctx.call("knowledge.article.submit", input);
   },
 };
@@ -748,13 +753,19 @@ const skillSubmit: ToolDef = {
     version: { type: "string", description: "1.0.0" },
     change_note: { type: "string" },
     replaces: { type: "string", description: "Post id of a published skill of yours (you are its author) that this is a new version of." },
+    icon: { type: "string", enum: ["sparkles", "handshake", "calculator", "file-spreadsheet", "presentation", "mail", "pen-tool", "bar-chart", "file-text", "message-square", "search", "code"], description: "Icon of the skill card." },
+    sample_prompts: { type: "array", maxItems: 5, items: { type: "string" }, description: "2-3 plain sentences a user can say to their AI to use the skill, max 200 chars each." },
+    example: OBJ({ user_says: { type: "string" }, steps: { type: "array", maxItems: 6, items: OBJ({ text: { type: "string" }, detail: { type: "string" } }, ["text"]) }, result_file: { type: "string", description: "Path of a file in the package showing the result." }, result_text: { type: "string" } }, ["user_says"]),
+    knowledge_sources: { type: "array", maxItems: 10, items: { type: "string" }, description: "Post ids of published Knowledge articles the skill takes figures and rules from. You are told when one gets a new version." },
+    stop_conditions: { type: "array", maxItems: 6, items: { type: "string" }, description: "When the skill stops and asks the user, max 200 chars each. Required if side_effects is writes." },
+    side_effects: { type: "string", enum: ["none", "writes"], description: "none: only drafts; writes: sends mail or messages, or writes data." },
     check_only: { type: "boolean" },
   }),
   annotations: { title: "Submit skill" },
   need: { menus: ["aihub"], access: "write" },
   async run(ctx, a) {
     const input: Obj = {};
-    for (const k of ["id", "files", "display_name", "group", "tags", "clients", "version", "change_note", "replaces", "check_only"]) if (a[k] !== undefined) input[k] = a[k];
+    for (const k of ["id", "files", "display_name", "group", "tags", "clients", "version", "change_note", "replaces", "icon", "sample_prompts", "example", "knowledge_sources", "stop_conditions", "side_effects", "check_only"]) if (a[k] !== undefined) input[k] = a[k];
     return ctx.call("skill.package.submit", input);
   },
 };

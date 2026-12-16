@@ -88,7 +88,7 @@ function str(s: string | undefined, env: StepEnv): string | null {
 }
 function need(s: string | undefined, env: StepEnv, what: string): string {
   const v = str(s, env);
-  if (!v) throw new StepError("missing_value", `${what} đang trống (biến chưa có giá trị).`);
+  if (!v) throw new StepError("missing_value", `${what} đang trống (biến chưa có giá trị).`, { field: what });
   return v;
 }
 function valuesOf(values: Record<string, ValueSpec>, env: StepEnv): Record<string, unknown> {

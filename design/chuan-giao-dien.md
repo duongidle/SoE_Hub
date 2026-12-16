@@ -85,6 +85,13 @@ Giới hạn khi dùng skill trong dự án này:
 - **Không dùng hộp thoại của trình duyệt** (`alert`, `confirm`, `prompt`): báo kết quả, cảnh báo, lỗi bằng toast; hỏi xác nhận bằng hộp thoại trong ứng dụng (hoặc làm luôn kèm "Hoàn tác"). Lint `no-alert` chặn từ code (Dương chốt 21/11/2026).
 - Hộp thoại có nút đóng, Esc đóng được; đang có thay đổi chưa lưu thì hỏi trước khi đóng. Không dùng hộp thoại khi làm trực tiếp trên trang được. Dropdown, popover hiển thị qua portal để không bị cắt bởi khung cuộn.
 
+### Trang soạn có nhiều phần (16/12/2026, Knowledge và AI Hub)
+
+- Viết bài Knowledge và gửi skill là **trang đầy đủ**, không phải hộp thoại: mỗi phần một thẻ đánh số, đầu thẻ ghi "hiện ở đâu" và nhãn `Ổn` / `Nên sửa` / `Bắt buộc` / `Để trống, trang tự ẩn` (`apps/web/src/pages/library/compose.tsx`). Nhãn chỉ lấy từ luật kiểm tra của server, hub không có AI.
+- Cột phải dính (`Rail`): danh sách việc trước khi gửi (bấm thì cuộn tới phần đó), nút Lưu nháp / Kiểm tra / Gửi duyệt, bản xem trước thu nhỏ đúng trang người đọc thấy và nút "Toàn trang". Dưới 1024px bản xem trước ẩn.
+- Chi tiết skill là trang ở `/ai-hub/$id` (trước là ngăn kéo); nút quay lại giữ bộ lọc của danh sách trong URL.
+- **Ngoại lệ LibCard (V1.2-U17):** thẻ skill dùng ô biểu tượng có màu theo nhóm (`SkillIcon`, token `primary-soft`, `teal-bg`, `warn-bg`, `gray-bg`, `pink-bg`) thay ô xám, để nhận ra skill bằng mắt. Thẻ bài Knowledge giữ ô xám.
+
 ## Form và ô nhập
 
 - Mỗi ô có nhãn hiện rõ (không dùng placeholder làm nhãn); ô bắt buộc có dấu `*`; ô phức tạp có dòng gợi ý bên dưới.

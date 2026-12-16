@@ -2,15 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CheckCheck, CircleX, PauseCircle, RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { Button, ConfirmDialog, errorMessage, PageTitle } from "@/components/ui/form";
-import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Button, ConfirmDialog, errorMessage } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
-import { SectionTitle } from "@/components/ui/v2";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format-date";
-import { auKeys, useAttention, type AttentionGroup, type PausedBrief } from "./api";
-import { AutomationNav } from "./nav";
+import { auKeys, type AttentionGroup, type PausedBrief } from "./api";
 import { EventText } from "./run-text";
 
 /** A group of failed runs nobody dismissed (same automation, step and error): why, which automation, when, and what to do with all of them. */
@@ -45,6 +41,7 @@ export function FailedCard({ group, compact }: { group: AttentionGroup; compact?
         </Link>
         {many && <span className="relative z-10 shrink-0 rounded-full bg-bad-bg px-2 py-0.5 text-xs font-semibold tabular-nums text-bad" data-testid="attention-count">{group.count} lượt</span>}
       </div>
+      {group.hint && <p className="pl-11 text-xs text-muted-foreground" data-testid="attention-hint"><span className="font-medium text-foreground">Cách sửa:</span> {group.hint.text}</p>}
       <div className="relative z-10 flex flex-wrap gap-2 pl-11">
         <Button variant="secondary" onClick={() => (many ? setAsking(true) : retry.mutate())} loading={retry.isPending} data-testid="attention-retry"><RotateCcw size={14} aria-hidden /> {many ? "Chạy lại cả nhóm" : "Chạy lại"}</Button>
         <Button variant="ghost" onClick={() => void nav({ to: "/automation/luot-chay/$runId", params: { runId: run.id } })}>Mở</Button>
@@ -69,38 +66,5 @@ export function PausedCard({ a }: { a: PausedBrief }) {
       </div>
       <div className="relative z-10 pl-11"><Button variant="secondary" onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })}>Mở</Button></div>
     </li>
-  );
-}
-
-/** "Cần xử lý": the failed runs nobody dismissed yet, and the automations that stopped by themselves, each as a card with its reason. */
-export function AttentionPage() {
-  const q = useAttention();
-  return (
-    <div className="flex flex-col gap-4">
-      <PageTitle>Cần xử lý</PageTitle>
-      <AutomationNav />
-      {q.isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2" aria-busy="true" aria-label="Đang tải">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div>
-      ) : q.error || !q.data ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : q.data.groups.length === 0 && q.data.paused.length === 0 ? (
-        <EmptyState icon={CheckCheck} title="Không có gì cần xử lý" />
-      ) : (
-        <>
-          {q.data.paused.length > 0 && (
-            <section className="flex flex-col gap-2" aria-label="Automation bị tạm dừng">
-              <SectionTitle count={q.data.paused.length}>Automation bị tạm dừng</SectionTitle>
-              <ul className="grid gap-3 md:grid-cols-2" data-testid="attention-paused">{q.data.paused.map((a) => <PausedCard key={a.id} a={a} />)}</ul>
-            </section>
-          )}
-          {q.data.groups.length > 0 && (
-            <section className="flex flex-col gap-2" aria-label="Lượt lỗi chưa xử lý">
-              <SectionTitle count={q.data.groups.length}>Lượt lỗi chưa xử lý</SectionTitle>
-              <ul className="grid gap-3 md:grid-cols-2" data-testid="attention-runs">{q.data.groups.map((g) => <FailedCard key={g.key} group={g} />)}</ul>
-            </section>
-          )}
-        </>
-      )}
-    </div>
   );
 }
