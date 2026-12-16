@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { API, Session, type ProjectName } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
@@ -28,6 +28,17 @@ const shot = async (s: Session, name: string) => {
   await s.page.screenshot({ path: path.join(SHOTS, `${s.project}-${name}.png`), fullPage: true });
 };
 const TITLE = () => `Cách đối soát công nợ ${TOKEN()}`;
+/**
+ * The filter groups of the library left bar (Knowledge, AI Hub). On a phone they fold behind the "Bộ lọc" button (Dương 16/12) and close after a pick,
+ * so the phone opens them before each pick; the desktop panel always shows them.
+ */
+const openFilters = async (page: Page) => {
+  if (p !== "phone") return;
+  const toggle = page.getByTestId("lib-filter-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+};
 const SKILL = () => `bant-qualifier-${TOKEN()}`;
 
 const doc = (n: number) => ({
@@ -79,9 +90,15 @@ test("Knowledge: trang chủ có ô tìm, thẻ phổ biến, tab danh mục; m�
   // V1-F: with no filter the newest article is the dark featured card, the others are cards.
   await expect(up.locator('[data-testid="article-card"], [data-testid="kn-featured"]').filter({ hasText: TOKEN() })).toHaveCount(2);
   await shot(user(), "knowledge-home");
+  await openFilters(up);
   await up.getByRole("navigation", { name: "Danh mục" }).getByRole("button", { name: /^Nghiệp vụ/ }).click(); // V1-F: the categories are the tree on the left
   await expect(up.getByTestId("article-card").filter({ hasText: TOKEN() })).toHaveCount(1);
   await expect(up).toHaveURL(/category=business/);
+  if (p === "phone") { // the list closed after the pick and the button names the filter that is on
+    await expect(up.getByTestId("lib-filter-toggle")).toHaveAttribute("aria-expanded", "false");
+    await expect(up.getByTestId("lib-filter-toggle")).toContainText("Bộ lọc: Nghiệp vụ");
+  }
+  await openFilters(up);
   await up.getByRole("navigation", { name: "Danh mục" }).getByRole("button", { name: /^Tất cả bài viết/ }).click();
   await up.getByTestId("popular-tags").click();
   await up.getByRole("menu").getByText("#đối soát").click();
@@ -104,8 +121,10 @@ test("AI Hub: thẻ skill có lệnh cài; bấm tên mở trang skill có cách
   await expect(card).toContainText("Chấm BANT");
   await shot(user(), "aihub-list");
   const platforms = up.getByTestId("lib-tree").getByRole("navigation", { name: "Nền tảng" }); // since U19 the platform filter is in the left sidebar
+  await openFilters(up);
   await platforms.getByRole("button", { name: "Claude Desktop" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toHaveCount(0);
+  await openFilters(up);
   await platforms.getByRole("button", { name: "Claude Code" }).click();
   await expect(up.getByTestId("skill-card").filter({ hasText: SKILL() })).toBeVisible();
   await up.getByTestId("skill-card").filter({ hasText: SKILL() }).getByRole("link", { name: SKILL() }).click(); // redesign 16/12: the card opens the full skill page (was a drawer)
