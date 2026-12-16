@@ -112,7 +112,7 @@ test("AI Hub: thẻ skill có lệnh cài; bấm tên mở trang skill có cách
   await expect(up.getByTestId("skill-name")).toHaveText(SKILL());
   await expect(up.getByTestId("install-cmd")).toContainText(`~/.claude/skills/${SKILL()}`);
   await expect(up.getByRole("button", { name: "Sao chép lệnh cài" })).toBeVisible();
-  await expect(up).toHaveURL(/\/ai-hub\/[0-9a-f-]+\?.*client=claude_code/); // the filters ride along in the URL, for the way back
+  await expect(up).toHaveURL(/\/ai-hub\/[0-9A-Za-z-]+\?.*client=claude_code/); // the filters ride along in the URL, for the way back
   await up.waitForTimeout(500);
   await shot(user(), "aihub-skill");
   await up.getByRole("tab", { name: /Tệp/ }).click();

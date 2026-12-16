@@ -99,9 +99,9 @@ function Featured({ lead, next }: { lead: ArticleCard; next: ArticleCard[] }) {
       {next.length > 0 && (
         <ol className="flex min-w-0 flex-col divide-y divide-border-soft self-start rounded-card bg-card px-4 shadow-surface" data-testid="kn-next">
           {next.map((a) => (
-            <li key={a.id} className="flex flex-col gap-1 py-3.5" data-testid="article-card">
+            <li key={a.id} className="flex min-w-0 flex-col gap-1 py-3.5" data-testid="article-card">
               <TitleLink a={a} className="line-clamp-2 text-[15px] leading-snug font-semibold" />
-              <p className="text-xs text-muted-foreground">{when(a)} · {a.author.name}</p>
+              <p className="truncate text-xs text-muted-foreground" title={a.author.name}>{when(a)} · {a.author.name}</p>
             </li>
           ))}
         </ol>
