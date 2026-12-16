@@ -176,6 +176,18 @@ test.describe("7B1", () => {
     await expect(page.getByTestId("notify-new-response")).toHaveCount(0);
     await page.getByRole("tab", { name: "Chia sẻ" }).click();
     await expect(page.getByTestId("form-link")).toHaveValue(/\/f\/[A-Za-z0-9]{10}$/);
+    // the QR button sits on the link card and draws the link shown (V1.2-F)
+    await page.getByTestId("show-qr").click();
+    await expect(page.getByTestId("form-qr")).toHaveAttribute("data-link", await page.getByTestId("form-link").inputValue());
+    await expect(page.getByTestId("qr-download")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // the state menu on the top bar (every step): pause, then open again
+    await page.getByTestId("form-state").click();
+    await page.getByTestId("status-menu-paused").click();
+    await expect(page.getByTestId("form-state")).toHaveText("Tạm dừng");
+    await page.getByTestId("form-state").click();
+    await page.getByTestId("status-menu-open").click();
+    await expect(page.getByTestId("form-state")).toHaveText("Đang nhận");
 
     // the list shows it with its state
     await page.goto("/form");

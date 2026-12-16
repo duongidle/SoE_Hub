@@ -6,7 +6,6 @@ import { useReportSave } from "@/lib/save-status";
 import { useParams } from "@tanstack/react-router";
 import { Check, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
 import { FilterCard } from "@/components/ui/filter-bar";
 import { Stepper } from "@/components/ui/stepper";
@@ -16,13 +15,14 @@ import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BLOCK_NAME } from "./kinds";
-import { STATUS_LABEL, STATUS_TONE } from "./list";
 import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, moveBlock, type PublishIssue, type Question, removeBlock, rid, WIDTHS, ACCENTS } from "./model";
 import { AppearancePanel } from "./appearance";
 import { PropsPanel } from "./props";
 import { FormRenderer } from "./renderer";
-import { AcceptToggle, ResponsesTab } from "./responses";
-import { ShareTab, SettingsTab } from "./settings";
+import { ResponsesTab } from "./responses";
+import { SettingsTab } from "./settings";
+import { ShareTab } from "./share";
+import { StatusMenu } from "./status-menu";
 import { BlockCard, InsertBar, TypePicker } from "./sheet";
 
 type Step = "design" | "settings" | "share" | "responses";
@@ -161,9 +161,8 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   );
   const topActions = (
     <>
+      <StatusMenu form={d} onChanged={refetch} />
       {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
-      {step === "responses" && <AcceptToggle form={d} reload={refetch} />}
-      <Badge tone={STATUS_TONE[d.state]} data-testid="form-state">{STATUS_LABEL[d.state] ?? d.state}</Badge>
       {showUnpub && <TopAction op="discard" onClick={() => setDiscard(true)} testid="discard-draft" />}
       <TopAction op="preview" hint="Xem trước form" onClick={() => { setStep("design"); setPreviewOpen(true); }} testid="preview-toggle" />
       <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
@@ -246,7 +245,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
       )}
       {step !== "design" && (
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
-          <div className={cn("mx-auto w-full", step === "responses" ? "max-w-[1312px]" : step === "share" ? "max-w-[1120px]" : "max-w-3xl")}>
+          <div className="mx-auto w-full max-w-[1120px]">
             {step === "share" && <ShareTab form={d} reload={refetch} />}
             {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} />}
             {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} />}
