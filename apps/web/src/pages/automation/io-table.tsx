@@ -56,9 +56,12 @@ export function IoTable({ value, nodeId, flow, lk, testid }: { value: unknown; n
   );
 }
 
+/** The message of a step error, in words. */
+export const stepErrorText = (error: unknown): string => (isObj(error) && typeof error.message === "string" ? error.message : "Bước này gặp lỗi.");
+
 /** The error of a step in words; the technical detail is folded away. */
 export function StepError({ error, className }: { error: unknown; className?: string }) {
-  const message = isObj(error) && typeof error.message === "string" ? error.message : "Bước này gặp lỗi.";
+  const message = stepErrorText(error);
   return (
     <div className={cn("rounded-[10px] border border-bad-border bg-bad-bg px-3 py-2 text-sm text-bad", className)} role="note" data-testid="step-error">
       <p className="[overflow-wrap:anywhere]">{message}</p>

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AppError, FilterSchema } from "@soe/shared";
+import { AppError, FilterSchema, fixHint } from "@soe/shared";
 import { automationRuns, automations, automationRunSteps, automationVersions, newId, type AutomationRow, type Db, type Executor } from "@soe/db";
 import { systemScope } from "../../auth/access";
 import type { OperationExecutor } from "../../core/executor";
@@ -16,6 +16,9 @@ import { parseFlowStructure } from "./publish-check";
 import { NO_MATCH_REASON, runFlow, triggerStart, type FlowResult } from "./runner";
 import { runExtras } from "./run-view";
 import { buildTree, parseFlow, type RunTrigger, type TriggerKind } from "./run-model";
+/** A plain fix for a failed step, from fixed rules on the error code (`@soe/shared` `fixHint`); null when the step did not fail or the code has no rule. */
+const HintOut = z.object({ text: z.string(), action: z.enum(["setup", "connections", "settings", "retry", "none"]) }).nullable();
+const hintOf = (status: string, error: unknown) => (status === "failed" ? fixHint(error) : null);
 
 /** Module 13 (13A-2): reading and handling runs, running by hand, the trial run. Design `module13-automation.md` 4, 5, 8.5. */
 const PERM = "automation:automation:use" as const;
@@ -149,7 +152,7 @@ export const automationRunOperations = (registry: () => Registry) => [
     permission: PERM,
     aiAllowed: true,
     input: z.object({ id: Id }),
-    output: RunOut.extend({ steps: z.array(z.object({ node_id: z.string(), iteration: z.number().int(), status: z.string(), input: z.unknown(), output: z.unknown(), error: z.unknown(), attempts: z.number().int(), started_at: z.string().nullable(), finished_at: z.string().nullable() })), flow: z.unknown() }),
+    output: RunOut.extend({ steps: z.array(z.object({ node_id: z.string(), iteration: z.number().int(), status: z.string(), input: z.unknown(), output: z.unknown(), error: z.unknown(), hint: HintOut, attempts: z.number().int(), started_at: z.string().nullable(), finished_at: z.string().nullable() })), flow: z.unknown() }),
     http: { method: "GET", path: "/automation-runs/:id" },
     handler: async (ctx, i) => {
       const r = await loadRun(ctx, i.id);
@@ -157,7 +160,7 @@ export const automationRunOperations = (registry: () => Registry) => [
       const [v] = r.run.versionId ? await ctx.db.select({ flow: automationVersions.flow }).from(automationVersions).where(and(systemScope(), eq(automationVersions.id, r.run.versionId))).limit(1) : [];
       return {
         ...(await runOuts(ctx.db, [r]))[0]!,
-        steps: steps.map((s) => ({ node_id: s.nodeId, iteration: s.iteration, status: s.status, input: s.input, output: s.output, error: s.error, attempts: s.attempts, started_at: iso(s.startedAt), finished_at: iso(s.finishedAt) })),
+        steps: steps.map((s) => ({ node_id: s.nodeId, iteration: s.iteration, status: s.status, input: s.input, output: s.output, error: s.error, hint: hintOf(s.status, s.error), attempts: s.attempts, started_at: iso(s.startedAt), finished_at: iso(s.finishedAt) })),
         flow: v?.flow ?? null,
       };
     },
@@ -280,7 +283,7 @@ export const automationRunOperations = (registry: () => Registry) => [
     aiAllowed: true,
     input: z.object({ limit: z.coerce.number().int().min(1).max(200).default(100) }),
     output: z.object({
-      groups: z.array(z.object({ key: z.string(), count: z.number().int(), run_ids: z.array(Id), latest: RunOut, step_name: z.string().nullable(), error_code: z.string().nullable() })),
+      groups: z.array(z.object({ key: z.string(), count: z.number().int(), run_ids: z.array(Id), latest: RunOut, step_name: z.string().nullable(), error_code: z.string().nullable(), hint: HintOut })),
       paused: z.array(z.object({ id: Id, name: z.string(), kind: z.enum(["tree", "personal"]), paused_reason: z.string().nullable(), updated_at: z.string() })),
     }),
     http: { method: "GET", path: "/automation-attention" },
@@ -315,7 +318,7 @@ export const automationRunOperations = (registry: () => Registry) => [
       const latest = await runOuts(ctx.db, top.map((g) => g.rows[0]!));
       const paused = await ctx.db.select().from(automations).where(and(systemScope(), isNull(automations.deletedAt), visibleSql(w), eq(automations.status, "paused"))).orderBy(desc(automations.updatedAt)).limit(i.limit);
       return {
-        groups: top.map((g, n) => ({ key: g.key, count: g.rows.length, run_ids: g.rows.map((x) => x.run.id), latest: latest[n]!, step_name: g.step_name, error_code: g.error_code })),
+        groups: top.map((g, n) => ({ key: g.key, count: g.rows.length, run_ids: g.rows.map((x) => x.run.id), latest: latest[n]!, step_name: g.step_name, error_code: g.error_code, hint: g.error_code ? fixHint({ code: g.error_code }) : null })),
         paused: paused.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "tree" | "personal", paused_reason: a.pausedReason, updated_at: iso(a.updatedAt)! })),
       };
     },
@@ -375,7 +378,7 @@ export const automationRunOperations = (registry: () => Registry) => [
     permission: PERM,
     aiAllowed: true,
     input: z.object({ id: Id, sample: z.object({ row_id: Id.optional(), payload: z.unknown().optional() }).default({}), node_id: z.string().max(32).optional() }),
-    output: z.object({ status: z.enum(["succeeded", "failed", "skipped"]), reason: z.string().nullable(), rolled_back: z.literal(true), steps: z.array(z.object({ node_id: z.string(), type: z.string(), label: z.string(), iteration: z.number().int(), status: z.string(), input: z.unknown(), output: z.unknown(), error: z.unknown(), attempts: z.number().int(), started_at: z.string(), finished_at: z.string() })) }),
+    output: z.object({ status: z.enum(["succeeded", "failed", "skipped"]), reason: z.string().nullable(), rolled_back: z.literal(true), steps: z.array(z.object({ node_id: z.string(), type: z.string(), label: z.string(), iteration: z.number().int(), status: z.string(), input: z.unknown(), output: z.unknown(), error: z.unknown(), hint: HintOut, attempts: z.number().int(), started_at: z.string(), finished_at: z.string() })) }),
     http: { method: "POST", path: "/automations/:id/test" },
     handler: async (ctx, i) => {
       const { row: a } = await load(ctx, i.id);
@@ -403,7 +406,7 @@ export const automationRunOperations = (registry: () => Registry) => [
       } catch (e) {
         if (e instanceof Rollback) {
           ctx.audit({ type: "automation", id: a.id, details: { test: true, status: e.result.status, steps: e.result.steps.length } });
-          return { status: e.result.status === "waiting" ? ("succeeded" as const) : e.result.status, reason: e.result.reason, rolled_back: true as const, steps: e.result.steps };
+          return { status: e.result.status === "waiting" ? ("succeeded" as const) : e.result.status, reason: e.result.reason, rolled_back: true as const, steps: e.result.steps.map((st) => ({ ...st, hint: hintOf(st.status, st.error) })) };
         }
         throw e;
       }
