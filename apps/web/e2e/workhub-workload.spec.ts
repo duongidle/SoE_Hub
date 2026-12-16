@@ -175,7 +175,8 @@ test("giờ yên lặng ở Cài đặt thông báo", async () => {
   await page.goto("/tai-khoan/thong-bao");
   const card = page.getByTestId("quiet-card");
   await expect(card).toBeVisible();
-  await page.getByTestId("quiet-from").fill("22:00");
+  // Giờ chọn trong danh sách 24h (TimeSelect), không còn ô giờ native.
+  await chooseOption(page.getByTestId("quiet-from"), "22:00");
   await page.getByTestId("quiet-day-6").check();
   await page.getByTestId("quiet-save").click();
   await expect(async () => expect((await user.call<{ value: { from: string; days: number[] } }>("GET", "/me/prefs/notify.quiet")).value).toMatchObject({ from: "22:00" })).toPass({ timeout: 8000 });

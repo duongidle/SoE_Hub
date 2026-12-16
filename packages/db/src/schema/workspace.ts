@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, date, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, date, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { newId, standardColumns } from "./columns";
 import { users } from "./users";
 
@@ -43,6 +43,14 @@ export const wsLists = pgTable(
     approval: text("approval").notNull().default("required"),
     /** Who approves first when the section sets nobody (design 3.9); empty = the giver. */
     defaultApproverId: uuid("default_approver_id").references((): AnyPgColumn => users.id),
+    /**
+     * The approvers AFTER the default approver, in order (design 3.9 "Chuỗi duyệt cấu hình sẵn theo list"): at most 4, never the default approver, no
+     * duplicate; empty when `default_approver_id` is empty. A task copies the usable ones into `ws_tasks.pending_approver_ids` when it is reported done.
+     */
+    nextApproverIds: uuid("next_approver_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     /** Default hours of a task of this list that has no estimate (design 8.1 "Theo list"), in minutes; set by the list manager. Null = none. */
     defaultEstMin: integer("default_est_min"),
   },
@@ -191,6 +199,14 @@ export const wsTasks = pgTable(
     /** `required` | `none` | null (inherit). Unused in 10A1: every task needs no approval. */
     approval: text("approval"),
     currentApproverId: uuid("current_approver_id").references(() => users.id),
+    /**
+     * The approvers still to come after the current one (design 3.9): a snapshot of the list's `next_approver_ids` taken at "Báo xong", without the receiver,
+     * people who left Workhub and the first approver. "Duyệt" hands the task to the first usable one; it is empty whenever the task is not `review`.
+     */
+    pendingApproverIds: uuid("pending_approver_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     recurrenceId: uuid("recurrence_id"),
     /** The N-th task of its recurrence chain (1 = the first). `(recurrence_id, recurrence_seq)` is unique: generating the same N twice makes nothing new. */
     recurrenceSeq: integer("recurrence_seq"),
@@ -489,8 +505,9 @@ export const wsTaskOrder = pgTable(
 );
 
 /**
- * Finish-to-start dependency between two tasks (design 9.2, Gantt): `after_id` should start when `before_id` has ended. Both tasks belong to the same list
- * or to the same attached row (checked by the command). A warning (not a block) is computed on read when the later task starts before the earlier ends.
+ * Dependency between two tasks (design 9.2, Gantt), one kind per pair: `fs` (finish-to-start, the default: `after_id` starts when `before_id` has ended), `ss`
+ * (start-to-start: `after_id` starts when `before_id` has started) or `ff` (finish-to-finish: `after_id` ends when `before_id` has ended). Both tasks belong to the same list
+ * or to the same attached row (checked by the command). A warning (not a block) is computed on read when the dates break the kind.
  * No cycle (checked by the command). A task deleted softly keeps its rows; the readers skip them.
  */
 export const wsTaskDeps = pgTable(
@@ -506,8 +523,10 @@ export const wsTaskDeps = pgTable(
       .notNull()
       .references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** `fs` | `ss` | `ff`. */
+    kind: text("kind").notNull().default("fs"),
   },
-  (t) => [primaryKey({ columns: [t.beforeId, t.afterId] }), index("ws_task_deps_after_idx").on(t.afterId)],
+  (t) => [primaryKey({ columns: [t.beforeId, t.afterId] }), index("ws_task_deps_after_idx").on(t.afterId), check("ws_task_deps_kind_chk", sql`${t.kind} IN ('fs', 'ss', 'ff')`)],
 );
 
 /**

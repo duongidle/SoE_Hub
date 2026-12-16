@@ -2022,6 +2022,438 @@
         ]
       }
     },
+    "/api/v1/me/avatar": {
+      "put": {
+        "operationId": "account.avatar.set",
+        "summary": "Đặt ảnh đại diện của chính mình: một file ảnh của mình đã tải lên (PNG, JPEG hoặc WebP, tối đa 2 MB). Ảnh cũ vào thùng rác.",
+        "description": "Tải ảnh lên bằng `file.upload.init` + `file.upload.complete`, rồi gửi `file_id`. Chỉ người thật gọi được (kết nối AI, automation bị từ chối).",
+        "tags": [
+          "account"
+        ],
+        "x-command-name": "account.avatar.set",
+        "x-ai-allowed": false,
+        "x-permission": "system:whoami",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "file_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "avatar_file_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "avatar_file_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "account.avatar.clear",
+        "summary": "Gỡ ảnh đại diện của chính mình (ảnh vào thùng rác); giao diện hiện chữ cái đầu của tên.",
+        "tags": [
+          "account"
+        ],
+        "x-command-name": "account.avatar.clear",
+        "x-ai-allowed": false,
+        "x-permission": "system:whoami",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "avatar_file_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "avatar_file_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/people/avatars": {
+      "get": {
+        "operationId": "people.avatar.list",
+        "summary": "Link ảnh đại diện (hạn 1 giờ) của nhiều người theo mã, cách nhau dấu phẩy, tối đa 200. Chỉ trả người có ảnh.",
+        "description": "Người không có ảnh, ảnh đã xoá hay chưa tải xong thì không có trong `items` (giao diện hiện chữ cái đầu). Guest chỉ nhận ảnh của chính mình; mã khác bị bỏ qua.",
+        "tags": [
+          "people"
+        ],
+        "x-command-name": "people.avatar.list",
+        "x-ai-allowed": false,
+        "x-permission": "system:whoami",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "user_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "user_id",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/config": {
       "get": {
         "operationId": "auth.config",
@@ -12898,7 +13330,7 @@
     "/api/v1/notifications/settings": {
       "get": {
         "operationId": "notification.settings.get",
-        "summary": "Cài đặt thông báo của mình: loại nào đang tắt và bản tin buổi sáng.",
+        "summary": "Cài đặt thông báo của mình: loại nào đang tắt và bản tin buổi sáng (bật/tắt, giờ, các ngày).",
         "tags": [
           "notification"
         ],
@@ -12921,6 +13353,19 @@
                       "properties": {
                         "morning_digest": {
                           "type": "boolean"
+                        },
+                        "morning_digest_at": {
+                          "type": "string",
+                          "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), dạng HH:MM, bước 15 phút. Mặc định 08:00."
+                        },
+                        "morning_digest_days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "Các ngày trong tuần nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy. Ít nhất một ngày; muốn tắt hẳn thì dùng morning_digest."
                         },
                         "types": {
                           "type": "array",
@@ -12964,6 +13409,8 @@
                       },
                       "required": [
                         "morning_digest",
+                        "morning_digest_at",
+                        "morning_digest_days",
                         "types"
                       ],
                       "additionalProperties": false
@@ -13036,7 +13483,7 @@
       },
       "put": {
         "operationId": "notification.settings.set",
-        "summary": "Tắt hoặc bật loại thông báo (trừ loại bắt buộc) và bản tin buổi sáng.",
+        "summary": "Tắt hoặc bật loại thông báo (trừ loại bắt buộc) và bản tin buổi sáng (bật/tắt, giờ gửi bước 15 phút, các ngày trong tuần).",
         "tags": [
           "notification"
         ],
@@ -13083,6 +13530,22 @@
                   },
                   "morning_digest": {
                     "type": "boolean"
+                  },
+                  "morning_digest_at": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):(00|15|30|45)$",
+                    "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), dạng HH:MM, bước 15 phút. Mặc định 08:00."
+                  },
+                  "morning_digest_days": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "description": "Các ngày trong tuần nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy. Ít nhất một ngày; muốn tắt hẳn thì dùng morning_digest."
                   }
                 }
               }
@@ -13106,6 +13569,19 @@
                         "morning_digest": {
                           "type": "boolean"
                         },
+                        "morning_digest_at": {
+                          "type": "string",
+                          "description": "Giờ gửi bản tin buổi sáng (giờ Việt Nam), dạng HH:MM, bước 15 phút. Mặc định 08:00."
+                        },
+                        "morning_digest_days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          "description": "Các ngày trong tuần nhận bản tin: 0 = Chủ nhật ... 6 = Thứ bảy. Ít nhất một ngày; muốn tắt hẳn thì dùng morning_digest."
+                        },
                         "disabled_types": {
                           "type": "array",
                           "items": {
@@ -13121,6 +13597,8 @@
                       },
                       "required": [
                         "morning_digest",
+                        "morning_digest_at",
+                        "morning_digest_days",
                         "disabled_types",
                         "push_disabled_types"
                       ],
@@ -23258,7 +23736,7 @@
       "get": {
         "operationId": "form.response.summary",
         "summary": "Tóm tắt phản hồi của form: tổng, hôm nay (giờ Việt Nam), phản hồi gần nhất, thống kê MỌI câu (có cột nối còn sống) và điểm bài kiểm tra.",
-        "description": "Tính bằng SQL trên đúng các dòng mà `form.response.list` đọc (bằng quyền chủ form, không tính dòng đã xoá); cả form là vài truy vấn, không phải mỗi câu một truy vấn. Mỗi câu có `index` (số thứ tự, từ 1) và `section` (tiêu đề phần gần nhất phía trước). Câu chọn một/nhiều: MỌI lựa chọn theo thứ tự cấu hình (kể cả 0 lượt), giá trị lạ nối cuối; mẫu số là số phản hồi có trả lời câu đó (chọn nhiều thì tổng % có thể quá 100). Câu số/tiền/phần trăm/sao/thang: trung bình, nhỏ nhất, lớn nhất. Câu văn bản: 3 câu trả lời mới nhất, cắt 200 ký tự. Bài kiểm tra: mỗi lựa chọn có `correct`, mỗi câu chấm tự động có `correct_rate` (% bài đã chấm làm đúng) và `expected` (đáp án đúng; chỉ chủ form đọc được lệnh này); điểm trung bình và tỉ lệ đạt của bài đã chấm, bài chờ chấm đếm riêng.",
+        "description": "Tính bằng SQL trên đúng các dòng mà `form.response.list` đọc (bằng quyền chủ form, không tính dòng đã xoá); cả form là vài truy vấn, không phải mỗi câu một truy vấn. Mỗi câu có `index` (số thứ tự, từ 1) và `section` (tiêu đề phần gần nhất phía trước). Câu chọn một/nhiều: MỌI lựa chọn theo thứ tự cấu hình (kể cả 0 lượt), giá trị lạ nối cuối; mẫu số là số phản hồi có trả lời câu đó (chọn nhiều thì tổng % có thể quá 100). Câu số/tiền/phần trăm/sao/thang: `number` (trung bình, nhỏ nhất, lớn nhất). Câu sao (1–5) và thang (min–max của câu): thêm `levels`, MỌI bậc theo thứ tự (kể cả 0 lượt), giá trị lạ nối cuối, % trên số người trả lời. Câu văn bản/đoạn văn/email/điện thoại/đường dẫn: `latest`, 3 câu trả lời mới nhất, cắt 200 ký tự. Câu đánh dấu (checkbox): `yes_no` { yes, no }; câu ai cũng được hỏi thì mọi phản hồi không tích là `no`, câu có điều kiện hiện (show_if, “khi chọn thì hiện”, của câu hoặc nhóm) thì chỉ đếm `no` khi đã lưu false (người không thấy câu không bị tính). Câu ngày/ngày giờ: `range` { min, max } (chuỗi như đã lưu; không có khi chưa ai trả lời). Câu đính kèm: `files`, tổng số file. Câu người dùng: `people` { top: 5 người được chọn nhiều nhất (tên, lượt, % trên số người trả lời), others: số người khác ngoài top }. Bài kiểm tra: mỗi lựa chọn có `correct`, mỗi câu chấm tự động có `correct_rate` (% bài đã chấm làm đúng) và `expected` (đáp án đúng; chỉ chủ form đọc được lệnh này); điểm trung bình và tỉ lệ đạt của bài đã chấm, bài chờ chấm đếm riêng.",
         "tags": [
           "form"
         ],
@@ -23425,6 +23903,112 @@
                                   "type": "string"
                                 }
                               },
+                              "levels": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "number"
+                                    },
+                                    "count": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "percent": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "count",
+                                    "percent"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "yes_no": {
+                                "type": "object",
+                                "properties": {
+                                  "yes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "no": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "yes",
+                                  "no"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "range": {
+                                "type": "object",
+                                "properties": {
+                                  "min": {
+                                    "type": "string"
+                                  },
+                                  "max": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "min",
+                                  "max"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "files": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "people": {
+                                "type": "object",
+                                "properties": {
+                                  "top": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "count": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "percent": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "label",
+                                        "count",
+                                        "percent"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "others": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "top",
+                                  "others"
+                                ],
+                                "additionalProperties": false
+                              },
                               "correct_rate": {
                                 "type": [
                                   "number",
@@ -23583,8 +24167,8 @@
     "/api/v1/forms/{form_id}/responses/questions/{question_id}": {
       "get": {
         "operationId": "form.response.question",
-        "summary": "Một câu hỏi của form xem theo phản hồi: câu chọn có người chọn từng lựa chọn; câu văn bản/số/ngày có danh sách câu trả lời kèm tên người điền (phân trang).",
-        "description": "Chỉ chủ form. Câu chọn: như một phần tử của `form.response.summary` và mỗi lựa chọn có `respondents` (tối đa 50 người, mới nhất trước) cùng `respondent_total`. Các câu khác: `answers` mới nhất trước, phân trang bằng `cursor` (`next_cursor` của trang trước). `name` là tên tài khoản tạo dòng; form công khai không đăng nhập thì null.",
+        "summary": "Một câu hỏi của form xem theo phản hồi: thống kê của câu như trong tóm tắt; câu chọn có người chọn từng lựa chọn; các câu khác có danh sách câu trả lời kèm tên người điền (phân trang).",
+        "description": "Chỉ chủ form. Mọi câu: đúng các trường thống kê của câu đó trong `form.response.summary` (cùng hàm tính: `number`, `levels`, `latest`, `yes_no`, `range`, `files`, `people`, điểm bài kiểm tra), cộng `total` (số phản hồi có trả lời câu). Câu chọn: mỗi lựa chọn có `respondents` (tối đa 50 người, mới nhất trước) cùng `respondent_total`. Các câu khác: `answers` mới nhất trước, phân trang bằng `cursor` (`next_cursor` của trang trước). `name` là tên tài khoản tạo dòng; form công khai không đăng nhập thì null.",
         "tags": [
           "form"
         ],
@@ -23753,6 +24337,112 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "levels": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "percent": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count",
+                              "percent"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "yes_no": {
+                          "type": "object",
+                          "properties": {
+                            "yes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "no": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "yes",
+                            "no"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "range": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "string"
+                            },
+                            "max": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "files": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "people": {
+                          "type": "object",
+                          "properties": {
+                            "top": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "percent": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "count",
+                                  "percent"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "others": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "top",
+                            "others"
+                          ],
+                          "additionalProperties": false
                         },
                         "correct_rate": {
                           "type": [
@@ -26475,6 +27165,334 @@
         ]
       }
     },
+    "/api/v1/onboarding/plans/{plan_id}/submissions": {
+      "get": {
+        "operationId": "onboarding.plan.submissions",
+        "summary": "Bài nộp của nhân sự trong lộ trình (tab \"Bài nộp\"): mỗi form gắn vào việc của lộ trình một nhóm, chỉ các dòng có cột người điền là nhân sự, mới nhất trước, kèm cột của Leader. Chỉ đọc.",
+        "description": "Manager của cây, Leader trực tiếp và người được chia sẻ lộ trình đọc được; nhân sự của lộ trình không đọc được (`not_found` như người không thấy lộ trình). Server đọc bảng của form bằng quyền chủ form (không theo quyền Datahub của người xem, không chia sẻ bảng cho ai) và lọc theo cột người điền (`filler_column` của việc chia sẻ bảng, mặc định \"Người điền\"). Gỡ người theo dõi thì mất quyền ngay. Bỏ qua form đã xoá hoặc bảng đã xoá. Không gửi `form_id`: mọi form, mỗi form trang đầu; gửi `form_id` + `cursor` (lấy `next_cursor` của form đó): trang tiếp của một form. Lộ trình mẫu hoặc chưa gắn người: danh sách rỗng. File đính kèm chỉ có tên (người xem không có quyền bảng nên không tải được).",
+        "tags": [
+          "onboarding"
+        ],
+        "x-command-name": "onboarding.plan.submissions",
+        "x-ai-allowed": true,
+        "x-permission": "onboarding:path:read",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Chỉ một form (để lấy trang tiếp).",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Chỉ một form (để lấy trang tiếp)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`next_cursor` của form `form_id`.",
+              "type": "string",
+              "maxLength": 2000
+            },
+            "description": "`next_cursor` của form `form_id`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "plan_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "staff_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "forms": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "form_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "form_name": {
+                                "type": "string"
+                              },
+                              "table_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "filler_column": {
+                                "type": "string",
+                                "description": "Cột Người dùng chọn ra bài của nhân sự (mặc định \"Người điền\")."
+                              },
+                              "reason": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "missing_filler_column"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "`missing_filler_column`: bảng không có cột Người dùng tên `filler_column` nên không lọc được bài của nhân sự; `rows` rỗng."
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "description": "Kiểu cột Datahub."
+                                    },
+                                    "result_type": {
+                                      "description": "Cột tính (công thức, tra cứu, gộp): kiểu kết quả.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "as_text": {
+                                      "type": "boolean",
+                                      "description": "Giá trị đã là chữ để hiển thị: Người dùng = tên người (kèm thuộc tính), Liên kết = tên dòng, Đính kèm = tên file (không có link tải)."
+                                    },
+                                    "display": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "Cách hiện số (số lẻ, đơn vị) như ở lưới."
+                                    },
+                                    "precision": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "leader": {
+                                      "type": "boolean",
+                                      "description": "Cột của Leader (nhận xét, đánh giá): `leader_columns` của việc."
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "name",
+                                    "type",
+                                    "result_type",
+                                    "as_text",
+                                    "display",
+                                    "precision",
+                                    "leader"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "Cột form ghi (câu hỏi của mọi phiên bản đã xuất bản, \"Phiên bản form\", cột điểm của bài kiểm tra) và cột của Leader. Không có cột người điền, cột riêng từng người, cột thêm tay khác vào bảng."
+                              },
+                              "total": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "rows": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "created_at": {
+                                      "type": "string"
+                                    },
+                                    "updated_at": {
+                                      "type": "string"
+                                    },
+                                    "values": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "Theo `key` của cột. Lựa chọn = tên lựa chọn; cột `as_text` = chữ; còn lại = giá trị lưu (số, ngày ISO, true/false)."
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "created_at",
+                                    "updated_at",
+                                    "values"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "next_cursor": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "form_id",
+                              "form_name",
+                              "table_id",
+                              "filler_column",
+                              "reason",
+                              "columns",
+                              "total",
+                              "rows",
+                              "next_cursor"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "plan_id",
+                        "staff_id",
+                        "forms"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
     "/api/v1/onboarding/plans": {
       "post": {
         "operationId": "onboarding.plan.create",
@@ -27298,6 +28316,7 @@
                     "maxLength": 200
                   },
                   "followers": {
+                    "description": "Gửi lại toàn bộ người theo dõi (tối đa 20, người đang hoạt động trong cây của lộ trình, không phải nhân sự của lộ trình).",
                     "maxItems": 20,
                     "type": "array",
                     "items": {
@@ -28113,6 +29132,180 @@
                         "deleted"
                       ],
                       "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/onboarding/plans/{plan_id}/followers": {
+      "put": {
+        "operationId": "onboarding.plan.followers.set",
+        "summary": "Chia sẻ lộ trình: đặt lại toàn bộ người theo dõi (tối đa 20). Thêm/gỡ lúc nào cũng được, kể cả lộ trình đã dừng hoặc hoàn thành.",
+        "description": "Người theo dõi xem được lộ trình và vào list Workhub của lộ trình với vai trò Theo dõi. Gỡ thì mất quyền xem lộ trình và rời list ngay (chỉ khi vai trò của họ trong list là Theo dõi; Quản lý list, Thành viên giữ nguyên). Mỗi người phải đang hoạt động, thuộc cây của lộ trình và không phải nhân sự của lộ trình. Chỉ người sửa được lộ trình (Leader trực tiếp của nhân sự, Manager của cây, chủ lộ trình chưa gắn ai) đặt được.",
+        "tags": [
+          "onboarding"
+        ],
+        "x-command-name": "onboarding.plan.followers.set",
+        "x-ai-allowed": true,
+        "x-permission": "onboarding:path:create",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "followers": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "description": "Toàn bộ người theo dõi sau khi lưu; mảng rỗng = gỡ hết."
+                  }
+                },
+                "required": [
+                  "followers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
                     }
                   }
                 }
@@ -30570,6 +31763,123 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "key_facts": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "sub": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "facts_note": {
+                    "type": "string",
+                    "maxLength": 3000
+                  },
+                  "examples": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "intro": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "lines": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "maxLength": 300
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "value": {
+                              "type": "string",
+                              "maxLength": 100
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "faq": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "a": {
+                          "type": "string",
+                          "maxLength": 3000
+                        }
+                      },
+                      "required": [
+                        "q",
+                        "a"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "ai_prompt": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 }
               }
@@ -30810,6 +32120,123 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "key_facts": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "sub": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "facts_note": {
+                    "type": "string",
+                    "maxLength": 3000
+                  },
+                  "examples": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "intro": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "lines": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "maxLength": 300
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "value": {
+                              "type": "string",
+                              "maxLength": 100
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "faq": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "a": {
+                          "type": "string",
+                          "maxLength": 3000
+                        }
+                      },
+                      "required": [
+                        "q",
+                        "a"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "ai_prompt": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 }
               }
@@ -32158,6 +33585,125 @@
                       }
                     ]
                   },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sparkles",
+                          "handshake",
+                          "calculator",
+                          "file-spreadsheet",
+                          "presentation",
+                          "mail",
+                          "pen-tool",
+                          "bar-chart",
+                          "file-text",
+                          "message-square",
+                          "search",
+                          "code"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sample_prompts": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  },
+                  "example": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "user_says": {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          "steps": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                },
+                                "detail": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "result_file": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 300
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "result_text": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
+                        },
+                        "required": [
+                          "user_says"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "knowledge_sources": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "stop_conditions": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  },
+                  "side_effects": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "writes"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "zip_base64": {
                     "type": "string",
                     "maxLength": 7500000
@@ -32402,6 +33948,125 @@
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sparkles",
+                          "handshake",
+                          "calculator",
+                          "file-spreadsheet",
+                          "presentation",
+                          "mail",
+                          "pen-tool",
+                          "bar-chart",
+                          "file-text",
+                          "message-square",
+                          "search",
+                          "code"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sample_prompts": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  },
+                  "example": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "user_says": {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          "steps": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                },
+                                "detail": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "result_file": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 300
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "result_text": {
+                            "type": "string",
+                            "maxLength": 4000
+                          }
+                        },
+                        "required": [
+                          "user_says"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "knowledge_sources": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "stop_conditions": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  },
+                  "side_effects": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "writes"
+                        ]
                       },
                       {
                         "type": "null"
@@ -34792,6 +36457,26 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "recent_runs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "running",
+                                "waiting",
+                                "succeeded",
+                                "failed",
+                                "skipped",
+                                "cancelled"
+                              ]
+                            }
+                          },
+                          "fail_streak": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "trigger": {
                             "anyOf": [
                               {
@@ -34842,6 +36527,8 @@
                           "last_run_at",
                           "failed_24h",
                           "runs_24h",
+                          "recent_runs",
+                          "fail_streak",
                           "trigger"
                         ],
                         "additionalProperties": false
@@ -35144,6 +36831,26 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35237,6 +36944,8 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -35476,6 +37185,26 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35569,6 +37298,8 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -35874,6 +37605,26 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -35967,6 +37718,8 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -36412,6 +38165,26 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -36505,6 +38278,8 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -38027,6 +39802,26 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -38120,6 +39915,8 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -38537,6 +40334,26 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "recent_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting",
+                              "succeeded",
+                              "failed",
+                              "skipped",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "fail_streak": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "trigger": {
                           "anyOf": [
                             {
@@ -38630,6 +40447,8 @@
                         "last_run_at",
                         "failed_24h",
                         "runs_24h",
+                        "recent_runs",
+                        "fail_streak",
                         "trigger",
                         "settings",
                         "draft",
@@ -40563,6 +42382,36 @@
                               "input": {},
                               "output": {},
                               "error": {},
+                              "hint": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "setup",
+                                          "connections",
+                                          "settings",
+                                          "retry",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "action"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "attempts": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -40588,6 +42437,7 @@
                               "input",
                               "output",
                               "error",
+                              "hint",
                               "attempts",
                               "started_at",
                               "finished_at"
@@ -41695,6 +43545,36 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "hint": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "setup",
+                                          "connections",
+                                          "settings",
+                                          "retry",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "action"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -41703,7 +43583,8 @@
                               "run_ids",
                               "latest",
                               "step_name",
-                              "error_code"
+                              "error_code",
+                              "hint"
                             ],
                             "additionalProperties": false
                           }
@@ -42135,6 +44016,36 @@
                               "input": {},
                               "output": {},
                               "error": {},
+                              "hint": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "setup",
+                                          "connections",
+                                          "settings",
+                                          "retry",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "action"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "attempts": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -42156,6 +44067,7 @@
                               "input",
                               "output",
                               "error",
+                              "hint",
                               "attempts",
                               "started_at",
                               "finished_at"
@@ -48393,6 +50305,15 @@
                       }
                     ]
                   },
+                  "next_approver_ids": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
                   "default_est_min": {
                     "anyOf": [
                       {
@@ -48535,6 +50456,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -48577,6 +50506,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -48811,8 +50741,8 @@
     "/api/v1/workspace/lists/{id}": {
       "patch": {
         "operationId": "workspace.list.update",
-        "summary": "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung.",
-        "description": "Cần `version`. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
+        "summary": "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung, người duyệt mặc định và chuỗi duyệt.",
+        "description": "Cần `version`. `next_approver_ids`: người duyệt sau người duyệt mặc định, theo thứ tự (tối đa 4); cần có `default_approver_id`, không trùng nhau, không trùng người duyệt mặc định; bỏ người duyệt mặc định thì chuỗi bị xoá. Đổi chuỗi chỉ áp cho lần Báo xong sau. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
         "tags": [
           "workspace"
         ],
@@ -48995,6 +50925,15 @@
                       }
                     ]
                   },
+                  "next_approver_ids": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
                   "default_est_min": {
                     "anyOf": [
                       {
@@ -49137,6 +51076,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -49179,6 +51126,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -49743,6 +51691,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -49785,6 +51741,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -50075,6 +52032,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -50117,6 +52082,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -50376,6 +52342,14 @@
                             }
                           ]
                         },
+                        "next_approver_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
                         "default_est_min": {
                           "anyOf": [
                             {
@@ -50418,6 +52392,7 @@
                         "default_view",
                         "approval",
                         "default_approver_id",
+                        "next_approver_ids",
                         "default_est_min",
                         "version",
                         "created_at",
@@ -59941,6 +61916,19 @@
                                     }
                                   ]
                                 },
+                                "next_approvers": {
+                                  "default": [],
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "applier",
+                                      "leader",
+                                      "manager"
+                                    ]
+                                  }
+                                },
                                 "starts_on_day0": {
                                   "default": false,
                                   "type": "boolean"
@@ -59967,6 +61955,7 @@
                                 "priority",
                                 "approval",
                                 "approver",
+                                "next_approvers",
                                 "starts_on_day0",
                                 "due_offset"
                               ],
@@ -61355,6 +63344,14 @@
                                 }
                               ]
                             },
+                            "next_approver_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
                             "default_est_min": {
                               "anyOf": [
                                 {
@@ -61397,6 +63394,7 @@
                             "default_view",
                             "approval",
                             "default_approver_id",
+                            "next_approver_ids",
                             "default_est_min",
                             "version",
                             "created_at",
@@ -61957,6 +63955,14 @@
                                 }
                               ]
                             },
+                            "next_approver_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
                             "default_est_min": {
                               "anyOf": [
                                 {
@@ -61999,6 +64005,7 @@
                             "default_view",
                             "approval",
                             "default_approver_id",
+                            "next_approver_ids",
                             "default_est_min",
                             "version",
                             "created_at",
@@ -62127,8 +64134,8 @@
     "/api/v1/workspace/task-deps": {
       "post": {
         "operationId": "workspace.task.dep.add",
-        "summary": "Nối phụ thuộc kết thúc-trước-bắt-đầu: việc `after_id` bắt đầu sau khi việc `before_id` kết thúc.",
-        "description": "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Nối lại cặp đã nối không đổi gì. Kết quả kèm `warning` (mã `starts_before_predecessor_ends`) khi việc sau bắt đầu (Lịch làm, hoặc ngày tạo) trước khi việc trước kết thúc (Lịch làm cuối, hoặc thời hạn); cảnh báo không chặn.",
+        "summary": "Nối phụ thuộc giữa hai việc, hoặc đổi kiểu của cặp đã nối: `fs` kết thúc-trước-bắt-đầu (mặc định cho cặp mới), `ss` bắt đầu-bắt đầu, `ff` kết thúc-kết thúc.",
+        "description": "Cần sửa được cả hai việc (Quản lý list sửa mọi việc của list). Hai việc cùng list hoặc cùng dòng gắn. Cấm vòng (`dep_cycle`), việc không phụ thuộc chính nó (`dep_self`), tối đa 50 phụ thuộc mỗi phía. Mỗi cặp một kiểu: nối lại cặp đã nối với `kind` khác thì đổi kiểu; cùng kiểu hoặc bỏ trống `kind` thì giữ nguyên (cặp mới bỏ trống `kind` là `fs`). Kết quả kèm `warning` khi ngày lệch kiểu (không chặn): `starts_before_predecessor_ends` (fs: việc sau bắt đầu trước khi việc trước kết thúc), `starts_before_predecessor_starts` (ss: việc sau bắt đầu trước việc trước), `ends_before_predecessor_ends` (ff: việc sau kết thúc trước việc trước). Bắt đầu = Lịch làm, hoặc ngày tạo; kết thúc = Lịch làm cuối, hoặc thời hạn; việc không có kết thúc thì không cảnh báo theo kết thúc. `predecessor_at`, `successor_at` là hai mốc được so.",
         "tags": [
           "workspace"
         ],
@@ -62164,6 +64171,15 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "kind": {
+                    "description": "fs: kết thúc-trước-bắt-đầu, ss: bắt đầu-bắt đầu, ff: kết thúc-kết thúc. Bỏ trống: cặp mới là fs, cặp đã nối giữ kiểu cũ",
+                    "type": "string",
+                    "enum": [
+                      "fs",
+                      "ss",
+                      "ff"
+                    ]
                   }
                 },
                 "required": [
@@ -62198,6 +64214,14 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "fs",
+                            "ss",
+                            "ff"
+                          ]
+                        },
                         "warning": {
                           "anyOf": [
                             {
@@ -62205,19 +64229,23 @@
                               "properties": {
                                 "code": {
                                   "type": "string",
-                                  "const": "starts_before_predecessor_ends"
+                                  "enum": [
+                                    "starts_before_predecessor_ends",
+                                    "starts_before_predecessor_starts",
+                                    "ends_before_predecessor_ends"
+                                  ]
                                 },
-                                "predecessor_end": {
+                                "predecessor_at": {
                                   "type": "string"
                                 },
-                                "successor_start": {
+                                "successor_at": {
                                   "type": "string"
                                 }
                               },
                               "required": [
                                 "code",
-                                "predecessor_end",
-                                "successor_start"
+                                "predecessor_at",
+                                "successor_at"
                               ],
                               "additionalProperties": false
                             },
@@ -62230,6 +64258,7 @@
                       "required": [
                         "before_id",
                         "after_id",
+                        "kind",
                         "warning"
                       ],
                       "additionalProperties": false
@@ -62495,7 +64524,7 @@
     "/api/v1/workspace/lists/{id}/gantt": {
       "get": {
         "operationId": "workspace.list.gantt",
-        "summary": "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm cảnh báo.",
+        "summary": "Dữ liệu Gantt của một list: việc (thanh = Lịch làm, hoặc từ ngày tạo tới thời hạn), nhóm kèm thanh tổng hợp và thời hạn nhóm, phụ thuộc kèm kiểu (fs, ss, ff) và cảnh báo.",
         "description": "Chỉ việc người gọi thấy được; phụ thuộc chỉ hiện khi cả hai đầu nằm trong kết quả. `status`: open (mặc định), closed hoặc all. Tối đa 2.000 việc (`truncated`).",
         "tags": [
           "workspace"
@@ -62760,6 +64789,14 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "fs",
+                                  "ss",
+                                  "ff"
+                                ]
+                              },
                               "warning": {
                                 "anyOf": [
                                   {
@@ -62767,19 +64804,23 @@
                                     "properties": {
                                       "code": {
                                         "type": "string",
-                                        "const": "starts_before_predecessor_ends"
+                                        "enum": [
+                                          "starts_before_predecessor_ends",
+                                          "starts_before_predecessor_starts",
+                                          "ends_before_predecessor_ends"
+                                        ]
                                       },
-                                      "predecessor_end": {
+                                      "predecessor_at": {
                                         "type": "string"
                                       },
-                                      "successor_start": {
+                                      "successor_at": {
                                         "type": "string"
                                       }
                                     },
                                     "required": [
                                       "code",
-                                      "predecessor_end",
-                                      "successor_start"
+                                      "predecessor_at",
+                                      "successor_at"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -62792,6 +64833,7 @@
                             "required": [
                               "before_id",
                               "after_id",
+                              "kind",
                               "warning"
                             ],
                             "additionalProperties": false
@@ -73488,7 +75530,7 @@
       "post": {
         "operationId": "workspace.task.approval.decide",
         "summary": "Người duyệt hiện tại: Duyệt (việc sang Xong), Chuyển tiếp, Duyệt và chuyển tiếp (việc vẫn Chờ duyệt, người nhận quyền duyệt tự thành người theo dõi) hoặc Trả lại (về Đang làm, lý do bắt buộc).",
-        "description": "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối.",
+        "description": "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối. List có chuỗi duyệt cấu hình sẵn (`next_approver_ids`): Duyệt chuyển việc cho người kế tiếp trong chuỗi (ghi là Duyệt và chuyển tiếp, việc vẫn Chờ duyệt) cho tới người cuối; bỏ qua người đã nghỉ, người nhận việc, người đã duyệt; hết 10 lượt thì Duyệt kết thúc chuỗi. Trả lại xoá phần còn lại của chuỗi; Chuyển tiếp và đổi người duyệt giữ nguyên.",
         "tags": [
           "workspace"
         ],
@@ -73927,7 +75969,7 @@
       },
       "get": {
         "operationId": "workspace.task.approval.get",
-        "summary": "Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, chuỗi duyệt.",
+        "summary": "Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, người duyệt tiếp theo của chuỗi cấu hình sẵn (`next_approvers`), chuỗi duyệt.",
         "tags": [
           "workspace"
         ],
@@ -90744,6 +92786,10 @@
                             "view"
                           ]
                         },
+                        "system": {
+                          "type": "boolean",
+                          "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -90829,6 +92875,7 @@
                         "owner_id",
                         "owner_name",
                         "access",
+                        "system",
                         "version",
                         "created_at",
                         "updated_at",
@@ -91034,6 +93081,10 @@
                               "view"
                             ]
                           },
+                          "system": {
+                            "type": "boolean",
+                            "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -91119,6 +93170,7 @@
                           "owner_id",
                           "owner_name",
                           "access",
+                          "system",
                           "version",
                           "created_at",
                           "updated_at",
@@ -91300,6 +93352,10 @@
                             "view"
                           ]
                         },
+                        "system": {
+                          "type": "boolean",
+                          "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -91385,6 +93441,7 @@
                         "owner_id",
                         "owner_name",
                         "access",
+                        "system",
                         "version",
                         "created_at",
                         "updated_at",
@@ -91653,6 +93710,10 @@
                             "view"
                           ]
                         },
+                        "system": {
+                          "type": "boolean",
+                          "description": "Datahub do hệ thống tạo (\"Quản lý Deal\", datahub \"Onboarding\" của lộ trình mẫu): không đổi tên, không xoá; mô tả và icon vẫn sửa được."
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -91738,6 +93799,7 @@
                         "owner_id",
                         "owner_name",
                         "access",
+                        "system",
                         "version",
                         "created_at",
                         "updated_at",

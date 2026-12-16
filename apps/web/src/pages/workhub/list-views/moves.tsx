@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { notify } from "@/components/ui/toast";
 import { del, patch, post, put, taskPath, useAct } from "../api";
 import { DueRequestDialog } from "../task-panel";
-import type { Task } from "../types";
+import type { DepKind, Task } from "../types";
 import { useTick } from "../use-tick";
 import { decideBarDrop, decideCalendarDrop, decideMatrixDrop, decideResize, decideStatusDrop, type BarSpan, type MatrixCellId, type StatusColumn } from "./drag-rules";
 
@@ -92,14 +92,21 @@ export function useTaskMoves(me: string) {
   /** The own cell of a card goes away: it is where its priority and deadline put it. */
   const clearMatrix = useCallback((t: Pick<Task, "id">) => act(() => del(taskPath(t.id, "/matrix"))), [act]);
 
-  /** Task A must end before task B starts (a warning at the server, never a refusal for the dates). */
-  const addDep = useCallback(async (beforeId: string, afterId: string) => {
-    return act(() => post<{ warning: { code: string } | null }>("/workspace/task-deps", { before_id: beforeId, after_id: afterId }), (e) => {
+  /**
+   * Links two tasks, or changes the kind of a linked pair: the same command, one kind per pair. Without `kind` the server makes a new pair fs (A ends before B starts)
+   * and leaves a linked pair as it is, so linking a pair again never resets its kind. The dates only give a warning.
+   */
+  const linkDeps = useCallback(async (beforeId: string, afterId: string, kind?: DepKind) => {
+    return act(() => post<{ warning: { code: string } | null }>("/workspace/task-deps", { before_id: beforeId, after_id: afterId, ...(kind ? { kind } : {}) }), (e) => {
       const reason = (e as { details?: { reason?: string } })?.details?.reason;
       const text = DEP_REASON[reason ?? ""];
       if (text) { notify.error(text); return true; }
     });
   }, [act]);
+  /** A new link, finish-to-start (a drag from the dot of a bar, the menu "Nối phụ thuộc với…"); a pair already linked keeps its kind. */
+  const addDep = useCallback((beforeId: string, afterId: string) => linkDeps(beforeId, afterId), [linkDeps]);
+  /** The line menu of the Gantt: another kind for a linked pair. */
+  const setDepKind = useCallback((beforeId: string, afterId: string, kind: DepKind) => linkDeps(beforeId, afterId, kind), [linkDeps]);
   const removeDep = useCallback((beforeId: string, afterId: string) => act(() => del(`/workspace/task-deps/${beforeId}/${afterId}`)), [act]);
 
   const dialog = (
@@ -115,7 +122,7 @@ export function useTaskMoves(me: string) {
       )}
     </>
   );
-  return { moveSection, setField, dropStatus, dropCalendar, resizeCalendar, dropBar, askDue, dropMatrix, clearMatrix, addDep, removeDep, tick, dialog };
+  return { moveSection, setField, dropStatus, dropCalendar, resizeCalendar, dropBar, askDue, dropMatrix, clearMatrix, addDep, setDepKind, removeDep, tick, dialog };
 }
 
 export type TaskMoves = ReturnType<typeof useTaskMoves>;

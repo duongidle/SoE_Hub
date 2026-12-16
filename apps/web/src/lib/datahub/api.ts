@@ -158,13 +158,14 @@ export function storageAddress(url: string): string {
 }
 
 /** Uploads one file with the storage flow of Stage 0 (init, PUT to the signed address, complete) and returns its record. */
-export async function uploadFile(file: File, contentType?: string): Promise<FileBrief> {
+/** Uploads a file of mine; also returns its version after `complete` (what `DELETE /files/:id` asks for). */
+export async function uploadFile(file: File, contentType?: string): Promise<FileBrief & { version: number }> {
   const init = await api<{ file: FileBrief; upload: { url: string; method: "PUT"; headers: Record<string, string> } }>("POST", "/files", { filename: file.name, content_type: contentType ?? (file.type || "application/octet-stream"), size_bytes: file.size });
   // The signed address is the credential: no session cookie (the API refuses a cookie-bearing write that has no CSRF header).
   const put = await fetch(storageAddress(init.upload.url), { method: "PUT", headers: init.upload.headers, body: file, credentials: "omit" });
   if (!put.ok) throw new Error("Không tải được file lên. Thử lại sau ít phút.");
-  await api("POST", `/files/${init.file.id}/complete`, {});
-  return init.file;
+  const done = await api<{ version: number }>("POST", `/files/${init.file.id}/complete`, {});
+  return { ...init.file, version: done.version };
 }
 
 // ---- duplicate rows (design module2 section 7a) ----------------------------------------------------

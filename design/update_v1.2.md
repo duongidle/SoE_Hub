@@ -33,8 +33,7 @@
 |---|---|---|
 | Thông báo chung: đính kèm, hẹn giờ gửi, sửa sau khi gửi (nhãn "Đã sửa"), giới hạn 10/ngày, giữ 1 năm riêng | mục 7 | Khi dùng thật thấy cần |
 | Gom thông báo 10 phút, giới hạn 20 thông báo/giờ, tắt thông báo theo đối tượng | mục 5.1, 5.3 | Khi lượng thông báo nhiều |
-| Bản tin buổi sáng: chọn giờ, chọn ngày nhận (hiện cố định 08:00, chỉ bật/tắt) | mục 5.5 | Khi người dùng cần |
-| Loại thông báo: deal mình Leading bị người khác sửa, template Deals đổi, chính sách com mới, kỳ khoá/mở, deal Won chưa chia đủ tỉ lệ | mục 3.2 | Thêm bằng `defineNotification` khi cần |
+| Loại thông báo "Deal Won chưa chia đủ tỉ lệ" (bốn loại còn lại và bản tin chọn giờ/ngày đã làm 16/12, nhánh `feat/notify-v12`) | mục 3.2 | Dời 16/12: người chuyển deal sang Won thường là chính Manager, mà người gây ra không nhận thông báo của mình; `deal.period.review` đã liệt kê `com_below_min` khi chốt kỳ. Làm khi Leader/người khác Manager cũng chốt Won, hoặc Dương muốn nhắc trước lúc chốt kỳ |
 | Admin chỉnh thời hạn giữ thông báo, giới hạn nhắc hẹn/quy tắc | mục 10 | Hiện là hằng số |
 | Phân trang `announcement.list_*` (hiện chỉ `limit`) | mục 7 | Khi danh sách dài |
 
@@ -51,7 +50,7 @@
 | "Cho sửa sau khi gửi" | mục 3.2, 5.2 | Khi cần |
 | Link "Lưu và làm tiếp sau" cho form công khai | mục 4 | Khi form công khai dài |
 | Thời gian làm bài, xáo trộn câu/lựa chọn, "Chấm lại theo đáp án mới" | mục 6.3, 6.4 | Khi Onboarding cần (xem lại ở Stage 9) |
-| Biểu đồ tóm tắt từng câu ở tab Phản hồi | mục 7 | Hiện dùng dashboard Datahub trên bảng đích |
+| Thống kê tóm tắt câu Liên kết dòng (V1.2-F đã làm biểu đồ cho mọi kiểu câu khác, tính ở `grade.ts`); điểm từng người trong danh sách tab Cá nhân (`form.response.list` chưa trả điểm) | mục 7 | Câu Liên kết dòng phải đọc tên bản ghi ở bảng khác; điểm cần thêm trường ở server. Khi người dùng cần |
 | Hàng nhiều cột (tối đa 3), video nhúng YouTube | mục 1.2, 2.1 | Khi cần |
 | Báo chủ form một lần khi form công khai vượt ngưỡng chống spam (hiện chỉ ghi nhật ký) | mục 5.3 | Khi bị spam thật |
 | Đổi kiểu câu đã tạo (hiện xoá và tạo lại); chọn từng Guest trong "Chọn người" (hiện chỉ có mẫu Sale/Data); tải ảnh bìa/logo lên (hiện chỉ nhận URL); "Đặt tên cột theo câu hỏi" | 7B1 | Khi người dùng cần |
@@ -72,11 +71,11 @@
 | Nhập đề bài test từ Excel/Google Sheet (mẫu cột: Câu hỏi, Loại câu, Lựa chọn A–F, Đáp án, Điểm) | Module 9 mục 2 | Hiện dựng bằng AI (`form_save`) hoặc JSON |
 | Trình sửa checkpoint: chọn cột từ danh sách cột của bảng (hiện gõ tay tên cột), ô sửa bộ lọc thêm của điều kiện | Module 9 mục 3, 7 | Khi leader dùng thật |
 | **Nhân bản datahub và bảng kiểu Lark** (Dương chốt 22/11): chủ nhân bản kèm dữ liệu; người được chia sẻ nhân bản cấu trúc về datahub của mình (kèm dữ liệu chỉ những dòng đang thấy, nếu cho phép). Form (`form.form.clone`), lộ trình (`onboarding.plan.clone`), dashboard đã nhân bản được | Module 9 mục 2 | Update v1 |
-| **Chặn xoá datahub "Onboarding" hệ thống tự sinh** (Dương 23/11): hiện là datahub thường (9C2 bỏ `system_key` vì cờ đó chặn làm đích form), chủ xoá được và lộ trình mẫu mất form. Cần cờ bảo vệ riêng: không xoá, không đổi tên, vẫn làm đích form được | Module 9 9C2 | Update v1 |
-| **Chặn xoá datahub/bảng đang là bảng đích của form** (Dương 23/11): hiện xoá được, form mất chỗ ghi. Chặn kèm thông báo tên form đang dùng (hoặc bắt xoá/đổi đích form trước) | Module 7 mục 1.1, Module 2 | Update v1 |
-| **Xem bài nộp theo quyền lộ trình** (Dương chốt 23/11): ai xem được lộ trình (Manager của cây, Leader trực tiếp, người được chia sẻ) thì xem được bài nộp của nhân sự đó. Trang nhân sự thêm tab "Bài nộp": on-job, Q&A, báo cáo ngày, bài test của đúng nhân sự, kèm Nhận xét/Đánh giá của leader; server đọc bằng quyền chủ form và lọc theo "Người điền" (như checkpoint); người xem chỉ đọc, chữa bài vẫn trong bảng của Leader. Không share bảng Datahub cho Manager/người theo dõi (khoá phân chia không lọc được theo "nhân sự tôi theo dõi"). Test quyền: người được chia sẻ lộ trình A không thấy bài của B; gỡ chia sẻ thì mất quyền ngay. Ước 20–30M token | Module 9 mục 7, 8 | Hiện Manager và người theo dõi thấy checkpoint nhưng không mở được bài nộp |
-| **Nút "Chia sẻ" lộ trình ở trang nhân sự** (Dương 23/11): thêm/gỡ người theo dõi lúc nào cũng được, chọn nhiều người (server có sẵn `followers` ≤ 20 qua `plan.save`); lúc gắn lộ trình cũng chọn nhiều người thay vì một | Module 9 mục 1, 8 | Hiện chỉ chọn một người lúc gắn, gắn xong không sửa được trên web |
-| Ảnh đại diện người dùng (tải ảnh); thẻ chi tiết người khi rê chuột trong ô grid canvas (ngoài grid đã có `PersonChip`) | `chuan-giao-dien.md` "Hiển thị người dùng" | Chưa có tải ảnh, dùng chữ cái đầu; trong grid xem thẻ ở panel dòng |
+| Thẻ chi tiết người khi rê chuột trong ô grid canvas (ngoài grid đã có `PersonChip`) | `chuan-giao-dien.md` "Hiển thị người dùng" | Trong grid xem thẻ ở panel dòng. Tải ảnh đại diện đã làm (16/12/2026, Module 1 "Quyết định khi code") |
+| Ảnh đại diện ở Workhub (`PersonDot`, chip riêng của Workhub) | Module 10 | Giao diện Module 10 đang vẽ lại; chỗ Workhub dùng `PersonChip` chung thì đã có ảnh |
+| Ảnh đại diện trong ô lưới canvas (cột Người dùng) | Module 2, `chuan-giao-dien.md` "Hiển thị người dùng" | Lưới vẽ bằng canvas, cần tải và vẽ ảnh riêng; ô vẫn hiện tên |
+| Ảnh ở các chỗ còn gọi `Avatar` không có `id`: form/settings, audience-picker, knowledge/read, onboarding follow/journey, workhub/fields, staff-workload | `chuan-giao-dien.md` "Hiển thị người dùng" | Các file này đang có PR khác sửa hoặc thuộc Workhub; truyền `id` vào `Avatar` là đủ |
+| Lấy ảnh đại diện từ tài khoản Google | Module 1 | Chưa cần; hiện người dùng tự tải ảnh |
 
 ## Module 10 — Workhub (Dương chốt 09/12/2026, Module 10 mục 15)
 
@@ -88,8 +87,7 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 | Habit, Countdown | Module 10 mục 15 | Chưa có nhu cầu của team; không chạm mô hình dữ liệu |
 | Đồng soạn thời gian thực trong editor (Yjs) | Module 10 mục 3.2 | Hiện chống ghi đè bằng `version`; làm khi nhiều người cùng sửa một việc |
 | Việc đổ về từ Gmail, thông báo và nhắc việc của Base | Module 10 mục 15 | Nối từng nguồn ngoài, dùng lại `workspace.task.create` |
-| Chuỗi duyệt cấu hình sẵn theo list | Module 10 mục 3.9 | Khi việc cần duyệt cố định nhiều người |
-| Phụ thuộc Gantt bắt đầu-bắt đầu, kết thúc-kết thúc; đường găng | Module 10 mục 9.2 | Khi dùng Gantt cho dự án lớn |
+| Đường găng trên Gantt | Module 10 mục 9.2 | Dương dời 16/12/2026 khi làm chuỗi duyệt và kiểu phụ thuộc (bắt đầu-bắt đầu, kết thúc-kết thúc đã làm). Phần lớn thanh Gantt tính từ ngày tạo đến hạn, không phải lịch làm thật, nên đường găng tính ra dễ sai; làm khi các list dùng Lịch làm đều đặn |
 | Chạy offline | Module 10 mục 7 | PWA chỉ để cài và nhận Web Push |
 | OCR file ảnh; xem trước DOCX/XLSX giữ định dạng cho người bị chặn tải | Module 10 mục 2.5 | Cần công cụ nặng trên VPS |
 

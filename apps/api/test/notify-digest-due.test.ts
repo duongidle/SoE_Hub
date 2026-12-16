@@ -8,6 +8,7 @@ import { BUILTIN_DEFAULT_SET, ensureTreeTemplates, runDueRules, runMorningDigest
 import { NOTIFICATION_TYPES } from "../src/modules/notification";
 import { workerEmit } from "../src/modules/datahub/template-sync";
 import { processPendingColumns } from "../src/modules/datahub";
+import { markDigestChecked } from "../src/modules/notification/digest-schedule";
 
 /**
  * Stage 6A2: morning digest, deal due reminders, general announcements (design module6 5.5, 6.4, 6.5, 7, 14). Invented data only.
@@ -190,6 +191,83 @@ describe("morning digest", () => {
     expect(all[0]!.body).toContain("1 deal dự kiến chốt trong 7 ngày tới");
     expect(all[0]!.body).not.toContain("quá ngày dự kiến chốt");
     expect(mover.id).toBeTruthy();
+  });
+
+  it("goes at the time and on the weekdays each person picked, within 3 hours of that time, once a day", async () => {
+    // 2027-02-03 is a Wednesday (3), 2027-02-04 a Thursday (4). The deal of the test above is overdue then for A1, their Leader and the Manager.
+    const vn = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
+    expect((await a1("notification.settings.set", { morning_digest_at: "10:30" })).morning_digest_at).toBe("10:30");
+    await leaderA("notification.settings.set", { morning_digest_at: "06:00" });
+    await mgrA("notification.settings.set", { morning_digest_days: [1, 2, 4, 5] });
+    expect(((await mgrA("notification.settings.get")) as { morning_digest_days: number[] }).morning_digest_days).toEqual([1, 2, 4, 5]);
+    const count = async () => ({ a1: (await mine(a1, NOTIFICATION_TYPES.morningDigest)).length, leader: (await mine(leaderA, NOTIFICATION_TYPES.morningDigest)).length, mgr: (await mine(mgrA, NOTIFICATION_TYPES.morningDigest)).length });
+    const was = await count();
+    await runMorningDigest(db(), vn("2027-02-03", "09:15"));
+    // A1: not yet 10:30. Leader: 06:00 is more than 3 hours ago. Manager: Wednesday not ticked.
+    expect(await count()).toEqual(was);
+    await runMorningDigest(db(), vn("2027-02-03", "10:30"));
+    await runMorningDigest(db(), vn("2027-02-03", "10:45"));
+    expect(await count()).toEqual({ ...was, a1: was.a1 + 1 });
+    // Thursday 09:00: the Leader's 06:00 is exactly 3 hours ago (still in), the Manager's Thursday is ticked; A1 waits for 10:30.
+    await runMorningDigest(db(), vn("2027-02-04", "09:00"));
+    await runMorningDigest(db(), vn("2027-02-04", "09:15"));
+    expect(await count()).toEqual({ a1: was.a1 + 1, leader: was.leader + 1, mgr: was.mgr + 1 });
+    // Checked on the server: 15-minute steps, at least one day, no repeats.
+    for (const bad of [{ morning_digest_at: "10:10" }, { morning_digest_at: "8:00" }, { morning_digest_days: [] }, { morning_digest_days: [1, 1] }, { morning_digest_days: [7] }])
+      expect((await fails(a1("notification.settings.set", bad))).code).toBe("validation_error");
+    for (const who of [a1, leaderA, mgrA]) await who("notification.settings.set", { morning_digest_at: "08:00", morning_digest_days: [0, 1, 2, 3, 4, 5, 6] });
+  });
+
+  it("a person found empty is not looked at again that day, is looked at the next day, and again the same day after changing their time", async () => {
+    // B1 (tree B, no deal tables here) has nothing to say until a reminder of the day is added behind the job's back.
+    const vn = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
+    const reminder = (day: string) => db().execute(sql`INSERT INTO reminders (id, user_id, content, due_at) VALUES (gen_random_uuid(), ${org.userB1.id}::uuid, 'Gọi khách thử', ${`${day}T15:00:00+07:00`}::timestamptz)`);
+    const marked = async () => ((await db().execute(sql`SELECT value FROM system_settings WHERE key = 'digest.morning.checked'`)).rows[0] as { value: { day: string; ids: string[] } } | undefined)?.value;
+    const count = async () => (await mine(b1, NOTIFICATION_TYPES.morningDigest)).length;
+    const was = await count();
+    await runMorningDigest(db(), vn("2027-05-05", "08:00"));
+    expect(await count()).toBe(was);
+    expect(await marked()).toMatchObject({ day: "2027-05-05", ids: expect.arrayContaining([org.userB1.id]) });
+    await reminder("2027-05-05");
+    await reminder("2027-05-06");
+    // 08:15: B1 is in today's marker, so not rebuilt (the reminder is not seen today).
+    await runMorningDigest(db(), vn("2027-05-05", "08:15"));
+    expect(await count()).toBe(was);
+    // Next day: yesterday's marker does not hold B1 back.
+    await runMorningDigest(db(), vn("2027-05-06", "08:00"));
+    expect(await count()).toBe(was + 1);
+    // Another day: empty at 08:00, then a reminder; a new time takes B1 off the marker, so 08:30 still sends today.
+    await runMorningDigest(db(), vn("2027-05-07", "08:00"));
+    expect((await marked())!.ids).toContain(org.userB1.id);
+    await reminder("2027-05-07");
+    await b1("notification.settings.set", { disabled_types: [] });
+    expect((await marked())!.ids).toContain(org.userB1.id); // nothing about the digest changed: still marked
+    await b1("notification.settings.set", { morning_digest_at: "08:30" });
+    expect((await marked())!.ids).not.toContain(org.userB1.id);
+    await runMorningDigest(db(), vn("2027-05-07", "08:30"));
+    expect(await count()).toBe(was + 2);
+    // New days do the same.
+    await runMorningDigest(db(), vn("2027-05-08", "08:30"));
+    expect((await marked())!.ids).toContain(org.userB1.id);
+    await b1("notification.settings.set", { morning_digest_days: [0, 1, 2, 3, 4, 5] });
+    expect((await marked())!.ids).not.toContain(org.userB1.id);
+    await b1("notification.settings.set", { morning_digest_at: "08:00", morning_digest_days: [0, 1, 2, 3, 4, 5, 6] });
+  });
+
+  it("a run never marks a person whose settings changed after it read them", async () => {
+    const marked = async () => ((await db().execute(sql`SELECT value FROM system_settings WHERE key = 'digest.morning.checked'`)).rows[0] as { value: { day: string; ids: string[] } } | undefined)?.value;
+    const [s] = (await db().execute(sql`SELECT updated_at::text AS seen FROM notification_settings WHERE /*scope:system*/ user_id = ${org.userB1.id}::uuid`)).rows as { seen: string }[];
+    // As read by a run that started before this change of B1's time:
+    await b1("notification.settings.set", { morning_digest_at: "09:00" });
+    // Admin2 has no settings row (read so, still so): marked. B1's row changed since it was read: not marked.
+    await db().execute(sql`DELETE FROM notification_settings WHERE /*scope:system*/ user_id = ${org.admin2.id}::uuid`);
+    await markDigestChecked(db(), "2027-06-01", [{ id: org.userB1.id, seen: s!.seen }, { id: org.admin2.id, seen: null }]);
+    expect(await marked()).toEqual({ day: "2027-06-01", ids: [org.admin2.id] });
+    // With the settings as they are now, B1 is marked.
+    const [now] = (await db().execute(sql`SELECT updated_at::text AS seen FROM notification_settings WHERE /*scope:system*/ user_id = ${org.userB1.id}::uuid`)).rows as { seen: string }[];
+    await markDigestChecked(db(), "2027-06-01", [{ id: org.userB1.id, seen: now!.seen }]);
+    expect((await marked())!.ids).toContain(org.userB1.id);
+    await b1("notification.settings.set", { morning_digest_at: "08:00" });
   });
 });
 

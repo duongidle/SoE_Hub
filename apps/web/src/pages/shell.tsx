@@ -19,6 +19,7 @@ import { Palette } from "lucide-react";
 import { can, useLiveUpdates, useMe } from "@/lib/session";
 import { dateLine, greetingFor } from "@/lib/greeting";
 import { initialsOf } from "@/lib/people";
+import { Avatar } from "@/components/ui/person";
 import { useSearchHotkey } from "@/lib/search-hotkey";
 import { HelpButton } from "./feedback/help";
 import { BellButton } from "./notify/inbox";
@@ -417,7 +418,11 @@ export function Shell() {
                 <span className={cn(tabCount > 0 ? "hidden sm:contents" : "contents")}><HelpButton /></span>
                 <BellButton me={me} />
                 <Link to="/tai-khoan" className="ml-1.5 inline-flex min-h-[30px] items-center gap-2 rounded-lg px-1 text-[13px] hover:bg-primary-soft" aria-label="Tài khoản của tôi">
-                  <span aria-hidden className="inline-flex size-[26px] items-center justify-center rounded-full bg-primary-soft text-[9px] font-semibold text-primary-hover">{initials || <UserRound size={14} />}</span>
+                  {initials ? (
+                    <Avatar name={me.user.full_name} id={me.user.id} className="size-[26px] text-[9px] font-semibold text-primary-hover" />
+                  ) : (
+                    <span aria-hidden className="inline-flex size-[26px] items-center justify-center rounded-full bg-primary-soft text-primary-hover"><UserRound size={14} /></span>
+                  )}
                   <span className="hidden max-w-32 truncate sm:inline">{me.user.full_name}</span>
                 </Link>
                 <Button variant="ghost" onClick={logout} aria-label="Đăng xuất" className={cn("!px-2 lg:hidden", tabCount > 0 && "max-sm:hidden")}>

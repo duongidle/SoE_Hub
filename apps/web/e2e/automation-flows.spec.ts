@@ -131,6 +131,7 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   await usr.call("PUT", `/automations/${id}/draft`, { etag: cur2.draft_etag, flow: { nodes: [node("t1", "trigger.row.created", { table_id: tin.id }), node("n1", "notify.send", { recipients: [{ kind: "user", user_id: ids[email("usr")] }], title: `Có dòng mới ${RUN}`, body: "Đổi sau phát hành" })], edges: [edge("t1", "n1")] } });
   await page.goto(`/automation/${id}`);
   await expect(page.getByTestId("auto-unpublished")).toBeVisible(); // a dot on the "Phát hành" button
+  await expect(page.getByTestId("auto-version-note")).toContainText("có thay đổi chưa phát hành");
   // The list shows the last run time and the number: no failure.
   await page.goto("/automation");
   const row = page.getByTestId("automation-row").filter({ hasText: `Dòng mới thì báo ${RUN}` });
@@ -162,10 +163,14 @@ test("(b) chạy thử: thấy kết quả từng node, không để lại dòng
   const page = sUsr.page;
   await page.goto(`/automation/${a.id}`);
   await expect(page.getByTestId("flow-node")).toHaveCount(2);
+  // The card "Luồng này làm gì" reads the flow as sentences, one line per step.
+  await expect(page.getByTestId("flow-story")).toBeVisible();
+  await expect(page.getByTestId("flow-story-line")).toHaveCount(2);
   await page.getByTestId("auto-test").click();
   await page.getByTestId("sample-row").first().click();
   await page.getByTestId("test-run").click();
   await expect(page.getByTestId("test-banner")).toBeVisible();
+  await expect(page.getByTestId("test-rerun")).toBeVisible();
   // Nothing was left behind: no row in the output table, no run in the history.
   expect(await rowsOf(usr, tout.id)).toHaveLength(0);
   expect(await runsOf(usr, a.id)).toHaveLength(0);
@@ -186,15 +191,17 @@ test("(c) lượt lỗi: Cần xử lý, Chạy lại tạo lượt mới, Đã 
   const failed = (await runsOf(usr, a.id))[0]!;
   S.failRun = failed.id;
   const page = sUsr.page;
-  // The list shows the failure in the column "Lỗi 24 giờ".
+  // The list: the row says the latest run failed, its strip has one red bar; "Cần bạn xử lý" on top carries the run with how to fix it.
   await page.goto("/automation");
   const row = page.getByTestId("automation-row").filter({ hasText: `Gây lỗi ${RUN}` });
-  await expect(row).toContainText("1");
+  await expect(row.getByTestId("row-health")).toHaveAttribute("data-tone", "bad");
+  await expect(row.getByTestId("row-health")).toContainText("Lượt gần nhất bị lỗi");
+  await expect(row.getByTestId("run-strip")).toHaveAttribute("aria-label", /1 lỗi/);
   // The detail of the failed run: the step error, the button "Chạy lại", a new run opens.
-  await page.goto("/automation/can-xu-ly");
-  const item = page.getByTestId("attention-run").filter({ hasText: `Gây lỗi ${RUN}` });
+  const item = page.getByTestId("list-attention").getByTestId("attention-run").filter({ hasText: `Gây lỗi ${RUN}` });
   await expect(item).toBeVisible();
-  await item.click();
+  await expect(item.getByTestId("attention-hint")).toContainText("không tìm thấy dữ liệu");
+  await item.getByRole("link").click();
   await expect(page.getByTestId("run-detail")).toHaveAttribute("data-status", "failed");
   await page.getByTestId("flow-node").last().click();
   await expect(page.getByTestId("step-error")).toBeVisible();
@@ -206,10 +213,10 @@ test("(c) lượt lỗi: Cần xử lý, Chạy lại tạo lượt mới, Đã 
   const again = await usr.call<{ id: string }>("POST", `/automation-runs/${failed.id}/retry`, {});
   expect(again.id).toBeTruthy();
   expect(again.id).not.toBe(failed.id);
-  // Mark them handled from "Cần xử lý": the failed ones go away.
+  // Mark them handled from "Cần bạn xử lý" on the list: the failed ones go away.
   await expect.poll(async () => (await runsOf(usr, a.id)).filter((r) => r.status === "failed").length, { timeout: 30_000 }).toBe(3);
-  await page.goto("/automation/can-xu-ly");
-  const items = page.getByTestId("attention-run").filter({ hasText: `Gây lỗi ${RUN}` });
+  await page.goto("/automation");
+  const items = page.getByTestId("list-attention").getByTestId("attention-run").filter({ hasText: `Gây lỗi ${RUN}` });
   await expect(items.first()).toBeVisible();
   const n = await items.count();
   for (let i = 0; i < n; i++) await items.first().getByTestId("attention-dismiss").click();

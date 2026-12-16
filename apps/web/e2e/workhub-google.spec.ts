@@ -111,6 +111,7 @@ test("form tạo việc: bật, chèn ô vào tên, trần mỗi ngày; phiếu 
 
   await page.goto(`/form/${f.id}`);
   await page.getByTestId("step-settings").click();
+  await page.getByTestId("settings-nav-tasks").click();
   await expect(page.getByTestId("task-card")).toBeVisible();
   await expect(page.getByTestId("task-settings")).toHaveCount(0);
   await page.getByTestId("tasks-enabled").click();
@@ -131,6 +132,7 @@ test("form tạo việc: bật, chèn ô vào tên, trần mỗi ngày; phiếu 
   await expect.poll(async () => (await lead.call<{ options: { tasks?: { enabled: boolean; assignee_id: string; name_template?: string; daily_cap?: number } } }>("GET", `/forms/${f.id}`)).options.tasks, { timeout: 10_000 }).toEqual({ enabled: true, assignee_id: leadId, list_id: null, name_template: "Báo giá cho {Tên công ty}", daily_cap: 5 });
   await page.reload();
   await page.getByTestId("step-settings").click();
+  await page.getByTestId("settings-nav-tasks").click();
   await expect(page.getByTestId("tasks-template")).toHaveValue("Báo giá cho {Tên công ty}");
   await expect(page.getByTestId("tasks-cap")).toHaveValue("5");
 
@@ -144,6 +146,7 @@ test("form tạo việc: bật, chèn ô vào tên, trần mỗi ngày; phiếu 
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/form/${f.id}`);
   await page.getByTestId("step-settings").click();
+  await page.getByTestId("settings-nav-tasks").click();
   await expect(page.getByTestId("task-settings")).toBeVisible();
   await leadS.shot("form-tasks-375");
   await page.setViewportSize({ width: 1280, height: 800 });

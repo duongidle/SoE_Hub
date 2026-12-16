@@ -55,14 +55,15 @@ export const SIDE_ICON_CLASS = "relative inline-flex size-9 shrink-0 items-cente
 export const sideRowClass = (on: boolean, extra?: string) => cn("flex h-[34px] items-center gap-2 rounded-[9px] px-2.5 text-[13px] transition-colors", extra, on ? "bg-primary-soft font-semibold text-primary" : "text-foreground hover:bg-muted");
 
 /** The search row at the top of a left panel: a grey search field and the collapse button (same for every module). */
-export function SideSearchRow({ value, onChange, label, placeholder = "Tìm kiếm", onCollapse, collapseClass, inputProps, testid }: { collapseClass?: string; value: string; onChange: (v: string) => void; label: string; placeholder?: string; onCollapse: () => void; inputProps?: React.InputHTMLAttributes<HTMLInputElement>; testid?: string }) {
+export function SideSearchRow({ value, onChange, label, placeholder = "Tìm kiếm", onCollapse, collapseClass, fieldClass, inputProps, testid, children }: { collapseClass?: string; /** Extra classes of the grey field (a phone makes it 44px tall). */ fieldClass?: string; value: string; onChange: (v: string) => void; label: string; placeholder?: string; onCollapse: () => void; inputProps?: React.InputHTMLAttributes<HTMLInputElement>; testid?: string; /** Put after the collapse button (the phone "Bộ lọc" button of a library). */ children?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-1.5">
-      <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-1 focus-within:ring-primary">
+      <label className={cn("flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-muted px-2.5 text-muted-foreground focus-within:ring-1 focus-within:ring-primary", fieldClass)}>
         <Search size={14} aria-hidden className="shrink-0" />
-        <input {...inputProps} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={placeholder} autoComplete="off" data-testid={testid} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" />
+        <input {...inputProps} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={placeholder} autoComplete="off" data-testid={testid} className={cn("min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground", inputProps?.className)} />
       </label>
       <button type="button" aria-label="Thu gọn thanh trái" title="Thu gọn" onClick={onCollapse} className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-muted", collapseClass)} data-testid="side-collapse"><PanelLeftClose size={16} aria-hidden /></button>
+      {children}
     </div>
   );
 }

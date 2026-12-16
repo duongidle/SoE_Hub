@@ -31,7 +31,7 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
     defineCommand({
       name: "workspace.task.approval.decide",
       summary: "Người duyệt hiện tại: Duyệt (việc sang Xong), Chuyển tiếp, Duyệt và chuyển tiếp (việc vẫn Chờ duyệt, người nhận quyền duyệt tự thành người theo dõi) hoặc Trả lại (về Đang làm, lý do bắt buộc).",
-      description: "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối.",
+      description: "Chuỗi tối đa 10 lượt, không chuyển cho người nhận việc. Chỉ khi việc ở Chờ duyệt và bạn là người duyệt hiện tại; người nhận không tự duyệt. Việc có cờ chỉ người thật thì mọi kênh AI bị từ chối. List có chuỗi duyệt cấu hình sẵn (`next_approver_ids`): Duyệt chuyển việc cho người kế tiếp trong chuỗi (ghi là Duyệt và chuyển tiếp, việc vẫn Chờ duyệt) cho tới người cuối; bỏ qua người đã nghỉ, người nhận việc, người đã duyệt; hết 10 lượt thì Duyệt kết thúc chuỗi. Trả lại xoá phần còn lại của chuỗi; Chuyển tiếp và đổi người duyệt giữ nguyên.",
       permission: WRITE,
       aiAllowed: true,
       input: DecideInput,
@@ -52,7 +52,7 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
     }),
     defineQuery({
       name: "workspace.task.approval.get",
-      summary: "Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, chuỗi duyệt.",
+      summary: "Cài đặt duyệt của việc (giá trị riêng, kết quả cuối, nguồn), người duyệt lượt đầu và nguồn, người duyệt tiếp theo của chuỗi cấu hình sẵn (`next_approvers`), chuỗi duyệt.",
       permission: READ,
       aiAllowed: true,
       input: z.object({ id: Id }),

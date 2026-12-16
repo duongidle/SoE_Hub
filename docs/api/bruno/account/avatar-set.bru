@@ -1,0 +1,30 @@
+meta {
+  name: account.avatar.set
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/v1/me/avatar
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "file_id": "{{fileId}}"
+  }
+}
+
+docs {
+  Đặt ảnh đại diện của chính mình: một file ảnh của mình đã tải lên (PNG, JPEG hoặc WebP, tối đa 2 MB). Ảnh cũ vào thùng rác.
+  Tải ảnh lên trước bằng `file.upload.init` + `file.upload.complete`. File sai: `validation_error` với `details.reason` = `avatar_invalid` (không có, chưa tải xong, không phải của mình), `avatar_not_image` (không phải PNG/JPEG/WebP, theo loại hoặc theo byte đầu), `avatar_too_large` (quá 2 MB).
+  Quyền: `system:whoami`.
+  Token cá nhân và kết nối AI bị từ chối (`ai_not_allowed`).
+}

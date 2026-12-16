@@ -1,0 +1,19 @@
+meta {
+  name: onboarding.plan.submissions
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v1/onboarding/plans/{{planId}}/submissions?limit=20
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Bài nộp của nhân sự trong lộ trình (tab "Bài nộp"): mỗi form gắn vào việc của lộ trình một nhóm (tên form, cột, tổng số bài, trang đầu 20 bài mới nhất, next_cursor). Server đọc bảng bằng quyền chủ form và lọc theo cột người điền; Manager của cây, Leader trực tiếp và người theo dõi đọc được; nhân sự của lộ trình nhận not_found; không chia sẻ bảng cho người xem. Cột trả về: cột form ghi (câu hỏi, "Phiên bản form", cột điểm bài kiểm tra) và cột của Leader. Trang tiếp của một form: thêm form_id và cursor (next_cursor của form đó). Form có bảng thiếu cột người điền: reason = missing_filler_column, rows rỗng.
+}

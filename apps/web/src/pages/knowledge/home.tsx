@@ -35,6 +35,8 @@ export interface ArticleCard {
   /** Cover image address (the chosen file, else the first image of the body); null = the web draws one from the category. */
   cover_url: string | null;
 }
+/** Tile colours of the category row, from the theme tokens (light and dark). */
+const CAT_TONE = ["bg-primary-soft text-primary", "bg-teal-bg text-teal", "bg-warn-bg text-warn", "bg-pink-bg text-pink", "bg-ok-bg text-ok", "bg-gray-bg text-gray"];
 const DEFAULTS = { q: "", category: "", type: "", tag: "", sort: "relevance", muc: "", upd: "" };
 /** `newest` is the old URL value of `updated_desc`. */
 const sortOf = (s: Search) => (s.sort === "newest" ? "updated_desc" : !s.q && s.sort === "relevance" ? "updated_desc" : s.sort);
@@ -52,9 +54,9 @@ export const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDa
 
 const when = (a: ArticleCard) => formatRelative(a.updated_at ?? a.published_at ?? "");
 const Meta = ({ a, className }: { a: ArticleCard; className?: string }) => (
-  <p className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground", className)}>
-    <span className="max-w-full truncate font-medium text-foreground/80">{a.author.name}</span><span aria-hidden>·</span><span>{when(a)}</span><span aria-hidden>·</span>
-    <span className="flex items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}<span className="sr-only"> lượt xem</span></span>
+  <p className={cn("flex min-w-0 items-center gap-x-1.5 whitespace-nowrap text-xs text-muted-foreground", className)}>
+    <span className="min-w-0 truncate font-medium text-foreground/80" title={a.author.name}>{a.author.name}</span><span aria-hidden className="shrink-0">·</span><span className="shrink-0">{when(a)}</span><span aria-hidden className="shrink-0">·</span>
+    <span className="flex shrink-0 items-center gap-1 tabular-nums"><Eye size={13} aria-hidden />{a.view_count}<span className="sr-only"> lượt xem</span></span>
   </p>
 );
 const TitleLink = ({ a, className }: { a: ArticleCard; className?: string }) => (
@@ -72,7 +74,7 @@ const CategoryLabel = ({ a }: { a: ArticleCard }) => (
 export function ArticleItem({ a }: { a: ArticleCard }) {
   return (
     <li className="flex gap-4 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="article-card">
-      <Link to="/knowledge/$id" params={{ id: a.id }} tabIndex={-1} aria-hidden className="w-28 shrink-0 self-start overflow-hidden rounded-lg sm:w-52"><ArticleCover url={a.cover_url} category={a.category} iconSize={22} className="rounded-lg" /></Link>
+      <Link to="/knowledge/$id" params={{ id: a.id }} tabIndex={-1} aria-hidden aria-label={a.title} className="w-28 shrink-0 self-start overflow-hidden rounded-lg sm:w-52"><ArticleCover url={a.cover_url} category={a.category} iconSize={22} className="rounded-lg" /></Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <CategoryLabel a={a} />
         <TitleLink a={a} className="line-clamp-2 text-base leading-snug font-semibold" />
@@ -88,7 +90,7 @@ function Featured({ lead, next }: { lead: ArticleCard; next: ArticleCard[] }) {
   return (
     <section aria-label="Bài nổi bật" className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-testid="kn-featured-block">
       <article className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-surface transition-shadow hover:shadow-surface-hover" data-testid="kn-featured">
-        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden className="overflow-hidden rounded-lg"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-lg" /></Link>
+        <Link to="/knowledge/$id" params={{ id: lead.id }} tabIndex={-1} aria-hidden aria-label={lead.title} className="overflow-hidden rounded-lg"><ArticleCover url={lead.cover_url} category={lead.category} eager iconSize={44} className="rounded-lg" /></Link>
         <CategoryLabel a={lead} />
         <TitleLink a={lead} className="text-[22px] leading-tight font-bold sm:text-[26px]" />
         <p className="line-clamp-3 text-[15px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{lead.summary}</p>
@@ -97,9 +99,9 @@ function Featured({ lead, next }: { lead: ArticleCard; next: ArticleCard[] }) {
       {next.length > 0 && (
         <ol className="flex min-w-0 flex-col divide-y divide-border-soft self-start rounded-card bg-card px-4 shadow-surface" data-testid="kn-next">
           {next.map((a) => (
-            <li key={a.id} className="flex flex-col gap-1 py-3.5" data-testid="article-card">
+            <li key={a.id} className="flex min-w-0 flex-col gap-1 py-3.5" data-testid="article-card">
               <TitleLink a={a} className="line-clamp-2 text-[15px] leading-snug font-semibold" />
-              <p className="text-xs text-muted-foreground">{when(a)} · {a.author.name}</p>
+              <p className="truncate text-xs text-muted-foreground" title={a.author.name}>{when(a)} · {a.author.name}</p>
             </li>
           ))}
         </ol>
@@ -176,6 +178,19 @@ export function KnowledgeHomePage() {
               <div className={cn("grid items-start gap-6", landing && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
                 <div className="flex min-w-0 flex-col gap-6" data-testid="kn-results">
                   {lead && <Featured lead={lead} next={next} />}
+                  {landing && c && (
+                    <section aria-label="Đọc theo danh mục" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" data-testid="kn-cats">
+                      {Object.entries(CATEGORY_LABEL).filter(([v]) => (c.by_category[v] ?? 0) > 0).map(([v, l], i) => {
+                        const I = CAT_ICON[v] ?? CheckSquare;
+                        return (
+                          <button key={v} type="button" onClick={() => set({ category: v, type: "", muc: "" })} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl border border-border-soft bg-card p-3 text-left transition-colors hover:bg-muted/40" data-testid="kn-cat">
+                            <span aria-hidden className={cn("flex size-9 shrink-0 items-center justify-center rounded-[10px]", CAT_TONE[i % CAT_TONE.length])}><I size={16} strokeWidth={1.8} /></span>
+                            <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{l}</span><span className="num block text-xs text-muted-foreground">{c.by_category[v]} bài</span></span>
+                          </button>
+                        );
+                      })}
+                    </section>
+                  )}
                   <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-testid="kn-tools">
                 {tagList.length > 0 && (
                   <Menu trigger={<Button variant="ghost" data-testid="popular-tags" aria-label={s.tag ? `Thẻ: #${s.tag}` : "Lọc theo thẻ"}><Tag size={14} aria-hidden /> {s.tag ? `#${s.tag}` : "Thẻ"}</Button>}>

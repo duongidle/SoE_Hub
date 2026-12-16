@@ -19,11 +19,12 @@ headers {
 body:json {
   {
     "before_id": "{{task_id}}",
-    "after_id": "{{task_id_2}}"
+    "after_id": "{{task_id_2}}",
+    "kind": "fs"
   }
 }
 
 docs {
-  Nối phụ thuộc kết thúc-trước-bắt-đầu: việc after_id bắt đầu sau khi việc before_id kết thúc. Cấm vòng; kết quả kèm warning khi việc sau bắt đầu trước khi việc trước kết thúc (không chặn).
+  Nối phụ thuộc giữa hai việc, mỗi cặp một kiểu: fs kết thúc-trước-bắt-đầu (mặc định), ss bắt đầu-bắt đầu, ff kết thúc-kết thúc. Gọi lại cặp đã nối với kind khác thì đổi kiểu; bỏ trống kind thì cặp mới là fs, cặp đã nối giữ kiểu cũ. Cấm vòng; kết quả kèm warning khi ngày lệch kiểu (starts_before_predecessor_ends, starts_before_predecessor_starts, ends_before_predecessor_ends), không chặn.
   Quyền: `workspace:task:write`.
 }

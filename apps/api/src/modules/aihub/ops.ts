@@ -7,7 +7,8 @@ import type { HandlerCtx } from "../../core/types";
 import { checkOnly, liveFilter, listMine, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
 import { updatedFilterInput, updatedOrder, updatedWhere, type UpdatedFilter } from "../publish/listing";
 import { snippetHtml, tsQueryOf } from "../knowledge/search";
-import { CLIENTS, GROUPS, skillKind, SkillFields, skillMd } from "./kind";
+import { articleKind } from "../knowledge/kind";
+import { CLIENTS, GROUPS, skillKind, SkillFields, skillMd, withExtras } from "./kind";
 import type { SkillContent } from "./kind";
 import { fileKind, packZip, unpackZip, ZIP_B64_MAX } from "./package";
 
@@ -20,6 +21,28 @@ const offsetOf = (cursor: string | undefined): number => {
 };
 type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const iso = (d: unknown): string | null => (d ? new Date(d as string).toISOString() : null);
+
+/**
+ * What the skill page draws beyond the package (redesign 16/12): the optional fields, the source articles the viewer can read
+ * (an article they can't read, or one no longer published, is left out, never named), how many people downloaded it and the last few.
+ */
+async function pageExtras(ctx: HandlerCtx, id: string, c: SkillContent): Promise<Raw> {
+  const v = await viewerOf(ctx);
+  const sources = c.knowledge_sources.length
+    ? ((await ctx.db.execute(sql`SELECT p.id, p.live_title AS title, p.live_at FROM posts p
+        WHERE /*scope:system*/ p.id = ANY(${`{${c.knowledge_sources.join(",")}}`}::uuid[]) AND ${liveFilter(v, articleKind)}`)).rows as Raw[])
+    : [];
+  const order = new Map(c.knowledge_sources.map((x, n) => [x, n]));
+  sources.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  const users = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM skill_downloads WHERE /*scope:system*/ post_id = ${id}::uuid`)).rows[0] as Raw | undefined;
+  const recent = (await ctx.db.execute(sql`SELECT u.id, u.full_name FROM skill_downloads d JOIN users u ON u.id = d.user_id
+    WHERE /*scope:system*/ d.post_id = ${id}::uuid ORDER BY d.last_at DESC LIMIT 4`)).rows as Raw[];
+  return {
+    icon: c.icon, sample_prompts: c.sample_prompts, example: c.example, stop_conditions: c.stop_conditions, side_effects: c.side_effects,
+    knowledge_sources: sources.map((x) => ({ id: x.id, title: x.title, updated_at: iso(x.live_at) })),
+    users_count: Number(users?.n ?? 0), recent_users: recent.map((x) => ({ id: x.id, full_name: x.full_name })),
+  };
+}
 
 /** The fields an author sends; a zip (web, API) is unpacked here into `files`. */
 async function fieldsOf(i: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -34,7 +57,7 @@ const InputFields = { ...SkillFields, zip_base64: z.string().max(ZIP_B64_MAX).op
 const SaveInput = z.strictObject({ id: Id.optional(), post_version: z.number().int().min(1).optional(), ...InputFields });
 
 const card = (x: Raw) => ({
-  id: x.id, name: x.live_title, display_name: x.live_facets?.display_name ?? null, description: x.live_summary, tags: x.live_tags, group: x.live_facets?.group ?? null, clients: x.live_facets?.clients ?? [], version: x.live_facets?.version ?? null,
+  id: x.id, name: x.live_title, display_name: x.live_facets?.display_name ?? null, description: x.live_summary, tags: x.live_tags, group: x.live_facets?.group ?? null, clients: x.live_facets?.clients ?? [], version: x.live_facets?.version ?? null, icon: x.live_facets?.icon ?? null,
   author: { id: x.author_id, name: x.author_name }, published_at: iso(x.first_published_at), updated_at: iso(x.live_at), view_count: x.view_count, download_count: x.download_count,
 });
 
@@ -117,6 +140,7 @@ export const aihubOperations = [
       };
       const dl = await ctx.db.execute(sql`SELECT download_count FROM posts WHERE /*scope:system*/ id = ${i.id}::uuid`);
       out.download_count = Number((dl.rows[0] as Raw | undefined)?.download_count ?? 0);
+      Object.assign(out, await pageExtras(ctx, i.id, withExtras(c)));
       if (i.path !== undefined) {
         const f = c.files.find((x) => x.path === i.path);
         if (!f) throw new AppError("not_found", "Không có file này trong gói.");
@@ -177,6 +201,8 @@ export const aihubOperations = [
       const c = d.content as unknown as SkillContent;
       const zip = await packZip(c.files);
       await ctx.db.execute(sql`UPDATE posts SET download_count = download_count + 1 WHERE /*scope:system*/ id = ${i.id}::uuid`);
+      await ctx.db.execute(sql`INSERT INTO skill_downloads (post_id, user_id) VALUES (${i.id}::uuid, ${ctx.actor.userId}::uuid)
+        ON CONFLICT (post_id, user_id) DO UPDATE SET last_at = now()`);
       return { filename: `${c.name}.zip`, content_type: "application/zip", size_bytes: zip.length, content_base64: zip.toString("base64"), install: installFor(c.name) };
     },
   }),

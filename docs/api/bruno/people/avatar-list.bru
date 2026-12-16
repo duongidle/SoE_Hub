@@ -1,0 +1,26 @@
+meta {
+  name: people.avatar.list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/people/avatars
+  body: none
+  auth: none
+}
+
+params:query {
+  ids: {{userId}},{{userId2}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Link ảnh đại diện (hạn 1 giờ) của nhiều người theo mã, cách nhau dấu phẩy, tối đa 200. Chỉ trả người có ảnh.
+  Trả `{ items: [{ user_id, url }] }`; url hiện ảnh trong trình duyệt (inline). Guest chỉ nhận ảnh của chính mình.
+  Quyền: `system:whoami`.
+  Token cá nhân và kết nối AI bị từ chối (`ai_not_allowed`).
+}

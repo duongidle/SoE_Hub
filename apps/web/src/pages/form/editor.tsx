@@ -6,7 +6,6 @@ import { useReportSave } from "@/lib/save-status";
 import { useParams } from "@tanstack/react-router";
 import { Check, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/segmented";
 import { FilterCard } from "@/components/ui/filter-bar";
 import { Stepper } from "@/components/ui/stepper";
@@ -15,15 +14,14 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BLOCK_NAME } from "./kinds";
-import { STATUS_LABEL, STATUS_TONE } from "./list";
 import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, moveBlock, type PublishIssue, type Question, removeBlock, rid, WIDTHS, ACCENTS } from "./model";
-import { AppearancePanel } from "./appearance";
-import { PropsPanel } from "./props";
 import { FormRenderer } from "./renderer";
-import { AcceptToggle, ResponsesTab } from "./responses";
-import { ShareTab, SettingsTab } from "./settings";
+import { ResponsesTab } from "./responses";
+import { SettingsTab } from "./settings-sections";
+import { ShareTab } from "./share";
+import { StatusMenu } from "./status-menu";
 import { BlockCard, InsertBar, TypePicker } from "./sheet";
+import { FormSidebar, type SideTab } from "./sidebar";
 
 type Step = "design" | "settings" | "share" | "responses";
 type Save = "idle" | "saving" | "saved" | "error";
@@ -65,7 +63,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const [cfg, setCfg] = useState<FormConfig>(d.draft);
   const [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("idle");
-  const [side, setSide] = useState<"props" | "toc" | "look">("props");
+  const [side, setSide] = useState<SideTab>("props");
   useReportSave(`form-${id}`, save === "saved" ? "saved" : save, { prefix: "Đã lưu nháp lúc" });
   const [hasUnpub, setHasUnpub] = useState(d.has_unpublished);
   const [issues, setIssues] = useState<PublishIssue[]>([]);
@@ -114,7 +112,6 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const dropDraft = useMutation({ mutationFn: () => api("POST", `/forms/${id}/discard-draft`), onSuccess: async () => { setDiscard(false); setIssues([]); await reload(); } });
 
   const all = flat(cfg.blocks);
-  const chosen = all.find((f) => f.block.id === selected)?.block ?? null;
   const numbers = new Map(all.filter((f) => f.block.type === "question").map((f, n) => [f.block.id, n + 1] as const));
   const issueIds = new Set(issues.map((i) => i.block_id).filter(Boolean));
   const unlinked = issues.filter((i) => i.code === "unlinked_question").length ? Number((/(\d+)/.exec(issues.find((i) => i.code === "unlinked_question")!.message) ?? [])[1] ?? 0) : 0;
@@ -131,7 +128,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const published = d.published_version > 0;
   const accent = ACCENTS[cfg.appearance?.accent ?? "blue"]?.hex ?? ACCENTS.blue!.hex;
 
-  /** A list of blocks with the "+" line before each one and after the last. */
+  /** A list of blocks with the "+" line before each one and after the last. On a touch screen the last line of the form is left out: the "Thêm câu hỏi" button right under it does the same. */
   const list = (blocks: Block[], parentId: string | null): React.ReactNode => (
     <>
       {blocks.map((b, i) => (
@@ -148,7 +145,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
           </BlockCard>
         </div>
       ))}
-      <InsertBar inGroup={!!parentId} testid={`insert-${parentId ?? "root"}-${blocks.length}`} onPick={(t) => addAt(t, parentId, blocks.length)} />
+      <InsertBar inGroup={!!parentId} className={parentId ? undefined : "[@media(hover:none)]:hidden"} testid={`insert-${parentId ?? "root"}-${blocks.length}`} onPick={(t) => addAt(t, parentId, blocks.length)} />
     </>
   );
 
@@ -161,33 +158,14 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   );
   const topActions = (
     <>
+      <StatusMenu form={d} onChanged={refetch} />
       {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
-      {step === "responses" && <AcceptToggle form={d} reload={refetch} />}
-      <Badge tone={STATUS_TONE[d.state]} data-testid="form-state">{STATUS_LABEL[d.state] ?? d.state}</Badge>
       {showUnpub && <TopAction op="discard" onClick={() => setDiscard(true)} testid="discard-draft" />}
       <TopAction op="preview" hint="Xem trước form" onClick={() => { setStep("design"); setPreviewOpen(true); }} testid="preview-toggle" />
       <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
     </>
   );
 
-  const toc = (
-    <nav aria-label="Mục lục câu hỏi" data-testid="block-bar">
-      {all.length === 0 && <p className="py-1 text-xs text-muted-foreground">Chưa có câu nào.</p>}
-      <ol className="flex flex-col gap-0.5">
-                {all.map((f) => {
-                  const b = f.block;
-                  const text = b.type === "question" ? (b as Question).label || "(chưa có nhãn)" : b.type === "group" ? String(b.title ?? BLOCK_NAME.group) : b.type === "heading" || b.type === "text" ? String(b.text ?? BLOCK_NAME[b.type]) : BLOCK_NAME[b.type] ?? b.type;
-                  return (
-                    <li key={b.id}>
-                      <button type="button" onClick={() => jump(b.id)} aria-current={selected === b.id ? "true" : undefined} data-testid="toc-item" className={cn("flex w-full cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-2 text-left text-sm", f.parent ? "pl-6" : "pl-2", selected === b.id ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground", b.type === "group" && "font-medium")}>
-                        <span className="min-w-0 flex-1 truncate">{b.type === "question" ? <span className="mr-1.5 text-xs font-medium text-primary">{numbers.get(b.id)}.</span> : null}{text}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-    </nav>
-  );
   const scroller = "min-h-0 lg:overflow-y-auto";
 
   return (
@@ -232,23 +210,14 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
                 </div>
               </div>
           </section>
-          <aside className={cn(scroller, "w-full shrink-0 border-t border-border bg-card p-4 lg:w-[320px] xl:w-[360px] xl:p-5 lg:border-l lg:border-t-0")} aria-label="Thuộc tính" data-testid="props-panel">
-              <div role="tablist" aria-label="Bảng bên phải" className="-mx-1 mb-4 flex gap-1 border-b border-border-soft">
-                {([["props", "Thuộc tính"], ["toc", "Mục lục"], ["look", "Giao diện"]] as const).map(([v, l]) => (
-                  <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} data-testid={`side-${v}`} className={cn("-mb-px min-h-11 cursor-pointer border-b-2 px-3 text-xs sm:min-h-8", side === v ? "border-primary font-medium text-primary" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>{l}</button>
-                ))}
-              </div>
-              {side === "look" ? <AppearancePanel cfg={cfg} change={change} /> : side === "toc" ? toc : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} num={numbers.get(chosen.id) ?? null} change={change} formId={id} tableId={d.table_id} flush={flush} reload={reload} /> : (
-                <p className="text-sm text-muted-foreground">Chọn một câu để sửa.</p>
-              )}
-          </aside>
+          <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} numbers={numbers} onJump={jump} flush={flush} reload={reload} />
         </div>
       )}
       {step !== "design" && (
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
-          <div className={cn("mx-auto w-full", step === "responses" ? "max-w-[1312px]" : step === "share" ? "max-w-[1120px]" : "max-w-3xl")}>
+          <div className="mx-auto w-full max-w-[1120px]">
             {step === "share" && <ShareTab form={d} reload={refetch} />}
-            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} />}
+            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} goTo={setStep} />}
             {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} />}
           </div>
         </div>

@@ -1,0 +1,25 @@
+meta {
+  name: onboarding.plan.followers.set
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/api/v1/onboarding/plans/{{planId}}/followers
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  { "followers": ["{{followerId}}"] }
+}
+
+docs {
+  Chia sẻ lộ trình: gửi lại toàn bộ người theo dõi (tối đa 20; mảng rỗng = gỡ hết). Được cả khi lộ trình đã dừng hoặc hoàn thành. Người theo dõi vào list Workhub của lộ trình với vai trò Theo dõi; gỡ thì mất quyền xem lộ trình và rời list ngay. Chỉ Leader trực tiếp của nhân sự, Manager của cây (hoặc chủ lộ trình chưa gắn ai) gọi được.
+}

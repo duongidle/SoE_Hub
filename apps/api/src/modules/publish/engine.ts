@@ -231,6 +231,7 @@ async function publishVersion(ctx: Ctx, k: PostKind, post: PostRow, version: num
   await ctx.db.execute(sql`UPDATE posts SET published_version = ${version}, first_published_at = COALESCE(first_published_at, now()), live_at = now() WHERE /*scope:system*/ id = ${post.id}::uuid`);
   await writeLiveCopy(ctx.db, post.id, s);
   await syncStatus(ctx, post.id);
+  await k.afterPublish?.({ db: ctx.db, postId: post.id, authorId: post.authorId, version, title: s.title, actor: ctx.actor }, ver.content);
   if (!o.self && post.authorId !== me) {
     await notify.send(ctx.db as never, {
       type: NOTIFICATION_TYPES.postApproved, recipients: [post.authorId], actor: toActorRef(ctx.actor), object: { type: "post", id: post.id },

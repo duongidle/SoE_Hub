@@ -4,7 +4,7 @@ import { API, Session, type ProjectName } from "./helpers";
 import { createAdmin, seedPeople } from "./seed";
 
 /**
- * 13D (Automation web: Tổng quan, Cần xử lý, Lượt chạy, chi tiết lượt, Kết nối, Mẫu; viết sẵn, chưa chạy: 13E chạy).
+ * 13D (Automation web: dải mục, Lượt chạy, chi tiết lượt, Kết nối, Mẫu; viết sẵn, chưa chạy: 13E chạy).
  * Mọi tài khoản và dữ liệu đều là dữ liệu bịa.
  */
 test.describe.configure({ mode: "serial" });
@@ -30,15 +30,19 @@ test.afterEach(async ({ browserName: _b }, info) => {
 });
 test.afterAll(async () => { await s?.close(); });
 
-test("dải mục Automation và Tổng quan", async () => {
+test("dải mục Automation: không còn Tổng quan và Cần xử lý, link cũ về danh sách", async () => {
   const page = s.page;
   await page.getByRole("link", { name: "Automation" }).click();
   await expect(page.getByTestId("automation-nav")).toBeVisible();
-  await page.getByTestId("anav-overview").click();
-  await expect(page.getByTestId("overview-stats")).toBeVisible();
-  await expect(page.getByTestId("stat-active")).toBeVisible();
-  await page.getByTestId("anav-attention").click();
-  await expect(page).toHaveURL(/can-xu-ly/);
+  await expect(page.getByTestId("anav-list")).toBeVisible();
+  await expect(page.getByTestId("anav-overview")).toHaveCount(0);
+  await expect(page.getByTestId("anav-attention")).toHaveCount(0);
+  // Old links (bookmarks, notifications) still open: they land on the list, where "Cần bạn xử lý" now sits.
+  for (const old of ["/automation/tong-quan", "/automation/can-xu-ly"]) {
+    await page.goto(old);
+    await expect(page).toHaveURL(/\/automation$/);
+    await expect(page.getByTestId("automation-nav")).toBeVisible();
+  }
 });
 
 test("Kết nối: thêm, khoá không hiện lại, sửa tên, xoá", async () => {

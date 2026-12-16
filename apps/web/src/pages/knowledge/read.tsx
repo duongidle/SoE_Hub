@@ -14,6 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CATEGORY_LABEL, headingsOf, RichView, StateBadge, TagChips, TYPE_LABEL } from "../library/common";
 import { shortDate, type ArticleCard } from "./home";
+import { AskAiCard, BLOCK_HEADS, blocksOf, ExamplesView, FaqView, KeyFactsView, UsedBySkills, type ArticleBlocks, type UsedBySkill } from "./blocks";
 
 export interface ArticleDetail {
   id: string;
@@ -22,7 +23,9 @@ export interface ArticleDetail {
   published_at: string | null;
   updated_at: string | null;
   view_count: number;
-  content: { title: string; summary: string; body: JSONContent | null; category: string | null; type: string | null; tags: string[]; for_sale: boolean; cover?: string | null };
+  content: { title: string; summary: string; body: JSONContent | null; category: string | null; type: string | null; tags: string[]; for_sale: boolean; cover?: string | null } & Partial<ArticleBlocks>;
+  /** Live skills that name this article as a source. */
+  used_by_skills?: UsedBySkill[];
   /** Address of the cover image (the chosen file, else the first image of the body); null = none. */
   cover_url?: string | null;
   is_author: boolean;
@@ -31,8 +34,9 @@ export interface ArticleDetail {
   attachments: { id: string; filename: string; size_bytes: number }[];
 }
 
-/** The article as a reader sees it (badges, title, summary, tags, body). The reading page and the editor's preview both draw it; `meta` and `foot` are the page's own extras (author line, attachments). */
+/** The article as a reader sees it (badges, title, summary, "Nắm nhanh", body, examples, FAQ, tags). The reading page and the editor's preview both draw it; `meta` and `foot` are the page's own extras (author line, attachments). Empty blocks are not drawn. */
 export function ArticleView({ content: c, state, meta, foot }: { content: ArticleDetail["content"]; state: string; meta?: React.ReactNode; foot?: React.ReactNode }) {
+  const b = blocksOf(c);
   return (
     <div className="mx-auto max-w-[720px]">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -44,7 +48,10 @@ export function ArticleView({ content: c, state, meta, foot }: { content: Articl
       <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] sm:text-[32px]" data-testid="article-title">{c.title}</h1>
       {meta}
       {c.summary && <p className="mt-5 text-base leading-[1.75] text-muted-foreground [overflow-wrap:anywhere]">{c.summary}</p>}
+      <KeyFactsView facts={b.key_facts} note={b.facts_note} />
       <div className="mt-6"><RichView doc={c.body} /></div>
+      <ExamplesView items={b.examples} />
+      <FaqView items={b.faq} />
       {c.tags.length > 0 && <div className="mt-6"><TagChips tags={c.tags} /></div>}
       {foot}
     </div>
@@ -102,6 +109,10 @@ function FeedbackBox({ id, isAuthor }: { id: string; isAuthor: boolean }) {
   );
 }
 
+/** Headings of the table of contents: those of the body, and the headings of the blocks (marked `data-toc` with their short name). */
+const TOC_SELECTOR = "[data-testid=rich-view] h2, [data-testid=rich-view] h3, [data-toc]";
+const tocText = (e: Element) => e.getAttribute("data-toc") ?? e.textContent;
+
 /** The heading of the body that is being read (the last one above the upper part of the screen), for the table of contents. */
 function useActiveHeading(ready: boolean): string | null {
   const [active, setActive] = useState<string | null>(null);
@@ -109,16 +120,16 @@ function useActiveHeading(ready: boolean): string | null {
     if (!ready) return;
     let io: IntersectionObserver | null = null;
     const t = setTimeout(() => {
-      const hs = [...document.querySelectorAll("[data-testid=rich-view] h2, [data-testid=rich-view] h3")];
+      const hs = [...document.querySelectorAll(TOC_SELECTOR)];
       if (!hs.length) return;
       const seen = new Set<Element>();
       io = new IntersectionObserver((entries) => {
         for (const e of entries) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); }
         const first = hs.find((h) => seen.has(h));
-        if (first) setActive(first.textContent);
+        if (first) setActive(tocText(first));
         else {
           const above = hs.filter((h) => h.getBoundingClientRect().top < 120);
-          if (above.length) setActive(above[above.length - 1]!.textContent);
+          if (above.length) setActive(tocText(above[above.length - 1]!));
         }
       }, { rootMargin: "-56px 0px -65% 0px" });
       hs.forEach((h) => io!.observe(h));
@@ -152,8 +163,14 @@ export function ArticlePage() {
   const a = q.data;
   if (!a) return <p className="text-sm text-muted-foreground">Đang tải...</p>;
   const c = a.content;
-  const heads = headingsOf(c.body);
-  const goto = (text: string) => [...document.querySelectorAll("[data-testid=rich-view] h2, [data-testid=rich-view] h3")].find((e) => e.textContent === text)?.scrollIntoView({ behavior: "smooth" });
+  const b = blocksOf(c);
+  const heads = [
+    ...(b.key_facts.length || b.facts_note ? [{ level: 2, text: BLOCK_HEADS.facts }] : []),
+    ...headingsOf(c.body),
+    ...(b.examples.length ? [{ level: 2, text: BLOCK_HEADS.examples }] : []),
+    ...(b.faq.length ? [{ level: 2, text: BLOCK_HEADS.faq }] : []),
+  ];
+  const goto = (text: string) => [...document.querySelectorAll(TOC_SELECTOR)].find((e) => tocText(e) === text)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <div className="mx-auto max-w-[1210px]">
       <PageTitle actions={<>
@@ -199,7 +216,9 @@ export function ArticlePage() {
             </nav>
           )}
           <div className="flex flex-col gap-2 text-muted-foreground"><span className="inline-flex items-center gap-2"><Eye size={16} aria-hidden strokeWidth={1.8} />{a.view_count} lượt xem</span></div>
+          <AskAiCard prompt={b.ai_prompt} />
           <FeedbackBox id={id} isAuthor={a.is_author} />
+          <UsedBySkills items={a.used_by_skills ?? []} plain />
           {!!rel.data?.items.length && (
             <section data-testid="related" className="flex flex-col gap-2 border-t border-border-soft pt-5">
               <h2 className="text-xs font-medium text-muted-foreground">Bài liên quan</h2>

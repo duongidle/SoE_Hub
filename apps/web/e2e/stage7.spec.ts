@@ -122,7 +122,7 @@ test.describe("7B1", () => {
     // link: make a new column for "Họ tên" and "Tuổi"
     for (const t of ["Họ tên", "Tuổi"]) {
       await page.getByTestId("canvas-block").filter({ has: page.getByTestId("block-title").getByText(t, { exact: true }) }).getByTestId("block-select").click();
-      await page.getByTestId("link-open").click();
+      await page.getByTestId("link-new").click();
       await page.getByTestId("link-create").click();
       await expect(page.getByTestId("link-status")).toContainText(t);
     }
@@ -138,10 +138,12 @@ test.describe("7B1", () => {
     await page.getByTestId("link-existing").click();
     await expect(page.getByTestId("link-status")).toContainText("Ghi chú");
 
-    // the condition: show "Ghi chú" when "Bạn thích gì" is "Lựa chọn 1"
-    await page.getByTestId("cond-add").click();
+    // the condition: show "Ghi chú" when "Bạn thích gì" is "Lựa chọn 1" (the Logic group is closed while the question has none)
+    await page.getByTestId("fold-logic").click();
+    await page.getByTestId("cond-on").click();
     const cond = page.getByTestId("cond-editor");
-    await chooseOption(cond.getByLabel("Câu hỏi"), { label: "Bạn thích gì" });
+    // order now: Họ tên, Tuổi, Bạn thích gì, Ghi chú; the picker labels a question "Câu N. tên" (blockName in pages/form/props.tsx)
+    await chooseOption(cond.getByLabel("Câu hỏi"), { label: "Câu 3. Bạn thích gì" });
     await chooseOption(cond.getByLabel("Giá trị"), "Lựa chọn 1");
     await saved();
 
@@ -171,11 +173,25 @@ test.describe("7B1", () => {
     await page.getByTestId("q-label").fill("Họ và tên");
     await expect(page.getByTestId("unpublished-note")).toBeVisible();
 
-    // settings: the unbuilt notification switch is not shown (12H-9)
+    // settings: the notification line is shown greyed out with "Sắp có", not clickable (design module7 14, V1.2-F)
     await page.getByRole("tab", { name: "Thiết lập" }).click();
-    await expect(page.getByTestId("notify-new-response")).toHaveCount(0);
+    await page.getByTestId("settings-nav-receive").click();
+    await expect(page.getByTestId("notify-new-response")).toContainText("Sắp có");
+    await expect(page.getByTestId("notify-new-response").getByRole("checkbox")).toBeDisabled();
     await page.getByRole("tab", { name: "Chia sẻ" }).click();
     await expect(page.getByTestId("form-link")).toHaveValue(/\/f\/[A-Za-z0-9]{10}$/);
+    // the QR button sits on the link card and draws the link shown (V1.2-F)
+    await page.getByTestId("show-qr").click();
+    await expect(page.getByTestId("form-qr")).toHaveAttribute("data-link", await page.getByTestId("form-link").inputValue());
+    await expect(page.getByTestId("qr-download")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // the state menu on the top bar (every step): pause, then open again
+    await page.getByTestId("form-state").click();
+    await page.getByTestId("status-menu-paused").click();
+    await expect(page.getByTestId("form-state")).toHaveText("Tạm dừng");
+    await page.getByTestId("form-state").click();
+    await page.getByTestId("status-menu-open").click();
+    await expect(page.getByTestId("form-state")).toHaveText("Đang nhận");
 
     // the list shows it with its state
     await page.goto("/form");
@@ -202,13 +218,14 @@ test.describe("7B1", () => {
 
     await page.goto(`/form/${f.id}`);
     await page.getByRole("tab", { name: "Thiết lập" }).click();
+    await page.getByTestId("settings-nav-quiz").click();
     await page.getByTestId("quiz-enabled").check();
     await page.getByTestId("quiz-pass").fill("50");
     await chooseOption(page.getByTestId("quiz-show"), "score");
     await page.getByRole("tab", { name: "Thiết kế" }).click();
     await page.getByTestId("canvas-block").filter({ hasText: "Thủ đô" }).getByTestId("block-select").click();
     await page.getByTestId("q-points").fill("5");
-    await chooseOption(page.getByTestId("q-answer"), "Hà Nội");
+    await page.getByRole("button", { name: "Đáp án đúng: Hà Nội" }).click();
     await page.getByTestId("canvas-block").filter({ hasText: "Viết về team" }).getByTestId("block-select").click();
     await page.getByTestId("q-points").fill("5");
     await expect(page.getByTestId("save-status")).toHaveText(/^Đã lưu nháp/);

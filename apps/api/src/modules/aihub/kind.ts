@@ -13,6 +13,16 @@ export const GROUP_LABEL: Record<(typeof GROUPS)[number], string> = { sales: "Sa
 export const CLIENTS = ["claude_code", "claude_desktop", "claude_ai", "other"] as const;
 export const SIMILAR = 0.6;
 const SEMVER = /^\d+\.\d+\.\d+$/;
+/** Icons a skill may pick for its card (lucide names; the web draws them). */
+export const SKILL_ICONS = ["sparkles", "handshake", "calculator", "file-spreadsheet", "presentation", "mail", "pen-tool", "bar-chart", "file-text", "message-square", "search", "code"] as const;
+export const SIDE_EFFECTS = ["none", "writes"] as const;
+export const PROMPTS_MAX = 5;
+export const PROMPT_MAX = 200;
+export const STEPS_MAX = 6;
+export const SOURCES_MAX = 10;
+export const STOPS_MAX = 6;
+/** "Ví dụ thực tế" of a skill page: what the user says, what the AI does, and the result (a file of the package, or a short text). */
+export interface SkillExample { user_says: string; steps: { text: string; detail: string }[]; result_file: string | null; result_text: string }
 
 /** Stored content of a skill version (design module8 4.1). `name` and `description` are read from the YAML header of SKILL.md. */
 export interface SkillContent {
@@ -28,6 +38,17 @@ export interface SkillContent {
   change_note: string;
   /** Post id of the published skill this one replaces (a new version of "skill X" made as its own post). */
   replaces: string | null;
+  /** The fields below are optional (redesign 16/12); an empty one is not drawn on the skill page. */
+  icon: (typeof SKILL_ICONS)[number] | null;
+  /** Sentences a user can say to their AI to use the skill. */
+  sample_prompts: string[];
+  example: SkillExample | null;
+  /** Post ids of published Knowledge articles the skill takes its figures and rules from. Their authors are not told; the skill's author is told when one of them gets a new version. */
+  knowledge_sources: string[];
+  /** When the skill stops and asks the user. */
+  stop_conditions: string[];
+  /** Does the skill send or write anything by itself? "none": it only drafts; "writes": mail, messages, Datahub... (reviewers look closer). */
+  side_effects: (typeof SIDE_EFFECTS)[number] | null;
 }
 
 export const DISPLAY_NAME_MAX = 80;
@@ -40,10 +61,30 @@ export const SkillFields = {
   version: z.string().max(30).optional(),
   change_note: z.string().max(2000).optional(),
   replaces: z.uuid().nullable().optional(),
+  icon: z.enum(SKILL_ICONS).nullable().optional(),
+  sample_prompts: z.array(z.string().max(1000)).max(PROMPTS_MAX).optional(),
+  example: z.strictObject({
+    user_says: z.string().max(1000),
+    steps: z.array(z.strictObject({ text: z.string().max(300), detail: z.string().max(300).optional() })).max(STEPS_MAX).optional(),
+    result_file: z.string().max(300).nullable().optional(),
+    result_text: z.string().max(4000).optional(),
+  }).nullable().optional(),
+  knowledge_sources: z.array(z.uuid()).max(SOURCES_MAX).optional(),
+  stop_conditions: z.array(z.string().max(1000)).max(STOPS_MAX).optional(),
+  side_effects: z.enum(SIDE_EFFECTS).nullable().optional(),
 };
 const Patch = z.strictObject(SkillFields);
 
-const empty = (): SkillContent => ({ files: [], name: "", description: "", display_name: "", group: null, tags: [], clients: [], version: "1.0.0", change_note: "", replaces: null });
+const empty = (): SkillContent => ({ files: [], name: "", description: "", display_name: "", group: null, tags: [], clients: [], version: "1.0.0", change_note: "", replaces: null, icon: null, sample_prompts: [], example: null, knowledge_sources: [], stop_conditions: [], side_effects: null });
+/** Content saved before the optional fields existed has none of them. */
+export const withExtras = (c: SkillContent): SkillContent => ({ ...c, icon: c.icon ?? null, sample_prompts: c.sample_prompts ?? [], example: c.example ?? null, knowledge_sources: c.knowledge_sources ?? [], stop_conditions: c.stop_conditions ?? [], side_effects: c.side_effects ?? null });
+const oneLine = (v: string | undefined | null) => (v ?? "").replace(/\s+/g, " ").trim();
+const lines = (xs: string[]) => [...new Set(xs.map(oneLine).filter(Boolean))];
+/** The text of the optional fields, for search and the secret scan. */
+export function extrasText(c: SkillContent): string {
+  const e = c.example;
+  return [...c.sample_prompts, ...(e ? [e.user_says, ...e.steps.map((x) => `${x.text} ${x.detail}`), e.result_text] : []), ...c.stop_conditions].filter(Boolean).join("\n");
+}
 export const skillMd = (c: Pick<SkillContent, "files">): SkillFile | undefined => c.files.find((f) => f.path === "SKILL.md");
 
 function parse(input: unknown, current: SkillContent | null): SkillContent {
@@ -59,6 +100,17 @@ function parse(input: unknown, current: SkillContent | null): SkillContent {
   if (p.version !== undefined) out.version = p.version.trim();
   if (p.change_note !== undefined) out.change_note = p.change_note.trim();
   if (p.replaces !== undefined) out.replaces = p.replaces;
+  if (p.icon !== undefined) out.icon = p.icon;
+  if (p.sample_prompts !== undefined) out.sample_prompts = lines(p.sample_prompts);
+  if (p.example !== undefined) {
+    const e = p.example;
+    const ex: SkillExample | null = e ? { user_says: oneLine(e.user_says), steps: (e.steps ?? []).map((x) => ({ text: oneLine(x.text), detail: oneLine(x.detail) })).filter((x) => x.text || x.detail), result_file: e.result_file?.trim() || null, result_text: (e.result_text ?? "").trim() } : null;
+    out.example = ex && (ex.user_says || ex.steps.length || ex.result_file || ex.result_text) ? ex : null;
+  }
+  if (p.knowledge_sources !== undefined) out.knowledge_sources = [...new Set(p.knowledge_sources)];
+  if (p.stop_conditions !== undefined) out.stop_conditions = lines(p.stop_conditions);
+  if (p.side_effects !== undefined) out.side_effects = p.side_effects;
+  Object.assign(out, withExtras(out));
   const md = skillMd(out);
   const fm = md && md.encoding === "utf8" ? frontmatter(md.content) : null;
   out.name = fm?.ok ? fm.name.trim() : "";
@@ -68,9 +120,11 @@ function parse(input: unknown, current: SkillContent | null): SkillContent {
 
 const issue = (code: string, path: string, message: string, hint: string, extra: Record<string, unknown> = {}): PostIssue => ({ code, message, path, hint, ...extra });
 
-async function check(ctx: Parameters<PostKind<SkillContent>["check"]>[0], c: SkillContent): Promise<CheckResult> {
+async function check(ctx: Parameters<PostKind<SkillContent>["check"]>[0], content: SkillContent): Promise<CheckResult> {
+  const c = withExtras(content);
   const errors: PostIssue[] = [];
   const warnings: PostIssue[] = [];
+  await checkExtras(ctx, c, errors, warnings);
   const md = skillMd(c);
   const paths = new Set(c.files.map((f) => f.path));
   if (!c.files.length) errors.push(issue("files_required", "files", "Gói chưa có file nào.", "Gửi các file của skill, trong đó có SKILL.md ở gốc."));
@@ -129,6 +183,37 @@ async function check(ctx: Parameters<PostKind<SkillContent>["check"]>[0], c: Ski
   return { errors, warnings };
 }
 
+/** Rules of the optional fields of the skill page (redesign 16/12). All rule-based: nothing here asks an AI. */
+async function checkExtras(ctx: Parameters<PostKind<SkillContent>["check"]>[0], c: SkillContent, errors: PostIssue[], warnings: PostIssue[]) {
+  if (!c.sample_prompts.length) warnings.push(issue("prompts_missing", "sample_prompts", "Chưa có câu mẫu để người dùng nhờ AI.", "Thêm 2-3 câu người dùng có thể nói với AI để dùng skill, ví dụ \"Làm báo giá cho 30 user\"."));
+  c.sample_prompts.forEach((t, i) => { if (t.length > PROMPT_MAX) errors.push(issue("prompt_too_long", `sample_prompts.${i}`, `Câu mẫu thứ ${i + 1} dài ${t.length} ký tự, tối đa ${PROMPT_MAX}.`, "Viết câu ngắn như lời nói thường.")); });
+  const e = c.example;
+  if (!e) warnings.push(issue("example_missing", "example", "Chưa có ví dụ thực tế.", "Thêm một ví dụ: người dùng nói gì, AI làm các bước nào, kết quả ra sao. Dùng tên khách giả."));
+  else {
+    if (!e.user_says) errors.push(issue("example_user_says_required", "example.user_says", "Ví dụ chưa có câu người dùng nói.", "Điền câu người dùng nói với AI."));
+    if (!e.steps.length) errors.push(issue("example_steps_required", "example.steps", "Ví dụ chưa có bước nào AI làm.", "Liệt kê 2-4 bước AI làm, ví dụ \"Đọc bảng giá\"."));
+    if (e.steps.some((x) => !x.text)) errors.push(issue("example_step_incomplete", "example.steps", "Có bước của ví dụ chưa có nội dung.", "Điền nội dung bước hoặc xoá bước đó."));
+    if (e.result_file && !c.files.some((f) => f.path === e.result_file)) errors.push(issue("example_result_file_missing", "example.result_file", `Kết quả ví dụ lấy từ "${e.result_file}" nhưng gói không có file này.`, "Thêm file vào gói hoặc chọn file khác.", { ref: e.result_file }));
+    if (!e.result_file && !e.result_text) warnings.push(issue("example_result_missing", "example", "Ví dụ chưa có kết quả.", "Chọn một file kết quả trong gói (ví dụ examples/...md) hoặc viết kết quả ngắn."));
+    if (hasEmail([e.user_says, e.result_text].join("\n"))) warnings.push(issue("example_contains_email", "example", "Ví dụ có địa chỉ email.", "Dùng tên và thông tin khách giả trong ví dụ."));
+  }
+  c.stop_conditions.forEach((t, i) => { if (t.length > PROMPT_MAX) errors.push(issue("stop_too_long", `stop_conditions.${i}`, `Điểm dừng thứ ${i + 1} dài ${t.length} ký tự, tối đa ${PROMPT_MAX}.`, "Viết ngắn gọn một điều kiện.")); });
+  if (!c.side_effects) warnings.push(issue("side_effects_missing", "side_effects", "Chưa nói skill có tự gửi hay ghi dữ liệu không.", "Chọn \"Chỉ soạn\" hoặc \"Có gửi hoặc ghi dữ liệu\" để người dùng và người duyệt biết."));
+  else if (c.side_effects === "writes" && !c.stop_conditions.length) errors.push(issue("stop_required", "stop_conditions", "Skill có gửi hoặc ghi dữ liệu nhưng chưa nêu khi nào dừng lại hỏi.", "Thêm ít nhất một điểm dừng, ví dụ \"Trước khi gửi email cho khách\"."));
+  const found = findSecrets(extrasText(c));
+  if (found.length) errors.push(issue("secret_found", "example", `Có chuỗi giống key/token/khoá riêng (${found.join(", ")}) trong câu mẫu, ví dụ hoặc điểm dừng.`, "Xoá chuỗi đó, thay bằng chỗ giữ chỗ như <API_KEY>.", { kinds: found }));
+  if (!c.knowledge_sources.length) return;
+  const r = await ctx.db.execute(sql`SELECT id, live_title, live_at FROM posts WHERE /*scope:system*/ id = ANY(${`{${c.knowledge_sources.join(",")}}`}::uuid[]) AND kind = 'article' AND status = 'published' AND archived_at IS NULL AND deleted_at IS NULL`);
+  const live = new Map((r.rows as { id: string; live_title: string; live_at: Date | string | null }[]).map((x) => [x.id, x]));
+  for (const id of c.knowledge_sources) if (!live.has(id)) errors.push(issue("source_invalid", "knowledge_sources", `Bài Knowledge ${id} không có hoặc chưa xuất bản.`, "Chỉ gắn bài Knowledge đang xuất bản, hoặc bỏ bài này khỏi danh sách nguồn.", { post_id: id }));
+  if (!ctx.postId) return;
+  const me = (await ctx.db.execute(sql`SELECT live_at FROM posts WHERE /*scope:system*/ id = ${ctx.postId}::uuid AND published_version IS NOT NULL`)).rows[0] as { live_at: Date | string | null } | undefined;
+  if (!me?.live_at) return;
+  for (const a of live.values()) {
+    if (a.live_at && new Date(a.live_at).getTime() > new Date(me.live_at).getTime()) warnings.push(issue("source_updated_since", "knowledge_sources", `Bài nguồn "${a.live_title}" có bản mới sau lần xuất bản gần nhất của skill.`, "Mở bài xem đã đổi gì, rồi cập nhật các file trong gói chép từ bài này trước khi gửi.", { post_id: a.id }));
+  }
+}
+
 /** Author of the post being sent (the actor may be a reviewer); a new post has no row yet: the actor is the author. */
 async function postAuthor(db: Executor, postId: string | null, fallback: string): Promise<string> {
   if (!postId) return fallback;
@@ -159,8 +244,8 @@ const skill: PostKind<SkillContent> = {
     title: c.name,
     summary: c.description,
     tags: c.tags,
-    text: [c.display_name ?? "", skillMd(c)?.content ?? "", c.files.map((f) => f.path).join(" ")].join("\n"),
-    facets: { name: c.name, display_name: c.display_name || null, group: c.group, clients: c.clients, version: c.version, replaces: c.replaces },
+    text: [c.display_name ?? "", skillMd(c)?.content ?? "", c.files.map((f) => f.path).join(" "), extrasText(withExtras(c))].join("\n"),
+    facets: { name: c.name, display_name: c.display_name || null, group: c.group, clients: c.clients, version: c.version, replaces: c.replaces, icon: c.icon ?? null, knowledge_sources: c.knowledge_sources ?? [] },
   }),
   check,
   webPath: (id) => `/ai-hub/${idToPath(id)}`,
@@ -174,7 +259,16 @@ const skill: PostKind<SkillContent> = {
         left -= t.length;
         return `### ${f.path}${t.length < f.content.length ? " (cắt bớt)" : ""}\n\`\`\`\n${t}\n\`\`\``;
       });
-    return [`# ${c.display_name || c.name || "(chưa có name)"}`, c.display_name ? `Tên skill: ${c.name}` : "", `_${meta}_`, c.change_note ? `Ghi chú thay đổi: ${c.change_note}` : "", `Cây file: ${c.files.map((f) => f.path).join(", ")}`, `## SKILL.md\n${skillMd(c)?.content ?? ""}`, ...others].filter(Boolean).join("\n\n");
+    const x = withExtras(c);
+    const ex = x.example;
+    const extras = [
+      x.sample_prompts.length ? `## Câu mẫu\n${x.sample_prompts.map((t) => `- ${t}`).join("\n")}` : "",
+      ex ? [`## Ví dụ`, `Người dùng nói: ${ex.user_says}`, ...ex.steps.map((s, i) => `${i + 1}. ${s.text}${s.detail ? ` (${s.detail})` : ""}`), ex.result_file ? `Kết quả: ${ex.result_file}` : "", ex.result_text ? `Kết quả:\n${ex.result_text}` : ""].filter(Boolean).join("\n") : "",
+      x.stop_conditions.length ? `## Dừng lại hỏi khi\n${x.stop_conditions.map((t) => `- ${t}`).join("\n")}` : "",
+      x.side_effects ? `Tự gửi hoặc ghi dữ liệu: ${x.side_effects === "writes" ? "có" : "không, chỉ soạn"}` : "",
+      x.knowledge_sources.length ? `Bài Knowledge nguồn (id): ${x.knowledge_sources.join(", ")}` : "",
+    ];
+    return [`# ${c.display_name || c.name || "(chưa có name)"}`, c.display_name ? `Tên skill: ${c.name}` : "", `_${meta}_`, c.change_note ? `Ghi chú thay đổi: ${c.change_note}` : "", ...extras, `Cây file: ${c.files.map((f) => f.path).join(", ")}`, `## SKILL.md\n${skillMd(c)?.content ?? ""}`, ...others].filter(Boolean).join("\n\n");
   },
   fileIds: () => [],
   async beforePublish(ctx, c) {

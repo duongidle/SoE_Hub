@@ -147,9 +147,9 @@ export const jobs: JobDef[] = [
   },
   {
     name: "notification-morning-digest",
-    cron: "0 8 * * *",
+    cron: "*/15 * * * *",
     tz: BUSINESS_TIMEZONE,
-    description: "08:00 mỗi ngày gửi bản tin buổi sáng (deal cần chấm lại, sắp chốt, đợt đến hạn, nhắc hẹn trong ngày) cho người bật; không có gì thì không gửi.",
+    description: "15 phút một lần gửi bản tin buổi sáng (deal cần chấm lại, sắp chốt, đợt đến hạn, nhắc hẹn trong ngày) cho người đến giờ đã chọn (mặc định 08:00, mỗi ngày, trễ tối đa 3 giờ); mỗi người một lần mỗi ngày, không có gì thì không gửi.",
     async run({ db, logger }) {
       const n = await runMorningDigest(db);
       logger.info({ job: "notification-morning-digest", sent: n }, "morning digests sent");

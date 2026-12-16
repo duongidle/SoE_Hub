@@ -342,8 +342,8 @@ export const workspaceListOperations = [
   }),
   defineCommand({
     name: "workspace.list.update",
-    summary: "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung.",
-    description: "Cần `version`. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
+    summary: "Sửa list: tên, icon, màu, mục tiêu, ghi chú, ngày, trạng thái, ưu tiên, dạng xem mặc định, thư mục chung, người duyệt mặc định và chuỗi duyệt.",
+    description: "Cần `version`. `next_approver_ids`: người duyệt sau người duyệt mặc định, theo thứ tự (tối đa 4); cần có `default_approver_id`, không trùng nhau, không trùng người duyệt mặc định; bỏ người duyệt mặc định thì chuỗi bị xoá. Đổi chuỗi chỉ áp cho lần Báo xong sau. Chuyển sang Xong hoặc Lưu trữ khi còn việc mở: lỗi conflict `open_tasks` (kèm số việc); gọi lại với `open_tasks` là `cancel` hoặc `keep`.",
     permission: LWRITE,
     aiAllowed: true,
     input: UpdateListInput,

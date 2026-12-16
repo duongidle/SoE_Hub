@@ -52,8 +52,16 @@ export interface NotificationDef {
   canView?: (ev: OutboxRow, recipient: string, ctx: unknown, deps: NotifyDeps) => boolean | Promise<boolean>;
   /** The person who caused it is told too (a reminder is for yourself). */
   selfNotify?: boolean;
-  /** Merges events into one notification: same key (and same person) = one row whose text is rewritten (and shown as unread) by the later event (onboarding daily summary). */
+  /**
+   * Merges events into one notification: same key (and same person) = one row whose text is rewritten (and shown as unread) by the later event (onboarding
+   * daily summary). Only the first notice of a group is pushed to the devices; a rewrite refreshes the bell only (design module6 5.3).
+   */
   mergeKey?: (ev: OutboxRow) => string;
+  /**
+   * Dedupes across events without rewriting: the source of the notifications is this key instead of the event, so with the recipient's `key` a person gets
+   * one notification per (key, recipient key) whatever the number of events; a later event is dropped (new commission policy date: one per table and date).
+   */
+  sourceKey?: (ev: OutboxRow) => string;
   /**
    * The person has something TO DO about this notification (tab "Cần xử lý"): it is created `open`. Absent = only to know.
    * `resolveOn`: outbox events that mean the underlying work is handled; they turn the open notifications of the same type about the same
@@ -116,12 +124,12 @@ export interface SendInput {
   canView?: (recipient: string, ctx: unknown) => boolean | Promise<boolean>;
   /** Makes the send idempotent: same source + same person = one notification. */
   sourceEventId?: string | null;
-  /** With `sourceEventId`: a second send of the same source + person rewrites the text and marks it unread, instead of being dropped. */
+  /** With `sourceEventId`: a second send of the same source + person rewrites the text and marks it unread, instead of being dropped (the bell is refreshed; no push). */
   merge?: boolean;
 }
 
-/** Who did it, as text, and the channel. */
-async function describeActor(db: Db, actor: ActorRef | null | undefined, via?: string | null): Promise<{ by: string; actorId: string | null; via: string | null; connection: string | null }> {
+/** Who did it, as text, and the channel: `actorId` and `via` are what a notification stores in its columns of the same names. */
+export async function describeActor(db: Db, actor: ActorRef | null | undefined, via?: string | null): Promise<{ by: string; actorId: string | null; via: string | null; connection: string | null }> {
   if (!actor) return { by: "Hệ thống", actorId: null, via: via ?? null, connection: null };
   const [u] = (await db.execute(sql`SELECT full_name, kind FROM users WHERE id = ${actor.userId}::uuid`)).rows as { full_name: string | null; kind: string }[];
   let connection: string | null = null;
@@ -198,14 +206,16 @@ export async function sendNotification(db: Db, input: SendInput, opts: { selfNot
           sourceEventId: input.sourceEventId ? (m.key ? stableId(input.sourceEventId, m.key) : input.sourceEventId) : null,
         })
         .onConflictDoUpdate({ target: [notifications.sourceEventId, notifications.userId], set: { title: m.content.title, body: m.content.body, data: m.content.data ?? {}, readAt: null, link: m.content.link ?? null }, setWhere: sql`${input.merge === true}` })
-        .returning({ id: notifications.id });
+        // `xmax = 0`: the row was inserted; otherwise a merge rewrote a row of the group.
+        .returning({ id: notifications.id, inserted: sql<boolean>`(xmax = 0)` });
       if (!row) continue;
       created++;
+      // A rewrite still refreshes the bell (SSE), but only the first notice of a group is pushed to the devices (design module6 5.3).
       await enqueueOutbox(tx, {
         event: "notification.notification.created",
         aggregateType: "notification",
         aggregateId: row.id,
-        payload: { notification_id: row.id, user_id: m.userId, type: input.type, priority },
+        payload: { notification_id: row.id, user_id: m.userId, type: input.type, priority, ...(row.inserted ? {} : { merged: true }) },
       });
     }
   });
@@ -226,7 +236,7 @@ export async function deliverEvent(ev: OutboxRow, deps: NotifyDeps): Promise<voi
         recipients,
         actor: (ev.actor as ActorRef | null) ?? null,
         object: def.object?.(ev) ?? null,
-        sourceEventId: stableId(def.mergeKey ? def.mergeKey(ev) : ev.id, def.type),
+        sourceEventId: stableId(def.mergeKey ? def.mergeKey(ev) : def.sourceKey ? def.sourceKey(ev) : ev.id, def.type),
         merge: !!def.mergeKey,
         render: (r, by, ctx) => def.render(ev, r, by, ctx, deps),
         canView: def.canView ? (r, ctx) => def.canView!(ev, r, ctx, deps) : undefined,

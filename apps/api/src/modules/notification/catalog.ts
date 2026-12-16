@@ -27,6 +27,10 @@ export const NOTIFICATION_TYPES = {
   dealParticipantRemoved: "deal.participant.removed",
   kpiEditedAfterCommit: "deal.kpi.edited_after_commit",
   cellChanged: "datahub.cell.changed",
+  dealLeadingEdited: "deal.leading.edited",
+  dealPeriodChanged: "deal.period.changed",
+  commissionPolicyVersion: "commission.policy.version",
+  dealTemplateChanged: "deal.template.changed",
   dealPaymentConfirmed: "deal.payment.confirmed",
   datahubShared: "datahub.shared",
   dashboardShared: "dashboard.shared",
@@ -45,6 +49,7 @@ export const NOTIFICATION_TYPES = {
   postPending: "post.pending",
   postApproved: "post.approved",
   postReturned: "post.returned",
+  skillSourceUpdated: "skill.source_updated",
   feedbackNew: "feedback.new",
   feedbackUpdate: "feedback.update",
   automationChangedByAdmin: "automation.changed_by_admin",
@@ -233,12 +238,12 @@ defineNotification({
 
 // ---- Rows: participants of a deal, Probation KPI ---------------------------------------------------------------------------------------------
 
-interface RowEvent {
+export interface RowEvent {
   table_id: string;
   row_ids: string[];
   columns: string[];
 }
-type HistoryRow = { row_id: string; op: string; changes: { field: string; old: unknown; new: unknown }[] };
+export type HistoryRow = { row_id: string; op: string; changes: { field: string; old: unknown; new: unknown }[] };
 interface ParticipantChange {
   rowId: string;
   userId: string;
@@ -248,7 +253,7 @@ interface ParticipantChange {
 }
 
 /** The history rows the event's own transaction wrote (history and outbox rows share the transaction time, to the millisecond). */
-async function historyOf(ev: OutboxRow, db: Db): Promise<HistoryRow[]> {
+export async function historyOf(ev: OutboxRow, db: Db): Promise<HistoryRow[]> {
   const p = ev.payload as RowEvent;
   if (!p.row_ids?.length) return [];
   return (await db.execute(sql`SELECT row_id, op, changes FROM row_history WHERE table_id = ${p.table_id} AND row_id = ANY(${`{${p.row_ids.join(",")}}`}::uuid[])
@@ -257,7 +262,7 @@ async function historyOf(ev: OutboxRow, db: Db): Promise<HistoryRow[]> {
 
 /** Role set of a table, remembered for a minute: most row events are on plain tables and must cost no more than this one lookup (and none when cached). */
 const setCache = new Map<string, { set: string | null; at: number }>();
-async function roleSetOfTable(db: Db, tableId: string): Promise<string | null> {
+export async function roleSetOfTable(db: Db, tableId: string): Promise<string | null> {
   const hit = setCache.get(tableId);
   if (hit && Date.now() - hit.at < 60_000) return hit.set;
   const [t] = (await db.execute(sql`SELECT role_set FROM dh_tables WHERE /*scope:system*/ id = ${tableId}::uuid`)).rows as { role_set: string | null }[];
@@ -265,6 +270,17 @@ async function roleSetOfTable(db: Db, tableId: string): Promise<string | null> {
   setCache.set(tableId, { set, at: Date.now() });
   if (setCache.size > 2000) setCache.delete(setCache.keys().next().value!);
   return set;
+}
+
+/**
+ * Of these people, who already got a notification of this type about this row in the last `minutes` (one per person and row in that time: the column option
+ * "báo người ở cột X").
+ */
+export async function recentlyNotified(db: Db, type: string, userIds: string[], rowId: string, minutes: number): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const recent = (await db.execute(sql`SELECT user_id FROM notifications WHERE /*scope:system*/ type = ${type} AND user_id = ANY(${`{${userIds.join(",")}}`}::uuid[]) AND data->>'row_id' = ${rowId}
+    AND created_at > now() - make_interval(mins => ${minutes}::int)`)).rows as { user_id: string }[];
+  return new Set(recent.map((r) => r.user_id));
 }
 
 const cache = new Map<string, Promise<ParticipantChange[]>>();
@@ -373,12 +389,12 @@ defineNotification({
  * reaches `datahub.row.updated` (a recalculation has its own event). A table without the option costs one remembered lookup. The body names the
  * columns, never a value; one notification per person and row within 10 minutes.
  */
-const CELL_GROUP_MINUTES = 10;
+export const CELL_GROUP_MINUTES = 10;
 defineNotification({
   type: NOTIFICATION_TYPES.cellChanged,
   category: "datahub",
   label: "Có người sửa ô bạn theo dõi",
-  description: "Ai đó đổi giá trị ở dòng deal mà bạn là Leading (Status, doanh thu dự kiến, ngày dự kiến chốt).",
+  description: "Một cột có tuỳ chọn \"báo người ở cột X khi cột này được sửa\" vừa bị sửa ở dòng có tên bạn trong cột X (chỉ tên cột, không có giá trị).",
   on: "datahub.row.updated",
   recipients: async (ev, { db }) => {
     const payload = ev.payload as RowEvent;
@@ -399,9 +415,7 @@ defineNotification({
       const seeing = new Set(await rowAudience(db, payload.table_id, [h.row_id]));
       const ids = [...people].filter((id) => seeing.has(id));
       if (ids.length === 0) continue;
-      const recent = (await db.execute(sql`SELECT user_id FROM notifications WHERE /*scope:system*/ type = ${NOTIFICATION_TYPES.cellChanged} AND user_id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND data->>'row_id' = ${h.row_id}
-        AND created_at > now() - make_interval(mins => ${CELL_GROUP_MINUTES}::int)`)).rows as { user_id: string }[];
-      const skip = new Set(recent.map((r) => r.user_id));
+      const skip = await recentlyNotified(db, NOTIFICATION_TYPES.cellChanged, ids, h.row_id, CELL_GROUP_MINUTES);
       for (const id of ids) if (!skip.has(id)) out.push({ userId: id, key: h.row_id, ctx: { table: t?.name ?? "", datahubId: t?.datahub_id ?? "", tableId: payload.table_id, rowId: h.row_id, columns: changed.map((o) => o.name) } });
     }
     return out;
@@ -517,7 +531,7 @@ export type { NotifyDeps };
 // ---- 6A2: morning digest, deal due reminders, announcements (sent directly with `notify.send`, no outbox event) ------------------------------
 
 /** Morning digest (design module6 5.5): one per person per day, can be switched off with the digest flag (not with the type list). */
-defineNotification({ type: NOTIFICATION_TYPES.morningDigest, category: "digest", label: "Bản tin buổi sáng", description: "Tóm tắt việc cần làm hôm nay, gửi lúc 08:00.", render: () => null });
+defineNotification({ type: NOTIFICATION_TYPES.morningDigest, category: "digest", label: "Bản tin buổi sáng", description: "Tóm tắt việc cần làm hôm nay, gửi vào giờ và các ngày bạn chọn (mặc định 08:00 mỗi ngày).", render: () => null });
 /** A due-date reminder of the tree's rules (6.4): the Manager's rule, so the people it names cannot switch it off. */
 /** The money of instalments confirmed: settles the "Cần xử lý" notices about those instalments (the old due rule and the sample automations of a tree). */
 const PAYMENT_CONFIRMED_RULE: ResolveRule = { event: "deal.payment.confirmed", objects: (ev) => ((ev.payload as { deals: { payment_ids?: string[] }[] }).deals ?? []).flatMap((d) => (d.payment_ids ?? []).map((id) => ({ type: "deal_payment", id }))) };
@@ -553,6 +567,8 @@ defineNotification({ type: NOTIFICATION_TYPES.postPending, category: "library", 
   action: { resolveOn: [{ event: "post.review.decided", objects: (ev) => [{ type: "post", id: (ev.payload as { post_id: string }).post_id }] }] },
   render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.postApproved, category: "library", label: "Bài của bạn được duyệt", description: "Bài bạn đăng đã được duyệt và xuất bản.", render: () => null });
+/** Redesign 16/12: a Knowledge article that a published skill cites as a source got a new version; sent to the skill's author by `articleKind.afterPublish`. */
+defineNotification({ type: NOTIFICATION_TYPES.skillSourceUpdated, category: "library", label: "Bài nguồn của skill có bản mới", description: "Một bài Knowledge mà skill của bạn lấy làm nguồn vừa có bản mới, để bạn xem có cần cập nhật skill không.", render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.postReturned, category: "library", label: "Bài của bạn bị trả lại", description: "Bài bạn đăng bị trả lại kèm lý do để sửa.", priority: "important", render: () => null });
 
 /** Feedback (design module11 2): to the handlers of the inbox (new feedback, the sender wrote again); to the sender (a reply, a new status). Sent by `modules/feedback`. */

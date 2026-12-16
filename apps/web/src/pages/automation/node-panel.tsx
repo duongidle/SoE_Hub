@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Copy, KeyRound, Play, Trash2, X } from "lucide-react";
+import { CircleAlert, Copy, KeyRound, Lightbulb, Play, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import type { Flow, FlowNode } from "@soe/shared";
+import type { FixAction, FixHint, Flow, FlowNode } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Field, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
@@ -55,7 +55,20 @@ function WebhookBox({ automationId, nodeId, published, secret, onSecret, readOnl
 const STEP_TEXT: Record<string, string> = { succeeded: "Xong", failed: "Lỗi", skipped: "Bỏ qua", running: "Đang chạy", waiting: "Đang chờ" };
 
 /** "Kiểm tra": what this step got and gave in the last trial run, as tables. */
-function CheckTab({ node, flow, lk, step, onTestNode, testing, canTest }: { node: FlowNode; flow: Flow; lk: Lookups; step: TestStep | null; onTestNode: () => void; testing: boolean; canTest: boolean }) {
+const HINT_BUTTON: Partial<Record<FixAction, string>> = { setup: "Mở thiết lập", retry: "Chạy thử lại", connections: "Mở Kết nối", settings: "Mở Cài đặt" };
+
+/** How to fix a failed step: one fixed sentence the server picked by the error code, and the button that leads to the fix. */
+function HintBox({ hint, onAction, canAct }: { hint: FixHint; onAction: (a: FixAction) => void; canAct: boolean }) {
+  const label = HINT_BUTTON[hint.action];
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border-soft bg-muted/50 px-3 py-2.5" data-testid="step-hint">
+      <p className="flex gap-2 text-[13px] leading-5"><Lightbulb size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" /><span><span className="font-semibold">Cách sửa: </span>{hint.text}</span></p>
+      {label && canAct && <div className="pl-6"><Button variant="secondary" className="!min-h-8" onClick={() => onAction(hint.action)} data-testid="step-hint-action">{label}</Button></div>}
+    </div>
+  );
+}
+
+function CheckTab({ node, flow, lk, step, onTestNode, testing, canTest, onHint }: { node: FlowNode; flow: Flow; lk: Lookups; step: TestStep | null; onTestNode: () => void; testing: boolean; canTest: boolean; onHint: (a: FixAction) => void }) {
   return (
     <div className="flex flex-col gap-4" data-testid="node-check">
       {canTest && <div><Button variant="secondary" onClick={onTestNode} loading={testing} data-testid="test-node"><Play size={14} aria-hidden /> Chạy thử bước này</Button></div>}
@@ -65,6 +78,7 @@ function CheckTab({ node, flow, lk, step, onTestNode, testing, canTest }: { node
         <div className="flex flex-col gap-4" data-testid="node-result">
           <p className={cn("text-sm font-semibold", step.status === "succeeded" ? "text-ok" : step.status === "failed" ? "text-bad" : "text-muted-foreground")}>{STEP_TEXT[step.status] ?? step.status}</p>
           {step.error != null && <StepError error={step.error} />}
+          {step.hint && <HintBox hint={step.hint} onAction={onHint} canAct={canTest} />}
           <section className="flex flex-col gap-1.5"><h3 className="text-xs font-semibold text-muted-foreground">Đầu vào</h3><IoTable value={step.input} nodeId={node.id} flow={flow} lk={lk} /></section>
           <section className="flex flex-col gap-1.5"><h3 className="text-xs font-semibold text-muted-foreground">Đầu ra</h3><IoTable value={step.output} nodeId={node.id} flow={flow} lk={lk} testid="node-output" /></section>
         </div>
@@ -74,7 +88,7 @@ function CheckTab({ node, flow, lk, step, onTestNode, testing, canTest }: { node
 }
 
 /** The panel on the right (380px): the step's name, "Thiết lập" (the form) and "Kiểm tra" (the last trial result). */
-export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onClose, onRemove, step, onTestNode, testing, tab, onTab }: {
+export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onClose, onRemove, step, onTestNode, testing, tab, onTab, onHint }: {
   flow: Flow;
   node: FlowNode;
   catalog: Catalog | undefined;
@@ -93,6 +107,8 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   testing: boolean;
   tab: "setup" | "check";
   onTab: (t: "setup" | "check") => void;
+  /** A fix that leads out of the panel ("Mở Kết nối", "Mở Cài đặt"); the panel itself handles "Mở thiết lập" and "Chạy thử lại". */
+  onHint?: (a: FixAction) => void;
 }) {
   const def = catalog?.nodes.find((n) => n.type === node.type);
   const group = def?.group ?? "logic";
@@ -114,7 +130,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
         <UnderlineTabs className="px-4" label="Phần của bước" value={tab} onChange={onTab} items={[{ value: "setup", label: "Thiết lập", testid: "panel-tab-setup" }, { value: "check", label: "Kiểm tra", testid: "panel-tab-check" }]} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
           {tab === "check" ? (
-            <CheckTab node={node} flow={flow} lk={lk} step={step} onTestNode={onTestNode} testing={testing} canTest={!readOnly} />
+            <CheckTab node={node} flow={flow} lk={lk} step={step} onTestNode={onTestNode} testing={testing} canTest={!readOnly} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} />
           ) : (
             <>
               {mine.length > 0 && (

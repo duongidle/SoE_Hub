@@ -454,7 +454,10 @@ describe("form: columns and tables", () => {
     await a("form.question.create_columns", { form_id: f.id });
     await a("form.form.publish", { form_id: f.id });
     await a("form.form.update", { form_id: f.id, access: "all_accounts" });
+    // a table a live form writes to is not deleted (v1.2): the form goes to the trash first, then comes back with its table gone
+    await a("form.form.delete", { form_id: f.id });
     await a("datahub.table.delete", { table_id: tb.id });
+    await a("form.form.restore", { form_id: f.id });
     const g = await a("form.form.get", { form_id: f.id });
     expect(g).toMatchObject({ state: "paused", state_reason: "table_deleted" });
     const view = await as(t, org.userA2.id, "web")("form.fill.get", { code: f.code });

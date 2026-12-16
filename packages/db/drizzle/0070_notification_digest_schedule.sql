@@ -1,0 +1,4 @@
+ALTER TABLE "notification_settings" ADD COLUMN "morning_digest_at" text DEFAULT '08:00' NOT NULL;--> statement-breakpoint
+ALTER TABLE "notification_settings" ADD COLUMN "morning_digest_days" smallint[] DEFAULT '{0,1,2,3,4,5,6}'::smallint[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "notification_settings" ADD CONSTRAINT "notification_settings_digest_at_chk" CHECK ("notification_settings"."morning_digest_at" ~ '^([01][0-9]|2[0-3]):(00|15|30|45)$');--> statement-breakpoint
+ALTER TABLE "notification_settings" ADD CONSTRAINT "notification_settings_digest_days_chk" CHECK ("notification_settings"."morning_digest_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND cardinality("notification_settings"."morning_digest_days") >= 1);

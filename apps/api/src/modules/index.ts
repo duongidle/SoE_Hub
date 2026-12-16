@@ -28,6 +28,7 @@ import { orgOperations } from "./org/operations";
 import { homeOperations } from "./home";
 import { registerDatahubTrash } from "./datahub/trash";
 import { systemEvents } from "./system/events";
+import { avatarOperations } from "./system/avatar";
 import { fileOperations } from "./system/files";
 import { systemOperations } from "./system/system";
 import { transferEvents, transferOperations } from "./transfer";
@@ -43,6 +44,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
   const registry = new Registry().register(
     ...systemOperations,
     ...fileOperations(deps.config, deps.storage),
+    ...avatarOperations(deps.config, deps.storage),
     ...authOperations(deps.config),
     ...tokenOperations(),
     ...orgOperations,

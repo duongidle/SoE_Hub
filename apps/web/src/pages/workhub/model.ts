@@ -188,7 +188,7 @@ export const FIELD_LABEL: Record<string, string> = {
   create: "Tạo việc", name: "Tên việc", status: "Trạng thái", assignee_id: "Người nhận", assigner_id: "Người giao", priority: "Ưu tiên", due_date: "Hạn", due_at: "Giờ hạn", plan_start: "Lịch làm từ", plan_end: "Lịch làm đến",
   estimate_min: "Giờ ước lượng", list_id: "List", section_id: "Nhóm", parent_id: "Việc cha", approval: "Cần duyệt", meeting: "Thông tin họp", watcher_added: "Thêm người theo dõi", watcher_removed: "Bỏ người theo dõi",
   tag_added: "Thêm tag", tag_removed: "Bỏ tag", attachment_added: "Thêm đính kèm", attachment_removed: "Bỏ đính kèm", recurrence: "Lặp", due_request: "Xin dời hạn", "content:description": "Mô tả", "content:result": "Kết quả",
-  completed_at: "Hoàn thành lúc", cancel_reason: "Lý do huỷ", is_private: "Riêng tư", watchers: "Người theo dõi", tags: "Tag", current_approver_id: "Người duyệt hiện tại", row_id: "Dòng gắn", row_table_id: "Bảng của dòng gắn", attachments: "Đính kèm", description: "Mô tả",
+  completed_at: "Hoàn thành lúc", cancel_reason: "Lý do huỷ", is_private: "Riêng tư", watchers: "Người theo dõi", tags: "Tag", current_approver_id: "Người duyệt hiện tại", pending_approver_ids: "Người duyệt tiếp theo", row_id: "Dòng gắn", row_table_id: "Bảng của dòng gắn", attachments: "Đính kèm", description: "Mô tả",
 };
 
 /** What a task in the Inbox still lacks (design 2.1): a place, a priority (not for a meeting), a deadline, a receiver. A sub-task is placed by its parent. */

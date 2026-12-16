@@ -456,10 +456,13 @@ describe("form: clone, responses, transfer, trash", () => {
     const { registerDatahubTrash } = await import("../src/modules/datahub/trash");
     const { purgeTrash } = await import("@soe/db");
     registerDatahubTrash();
+    // a datahub holding a table a live form writes to is not deleted (v1.2): the form goes to the trash first and comes back after the purge
+    await a("form.form.delete", { form_id: x.id });
     await a("datahub.datahub.delete", { datahub_id: x.dh.id });
     await t.c.db.db.execute(sql`UPDATE dh_datahubs SET deleted_at = ${new Date(Date.now() - 8 * 86400_000)} WHERE /*scope:system*/ id = ${x.dh.id}::uuid`);
     await purgeTrash(t.c.db.db, 7);
     expect((await t.c.db.db.execute(sql`SELECT 1 FROM dh_tables WHERE /*scope:system*/ id = ${x.tableId}::uuid`)).rows).toHaveLength(0);
+    await a("form.form.restore", { form_id: x.id });
     const f = await a("form.form.get", { form_id: x.id });
     expect(f).toMatchObject({ state: "paused", state_reason: "table_deleted", response_count: 1 });
     expect((await t.c.executor.execute("form.public.get", { code: x.code }, { actor: null, requestId: randomUUID() }).catch((e) => e)) instanceof Error).toBe(true);

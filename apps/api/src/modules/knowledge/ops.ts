@@ -4,7 +4,9 @@ import { AppError } from "@soe/shared";
 import type { Executor } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { canReadLive, checkOnly, isReviewer, listMine, liveFilter, loadPost, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
-import { articleKind, ArticleFields, ARTICLE_TYPES, CATEGORIES } from "./kind";
+import { articleKind, ArticleFields, ARTICLE_TYPES, CATEGORIES, withBlocks } from "./kind";
+import type { ArticleContent } from "./kind";
+import { skillKind } from "../aihub/kind";
 import { noteOpened } from "../home/recent";
 import { updatedFilterInput } from "../publish/listing";
 import { relatedArticles, searchArticles, suggestTags } from "./search";
@@ -73,7 +75,15 @@ export function knowledgeOperations(cfg: Config, storage: StorageDriver) {
         ? ((await ctx.db.execute(sql`SELECT id, filename, content_type, size_bytes FROM files WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[]) AND status = 'ready' AND deleted_at IS NULL`)).rows as Record<string, unknown>[])
         : [];
       const [withCover] = await withCovers(covers(ctx), [coverSource(d.content as Record<string, unknown>)]);
-      return { ...d, cover_url: withCover!.cover_url, attachments: files.map((f) => ({ id: f.id, filename: f.filename, content_type: f.content_type, size_bytes: Number(f.size_bytes) })) };
+      // Published skills that cite this article as a source (redesign 16/12); only the ones the viewer can read.
+      const v = await viewerOf(ctx);
+      const used = (await ctx.db.execute(sql`SELECT p.id, p.live_title AS name, p.live_facets->>'display_name' AS display_name, p.live_facets->>'icon' AS icon FROM posts p
+        WHERE /*scope:system*/ ${liveFilter(v, skillKind)} AND p.live_facets->'knowledge_sources' @> ${JSON.stringify([i.id])}::jsonb ORDER BY p.download_count DESC, p.live_at DESC LIMIT 10`)).rows as Record<string, unknown>[];
+      return {
+        ...d, content: withBlocks(d.content as unknown as ArticleContent), cover_url: withCover!.cover_url,
+        attachments: files.map((f) => ({ id: f.id, filename: f.filename, content_type: f.content_type, size_bytes: Number(f.size_bytes) })),
+        used_by_skills: used.map((x) => ({ id: x.id, name: x.name, display_name: x.display_name || null, icon: x.icon ?? null })),
+      };
     },
   }),
   defineQuery({
