@@ -33,6 +33,14 @@ export interface AutoSummary {
   fail_streak: number;
   /** The trigger of the running version (the draft before it is published); the list prints its sentence from this. */
   trigger: { id: string; type: string; config: Record<string, unknown> } | null;
+  /** The first steps after the trigger, in the order the flow runs them (at most two); `node_count` says how many more there are. */
+  steps: { id: string; type: string; config: Record<string, unknown> }[];
+  /** A sample automation the tree got by itself. */
+  from_sample: boolean;
+  /** A never-published draft: how many cells `publish_check` still finds empty (null: published). */
+  fill_gaps: number | null;
+  /** When a running schedule automation fires next (null: not scheduled). */
+  next_run_at: string | null;
 }
 export interface AutoDetail extends AutoSummary {
   settings: AutomationSettings;
@@ -205,6 +213,7 @@ export interface PausedBrief {
 export interface AttentionGroup {
   key: string;
   count: number;
+  first_at: string;
   run_ids: string[];
   latest: RunOut;
   step_name: string | null;
@@ -234,6 +243,7 @@ export const auKeys = {
   runList: (p: Record<string, string | number | boolean | undefined>) => [AU, "runs", "list", p] as const,
   run: (id: string) => [AU, "runs", "one", id] as const,
   attention: [AU, "attention"] as const,
+  health: [AU, "health"] as const,
   connections: [AU, "connections"] as const,
   webhooks: (id: string) => [AU, "webhooks", id] as const,
   check: (id: string) => [AU, "check", id] as const,
@@ -249,6 +259,8 @@ export const useConnections = () => useQuery({ queryKey: auKeys.connections, que
 /** "Cần xử lý": failed runs not yet dismissed and automations that were paused. The count on the menu is both lists together. */
 export const useAttention = (enabled = true) =>
   useQuery({ queryKey: auKeys.attention, enabled, staleTime: 60_000, queryFn: () => api<Attention>("GET", `/automation-attention${qs({ limit: 200 })}`) });
+/** "312 lượt trong 24 giờ · 97% chạy tốt": counted by the server over the automations the viewer sees. */
+export const useHealth = () => useQuery({ queryKey: auKeys.health, staleTime: 60_000, queryFn: () => api<{ runs_24h: number; failed_24h: number; ok_percent: number | null }>("GET", "/automation-health") });
 export const attentionCount = (a: Attention | undefined): number => (a ? a.groups.length + a.paused.length : 0);
 
 /** One datahub list with its tables (names for the pickers and the node summaries). */

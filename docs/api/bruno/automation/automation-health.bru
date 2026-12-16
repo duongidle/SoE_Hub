@@ -1,0 +1,20 @@
+meta {
+  name: automation.automation.health
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-health
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Số lượt chạy 24 giờ qua, số lượt lỗi và tỉ lệ chạy tốt, chỉ tính các automation người xem thấy.
+  Quyền: `automation:automation:use`.
+}

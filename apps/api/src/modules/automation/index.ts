@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, AUTOMATION_FORMAT, AUTOMATION_KINDS, AUTOMATION_MAX_NODES, AutomationSettingsSchema, EMPTY_FLOW, RUN_STATUSES, toActorRef, type Flow, type RunStatus } from "@soe/shared";
-import { automations, automationVersions, newId, softDelete, versionedUpdate, type AutomationRow, type Executor } from "@soe/db";
+import { automationRuns, automations, automationVersions, newId, softDelete, versionedUpdate, type AutomationRow, type Executor } from "@soe/db";
 import { loadPrincipal, systemScope, type Principal } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
 import { defineCommand, defineQuery, type Registry } from "../../core/registry";
@@ -14,8 +14,10 @@ import { AUTOMATION_SETTINGS } from "./settings";
 import { canManage, load, visibleSql, who, type Ctx, type Who } from "./access";
 import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-catalog";
 import { isOperationAllowedForAutomation, operationGroupLabel, operationLabel } from "./policy";
-import { checkFlow, FlowIssueSchema, parseFlowStructure, type FlowIssue } from "./publish-check";
+import { checkFlow, FlowIssueSchema, parseFlowStructure, type CheckEnv, type FlowIssue } from "./publish-check";
 import { ensureWebhooks } from "./webhooks";
+import { SAMPLE_NAMES } from "./samples";
+import { nextScheduleRun, type ScheduleConfig } from "./maintenance";
 import { AUTOMATION_TEMPLATES, TEMPLATE_KEYS } from "./templates";
 import type { Config } from "../../config";
 
@@ -110,37 +112,79 @@ const Summary = z.object({
   fail_streak: z.number().int(),
   /** The trigger of the running version (the draft when it was never published): the list prints its sentence without loading each draft. */
   trigger: z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) }).nullable(),
+  /** The first steps after the trigger, in the order the flow runs them (at most `OUTLINE_STEPS`); the list draws them as chips, `node_count` says how many more there are. */
+  steps: z.array(z.object({ id: z.string(), type: z.string(), config: z.record(z.string(), z.unknown()) })),
+  /** A sample automation the tree got by itself (not one a person made). */
+  from_sample: z.boolean(),
+  /** For a draft that was never published: how many cells `publish_check` still finds empty (null: published, or not computed). */
+  fill_gaps: z.number().int().nullable(),
+  /** The next time a running automation with a schedule trigger fires (null: not scheduled, paused or draft). */
+  next_run_at: z.string().nullable(),
 });
 const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
 
 type TriggerOut = { id: string; type: string; config: Record<string, unknown> };
-async function publishedNumbers(db: Executor, rows: AutomationRow[]): Promise<Map<string, { version: number; trigger: TriggerOut | null }>> {
+const OUTLINE_STEPS = 2;
+const outNode = (n: { id: string; type: string; config?: unknown }): TriggerOut => ({ id: n.id, type: n.type, config: (n.config ?? {}) as Record<string, unknown> });
+/** The trigger and the first steps of a flow, in the order it runs them (the first branch first, a step is listed once). The list draws these as chips. */
+export function flowOutline(flow: Flow | null | undefined): { trigger: TriggerOut | null; steps: TriggerOut[] } {
+  const nodes = flow?.nodes ?? [];
+  const trig = nodes.find((x) => x.type.startsWith("trigger."));
+  if (!trig) return { trigger: null, steps: [] };
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const kids = new Map<string, string[]>();
+  for (const e of flow?.edges ?? []) kids.set(e.source, [...(kids.get(e.source) ?? []), e.target]);
+  const steps: TriggerOut[] = [];
+  const seen = new Set<string>([trig.id]);
+  const walk = (id: string) => {
+    for (const k of kids.get(id) ?? []) {
+      if (steps.length >= OUTLINE_STEPS) return;
+      const n = byId.get(k);
+      if (!n || seen.has(k)) continue;
+      seen.add(k);
+      steps.push(outNode(n));
+      walk(k);
+    }
+  };
+  walk(trig.id);
+  return { trigger: outNode(trig), steps };
+}
+const SCHEDULE_FREQUENCIES = ["hourly", "daily", "weekly", "monthly"];
+function nextRunOf(a: AutomationRow, t: TriggerOut | null): string | null {
+  if (a.status !== "active" || !a.publishedVersionId) return null;
+  if (t?.type !== "trigger.schedule" || !SCHEDULE_FREQUENCIES.includes(String(t.config.frequency))) return null;
+  return nextScheduleRun(t.config as unknown as ScheduleConfig)?.toISOString() ?? null;
+}
+async function publishedNumbers(db: Executor, rows: AutomationRow[]): Promise<Map<string, { version: number; outline: ReturnType<typeof flowOutline> }>> {
   const ids = rows.map((r) => r.publishedVersionId).filter((x): x is string => !!x);
   if (!ids.length) return new Map();
-  const r = await db.execute(sql`SELECT id, version, (SELECT jsonb_build_object('id', n ->> 'id', 'type', n ->> 'type', 'config', coalesce(n -> 'config', '{}'::jsonb)) FROM jsonb_array_elements(flow -> 'nodes') n WHERE n ->> 'type' LIKE 'trigger.%' LIMIT 1) AS trigger
-    FROM automation_versions WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
-  return new Map((r.rows as { id: string; version: number; trigger: TriggerOut | null }[]).map((x) => [x.id, { version: x.version, trigger: x.trigger }]));
+  const r = await db.execute(sql`SELECT id, version, flow FROM automation_versions WHERE /*scope:system*/ id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
+  return new Map((r.rows as { id: string; version: number; flow: Flow }[]).map((x) => [x.id, { version: x.version, outline: flowOutline(x.flow) }]));
 }
-const draftTrigger = (a: AutomationRow): TriggerOut | null => {
-  const n = ((a.draft as Flow | null)?.nodes ?? []).find((x) => x.type.startsWith("trigger."));
-  return n ? { id: n.id, type: n.type, config: (n.config ?? {}) as Record<string, unknown> } : null;
-};
 const nodeCount = (a: AutomationRow): number => ((a.draft as Flow | null)?.nodes?.length ?? 0);
-async function summaries(db: Executor, rows: AutomationRow[]) {
+/** `env` (the list passes it) lets a never-published draft say how many cells are still empty; without it `fill_gaps` is null. */
+async function summaries(db: Executor, rows: AutomationRow[], env?: CheckEnv) {
   const nums = await publishedNumbers(db, rows);
   const stats = await runStats(db, rows.map((r) => r.id));
   const recent = await recentRuns(db, rows.map((r) => r.id));
   const names = await namesOf(db, [...new Set(rows.flatMap((r) => [r.ownerUserId ?? r.treeManagerId]).filter((x): x is string => !!x))]);
-  return rows.map((a) => ({
+  return rows.map((a) => {
+    const o = (a.publishedVersionId ? nums.get(a.publishedVersionId)?.outline : null) ?? flowOutline(a.draft as Flow | null);
+    return {
     id: a.id, kind: a.kind as "tree" | "personal", name: a.name, description: a.description, status: a.status as "draft" | "active" | "paused", paused_reason: a.pausedReason,
     owner_user_id: a.ownerUserId, tree_manager_id: a.treeManagerId, owner_name: names.get((a.ownerUserId ?? a.treeManagerId)!)?.full_name ?? null,
     node_count: nodeCount(a), published_version: a.publishedVersionId ? (nums.get(a.publishedVersionId)?.version ?? null) : null, version: a.version,
-    trigger: (a.publishedVersionId ? nums.get(a.publishedVersionId)?.trigger : null) ?? draftTrigger(a),
+    trigger: o.trigger,
+    steps: o.steps,
+    from_sample: a.kind === "tree" && SAMPLE_NAMES.includes(a.name),
+    next_run_at: nextRunOf(a, o.trigger),
+    fill_gaps: env && !a.publishedVersionId && nodeCount(a) > 0 ? checkFlow(a.draft, env, a.kind as "tree" | "personal").length : null,
     created_at: iso(a.createdAt)!, updated_at: iso(a.updatedAt)!,
     last_run_at: stats.get(a.id)?.last ?? null, failed_24h: stats.get(a.id)?.failed ?? 0, runs_24h: stats.get(a.id)?.runs ?? 0,
     recent_runs: recent.get(a.id) ?? [],
     fail_streak: failStreak(recent.get(a.id) ?? []),
-  }));
+    };
+  });
 }
 /** The latest run and the failures of 24 hours of many automations, in one grouped query (no query per automation). A "no match" run (a trigger that looked at a row and let it go) is not a run people see. */
 async function runStats(db: Executor, ids: string[]): Promise<Map<string, { last: string | null; failed: number; runs: number }>> {
@@ -213,7 +257,32 @@ export const automationOperations = (registry: () => Registry, config: Config) =
         if (i.scope === "tree") cond.push(eq(automations.kind, "tree"));
         if (i.status) cond.push(eq(automations.status, i.status));
         const rows = await ctx.db.select().from(automations).where(and(...cond)).orderBy(desc(automations.updatedAt), desc(automations.id)).limit(i.limit ?? 200);
-        return { items: await summaries(ctx.db, rows), nextCursor: null, total: rows.length };
+        return { items: await summaries(ctx.db, rows, env), nextCursor: null, total: rows.length };
+      },
+    }),
+
+    defineQuery({
+      name: "automation.automation.health",
+      summary: "Số lượt chạy 24 giờ qua và tỉ lệ chạy tốt, chỉ tính các automation tôi thấy.",
+      description: "`ok_percent` = lượt xong / (lượt xong + lượt lỗi), làm tròn; null khi chưa có lượt nào xong hay lỗi. Lượt bỏ qua (trigger xem dòng rồi bỏ) không tính.",
+      permission: PERM,
+      aiAllowed: true,
+      input: z.object({}),
+      output: z.object({ runs_24h: z.number().int(), failed_24h: z.number().int(), ok_percent: z.number().int().nullable() }),
+      http: { method: "GET", path: "/automation-health" },
+      handler: async (ctx) => {
+        const w = await who(ctx);
+        const [r] = await ctx.db
+          .select({
+            runs: sql<number>`count(*)::int`,
+            ok: sql<number>`(count(*) FILTER (WHERE ${automationRuns.status} = 'succeeded'))::int`,
+            failed: sql<number>`(count(*) FILTER (WHERE ${automationRuns.status} = 'failed'))::int`,
+          })
+          .from(automationRuns)
+          .innerJoin(automations, eq(automations.id, automationRuns.automationId))
+          .where(and(systemScope(), isNull(automations.deletedAt), visibleSql(w), sql`${automationRuns.createdAt} > now() - interval '24 hours'`, sql`NOT (${automationRuns.status} = 'skipped' AND ${automationRuns.reason} = ${NO_MATCH_REASON})`));
+        const done = (r?.ok ?? 0) + (r?.failed ?? 0);
+        return { runs_24h: r?.runs ?? 0, failed_24h: r?.failed ?? 0, ok_percent: done ? Math.round(((r?.ok ?? 0) * 100) / done) : null };
       },
     }),
 

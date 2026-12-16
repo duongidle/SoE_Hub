@@ -285,7 +285,7 @@ export const automationRunOperations = (registry: () => Registry) => [
     aiAllowed: true,
     input: z.object({ limit: z.coerce.number().int().min(1).max(200).default(100) }),
     output: z.object({
-      groups: z.array(z.object({ key: z.string(), count: z.number().int(), run_ids: z.array(Id), latest: RunOut, step_name: z.string().nullable(), error_code: z.string().nullable(), hint: HintOut })),
+      groups: z.array(z.object({ key: z.string(), count: z.number().int(), first_at: z.string(), run_ids: z.array(Id), latest: RunOut, step_name: z.string().nullable(), error_code: z.string().nullable(), hint: HintOut })),
       paused: z.array(z.object({ id: Id, name: z.string(), kind: z.enum(["tree", "personal"]), paused_reason: z.string().nullable(), updated_at: z.string() })),
     }),
     http: { method: "GET", path: "/automation-attention" },
@@ -320,7 +320,7 @@ export const automationRunOperations = (registry: () => Registry) => [
       const latest = await runOuts(ctx.db, top.map((g) => g.rows[0]!));
       const paused = await ctx.db.select().from(automations).where(and(systemScope(), isNull(automations.deletedAt), visibleSql(w), eq(automations.status, "paused"))).orderBy(desc(automations.updatedAt)).limit(i.limit);
       return {
-        groups: top.map((g, n) => ({ key: g.key, count: g.rows.length, run_ids: g.rows.map((x) => x.run.id), latest: latest[n]!, step_name: g.step_name, error_code: g.error_code, hint: g.error_code ? fixHint({ code: g.error_code }) : null })),
+        groups: top.map((g, n) => ({ key: g.key, count: g.rows.length, first_at: iso(g.rows[g.rows.length - 1]!.run.createdAt)!, run_ids: g.rows.map((x) => x.run.id), latest: latest[n]!, step_name: g.step_name, error_code: g.error_code, hint: g.error_code ? fixHint({ code: g.error_code }) : null })),
         paused: paused.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "tree" | "personal", paused_reason: a.pausedReason, updated_at: iso(a.updatedAt)! })),
       };
     },

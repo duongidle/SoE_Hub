@@ -17,6 +17,30 @@ export function formatAbsolute(v: string | Date | null | undefined): string {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+/** A clock time for a moment today ("08:40"), else with its date ("15/12 08:40"). Cards say "lúc 08:40" from it. */
+export function formatClock(v: string | Date | null | undefined, now: Date = new Date()): string {
+  if (!v) return "—";
+  const d = typeof v === "string" ? new Date(v) : v;
+  if (Number.isNaN(d.getTime())) return "—";
+  const p = parts(d);
+  return dayKey(d) === dayKey(now) ? `${p.hour}:${p.minute}` : `${p.day}/${p.month} ${p.hour}:${p.minute}`;
+}
+
+const WEEKDAY_VI = ["Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"];
+/** A coming moment for reading: "08:00 hôm nay", "08:00 ngày mai", "09:00 thứ Hai" (within a week), else "dd/mm HH:mm". */
+export function formatUpcoming(v: string | Date | null | undefined, now: Date = new Date()): string {
+  if (!v) return "—";
+  const d = typeof v === "string" ? new Date(v) : v;
+  if (Number.isNaN(d.getTime())) return "—";
+  const p = parts(d);
+  const clock = `${p.hour}:${p.minute}`;
+  const days = dayKey(d) - dayKey(now);
+  if (days === 0) return `${clock} hôm nay`;
+  if (days === 1) return `${clock} ngày mai`;
+  if (days > 1 && days < 7) return `${clock} ${WEEKDAY_VI[new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day))).getUTCDay()]}`;
+  return `${p.day}/${p.month} ${clock}`;
+}
+
 const dayKey = (d: Date) => {
   const p = parts(d);
   return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)) / 86_400_000;
