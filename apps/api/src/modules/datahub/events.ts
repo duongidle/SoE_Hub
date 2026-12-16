@@ -110,6 +110,25 @@ export const datahubEvents: EventDef[] = [
     audience: (p: { recipient_id: string }) => ({ users: [p.recipient_id] }),
   },
   {
+    name: "datahub.template.changed",
+    version: 1,
+    description:
+      "Cấu trúc một bảng template đổi do người sửa (tạo, sửa, lưu trữ, khôi phục template; thêm, sửa, đổi kiểu, bỏ, khôi phục cột, gắn vai trò cột). Mỗi lệnh một sự kiện; việc hệ thống tự làm (đồng bộ, bù dữ liệu) không phát. " +
+      "Dùng để báo Manager khi người khác sửa template của cây. Không chứa giá trị ô.",
+    schema: z.object({
+      template_id: z.uuid(),
+      template_name: z.string(),
+      manager_id: z.uuid(),
+      leader_id: z.uuid().nullable(),
+      scope: z.enum(["tree", "team"]),
+      role_set: z.string().nullable(),
+      change: z.enum(["created", "updated", "archived", "restored", "column_created", "column_updated", "column_type_changed", "column_deleted", "column_restored", "column_role_set"]),
+      column: z.string().nullable(),
+      actor: z.uuid(),
+    }),
+    audience: () => null,
+  },
+  {
     name: "datahub.share.changed",
     version: 1,
     description: "Chia sẻ datahub hoặc bảng được thêm, đổi quyền hoặc gỡ.",

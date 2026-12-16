@@ -8,6 +8,7 @@ import { createNotificationSubscriber } from "../modules/notification";
 import { createPushSubscriber } from "../modules/notification/push";
 import { nextTaskSubscriber } from "../modules/workspace/next-task";
 import { automationMatcher } from "../modules/automation";
+import { dealNotifyCacheSubscriber } from "../modules/deal/notify";
 import { createGcalSubscriber } from "../modules/workspace/google/task-calendar";
 import type { Config } from "../config";
 
@@ -38,5 +39,5 @@ export function createSseFanout(events: EventRegistry): Subscriber {
 
 /** Subscribers of the worker. Later modules append theirs (formula recalculation, Automation, webhooks). */
 export function defaultSubscribers(events: EventRegistry, authSecret: string, config?: Config): Subscriber[] {
-  return [...(config ? [createGcalSubscriber(config)] : []), createNotificationSubscriber(authSecret), createPushSubscriber(), createSseFanout(events), sqlViewSubscriber, formulaSubscriber, refillSubscriber, mergeSubscriber, templateSubscriber, metricCacheSubscriber, nextTaskSubscriber, automationMatcher];
+  return [...(config ? [createGcalSubscriber(config)] : []), createNotificationSubscriber(authSecret), createPushSubscriber(), createSseFanout(events), sqlViewSubscriber, formulaSubscriber, refillSubscriber, mergeSubscriber, templateSubscriber, metricCacheSubscriber, nextTaskSubscriber, automationMatcher, dealNotifyCacheSubscriber];
 }

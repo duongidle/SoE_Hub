@@ -12,6 +12,7 @@ import { activeLocks } from "../datahub/period-guard";
 import { rowFromDb } from "../datahub/table-schema";
 import { userIdsOf } from "../datahub/user-values";
 import { ROW_EVENTS, Id } from "../datahub/shared";
+import { PERIOD_CHANGED_EVENT } from "./events";
 import type { PersonEntry, SelectOption, Stored } from "../datahub/types";
 import { COM_ATTR, cellOf, cells, confirmReceivedBatch, confirmed, idsOf, receivedUnconfirmed, loadTree, numOf, optionByMeaning, readRows, roleCol, statusMeaning, write, type Ctx, type RowData, type T, type Tree } from "./payments";
 
@@ -279,7 +280,7 @@ export const periodOperations = [
       "Tiền về có ngày thuộc tháng đã chốt vào kỳ đang mở (`Về muộn`); điều chỉnh com vào kỳ đang mở. Dòng AI/API nhập chưa `Đã kiểm` được đánh dấu đã kiểm khi chốt (ghi vào nhật ký kèm kênh gọi). Công thức chưa tính xong thì lỗi `conflict` (`recalc_pending`), thử lại sau. Cần `Idempotency-Key`.",
     permission: "deal:period:lock",
     aiAllowed: false,
-    emits: ROW_EVENTS,
+    emits: [...ROW_EVENTS, PERIOD_CHANGED_EVENT],
     input: z.object({ month, close_anyway: z.boolean().default(false), stale_days: z.number().int().min(1).max(365).default(30) }),
     output: z.object({ month: z.string(), lock_ids: z.array(Id), closed_ledger_ids: z.array(Id), blank_com_ids: z.array(Id), checked_on_close: z.number().int(), pending: z.number().int() }),
     http: { method: "POST", path: "/deal/periods/close", status: 200 },
@@ -333,6 +334,7 @@ export const periodOperations = [
         lockIds.push(l.id);
       }
       ctx.audit({ type: "deal_period", id: lockIds[0]!, details: { operation: "close", month: i.month, lines: mine.length, blank_com: blank.length, pending: items.length, checked_on_close: checked, via: actor.via, connection_id: actor.connectionId } });
+      await ctx.emit(PERIOD_CHANGED_EVENT, { aggregateType: "deal_period", aggregateId: lockIds[0]!, payload: { manager_id: tree.managerId, month: i.month, op: "closed" } });
       return { month: i.month, lock_ids: lockIds, closed_ledger_ids: mine.map((l) => l.id), blank_com_ids: blank, checked_on_close: checked, pending: items.length };
     },
   }),
@@ -343,7 +345,7 @@ export const periodOperations = [
     description: "Chỉ Manager của cây, không cần người thứ hai duyệt. Dùng để sửa Status, Closing date hoặc chuyển vai trò cột. Dòng Sổ com `Đã chốt` vẫn đứng yên; chênh lệch đi qua `commission.adjust`. Cần `Idempotency-Key`.",
     permission: "deal:period:lock",
     aiAllowed: false,
-    emits: ROW_EVENTS,
+    emits: [...ROW_EVENTS, PERIOD_CHANGED_EVENT],
     input: z.object({ month, reason: z.string().trim().min(1, "Cần ghi lý do mở lại kỳ.").max(500) }),
     output: z.object({ month: z.string(), lock_ids: z.array(Id) }),
     http: { method: "POST", path: "/deal/periods/reopen", status: 200 },
@@ -356,6 +358,7 @@ export const periodOperations = [
       }
       if (!ids.length) throw new AppError("not_found", `${label(i.month)} chưa chốt.`, { reason: "period_not_closed" });
       ctx.audit({ type: "deal_period", id: ids[0]!, details: { operation: "reopen", month: i.month, reason: i.reason } });
+      await ctx.emit(PERIOD_CHANGED_EVENT, { aggregateType: "deal_period", aggregateId: ids[0]!, payload: { manager_id: tree.managerId, month: i.month, op: "reopened" } });
       return { month: i.month, lock_ids: ids };
     },
   }),

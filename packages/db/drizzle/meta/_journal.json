@@ -491,6 +491,13 @@
       "when": 1798495800000,
       "tag": "0069_skill_downloads",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798495900000,
+      "tag": "0070_notification_digest_schedule",
+      "breakpoints": true
     }
   ]
 }

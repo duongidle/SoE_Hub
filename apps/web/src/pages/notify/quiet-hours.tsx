@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, ErrorText, Input } from "@/components/ui/form";
+import { Button, ErrorText } from "@/components/ui/form";
 import { SettingsRow } from "@/components/ui/settings-rows";
 import { Toggle } from "@/components/ui/settings-rows";
+import { TimeSelect } from "@/components/ui/time-select";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { checkQuiet, QUIET_DAYS, type Quiet } from "./quiet-model";
+import { checkQuiet, type Quiet } from "./quiet-model";
+import { WeekdayChecks } from "./weekday-checks";
 
 const KEY = ["prefs", "notify.quiet"] as const;
 
@@ -29,16 +31,14 @@ export function QuietHours() {
   return (
     <>
       <SettingsRow label="Giờ yên lặng" hint="Không đẩy về máy trong giờ này. Thông báo vẫn vào chuông; loại quan trọng, nhắc hẹn và nhắc hạn vẫn được đẩy." testid="quiet-card">
-        <Input type="time" value={v.from} disabled={!v.enabled} onChange={(e) => set({ from: e.target.value })} aria-label="Yên lặng từ" className="!w-28" data-testid="quiet-from" />
+        <TimeSelect value={v.from} disabled={!v.enabled} onChange={(t) => set({ from: t })} aria-label="Yên lặng từ" data-testid="quiet-from" />
         <span aria-hidden>đến</span>
-        <Input type="time" value={v.to} disabled={!v.enabled} onChange={(e) => set({ to: e.target.value })} aria-label="Yên lặng đến" className="!w-28" data-testid="quiet-to" />
+        <TimeSelect value={v.to} disabled={!v.enabled} onChange={(t) => set({ to: t })} aria-label="Yên lặng đến" data-testid="quiet-to" />
         <Toggle label="Không đẩy thông báo vào giờ yên lặng" checked={v.enabled} onChange={(on) => set({ enabled: on })} testid="quiet-enabled" />
       </SettingsRow>
       {v.enabled && (
         <SettingsRow label="Cả ngày yên lặng" hint="Những ngày không đẩy gì về máy" stack>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="Cả ngày yên lặng">
-            {QUIET_DAYS.map((d) => <label key={d.day} className="flex min-h-9 items-center gap-1.5"><input type="checkbox" checked={v.days.includes(d.day)} onChange={(e) => set({ days: e.target.checked ? [...v.days, d.day] : v.days.filter((x) => x !== d.day) })} data-testid={`quiet-day-${d.day}`} />{d.label}</label>)}
-          </div>
+          <WeekdayChecks days={v.days} onChange={(d) => set({ days: d })} label="Cả ngày yên lặng" testid="quiet-day" />
         </SettingsRow>
       )}
       {(draft !== null || problem || save.error) && (

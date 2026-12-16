@@ -10,6 +10,7 @@ import type { ListOutput } from "../../core/types";
 import { CODE_TTL_HOURS } from "../auth/codes";
 import { NOTIFICATION_TYPES } from "./catalog";
 import { notificationActionOperations, openNow, resolveActions } from "./actions";
+import { DIGEST_ALL_DAYS, DIGEST_DEFAULT_AT, DigestAt, DigestAtOut, DigestDays, DigestDaysOut, forgetDigestChecked } from "./digest-schedule";
 import { defsForEvent, deliverEvent, notificationDefs, resolversForEvent } from "./notify";
 
 import "./reminders";
@@ -20,10 +21,19 @@ export { reminderOperations, runDueReminders } from "./reminders";
 export { pushOperations } from "./push";
 export { announcementOperations } from "./announcements";
 
-/** Settings of a person; no row = defaults (nothing off, digest on). The morning digest (6A2) reads `morningDigest`. */
-export async function readSettings(db: Db, userId: string): Promise<{ disabledTypes: string[]; pushDisabledTypes: string[]; morningDigest: boolean }> {
+/** Settings of a person; no row = defaults (nothing off, digest on at 08:00 every day). The morning digest (6A2) reads its own columns in SQL. */
+export async function readSettings(
+  db: Db,
+  userId: string,
+): Promise<{ disabledTypes: string[]; pushDisabledTypes: string[]; morningDigest: boolean; morningDigestAt: string; morningDigestDays: number[] }> {
   const [r] = await db.select().from(notificationSettings).where(and(ownedBy(notificationSettings.userId, userId))).limit(1);
-  return { disabledTypes: r?.disabledTypes ?? [], pushDisabledTypes: r?.pushDisabledTypes ?? [], morningDigest: r?.morningDigest ?? true };
+  return {
+    disabledTypes: r?.disabledTypes ?? [],
+    pushDisabledTypes: r?.pushDisabledTypes ?? [],
+    morningDigest: r?.morningDigest ?? true,
+    morningDigestAt: r?.morningDigestAt ?? DIGEST_DEFAULT_AT,
+    morningDigestDays: r?.morningDigestDays ?? DIGEST_ALL_DAYS,
+  };
 }
 
 /** Days a read notification is kept, and an unread one (design module6 2.2; constants for now, Admin setting later). */
@@ -58,8 +68,8 @@ export const notificationEvents: EventDef[] = [
   {
     name: "notification.notification.created",
     version: 1,
-    description: "Một thông báo mới cho một người (chuông cập nhật qua SSE).",
-    schema: z.object({ notification_id: z.uuid(), user_id: z.uuid(), type: z.string(), priority: z.string().optional() }),
+    description: "Một thông báo mới cho một người, hoặc một thông báo gộp được viết lại (`merged`: true; chuông cập nhật qua SSE, không đẩy tới thiết bị).",
+    schema: z.object({ notification_id: z.uuid(), user_id: z.uuid(), type: z.string(), priority: z.string().optional(), merged: z.boolean().optional() }),
     audience: (p: { user_id: string }) => ({ users: [p.user_id] }),
   },
   {
@@ -249,12 +259,14 @@ export const notificationOperations = [
 
   defineQuery({
     name: "notification.settings.get",
-    summary: "Cài đặt thông báo của mình: loại nào đang tắt và bản tin buổi sáng.",
+    summary: "Cài đặt thông báo của mình: loại nào đang tắt và bản tin buổi sáng (bật/tắt, giờ, các ngày).",
     permission: "notification:manage",
     aiAllowed: true,
     input: z.object({}),
     output: z.object({
       morning_digest: z.boolean(),
+      morning_digest_at: DigestAtOut,
+      morning_digest_days: DigestDaysOut,
       types: z.array(z.object({ type: z.string(), category: z.string(), label: z.string(), description: z.string(), mandatory: z.boolean(), enabled: z.boolean(), push: z.boolean() })),
     }),
     http: { method: "GET", path: "/notifications/settings" },
@@ -262,18 +274,18 @@ export const notificationOperations = [
       const s = await readSettings(ctx.db, ctx.actor.userId);
       const off = new Set(s.disabledTypes);
       const pushOff = new Set(s.pushDisabledTypes);
-      return { morning_digest: s.morningDigest, types: notificationDefs().filter((d) => d.on || d.listed).map((d) => ({ type: d.type, category: d.category, label: d.label, description: d.description, mandatory: !!d.mandatory, enabled: !!d.mandatory || !off.has(d.type), push: !pushOff.has(d.type) })) };
+      return { morning_digest: s.morningDigest, morning_digest_at: s.morningDigestAt, morning_digest_days: s.morningDigestDays, types: notificationDefs().filter((d) => d.on || d.listed).map((d) => ({ type: d.type, category: d.category, label: d.label, description: d.description, mandatory: !!d.mandatory, enabled: !!d.mandatory || !off.has(d.type), push: !pushOff.has(d.type) })) };
     },
   }),
 
   defineCommand({
     name: "notification.settings.set",
-    summary: "Tắt hoặc bật loại thông báo (trừ loại bắt buộc) và bản tin buổi sáng.",
+    summary: "Tắt hoặc bật loại thông báo (trừ loại bắt buộc) và bản tin buổi sáng (bật/tắt, giờ gửi bước 15 phút, các ngày trong tuần).",
     permission: "notification:manage",
     aiAllowed: true,
     audit: "none",
-    input: z.object({ disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại tắt."), push_disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại không đẩy tới thiết bị (Web Push); chuông vẫn nhận."), morning_digest: z.boolean().optional() }),
-    output: z.object({ morning_digest: z.boolean(), disabled_types: z.array(z.string()), push_disabled_types: z.array(z.string()) }),
+    input: z.object({ disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại tắt."), push_disabled_types: z.array(z.string().max(80)).max(100).optional().describe("Danh sách đầy đủ các loại không đẩy tới thiết bị (Web Push); chuông vẫn nhận."), morning_digest: z.boolean().optional(), morning_digest_at: DigestAt.optional(), morning_digest_days: DigestDays.optional() }),
+    output: z.object({ morning_digest: z.boolean(), morning_digest_at: DigestAtOut, morning_digest_days: DigestDaysOut, disabled_types: z.array(z.string()), push_disabled_types: z.array(z.string()) }),
     http: { method: "PUT", path: "/notifications/settings" },
     handler: async (ctx, i) => {
       const known = new Map(notificationDefs().map((d) => [d.type, d]));
@@ -290,11 +302,16 @@ export const notificationOperations = [
       const disabled = i.disabled_types ? [...new Set(i.disabled_types)] : cur.disabledTypes;
       const pushDisabled = i.push_disabled_types ? [...new Set(i.push_disabled_types)] : cur.pushDisabledTypes;
       const digest = i.morning_digest ?? cur.morningDigest;
+      const digestAt = i.morning_digest_at ?? cur.morningDigestAt;
+      const digestDays = i.morning_digest_days ? [...i.morning_digest_days].sort((a, b) => a - b) : cur.morningDigestDays;
+      const row = { disabledTypes: disabled, pushDisabledTypes: pushDisabled, morningDigest: digest, morningDigestAt: digestAt, morningDigestDays: digestDays };
       await ctx.db
         .insert(notificationSettings)
-        .values({ userId: ctx.actor.userId, disabledTypes: disabled, pushDisabledTypes: pushDisabled, morningDigest: digest })
-        .onConflictDoUpdate({ target: notificationSettings.userId, set: { disabledTypes: disabled, pushDisabledTypes: pushDisabled, morningDigest: digest, updatedAt: sql`now()` } });
-      return { morning_digest: digest, disabled_types: disabled, push_disabled_types: pushDisabled };
+        .values({ userId: ctx.actor.userId, ...row })
+        .onConflictDoUpdate({ target: notificationSettings.userId, set: { ...row, updatedAt: sql`now()` } });
+      // A new time or new days, or the digest switched on: a person the job already found empty today is looked at again by a later run of today.
+      if ((digest && !cur.morningDigest) || digestAt !== cur.morningDigestAt || digestDays.join(",") !== cur.morningDigestDays.join(",")) await forgetDigestChecked(ctx.db, ctx.actor.userId);
+      return { morning_digest: digest, morning_digest_at: digestAt, morning_digest_days: digestDays, disabled_types: disabled, push_disabled_types: pushDisabled };
     },
   }),
 ];
