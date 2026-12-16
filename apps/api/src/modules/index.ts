@@ -18,6 +18,7 @@ import { formOperations } from "./form";
 import { onboardingEvents, onboardingOperations } from "./onboarding";
 import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
+import { setOperations } from "./aihub/sets";
 import { feedbackOperations } from "./feedback";
 import { automationConnectionOperations, automationEvents, automationOperations, automationRunOperations, automationWebhookOperations } from "./automation";
 import { workspaceCommentOperations, workspaceDueOperations, workspaceEvents, workspaceFieldOperations, inboxPrefsOperations, workspaceFlowOperations, workspaceListOperations, workspaceOperations, workspaceTemplateOperations, workspaceVersionOperations, workspaceViewOperations, workspaceFilterOperations, workspacePersonalOperations, workspaceWorkloadOperations, workspaceHealthOperations, workspaceDepartedOperations, workspaceMetricSourceOperations, workspaceDocOperations, workspaceGoogleOperations, registerWorkspaceTrash } from "./workspace";
@@ -57,6 +58,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...publishOperations(deps.config, deps.storage),
     ...knowledgeOperations(deps.config, deps.storage),
     ...aihubOperations,
+    ...setOperations(),
     ...feedbackOperations(deps.config, deps.storage),
     ...automationOperations(() => registry, deps.config),
     ...automationConnectionOperations(deps.config),

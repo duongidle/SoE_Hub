@@ -762,6 +762,18 @@ const skillGet: ToolDef = {
   },
 };
 
+const skillSets: ToolDef = {
+  name: "skill_sets",
+  description: "Skill sets of the AI Hub (role-based bundles, e.g. for a new salesperson): name, description, and the skills in order (only those you can read). Install one with skill_get per skill.",
+  inputSchema: OBJ({}),
+  annotations: { readOnlyHint: true, title: "Skill sets" },
+  need: { menus: ["aihub"], access: "read" },
+  async run(ctx) {
+    const r = (await ctx.callRaw("skill.set.list", {})) as { items: Obj[] };
+    return { items: r.items.map((s) => ({ id: s.id, name: s.name, description: s.description, skill_count: s.skill_count, skills: s.skills })) };
+  },
+};
+
 const skillSubmit: ToolDef = {
   name: "skill_submit",
   description: "Create or change your AI Hub skill and send it for review. files = the whole package [{path, content, encoding?}], with SKILL.md at the root (YAML header with name and description). check_only:true only runs the checks (nothing saved): fix the errors [{code,message,path,hint}], then send for real. With id: patches that skill.",
@@ -793,5 +805,5 @@ const skillSubmit: ToolDef = {
 };
 
 export function selectiveTools(): ToolDef[] {
-  return [dealsList, dealGet, dealMetrics, rowsQuery, rowsWrite, metricsQuery, reminderCreate, notificationsList, formGet, formSave, formResponses, knowledgeSearch, knowledgeGet, knowledgePath, knowledgeMarkRead, knowledgeSubmit, skillSearch, skillGet, skillSubmit, reviewQueueTool, reviewGetTool, reviewDecideTool, ...workspaceTools()];
+  return [dealsList, dealGet, dealMetrics, rowsQuery, rowsWrite, metricsQuery, reminderCreate, notificationsList, formGet, formSave, formResponses, knowledgeSearch, knowledgeGet, knowledgePath, knowledgeMarkRead, knowledgeSubmit, skillSearch, skillGet, skillSets, skillSubmit, reviewQueueTool, reviewGetTool, reviewDecideTool, ...workspaceTools()];
 }

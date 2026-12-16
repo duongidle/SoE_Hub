@@ -1,0 +1,20 @@
+meta {
+  name: skill.hub.summary
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/aihub/summary
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Số liệu đầu trang AI Hub: tổng skill đang xuất bản tôi thấy, số người đang dùng (người tải skill, không trùng), số skill Team chọn.
+  Quyền: `aihub:skill:read`.
+}

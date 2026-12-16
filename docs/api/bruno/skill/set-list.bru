@@ -1,0 +1,24 @@
+meta {
+  name: skill.set.list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/aihub/sets
+  body: none
+  auth: none
+}
+
+params:query {
+  ~manage: false
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Bộ skill theo vai trò (AI Hub): tên, mô tả, tông màu, tối đa 3 icon, số skill và danh sách skill tôi đọc được, theo thứ tự. Bộ không có skill nào tôi đọc được thì ẩn.
+  Quyền: `aihub:skill:read`.
+}

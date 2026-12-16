@@ -1,0 +1,28 @@
+meta {
+  name: skill.package.team_pick
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/aihub/skills/{{id}}/team-pick
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "pick": true
+  }
+}
+
+docs {
+  Bật hoặc tắt nhãn "Team chọn" của một skill đang xuất bản. Admin và người duyệt AI Hub.
+  Quyền: `aihub:skill:read`.
+}

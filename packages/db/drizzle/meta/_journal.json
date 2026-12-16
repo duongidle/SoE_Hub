@@ -512,6 +512,13 @@
       "when": 1798755000000,
       "tag": "0072_reading_paths_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798755100000,
+      "tag": "0073_skill_sets_team_pick",
+      "breakpoints": true
     }
   ]
 }

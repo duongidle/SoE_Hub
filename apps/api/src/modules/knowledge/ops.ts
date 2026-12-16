@@ -8,7 +8,7 @@ import { articleKind, ArticleFields, ARTICLE_TYPES, CATEGORIES, withBlocks } fro
 import type { ArticleContent } from "./kind";
 import { skillKind } from "../aihub/kind";
 import { noteOpened } from "../home/recent";
-import { updatedFilterInput } from "../publish/listing";
+import { boolQ, updatedFilterInput } from "../publish/listing";
 import { relatedArticles, searchArticles, suggestTags } from "./search";
 import { pathOperations, positionOf, readableLive } from "./paths";
 import { aiOf } from "../publish/ai-fields";
@@ -24,8 +24,6 @@ const offsetOf = (cursor: string | undefined): number => {
   return n;
 };
 const k = articleKind;
-/** A query-string boolean: "false" and "0" are false (z.coerce.boolean() would read them as true). */
-const boolQ = z.preprocess((x) => (x === "false" || x === "0" ? false : x === "true" || x === "1" ? true : x), z.boolean());
 const fieldsOf = (i: Record<string, unknown>) => {
   const { id: _id, post_version: _pv, check_only: _co, ...fields } = i;
   return fields;

@@ -5,13 +5,14 @@ import { AppError } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { checkOnly, liveFilter, listMine, POST_STATES, readPost, saveDraft, submit, viewerOf } from "../publish/engine";
-import { updatedFilterInput, updatedOrder, updatedWhere, type UpdatedFilter } from "../publish/listing";
+import { boolQ, updatedFilterInput, updatedOrder, updatedWhere, type UpdatedFilter } from "../publish/listing";
 import { snippetHtml, tsQueryOf } from "../knowledge/search";
 import { articleKind } from "../knowledge/kind";
 import { CLIENTS, GROUPS, skillKind, SkillFields, skillMd, withExtras } from "./kind";
 import type { SkillContent } from "./kind";
 import { fileKind, packZip, unpackZip, ZIP_B64_MAX } from "./package";
 import { aiOf } from "../publish/ai-fields";
+import { recordDownload } from "./downloads";
 
 const Id = z.uuid();
 const k = skillKind;
@@ -38,10 +39,15 @@ async function pageExtras(ctx: HandlerCtx, id: string, c: SkillContent): Promise
   const users = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM skill_downloads WHERE /*scope:system*/ post_id = ${id}::uuid`)).rows[0] as Raw | undefined;
   const recent = (await ctx.db.execute(sql`SELECT u.id, u.full_name FROM skill_downloads d JOIN users u ON u.id = d.user_id
     WHERE /*scope:system*/ d.post_id = ${id}::uuid ORDER BY d.last_at DESC LIMIT 4`)).rows as Raw[];
+  // The team (tree of a Manager) with the most downloaders, named after its Manager: "9 người trong team <tên>". One grouped query on the current org chart.
+  const top = (await ctx.db.execute(sql`SELECT m.manager_id, mu.full_name AS name, count(*)::int AS n FROM skill_downloads d
+    JOIN org_memberships m ON m.user_id = d.user_id AND m.valid_to IS NULL JOIN users mu ON mu.id = m.manager_id
+    WHERE /*scope:system*/ d.post_id = ${id}::uuid GROUP BY m.manager_id, mu.full_name ORDER BY n DESC, mu.full_name LIMIT 1`)).rows[0] as Raw | undefined;
   return {
     icon: c.icon, sample_prompts: c.sample_prompts, example: c.example, stop_conditions: c.stop_conditions, side_effects: c.side_effects,
     knowledge_sources: sources.map((x) => ({ id: x.id, title: x.title, updated_at: iso(x.live_at) })),
-    users_count: Number(users?.n ?? 0), recent_users: recent.map((x) => ({ id: x.id, full_name: x.full_name })),
+    users_count: Number(users?.n ?? 0), recent_users: recent.map((x) => ({ id: x.id, full_name: x.full_name })), top_team: top ? { manager_id: top.manager_id, name: top.name, count: Number(top.n) } : null,
+    whats_new: c.change_note ? { version: c.version, note: c.change_note } : null,
   };
 }
 
@@ -58,11 +64,11 @@ const InputFields = { ...SkillFields, zip_base64: z.string().max(ZIP_B64_MAX).op
 const SaveInput = z.strictObject({ id: Id.optional(), post_version: z.number().int().min(1).optional(), ...InputFields });
 
 const card = (x: Raw) => ({
-  id: x.id, name: x.live_title, display_name: x.live_facets?.display_name ?? null, description: x.live_summary, tags: x.live_tags, group: x.live_facets?.group ?? null, clients: x.live_facets?.clients ?? [], version: x.live_facets?.version ?? null, icon: x.live_facets?.icon ?? null,
+  id: x.id, name: x.live_title, display_name: x.live_facets?.display_name ?? null, description: x.live_summary, tags: x.live_tags, group: x.live_facets?.group ?? null, clients: x.live_facets?.clients ?? [], version: x.live_facets?.version ?? null, icon: x.live_facets?.icon ?? null, team_pick: !!x.team_pick,
   author: { id: x.author_id, name: x.author_name }, published_at: iso(x.first_published_at), updated_at: iso(x.live_at), view_count: x.view_count, download_count: x.download_count,
 });
 
-export async function searchSkills(ctx: HandlerCtx<Actor>, i: UpdatedFilter & { q?: string; group?: string; client?: string; tag?: string; author_id?: string; sort: string; limit: number; offset: number }) {
+export async function searchSkills(ctx: HandlerCtx<Actor>, i: UpdatedFilter & { team_pick?: boolean; q?: string; group?: string; client?: string; tag?: string; author_id?: string; sort: string; limit: number; offset: number }) {
   const v = await viewerOf(ctx);
   const q = (i.q ?? "").trim();
   const tsq = tsQueryOf(q);
@@ -74,19 +80,20 @@ export async function searchSkills(ctx: HandlerCtx<Actor>, i: UpdatedFilter & { 
   if (i.group) where.push(sql`p.live_facets->>'group' = ${i.group}`);
   if (i.client) where.push(sql`p.live_facets->'clients' @> ${JSON.stringify([i.client])}::jsonb`);
   if (i.tag) where.push(sql`${i.tag.trim().toLowerCase()} = ANY(p.live_tags)`);
+  if (i.team_pick !== undefined) where.push(i.team_pick ? sql`p.team_pick` : sql`NOT p.team_pick`);
   if (i.author_id) where.push(sql`p.author_id = ${i.author_id}::uuid`);
   const upd = updatedWhere(i);
   if (upd) where.push(upd);
   const score = tsq ? sql`(ts_rank_cd(COALESCE(p.tsv, ''::tsvector), to_tsquery('soe_simple'::regconfig, ${tsq})) + 0.5 * GREATEST(word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(p.live_title))), word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(COALESCE(p.live_facets->>'display_name', ''))))))` : sql`0`;
   const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "downloads" || i.sort === "downloads_desc" ? sql`p.download_count DESC, p.live_at DESC, p.id` : (updatedOrder(i.sort) ?? sql`p.live_at DESC, p.id`);
   const head = tsq ? sql`ts_headline('soe_simple'::regconfig, COALESCE(p.live_text, ''), to_tsquery('soe_simple'::regconfig, ${tsq}), 'StartSel=⟦, StopSel=⟧, MaxFragments=1, MaxWords=30, MinWords=12, ShortWord=2')` : sql`NULL`;
-  const r = await ctx.db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, p.download_count, u.full_name AS author_name, ${score} AS score, ${head} AS headline
+  const r = await ctx.db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, p.download_count, p.team_pick, u.full_name AS author_name, ${score} AS score, ${head} AS headline
     FROM posts p JOIN users u ON u.id = p.author_id WHERE /*scope:system*/ ${sql.join(where, sql` AND `)} ORDER BY ${order} LIMIT ${i.limit + 1} OFFSET ${i.offset}`);
   const rows = r.rows as Raw[];
   return { items: rows.slice(0, i.limit).map((x) => ({ ...card(x), ...(x.headline ? { snippet: snippetHtml(String(x.headline)) } : {}) })), next: rows.length > i.limit ? i.offset + i.limit : null };
 }
 
-const installFor = (name: string) => ({
+export const installFor = (name: string) => ({
   claude_code: `mkdir -p ~/.claude/skills/${name} && unzip -o ${name}.zip -d ~/.claude/skills/${name}`,
   claude_code_path: `~/.claude/skills/${name}/`,
   claude_desktop: "Tải file zip, vào Cài đặt > Skills (Capabilities), chọn tải skill lên và chọn file zip.",
@@ -140,8 +147,9 @@ export const aihubOperations = [
         tree: c.files.map((f) => ({ path: f.path, size: f.size, type: fileKind(f.path) })), skill_md: skillMd(c)?.content ?? null, install: installFor(c.name || "skill"),
         ai: aiOf(d.content),
       };
-      const dl = await ctx.db.execute(sql`SELECT download_count FROM posts WHERE /*scope:system*/ id = ${i.id}::uuid`);
+      const dl = await ctx.db.execute(sql`SELECT download_count, team_pick FROM posts WHERE /*scope:system*/ id = ${i.id}::uuid`);
       out.download_count = Number((dl.rows[0] as Raw | undefined)?.download_count ?? 0);
+      out.team_pick = !!(dl.rows[0] as Raw | undefined)?.team_pick;
       Object.assign(out, await pageExtras(ctx, i.id, withExtras(c)));
       if (i.path !== undefined) {
         const f = c.files.find((x) => x.path === i.path);
@@ -178,6 +186,7 @@ export const aihubOperations = [
       client: z.enum(CLIENTS).optional(),
       tag: z.string().max(60).optional(),
       author_id: Id.optional(),
+      team_pick: boolQ.optional(),
       sort: z.enum(["relevance", "newest", "updated_desc", "updated_asc", "downloads", "downloads_desc"]).default("relevance"),
       ...updatedFilterInput,
       limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -202,9 +211,7 @@ export const aihubOperations = [
       if (d.version_status !== "published") throw new AppError("not_found", "Skill chưa xuất bản.");
       const c = d.content as unknown as SkillContent;
       const zip = await packZip(c.files);
-      await ctx.db.execute(sql`UPDATE posts SET download_count = download_count + 1 WHERE /*scope:system*/ id = ${i.id}::uuid`);
-      await ctx.db.execute(sql`INSERT INTO skill_downloads (post_id, user_id) VALUES (${i.id}::uuid, ${ctx.actor.userId}::uuid)
-        ON CONFLICT (post_id, user_id) DO UPDATE SET last_at = now()`);
+      await recordDownload(ctx.db, i.id, ctx.actor.userId);
       return { filename: `${c.name}.zip`, content_type: "application/zip", size_bytes: zip.length, content_base64: zip.toString("base64"), install: installFor(c.name) };
     },
   }),

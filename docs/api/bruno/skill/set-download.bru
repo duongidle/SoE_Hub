@@ -1,0 +1,21 @@
+meta {
+  name: skill.set.download
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/aihub/sets/{{id}}/download
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Cài cả bộ: tải một file zip chứa thư mục của từng skill trong bộ (chỉ skill tôi đọc được), trả base64. Mỗi skill tính một lượt tải như tải lẻ.
+  Quyền: `aihub:skill:read`.
+}

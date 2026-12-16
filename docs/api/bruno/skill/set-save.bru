@@ -1,0 +1,39 @@
+meta {
+  name: skill.set.save
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/aihub/sets
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "id": "{{id}}",
+    "name": "name",
+    "description": "description",
+    "tone": "accent",
+    "icons": [
+      "sparkles"
+    ],
+    "skill_ids": [
+      "{{skill_id}}"
+    ],
+    "enabled": false,
+    "position": 0
+  }
+}
+
+docs {
+  Tạo bộ skill, hoặc sửa một bộ (gửi id, chỉ trường cần đổi). Admin và người duyệt AI Hub.
+  Quyền: `aihub:skill:read`.
+}

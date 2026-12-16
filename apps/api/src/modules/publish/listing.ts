@@ -8,6 +8,8 @@ import { AppError } from "@soe/shared";
  */
 export const UPDATED_WITHIN = ["7d", "6m", "9m", "12m", "custom"] as const;
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A query-string boolean: "false" and "0" are false (z.coerce.boolean() would read them as true). */
+export const boolQ = z.preprocess((x) => (x === "false" || x === "0" ? false : x === "true" || x === "1" ? true : x), z.boolean());
 /** The input fields of the filter; spread them into a search query's `input`. */
 export const updatedFilterInput = {
   updated_within: z.enum(UPDATED_WITHIN).optional(),

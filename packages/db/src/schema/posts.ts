@@ -22,6 +22,8 @@ export const posts = pgTable(
     lastVersion: integer("last_version").notNull().default(1),
     viewCount: integer("view_count").notNull().default(0),
     downloadCount: integer("download_count").notNull().default(0),
+    /** "Team chọn" (R17): set by Admin or an AI Hub reviewer on a published skill; lists and cards show a badge. Not part of any version. */
+    teamPick: boolean("team_pick").notNull().default(false),
     firstPublishedAt: timestamp("first_published_at", { withTimezone: true, mode: "date" }),
     liveAt: timestamp("live_at", { withTimezone: true, mode: "date" }),
     liveTitle: text("live_title"),
@@ -166,4 +168,30 @@ export const readingPaths = pgTable(
     position: integer("position").notNull().default(0),
   },
   (t) => [index("reading_paths_position_idx").on(t.position)],
+);
+
+/**
+ * Skill set of AI Hub (R17), "bộ skill theo vai trò": a named, ordered list of skills with a tone and up to 3 card icons.
+ * `skill_ids` keeps the order; the viewer only gets the skills they can read. `position` orders sets on the home page.
+ */
+export const skillSets = pgTable(
+  "skill_sets",
+  {
+    ...standardColumns(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    /** One of the tones the web maps to its colour tokens: accent | ok | warn | info. */
+    tone: text("tone").notNull().default("accent"),
+    icons: text("icons")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    skillIds: uuid("skill_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    enabled: boolean("enabled").notNull().default(true),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("skill_sets_position_idx").on(t.position)],
 );

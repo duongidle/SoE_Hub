@@ -100,6 +100,13 @@ export async function packZip(files: SkillFile[]): Promise<Buffer> {
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
+/** One zip for a skill set: a folder per skill (`<name>/SKILL.md`, ...), so the user unzips it into `~/.claude/skills/`. */
+export async function packSetZip(skills: { name: string; files: SkillFile[] }[]): Promise<Buffer> {
+  const zip = new JSZip();
+  for (const s of skills) for (const f of s.files) zip.file(`${s.name}/${f.path}`, f.encoding === "base64" ? Buffer.from(f.content, "base64") : f.content);
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
 export interface Frontmatter {
   ok: boolean;
   name: string;

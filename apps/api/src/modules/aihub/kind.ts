@@ -49,6 +49,8 @@ export interface SkillContent {
   stop_conditions: string[];
   /** Does the skill send or write anything by itself? "none": it only drafts; "writes": mail, messages, Datahub... (reviewers look closer). */
   side_effects: (typeof SIDE_EFFECTS)[number] | null;
+  /** When the files of the package were last sent (ISO time; set by `parse` whenever `files` is given). The stale-source warning compares the sources against it. */
+  package_at?: string | null;
 }
 
 export const DISPLAY_NAME_MAX = 80;
@@ -75,9 +77,9 @@ export const SkillFields = {
 };
 const Patch = z.strictObject(SkillFields);
 
-const empty = (): SkillContent => ({ files: [], name: "", description: "", display_name: "", group: null, tags: [], clients: [], version: "1.0.0", change_note: "", replaces: null, icon: null, sample_prompts: [], example: null, knowledge_sources: [], stop_conditions: [], side_effects: null });
+const empty = (): SkillContent => ({ files: [], name: "", description: "", display_name: "", group: null, tags: [], clients: [], version: "1.0.0", change_note: "", replaces: null, icon: null, sample_prompts: [], example: null, knowledge_sources: [], stop_conditions: [], side_effects: null, package_at: null });
 /** Content saved before the optional fields existed has none of them. */
-export const withExtras = (c: SkillContent): SkillContent => ({ ...c, icon: c.icon ?? null, sample_prompts: c.sample_prompts ?? [], example: c.example ?? null, knowledge_sources: c.knowledge_sources ?? [], stop_conditions: c.stop_conditions ?? [], side_effects: c.side_effects ?? null });
+export const withExtras = (c: SkillContent): SkillContent => ({ ...c, icon: c.icon ?? null, sample_prompts: c.sample_prompts ?? [], example: c.example ?? null, knowledge_sources: c.knowledge_sources ?? [], stop_conditions: c.stop_conditions ?? [], side_effects: c.side_effects ?? null, package_at: c.package_at ?? null });
 const oneLine = (v: string | undefined | null) => (v ?? "").replace(/\s+/g, " ").trim();
 const lines = (xs: string[]) => [...new Set(xs.map(oneLine).filter(Boolean))];
 /** The text of the optional fields, for search and the secret scan. */
@@ -92,7 +94,10 @@ function parse(input: unknown, current: SkillContent | null): SkillContent {
   if (!r.success) throw new AppError("validation_error", "Gói skill không hợp lệ.", { issues: r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) });
   const p = r.data;
   const out: SkillContent = { ...(current ?? empty()) };
-  if (p.files !== undefined) out.files = normFiles(p.files);
+  if (p.files !== undefined) {
+    out.files = normFiles(p.files);
+    out.package_at = new Date().toISOString();
+  }
   if (p.display_name !== undefined) out.display_name = (p.display_name ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
   if (p.group !== undefined) out.group = p.group;
   if (p.tags !== undefined) out.tags = normTags(p.tags);
@@ -206,11 +211,18 @@ async function checkExtras(ctx: Parameters<PostKind<SkillContent>["check"]>[0], 
   const r = await ctx.db.execute(sql`SELECT id, live_title, live_at FROM posts WHERE /*scope:system*/ id = ANY(${`{${c.knowledge_sources.join(",")}}`}::uuid[]) AND kind = 'article' AND status = 'published' AND archived_at IS NULL AND deleted_at IS NULL`);
   const live = new Map((r.rows as { id: string; live_title: string; live_at: Date | string | null }[]).map((x) => [x.id, x]));
   for (const id of c.knowledge_sources) if (!live.has(id)) errors.push(issue("source_invalid", "knowledge_sources", `Bài Knowledge ${id} không có hoặc chưa xuất bản.`, "Chỉ gắn bài Knowledge đang xuất bản, hoặc bỏ bài này khỏi danh sách nguồn.", { post_id: id }));
-  if (!ctx.postId) return;
-  const me = (await ctx.db.execute(sql`SELECT live_at FROM posts WHERE /*scope:system*/ id = ${ctx.postId}::uuid AND published_version IS NOT NULL`)).rows[0] as { live_at: Date | string | null } | undefined;
-  if (!me?.live_at) return;
+  // Stale source (R17-SH): the package is older than a newer published version of a source article. "Older" counts from when the files were
+  // last sent (`package_at`); content saved before that field existed falls back to the last publish of the skill.
+  let since: number | null = c.package_at ? new Date(c.package_at).getTime() : null;
+  if (since === null && ctx.postId) {
+    const me = (await ctx.db.execute(sql`SELECT live_at FROM posts WHERE /*scope:system*/ id = ${ctx.postId}::uuid AND published_version IS NOT NULL`)).rows[0] as { live_at: Date | string | null } | undefined;
+    if (me?.live_at) since = new Date(me.live_at).getTime();
+  }
+  if (since === null) return;
   for (const a of live.values()) {
-    if (a.live_at && new Date(a.live_at).getTime() > new Date(me.live_at).getTime()) warnings.push(issue("source_updated_since", "knowledge_sources", `Bài nguồn "${a.live_title}" có bản mới sau lần xuất bản gần nhất của skill.`, "Mở bài xem đã đổi gì, rồi cập nhật các file trong gói chép từ bài này trước khi gửi.", { post_id: a.id }));
+    if (!a.live_at || new Date(a.live_at).getTime() <= since) continue;
+    const days = Math.max(1, Math.round((new Date(a.live_at).getTime() - since) / 86_400_000));
+    warnings.push(issue("source_updated_since", "knowledge_sources", `Gói cũ hơn bài Knowledge "${a.live_title}" ${days} ngày.`, "Mở bài xem đã đổi gì, rồi cập nhật các file trong gói chép từ bài này trước khi gửi.", { post_id: a.id, days }));
   }
 }
 
@@ -239,7 +251,7 @@ const skill: PostKind<SkillContent> = {
   label: "skill AI Hub",
   perms: { read: "aihub:skill:read", post: "aihub:skill:post", review: "aihub:skill:review" },
   guestFacet: null,
-  derivedFields: ["name", "description"],
+  derivedFields: ["name", "description", "package_at"],
   parse,
   summarize: (c) => ({
     title: c.name,

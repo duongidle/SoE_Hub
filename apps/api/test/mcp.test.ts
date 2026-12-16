@@ -118,7 +118,7 @@ describe("tools/list follows the menus of the connection", () => {
     expect((await read.list()).map((x) => x.name)).not.toContain("rows_write");
     const full = await connect(org.userA1.id);
     const all = await full.list();
-    expect(all.map((x) => x.name).sort()).toEqual(["deal_get", "deal_metrics", "deals_list", "form_get", "form_responses", "knowledge_get", "knowledge_path", "knowledge_search", "metrics_query", "notifications_list", "reminder_create", "review_get", "review_queue", "rows_query", "rows_write", "skill_get", "skill_search", "soe_call", "soe_describe", "soe_operations", "soe_whoami", "task_get", "tasks_list", "ws_find"]);
+    expect(all.map((x) => x.name).sort()).toEqual(["deal_get", "deal_metrics", "deals_list", "form_get", "form_responses", "knowledge_get", "knowledge_path", "knowledge_search", "metrics_query", "notifications_list", "reminder_create", "review_get", "review_queue", "rows_query", "rows_write", "skill_get", "skill_search", "skill_sets", "soe_call", "soe_describe", "soe_operations", "soe_whoami", "task_get", "tasks_list", "ws_find"]);
     expect(all.find((x) => x.name === "rows_query")!.annotations.readOnlyHint).toBe(true);
     expect(all.find((x) => x.name === "soe_call")!.annotations.destructiveHint).toBe(true);
     // Token weight of the whole list (module5 4.4: chars / 4).

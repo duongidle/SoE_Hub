@@ -1,0 +1,21 @@
+meta {
+  name: skill.set.delete
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/aihub/sets/{{id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá một bộ skill (các skill trong bộ giữ nguyên). Admin và người duyệt AI Hub.
+  Quyền: `aihub:skill:read`.
+}
