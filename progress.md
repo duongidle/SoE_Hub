@@ -54,7 +54,7 @@ Cập nhật: 16/12/2026
 - **V1.2-U3 (14/12, chỉ web):** nút quay về trên top bar chỉ còn icon mũi tên, ô cố định 32×32 (title + aria-label "Về …", giữ `crumb-back`); các trang tab của Automation (Tổng quan, Automation, Lượt chạy, Cần xử lý, Mẫu, Kết nối) không có nút (`NO_BACK` ở `shell.tsx`), nên tab đầu cùng x ở mọi tab (1440: 104; Thanh toán và com, Datahub bảng: 144 ở mọi tab). Test: typecheck, lint, đo x bằng ảnh; không e2e.
 - **V1.2-U2 (14/12, chỉ web):** trang danh sách Automation: nhãn "Của tôi" đổi thành "Cá nhân" (nhóm lọc và huy hiệu Loại); nhóm lọc loại chỉ hiện khi người dùng thấy cả hai loại (có automation Quản lý Deal hoặc là Admin/chủ cây), ngược lại ẩn cả nhóm và vạch ngăn, lọc `scope` trên URL bị bỏ qua. `apps/web/src/pages/automation/list.tsx`. Test: typecheck, lint sạch; không e2e (chưa chụp ảnh).
 
-## Đang làm: V1.2-F trang chỉnh sửa form theo mockup (nhánh `form-steps-redesign`, PR riêng vào `main`, không merge)
+## Xong: V1.2-F trang chỉnh sửa form theo mockup (PR #6, đã gộp `main` 16/12)
 
 Dương chốt phạm vi 16/12 (`design/module7-quyet-dinh-khi-code.md` mục V1.2-F, gồm quyết định khi code). Mockup: `/mnt/project-files/mockups/form-sidebar/`, `form-steps/` (ngoài repo).
 - [x] F-A server (`cbfa897`): `questionStats` thêm `levels`, `yes_no`, `range`, `files`, `people`, `latest` cho kiểu chữ; `config.ts` `conditionalIds`; test `form-summary.test.ts`; OpenAPI, Bruno.
@@ -68,7 +68,7 @@ Dương chốt phạm vi 16/12 (`design/module7-quyet-dinh-khi-code.md` mục V1
 - [x] Chạy lại `stage7` ở mã `2f43b90`: 6/6 desktop qua (6 bỏ qua là phone, giống `main`). E2E của PR xong.
 - [x] PR #6 vào `main` đã mở, chờ Dương duyệt.
 
-## Đang làm: ảnh đại diện (nhánh feat/avatar-upload)
+## Xong: ảnh đại diện (PR #9, đã gộp `main` 16/12; e2e chưa chạy)
 
 - **Server + web xong 16/12.** Server: `d33d542`, `aed23c2` (lệnh `account.avatar.set|clear`, `people.avatar.list`, OpenAPI, Bruno). Web: `0187fe6` (`lib/avatars.ts` `useAvatarUrl` gom id theo lô; `Avatar` nhận `id`, thẻ/chip/ô chọn người tự truyền; top bar; sơ đồ tổ chức; trang Tài khoản Đổi ảnh / Gỡ ảnh, cắt vuông 256px WebP ở trình duyệt). Quyết định: `module1-tai-khoan-phan-quyen.md` mục "Ảnh đại diện (v1.2, 16/12/2026)"; việc dời ở `update_v1.2.md` (Module 9 bảng).
 - **Test:** server `avatar` 7 pass, `files`/`feedback`/`workspace-docs`/`workspace-comments`/`datahub-infra` 56 pass, `openapi`, `registry` pass (mã `d33d542`/`aed23c2`). Web mã `0187fe6`: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test/avatars.test.ts apps/web/test/people.test.ts` 11 pass / 0 fail / 0 skip; `ban-do-code` 23 lỗi đường dẫn có từ trước, không thêm lỗi mới.
