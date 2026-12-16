@@ -162,7 +162,7 @@ function TopBar({ name, chip, progress, accent, startedAt }: { name: string; chi
     <header className="sticky top-0 z-30 border-b border-border80 bg-card/85 pt-[env(safe-area-inset-top)] backdrop-blur-[14px]" data-testid="fill-bar">
       <div className="mx-auto flex h-[51px] w-full max-w-[1140px] items-center justify-between gap-3 px-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] text-[13px] font-bold text-white shadow-2xs" style={{ background: a }} aria-hidden>S</span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] text-xs font-bold text-white shadow-2xs" style={{ background: a }} aria-hidden>S</span>
           <span className="min-w-0 truncate text-[13.5px] font-bold sm:text-sm" title={name}>{name}</span>
           {chip && <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold md:inline-flex" style={{ background: "color-mix(in srgb, " + a + " 10%, var(--card))", color: a }}>{chip}</span>}
         </div>
@@ -324,8 +324,8 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
         <div className="mx-auto mt-4 max-w-[640px] overflow-hidden rounded-[20px] bg-card sm:mt-8 shadow-surface" data-testid="fill-notice">
           <div className="px-6 py-7 text-center text-white" style={{ background: `linear-gradient(125deg, ${acc} 0%, color-mix(in srgb, ${acc} 80%, #6366f1) 48%, color-mix(in srgb, ${acc} 45%, #0ea5e9) 100%)` }}>
             <span className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl border border-white/30 bg-white/20"><Check size={24} strokeWidth={2.5} aria-hidden /></span>
-            <h1 className="text-[22px] font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-[25px]">{title}</h1>
-            <p className="mt-1 text-[13px] text-white/90">{who ? <>Kết quả của <b>{who}</b> đã được ghi nhận.</> : "Ý kiến của bạn đã được ghi nhận."}</p>
+            <h1 className="text-[20px] font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{title}</h1>
+            <p className="mt-1 text-[14px] text-white/90">{who ? <>Kết quả của <b>{who}</b> đã được ghi nhận.</> : "Ý kiến của bạn đã được ghi nhận."}</p>
           </div>
           {(qz || (internal && view.quiz) || (!view.quiz && ty.again !== false)) && (
             <div className="flex flex-col items-center gap-3 p-6">

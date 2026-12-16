@@ -65,7 +65,7 @@ export function formProgress(config: FormConfig, answers: Record<string, unknown
 }
 
 /** Wide, tappable row of a choice (the whole row is the label; the real input covers it, invisible). The letter at the right is a keyboard shortcut. */
-const OPT = "group relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[11px] border border-border bg-card px-3.5 py-2.5 text-[13px] font-medium leading-snug transition-colors hover:border-primary-border hover:bg-sidebar has-[:checked]:border-(--form-accent) has-[:checked]:bg-[color-mix(in_srgb,var(--form-accent)_8%,var(--card))] has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--form-accent)";
+const OPT = "group relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[11px] border border-border bg-card px-3.5 py-2.5 text-[14px] font-medium leading-snug transition-colors hover:border-primary-border hover:bg-sidebar has-[:checked]:border-(--form-accent) has-[:checked]:bg-[color-mix(in_srgb,var(--form-accent)_8%,var(--card))] has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--form-accent)";
 const HIDDEN_INPUT = "absolute inset-0 size-full cursor-pointer opacity-0";
 const mark = (round: boolean) => cn("flex size-4 shrink-0 items-center justify-center border border-faint bg-card text-white transition-colors group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent)", round ? "rounded-full" : "rounded-[5px]");
 const KEY = "shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground group-has-[:checked]:border-(--form-accent) group-has-[:checked]:bg-(--form-accent) group-has-[:checked]:text-white";
@@ -105,7 +105,7 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
   const id = `q-${q.id}`;
   const opts = q.options ?? [];
   switch (q.input) {
-    case "long_text": return <Textarea id={id} rows={4} className="rounded-[12px] border-border bg-sidebar p-3.5 text-[13px] leading-relaxed focus:bg-card" value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
+    case "long_text": return <Textarea id={id} rows={4} className="rounded-[12px] border-border bg-sidebar p-3.5 text-[14px] leading-relaxed focus:bg-card" value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
     case "number": case "currency": case "percent":
       return <Input id={id} inputMode="decimal" value={value === undefined || value === null ? "" : String(value)} placeholder={q.hint} onChange={(e) => { const t = e.target.value.replace(",", "."); set(t === "" ? "" : Number.isFinite(Number(t)) ? Number(t) : t); }} />;
     case "date": return <DateText id={id} value={value} onChange={set} withTime={false} />;
@@ -121,7 +121,7 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
         <div className={rating ? undefined : "w-fit max-w-full"}>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.label}>
             {items.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[13px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:w-16 sm:flex-none", on(n) ? (rating ? "border-warn-border bg-warn-bg text-warn" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-border bg-card text-muted-foreground hover:border-primary-border hover:bg-sidebar")}>
+              <button key={n} type="button" role="radio" aria-checked={value === n} data-testid={`${q.id}-${n}`} onClick={() => set(value === n ? "" : n)} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-[11px] border text-[14px] font-semibold tabular-nums transition-colors", rating ? "min-w-[54px] flex-1 flex-col gap-1 py-2" : "min-w-11 flex-1 sm:w-16 sm:flex-none", on(n) ? (rating ? "border-warn-border bg-warn-bg text-warn" : "border-(--form-accent) bg-(--form-accent) text-white") : "border-border bg-card text-muted-foreground hover:border-primary-border hover:bg-sidebar")}>
                 {rating ? <><Star size={20} aria-label={`${n} sao`} className={on(n) ? "fill-warn-dot text-warn-dot" : "text-faint"} /><span className="text-[11px]">{n} sao</span></> : n}
               </button>
             ))}
@@ -225,7 +225,7 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
               </div>
             </div>
           )}
-          <label htmlFor={"q-" + q.id} className="text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{!p.quiz && q.required && <span className="ml-0.5 text-bad" aria-label="bắt buộc">*</span>}</label>
+          <label htmlFor={"q-" + q.id} className="text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{!p.quiz && q.required && <span className="ml-0.5 text-bad" aria-label="bắt buộc">*</span>}</label>
           {q.description && <span className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{q.description}</span>}
           <div className="mt-3.5 flex flex-col gap-2">
             <QuestionInput q={q} value={p.answers[q.id]} set={(v) => p.onChange({ ...p.answers, [q.id]: v })} renderAttachment={p.renderAttachment} />
@@ -395,8 +395,8 @@ export function FormRenderer(p: RendererProps) {
         <div className="flex items-start gap-3">
           {ap.logo && <img src={ap.logo} alt="" className="size-12 shrink-0 rounded object-contain" />}
           <div className="min-w-0">
-            <h1 className="text-[21px] font-extrabold leading-snug tracking-tight [overflow-wrap:anywhere] sm:text-[23px]">{config.title || p.fallbackTitle || "Form chưa có tiêu đề"}</h1>
-            {config.description && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{config.description}</p>}
+            <h1 className="text-[20px] font-extrabold leading-snug tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{config.title || p.fallbackTitle || "Form chưa có tiêu đề"}</h1>
+            {config.description && <p className="mt-1.5 whitespace-pre-line text-[14px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{config.description}</p>}
           </div>
         </div>
         {p.filler}

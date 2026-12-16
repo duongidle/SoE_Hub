@@ -106,7 +106,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(o)} onMouseMove={() => setActive(i)}
                   className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left sm:min-h-9", i === active && "bg-muted")}>
                   <Icon kind={o.kind} name={o.title} />
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[13px]">{o.title}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[14px]">{o.title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{o.sub}</span>
                 </button>
               </li>
@@ -121,7 +121,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
           {rows.map((r) => (
             <li key={`${r.kind}:${r.id}`} className="flex flex-wrap items-center gap-x-2.5 px-3 py-1.5 min-h-10">
               <Icon kind={r.kind} name={r.title} />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[13px]">{r.title}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[14px]">{r.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{r.sub}</span>
               {r.kind === "team" && <button type="button" aria-expanded={!!openTeam[r.id]} onClick={() => setOpenTeam((o) => ({ ...o, [r.id]: !o[r.id] }))} className="shrink-0 rounded px-1.5 py-1 text-xs text-primary hover:underline" data-testid="team-members">{openTeam[r.id] ? "Ẩn từng người" : "Xem từng người"}</button>}
               <button type="button" aria-label={`Bỏ ${r.title}`} onClick={() => remove(r.kind, r.id)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><X size={14} aria-hidden /></button>

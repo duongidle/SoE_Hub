@@ -48,7 +48,7 @@ function Value({ i }: { i: Item }) {
   if (!v) return <span className="text-muted-foreground">Bỏ trống</span>;
   if (SELECTS.has(i.input)) {
     const picks = Array.isArray(i.value) ? i.value.map(String) : [v];
-    return <span className="flex flex-wrap gap-1.5">{picks.map((p, k) => <span key={k} className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-[13px] text-primary"><Check size={14} aria-hidden />{p}</span>)}</span>;
+    return <span className="flex flex-wrap gap-1.5">{picks.map((p, k) => <span key={k} className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-xs text-primary"><Check size={14} aria-hidden />{p}</span>)}</span>;
   }
   return <>{v}</>;
 }
@@ -124,7 +124,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
               className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left", on ? "bg-primary-soft" : "hover:bg-muted")}>
               <Avatar name={nm === "Ẩn danh" ? "?" : nm} className="size-7" />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[13px] font-medium">{nm}</span>
+                <span className="truncate text-[14px] font-medium">{nm}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{formatDateTime(r.created_at)}</span>
               </span>
             </button>
@@ -160,7 +160,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
           )}
           <div className="flex items-center gap-2">
             <button type="button" className={iconBtn} disabled={pos === 0} onClick={() => setRowId(rows[pos - 1]!.row_id)} aria-label="Người trước" data-testid="person-prev"><ChevronLeft size={16} aria-hidden /></button>
-            <span className="min-w-14 text-center text-[13px] font-medium tabular-nums" data-testid="person-pos">{pos + 1} / {Math.max(listTotal, rows.length)}</span>
+            <span className="min-w-14 text-center text-[14px] font-medium tabular-nums" data-testid="person-pos">{pos + 1} / {Math.max(listTotal, rows.length)}</span>
             <button type="button" className={iconBtn} disabled={pos + 1 >= Math.max(listTotal, rows.length)} onClick={() => void next()} aria-label="Người sau" data-testid="person-next"><ChevronRight size={16} aria-hidden /></button>
           </div>
         </div>
@@ -168,7 +168,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-3">
             <span className="inline-flex items-center gap-3" data-testid="person-score">
               <span className="text-xs text-muted-foreground">Tổng điểm</span>
-              <span className="text-xl font-semibold tabular-nums">{fmtNum(d.quiz.score)}<span className="text-[13px] font-medium text-muted-foreground"> / {fmtNum(d.quiz.max)}</span></span>
+              <span className="text-xl font-semibold tabular-nums">{fmtNum(d.quiz.score)}<span className="text-xs font-medium text-muted-foreground"> / {fmtNum(d.quiz.max)}</span></span>
               <Badge tone={resultTone(d.quiz.result)}>{d.quiz.result ?? "Chờ chấm"}</Badge>
             </span>
             <Segmented label="Lọc câu" role="radio" value={only} onChange={setOnly} items={[{ value: "all", label: `Tất cả câu (${d.items.length})`, testid: "person-filter-all" }, { value: "wrong", label: `Chỉ câu sai (${wrong})`, testid: "person-filter-wrong" }]} />
@@ -185,7 +185,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
         {d.quiz?.pending && <p className="text-xs text-warn">Bài này còn câu chờ chấm. <GradeLink>Mở Chấm bài</GradeLink></p>}
         {runs.map((g, k) => (
           <div key={`${g.s ?? ""}-${k}`} className="flex flex-col gap-2">
-            {g.s && <h4 className="mt-2 px-1 text-[13px] font-semibold [overflow-wrap:anywhere]">{g.s}</h4>}
+            {g.s && <h4 className="mt-2 px-1 text-[14px] font-semibold [overflow-wrap:anywhere]">{g.s}</h4>}
             <div className="divide-y divide-border-soft overflow-hidden rounded-card bg-card shadow-surface">
               {g.i.map((i) => {
                 const state = !quiz ? null : i.correct === true ? "ok" : i.correct === false ? "bad" : (i.max ?? 0) > 0 ? "warn" : null;
@@ -197,7 +197,7 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
                       <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{i.label}</p>
                       {state && <Badge tone={state}>{state === "ok" ? "Đúng" : state === "bad" ? "Sai" : "Chờ chấm"}</Badge>}
                     </div>
-                    <div className={cn("mt-2 text-[13px] [overflow-wrap:anywhere]", !(SELECTS.has(i.input) && showValue(i.value, i.input)) && "rounded-lg bg-muted/50 px-3 py-2")}><Value i={i} /></div>
+                    <div className={cn("mt-2 text-[14px] [overflow-wrap:anywhere]", !(SELECTS.has(i.input) && showValue(i.value, i.input)) && "rounded-lg bg-muted/50 px-3 py-2")}><Value i={i} /></div>
                     {state === "bad" && i.expected != null && <p className="mt-1.5 text-xs text-muted-foreground">Đáp án đúng: <span className="font-medium text-ok">{showValue(i.expected)}</span></p>}
                     {state === "warn" && <p className="mt-1.5 text-xs"><GradeLink>Chấm câu này</GradeLink></p>}
                   </article>

@@ -92,7 +92,7 @@ function RevealEditor({ q, set, after, nums }: { q: Question; set: Patch; after:
         const o = opts.find((x) => x.id === opt);
         const t = after.find((b) => b.id === id);
         return (
-          <div key={`${opt}:${id}`} className="flex items-center gap-2 rounded-xl border border-border-soft py-1 pl-2.5 pr-1 text-[13px]" data-testid="reveal-rule">
+          <div key={`${opt}:${id}`} className="flex items-center gap-2 rounded-xl border border-border-soft py-1 pl-2.5 pr-1 text-[14px]" data-testid="reveal-rule">
             <span className="max-w-[40%] shrink-0 truncate rounded-md bg-muted px-2 py-0.5 font-medium">{o ? o.label || "(trống)" : "(lựa chọn đã bỏ)"}</span>
             <span aria-hidden className="text-muted-foreground">→</span>
             <span className={cn("min-w-0 flex-1 truncate", !t && "text-bad")}>{t ? blockName(t, nums) : "(câu đã xoá hoặc đứng trước)"}</span>
@@ -141,7 +141,7 @@ function LinkSection({ formId, tableId, q, flush, reload }: { formId: string; ta
         <div className="flex items-center gap-2.5 rounded-xl border border-border-soft px-3 py-2.5">
           <span className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-lg", TONE_CLS.ok)}><Database size={16} aria-hidden /></span>
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[13px] font-medium" data-testid="link-status">{linked?.name ?? "Đang tải…"}</b>
+            <b className="block truncate text-[14px] font-medium" data-testid="link-status">{linked?.name ?? "Đang tải…"}</b>
             <span className="block truncate text-xs text-muted-foreground">{[typeName ? `Cột ${typeName.toLowerCase()}` : "Cột", table.data?.name].filter(Boolean).join(" · ")}</span>
           </span>
           {mode === null && <Button variant="ghost" className="shrink-0 text-primary" onClick={() => setMode("pick")} data-testid="link-open">Đổi</Button>}
@@ -151,7 +151,7 @@ function LinkSection({ formId, tableId, q, flush, reload }: { formId: string; ta
           <div className={cn("flex items-center gap-2.5 rounded-xl border px-3 py-2.5", lost ? "border-bad/30 bg-bad-bg" : "border-warn/30 bg-warn-bg")}>
             <span className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-lg", lost ? "bg-bad/10 text-bad" : TONE_CLS.warn)}><TriangleAlert size={16} aria-hidden /></span>
             <span className="min-w-0 flex-1">
-              <b className={cn("block text-[13px] font-medium", lost ? "text-bad" : "text-warn")} data-testid="link-status">{lost ? "Cột đã bị xoá" : "Chưa nối cột"}</b>
+              <b className={cn("block text-[14px] font-medium", lost ? "text-bad" : "text-warn")} data-testid="link-status">{lost ? "Cột đã bị xoá" : "Chưa nối cột"}</b>
               <span className="block text-xs text-muted-foreground">{lost ? "Cột không còn trong bảng. Nối lại để lưu câu trả lời." : "Câu trả lời sẽ không được lưu vào bảng"}</span>
             </span>
           </div>
@@ -230,7 +230,7 @@ function QuizSection({ q, set }: { q: Question; set: Patch }) {
   return (
     <div className="flex flex-col gap-3" data-testid="quiz-section">
       <label className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium">Điểm của câu</span>
+        <span className="text-[14px] font-medium">Điểm của câu</span>
         <Input className="w-[88px] text-right" type="number" min={0} value={q.points ?? ""} onChange={(e) => set({ points: e.target.value === "" ? undefined : Number(e.target.value) })} data-testid="q-points" />
       </label>
       {manual ? <Hint>Câu này chấm tay. Thêm phiếu tiêu chí nếu muốn chấm theo tiêu chí.</Hint> : select ? (
@@ -334,7 +334,7 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
   const folds = useFolds({ adv: true, logic: conds === 0 && rules === 0 });
   const logicSum = [conds ? `${conds} điều kiện` : "Luôn hiện", rules ? `${rules} quy tắc` : ""].filter(Boolean).join(", ");
 
-  if (block.type === "divider" || block.type === "page_break") return <Hint className="px-5 py-4 text-[13px]">{block.type === "divider" ? "Đường kẻ ngăn các phần của form." : "Ngắt trang: từ đây là trang kế tiếp."}</Hint>;
+  if (block.type === "divider" || block.type === "page_break") return <Hint className="px-5 py-4 text-[14px]">{block.type === "divider" ? "Đường kẻ ngăn các phần của form." : "Ngắt trang: từ đây là trang kế tiếp."}</Hint>;
   if (block.type === "heading" || block.type === "text") {
     return <PanelSection id="content" title="Nội dung" summary={String(block.text ?? "")} folds={folds}><Fld label={block.type === "heading" ? "Tiêu đề" : "Đoạn chữ"}><Textarea rows={block.type === "heading" ? 2 : 5} value={String(block.text ?? "")} onChange={(e) => set({ text: e.target.value })} data-testid="block-text" /></Fld></PanelSection>;
   }
@@ -422,7 +422,7 @@ export function PropsPanel(p: { cfg: FormConfig; block: Block; num: number | nul
     <div className="flex flex-col">
       <div className="flex items-center gap-2.5 px-5 pb-3 pt-4">
         <span className={cn("inline-flex h-[26px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium", TONE_CLS[meta.tone])}><meta.icon size={14} aria-hidden />{b.type === "question" ? kindLabel(q.input) : BLOCK_NAME[b.type]}</span>
-        {num !== null && <span className="text-[13px] text-muted-foreground" data-testid="props-number">Câu {num}</span>}
+        {num !== null && <span className="text-[14px] text-muted-foreground" data-testid="props-number">Câu {num}</span>}
       </div>
       <div className="border-t border-border-soft"><PropsBody {...rest} /></div>
     </div>

@@ -4,6 +4,7 @@ Cập nhật: 16/12/2026
 
 ## Trạng thái
 
+- 16/12 Form: cỡ chữ `pages/form/` quy về thang chuẩn 12/14/16/20/24/30 (`module7-quyet-dinh-khi-code.md` V1.2-F). `typecheck`, eslint sạch; chưa chụp ảnh (admin dev không có quyền `form:form:create`).
 - 16/12 Giao diện: viên chọn trong `Segmented` (có khay) bo 7px, đồng tâm với khay 10px/đệm 3px. `typecheck`, eslint sạch.
 
 - **Phiên bản: v1 đóng 14/12/2026 (Dương chốt)**: Workhub, Automation, việc dời của v0.1, feedback nội bộ, đợt giao diện V1-U1…U22. Kiểm thử cả bộ chạy 13/12; sửa nhỏ sau đó Dương test tay. Push `dev` và `main`. Việc tiếp theo: `design/update_v1.2.md` (v1.2).
