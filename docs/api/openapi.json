@@ -2054,11 +2054,19 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "app_env": {
+                          "type": "string",
+                          "enum": [
+                            "prod",
+                            "test"
+                          ]
                         }
                       },
                       "required": [
                         "google_enabled",
-                        "allowed_domains"
+                        "allowed_domains",
+                        "app_env"
                       ],
                       "additionalProperties": false
                     }

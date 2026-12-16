@@ -54,11 +54,12 @@ export function authOperations(cfg: Config) {
       permission: null,
       aiAllowed: false,
       input: z.object({}),
-      output: z.object({ google_enabled: z.boolean(), allowed_domains: z.array(z.string()) }),
+      output: z.object({ google_enabled: z.boolean(), allowed_domains: z.array(z.string()), app_env: z.enum(["prod", "test"]) }),
       http: { method: "GET", path: "/auth/config" },
       handler: async (ctx) => ({
         google_enabled: (await readSetting(ctx.db, SETTINGS.googleEnabled)) && !!cfg.GOOGLE_CLIENT_ID && !!cfg.GOOGLE_CLIENT_SECRET,
         allowed_domains: await readSetting(ctx.db, SETTINGS.allowedDomains),
+        app_env: cfg.APP_ENV,
       }),
     }),
 

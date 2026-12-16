@@ -6,6 +6,8 @@ const bool = z
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** Which of the two deployed instances this is (design ha-tang 7). `test` blocks what leaves the system (automation HTTP, writes to Google, Web Push); default `prod` = no restriction. */
+  APP_ENV: z.enum(["prod", "test"]).default("prod"),
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().int().default(3000),
   /** Public base URL, used to build signed file URLs for the local storage driver. */

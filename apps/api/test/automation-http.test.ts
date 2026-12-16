@@ -246,6 +246,21 @@ describe("HTTP node", () => {
     expect(d.status).toBe("failed");
     expect(d.steps.find((s: { node_id: string }) => s.node_id === "h1").error.code).toBe("http_blocked");
 
+    // APP_ENV=test (design ha-tang 7): the step fails with a clear message and nothing is sent
+    const sentBefore = seen.length;
+    const blockedDeps = { ...deps, appEnv: "test" as const };
+    await userA1("datahub.row.create", { table_id: m.tableId, data: {} });
+    await drainOutbox(t);
+    await processQueuedRuns(blockedDeps);
+    const blockedRuns = (await userA1("automation.run.list", { automation_id: id })).items as { id: string; status: string }[];
+    const blockedRun = blockedRuns.find((x) => x.id !== run!.id)!;
+    const bd = await userA1("automation.run.get", { id: blockedRun.id });
+    expect(bd.status).toBe("failed");
+    const bs = bd.steps.find((s: { node_id: string }) => s.node_id === "h1");
+    expect(bs.error.code).toBe("outbound_blocked");
+    expect(bs.error.message).toContain("Bị chặn ở bản test");
+    expect(seen.length).toBe(sentBefore);
+
     // the Admin switch
     const cur = ((await admin("system.setting.list", { limit: 200 })).items as { key: string; version: number }[]).find((x) => x.key === "automation.http_enabled");
     await admin("system.setting.set", { key: "automation.http_enabled", value: false, ...(cur ? { version: cur.version } : {}) });

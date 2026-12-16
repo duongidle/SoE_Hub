@@ -25,7 +25,9 @@ const RUN_STATUS = z.enum(["queued", "running", "waiting", "succeeded", "failed"
 
 /** The executor of this process, for the trial run (it runs the steps on one transaction it rolls back). Bound by `createContainer`. */
 let runtimeExecutor: OperationExecutor | null = null;
-export function bindAutomationExecutor(e: OperationExecutor): void {
+let runtimeAppEnv: "prod" | "test" | undefined;
+export function bindAutomationExecutor(e: OperationExecutor, appEnv?: "prod" | "test"): void {
+  runtimeAppEnv = appEnv;
   runtimeExecutor = e;
 }
 
@@ -395,7 +397,7 @@ export const automationRunOperations = (registry: () => Registry) => [
         await ctx.outside.transaction(async (tx) => {
           const out = await runFlow({
             ...base, db: tx, until: i.node_id,
-            deps: { executor: runtimeExecutor!.withDb(tx as unknown as Db), registry: registry(), logger: ctx.log, retryBaseMs: 1 },
+            deps: { executor: runtimeExecutor!.withDb(tx as unknown as Db), registry: registry(), logger: ctx.log, retryBaseMs: 1, appEnv: runtimeAppEnv },
             start: triggerStart(base, { row_id: i.sample.row_id, payload: i.sample.payload }),
           });
           throw new Rollback(out);

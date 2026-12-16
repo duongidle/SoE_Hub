@@ -313,6 +313,10 @@
   --shadow-dialog: 0 0 0 1px var(--border-soft), 0 24px 60px -12px rgba(0, 0, 0, 0.65);
 }
 
+/* The "BẢN TEST" strip (components/test-banner.tsx) takes 1.5rem; the full-height containers give it back. */
+html[data-app-env="test"] .h-dvh { height: calc(100dvh - 1.5rem); }
+html[data-app-env="test"] .min-h-dvh { min-height: calc(100dvh - 1.5rem); }
+
 html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;

@@ -15,6 +15,7 @@ import { runAsUser, type FlowTree, type RunTrigger } from "./run-model";
 import { findVariables } from "@soe/shared";
 import { batchCounts } from "./group";
 import { SafeFetchError, safeFetch } from "../../core/safe-fetch";
+import { assertOutboundAllowed, OutboundBlockedError } from "../../core/outbound";
 import { readSetting } from "../system/settings-catalog";
 import { connectionSecret } from "./connections";
 import { jsPool } from "./js-pool";
@@ -54,6 +55,8 @@ export interface StepRuntime {
   authSecret?: string;
   /** Tests only: the HTTP node may call a local server. */
   allowLocalHttp?: boolean;
+  /** `APP_ENV` of the instance: `test` blocks the HTTP node (design ha-tang 7). */
+  appEnv?: "prod" | "test";
 }
 
 export interface StepEnv {
@@ -443,6 +446,12 @@ const logicLoop: StepFn = async (env, _n, cfg) => {
 
 const REPLY_HEADERS = ["content-type", "location", "retry-after", "etag"];
 const httpRequest: StepFn = async (env, node, cfg) => {
+  try {
+    assertOutboundAllowed({ APP_ENV: env.runtime.appEnv }, "automation không gọi HTTP ra ngoài");
+  } catch (e) {
+    if (e instanceof OutboundBlockedError) throw new StepError("outbound_blocked", e.message);
+    throw e;
+  }
   if (!(await readSetting(env.db, AUTOMATION_SETTINGS.httpEnabled))) throw new StepError("http_disabled", "Admin đã tắt việc gọi HTTP ra ngoài.");
   const method = String(cfg.method ?? "GET").toUpperCase();
   let url: URL;

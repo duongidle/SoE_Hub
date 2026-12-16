@@ -44,6 +44,6 @@ export function createContainer(overrides: Partial<Config> = {}, role = "api"): 
     logger,
     validateOutput: !config.isProduction,
   });
-  bindAutomationExecutor(executor);
+  bindAutomationExecutor(executor, config.APP_ENV);
   return { config, logger, db, storage, registry, events, executor, auth };
 }

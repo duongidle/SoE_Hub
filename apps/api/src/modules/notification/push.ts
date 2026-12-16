@@ -7,6 +7,7 @@ import { notificationSettings, notifications, pushSubscriptions, type Db, type O
 import { ownedBy, systemScope } from "../../auth/access";
 import { registerOwnedTable } from "../../auth/query-guard";
 import type { Subscriber } from "../../core/outbox-dispatcher";
+import { assertOutboundAllowed } from "../../core/outbound";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { NOTIFICATION_TYPES } from "./catalog";
 import { DEFAULT_QUIET, isQuietNow, QuietPref, type QuietPrefT } from "./quiet-hours";
@@ -22,15 +23,30 @@ export interface PushConfig {
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
   PUBLIC_URL: string;
+  /** `test`: nothing is pushed (design ha-tang 7); the in-app notification is still created. */
+  APP_ENV?: "prod" | "test";
 }
 
 let keys: { publicKey: string; privateKey: string; subject: string } | null = null;
 let log: Logger | null = null;
 let warned = false;
+let appEnv: "prod" | "test" = "prod";
+
+/** The push guard of the test instance: true (and one info line saying what was held back) when nothing may be pushed. */
+function blockedHere(what: string): boolean {
+  try {
+    assertOutboundAllowed({ APP_ENV: appEnv }, what);
+    return false;
+  } catch (e) {
+    log?.info({ blocked: "web_push" }, (e as Error).message);
+    return true;
+  }
+}
 
 export function configurePush(cfg: PushConfig, logger?: Logger): void {
   log = logger ?? log;
   keys = null;
+  appEnv = cfg.APP_ENV ?? "prod";
   if (cfg.VAPID_PUBLIC_KEY && cfg.VAPID_PRIVATE_KEY) {
     const subject = cfg.VAPID_SUBJECT || (cfg.PUBLIC_URL.startsWith("https://") ? cfg.PUBLIC_URL : "mailto:admin@example.com");
     try {
@@ -83,6 +99,7 @@ export interface PushPayload {
 /** Sends one payload to every device of one person; removes devices the push service says are gone (404/410). Returns the number delivered. */
 export async function pushToUser(db: Db, userId: string, payload: PushPayload): Promise<number> {
   if (!keys) return 0;
+  if (blockedHere("không gửi Web Push")) return 0;
   const subs = await db.select().from(pushSubscriptions).where(ownedBy(pushSubscriptions.userId, userId));
   let ok = 0;
   const body = JSON.stringify(payload);
@@ -107,6 +124,7 @@ export function createPushSubscriber(): Subscriber {
     match: (event) => event === "notification.notification.created",
     handle: async (ev: OutboxRow, db: Db) => {
       if (!keys) return;
+      if (blockedHere("không gửi Web Push")) return;
       const p = ev.payload as { notification_id: string; user_id: string; type: string };
       if (NEVER_PUSHED.has(p.type)) return;
       try {

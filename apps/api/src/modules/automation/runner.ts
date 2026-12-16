@@ -41,6 +41,8 @@ export interface RunnerDeps {
   authSecret?: string;
   /** Tests only: the HTTP node may call a local server. */
   allowLocalHttp?: boolean;
+  /** `APP_ENV` of the instance (`test` blocks the HTTP node). */
+  appEnv?: "prod" | "test";
 }
 
 // ---- storing a step ----------------------------------------------------------------------------------------------------------------------
@@ -95,7 +97,7 @@ export interface FlowResult {
 }
 
 export interface FlowRun {
-  deps: Pick<RunnerDeps, "registry" | "logger" | "retryBaseMs" | "authSecret" | "allowLocalHttp"> & { executor: OperationExecutor };
+  deps: Pick<RunnerDeps, "registry" | "logger" | "retryBaseMs" | "authSecret" | "allowLocalHttp" | "appEnv"> & { executor: OperationExecutor };
   db: Executor;
   auto: AutomationRow;
   run: { id: string; chainDepth: number; trigger: RunTrigger };
@@ -137,7 +139,7 @@ export async function runFlow(f: FlowRun): Promise<FlowResult> {
   };
   const env: StepEnv = {
     db: f.db, registry, auto: f.auto, run: f.run, tree: f.tree, data, actor, mode: f.mode, now: new Date(),
-    runtime: { authSecret: f.deps.authSecret, allowLocalHttp: f.deps.allowLocalHttp }, delayedMs,
+    runtime: { authSecret: f.deps.authSecret, allowLocalHttp: f.deps.allowLocalHttp, appEnv: f.deps.appEnv }, delayedMs,
     async call(op, input, at) {
       const o = registry.get(op);
       const allowed = isOperationAllowedForAutomation(o);

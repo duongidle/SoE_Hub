@@ -1,5 +1,6 @@
 import { AppError } from "@soe/shared";
 import type { Config } from "../../../config";
+import { assertOutboundAllowed, isTestInstance } from "../../../core/outbound";
 
 /**
  * A thin client over the Google REST APIs (design module10 8.2, 3.10). Everything that talks to Google goes through `GoogleApi`, so a test swaps it with
@@ -64,8 +65,26 @@ let override: GoogleApi | null = null;
 export function setGoogleApi(api: GoogleApi | null): void {
   override = api;
 }
+/** On the test instance (`APP_ENV=test`) every write to Google fails with "Bị chặn ở bản test"; reads go through (design ha-tang 7). */
+function guardWrites(api: GoogleApi, cfg: Config): GoogleApi {
+  if (!isTestInstance(cfg)) return api;
+  const blocked = (what: string) => async (): Promise<never> => {
+    try {
+      assertOutboundAllowed(cfg, what);
+    } catch (e) {
+      throw new AppError("conflict", (e as Error).message, { reason: "outbound_blocked" });
+    }
+    throw new Error("unreachable");
+  };
+  return {
+    ...api,
+    createEvent: blocked("không tạo sự kiện lên Google Calendar"),
+    patchEvent: blocked("không sửa sự kiện trên Google Calendar"),
+    deleteEvent: blocked("không xoá sự kiện trên Google Calendar"),
+  };
+}
 export function googleApi(cfg: Config): GoogleApi {
-  return override ?? realApi(cfg);
+  return guardWrites(override ?? realApi(cfg), cfg);
 }
 
 async function json<T>(res: Response, what: string): Promise<T> {

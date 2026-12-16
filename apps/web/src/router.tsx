@@ -17,11 +17,17 @@ import { ExtraPermissionsPage } from "@/pages/permissions-extra";
 import { FeedbackInboxPage, MyFeedbackPage } from "@/pages/feedback/lists";
 import { SettingsHubPage } from "@/pages/settings";
 import { Shell } from "@/pages/shell";
+import { TestBanner } from "@/components/test-banner";
 import { SystemPage } from "@/pages/system";
 
 // The Shell gates every route by login and by permission (see pages/shell.tsx).
 const rootRoute = createRootRoute({
-  component: Shell,
+  component: () => (
+    <>
+      <TestBanner />
+      <Shell />
+    </>
+  ),
   notFoundComponent: () => <p className="text-muted-foreground">Không tìm thấy trang này.</p>,
 });
 /**

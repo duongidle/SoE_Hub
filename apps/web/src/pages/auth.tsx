@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Brand } from "@/components/brand";
@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, ErrorText, Field, Input, Notice } from "@/components/ui/form";
 import { api, fmtTime } from "@/lib/api";
 import { nextPath } from "@/lib/next-path";
+import { useAuthConfig } from "@/lib/auth-config";
 
 
 function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
@@ -29,7 +30,7 @@ export function LoginPage() {
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const cfg = useQuery({ queryKey: ["auth-config"], queryFn: () => api<{ google_enabled: boolean; allowed_domains: string[] }>("GET", "/auth/config") });
+  const cfg = useAuthConfig();
   const urlError = new URLSearchParams(window.location.search).get("loi");
   const m = useMutation({
     mutationFn: () => api("POST", "/auth/login", { email, password }),
