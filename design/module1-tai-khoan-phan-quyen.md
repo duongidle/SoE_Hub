@@ -358,3 +358,12 @@ Ghi trong lúc code Stage 1 (18/11/2026). Các phần đã chốt ở trên khô
 
 ### Kiểm thử giao diện
 - Bộ Playwright ở `apps/web/e2e`, chạy bằng `pnpm test:e2e`: tạo database rỗng `soe_hub_e2e`, chạy migration, bật api (cổng 3100), worker, web (cổng 5273), chạy cùng các luồng ở hai bề ngang (1440×900 và 390×844). Mỗi phiên trình duyệt kiểm tra không có lỗi console và không có request lỗi (trừ 401/403/423 khai báo trước). Mỗi lần chạy xoá ảnh chụp cũ để thư mục chỉ chứa lần chạy mới nhất.
+
+### Ảnh đại diện (v1.2, 16/12/2026)
+- **Phạm vi Dương duyệt:** mỗi người tự đổi hoặc gỡ ảnh của chính mình ở trang Tài khoản; Admin/Manager đặt hộ người khác (§2.1) dời sang `update_v1.2.md`. Ảnh hiện ở mọi chỗ dùng `Avatar` có `id` (thẻ người, chip người, ô chọn người, top bar, sơ đồ tổ chức); ảnh lỗi thì về chữ cái đầu.
+- **Lệnh:** `account.avatar.set` (PUT `/me/avatar`, `{file_id}`), `account.avatar.clear` (DELETE `/me/avatar`), `people.avatar.list` (GET `/people/avatars?ids=`). Cả ba `aiAllowed: false`: kết nối AI và automation không gọi được. Chỉ tài khoản người (`users.kind = 'person'`), tài khoản dịch vụ bị `forbidden` `avatar_not_person`.
+- **File:** dùng luồng tải file chung (`file.upload.init` + PUT + `file.upload.complete`); chỉ nhận PNG/JPEG/WebP ≤ 2 MB, kiểm cả `content_type` lẫn byte đầu. Web cắt hình vuông giữa và thu về 256×256 ở trình duyệt, xuất WebP (trình duyệt không xuất được WebP thì JPEG). Ảnh cũ vào thùng rác khi đổi hoặc gỡ.
+- **Đọc ảnh:** theo lô ≤ 200 id, link inline hạn 1 giờ (web giữ 45 phút rồi hỏi lại); người không có ảnh vắng mặt. Guest (và ai không có `datahub:datahub:use`) chỉ nhận ảnh của chính mình.
+- **Chuyển giao không mang ảnh:** file đang là ảnh đại diện ở lại người cũ. Đổi ảnh không phát `org.member.changed` (sơ đồ tổ chức không đổi). Đổi ảnh tăng `users.version` như đổi mật khẩu: Admin đang sửa hồ sơ người đó cùng lúc có thể gặp conflict, chấp nhận.
+- **Hai điểm agent A tự quyết:** đường dẫn `/me/avatar`; không thêm cổng file mới, link đi tới người khác qua `fileDownloadVerdict` sẵn có (file bị chặn thì bỏ khỏi danh sách, không lỗi).
+- **Rủi ro đã biết, chấp nhận:** người dùng gọi API đặt làm ảnh một file đã đính ở chỗ khác, rồi đổi hoặc gỡ ảnh, thì file đó vào thùng rác. Web luôn tải một file mới cho ảnh nên không xảy ra qua giao diện.

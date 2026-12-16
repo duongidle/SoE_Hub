@@ -46,13 +46,10 @@ Cập nhật: 14/12/2026
 
 ## Đang làm: ảnh đại diện (nhánh feat/avatar-upload)
 
-- **Nửa A (server) xong 16/12** (`d33d542` code + test, `aed23c2` OpenAPI/Bruno/bản đồ). Không migration (cột `users.avatar_file_id` có từ 0003). Bản đồ: `ban-do-code.md` Module 1 mục "Ảnh đại diện". Test: `avatar` 7 pass; `files`, `feedback`, `workspace-docs`, `workspace-comments`, `datahub-infra` 56 pass; `openapi`, `registry` pass; typecheck, lint sạch. `ban-do-code` đỏ có từ trước (23 dòng đường dẫn ngắn, ví dụ dòng 89 `components/ui/form.tsx`), không thêm lỗi mới.
-- **Bàn giao cho B (web):** tải ảnh bằng `file.upload.init` (POST `/files`) + PUT bytes + `file.upload.complete` (POST `/files/:id/complete`), rồi:
-  - `account.avatar.set` PUT `/api/v1/me/avatar` body `{file_id}` → `{avatar_file_id}`. Ảnh cũ tự vào thùng rác.
-  - `account.avatar.clear` DELETE `/api/v1/me/avatar` → `{avatar_file_id: null}`.
-  - `people.avatar.list` GET `/api/v1/people/avatars?ids=a,b,c` (≤200 id, trùng tự gộp, >200 → 400) → `{items: [{user_id, url}]}`; chỉ người có ảnh; url inline hạn 1 giờ. Guest chỉ nhận ảnh của mình (id khác bỏ qua, không lỗi). `auth.me` không có ảnh: gọi list với id của mình.
-  - Lỗi đặt ảnh: `validation_error` + `details.reason`: `avatar_invalid` (không có, chưa tải xong, đã xoá, không phải của mình), `avatar_not_image` (không phải png/jpeg/webp theo loại hoặc byte đầu), `avatar_too_large` (>2 MB); `forbidden` `avatar_not_person` (tài khoản dịch vụ). Token cá nhân/AI: `ai_not_allowed`.
-- **Còn lại cho web:** nút đổi/gỡ ảnh ở trang tài khoản (kiểm loại + 2 MB trước khi tải); `Avatar` chung (`apps/web/src/components/ui/person.tsx`) lấy url theo lô (gom id trên trang, cache ~50 phút vì link hạn 1 giờ), ảnh lỗi thì về chữ cái đầu; làm mới ảnh của mình sau khi đặt/gỡ (không có sự kiện SSE cho ảnh).
+- **Server + web xong 16/12.** Server: `d33d542`, `aed23c2` (lệnh `account.avatar.set|clear`, `people.avatar.list`, OpenAPI, Bruno). Web: `0187fe6` (`lib/avatars.ts` `useAvatarUrl` gom id theo lô; `Avatar` nhận `id`, thẻ/chip/ô chọn người tự truyền; top bar; sơ đồ tổ chức; trang Tài khoản Đổi ảnh / Gỡ ảnh, cắt vuông 256px WebP ở trình duyệt). Quyết định: `module1-tai-khoan-phan-quyen.md` mục "Ảnh đại diện (v1.2, 16/12/2026)"; việc dời ở `update_v1.2.md` (Module 9 bảng).
+- **Test:** server `avatar` 7 pass, `files`/`feedback`/`workspace-docs`/`workspace-comments`/`datahub-infra` 56 pass, `openapi`, `registry` pass (mã `d33d542`/`aed23c2`). Web mã `0187fe6`: `pnpm typecheck`, `pnpm lint` sạch; `pnpm exec vitest run apps/web/test/avatars.test.ts apps/web/test/people.test.ts` 11 pass / 0 fail / 0 skip; `ban-do-code` 23 lỗi đường dẫn có từ trước, không thêm lỗi mới.
+- **E2e chưa chạy** (máy không có Chromium). Cần chạy: `avatar.spec.ts` (mới); bị ảnh hưởng vì top bar và mọi `PersonChip`/`PersonOption` giờ gọi `GET /people/avatars`: `stage2c4` (thẻ người), `stage12f2` và `workhub-google` (trang Tài khoản), `stage12g2` (kiểm `img` có `alt`), `stage11` (trang Cài đặt). Lệnh: `node apps/web/e2e/run.mjs --project=desktop avatar stage2c4 stage12f2 stage12g2 stage11 workhub-google`.
+- **Bước tiếp:** Opus rà riêng, chạy e2e trên máy có Chromium, mở PR (Dương yêu cầu mới push).
 
 ## Stage 13 Automation (nhánh `automation`, worktree `../SoE_hub_automation`): đang làm
 

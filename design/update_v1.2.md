@@ -76,7 +76,12 @@
 | **Chặn xoá datahub/bảng đang là bảng đích của form** (Dương 23/11): hiện xoá được, form mất chỗ ghi. Chặn kèm thông báo tên form đang dùng (hoặc bắt xoá/đổi đích form trước) | Module 7 mục 1.1, Module 2 | Update v1 |
 | **Xem bài nộp theo quyền lộ trình** (Dương chốt 23/11): ai xem được lộ trình (Manager của cây, Leader trực tiếp, người được chia sẻ) thì xem được bài nộp của nhân sự đó. Trang nhân sự thêm tab "Bài nộp": on-job, Q&A, báo cáo ngày, bài test của đúng nhân sự, kèm Nhận xét/Đánh giá của leader; server đọc bằng quyền chủ form và lọc theo "Người điền" (như checkpoint); người xem chỉ đọc, chữa bài vẫn trong bảng của Leader. Không share bảng Datahub cho Manager/người theo dõi (khoá phân chia không lọc được theo "nhân sự tôi theo dõi"). Test quyền: người được chia sẻ lộ trình A không thấy bài của B; gỡ chia sẻ thì mất quyền ngay. Ước 20–30M token | Module 9 mục 7, 8 | Hiện Manager và người theo dõi thấy checkpoint nhưng không mở được bài nộp |
 | **Nút "Chia sẻ" lộ trình ở trang nhân sự** (Dương 23/11): thêm/gỡ người theo dõi lúc nào cũng được, chọn nhiều người (server có sẵn `followers` ≤ 20 qua `plan.save`); lúc gắn lộ trình cũng chọn nhiều người thay vì một | Module 9 mục 1, 8 | Hiện chỉ chọn một người lúc gắn, gắn xong không sửa được trên web |
-| Ảnh đại diện người dùng (tải ảnh); thẻ chi tiết người khi rê chuột trong ô grid canvas (ngoài grid đã có `PersonChip`) | `chuan-giao-dien.md` "Hiển thị người dùng" | Chưa có tải ảnh, dùng chữ cái đầu; trong grid xem thẻ ở panel dòng |
+| Thẻ chi tiết người khi rê chuột trong ô grid canvas (ngoài grid đã có `PersonChip`) | `chuan-giao-dien.md` "Hiển thị người dùng" | Trong grid xem thẻ ở panel dòng. Tải ảnh đại diện đã làm (16/12/2026, Module 1 "Quyết định khi code") |
+| Admin/Manager đặt ảnh đại diện hộ người khác | Module 1 §2.1 | Dương chỉ duyệt bản mỗi người tự đổi/gỡ ảnh của mình (16/12/2026), giữ đơn giản |
+| Ảnh đại diện ở Workhub (`PersonDot`, chip riêng của Workhub) | Module 10 | Giao diện Module 10 đang vẽ lại; chỗ Workhub dùng `PersonChip` chung thì đã có ảnh |
+| Ảnh đại diện trong ô lưới canvas (cột Người dùng) | Module 2, `chuan-giao-dien.md` "Hiển thị người dùng" | Lưới vẽ bằng canvas, cần tải và vẽ ảnh riêng; ô vẫn hiện tên |
+| Ảnh ở các chỗ còn gọi `Avatar` không có `id`: form/settings, audience-picker, knowledge/read, onboarding follow/journey, workhub/fields, staff-workload | `chuan-giao-dien.md` "Hiển thị người dùng" | Các file này đang có PR khác sửa hoặc thuộc Workhub; truyền `id` vào `Avatar` là đủ |
+| Lấy ảnh đại diện từ tài khoản Google | Module 1 | Chưa cần; hiện người dùng tự tải ảnh |
 
 ## Module 10 — Workhub (Dương chốt 09/12/2026, Module 10 mục 15)
 
