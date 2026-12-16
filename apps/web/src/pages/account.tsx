@@ -53,7 +53,13 @@ function ProfileCard({ me }: { me: Me }) {
     mutationFn: async (source: File) => {
       const file = await prepareAvatar(source);
       const uploaded = await uploadFile(file, file.type);
-      return api<{ avatar_file_id: string }>("PUT", "/me/avatar", { file_id: uploaded.id });
+      try {
+        return await api<{ avatar_file_id: string }>("PUT", "/me/avatar", { file_id: uploaded.id });
+      } catch (e) {
+        // Refused: the uploaded file is of no use, send it to the trash. Best effort; the refusal is what the person sees.
+        await api("DELETE", `/files/${uploaded.id}?version=${uploaded.version}`).catch(() => undefined);
+        throw e;
+      }
     },
     onSuccess: async () => {
       await refreshAvatar(qc, me.user.id);

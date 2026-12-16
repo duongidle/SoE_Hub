@@ -4,7 +4,9 @@ import { api, qs } from "./api";
 /** Most ids the server takes in one `people.avatar.list` call. */
 export const AVATAR_BATCH_MAX = 200;
 /** The server's link lives at least an hour; refetch well before it dies. */
-const AVATAR_STALE_MS = 45 * 60_000;
+export const AVATAR_STALE_MS = 45 * 60_000;
+/** A cached link older than this is not used (the link dies at 60 minutes): initials show until the fresh link comes. */
+export const AVATAR_MAX_AGE_MS = 55 * 60_000;
 
 type Fetcher = (ids: string[]) => Promise<{ user_id: string; url: string }[]>;
 
@@ -52,10 +54,27 @@ const avatarKey = (userId: string) => ["avatar", userId] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const isAvatarId = (id: string | undefined): id is string => !!id && UUID.test(id);
 
-/** The photo link of one person (undefined while unknown, null when none). Avatars on one screen share one call. */
+/** The cached link when it is young enough to still open, else undefined (treated as unknown). */
+export function freshAvatar(data: string | null | undefined, updatedAt: number, now: number): string | null | undefined {
+  return data !== undefined && now - updatedAt < AVATAR_MAX_AGE_MS ? data : undefined;
+}
+
+/**
+ * The photo link of one person (undefined while unknown, null when none). Avatars on one screen share one call. The top bar keeps its
+ * query mounted all session, so the link is refetched every 45 minutes while someone looks (and on focus once stale); a link left in the
+ * cache past 55 minutes (a hidden tab pauses the timer) is not handed out, so no avatar asks storage with a dead link.
+ */
 export function useAvatarUrl(userId?: string): string | null | undefined {
   const ok = isAvatarId(userId);
-  const q = useQuery({ queryKey: avatarKey(userId ?? ""), queryFn: () => loadAvatar(userId as string), enabled: ok, staleTime: AVATAR_STALE_MS, retry: 1 });
+  const q = useQuery({
+    queryKey: avatarKey(userId ?? ""),
+    queryFn: async () => ({ url: await loadAvatar(userId as string), at: Date.now() }),
+    select: (d) => freshAvatar(d.url, d.at, Date.now()),
+    enabled: ok,
+    staleTime: AVATAR_STALE_MS,
+    refetchInterval: AVATAR_STALE_MS,
+    retry: 1,
+  });
   return ok ? q.data : undefined;
 }
 
@@ -85,29 +104,44 @@ export function avatarSourceProblem(file: { type: string; size: number }): strin
 
 const toBlob = (canvas: HTMLCanvasElement, type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.9));
 
-/** Crops the centred square, scales it to 256×256 and encodes it as WebP (JPEG where the browser cannot write WebP). Throws a plain message when the file cannot be read. */
-export async function prepareAvatar(file: File): Promise<File> {
-  const problem = avatarSourceProblem(file);
-  if (problem) throw new Error(problem);
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error("Không đọc được ảnh này. Chọn ảnh PNG, JPEG hoặc WebP khác.");
-  }
+/** Draws the centred square of `bitmap` on a new 256×256 canvas; `background` fills it first (JPEG has no transparency: a clear PNG would turn black). */
+function drawSquare(bitmap: ImageBitmap, background?: string): HTMLCanvasElement {
   const { sx, sy, side } = squareCrop(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
   canvas.width = AVATAR_SIDE;
   canvas.height = AVATAR_SIDE;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Trình duyệt không xử lý được ảnh. Thử trình duyệt khác.");
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, AVATAR_SIDE, AVATAR_SIDE);
+  }
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, AVATAR_SIDE, AVATAR_SIDE);
-  bitmap.close();
-  let blob = await toBlob(canvas, "image/webp");
-  if (!blob || blob.type !== "image/webp") blob = await toBlob(canvas, "image/jpeg");
-  if (!blob) throw new Error("Không xử lý được ảnh này. Chọn ảnh khác.");
-  return new File([blob], blob.type === "image/webp" ? "avatar.webp" : "avatar.jpg", { type: blob.type });
+  return canvas;
+}
+
+/**
+ * Crops the centred square (turned upright by the photo's EXIF orientation), scales it to 256×256 and encodes it as WebP; where the
+ * browser cannot write WebP (Safari) it is drawn again on white and encoded as JPEG. Throws a plain message when the file cannot be read.
+ */
+export async function prepareAvatar(file: File): Promise<File> {
+  const problem = avatarSourceProblem(file);
+  if (problem) throw new Error(problem);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error("Không đọc được ảnh này. Chọn ảnh PNG, JPEG hoặc WebP khác.");
+  }
+  try {
+    let blob = await toBlob(drawSquare(bitmap), "image/webp");
+    if (!blob || blob.type !== "image/webp") blob = await toBlob(drawSquare(bitmap, "#ffffff"), "image/jpeg");
+    if (!blob) throw new Error("Không xử lý được ảnh này. Chọn ảnh khác.");
+    return new File([blob], blob.type === "image/webp" ? "avatar.webp" : "avatar.jpg", { type: blob.type });
+  } finally {
+    bitmap.close();
+  }
 }
 
 /** The server's refusal of a photo, in plain words. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { avatarErrorText, avatarSourceProblem, createAvatarBatcher, isAvatarId, squareCrop } from "../src/lib/avatars";
+import { AVATAR_MAX_AGE_MS, avatarErrorText, avatarSourceProblem, createAvatarBatcher, freshAvatar, isAvatarId, squareCrop } from "../src/lib/avatars";
 
 const id = (n: number) => `0193b0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
 
@@ -49,6 +49,14 @@ describe("avatar helpers", () => {
     expect(avatarSourceProblem({ type: "image/png", size: 1000 })).toBeNull();
     expect(avatarSourceProblem({ type: "image/gif", size: 1000 })).toMatch(/PNG, JPEG hoặc WebP/);
     expect(avatarSourceProblem({ type: "image/jpeg", size: 21 * 1024 * 1024 })).toMatch(/20 MB/);
+  });
+  it("hands out a cached link only while it is young enough to open", () => {
+    const now = 10 * AVATAR_MAX_AGE_MS;
+    expect(freshAvatar("u", now - 60_000, now)).toBe("u");
+    expect(freshAvatar(null, now - 60_000, now)).toBeNull();
+    expect(freshAvatar("u", now - AVATAR_MAX_AGE_MS, now)).toBeUndefined();
+    expect(freshAvatar(null, now - AVATAR_MAX_AGE_MS - 1, now)).toBeUndefined();
+    expect(freshAvatar(undefined, now, now)).toBeUndefined();
   });
   it("translates the server's reasons", () => {
     expect(avatarErrorText("validation_error", "avatar_too_large")).toMatch(/2 MB/);
