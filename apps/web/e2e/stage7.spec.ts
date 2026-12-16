@@ -122,7 +122,7 @@ test.describe("7B1", () => {
     // link: make a new column for "Họ tên" and "Tuổi"
     for (const t of ["Họ tên", "Tuổi"]) {
       await page.getByTestId("canvas-block").filter({ has: page.getByTestId("block-title").getByText(t, { exact: true }) }).getByTestId("block-select").click();
-      await page.getByTestId("link-open").click();
+      await page.getByTestId("link-new").click();
       await page.getByTestId("link-create").click();
       await expect(page.getByTestId("link-status")).toContainText(t);
     }
@@ -138,8 +138,9 @@ test.describe("7B1", () => {
     await page.getByTestId("link-existing").click();
     await expect(page.getByTestId("link-status")).toContainText("Ghi chú");
 
-    // the condition: show "Ghi chú" when "Bạn thích gì" is "Lựa chọn 1"
-    await page.getByTestId("cond-add").click();
+    // the condition: show "Ghi chú" when "Bạn thích gì" is "Lựa chọn 1" (the Logic group is closed while the question has none)
+    await page.getByTestId("fold-logic").click();
+    await page.getByTestId("cond-on").click();
     const cond = page.getByTestId("cond-editor");
     await chooseOption(cond.getByLabel("Câu hỏi"), { label: "Bạn thích gì" });
     await chooseOption(cond.getByLabel("Giá trị"), "Lựa chọn 1");
@@ -223,7 +224,7 @@ test.describe("7B1", () => {
     await page.getByRole("tab", { name: "Thiết kế" }).click();
     await page.getByTestId("canvas-block").filter({ hasText: "Thủ đô" }).getByTestId("block-select").click();
     await page.getByTestId("q-points").fill("5");
-    await chooseOption(page.getByTestId("q-answer"), "Hà Nội");
+    await page.getByRole("button", { name: "Đáp án đúng: Hà Nội" }).click();
     await page.getByTestId("canvas-block").filter({ hasText: "Viết về team" }).getByTestId("block-select").click();
     await page.getByTestId("q-points").fill("5");
     await expect(page.getByTestId("save-status")).toHaveText(/^Đã lưu nháp/);
