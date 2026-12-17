@@ -83,6 +83,7 @@ Module sau chỉ dựa vào module trước nên code lần lượt; thiết k�
 | 11 | M11 `module11-cai-dat-feedback.md` | 0, 1, 5, 6, 12 | Feedback (nút "?", hộp Admin), trang Phân quyền bổ sung. **Code trước Stage 10** (Dương 28/11) | Đã chốt | Đã xong |
 | 12 | M12 `module12-giao-dien.md` | tất cả | Làm lại giao diện theo concept Luminous Bento, rà toàn bộ chuẩn giao diện | Đã chốt | Đã xong |
 | 13 | M13 `module13-automation.md` | 0, 1, 2, 4, 5, 6, 7, 10 | Automation: trigger, canvas, node (gồm JavaScript), webhook vào, HTTP ra, automation của Quản lý Deal (Admin hoặc chủ cây sửa) và cá nhân; nhắc hạn Deal thành automation mẫu. Đã gộp về `dev` | Đã chốt | Đã xong (v1, gộp `dev` 13/12) |
+| 14 | M14 `module14-gamification.md` | 0, 1, 2, 7 | Gamification (SoE Play): game thi trực tiếp kiểu Kahoot, phòng PIN, đếm ngược, điểm theo tốc độ, xếp hạng, ghi Datahub, đồng tổ chức, chơi thử. Mockup `design/SoE HUB_giao dien v1/mockups/soe-play-mockup-v4.html` | Đã chốt (16–17/12) | Đang làm (đợt 1) |
 
 **Bước con:** stage lớn chia bước con để giao việc. **Chia bước con to** (Dương chốt 20/11/2026): mỗi bước con là một khối chức năng trọn vẹn, làm bằng hai agent Sonnet (mục "Phân vai khi code"), không chia nhỏ theo từng màn hay từng lệnh; mỗi lần giao là một lần Sonnet đọc lại từ đầu. danh sách và trạng thái ở `progress.md` mục "Đang làm", cột "Code" ở bảng trên ghi bước đang làm. Xong một bước con thì cập nhật cả hai chỗ. **Mọi stage có giao diện kết thúc bằng một bước con kiểm thử riêng** (như 2E), không gộp với bước có code.
 

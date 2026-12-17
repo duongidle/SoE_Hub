@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Gamification đợt 1</title>
+<meta name="claude:search" content="Mockup game thi trực tiếp kiểu quiz cho hệ thống nội bộ, chơi thử được: màn chiếu của host (sảnh chờ có mã PIN, đếm 3-2-1, câu hỏi với đồng hồ chạy lùi, cột kết quả, bảng xếp hạng trượt đổi chỗ, bục vinh danh có pháo giấy) chạy cùng màn điện thoại người chơi. Có màn soạn game, bảng đối chiếu phần tử với API và tài liệu thiết kế.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f5fa;--ws:#f8f9fc;--ink:#1e1b3a;--card:#fff;--mut:#646a82;--bd:#e2e8f0;--bds:#eceef5;--pri:#4f46e5;--pris:#eef0ff;--ok:#047857;--okb:#ecfdf5;--info:#1d4ed8;--warn:#b45309;--warnb:#fffbeb;--bad:#be123c;--badb:#fff1f2;--tealb:#f0fdfa;--teal:#0f766e;--pinkb:#fdf2f8;--pink:#be185d;--track:#eef0f6;--rc:16px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:24px;line-height:1.2;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 64px}
+.sub{color:var(--mut);font-size:13px}
+.tabs,.seg{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.tabs button,.seg button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+.seg{margin:8px 0}.seg button{min-height:36px;padding:0 12px;font-size:13px}
+.tabs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--pris);border-color:var(--pri);color:var(--pri)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--card);border-radius:var(--rc);box-shadow:0 0 0 1px var(--bds);padding:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--ink);font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer;justify-content:center}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.g{border-color:transparent;background:transparent}
+.btn svg,.ic svg{width:18px;height:18px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--track);color:var(--mut)}
+.pill svg{width:14px;height:14px}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.warn{background:var(--warnb);color:var(--warn)}
+.new{display:inline-block;font-size:11px;font-weight:700;color:var(--warn);background:var(--warnb);border:1px dashed var(--warn);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:middle}
+.defer{color:var(--mut);background:var(--track);border-color:var(--mut)}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+input.f{width:100%;min-height:44px;border:1px solid var(--bd);border-radius:12px;padding:0 12px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.lbl{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px;display:flex;justify-content:space-between;gap:8px}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+/* authoring (kept) */
+.au{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px}
+.ql,.gl{display:flex;flex-direction:column;gap:6px}
+.qi{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;border:1px solid transparent;cursor:pointer;min-height:44px}
+.qi[aria-current=true]{background:var(--pris);border-color:var(--pri)}
+.qi .n{width:24px;height:24px;border-radius:8px;background:var(--track);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.qi .t{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{display:flex;align-items:center;justify-content:space-between;min-height:44px;border:1px solid var(--bd);border-radius:12px;padding:0 12px;background:var(--card);cursor:pointer;width:100%;font:inherit;color:var(--ink)}
+.ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ae{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:12px;padding:6px 8px}
+.ae input{border:0;flex:1;font:inherit;font-size:14px;min-height:36px;background:transparent;color:var(--ink)}
+.chk{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--bd);display:grid;place-items:center;flex:none;background:var(--card);cursor:pointer}
+.chk.on{background:var(--okb);border-color:var(--ok);color:var(--ok)}.chk svg{width:16px;height:16px}
+.gi{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;box-shadow:0 0 0 1px var(--bds);flex-wrap:wrap}
+.sk{height:56px;border-radius:12px;background:var(--track)}
+.img{border:2px dashed var(--bd);border-radius:12px;display:grid;place-items:center;color:var(--mut);background:var(--card);text-align:center}
+.err{color:var(--bad);font-size:13px;display:flex;gap:6px;align-items:center}.err svg{width:16px;height:16px}
+.L{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:none;color:#fff}
+.c0{background:#fff1f2}.c0 .L{background:#e11d48}.c1{background:#eff6ff}.c1 .L{background:#2563eb}.c2{background:#fff7ed}.c2 .L{background:#c2410c}
+.c3{background:#f0fdf4}.c3 .L{background:#15803d}.c4{background:#fefce8}.c4 .L{background:#a16207}.c5{background:#ecfeff}.c5 .L{background:#0e7490}
+.L svg{width:18px;height:18px;fill:#fff;stroke:#fff}
+/* play layout */
+.play{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+/* host stage: game look (SoE Play) */
+.host,.ph{--gp:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='white' fill-opacity='.07'%3E%3Cpath d='M40 18l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z'/%3E%3Cpath d='M160 30l22 13v25l-22 13-22-13V43z'/%3E%3Ccircle cx='60' cy='160' r='20'/%3E%3Crect x='145' y='140' width='34' height='34' rx='6' transform='rotate(20 162 157)'/%3E%3C/svg%3E"),linear-gradient(140deg,#3b1a8c 0%,#5b21b6 55%,#6d28d9 100%);font-family:Nunito,"Be Vietnam Pro",system-ui,sans-serif}
+.host{container-type:inline-size;aspect-ratio:16/9;width:100%;background:var(--gp);background-size:220px 220px,cover;color:#fff;border-radius:var(--rc);overflow:hidden;position:relative}
+.hs{position:absolute;inset:0;padding:2.4cqw 3.2cqw;display:flex;flex-direction:column;gap:1.5cqw;font-size:1.6cqw;font-weight:800}
+.brand{display:flex;align-items:center;gap:.8cqw;font-weight:900;font-size:1.9cqw}
+.brand svg{width:2.8cqw;height:2.8cqw;background:#fff;border-radius:.8cqw;padding:.45cqw;color:#5b21b6}
+.htop{display:flex;align-items:center;gap:1cqw;font-size:1.5cqw}
+.hp{display:inline-flex;align-items:center;gap:.5cqw;background:rgba(255,255,255,.16);border-radius:99px;padding:.35cqw 1.3cqw;font-weight:900}
+.hp svg{width:1.6cqw;height:1.6cqw}
+.qbox{background:#fff;color:#1e1b3a;border-radius:1cqw;padding:1.6cqw 2.4cqw;font-size:3.2cqw;font-weight:900;line-height:1.18;text-align:center;box-shadow:0 .5cqw 0 rgba(20,8,60,.35)}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:1.3cqw 1.2cqw;flex:1;padding-bottom:.7cqw}
+.ht{display:flex;align-items:center;gap:1.6cqw;border-radius:.9cqw;padding:1cqw 1.8cqw;font-size:2.5cqw;font-weight:900;line-height:1.15;color:#fff;box-shadow:0 .7cqw 0 rgba(20,8,60,.38);transition:opacity .5s,transform .5s;animation:pop .35s backwards}
+.ht .sh{flex:none;display:grid;place-items:center}
+.ht .sh svg{width:4.4cqw;height:4.4cqw;fill:#fff;stroke:#fff;stroke-width:1.5}
+.ht .sh svg[data-lucide=check],.ht .sh svg[data-lucide=x]{fill:none;stroke-width:3.2}
+.mid.noimg{flex:0 0 auto}
+.mid{min-height:10.5cqw}
+.mimg{overflow:hidden}.mimg svg{max-height:70%}
+.hgrid.cp{flex:0 0 auto;gap:1cqw}.hgrid.cp .ht{padding:.6cqw 1.4cqw;font-size:2cqw!important;box-shadow:0 .5cqw 0 rgba(20,8,60,.38)}.hgrid.cp .ht .sh svg{width:3cqw;height:3cqw}.hgrid.cp .ck svg{width:2.6cqw;height:2.6cqw}
+.cols{min-height:15cqw}
+.hb{position:relative;z-index:3}
+.ht.dim{opacity:.4;transform:scale(.97)}.ht.win{transform:scale(1.02)}
+.ht .ck{margin-left:auto}.ht .ck svg{width:3.6cqw;height:3.6cqw;stroke-width:3}
+.mid{display:flex;align-items:center;gap:2cqw;flex:1;min-height:0}
+.ring{width:10cqw;height:10cqw;position:relative;flex:none;background:#3b1a8c;border-radius:50%;box-shadow:0 .5cqw 0 rgba(20,8,60,.35)}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:4.6cqw;font-weight:900}
+.ring.hurry b{color:#fecdd3;animation:beat 1s infinite}
+.mimg svg{width:9cqw;height:9cqw}.mimg{flex:1;height:100%;max-height:16cqw;border-radius:1cqw;display:grid;place-items:center;text-align:center;padding:1cqw;font-size:1.5cqw}
+.mimg.pic{background:#fff;color:#5b21b6;position:relative;box-shadow:0 .5cqw 0 rgba(20,8,60,.35)}
+.cnt{width:10cqw;text-align:center;flex:none;font-size:1.6cqw;font-weight:800}.cnt b{display:block;font-size:4.6cqw;font-weight:900;line-height:1.1}
+.hb{display:flex;gap:1cqw;justify-content:flex-end;align-items:center}
+.hb .btn{min-height:4.2cqw;font-size:1.6cqw;padding:0 1.8cqw;border-radius:.9cqw;gap:.6cqw;font-weight:900;border:0;font-family:inherit}
+.hb .btn svg{width:1.9cqw;height:1.9cqw}
+.hb .btn.g{color:#fff;background:rgba(255,255,255,.16)}
+.hb .btn.p{background:#fff;color:#4c1d95;box-shadow:0 .45cqw 0 rgba(20,8,60,.4)}
+.hb .btn:active{transform:translateY(.3cqw)}
+.pinc{background:#fff;color:#1e1b3a;border-radius:1.2cqw;padding:1.4cqw 3cqw;display:flex;align-items:center;gap:3cqw;align-self:center;box-shadow:0 .6cqw 0 rgba(20,8,60,.35)}
+.pinc .big{font-size:7cqw;font-weight:900;letter-spacing:.4cqw;line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:.9cqw;align-content:flex-start;flex:1;overflow:hidden;justify-content:center}
+.chip{background:rgba(255,255,255,.16);border-radius:.8cqw;padding:.6cqw 1.6cqw;font-size:2cqw;font-weight:900;animation:pop .4s both;display:inline-flex;gap:.6cqw;align-items:center}
+.chip svg{width:1.6cqw;height:1.6cqw;opacity:.7}
+.go{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6cqw}
+.go .num{width:16cqw;height:16cqw;display:grid;place-items:center;font-size:9cqw;font-weight:900;background:#fff;color:#5b21b6;border-radius:50%;box-shadow:0 .8cqw 0 rgba(20,8,60,.4);animation:spin3 1s infinite}
+.go .t{font-size:3.6cqw;font-weight:900}
+.go .ty{display:inline-flex;align-items:center;gap:.8cqw;font-size:2.2cqw;background:rgba(255,255,255,.16);border-radius:99px;padding:.5cqw 1.8cqw}.go .ty svg{width:2.2cqw;height:2.2cqw}
+.prog{height:1.2cqw;background:rgba(255,255,255,.2);border-radius:1cqw;overflow:hidden;width:50%}.prog i{display:block;height:100%;width:0;background:#fff;transition:width .1s linear}
+.cols{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2.4cqw;padding-top:1cqw;min-height:0}
+.col{width:9cqw;display:flex;flex-direction:column;align-items:center;gap:.6cqw;height:100%;justify-content:flex-end}
+.col .v{font-size:2.2cqw;font-weight:900;display:flex;align-items:center;gap:.4cqw}.col .v svg{width:2.2cqw;height:2.2cqw;stroke-width:3}
+.col .bar{width:100%;height:0;border-radius:.6cqw .6cqw 0 0;transition:height 1s cubic-bezier(.2,.8,.2,1)}
+.col .ft{margin-top:-.6cqw;width:100%;display:grid;place-items:center;padding:.5cqw 0;border-radius:0 0 .6cqw .6cqw;box-shadow:0 .5cqw 0 rgba(20,8,60,.35)}.col .ft svg{width:2.6cqw;height:2.6cqw;color:#fff;fill:#fff}
+.col .ft svg[data-lucide=x],.col .ft svg[data-lucide=check],.col .ft svg[data-lucide=minus]{fill:none;stroke-width:3}
+.col.dim{opacity:.35}
+.ttl{text-align:center;font-size:3.6cqw;font-weight:900}
+.lb{position:relative;width:64%;margin:0 auto;flex:1}
+.lr{position:absolute;left:0;right:0;height:5.2cqw;display:flex;align-items:center;gap:1.6cqw;background:#fff;color:#1e1b3a;border-radius:.9cqw;padding:0 2cqw;font-size:2.5cqw;font-weight:900;box-shadow:0 .5cqw 0 rgba(20,8,60,.35);transition:top .9s cubic-bezier(.2,.8,.2,1),opacity .6s,background .4s}
+.lr.first{background:#fbbf24}
+.lr .r{width:3cqw;opacity:.7}.lr .s{margin-left:auto;font-variant-numeric:tabular-nums}
+.lr .st{font-size:1.4cqw;display:inline-flex;align-items:center;gap:.3cqw;color:#fff;background:#e11d48;border-radius:99px;padding:.1cqw .8cqw}.lr .st svg{width:1.4cqw;height:1.4cqw}
+.pod{display:flex;align-items:flex-end;justify-content:center;gap:2cqw;flex:1;min-height:0}
+.pc{width:19cqw;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.pc .nm{font-weight:900;font-size:2.3cqw;background:#fff;color:#1e1b3a;border-radius:.8cqw;padding:.5cqw 1cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 .4cqw 0 rgba(20,8,60,.35);opacity:0;transform:translateY(1cqw);transition:opacity .4s .9s,transform .4s .9s}
+.pc.up .nm{transform:none}
+.pc .sc{font-size:1.8cqw;font-weight:900;margin-top:.6cqw;opacity:0;transition:opacity .4s 1s}
+.pc .blk{height:0;border-radius:1cqw 1cqw 0 0;display:grid;place-items:start center;padding-top:1.4cqw;margin-top:1cqw;background:linear-gradient(#8b5cf6,#6d28d9);box-shadow:inset 0 .6cqw 0 rgba(255,255,255,.25);transition:height 1s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+.pc .md{width:7.4cqw;height:7.4cqw;border-radius:50%;display:grid;place-items:center;font-size:3.6cqw;font-weight:900;color:#1e1b3a;box-shadow:0 .4cqw 0 rgba(20,8,60,.25)}
+.pc.up .nm,.pc.up .sc{opacity:1}
+.conf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.conf span{position:absolute;top:-3cqw;width:1.2cqw;height:1.8cqw;border-radius:.3cqw;animation:fall linear forwards}
+.modal{position:absolute;inset:0;background:rgba(30,12,80,.6);display:grid;place-items:center}
+.dlg{background:#fff;color:#1e1b3a;border-radius:1.6cqw;padding:1.8cqw 2.2cqw;width:66cqw;max-height:94%;overflow:auto;display:flex;flex-direction:column;gap:1cqw;font-size:1.5cqw;font-weight:600;font-family:"Be Vietnam Pro",system-ui,sans-serif}
+.dlg h3{font-size:2.2cqw;margin:0}
+.opt{display:flex;gap:1.2cqw;align-items:flex-start;border:.15cqw solid var(--bd);border-radius:1.2cqw;padding:.9cqw 1.2cqw;cursor:pointer;text-align:left;background:#fff;font:inherit;font-size:1.6cqw;color:inherit}
+.opt.on{border-color:#5b21b6;background:#f5f3ff}
+.opt .rd{width:2cqw;height:2cqw;border-radius:50%;border:.3cqw solid var(--bd);flex:none;margin-top:.2cqw}.opt.on .rd{border:.6cqw solid #5b21b6}
+.dlg .btn{min-height:4cqw;font-size:1.5cqw;border-radius:1cqw}.dlg .btn.p{background:#5b21b6;border-color:#5b21b6}
+.toast{position:absolute;left:50%;bottom:3cqw;transform:translateX(-50%);background:#15803d;color:#fff;border-radius:1cqw;padding:1cqw 2cqw;font-weight:900;display:flex;gap:.8cqw;align-items:center;animation:pop .3s both;box-shadow:0 .5cqw 0 rgba(0,0,0,.3)}
+.toast svg{width:2cqw;height:2cqw}
+.rtab{width:100%;border-collapse:collapse;font-size:1.7cqw;background:#fff;color:#1e1b3a;border-radius:1cqw;overflow:hidden;box-shadow:0 .5cqw 0 rgba(20,8,60,.35)}
+.rtab td,.rtab th{padding:.8cqw 1.4cqw;border-bottom:.1cqw solid var(--bds);text-align:left}
+.rtab th{color:var(--mut);font-size:1.3cqw}
+.dlg .rtab{box-shadow:0 0 0 .1cqw var(--bds);font-weight:500}.dlg .rtab td,.dlg .rtab th{padding:.5cqw 1cqw}.dlg .sub{font-size:1.4cqw}
+/* phone */
+.ph{width:100%;max-width:375px;border-radius:28px;box-shadow:0 8px 24px rgba(30,27,58,.15);padding:16px;display:flex;flex-direction:column;gap:12px;height:620px;background:var(--gp);background-size:220px 220px,cover;color:#fff;transition:background .4s;overflow:hidden;font-weight:800}
+.ph.okbg{background:#15803d}.ph.badbg{background:#e11d48}
+.pbar{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:900;gap:8px}
+.ph .pbar>span:first-child{background:rgba(255,255,255,.18);border-radius:99px;padding:2px 10px}
+.ph .sub{color:rgba(255,255,255,.88);font-weight:700}
+.ph .lbl{color:rgba(255,255,255,.88)}
+.pg{display:grid;gap:12px;flex:1;padding-bottom:6px}
+.pt{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border-radius:10px;border:0;color:#fff;font:inherit;font-weight:900;font-size:16px;line-height:1.2;cursor:pointer;padding:10px;min-height:64px;position:relative;box-shadow:0 6px 0 rgba(20,8,60,.4);animation:pop .3s both;transition:transform .12s,box-shadow .12s,opacity .3s;animation-fill-mode:backwards}
+.pt svg{width:44px;height:44px;fill:#fff;stroke:#fff;stroke-width:1.5}
+.pt svg[data-lucide=x],.pt svg[data-lucide=check]{fill:none;stroke-width:3}
+.pt:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(20,8,60,.4)}
+.pt.sel{outline:4px solid #fff;outline-offset:-4px;transform:translateY(3px);box-shadow:0 3px 0 rgba(20,8,60,.4)}
+.pt.off{opacity:.35}
+.big1{font-size:26px;font-weight:900;line-height:1.2}
+.pts{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.bub{width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;animation:pop .5s both}.bub svg{width:56px;height:56px;stroke-width:2.6}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.stat div{background:rgba(255,255,255,.16);border-radius:12px;padding:10px;text-align:center;font-weight:700}.stat b{display:block;font-size:20px;font-weight:900}
+.spin{width:40px;height:40px;border-radius:50%;border:5px solid rgba(255,255,255,.3);border-top-color:#fff;animation:rot 1s linear infinite}
+.pinbox{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pinbox span{height:52px;border-radius:10px;background:#fff;color:#1e1b3a;box-shadow:0 4px 0 rgba(20,8,60,.35);display:grid;place-items:center;font-size:24px;font-weight:900}
+.banner{display:flex;gap:8px;align-items:center;background:var(--warnb);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:800}.banner svg{width:16px;height:16px}
+.ph .btn{border:0;font-family:inherit;font-weight:900;font-size:16px;border-radius:10px;background:rgba(255,255,255,.18);color:#fff}
+.ph .btn.p{background:#fff;color:#4c1d95;box-shadow:0 5px 0 rgba(20,8,60,.4)}
+.ph .btn.p:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(20,8,60,.4)}
+.ph .btn:disabled{opacity:.55}
+.ph input.f{border:0;box-shadow:0 4px 0 rgba(20,8,60,.35);font-weight:800;font-family:inherit}
+.ph .err{color:#fff;background:rgba(190,18,60,.95);border-radius:10px;padding:8px 12px;font-weight:800}
+.ph .pill{background:#fff;color:#4c1d95;font-size:15px;font-weight:900;padding:4px 14px}
+.ph .pill.warn{background:#fbbf24;color:#1e1b3a}
+.ptime{height:8px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;flex:none}.ptime i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .1s linear}
+.pnum{width:120px;height:120px;border-radius:50%;background:#fff;color:#5b21b6;display:grid;place-items:center;font-size:64px;font-weight:900;box-shadow:0 6px 0 rgba(20,8,60,.4);animation:spin3 1s infinite}
+.mine{display:flex;flex-direction:column;gap:8px}.mine span{display:flex;align-items:center;gap:10px;border-radius:10px;padding:10px 12px;font-weight:900;box-shadow:0 4px 0 rgba(20,8,60,.4)}.mine svg{width:24px;height:24px;fill:#fff;stroke:#fff;flex:none}.mine svg[data-lucide=check],.mine svg[data-lucide=x]{fill:none;stroke-width:3}
+.ph .qt{font-size:20px;font-weight:900;line-height:1.25;background:#fff;color:#1e1b3a;border-radius:10px;padding:12px;box-shadow:0 4px 0 rgba(20,8,60,.35)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:12px}.gal .ph{height:520px}
+table.m{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border-radius:var(--rc);overflow:hidden;box-shadow:0 0 0 1px var(--bds)}
+table.m th,table.m td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--bds);vertical-align:top}table.m th{font-size:12px;color:var(--mut);background:var(--ws)}
+.doc{max-width:860px}.doc table{border-collapse:collapse;font-size:13px;margin:8px 0;display:block;overflow-x:auto}.doc td,.doc th{border:1px solid var(--bds);padding:6px 10px;vertical-align:top}.doc h1{font-size:24px}.doc h2{font-size:18px;margin-top:24px}.doc code{background:var(--track);padding:0 4px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}.doc blockquote{margin:0;padding:8px 12px;background:var(--pris);border-radius:12px}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes beat{50%{transform:scale(1.15)}}
+@keyframes spin3{0%{transform:rotate(-8deg) scale(.9)}50%{transform:rotate(8deg) scale(1.05)}100%{transform:rotate(-8deg) scale(.9)}}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes fall{to{transform:translateY(110cqw) rotate(720deg)}}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.ph{margin:0 auto}}
+@media(max-width:800px){.au{grid-template-columns:minmax(0,1fr)}.ans{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0!important;padding:3px 12px;padding-inline-start:9em}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>SoE Play: game thi trực tiếp, đợt 1</h1>
+  <p class="sub">Mockup theo module14-gamification.md (bản đề xuất). Bấm Tự chạy ở tab Chơi thử để xem một ván 5 câu, hoặc tự bấm trên điện thoại để trả lời. Tên, logo và âm thanh là bản tạm. Dữ liệu là mẫu. <span class="new">Cần API mới</span> là phần chưa có trong code.</p>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script type="application/json" id="design-md">"# Module 14 — Gamification (game thi trực tiếp kiểu Kahoot)\n\n> Trạng thái: **Đã chốt phần lớn** (16/12/2026): Dương đã duyệt cơ chế, lịch sử 60 ngày, ghi Datahub ở đợt 1, bộ nhận diện riêng và 2 ngoại lệ ở mục 11. Ảnh câu hỏi làm ở đợt 1 và host xem lại từng câu trong Datahub (chốt 16/12). Không còn câu hỏi mở. Thêm 17/12: bằng điểm chung hạng, đồng tổ chức và chơi thử (mục 8a). Chưa có code. Mockup: `mockups/gamification/index.html`.\n> Phụ thuộc: Module 0 (registry, executor, SSE), Module 1 (quyền), Module 7 (Dynamic Form: `config.ts`, `quiz.ts`), Module 2 (ghi kết quả ra bảng Datahub).\n> Nguồn Kahoot đã đọc: support.kahoot.com, bài \"Kahoot! question types\" (cập nhật 27/11/2026) và \"How points work\" (cập nhật 29/11/2026).\n\n## 1. Mục đích và phạm vi\n\nMột người (host) chiếu câu hỏi lên màn lớn trong buổi đào tạo hay chia sẻ. Nhân viên mở điện thoại, nhập mã PIN, trả lời trong thời gian đếm ngược. Trả lời đúng và nhanh thì được nhiều điểm. Sau mỗi câu có bảng xếp hạng, cuối game có bục vinh danh.\n\nĐã chốt với Dương (16/12):\n- Người chơi chỉ là nhân viên (có tài khoản, không phải Guest). Khoảng 100 người một phòng.\n- Điểm game không liên quan Onboarding.\n- Soạn game trong menu riêng **Gamification**, không lẫn vào danh sách form.\n- Loại câu hỏi và cách chơi theo Kahoot, không tự chế. Chỉ lấy cách chơi, không lấy nhận diện của Kahoot (không màu tím, không 4 hình tam giác/thoi/tròn/vuông, không nhạc). Giao diện theo `chuan-giao-dien.md`.\n- Lịch sử phòng giữ 60 ngày (mục 5).\n- Ghi kết quả ra Datahub làm ngay ở đợt 1 (mục 9).\n- Giao diện và hiệu ứng giống Kahoot, nhưng logo, tên, bộ hình, màu và âm thanh là của riêng mình (mục 1a).\n- Đồng ý 2 ngoại lệ: tín hiệu game trong lúc chơi không qua outbox, không ghi audit từng câu trả lời (mục 11).\n- Ảnh minh hoạ câu hỏi làm ở đợt 1 (mục 4).\n- Host xem lại từng câu ai trả lời gì trong Datahub: ghi 2 bảng Tổng kết và Chi tiết (mục 9).\n- Bằng điểm thì chung hạng, không phân định thêm (chốt 17/12). Bục vinh danh cho nhiều người đứng chung một bậc (mục 6).\n\nKhông dùng nhận diện của Kahoot (logo, tên, bộ hình, màu đặc trưng, nhạc). Dương chốt 16/12: tự làm bộ nhận diện riêng, xem mục 1a. Cách chơi, nhịp màn hình và hiệu ứng làm giống Kahoot.\n\nKhông làm: chế độ tự chơi không host (Kahoot gọi là assigned/self-paced), đội chơi, nhạc, AI soạn câu hỏi trong đợt 1.\n\n## 1a. Bộ nhận diện riêng của game (Dương chốt 16/12)\n\n- **Tên và logo**: tạm gọi **SoE Play**, logo tạm là biểu tượng lucide `sparkles` màu tím trong ô bo góc trắng. Tên chính thức chờ Dương đặt.\n- **Bộ ô đáp án**: 6 ô màu đậm, mỗi ô một hình trắng đặc cỡ lớn, không có ô vuông bọc hình. Không in chữ A–F lên ô (chỉ đọc cho trình đọc màn hình, ví dụ \"Đáp án A, hình ngôi sao\"); người mù màu phân biệt bằng hình. Mọi màu đều đạt tương phản từ 4,5:1 trở lên với chữ trắng (đã đo).\n\n| Ô | Hình (lucide, tô đặc) | Màu | Tương phản với chữ trắng |\n|---|---|---|---|\n| A | `star` ngôi sao | đỏ hồng #e11d48 | 4,7 |\n| B | `hexagon` lục giác | xanh dương #2563eb | 5,2 |\n| C | `moon` trăng | cam #c2410c | 5,2 |\n| D | `zap` tia sét | lục #15803d | 5,0 |\n| E | `cloud` mây | vàng đất #a16207 | 4,9 |\n| F | `flower` bông hoa | xanh ngọc #0e7490 | 5,4 |\n\n- Đúng/Sai: Đúng là ô lục #15803d kèm `check`, Sai là ô đỏ hồng #e11d48 kèm `x`.\n- Lưu ý (16/12): 4 màu đầu cùng họ đỏ, xanh, cam, lục như Kahoot vì đó là các màu bão hoà dễ đọc nhất với chữ trắng. Hình, sắc độ và cách bố trí là của mình. Nếu Dương muốn tách hẳn khỏi Kahoot thì đổi 4 màu đầu, còn lại giữ nguyên.\n- **Kiểu dáng** (Dương duyệt làm lại style 16/12): màn chiếu và điện thoại dùng chung một nền tím chuyển sắc (#3b1a8c sang #6d28d9) có hoạ tiết hình học mờ (sao, lục giác, tròn, vuông, độ mờ 7%). Chữ trong game dùng font Nunito đậm (800–900), riêng phần còn lại của app vẫn là Be Vietnam Pro. Ô đáp án, khung câu hỏi, nút chính có bóng đáy cứng để trông như nút bấm. Nút chính trên nền tím là nút trắng chữ tím. Thanh trên cùng khi đang chơi chỉ còn số câu (1/5) và mã PIN; loại câu và mức điểm hiện ở màn đếm 3-2-1 và màn giới thiệu câu. Câu dài trên 60 ký tự hoặc đáp án dài trên 30 ký tự thì tự thu nhỏ chữ để không tràn.\n- **Màn điện thoại**: cùng nền tím; đổi sang nền lục #15803d khi đúng và nền đỏ hồng #e11d48 khi sai hoặc hết giờ. Có thanh thời gian chạy lùi trên cùng. Sau khi gửi, máy hiện lại đáp án đã chọn. Bục vinh danh dùng huy chương vàng, bạc, đồng.\n- **Hiệu ứng**: đếm 3-2-1 trước mỗi câu; vòng đồng hồ chạy lùi; số câu trả lời tăng dần; cột kết quả mọc lên, ô sai mờ đi; bảng xếp hạng trượt đổi chỗ và số điểm chạy lên; bục vinh danh mọc lần lượt hạng 3, 2, 1 rồi bắn pháo giấy. Tắt hết khi máy bật \"giảm chuyển động\".\n- **Âm thanh** (cần tài sản âm thanh có bản quyền hoặc tự làm; host bật/tắt được, điện thoại mặc định tắt):\n  1. Nhạc chờ ở sảnh (lặp).\n  2. Nhạc nền khi đang trả lời (lặp, nhanh dần 5 giây cuối).\n  3. Tiếng tích đếm 3-2-1 và 5 giây cuối.\n  4. Hết giờ.\n  5. Công bố đáp án.\n  6. Đúng, sai (trên điện thoại nếu bật).\n  7. Đổi chỗ bảng xếp hạng.\n  8. Trống dồn và kèn ở bục vinh danh.\n  Mockup dùng tiếng bíp tạo bằng trình duyệt chỉ để minh hoạ nhịp, không phải âm thanh thật.\n\n## 2. Loại câu hỏi: Kahoot có gì, mình làm gì\n\n| Loại Kahoot | Kahoot quy định | Mình làm | Đợt |\n|---|---|---|---|\n| Quiz | 2–6 đáp án, ít nhất 1 đúng, câu hỏi 120 ký tự, đáp án 75 ký tự | `single_select` (1 đúng) hoặc `multi_select` (nhiều đúng) | 1 |\n| True/False | 2 đáp án cố định | `single_select` 2 lựa chọn Đúng/Sai cố định | 1 |\n| Poll | Không tính điểm | `single_select`/`multi_select` không có `answer`, `points` = 0 | 1 |\n| Type answer | 1–4 đáp án chấp nhận, mỗi cái 20 ký tự, không phân biệt hoa thường, thời gian 20 giây–4 phút | `text` với danh sách đáp án. **Chấm đã có sẵn** trong `quiz.ts` (`normText`: bỏ hoa thường, khoảng trắng thừa, bỏ dấu trừ khi bật `match_accents`) | 1 |\n| Slider | Điểm = 20% tốc độ + 80% độ chính xác, có khoảng sai số | `number` + `answer {min,max}` đã có; cần công thức điểm mới | 2 |\n| Puzzle | Xếp 3–4 mục đúng thứ tự | Kiểu nhập mới \"xếp thứ tự\" | 2 |\n| Word cloud | Không tính điểm, 20 ký tự | `text`, gom từ ở màn host | 3 |\n| Open-ended | Không tính điểm, 250 ký tự | `long_text` | 3 |\n| Scale / NPS | Không tính điểm | `scale` đã có | 3 |\n| Pin answer, Drop pin | Chạm lên ảnh | **Cắt**: cần vùng chạm trên ảnh, ít dùng trong đào tạo nội bộ | — |\n| Brainstorm | AI gom nhóm rồi bình chọn | **Cắt**: hệ thống không dùng AI cho việc này | — |\n| Slides | Trang chiếu không hỏi | **Dời**: dùng tạm khối `heading`/`text` sau | — |\n\nKhác với danh sách bàn trước (cần Dương biết):\n- Quiz cho tới **6** đáp án, không phải 4.\n- Kahoot **không còn cộng điểm chuỗi trả lời đúng** (answer streak). Chuỗi chỉ hiện cho vui. Mình làm giống: hiện chuỗi, không cộng điểm.\n- Câu nhiều đáp án đúng: Kahoot **không cho điểm từng phần**, sai một cái là 0. Mình tắt `partial` cho game.\n- Type answer không cần viết chấm mới, đã có trong `quiz.ts`.\n\n## 3. Cách tính điểm (theo Kahoot)\n\n- Mỗi câu chọn mức điểm: 0, 1000 (chuẩn) hoặc 2000 (gấp đôi).\n- Thời gian mỗi câu: 5 giây đến 4 phút (Type answer tối thiểu 20 giây).\n- Điểm câu đúng = `round(điểm_câu × (1 − (thời_gian_trả_lời / thời_gian_câu) / 2))`.\n- Trả lời trong 0,5 giây đầu: đủ điểm. Trả lời đúng lúc hết giờ: nửa điểm. Sai hoặc không trả lời: 0.\n- Ví dụ: câu 1000 điểm, 20 giây, trả lời đúng ở giây thứ 6 → 1000 × (1 − 0,3/2) = 850 điểm.\n- Thời gian trả lời tính bằng **đồng hồ máy chủ**, không tin giờ điện thoại (xem mục 6).\n\n## 4. Soạn game (tận dụng Dynamic Form)\n\nMột game là một form có cờ `kind = 'game'`. Không viết trình soạn mới, dùng lại trình soạn form, ẩn những phần game không dùng.\n\n- Bảng `forms` thêm cột `kind text not null default 'form'` (migration 0072, số tiếp theo sau 0071). `form.form.list` thêm lọc `kind = 'form'` để game không lẫn vào danh sách form.\n- Game không cần bảng đích (`table_id` đã cho phép rỗng).\n- Mỗi câu hỏi thêm 2 trường trong `QuestionSchema` (chỉ dùng khi `kind='game'`):\n  - `time_limit`: số giây, 5–240 (Type answer ≥ 20). Mặc định 20.\n  - `points_mode`: 0 | 1000 | 2000. Mặc định 1000.\n- Kiểm tra game nằm **một chỗ** trong `config.ts` (hàm `checkGame`), chạy khi phát hành:\n  - Chỉ khối phẳng: không `show_if`, `reveal`, `page_break`, `group`.\n  - Chỉ các kiểu đợt 1: `single_select`, `multi_select`, `text`.\n  - Câu hỏi ≤ 120 ký tự, đáp án ≤ 75 ký tự, 2–6 đáp án; Type answer 1–4 đáp án chấp nhận, mỗi cái ≤ 20 ký tự.\n  - Câu có điểm phải có `answer`. Poll thì không có `answer` và `points_mode = 0`.\n  - Tối đa 100 câu một game.\n- **Ảnh minh hoạ câu hỏi** (làm ở đợt 1, Dương chốt 16/12). Dùng lại kho tệp S3 và API tệp đã có (`modules/system/files.ts`), chỉ thêm trường `image` (id tệp) trên câu hỏi:\n  - Tải ảnh lên bằng `file.upload.init` → PUT lên S3 → `file.upload.complete` (quyền `file:write`, đã có). Tệp thuộc người soạn.\n  - Giới hạn riêng cho game, kiểm ở lệnh phát hành: JPEG, PNG, WebP hoặc GIF, tối đa 5 MB (thấp hơn giới hạn chung `FILE_MAX_BYTES` 25 MB, vì ảnh phải tải nhanh trên máy chiếu).\n  - Ảnh hiện ở trình soạn và màn chiếu của host, không hiện trên điện thoại (giống Kahoot; điện thoại chỉ có nút đáp án).\n  - Tín hiệu `soe_game` **không mang ảnh hay link ảnh**. Link tải của S3 là link có hạn (mặc định 5 phút, `DOWNLOAD_URL_TTL_SECONDS`), nên màn host tự lấy link cho câu sắp hỏi qua `game.room.media` lúc vào phần giới thiệu câu. Có 3–5 giây giới thiệu để ảnh kịp tải.\n  - `game.room.media` gọi `assertFileDownload` như mọi chỗ cấp link tệp, và chỉ host gọi được. Không ghi audit mỗi lần (ảnh là nội dung game, không phải tải tài liệu), khác `file.download.url` đang ghi audit `always`.\n  - Bản chụp câu hỏi trong phòng giữ id tệp. Người soạn xoá ảnh sau khi mở phòng thì màn chiếu hiện ô trống, game vẫn chạy.\n\nMenu **Gamification** (mới): nút **Vào phòng** cho người chơi (nhập PIN), danh sách game của tôi, nút Tạo game, mở trình soạn, nút **Mở phòng** trên game đã phát hành, lịch sử phòng đã chơi. Danh sách có đủ 4 trạng thái (đang tải, trống, lỗi, không có quyền).\n\n## 5. Bảng dữ liệu (migration 0072, Cần API mới)\n\n| Bảng | Cột chính | Ghi chú |\n|---|---|---|\n| `game_rooms` | `id`, `form_id`, `form_version`, `host_id`, `pin` (6 số), `status`, `current_index`, `answers_open_at`, `deadline`, `questions jsonb` (bản chụp câu hỏi kèm đáp án), `lock_join`, `seq`, `created_at`, `ended_at` | `pin` duy nhất khi phòng chưa kết thúc (unique index có điều kiện). Bản chụp giúp sửa form giữa chừng không ảnh hưởng phòng đang chơi |\n| `game_players` | `room_id`, `user_id` (khoá chính kép), `nickname`, `score`, `streak`, `correct_count`, `joined_at`, `last_seen_at`, `kicked` | Biệt danh 1–20 ký tự, không trùng trong phòng (không phân biệt hoa thường) |\n| `game_answers` | `room_id`, `question_index`, `user_id` (khoá chính bộ ba), `answer jsonb`, `received_at`, `elapsed_ms`, `correct`, `points` | Khoá chính chặn trả lời 2 lần |\n\nTrạng thái phòng: `lobby → intro → question → reveal → leaderboard → (intro câu sau | ended)`; `cancelled` khi host huỷ. `intro` là 3–5 giây hiện câu hỏi trước khi mở nút trả lời (Kahoot cũng làm vậy).\n\nDung lượng: 100 người × 20 câu = 2.000 dòng `game_answers` một buổi. Rất nhỏ. Job dọn xoá phòng đã kết thúc quá **60 ngày** (Dương chốt 16/12), xoá kèm người chơi và câu trả lời. Kết quả đã ghi ra Datahub thì vẫn còn trong bảng Datahub.\n\n## 6. Cơ chế chạy và khả năng đáp ứng\n\nHệ thống hiện tại (đọc code): 1 VPS, 1 tiến trình api + 1 worker, pool DB 10 kết nối, outbox quét mỗi 1 giây, SSE đi đường outbox → worker → `pg_notify('soe_sse')` → SseHub, mỗi tín hiệu kiểm tra quyền `canSee` cho từng kết nối.\n\nVì sao game không đi đường outbox chung:\n- Outbox thêm tới ~1 giây trễ, đếm ngược sẽ lệch giữa các máy.\n- 100 kết nối × `canSee` cho mỗi tín hiệu là tốn vô ích, vì quyền xem phòng chỉ cần kiểm 1 lần.\n\nCách làm đề xuất:\n1. **Lệnh game** (bắt đầu, câu tiếp, công bố đáp án) đổi trạng thái trong DB và gọi `pg_notify('soe_game', …)` ngay trong giao dịch. Postgres chỉ gửi khi giao dịch commit, nên không bao giờ gửi trạng thái chưa lưu.\n2. Nội dung tín hiệu là **trạng thái công khai**: `room_id`, `seq`, `status`, câu số mấy / tổng, nội dung câu, loại câu, mã + nhãn đáp án, `time_limit`, `answers_open_at`, `deadline`, `server_now`. Khi công bố thêm đáp án đúng và số người chọn từng đáp án (Gõ đáp án: các đáp án chấp nhận và số người đúng / sai / không trả lời; Bình chọn: không có đáp án đúng). Bảng xếp hạng gửi top 5. Không bao giờ chứa đáp án khi câu còn mở. Giới hạn 120/75 ký tự giữ tín hiệu dưới 8 KB (giới hạn của `pg_notify`).\n3. **Luồng riêng mỗi phòng**: `GET /api/v1/game/rooms/:id/stream` (Cần API mới). Kiểm quyền 1 lần lúc kết nối (là host, hoặc là người chơi chưa bị mời ra). Tín hiệu \"đã có X người trả lời\" chỉ gửi cho host.\n4. **Đồng hồ**: điện thoại tính độ lệch từ `server_now`. Máy chủ nhận câu trả lời nếu tới trước `deadline` + 0,5 giây (bù mạng). `elapsed_ms = received_at − answers_open_at`, kẹp trong khoảng 0 đến thời gian câu.\n5. **Gửi câu trả lời**: `INSERT … ON CONFLICT DO NOTHING` vào `game_answers`, chấm ngay bằng `quiz.ts`, trả về \"đã nhận\" (không nói đúng sai trước khi công bố). Khi tất cả người chơi còn trong phòng đã trả lời thì tự chuyển sang công bố.\n6. **Hết giờ không cần hẹn giờ ở máy chủ**: màn host gọi lệnh công bố khi đồng hồ về 0. Nếu màn host mất mạng, lần đọc trạng thái kế tiếp tự coi câu đã hết giờ khi qua `deadline` + 0,5 giây.\n7. **Công bố**: một câu `UPDATE` cộng điểm, chuỗi, số câu đúng cho cả phòng. Điện thoại nhận tín hiệu rồi tự lấy kết quả của mình qua `game.player.me` (rải ngẫu nhiên 0–300 ms để 100 máy không gọi cùng lúc). Hạng = số người có điểm cao hơn + 1. Bằng điểm thì chung hạng (Dương chốt 17/12), không phân định theo thời gian hay thứ tự vào phòng. Ví dụ 2 người cùng hạng 1 thì người kế tiếp là hạng 3. Bục vinh danh lấy mọi người có hạng 1, 2, 3; nhiều người chung một bậc thì đứng cạnh nhau trên bậc đó. Bảng xếp hạng giữa các câu xếp người bằng điểm theo biệt danh A–Z chỉ để hiển thị ổn định, không đổi hạng.\n8. **Rớt mạng / tải lại trang**: điện thoại mở lại luồng, gọi `game.room.state` lấy trạng thái hiện tại, tiếp tục chơi. Câu đã trả lời vẫn giữ. Deploy giữa buổi làm rớt luồng khoảng 3 giây rồi tự nối lại.\n\nƯớc tải mỗi câu: 100 lần gửi câu trả lời + 100 lần lấy kết quả trong khoảng 20 giây, tức vài chục yêu cầu một giây lúc cao điểm, mỗi yêu cầu 1–2 câu SQL nhỏ. Pool 10 kết nối nhiều khả năng đủ, nhưng **chưa đo**. Trước khi code màn đếm ngược phải chạy thử 100 kết nối giả với đường `soe_game` và ghi số đo vào tài liệu (nguyên tắc 8 \"đo trước khi khẳng định\").\n\nGiới hạn tốc độ chung theo người dùng (`RATE_LIMIT_MAX`) không ảnh hưởng người chơi (mỗi người vài yêu cầu một câu). Màn host gọi nhiều hơn nhưng vẫn thấp.\n\n## 7. Lệnh và truy vấn (tất cả Cần API mới)\n\n| Tên | Loại | Ai gọi | Việc |\n|---|---|---|---|\n| `game.game.list` | query | người soạn | Danh sách game (form `kind='game'`) của tôi |\n| `game.room.open` | command | host | Tạo phòng từ game đã phát hành, sinh PIN, chụp câu hỏi |\n| `game.room.join` | command | người chơi | Vào phòng bằng PIN + biệt danh |\n| `game.room.state` | query | host, người chơi | Trạng thái công khai hiện tại (dùng khi nối lại) |\n| `game.room.stream` | HTTP SSE | host, người chơi | Luồng tín hiệu của phòng |\n| `game.room.start` | command | host | Từ sảnh sang câu 1 |\n| `game.room.reveal` | command | host | Đóng câu, chấm, công bố |\n| `game.room.next` | command | host | Bảng xếp hạng → câu tiếp, hoặc kết thúc |\n| `game.room.skip` | command | host | Bỏ câu đang hỏi, không tính điểm |\n| `game.room.lock` | command | host | Khoá / mở cửa vào phòng |\n| `game.room.kick` | command | host | Mời một người ra |\n| `game.room.end` | command | host | Kết thúc sớm (còn lại không tính) hoặc huỷ |\n| `game.answer.submit` | command | người chơi | Gửi câu trả lời |\n| `game.player.me` | query | người chơi | Điểm, hạng, đúng/sai câu vừa rồi của tôi, điểm cộng câu này, chuỗi, biệt danh người ngay trên mình và khoảng cách điểm (giống Kahoot: \"Kém Hà Vy 120 điểm\") |\n| `game.room.results` | query | host | Kết quả cả phòng, xuất bảng |\n| `game.room.media` | query | host | Link tải có hạn của ảnh câu sắp hỏi |\n| `game.room.history` | query | host | Các phòng đã chơi của một game |\n| `game.room.export` | command | host | Ghi kết quả phòng ra bảng Datahub (mục 9) |\n\nCác lệnh host đều kiểm `seq` (phiên bản trạng thái) để 2 lần bấm liên tiếp không nhảy 2 câu.\n\n## 8. Quyền và AI\n\n- Soạn game và mở phòng: dùng quyền có sẵn `form:form:create` (mọi vai thành viên đều có). Không thêm quyền mới.\n- Chơi: mọi thành viên (không phải Guest), chỉ cần biết PIN.\n- Kết quả phòng: người dẫn phòng đó và chủ game xem.\n\n### 8a. Đồng tổ chức và chơi thử (Dương chốt 17/12)\n\n- **Share game**: chủ game share cho người khác cùng sửa. Ai được share là **đồng tổ chức**. Hiện code form chỉ chủ form sửa được (`loadOwnForm` trong `form/shared.ts`), chưa có chia sẻ quyền sửa (Cần API mới). Học theo danh sách người được sửa của tài liệu Workspace (`ws_doc_perms`, `workspace/doc-rights.ts`).\n- **Áp dụng cho cả Dynamic Form**: Dương chốt share Dynamic Form cũng phải có quyền sửa, không riêng game. Đây là thay đổi của Module 7, lúc code phải cập nhật thiết kế Module 7 trong repo.\n- **Chia quyền**: đồng tổ chức được sửa game, chơi thử, mở phòng thật và dẫn game. Chỉ chủ game được share thêm người và xoá game.\n- **Share kèm bảng Datahub**: share form hoặc game thì mặc định share luôn bảng kết quả của nó (game là 2 bảng Tổng kết và Chi tiết) qua `dh_shares` theo từng bảng (`datahub.share.set`, `collab.ts`). Mức quyền mặc định là **sửa dữ liệu** (`edit_data`), Dương chốt 17/12. Lưu ý: đồng tổ chức sửa được kết quả game trong bảng; chủ game hạ xuống xem được trong Datahub. Bỏ share game chỉ gỡ những dòng share do game tạo (cần cột đánh dấu nguồn), không gỡ share chủ bảng tự cấp.\n- **Ghi Datahub**: ai dẫn phòng cũng bấm được, kết quả luôn ghi vào bảng của chủ game, chạy dưới quyền chủ (`ownerCtx` trong `form/shared.ts`).\n- **Chơi thử**: nút **Chơi thử** cạnh Mở phòng. Phòng gắn cờ `trial`, chỉ chủ game và đồng tổ chức vào được (nhập PIN ngoài bị chặn). Chạy y hệt game thật. Không có nút ghi Datahub, không vào lịch sử phòng, xoá ngay khi kết thúc. Thêm cột `game_rooms.trial boolean`.\n- **Sửa cùng lúc**: lưu game bắt buộc gửi `version` (API lưu form hiện để tuỳ chọn); ai lưu sau nhận lỗi \"đã có người sửa, tải lại\".\n- **Chủ game nghỉ việc**: chuyển dữ liệu (`form/transfer.ts`) đổi chủ game; danh sách đồng tổ chức giữ nguyên.\n- AI: menu mới `gamification` trong `AI_MENUS`. AI được soạn game (giống soạn form). AI **không được** gửi câu trả lời thay người chơi (giống quy định nộp bài kiểm tra).\n\n## 9. Kết quả sau game (ghi Datahub làm ở đợt 1, Dương chốt 16/12)\n\n- Luôn lưu trong các bảng game, xem ở Lịch sử phòng (giữ 60 ngày).\n- Ở bục vinh danh và màn kết quả có nút **Ghi ra bảng Datahub** (`game.room.export`). Chỉ bấm được sau khi phòng kết thúc, nên việc ghi không chạy trong lúc đang chơi.\n- **Host xem lại từng câu ai trả lời gì ngay trong Datahub** (Dương chốt 16/12). Mỗi lần ghi tạo hoặc ghi tiếp vào **2 bảng** của game:\n\n| Bảng | Mỗi dòng là | Cột |\n|---|---|---|\n| Tổng kết: \"Kết quả game: <tên game>\" | 1 người chơi trong 1 phòng | Người chơi (user), Biệt danh, Điểm, Hạng, Số câu đúng, Số câu, Phòng (PIN + ngày), Ngày chơi |\n| Chi tiết: \"Chi tiết game: <tên game>\" | 1 người chơi × 1 câu | Tổng kết (liên kết tới dòng bảng Tổng kết), Người chơi, Phòng, Câu số, Câu hỏi, Loại câu, Đáp án đã chọn (chữ, ví dụ \"B. Hỏi số lượng và khu vực\"), Đúng/Sai/Không trả lời, Điểm, Thời gian trả lời (giây) |\n\n  Không làm mỗi câu một cột, vì mỗi game có số câu khác nhau. Dạng dòng thì lọc, nhóm theo câu hay theo người được bằng công cụ Datahub có sẵn.\n- Host chọn **bảng của game này** (lần đầu tạo mới 2 bảng, game nhớ bảng qua `forms.table_id` cho bảng Tổng kết và một khoá trong `forms.options` cho bảng Chi tiết) hoặc **bảng có sẵn** (hệ thống thêm cột còn thiếu). Bình chọn vẫn ghi vào Chi tiết, cột Đúng/Sai để trống.\n- Dung lượng: 100 người × 20 câu = 100 dòng Tổng kết + 2.000 dòng Chi tiết mỗi phòng.\n- Cách ghi: hàm ghi dòng chung của Datahub `applyRowOps` (như `form/fill.ts`), tối đa 500 dòng một lần gọi (`DH_BATCH_MAX`). 2.000 dòng nên **chạy nền trong worker** bằng hệ thống việc nền của Datahub (`registerJobRunner`, như việc nhập file), chia 5 lô: ghi Tổng kết trước để có id dòng, rồi ghi Chi tiết kèm liên kết. Màn host hiện \"Đang ghi…\" rồi báo xong qua thông báo việc nền có sẵn.\n- Ảnh hưởng tới phòng khác đang chơi: sự kiện dòng mới của Datahub đi outbox làn `bulk`, còn tín hiệu game đi kênh `soe_game` riêng, nên không chặn nhau. Phần chung duy nhất là DB (pool 10). Bài đo tải ở bước 1 phải chạy thêm một lần ghi 2.000 dòng trong lúc 100 người đang chơi phòng khác.\n- Ghi lại lần hai cùng một phòng: cập nhật dòng cũ theo (Phòng, Người chơi) và (Phòng, Người chơi, Câu số), không nhân đôi.\n- Khi code cần kiểm: host thiếu quyền tạo bảng Datahub thì chỉ cho chọn bảng có sẵn; dùng việc nền của Datahub từ module khác có cần mở hàm dùng chung không.\n\n## 10. Thêm vì hệ thống cần\n\n- Cột `forms.kind` và lọc trong `form.form.list`.\n- Kênh `soe_game` và luồng SSE riêng mỗi phòng (không qua outbox).\n- Job dọn phòng cũ.\n- Bài đo tải 100 người trước khi code đếm ngược.\n\n## 11. Thay đổi so với quy định đã chốt (Dương đã duyệt 16/12)\n\n1. **Tín hiệu game trong lúc chơi không đi qua outbox** (Module 0 quy định mọi sự kiện qua outbox). Dương đồng ý 16/12. Lý do: outbox trễ ~1 giây và kiểm quyền từng tín hiệu không hợp với đếm ngược. Tín hiệu trong lúc chơi chỉ có giá trị vài giây, mất thì điện thoại tải lại trạng thái.\n   - Điều kiện: chỉ tín hiệu trong lúc chơi (vào phòng, sang câu, hết giờ, công bố, bảng xếp hạng) đi kênh `soe_game`. Sự kiện nghiệp vụ **phòng kết thúc** và **đã ghi kết quả ra Datahub** vẫn đi outbox như mọi sự kiện khác, để sau này gắn automation hay thông báo được.\n   - Bắt buộc khi code: `pg_notify` không gửi lại tín hiệu đã lỡ. Điện thoại và màn host phải so `seq`; thấy `seq` nhảy cóc, hoặc luồng vừa nối lại, thì gọi `game.room.state` tải lại ngay. Kết nối LISTEN của api rớt thì phải tự nối lại.\n2. **`game.answer.submit` không ghi audit từng lần** (`audit: \"none\"`). Dương đồng ý 16/12. Lý do chính: audit bị ngập ~2.000 dòng mỗi buổi, khó tìm thay đổi quan trọng; `game_answers` đã giữ ai, trả lời gì, lúc nào.\n   - Điều kiện: các lệnh host vẫn ghi audit: mở phòng, bắt đầu, khoá phòng, mời người ra, bỏ câu, kết thúc sớm, ghi ra Datahub.\n   - Lưu ý: `game_answers` bị xoá sau 60 ngày. Phòng đã ghi ra Datahub thì bảng Chi tiết giữ lại từng câu ai trả lời gì, lúc nào, lâu dài. Phòng không ghi ra Datahub thì sau 60 ngày mất dấu vết. Hiện điểm chỉ để vui nên chấp nhận. Nếu sau này điểm dùng để đánh giá nhân viên thì nên bắt buộc ghi Datahub khi kết thúc và xem lại mục này.\n3. Câu nhiều đáp án đúng trong game không cho điểm từng phần (khác form kiểm tra), theo đúng Kahoot.\n\n## 12. Câu hỏi còn mở\n\nKhông còn. Hai câu cuối Dương chốt 16/12: ảnh câu hỏi làm ở đợt 1 (mục 4), host xem lại từng câu trong Datahub (mục 9).\n\n## 13. Rà phạm vi (theo `kinh-nghiem-quyet-dinh.md`)\n\n| Hạng mục | Quyết định | Lý do |\n|---|---|---|\n| Quiz, True/False, Poll, Type answer | Giữ, đợt 1 | Đủ cho buổi đào tạo; chấm đã có |\n| Đếm ngược, điểm theo tốc độ, bảng xếp hạng, bục vinh danh | Giữ, đợt 1 | Lõi của Kahoot |\n| Khoá phòng, mời ra, bỏ câu, kết thúc sớm | Giữ, đợt 1 | Host cần khi điều phối 100 người |\n| Bộ nhận diện riêng, hiệu ứng | Giữ, đợt 1 (Dương chốt) | Âm thanh thật cần tài sản riêng; chưa có thì chạy không tiếng |\n| Chuỗi đúng (chỉ hiện) | Gộp vào công bố | Một cột, không thêm logic điểm |\n| Ghi ra Datahub | Giữ, đợt 1 (Dương chốt) | Lưu kết quả lâu hơn 60 ngày và lọc, báo cáo được |\n| Ảnh câu hỏi | Giữ, đợt 1 (Dương chốt) | Dùng lại API tệp và S3 có sẵn, chỉ thêm trường và 1 truy vấn |\n| Bảng Chi tiết từng câu trong Datahub | Giữ, đợt 1 (Dương chốt) | Host cần xem lại từng câu; chạy nền vì 2.000 dòng |\n| Slider, Puzzle | Dời, đợt 2 | Công thức điểm và kiểu nhập mới |\n| Word cloud, Open-ended, Scale | Dời, đợt 3 | Không tính điểm, cần màn host riêng |\n| Pin answer, Drop pin, Brainstorm | Cắt | Lý do ở mục 2 |\n| Đội chơi, tự chơi, nhạc | Cắt | Không cần cho nội bộ |\n\nCác bước con đợt 1 (mỗi bước ≤ 5 việc):\n1. Đo tải: script 100 kết nối giả nghe `soe_game`, đo trễ. Ghi số đo.\n2. Migration 0072 (`forms.kind`, 3 bảng game), `checkGame`, lọc `form.form.list`.\n3. Lệnh phòng: open, join, start, reveal, next, skip, lock, kick, end, state + luồng SSE.\n4. Gửi câu trả lời, chấm, `player.me`, `results`, `history`, job dọn 60 ngày.\n5. Ghi ra Datahub (`game.room.export`): 2 bảng Tổng kết và Chi tiết, chạy nền trong worker. Ảnh câu hỏi (`image`, `game.room.media`, giới hạn 5 MB).\n6. Web: menu Gamification + trình soạn (ẩn phần thừa, thêm thời gian và mức điểm).\n7. Web: màn host (sảnh, câu hỏi, công bố, xếp hạng, bục).\n8. Web: màn điện thoại (vào phòng, chờ, trả lời, kết quả) + kiểm tra tối thiểu.\n\nƯớc token đợt 1 (ước, chưa đo): khoảng 2–3 triệu token cho 8 bước (thêm Datahub 2 bảng chạy nền, ảnh câu hỏi và phần hiệu ứng) nếu mỗi bước đọc lại đúng phần code liên quan. Bước 1 rẻ nhất, bước 3 và 6 tốn nhất.\n\nChưa đọc hết khi viết bản này: `ban-do-code.md` (chỉ tra theo từ khoá), các file `*-quyet-dinh-khi-code.md` lớn (chỉ đọc mục liên quan Module 0, 7). Trước khi code phải đọc phần Module 7 trong `ban-do-code.md`.\n"</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script>
+{
+const NEW='<span class="new">Cần API mới</span>', DEF='<span class="new defer">Dời, chờ chốt</span>';
+const ic=n=>`<i data-lucide="${n}"></i>`;
+const COL=['#e11d48','#2563eb','#c2410c','#15803d','#a16207','#0e7490'], SHP=['star','hexagon','moon','zap','cloud','flower'], LET='ABCDEF';
+const TF=[{c:'#15803d',s:'check'},{c:'#e11d48',s:'x'}];
+const SNAME={star:'ngôi sao',hexagon:'lục giác',moon:'trăng',zap:'tia sét',cloud:'mây',flower:'bông hoa',check:'dấu đúng',x:'dấu sai'};
+const qfs=q=>q.q.length>90?2.5:q.q.length>60?2.9:3.2, afs=q=>{const m=Math.max(0,...q.a.map(x=>x.length));return m>50?1.8:m>30?2.1:2.5};
+const ptsLabel=q=>q.pts?fmt(q.pts)+' điểm'+(q.pts==2000?' (gấp đôi)':''):'Không tính điểm';
+const look=(q,i)=>q.type=='tf'?TF[i]:{c:COL[i],s:SHP[i]};
+const TYPES={
+  single:{name:'Quiz, 1 đáp án đúng',icon:'circle-dot',q:'Khách hỏi giá sỉ, việc đầu tiên sale cần làm là gì?',a:['Gửi bảng giá ngay','Hỏi số lượng và khu vực','Chuyển cho quản lý','Hẹn gọi lại sau'],ok:[1],time:20,pts:1000},
+  multi:{name:'Quiz, nhiều đáp án đúng',icon:'list-checks',q:'Những kênh nào được dùng để gửi báo giá cho khách?',a:['Email công ty','Zalo cá nhân','Hệ thống Deal','Tin nhắn SMS'],ok:[0,2],time:20,pts:1000},
+  tf:{name:'Đúng / Sai',icon:'toggle-left',q:'Deal ở trạng thái Thắng vẫn được sửa giá trị.',a:['Đúng','Sai'],ok:[1],time:10,pts:1000},
+  text:{name:'Gõ đáp án',icon:'type',q:'Viết tắt của "doanh thu định kỳ hàng tháng" là gì?',a:[],accept:['MRR','Monthly recurring revenue'],time:20,pts:2000},
+  poll:{name:'Bình chọn (không tính điểm)',icon:'bar-chart-3',q:'Buổi chia sẻ tiếp theo cậu muốn nghe chủ đề nào?',a:['Chốt deal lớn','Chăm sóc khách cũ','Dùng Datahub','Viết email bán hàng'],ok:[],time:15,pts:0}
+};
+const ORDER=['single','tf','multi','text','poll'];
+const Q=ORDER.map(k=>({type:k,...TYPES[k],img:k=='single'?'handshake':k=='multi'?'mail':''}));
+const NAMES=['Minh Anh','Hà Vy','Quang','Lan','Đức','Thảo','Khoa','Ngọc','Phúc','Trâm','Long','Mai','Sơn','Linh','Bảo','Yến','Nam'];
+const ME='Tuấn', N=100;
+const PL=[ME,...NAMES]; {const F=['An','Bình','Châu','Dũng','Giang','Hải','Hằng','Hiếu','Huy','Kiên','My','Nhi','Oanh','Phong','Tâm','Thư','Trung','Vân','Việt','Xuân'],T='BCDGHKLMNPQSTV';for(let i=0;PL.length<N;i++){const n=F[i%F.length]+' '+T[Math.floor(i/F.length)%T.length]+'.';if(!PL.includes(n))PL.push(n)}}
+const fmt=n=>n.toLocaleString('vi-VN');
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/\s+/g,' ').trim();
+const kpts=(pts,el,time)=>el<0.5?pts:Math.round(pts*(1-(el/time)/2));
+
+/* ---------- sound: browser beeps, only to show timing ---------- */
+let AC=null, sound=false;
+const beep=(f,d=.12,type='sine',v=.08)=>{if(!sound||!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g).connect(AC.destination);const t=AC.currentTime;g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d)};
+const SND={tick:()=>beep(880,.06,'square',.04),up:()=>{beep(660,.1);setTimeout(()=>beep(990,.15),110)},bad:()=>beep(160,.3,'sawtooth',.05),end:()=>beep(330,.4,'triangle'),fan:()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle'),i*160))};
+
+/* ---------- game state ---------- */
+const S={phase:'lobby',qi:0,t0:performance.now(),joined:0,auto:false,me:{sel:[],sent:false,el:0,txt:''},score:{},streak:0,meCorrect:0,prev:{},res:null,lastTick:-1,modal:null,toast:''};
+const reset=()=>{Object.assign(S,{phase:'lobby',qi:0,t0:performance.now(),joined:0,me:{sel:[],sent:false,el:0,txt:''},score:{},streak:0,meCorrect:0,prev:{},res:null,modal:null,toast:''});PL.forEach(p=>S.score[p]=0)};
+reset();
+const rankList=sc=>[...PL].sort((a,b)=>sc[b]-sc[a]||PL.indexOf(a)-PL.indexOf(b));
+const go=ph=>{
+  S.phase=ph;S.t0=performance.now();S.lastTick=-1;
+  if(ph=='question')S.me={sel:[],sent:false,el:0,txt:''};
+  if(ph=='board'&&!Object.keys(S.prev).length)S.prev={...S.score};
+  if(ph=='reveal')grade();
+  if(ph=='reveal')SND.end();
+  renderPlay();
+};
+const grade=()=>{
+  const q=Q[S.qi];S.prev={...S.score};
+  const dist=q.a.map(()=>0);let okc=0,bad=0,none=0;
+  PL.forEach(p=>{
+    if(p==ME)return;
+    if(Math.random()<.05){none++;return}
+    if(q.type=='poll'){dist[Math.floor(Math.random()*q.a.length)]++;return}
+    const ok=Math.random()<.62, el=.5+Math.random()*q.time*.85;
+    if(ok){S.score[p]+=kpts(q.pts,el,q.time);okc++;if(q.type!='text')q.ok.forEach(i=>dist[i]++)}
+    else{bad++;if(q.type!='text'){const w=q.a.map((_,i)=>i).filter(i=>!q.ok.includes(i));dist[w[Math.floor(Math.random()*w.length)]]++}}
+  });
+  const m=S.me;let meOk=false,mePts=0;
+  if(m.sent){
+    if(q.type=='text')meOk=q.accept.some(a=>norm(a)==norm(m.txt));
+    else if(q.type!='poll')meOk=m.sel.length==q.ok.length&&m.sel.every(i=>q.ok.includes(i));
+    if(q.type!='poll'&&q.type!='text')m.sel.forEach(i=>dist[i]++);
+    if(q.type=='poll')m.sel.forEach(i=>dist[i]++);
+    if(q.type=='text')meOk?okc++:bad++;
+  } else if(q.type!='poll')none++;
+  if(q.type!='poll'){if(meOk){mePts=kpts(q.pts,m.el,q.time);S.score[ME]+=mePts;S.streak++;S.meCorrect++}else S.streak=0}
+  S.res={dist,okc,bad,none,meOk,mePts};
+};
+const next=()=>{if(S.qi<Q.length-1){S.qi++;go('ready')}else go('podium')};
+
+/* ---------- host screens ---------- */
+const brand=`<div class="brand">${ic('sparkles')}SoE Play</div>`;
+const htop=q=>`<div class="htop"><span class="hp">${S.qi+1}/${Q.length}</span><span class="sp"></span><span class="hp">PIN 482 915</span></div>`;
+const htile=(q,i,cls='',extra='')=>{const L=look(q,i);return `<div class="ht ${cls}" style="background:${L.c};animation-delay:${i*.06}s;font-size:${afs(q)}cqw"><span class="sh" role="img" aria-label="Đáp án ${LET[i]}, hình ${SNAME[L.s]}">${ic(L.s)}</span><span>${q.a[i]}</span>${extra}</div>`};
+const hostHTML=()=>{
+  const q=Q[S.qi],ph=S.phase;
+  if(ph=='lobby')return `<div class="htop">${brand}<span class="sp"></span><span class="hp">${ic('unlock')}Đang mở cửa</span><span class="hp" id="snd">${ic(sound?'volume-2':'volume-x')}${sound?'Có tiếng':'Tắt tiếng'}</span></div>
+    <div class="pinc"><div><p style="font-size:1.6cqw">Mở SoE Hub, vào <b>Gamification</b>, chọn <b>Vào phòng</b> và nhập mã</p></div><div class="big">482 915</div></div>
+    <div class="row" style="justify-content:center;font-size:2.2cqw;font-weight:800">${ic('users')}<span id="jn">${S.joined}</span> người đã vào</div>
+    <div class="chips" id="chips">${PL.slice(0,Math.min(S.joined,18)).map(chip).join('')}</div>
+    <div class="hb"><button class="btn g" data-a="lock">${ic('lock')}Khoá phòng</button><button class="btn p" data-a="start">${ic('play')}Bắt đầu</button></div>`;
+  if(ph=='ready')return `${htop(q)}<div class="go"><p class="t">Câu ${S.qi+1}</p><div class="num" id="gn">3</div><p class="ty">${ic(TYPES[q.type].icon)}${TYPES[q.type].name} · ${ptsLabel(q)}</p></div>`;
+  if(ph=='intro')return `${htop(q)}<div class="go"><p class="ty">${ic(TYPES[q.type].icon)}${TYPES[q.type].name} · ${ptsLabel(q)}</p><div class="qbox" style="font-size:4.2cqw;animation:pop .4s both">${q.q}</div><div class="prog"><i id="ip"></i></div></div>`;
+  if(ph=='question'){
+    const C=2*Math.PI*44;
+    return `${htop(q)}<div class="qbox" style="font-size:${qfs(q)}cqw">${q.q}</div>
+    <div class="mid ${q.img||q.type=='text'?'':'noimg'}"><div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,.2)"/><circle id="rc" cx="50" cy="50" r="44" stroke="#fff" stroke-dasharray="${C}" stroke-dashoffset="0" stroke-linecap="round"/></svg><b id="rt">${q.time}</b></div>
+    ${q.type=='text'?`<div class="mimg pic" style="gap:.6cqw;font-size:2.6cqw;font-weight:900;color:#1e1b3a">${ic('keyboard')}Gõ đáp án trên điện thoại</div>`:q.img?`<div class="mimg pic">${ic(q.img)}<span style="position:absolute;bottom:.6cqw;right:1cqw;font-size:1.2cqw;color:#646a82;font-weight:700">Ảnh mẫu</span></div>`:'<div class="mimg"></div>'}
+    <div class="cnt"><b id="ac">0</b>câu trả lời</div></div>
+    ${q.type=='text'?`<p style="text-align:center;font-size:1.8cqw">Tối đa 20 ký tự · không phân biệt hoa thường, bỏ dấu khi so</p>`:`<div class="hgrid">${q.a.map((_,i)=>htile(q,i)).join('')}</div>`}
+    <div class="hb"><button class="btn g" data-a="skip">${ic('skip-forward')}Bỏ câu</button><button class="btn p" data-a="reveal">${ic('eye')}Công bố ngay</button></div>`;
+  }
+  if(ph=='reveal'){
+    const r=S.res;let cols;
+    if(q.type=='text'){
+      const it=[['Đúng',r.okc,'#15803d','check'],['Sai',r.bad,'#e11d48','x'],['Không trả lời',r.none,'#64748b','minus']],mx=Math.max(...it.map(x=>x[1]),1);
+      cols=`<div class="cols">${it.map((x,i)=>`<div class="col" style="width:13cqw"><span class="v">${x[1]}</span><div class="bar" data-h="${x[1]/mx*100}" style="background:${x[2]}"></div><div class="ft" style="background:${x[2]}">${ic(x[3])}</div><span style="font-size:1.7cqw">${x[0]}</span></div>`).join('')}</div>
+      <p class="qbox" style="font-size:2.2cqw;padding:1cqw;align-self:center">Đáp án chấp nhận: ${q.accept.join(' · ')}</p>`;
+    } else {
+      const mx=Math.max(...r.dist,1);
+      cols=`<div class="cols">${q.a.map((_,i)=>{const L=look(q,i),ok=q.ok.includes(i),dim=q.ok.length&&!ok;return `<div class="col ${dim?'dim':''}"><span class="v">${ok?ic('check'):''}${r.dist[i]}</span><div class="bar" data-h="${r.dist[i]/mx*100}" style="background:${L.c}"></div><div class="ft" style="background:${L.c}">${ic(L.s)}</div></div>`}).join('')}</div>
+      <div class="hgrid cp">${q.a.map((_,i)=>{const ok=q.ok.includes(i);return htile(q,i,q.ok.length?(ok?'win':'dim'):'',ok?`<span class="ck">${ic('check-circle-2')}</span>`:'')}).join('')}</div>`;
+    }
+    return `${htop(q)}<div class="qbox" style="font-size:2.4cqw;padding:1.2cqw">${q.q}</div>${cols}${q.type=='poll'?'<p style="text-align:center;font-size:1.8cqw">Bình chọn, không có đáp án đúng, không tính điểm</p>':''}
+    <div class="hb"><button class="btn p" data-a="board">${ic('trophy')}Xem xếp hạng</button></div>`;
+  }
+  if(ph=='board')return `${htop(q)}<p class="ttl">Bảng xếp hạng</p><div class="lb" id="lb"></div>
+    <div class="hb"><button class="btn g" data-a="endearly">${ic('square')}Kết thúc sớm</button><button class="btn p" data-a="next">${ic('arrow-right')}${S.qi<Q.length-1?'Câu tiếp':'Xem bục vinh danh'}</button></div>`;
+  if(ph=='podium'){const t=rankList(S.score).slice(0,3),o=[1,0,2],h=['20cqw','27cqw','14cqw'],c=['#cbd5e1','#fbbf24','#f59e0b'];
+    return `<div class="htop">${brand}<span class="sp"></span><span class="hp">Kết thúc · ${N} người chơi</span></div><p class="ttl">Bục vinh danh</p>
+    <div class="pod">${o.map((ri,k)=>`<div class="pc" id="pc${ri}"><div class="nm">${t[ri]}</div><div class="sc">${fmt(S.score[t[ri]])} điểm</div><div class="blk" data-h="${h[k]}"><span class="md" style="background:${c[k]}">${ri+1}</span></div></div>`).join('')}</div>
+    <div class="conf" id="conf"></div>
+    <div class="hb"><button class="btn g" data-a="again">${ic('rotate-ccw')}Chơi lại</button><button class="btn g" data-a="results">${ic('list')}Xem kết quả</button><button class="btn p" data-a="export">${ic('database')}Ghi ra bảng Datahub</button></div>`}
+  if(ph=='results'){const r=rankList(S.score).slice(0,6);
+    return `<div class="htop">${brand}<span class="sp"></span><span class="hp">Kết quả phòng 482 915</span></div>
+    <table class="rtab"><thead><tr><th>Hạng</th><th>Người chơi</th><th>Điểm</th><th>Câu đúng</th></tr></thead><tbody>${r.map((p,i)=>`<tr><td>${i+1}</td><td>${p}</td><td>${fmt(S.score[p])}</td><td>${p==ME?S.meCorrect:Math.max(1,4-Math.floor(i/2))}/4</td></tr>`).join('')}<tr><td colspan="4" style="color:var(--mut)">… và ${N-6} người khác</td></tr></tbody></table><div style="flex:1"></div>
+    <div class="hb"><button class="btn g" data-a="podiumback">${ic('arrow-left')}Bục vinh danh</button><button class="btn p" data-a="export">${ic('database')}Ghi ra bảng Datahub</button></div>`}
+};
+const chip=n=>`<span class="chip">${n}${ic('x')}</span>`;
+const modalHTML=()=>!S.modal?'':`<div class="modal"><div class="dlg"><h3>Ghi kết quả ra bảng Datahub</h3>
+  <button class="opt ${S.modal=='game'?'on':''}" data-a="mgame"><span class="rd"></span><span><b>Bảng của game này</b><br><span class="sub">"Kết quả game: Đào tạo bán hàng tuần 1". Lần đầu tạo mới, các lần sau ghi tiếp, mỗi phòng thêm dòng.</span></span></button>
+  <button class="opt ${S.modal=='pick'?'on':''}" data-a="mpick"><span class="rd"></span><span><b>Bảng có sẵn</b><br><span class="sub">Chọn bảng cậu có quyền ghi, hệ thống thêm cột còn thiếu.</span>${S.modal=='pick'?`<span class="dd" style="margin-top:1cqw;min-height:3.6cqw;font-size:1.5cqw">Chọn bảng ${ic('chevron-down')}</span>`:''}</span></button>
+  <p style="font-size:1.5cqw"><b>Ghi 2 bảng:</b> Tổng kết (${N} dòng, mỗi người 1 dòng) và Chi tiết (${N*Q.length} dòng, mỗi người mỗi câu 1 dòng) để xem lại ai trả lời gì.</p><table class="rtab" style="font-size:1.3cqw"><thead><tr><th>Người chơi</th><th>Câu</th><th>Đáp án đã chọn</th><th>Kết quả</th><th>Điểm</th><th>Giây</th></tr></thead><tbody><tr><td>Hà Vy</td><td>1</td><td>B. Hỏi số lượng và khu vực</td><td>Đúng</td><td>920</td><td>3,2</td></tr><tr><td>Hà Vy</td><td>2</td><td>A. Đúng</td><td>Sai</td><td>0</td><td>4,0</td></tr><tr><td>Tuấn</td><td>4</td><td>mrr</td><td>Đúng</td><td>1.640</td><td>7,1</td></tr></tbody></table><p class="sub" style="font-size:1.3cqw">Chạy nền, xong sẽ báo. Ghi lại lần hai thì cập nhật dòng cũ, không nhân đôi.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-a="mclose">Huỷ</button><button class="btn p" data-a="mdo">${ic('database')}Ghi 2 bảng</button></div></div></div>`;
+
+/* ---------- phone screens ---------- */
+const phoneHTML=()=>{
+  const q=Q[S.qi],ph=S.phase,me=S.me;
+  const bar=(l,r)=>`<div class="pbar"><span>${l}</span><span>${r}</span></div>`;
+  const mine=rankList(S.score),rk=mine.indexOf(ME)+1;
+  if(ph=='lobby')return {cls:'',h:`${bar('SoE Play','PIN 482 915')}<div class="center"><div class="bub" style="background:#fff;color:#5b21b6">${ic('party-popper')}</div><p class="big1">Cậu đã vào phòng</p><p class="sub">Thấy tên mình trên màn chiếu chưa? Chờ host bắt đầu nhé.</p><span class="pill">${ME}</span></div>`};
+  if(ph=='ready')return {cls:'dark',h:`${bar('Câu '+(S.qi+1)+'/'+Q.length,ME)}<div class="center" style="gap:16px"><p class="big1">Câu ${S.qi+1}</p><div class="pnum" id="pgn">3</div><p class="sub">${TYPES[q.type].name} · ${ptsLabel(q)}</p></div>`};
+  if(ph=='intro')return {cls:'dark',h:`${bar('Câu '+(S.qi+1)+'/'+Q.length,ME)}<div class="center"><p class="sub">Nhìn lên màn chiếu</p><p class="big1">Chuẩn bị…</p><div class="spin"></div></div>`};
+  if(ph=='question'){
+    if(me.sent){const pick=q.type=='text'?`<p class="qt" style="text-align:center">${me.txt}</p>`:`<div class="mine">${me.sel.map(i=>{const L=look(q,i);return `<span style="background:${L.c}">${ic(L.s)}${q.a[i]}</span>`}).join('')}</div>`;return {cls:'dark',h:`${bar('Câu '+(S.qi+1)+'/'+Q.length,ME)}<div class="center"><div class="spin"></div><p class="big1">Đã gửi</p><p class="sub">Chờ mọi người trả lời…</p></div><p class="sub" style="text-align:center">Cậu đã chọn</p>${pick}<div class="sp"></div>`}}
+    const head=`${bar('Câu '+(S.qi+1)+'/'+Q.length+' · <span id="pt">'+q.time+'</span> giây',ME)}<div class="ptime"><i id="ptb" style="width:100%"></i></div>`;
+    if(q.type=='text')return {cls:'',h:`${head}<p class="qt">${q.q}</p><div><div class="lbl"><span>Đáp án của cậu</span><span>tối đa 20 ký tự</span></div><input class="f" id="ptxt" maxlength="20" placeholder="Gõ đáp án" value="${me.txt}"></div><button class="btn p" data-p="send">${ic('send')}Gửi</button><div class="sp"></div>`};
+    const g=q.a.length==2?'grid-template-rows:1fr 1fr':`grid-template-columns:1fr 1fr;grid-template-rows:repeat(${Math.ceil(q.a.length/2)},1fr)`;
+    return {cls:'',h:`${head}${q.type=='multi'?'<p class="sub">Chọn tất cả đáp án đúng rồi bấm Gửi</p>':''}<div class="pg" style="${g}">${q.a.map((x,i)=>{const L=look(q,i);return `<button class="pt ${me.sel.includes(i)?'sel':''}" data-p="a${i}" aria-label="Đáp án ${LET[i]}: ${x}" aria-pressed="${me.sel.includes(i)}" style="background:${L.c};animation-delay:${i*.05}s">${ic(L.s)}<span>${x}</span></button>`}).join('')}</div>${q.type=='multi'?`<button class="btn p" data-p="send" ${me.sel.length?'':'disabled'}>${ic('send')}Gửi ${me.sel.length||''} đáp án</button>`:''}`};
+  }
+  if(ph=='reveal'){
+    const r=S.res;
+    if(q.type=='poll')return {cls:'',h:`${bar('Câu '+(S.qi+1),ME)}<div class="center"><div class="bub" style="background:#fff;color:#5b21b6">${ic('bar-chart-3')}</div><p class="big1">${me.sent?'Đã ghi nhận bình chọn':'Cậu chưa bình chọn'}</p><p class="sub">Câu này không tính điểm</p></div>`};
+    if(!me.sent)return {cls:'badbg',h:`${bar('Câu '+(S.qi+1),ME)}<div class="center"><div class="bub">${ic('timer-off')}</div><p class="big1">Hết giờ</p><p class="pts">+0</p><p class="sub">Chuỗi đúng về 0</p></div><div class="stat"><div><b>${fmt(S.score[ME])}</b>Tổng điểm</div><div><b>Hạng ${rk}</b>/ ${N}</div></div>`};
+    return r.meOk?{cls:'okbg',h:`${bar('Câu '+(S.qi+1),ME)}<div class="center"><div class="bub">${ic('check')}</div><p class="big1">Chính xác</p><p class="pts" id="cu" data-to="${r.mePts}">+0</p>${S.streak>1?`<span class="pill warn">${ic('flame')}Chuỗi đúng ${S.streak} câu</span>`:''}</div><div class="stat"><div><b>${fmt(S.score[ME])}</b>Tổng điểm</div><div><b>Hạng ${rk}</b>/ ${N}</div></div>`}
+      :{cls:'badbg',h:`${bar('Câu '+(S.qi+1),ME)}<div class="center"><div class="bub">${ic('x')}</div><p class="big1">Chưa đúng</p><p class="pts">+0</p><p class="sub">Đáp án đúng đang hiện trên màn chiếu</p></div><div class="stat"><div><b>${fmt(S.score[ME])}</b>Tổng điểm</div><div><b>Hạng ${rk}</b>/ ${N}</div></div>`};
+  }
+  if(ph=='board'){const ab=mine[rk-2];return {cls:'dark',h:`${bar('Sau câu '+(S.qi+1),ME)}<div class="center"><p class="sub">Cậu đang ở</p><p class="pts">Hạng ${rk}</p><p class="big1" style="font-size:18px">${fmt(S.score[ME])} điểm</p><p class="sub">${ab?`Cần thêm ${fmt(S.score[ab]-S.score[ME])} điểm để vượt ${ab}`:'Cậu đang dẫn đầu'}</p></div>`}}
+  return {cls:'dark',h:`${bar('Kết thúc',ME)}<div class="center"><div class="bub" ${rk<=3?`style="background:${['#fbbf24','#cbd5e1','#f59e0b'][rk-1]};color:#1e1b3a"`:''}>${ic(rk<=3?'medal':'trophy')}</div><p class="sub">Cậu xếp hạng</p><p class="pts">${rk}</p><p class="sub">trên ${N} người chơi</p></div><div class="stat"><div><b>${fmt(S.score[ME])}</b>Tổng điểm</div><div><b>${S.meCorrect}/4</b>Câu đúng</div></div>`};
+};
+
+/* ---------- render play tab ---------- */
+const STEPS=[['lobby','Sảnh'],['ready','3-2-1'],['intro','Giới thiệu câu'],['question','Câu hỏi'],['reveal','Công bố'],['board','Xếp hạng'],['podium','Bục vinh danh'],['results','Kết quả']];
+const renderPlay=()=>{
+  const v=document.getElementById('view');if(tab!='play')return;
+  const p=phoneHTML();
+  v.innerHTML=`<div class="ctrl"><button class="btn ${S.auto?'':'p'}" data-a="auto">${ic(S.auto?'pause':'play')}${S.auto?'Dừng tự chạy':'Tự chạy'}</button><button class="btn" data-a="again">${ic('rotate-ccw')}Chơi lại</button><button class="btn" data-a="sound">${ic(sound?'volume-2':'volume-x')}${sound?'Tắt tiếng':'Bật tiếng minh hoạ'}</button></div>
+  <div class="seg">${STEPS.map(s=>`<button data-j="${s[0]}" aria-pressed="${S.phase==s[0]}">${s[1]}</button>`).join('')}</div>
+  <div class="seg">${Q.map((q,i)=>`<button data-qi="${i}" aria-pressed="${S.qi==i}">Câu ${i+1}: ${TYPES[q.type].name}</button>`).join('')}</div>
+  <div class="play"><div><div class="host"><div class="hs">${hostHTML()}</div>${modalHTML()}${S.toast?`<div class="toast">${ic('check-circle-2')}${S.toast}</div>`:''}</div><p class="note">Màn chiếu 16:9 của host, co theo bề rộng. Câu trả lời của 99 người khác là giả lập, điểm tính đúng công thức Kahoot.</p></div>
+  <div><div class="ph ${p.cls}" id="phone">${p.h}</div><p class="note" style="text-align:center">Điện thoại của ${ME}. Bấm đáp án để trả lời.</p></div></div>
+  <h2 style="margin-top:24px">Các màn điện thoại khác</h2><div class="gal">${gallery()}</div>`;
+  lucide.createIcons();
+  after();
+};
+const after=()=>{
+  const ph=S.phase;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    document.querySelectorAll('.bar[data-h]').forEach(b=>b.style.height=Math.max(+b.dataset.h,3)+'%');
+    if(ph=='board')board();
+    if(ph=='podium')podium();
+    const cu=document.getElementById('cu');if(cu)countUp(cu,0,+cu.dataset.to,'+');
+    if(ph=='reveal')(S.res.meOk?SND.up:S.me.sent&&Q[S.qi].type!='poll'?SND.bad:()=>{})();
+  }));
+};
+const countUp=(el,a,b,pre='')=>{const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/900);el.textContent=pre+fmt(Math.round(a+(b-a)*k));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+const board=()=>{
+  const lb=document.getElementById('lb');if(!lb)return;
+  const H=lb.clientHeight/5, old=rankList(S.prev), nw=rankList(S.score).slice(0,5);
+  lb.innerHTML=nw.map(p=>{const o=old.indexOf(p);const st=p==ME&&S.streak>1?`<span class="st">${ic('flame')}${S.streak}</span>`:'';return `<div class="lr" data-p="${p}" style="top:${Math.min(o,5)*H}px;opacity:${o<5?1:0}"><span class="r"></span><span>${p}</span>${st}<span class="s">${fmt(S.prev[p])}</span></div>`}).join('');
+  lucide.createIcons();
+  setTimeout(()=>{nw.forEach((p,i)=>{const r=lb.querySelector(`[data-p="${CSS.escape(p)}"]`);if(!r)return;r.style.top=i*H+'px';r.style.opacity=1;r.classList.toggle('first',i==0);r.querySelector('.r').textContent=i+1;countUp(r.querySelector('.s'),S.prev[p],S.score[p])});SND.tick()},500);
+};
+const podium=()=>{
+  [2,1,0].forEach((ri,k)=>setTimeout(()=>{const pc=document.getElementById('pc'+ri);if(!pc)return;pc.classList.add('up');const b=pc.querySelector('.blk');b.style.height=b.dataset.h;ri==0?SND.fan():SND.tick();
+    if(ri==0){const cf=document.getElementById('conf');if(cf)cf.innerHTML=Array.from({length:60},()=>`<span style="left:${Math.random()*100}%;background:${COL[Math.floor(Math.random()*6)]};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.8}s"></span>`).join('')}},300+k*1300));
+};
+
+/* ---------- loop ---------- */
+setInterval(()=>{
+  if(tab!='play')return;
+  const el=performance.now()-S.t0,q=Q[S.qi];
+  if(S.phase=='lobby'){
+    const want=Math.min(N,Math.floor(el/70));
+    if(want>S.joined){const ch=document.getElementById('chips');for(let i=S.joined;i<want;i++)if(i<18&&ch)ch.insertAdjacentHTML('beforeend',chip(PL[i]));S.joined=want;const j=document.getElementById('jn');if(j)j.textContent=S.joined;lucide.createIcons()}
+    if(S.auto&&S.joined>=N&&el>8000)go('ready');
+  } else if(S.phase=='ready'){
+    const n=3-Math.floor(el/1000);if(n!=S.lastTick&&n>0){S.lastTick=n;['gn','pgn'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=n});SND.tick()}
+    if(el>=3000)go('intro');
+  } else if(S.phase=='intro'){
+    const e=document.getElementById('ip');if(e)e.style.width=Math.min(100,el/40)+'%';
+    if(el>=4000)go('question');
+  } else if(S.phase=='question'){
+    const rem=Math.max(0,q.time-el/1000),sec=Math.ceil(rem);
+    const C=2*Math.PI*44,rc=document.getElementById('rc');if(rc)rc.style.strokeDashoffset=C*(1-rem/q.time);const tb=document.getElementById('ptb');if(tb)tb.style.width=(rem/q.time*100)+'%';
+    if(sec!=S.lastTick){S.lastTick=sec;const rt=document.getElementById('rt'),pt=document.getElementById('pt');if(rt)rt.textContent=sec;if(pt)pt.textContent=sec;const ring=document.getElementById('ring');if(ring)ring.classList.toggle('hurry',sec<=5);if(sec<=5&&sec>0)SND.tick()}
+    const others=Math.min(N-1,Math.floor((N-1)*.96*(1-Math.exp(-el/(q.time*260))))),cnt=others+(S.me.sent?1:0);
+    const ac=document.getElementById('ac');if(ac)ac.textContent=cnt;
+    if(S.auto&&!S.me.sent&&el>q.time*450){autoAnswer()}
+    if(rem<=0||cnt>=N)go('reveal');
+  } else if(S.phase=='reveal'){if(S.auto&&el>5000)go('board')}
+  else if(S.phase=='board'){if(S.auto&&el>5500)next()}
+},100);
+const autoAnswer=()=>{const q=Q[S.qi];if(q.type=='text')S.me.txt='mrr';else if(q.type=='multi')S.me.sel=Math.random()<.6?[...q.ok]:[0];else S.me.sel=[Math.random()<.7&&q.ok.length?q.ok[0]:Math.floor(Math.random()*q.a.length)];send()};
+const send=()=>{const t=document.getElementById('ptxt');if(t)S.me.txt=t.value;if(Q[S.qi].type=='text'&&!S.me.txt.trim())return;S.me.sent=true;S.me.el=(performance.now()-S.t0)/1000;const p=phoneHTML(),el=document.getElementById('phone');el.className='ph '+p.cls;el.innerHTML=p.h;lucide.createIcons()};
+
+/* ---------- static phone gallery ---------- */
+const gph=(cap,h,cls='')=>`<div><p class="lbl"><span>${cap}</span></p><div class="ph ${cls}">${h}</div></div>`;
+const gallery=()=>[
+  gph('Vào phòng bằng PIN',`<div class="pbar"><span>SoE Play</span><span></span></div><div class="center"><p class="big1">Nhập mã phòng</p><p class="sub">Mã 6 số trên màn chiếu</p></div><div class="pinbox">${'482915'.split('').map(d=>`<span>${d}</span>`).join('')}</div><button class="btn p">${ic('log-in')}Vào</button><p class="err">${ic('alert-circle')}Không có phòng nào với mã này, hoặc phòng đã khoá.</p><div class="sp"></div>`),
+  gph('Chọn biệt danh',`<div class="pbar"><span>SoE Play</span><span>PIN 482 915</span></div><div class="center"><p class="big1" style="font-size:18px">Đào tạo bán hàng tuần 1</p></div><div><div class="lbl"><span>Biệt danh</span><span>4/20</span></div><input class="f" value="Tuấn" maxlength="20"></div><p class="err">${ic('alert-circle')}Biệt danh này đã có người dùng trong phòng.</p><button class="btn p">${ic('check')}Vào phòng</button><div class="sp"></div>`),
+  gph('Mất kết nối',`<div class="pbar"><span>Câu 2/5</span><span>${ME}</span></div><div class="banner">${ic('wifi-off')}Mất kết nối, đang nối lại…</div><div class="center"><div class="spin"></div><p class="sub">Nối lại xong máy tự lấy trạng thái phòng. Câu đã gửi vẫn được giữ.</p></div>`),
+  gph('Bị host mời ra / phòng bị huỷ',`<div class="pbar"><span>SoE Play</span><span>${ME}</span></div><div class="center"><div class="bub">${ic('door-open')}</div><p class="big1">Cậu đã rời phòng</p><p class="sub">Host đã mời cậu ra hoặc đã huỷ phòng.</p><button class="btn">${ic('log-in')}Vào phòng khác</button></div>`)
+].join('');
+
+/* ---------- other tabs ---------- */
+let tab='play', lstate='ok', aq=1;
+const author=()=>{
+  const qs=[['single','Khách hỏi giá sỉ, quy trình đầu tiên...',20],['tf','Deal ở trạng thái Thắng vẫn được sửa...',10],['multi','Những kênh nào được dùng để gửi...',30],['text','Viết tắt của chỉ số doanh thu định kỳ...',30],['poll','Buổi chia sẻ tiếp theo cậu muốn...',20]];
+  const T=TYPES[qs[aq-1][0]];
+  const answers=T.a.length?`<div class="lbl"><span>Đáp án (2–6, mỗi đáp án tối đa 75 ký tự)</span><span>Tick ô để đánh dấu đúng</span></div>
+   <div class="ans">${T.a.map((x,i)=>`<div class="ae c${i}"><span class="L" role="img" aria-label="Hình ${SNAME[qs[aq-1][0]=='tf'?TF[i].s:SHP[i]]}">${ic(qs[aq-1][0]=='tf'?TF[i].s:SHP[i])}</span><input value="${x}" aria-label="Đáp án ${'ABCDEF'[i]}" maxlength="75"><button class="chk ${T.ok.includes(i)?'on':''}" aria-label="Đáp án đúng">${T.ok.includes(i)?ic('check'):''}</button></div>`).join('')}</div>
+   ${qs[aq-1][0]=='tf'?'<p class="note">Đúng/Sai có 2 đáp án cố định, chỉ chọn đáp án đúng.</p>':`<button class="btn g" style="margin-top:8px">${ic('plus')}Thêm đáp án</button>`}
+   ${qs[aq-1][0]=='poll'?'<p class="note">Bình chọn không có đáp án đúng, mức điểm cố định là 0.</p>':''}`
+   :`<div class="lbl"><span>Đáp án được chấp nhận (1–4, mỗi đáp án tối đa 20 ký tự)</span></div>
+   <div class="gl">${T.accept.map(x=>`<div class="ae"><input value="${x}" maxlength="20" aria-label="Đáp án chấp nhận"><button class="btn g" aria-label="Xoá">${ic('x')}</button></div>`).join('')}</div>
+   <button class="btn g" style="margin-top:8px">${ic('plus')}Thêm đáp án</button>
+   <p class="note">Không phân biệt hoa thường và khoảng trắng thừa. Bỏ dấu tiếng Việt khi so, trừ khi bật Phân biệt dấu (đã có trong quiz.ts: match_accents).</p>`;
+  const list=lstate=='load'?'<div class="sk"></div><div class="sk"></div>':lstate=='empty'?`<div class="center" style="padding:24px">${ic('gamepad-2')}<b>Chưa có game nào</b><p class="sub">Tạo game đầu tiên để mở phòng cho buổi đào tạo.</p><button class="btn p">${ic('plus')}Tạo game</button></div>`:lstate=='err'?`<div class="center" style="padding:24px"><p class="err">${ic('alert-circle')}Không tải được danh sách game.</p><button class="btn">${ic('rotate-cw')}Thử lại</button></div>`:lstate=='perm'?`<div class="center" style="padding:24px">${ic('lock')}<b>Cậu chưa có quyền tạo game</b><p class="sub">Cần quyền tạo form. Liên hệ quản lý để được cấp.</p></div>`:
+   [['Đào tạo bán hàng tuần 1','Đã phát hành','ok',12,'3 phòng'],['Quy trình Deal mới','Bản nháp','',5,'Chưa chơi']].map(g=>`<div class="gi"><span class="ic">${ic('gamepad-2')}</span><div class="sp"><b>${g[0]}</b><p class="sub">${g[3]} câu · ${g[4]}</p></div><span class="pill ${g[2]}">${g[1]}</span>${g[2]?`<button class="btn">${ic('history')}Lịch sử</button><button class="btn p">${ic('play')}Mở phòng</button>`:`<button class="btn">${ic('pencil')}Sửa</button>`}</div>`).join('');
+  return `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:12px"><h2 style="margin:0">Menu Gamification</h2>${NEW}<span class="sp"></span>${lstate=='ok'?`<button class="btn">${ic('plus')}Tạo game</button>`:''}</div>
+   <div class="seg" aria-label="Trạng thái màn">${[['ok','Có dữ liệu'],['load','Đang tải'],['empty','Trống'],['err','Lỗi'],['perm','Không có quyền']].map(s=>`<button data-ls="${s[0]}" aria-pressed="${lstate==s[0]}">${s[1]}</button>`).join('')}</div>
+   <div class="gl">${list}</div></div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0">Đào tạo bán hàng tuần 1</h2><span class="pill">Bản nháp</span><span class="sp"></span><button class="btn">${ic('eye')}Xem trước</button><button class="btn p">${ic('send')}Phát hành</button></div>
+  <div class="au">
+   <div><div class="ql">${qs.map((q,i)=>`<div class="qi" data-q="${i+1}" aria-current="${aq==i+1}"><span class="n">${i+1}</span><span class="ic">${ic(TYPES[q[0]].icon)}</span><span class="t">${q[1]}</span><span class="sub">${q[2]}s</span></div>`).join('')}</div>
+    <button class="btn g" style="margin-top:8px">${ic('plus')}Thêm câu hỏi</button><p class="note">Tối đa 100 câu. Không có nhóm câu, điều kiện hiện hay ngắt trang.</p></div>
+   <div style="display:flex;flex-direction:column;gap:16px">
+    <div><div class="lbl"><span>Loại câu hỏi</span></div><button class="dd"><span class="row">${ic(T.icon)}${T.name}</span>${ic('chevron-down')}</button></div>
+    <div><div class="lbl"><span>Câu hỏi</span><span>${T.q.length}/120</span></div><input class="f" value="${T.q}" maxlength="120"></div>
+    <div>${answers}</div>
+    <div class="row" style="align-items:flex-start;gap:24px">
+     <div><div class="lbl"><span>Thời gian trả lời ${NEW}</span></div><div class="seg" style="margin:0">${[5,10,20,30,60,90,120,240].map(s=>`<button aria-pressed="${s==T.time}"${qs[aq-1][0]=='text'&&s<20?' disabled':''}>${s<60?s+' giây':s/60+' phút'}</button>`).join('')}</div></div>
+     <div><div class="lbl"><span>Mức điểm ${NEW}</span></div><div class="seg" style="margin:0">${[0,1000,2000].map(p=>`<button aria-pressed="${p==T.pts}">${p?p.toLocaleString('vi-VN'):'Không tính'}</button>`).join('')}</div></div>
+    </div>
+    <div><div class="lbl"><span>Ảnh minh hoạ (hiện trên màn chiếu, không hiện trên điện thoại) ${NEW}</span><span>JPEG, PNG, WebP, GIF · tối đa 5 MB</span></div>${aq==1?`<div class="gi"><span class="img" style="width:96px;height:64px;color:var(--pri)">${ic('handshake')}</span><div class="sp"><b>khach-hoi-gia.png</b><p class="sub">420 KB · Ảnh mẫu</p></div><button class="btn g">${ic('refresh-cw')}Đổi ảnh</button><button class="btn g" aria-label="Xoá ảnh">${ic('trash-2')}</button></div>`:`<div class="img" style="height:80px;font-size:13px">${ic('image')} Kéo ảnh vào hoặc chọn tệp</div>`}</div>
+   </div></div></div>`;
+};
+
+
+const MAP=[
+ ['Soạn','Danh sách game, nút Tạo game, Mở phòng, Lịch sử','game.game.list (form kind=game), game.room.open, game.room.history',1],
+ ['Soạn','Trình soạn câu hỏi, Xem trước, Phát hành','Trình soạn form có sẵn (forms.draft, form_versions), thêm checkGame',0],
+ ['Soạn','Loại câu hỏi','QuestionSchema.input: single_select / multi_select / text (có sẵn); Đúng/Sai là single_select 2 lựa chọn cố định',0],
+ ['Soạn','Câu hỏi ≤120, đáp án ≤75, 2–6 đáp án, tick đúng','label, options, answer (có sẵn); giới hạn kiểm trong checkGame',1],
+ ['Soạn','Đáp án chấp nhận của Gõ đáp án, Phân biệt dấu','answer dạng danh sách + match_accents (có sẵn trong quiz.ts)',0],
+ ['Soạn','Thời gian trả lời, Mức điểm','question.time_limit, question.points_mode',1],
+ ['Soạn','Ảnh minh hoạ, Đổi ảnh, Xoá, giới hạn 5 MB','question.image (id tệp); tải lên bằng file.upload.init / file.upload.complete có sẵn; kiểm loại và cỡ ở lệnh phát hành',1],
+ ['Host','Ảnh trên màn câu hỏi','game.room.media: link S3 có hạn, lấy lúc giới thiệu câu; tín hiệu không mang link',1],
+ ['Soạn','4 trạng thái danh sách','Theo chuan-giao-dien; quyền form:form:create',0],
+ ['Host','Mã PIN, số người, danh sách biệt danh','game_rooms.pin, game_players (nickname); game.room.state + luồng game.room.stream',1],
+ ['Host','Khoá phòng, mời ra (dấu x), Huỷ phòng','game.room.lock, game.room.kick, game.room.end',1],
+ ['Host','Bắt đầu, Câu tiếp, Bỏ câu, Công bố ngay, Kết thúc sớm','game.room.start / next / skip / reveal / end (kiểm seq)',1],
+ ['Host','Câu 3/12, đồng hồ đếm ngược','current_index, answers_open_at, deadline, server_now trong tín hiệu soe_game',1],
+ ['Host','48/100 đã trả lời','Tín hiệu đếm câu trả lời, chỉ gửi cho host',1],
+ ['Host','Số người chọn từng đáp án, đáp án đúng','Tín hiệu công bố (đếm từ game_answers)',1],
+ ['Host','Gõ đáp án: Đúng / Sai / Không trả lời','Đếm game_answers.correct theo câu',1],
+ ['Host','Bảng xếp hạng top 5, chuỗi đúng','game_players.score, streak (chuỗi chỉ hiện, không cộng điểm)',1],
+ ['Host','Bục vinh danh','top 3 từ game.room.results',1],
+ ['Host','Ghi ra bảng Datahub: 2 bảng Tổng kết và Chi tiết, xem trước dòng Chi tiết, Ghi 2 bảng, báo đang ghi / đã xong','game.room.export chạy nền (việc nền Datahub, lô 500 dòng qua applyRowOps); bảng Chi tiết liên kết tới dòng Tổng kết',1],
+ ['Host','Màn Kết quả phòng (hạng, điểm, câu đúng)','game.room.results',1],
+ ['Host','Đếm 3-2-1, thanh giới thiệu câu','Trạng thái intro + answers_open_at trong tín hiệu; hiệu ứng làm ở web',1],
+ ['Host','Cột kết quả mọc lên, ô sai mờ, bảng xếp hạng trượt, bục vinh danh, pháo giấy','Chỉ là hiệu ứng web, dùng dữ liệu công bố và top 5 (điểm trước và sau câu)',1],
+ ['Host','Bật/tắt tiếng','Âm thanh cần tài sản riêng (mục 1a); mockup chỉ dùng tiếng bíp minh hoạ',1],
+ ['Điện thoại','Đang ở hạng 3, kém Hà Vy 120 điểm','game.player.me: biệt danh người ngay trên và khoảng cách điểm',1],
+ ['Điện thoại','Bị mời ra / phòng bị huỷ','Tín hiệu kick (gửi riêng người đó) hoặc status cancelled',1],
+ ['Điện thoại','Nhập PIN, biệt danh, lỗi trùng / sai mã','game.room.join',1],
+ ['Điện thoại','Chờ, giới thiệu câu, đếm ngược','game.room.stream + game.room.state',1],
+ ['Điện thoại','Nút đáp án, Gửi, Gõ đáp án','game.answer.submit (chấm bằng quiz.ts)',1],
+ ['Điện thoại','Đúng/sai, điểm câu, tổng điểm, hạng, chuỗi','game.player.me',1],
+ ['Điện thoại','Kết thúc: hạng, tổng điểm, số câu đúng','game.player.me (correct_count)',1],
+ ['Điện thoại','Mất kết nối, đang nối lại','EventSource tự nối lại, rồi gọi game.room.state',1]
+];
+const mapping=()=>`<div class="card" style="margin-bottom:12px"><p>Mỗi phần tử trên mockup ứng với trường hoặc API nào. Dòng có nhãn ${NEW} là chưa có trong code.</p></div>
+ <table class="m stack"><thead><tr><th>Màn</th><th>Phần tử</th><th>Trường / API</th></tr></thead><tbody>${MAP.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}${r[3]?NEW:''}</td></tr>`).join('')}</tbody></table>`;
+
+
+const docView=()=>`<div class="card doc" id="doc"><p class="sub">Đang tải tài liệu…</p></div>`;
+const loadDoc=()=>Promise.resolve(JSON.parse(document.getElementById('design-md').textContent)).then(t=>{const d=document.getElementById('doc');if(d)d.innerHTML='<p class="sub">Bản design/module14-gamification.md cập nhật 17/12, nhúng sẵn trong file.</p>'+(window.marked?marked.parse(t):'<pre>'+t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>')}).catch(()=>{const d=document.getElementById('doc');if(d)d.innerHTML='<p class="err">Không tải được tài liệu.</p>'});
+const TABS=[['play','Chơi thử'],['author','Soạn game'],['map','Bảng đối chiếu'],['doc','Tài liệu thiết kế']];
+const render=()=>{
+  document.getElementById('tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" aria-pressed="${tab==t[0]}">${t[1]}</button>`).join('');
+  if(tab=='play')return renderPlay();
+  document.getElementById('view').innerHTML=tab=='author'?author():tab=='map'?mapping():docView();
+  lucide.createIcons();if(tab=='doc')loadDoc();
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-tab],[data-a],[data-j],[data-qi],[data-p],[data-ls],[data-q]');if(!b)return;
+  const d=b.dataset;
+  if(d.tab){tab=d.tab;return render()}
+  if(d.ls){lstate=d.ls;return render()}
+  if(d.q){aq=+d.q;return render()}
+  if(d.j){S.toast='';S.modal=null;if(d.j=='results'||d.j=='podium'){go(d.j)}else go(d.j);return}
+  if(d.qi){S.qi=+d.qi;go(S.phase=='lobby'||S.phase=='podium'||S.phase=='results'?'question':S.phase);return}
+  if(d.p){const q=Q[S.qi];if(S.phase!='question'||S.me.sent)return;
+    if(d.p=='send'){if(q.type=='multi'&&!S.me.sel.length)return;return send()}
+    const i=+d.p.slice(1);
+    if(q.type=='multi'){S.me.sel=S.me.sel.includes(i)?S.me.sel.filter(x=>x!=i):[...S.me.sel,i];const p=phoneHTML();document.getElementById('phone').innerHTML=p.h;lucide.createIcons();return}
+    S.me.sel=[i];return send()}
+  const a=d.a;
+  if(a=='auto'){S.auto=!S.auto;return renderPlay()}
+  if(a=='sound'){sound=!sound;if(sound&&!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(_){sound=false}}return renderPlay()}
+  if(a=='again'){const au=S.auto;reset();S.auto=au;return renderPlay()}
+  if(a=='start')return go('ready');
+  if(a=='lock'){b.innerHTML=ic('unlock')+'Mở cửa';lucide.createIcons();return}
+  if(a=='skip')return next();
+  if(a=='reveal')return go('reveal');
+  if(a=='board')return go('board');
+  if(a=='next')return next();
+  if(a=='endearly')return go('podium');
+  if(a=='results')return go('results');
+  if(a=='podiumback')return go('podium');
+  if(a=='export'){S.modal='game';return renderPlay()}
+  if(a=='mgame'){S.modal='game';return renderPlay()}
+  if(a=='mpick'){S.modal='pick';return renderPlay()}
+  if(a=='mclose'){S.modal=null;return renderPlay()}
+  if(a=='mdo'){S.modal=null;S.toast=`Đang ghi ${N+N*Q.length} dòng ra Datahub…`;renderPlay();setTimeout(()=>{if(tab!='play')return;S.toast=`Đã ghi xong: ${N} dòng Tổng kết, ${N*Q.length} dòng Chi tiết`;renderPlay()},2000);setTimeout(()=>{S.toast='';const t=document.querySelector('.toast');if(t)t.remove()},5500);return}
+});
+render();
+}
+</script>
+</body>
+</html>

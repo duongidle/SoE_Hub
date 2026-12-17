@@ -221,6 +221,16 @@ Test: mỗi bước chỉ typecheck, lint, unit test của server mới; không 
 - [x] V1-S (Dương 13/12 sau khi xem ảnh so sánh): S1 ngăn chi tiết việc + nhãn Lịch sử (82439a8); Việc theo deal trả mọi deal trong lựa chọn, phân trang theo deal, deal chưa có việc hiện đầu nhóm (959cdf7; workspace-rows 15/15). S2 Tổng quan "Cần bạn xử lý" thành thẻ đếm theo nhóm (query `notification.action_summary`, test quyền) + tiền KPI ghi gọn (`formatCompact` money) + thống nhất viền/bo/bóng, quy tắc ở `chuan-giao-dien.md` (cb996bf, 5915181). E2e spec bị chạm (16 spec desktop) pass sau sửa stage4-6 (249c54a). Chưa thử: trường bắt buộc, việc người khác giao, xin dời hạn ở ngăn chi tiết. 4 thẻ theo loại (đợt thanh toán quá hạn, bài chờ chấm…) cần server đếm riêng: chưa làm.
 - [ ] Còn lại trước khi đóng v1: Bruno cho lệnh mới V1-S1/S2 (nếu T1 chưa đủ), vitest cả bộ + e2e cả bộ (desktop, điện thoại luồng form) một lượt khi đóng v1. Khoan làm: Thanh toán thao tác hàng loạt + 4 chỉ số (Dương xử lý lại).
 
+## Stage 14 Gamification (SoE Play), đợt 1: đang làm (Dương giao 17/12 tối: tự dò, tự quyết, code luôn)
+
+Thiết kế: `design/module14-gamification.md` (mockup thật: `design/SoE HUB_giao dien v1/mockups/soe-play-mockup-v4.html`, khác đường dẫn ghi trong thiết kế). Quyết định khi code: `design/module14-quyet-dinh-khi-code.md`.
+Opus tự quyết (ghi ở file quyết định): migration là **0074** (0072, 0073 đã dùng cho R17); gom 8 bước của thiết kế mục 13 thành 5 bước con, mỗi bước một agent Sonnet, chạy nối tiếp (web cần server); test tối giản như Stage 10 (typecheck, lint, unit test phần mới; e2e chỉ spec mới ở bước cuối).
+- [ ] 14A server lõi: đo tải 100 kết nối `soe_game` (bước 1), migration 0074 (`forms.kind`, `game_rooms` + `trial`, `game_players`, `game_answers`), `checkGame`, lọc `form.form.list`, lệnh phòng open/join/start/reveal/next/skip/lock/kick/end/state, luồng SSE riêng, `seq`.
+- [ ] 14B server còn lại: `game.answer.submit` (chấm `quiz.ts`, điểm Kahoot), `player.me`, `results`, `history`, job dọn 60 ngày, `game.room.media` + ảnh 5 MB, `game.room.export` (2 bảng, việc nền), đồng tổ chức + share form có quyền sửa (Module 7) + share kèm bảng, chơi thử, `version` bắt buộc khi lưu game, AI menu `gamification`, sự kiện outbox phòng kết thúc/đã ghi. OpenAPI, Bruno.
+- [ ] 14C web: menu Gamification (Vào phòng, game của tôi, Tạo game, lịch sử), trình soạn (dùng trình soạn form, ẩn phần thừa, thời gian, mức điểm, ảnh), share đồng tổ chức.
+- [ ] 14D web: màn host (sảnh, đếm 3-2-1, câu hỏi, công bố, xếp hạng, bục vinh danh, ghi Datahub) theo mockup v4.
+- [ ] 14E web: màn điện thoại (vào phòng PIN, chờ, trả lời, kết quả, bục) + e2e luồng 1 host + 2 người chơi + ảnh 375px.
+
 ## Stage 10 Workhub, đợt 1: xong (10/12)
 
 10A–10G xong, chi tiết từng bước ở `design/module10-quyet-dinh-khi-code.md` và git log. Load test 500k việc 21/21 đạt (p95 60 lượt, mã `4514ce3`, file quyết định mục 10G2). Đã push `dev`, `main` ở `5845fc8` (Dương 10/12). Web Push thật trên Chrome: Dương thử tay chạy (11/12). Còn treo: vitest và e2e cả bộ khi đóng v1.
