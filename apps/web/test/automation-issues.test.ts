@@ -15,6 +15,12 @@ describe("splitIssues", () => {
     expect(r.fields).toEqual({ title: "Tiêu đề quá dài." });
     expect(r.rest).toHaveLength(2);
   });
+  it("sends a problem of one rule to its row, not to the whole condition", () => {
+    const sch = { type: "object", properties: { condition: { type: "object" } } } as never;
+    const r = splitIssues("logic.condition", sch, [i("condition.rules.1.left", "Ô này không được để trống."), i("condition.rules.0.right", "Ô này không được để trống.")]);
+    expect(r.rows).toEqual({ "1.left": "Chưa chọn dữ liệu để so", "0.right": "Chưa điền giá trị" });
+    expect(r.fields).toEqual({});
+  });
   it("says the field is incomplete when the problem is deeper than the field", () => {
     expect(splitIssues("x", schema, [i("title.0.left", "Ô này chưa điền.")]).fields.title).toBe("Chưa điền đủ tiêu đề");
   });

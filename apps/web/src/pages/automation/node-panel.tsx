@@ -190,8 +190,8 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const group = def?.group ?? "logic";
   const tone = toneOf(group);
   const mine = issues.filter((i) => i.node_id === node.id);
-  const { fields: fieldErrors, rest: restIssues } = splitIssues(node.type, def?.config_schema ?? null, mine);
-  const fieldCount = Object.keys(fieldErrors).length;
+  const { fields: fieldErrors, rows: rowErrors, rest: restIssues } = splitIssues(node.type, def?.config_schema ?? null, mine);
+  const fieldCount = Object.keys(fieldErrors).length + (Object.keys(rowErrors).length > 0 ? 1 : 0);
   const onErr = node.on_error ?? { mode: "stop" as const, retries: 3 };
   const isTrigger = group === "trigger";
   return (
@@ -214,7 +214,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
             <CheckTab node={node} flow={flow} lk={lk} step={step} sample={sample} onChangeSample={onChangeSample} canTest={!readOnly} canApply={!readOnly && !!def?.on_error && !isTrigger} rest={restIssues} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} onApply={() => { onPatch({ on_error: { mode: "skip", retries: onErr.retries ?? 3 } }); notify.ok("Đã áp dụng. Chạy thử lại để xem kết quả"); }} />
           ) : (
             <>
-              <ConfigForm type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} errors={fieldErrors} />
+              <ConfigForm type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} errors={fieldErrors} rows={rowErrors} />
               {node.type === "trigger.webhook" && <WebhookBox automationId={automationId} nodeId={node.id} published={published} secret={secret} onSecret={onSecret} readOnly={readOnly} />}
               {def?.on_error && !isTrigger && (
                 <div className="flex flex-col gap-2 border-t border-border-soft pt-4"><Field label="Khi bước này lỗi">

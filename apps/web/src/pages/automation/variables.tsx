@@ -146,7 +146,7 @@ function FieldTree({ fields, onPick, nodeId, sample, depth = 0 }: { fields: Outp
 }
 
 /** The "{ } Chèn dữ liệu" link: a list of the steps above the node, each with the fields it hands on, with a search box; with a sample row chosen, each field shows its value. */
-export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) => void }) {
+export function VarPicker({ onPick, variant = "link", value, invalid }: { onPick: (nodeId: string, path: string) => void; variant?: "link" | "icon" | "field"; value?: string; invalid?: boolean }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const sample = useContext(SampleContext);
@@ -156,7 +156,9 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
   const trig = useRef<HTMLSpanElement>(null);
   const needle = q.trim().toLowerCase();
   const numbers = useMemo(() => (scope ? stepNumbers(scope.flow, scope.catalog) : new Map<string, number>()), [scope?.flow, scope?.catalog]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!scope || scope.readOnly) return null;
+  const ref1 = value ? REF_ONE.exec(value) : null;
+  const pickedLabel = ref1 && scope ? varLabel(scope.flow, scope.lk, ref1[1]!, ref1[2]!) : null;
+  if (!scope || scope.readOnly) return variant === "field" ? <span className="flex min-h-9 w-full items-center rounded-[9px] border border-border bg-muted px-3 text-sm text-muted-foreground">{pickedLabel?.s ?? value ?? ""}</span> : null;
   return (
     <Popover
       open={open}
@@ -176,9 +178,19 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
       sideOffset={gap ?? 4}
       trigger={
         // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
+        variant === "link" ? (
         <span ref={trig} role="button" tabIndex={0} data-testid="var-insert" aria-label="Chèn dữ liệu" onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
           <Braces size={14} aria-hidden /> Chèn dữ liệu
         </span>
+        ) : variant === "icon" ? (
+          <span ref={trig} role="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} data-testid="var-insert" aria-label="Chèn dữ liệu" title="Chèn dữ liệu" className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+            <Braces size={15} aria-hidden />
+          </span>
+        ) : (
+          <span ref={trig} role="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} data-testid="var-pick-field" aria-label="Chọn dữ liệu" className={cn("flex min-h-9 w-full cursor-pointer items-center gap-1 rounded-[9px] border bg-card px-3 text-sm hover:border-primary-border focus-visible:outline-none focus-visible:border-primary", invalid ? "border-bad" : "border-border")}>
+            {pickedLabel ? <span className="max-w-full truncate rounded-full border border-primary-border bg-primary-soft px-2 text-xs leading-[18px] text-primary" title={pickedLabel.s} data-testid="var-chip">{pickedLabel.s}</span> : value ? <span className="truncate">{value}</span> : <span className="text-faint">Chọn dữ liệu</span>}
+          </span>
+        )
       }
     >
       <div className="flex flex-col gap-2">
@@ -219,6 +231,7 @@ export function VarPicker({ onPick }: { onPick: (nodeId: string, path: string) =
 const ZW = String.fromCharCode(0x200b);
 const CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-primary-border bg-primary-soft px-2 align-baseline text-xs leading-[18px] text-primary";
 const BAD_CHIP_CLS = "mx-0.5 inline-flex max-w-[16rem] select-none items-center truncate rounded-full border border-bad-border bg-bad-bg px-2 align-baseline text-xs leading-[18px] text-bad";
+const REF_ONE = /^\{([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\}$/;
 const REF_RE = /\{([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\}/g;
 const REF_BRACKET_RE = /\[([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\]/g;
 
@@ -239,7 +252,7 @@ function serialize(root: Node): string {
  * A text field whose variables are chips ("Có dòng mới › Vốn"), not codes: the value stays the plain text with {id.path} (or [id.path] for a
  * formula); the chips are drawn over it. The `{ }` button at the corner puts a chip at the cursor.
  */
-export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur }: { value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
+export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur, inlinePicker, invalid }: { inlinePicker?: boolean; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
   const scope = useScope();
   const disabled = !!scope?.readOnly;
   if (noVars) {
@@ -247,10 +260,10 @@ export function VarInput({ value, onChange, multiline, mono, placeholder, bracke
       ? <Textarea value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-sm", mono && "font-mono")} />
       : <Input value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-sm", mono && "font-mono")} />;
   }
-  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} />;
+  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} inlinePicker={inlinePicker} invalid={invalid} />;
 }
 
-function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur }: { value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
+function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur, inlinePicker, invalid }: { inlinePicker?: boolean; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const ref = useRef<HTMLDivElement>(null);
@@ -316,7 +329,7 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
     onChange(serialize(el));
   };
   return (
-    <div className="relative">
+    <div className={cn("relative", inlinePicker && "[&>[role=textbox]]:pr-9", invalid && "[&>[role=textbox]]:!border-bad")}>
       <div
         ref={ref}
         role="textbox"
@@ -337,7 +350,7 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
         onPaste={(e) => { e.preventDefault(); const txt = e.clipboardData.getData("text/plain"); document.execCommand("insertText", false, multiline ? txt : txt.replace(/\s*\n\s*/g, " ")); }}
         className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] text-sm leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
       />
-      {!disabled && <div className="absolute bottom-full right-0 mb-0.5"><VarPicker onPick={insert} /></div>}
+      {!disabled && (inlinePicker ? <div className="absolute right-1 top-1"><VarPicker onPick={insert} variant="icon" /></div> : <div className="absolute bottom-full right-0 mb-0.5"><VarPicker onPick={insert} /></div>)}
     </div>
   );
 }

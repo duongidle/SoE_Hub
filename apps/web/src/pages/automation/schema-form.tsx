@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Button, Field, Select, Textarea } from "@/components/ui/form";
 import { Input } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCatalog, useOperationDetail, useTableColumns, type JsonSchema } from "./api";
 import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, TablePicker, TemplatePicker } from "./pickers";
 import { opInfo } from "./describe";
-import { useScope, VarInput } from "./variables";
+import { useScope, VarInput, VarPicker } from "./variables";
 
 type Obj = Record<string, unknown>;
 
@@ -120,10 +120,13 @@ const GENERIC_ISSUE = /^(Ô này chưa điền|Ô này còn trống|Chọn một
  * The problems the publish check found in one step, sorted by where they belong: `fields` maps a top-level key of the config to one short
  * sentence about that field ("Chưa chọn bảng"); `rest` are the problems that point at no field (shown in the tab "Kiểm tra").
  */
-export function splitIssues<I extends { path: string; code: string; message: string }>(type: string, schema: JsonSchema | null, issues: I[]): { fields: Record<string, string>; rest: I[] } {
+export function splitIssues<I extends { path: string; code: string; message: string }>(type: string, schema: JsonSchema | null, issues: I[]): { fields: Record<string, string>; rows: Record<string, string>; rest: I[] } {
   const fields: Record<string, string> = {};
+  const rows: Record<string, string> = {};
   const rest: I[] = [];
   for (const i of issues) {
+    const rm = ROW_ISSUE.exec(i.path);
+    if (rm && i.code === "config_invalid") { rows[`${rm[1]}.${rm[2]}`] ??= ROW_MESSAGE[rm[2] as "left" | "right"]; continue; }
     const k = i.path.split(".")[0] ?? "";
     const s = schema?.properties?.[k];
     if (!k || !s) { rest.push(i); continue; }
@@ -133,7 +136,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
     const choose = s.enum || /_id$/.test(k) || k === "column" || k === "key_column" || k === "operation";
     fields[k] = i.code === "config_invalid" && GENERIC_ISSUE.test(i.message) ? (nested ? `Chưa điền đủ ${label}` : `${choose ? "Chưa chọn" : "Chưa điền"} ${label}`) : i.message;
   }
-  return { fields, rest };
+  return { fields, rows, rest };
 }
 
 /** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). `errors` (top level only) marks a field red with one line under it. */
@@ -176,7 +179,7 @@ function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema:
   if (cornerSwitch) {
     return (
       <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
-        {!ro && <button type="button" data-testid="union-switch" onClick={() => choose(picked === "rules" ? "formula" : "rules")} className="-mt-5 self-end text-xs font-medium text-primary hover:underline">{picked === "rules" ? "Dùng công thức" : "Dùng bộ lọc"}</button>}
+        {!ro && <button type="button" data-testid="union-switch" onClick={() => choose(picked === "rules" ? "formula" : "rules")} className="self-end text-xs font-medium text-primary hover:underline">{picked === "rules" ? "Dùng công thức" : "Dùng bộ lọc"}</button>}
         <RulesOrFields variant={variant} disc={disc} value={{ ...cur, [disc]: picked }} onChange={onChange} ctx={ctx} />
       </div>
     );
@@ -201,38 +204,51 @@ function RulesOrFields({ variant, disc, value, onChange, ctx }: { variant: JsonS
   return <ObjectFields schema={variant} value={value} onChange={onChange} ctx={ctx} skip={disc} />;
 }
 
+const NO_ROWS: Record<string, string> = {};
 const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", "starts_with", "ends_with", "empty", "not_empty", "in"];
-/** The rule list of a condition: one block per rule ("Trường – so sánh – giá trị"), "Tất cả" or "Bất kỳ" on top, "Thêm điều kiện" below. */
+/** Problems of single rules, by "<row>.<left|right>", for the rule list below them (set by ConfigForm from the check of the step). */
+const RowIssuesContext = createContext<Record<string, string>>({});
+const ROW_ISSUE = /(?:^|\.)rules\.(\d+)\.(left|right)$/;
+const ROW_MESSAGE = { left: "Chưa chọn dữ liệu để so", right: "Chưa điền giá trị" } as const;
+/**
+ * The rule list of a condition: one row per rule, "[Chọn dữ liệu] [so sánh] [giá trị { }]", "và"/"hoặc" in front of the next rows, a delete
+ * button on hover, "Thêm điều kiện" below. A problem sits on its own box with one line under the row.
+ */
 function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => void }) {
   const scope = useScope();
   const ro = !!scope?.readOnly;
+  const rowIssues = useContext(RowIssuesContext);
   const rules = (Array.isArray(value.rules) ? value.rules : []) as Obj[];
   const setRules = (r: Obj[]) => onChange({ ...value, rules: r });
+  const patchRule = (i: number, p: Obj) => setRules(rules.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const any = text(value.match) === "any";
   return (
     <div className="flex flex-col gap-2">
       {rules.length > 1 && (
         <Segmented role="radio" label="Cách khớp" value={any ? "any" : "all"} onChange={(m) => onChange({ ...value, match: m })} items={[{ value: "all", label: "Tất cả điều kiện đúng", disabled: ro }, { value: "any", label: "Một điều kiện đúng", disabled: ro }]} />
       )}
-      {rules.map((r, i) => (
-        <div key={i} className="flex flex-col gap-1.5" data-testid="rule">
-          {i > 0 && <span className="px-1 text-[11px] font-medium text-faint">{any ? "Hoặc" : "Và"}</span>}
-          <div className="flex flex-col gap-1.5 rounded-[12px] border border-border-soft bg-muted/40 p-2">
-            <VarInput value={text(r.left)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, left: v } : x)))} label={`Trường của điều kiện ${i + 1}`} placeholder="Chọn trường bằng { }" />
+      {rules.map((r, i) => {
+        const noRight = r.op === "empty" || r.op === "not_empty";
+        const eL = rowIssues[`${i}.left`];
+        const eR = noRight ? undefined : rowIssues[`${i}.right`];
+        return (
+          <div key={i} className="group flex flex-col gap-1" data-testid="rule">
+            {i > 0 && <span className="px-0.5 text-xs font-medium text-faint">{any ? "hoặc" : "và"}</span>}
             <div className="flex items-start gap-1.5">
-              <div className="w-36 shrink-0">
-                <Select value={text(r.op) || "eq"} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)))} aria-label={`So sánh của điều kiện ${i + 1}`} disabled={ro}>
+              <div className="min-w-0 flex-[3_1_0]"><VarPicker variant="field" value={text(r.left)} invalid={!!eL} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} /></div>
+              <div className="w-[124px] shrink-0">
+                <Select value={text(r.op) || "eq"} onChange={(e) => patchRule(i, { op: e.target.value })} aria-label={`So sánh của điều kiện ${i + 1}`} disabled={ro} className="!min-h-9 !px-2.5 !text-sm">
                   {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
                 </Select>
               </div>
-              <div className="min-w-0 flex-1">
-                {r.op !== "empty" && r.op !== "not_empty" && <VarInput value={text(r.right)} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, right: v } : x)))} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
-              </div>
-              {!ro && rules.length > 1 && <Button variant="ghost" className="!px-2" aria-label={`Xoá điều kiện ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
+              {!ro && rules.length > 1 && <Button variant="ghost" className="!min-h-9 !px-1.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" aria-label={`Xoá điều kiện ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
             </div>
+            {eL && <span role="alert" className="text-xs text-bad">{eL}</span>}
+            {!noRight && <VarInput inlinePicker invalid={!!eR} value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
+            {eR && <span role="alert" className="text-xs text-bad">{eR}</span>}
           </div>
-        </div>
-      ))}
+        );
+      })}
       {!ro && <div><Button variant="ghost" className="!px-2 text-primary" onClick={() => setRules([...rules, { left: "", op: "eq", right: "" }])}><Plus size={14} aria-hidden /> Thêm điều kiện</Button></div>}
     </div>
   );
@@ -427,7 +443,7 @@ function OperationInput({ value, onChange, operation }: { value: Obj; onChange: 
 }
 
 /** The form of a node, built from the JSON Schema of its config: the fields in the order the schema lists them. */
-export function ConfigForm({ type, schema, config, onChange, errors }: { type: string; schema: JsonSchema | null; config: Obj; onChange: (c: Obj) => void; errors?: Record<string, string> }) {
+export function ConfigForm({ type, schema, config, onChange, errors, rows }: { type: string; schema: JsonSchema | null; config: Obj; onChange: (c: Obj) => void; errors?: Record<string, string>; rows?: Record<string, string> }) {
   if (!schema?.properties || Object.keys(schema.properties).length === 0) return <p className="text-sm text-muted-foreground">Bước này không có gì để cấu hình.</p>;
-  return <ObjectFields schema={schema} value={config} onChange={onChange} ctx={{ type, root: config, parent: config }} errors={errors} />;
+  return <RowIssuesContext.Provider value={rows ?? NO_ROWS}><ObjectFields schema={schema} value={config} onChange={onChange} ctx={{ type, root: config, parent: config }} errors={errors} /></RowIssuesContext.Provider>;
 }
