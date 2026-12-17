@@ -1,5 +1,6 @@
 // The screens of the host (design module14 3, 6, 7; mockup soe-play-mockup-v4.html). All text and sizes follow the mockup; the state comes from host-model.
 import { ArrowRight, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, X, Zap } from "lucide-react";
+import qrcode from "qrcode-generator";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { prefersReducedMotion, useCountUp } from "./host-live";
 import {
@@ -43,6 +44,26 @@ const Btn = ({ primary, children, ...p }: { primary?: boolean } & React.ButtonHT
 
 const CHIPS_MAX = 48;
 
+/** The QR of the link that joins the room, drawn in the browser (the PIN never goes to an image service). */
+function JoinQr({ pin }: { pin: string }) {
+  const link = `${location.origin}/play?pin=${pin}`;
+  const { path, size } = useMemo(() => {
+    const qr = qrcode(0, "M");
+    qr.addData(link);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x + 2} ${y + 2}h1v1h-1z`;
+    return { path: d, size: n + 4 };
+  }, [link]);
+  return (
+    <svg className="gh-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Mã QR vào phòng" shapeRendering="crispEdges" data-testid="host-qr" data-link={link}>
+      <rect width={size} height={size} fill="#fff" />
+      <path d={path} fill="#1e1b3a" />
+    </svg>
+  );
+}
+
 export function LobbyScreen({ s, players, busy, onLock, onStart, onCancel, onKick }: { s: PublicState; players: HostPlayer[]; busy: boolean; onLock: () => void; onStart: () => void; onCancel: () => void; onKick: (p: HostPlayer) => void }) {
   const here = players.filter((p) => !p.kicked);
   const shown = here.slice(0, CHIPS_MAX);
@@ -50,6 +71,7 @@ export function LobbyScreen({ s, players, busy, onLock, onStart, onCancel, onKic
     <>
       <Top s={s} brand extra={<span className="gh-pill" data-testid="host-lock-state">{s.lock_join ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{s.lock_join ? "Đã khoá" : "Đang mở cửa"}</span>} />
       <div className="gh-pinc">
+        <JoinQr pin={s.pin} />
         <p>Vào <b>{location.host}/play</b><br />và nhập mã</p>
         <div className="big" data-testid="host-pin">{pinText(s.pin)}</div>
       </div>

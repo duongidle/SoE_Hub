@@ -83,6 +83,7 @@
 .gh-btn:active:not(:disabled) { transform: translateY(0.3cqw); }
 .gh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .gh-pinc { background: #fff; color: #1e1b3a; border-radius: 1.2cqw; padding: 1.4cqw 3cqw; display: flex; align-items: center; gap: 3cqw; align-self: center; box-shadow: 0 0.6cqw 0 rgba(20, 8, 60, 0.35); flex: none; }
+.gh-qr { width: 14cqw; height: 14cqw; border-radius: 0.8cqw; flex: none; }
 .gh-pinc p { font-size: 1.8cqw; }
 .gh-pinc .big { font-size: 7cqw; font-weight: 900; letter-spacing: 0.4cqw; line-height: 1; font-variant-numeric: tabular-nums; }
 .gh-count { display: flex; justify-content: center; align-items: center; gap: 0.8cqw; font-size: 2.2cqw; font-weight: 800; flex: none; }

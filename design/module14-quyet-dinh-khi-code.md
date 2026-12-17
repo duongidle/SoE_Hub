@@ -121,3 +121,11 @@ Mã: `apps/web/src/pages/game/play.tsx`, `play-live.ts`, `play-model.ts`, `play-
 - **Trình soạn game**: "Thời gian trả lời" đổi từ dải 8 lựa chọn sang `Select` (`question-time`, rộng 176 px) đặt cạnh "Mức điểm" (vẫn dải 3 lựa chọn).
 - **Đồng tổ chức mở trình soạn Dynamic Form (Opus quyết, ghi lại)**: vai lấy từ `form.editor.list` (`apps/web/src/pages/form/editor.tsx` `RoleGate`; trong lúc chờ hiện như chủ). Đồng tổ chức thấy: Thiết kế (mọi thứ trong trình soạn, xuất bản, bỏ bản nháp, xem trước) và Chia sẻ chỉ có thẻ "Đồng tổ chức" (để tự rút). Ẩn: tab Thiết lập, tab Phản hồi, chip trạng thái, nút "Tạo cột mới" ở lỗi xuất bản, mục "Ghi vào cột" của câu hỏi (`LinkSection` hiện "Chỉ chủ form nối được cột."), thẻ "Ai điền được", Link, "Ai đã điền". Lý do: các lệnh đó chỉ chủ gọi được (`loadOwnForm`), bấm vào chỉ nhận lỗi không tìm thấy. Server không đổi.
 - **E2e**: `game.spec.ts` 6 ca (ba người chơi vào bằng PIN, 3 câu, ca bằng điểm chung hạng 2, tải lại giữa câu, biệt danh trùng, phòng khoá, mời ra, chơi thử chặn người ngoài, trình soạn, đồng tổ chức); điểm không đoán số tuyệt đối (phụ thuộc tốc độ) mà kiểm khoảng của công thức, tổng điểm bằng tổng từng câu và bằng `game.player.me`. `game-phone.spec.ts` 5 ca ở 375px (tên project là `phone`, không phải `mobile`).
+
+## 14F: mã QR ở sảnh host (Sonnet, 18/12/2026; Dương cho tự quyết, sáng mai xem lại)
+
+Mã: `apps/web/src/pages/game/host-screens.tsx` `JoinQr`, `host.css` `.gh-qr`; kiểm ở `apps/web/e2e/game.spec.ts` ca (a).
+
+- **Thư viện: `qrcode-generator`** (đã có trong web, `pages/form/share.tsx` dùng cho mã QR của form), vẽ SVG ở máy khách; không gọi dịch vụ ngoài nên PIN không ra ngoài. Không thêm thư viện mới.
+- **Link: `<origin>/play?pin=<PIN>`** (PIN 6 số không có dấu cách; `/play` đã đọc `?pin=`). Đặt bên trái khối PIN, rộng 14cqw (khoảng 180px ở 1280px), nền trắng, bo góc, mức sửa lỗi M, viền trắng 2 ô. Không chú thích. Phòng chơi thử vẫn hiện (cùng màn sảnh).
+- Kiểm: ảnh sảnh 1280px quét bằng `jsqr` (script tạm ngoài repo) ra đúng `http://localhost:5273/play?pin=<PIN>`; e2e kiểm thuộc tính `data-link` của `host-qr`.

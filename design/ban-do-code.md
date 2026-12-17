@@ -905,7 +905,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - **Hộp chọn bước (13J-D):** `step-picker.tsx` `StepList` (lưới ứng dụng, trong ứng dụng, tìm) dùng cho `PickerPanel` và `tray.tsx`; gom ứng dụng ở `apps.ts` `appsOf`/`searchApps`; `app`/`app_label` của lệnh do `policy.ts` `operationApp`. Chọn lệnh registry: `configOfPick` rồi `insert`/`changeType`. Không tự gom ứng dụng ở nơi khác.
 - Panel bước 13K-K: `node-panel.tsx` một vùng cuộn, `on-error-row`, `ResultLine` (một dòng kết quả chạy thử) và `ResultDialog` ("Xem dữ liệu", `Modal`); không còn tab. Esc đóng panel ở `builder.tsx`. Bảng thuật ngữ câu chữ: `module13-quyet-dinh-khi-code.md` mục 13K-K.
 
-## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE; 14B: chấm điểm, trả lời, kết quả, ghi Datahub, đồng tổ chức; 14C: web menu, trình soạn, đồng tổ chức; 14D: web màn host; 14E: web màn điện thoại)
+## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE; 14B: chấm điểm, trả lời, kết quả, ghi Datahub, đồng tổ chức; 14C: web menu, trình soạn, đồng tổ chức; 14D: web màn host; 14E: web màn điện thoại; 14F: mã QR ở sảnh host)
 
 **Chỗ gọi vào**
 - Module: `apps/api/src/modules/game/` (đăng ký ở `apps/api/src/modules/index.ts` qua `gameOperations`; bảng `game_rooms`, `game_players`, `game_answers` đăng ký ở `apps/api/src/modules/game/index.ts`, schema `packages/db/src/schema/game.ts`, migration `0074_game_rooms.sql`). Game là form có `forms.kind = 'game'`.

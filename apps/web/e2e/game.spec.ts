@@ -117,6 +117,7 @@ test("(a) chủ mở phòng từ danh sách game; người chơi vào bằng PIN
   expect(S.roomId).toBeTruthy();
   S.pin = ((await h.getByTestId("host-pin").textContent()) ?? "").replace(/\D/g, "");
   expect(S.pin).toMatch(/^\d{6}$/);
+  await expect(h.getByTestId("host-qr")).toHaveAttribute("data-link", `${new URL(h.url()).origin}/play?pin=${S.pin}`);
 
   // Sai PIN, PIN rồi biệt danh, ?pin= vào thẳng bước biệt danh.
   await sOut.page.goto("/play");
