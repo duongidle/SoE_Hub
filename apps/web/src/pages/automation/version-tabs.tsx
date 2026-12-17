@@ -22,7 +22,7 @@ export function FlowViewer({ flow, catalog, automationId }: { flow: Flow; catalo
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<"setup" | "check">("setup");
   const lk = useLookups([flow], catalog);
-  const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk) : []; }, title: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? stepName(n, catalog, lk) : ""; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
+  const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id, card) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk, card ? { card: true } : undefined) : []; }, title: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? stepName(n, catalog, lk) : ""; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
   const node = flow.nodes.find((n) => n.id === sel) ?? null;
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft">

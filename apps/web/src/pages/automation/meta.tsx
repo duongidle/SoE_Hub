@@ -10,7 +10,7 @@ export const GROUP_TONE: Record<string, { dot: string; chip: string; tile: strin
   notify: { dot: "bg-ok-dot", chip: "bg-ok-bg text-ok", tile: "bg-ok-bg text-ok" },
   operation: { dot: "bg-teal-dot", chip: "bg-teal-bg text-teal", tile: "bg-teal-bg text-teal" },
   external: { dot: "bg-pink-dot", chip: "bg-pink-bg text-pink", tile: "bg-pink-bg text-pink" },
-  code: { dot: "bg-gray-dot", chip: "bg-gray-bg text-gray", tile: "bg-gray-bg text-gray" },
+  code: { dot: "bg-yellow-dot", chip: "bg-yellow-bg text-yellow", tile: "bg-yellow-bg text-yellow" },
 };
 
 export const toneOf = (group: string) => GROUP_TONE[group] ?? GROUP_TONE.logic!;

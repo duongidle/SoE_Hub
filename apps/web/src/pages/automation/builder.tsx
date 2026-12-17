@@ -269,7 +269,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
 
   const canvasApi: CanvasApi = {
     catalog, flow, selected, issues, marks, trial: trial.nodes, walked: trial.walked, readOnly, canPaste: !!clip,
-    describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; },
+    describe: (nid, card) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk, card ? { card: true } : undefined) : []; },
     title: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? stepName(n, catalog, lk) : ""; },
     adding: picker?.kind === "insert" ? { parent: picker.parent, slot: picker.slot } : null,
     onSelect: select,

@@ -7,7 +7,7 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
-import { Describe, type Seg } from "./describe";
+import { Describe, plain, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
 import { labelOf } from "./schema-form";
 import type { NodeTrial } from "./trial";
@@ -31,7 +31,7 @@ export interface CanvasApi {
   readOnly: boolean;
   canPaste: boolean;
   /** The sentence of a step (names come from the lookups; "…" while they load). */
-  describe: (id: string) => Seg[];
+  describe: (id: string, /** the one short line of the card (no chips) */ card?: boolean) => Seg[];
   /** The name of a step (its own name, or the kind's; a new row in a tree's Deals table is "Có deal mới"). */
   title: (id: string) => string;
   /** The "+" being used: it stays lit while the step list is open in the side panel. */
@@ -83,8 +83,14 @@ function StepCard({ id }: NodeProps) {
   const tr = c.trial?.get(id);
   const isTrigger = group === "trigger";
   const number = c.numbers.get(id);
-  const segs = c.describe(id);
+  const segs = c.describe(id, true);
+  const full = plain(c.describe(id));
+  const summary = plain(segs);
+  // The name a person gave; without one the card's name is the short sentence of the step (or the kind's name when the step is still empty).
+  const named = !!node.label && node.label !== id;
   const title = c.title(id);
+  const heading = !isTrigger && !named && summary && summary !== "…" ? summary : title;
+  const kind = def?.label ?? "Bước";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   const draggable = !c.readOnly && !isTrigger && !!c.onMoveTo && !!c.slotsFor;
@@ -119,11 +125,22 @@ function StepCard({ id }: NodeProps) {
       <div style={{ height: NODE_H }} className="flex items-start gap-3 px-3 py-3">
         <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={node.type} group={group} size={18} /></span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 pr-7">
-            {isTrigger ? <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold leading-4 tracking-wide text-primary">KHI</span> : <span data-testid="step-number" className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-xs font-semibold tabular-nums text-muted-foreground">{number}</span>}
-            <span className="truncate text-sm font-semibold text-foreground">{title}</span>
-          </div>
-          <p data-testid="step-sentence" className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]"><Describe segs={segs} /></p>
+          {isTrigger ? (
+            <div className="flex items-center gap-1.5 pr-7">
+              <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold leading-4 tracking-wide text-primary">KHI</span>
+              <span data-testid="step-title" className="truncate text-sm font-semibold text-foreground">{heading}</span>
+            </div>
+          ) : (
+            <>
+              <p data-testid="step-kicker" className="truncate pr-7 text-xs font-medium uppercase leading-4 tracking-wide text-muted-foreground">{kind} · <span data-testid="step-number" className="tabular-nums">{number}</span></p>
+              <p data-testid="step-title" className="mt-0.5 truncate text-sm font-semibold text-foreground">{heading}</p>
+            </>
+          )}
+          {(isTrigger || named) && summary && (
+            <Tip label={full}>
+              <p data-testid="step-sentence" className="mt-0.5 truncate text-sm leading-5 text-muted-foreground"><Describe segs={segs} /></p>
+            </Tip>
+          )}
         </div>
       </div>
       {showIssue && (

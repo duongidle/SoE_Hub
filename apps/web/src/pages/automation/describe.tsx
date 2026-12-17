@@ -172,7 +172,7 @@ export function varLabel(flow: Flow, lk: Lookups, nodeId: string, path: string):
 }
 
 /** Text that may hold variables, as pieces: the words stay, each {id.path} becomes a chip. */
-export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = false, brief = false): Seg[] {
+export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = false, brief = false, card = false): Seg[] {
   const show = (x: unknown): string => (brief && (typeof x === "string" || typeof x === "number") ? compactNumber(String(x)) : null) ?? showValue(x);
   if (typeof text !== "string") return [v(show(text))];
   if (text === "") return [v("(trống)")];
@@ -183,7 +183,8 @@ export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = f
     if (r.start > at) out.push(v(show(text.slice(at, r.start))));
     const l = varLabel(flow, lk, r.nodeId, r.path);
     // Brief: a variable is just the name of its field ("Giá trị"), not "Step › Field".
-    out.push(brief && !l.bad ? v(l.field) : { k: "chip", s: l.s, bad: l.bad });
+    // Card: also without a note in brackets ("Mốc thứ mấy (từ 0)" -> "Mốc thứ mấy"); "(cũ)" and "(mới)" say which value, so they stay.
+    out.push(brief && !l.bad ? v(card ? l.field.replace(/\s*\((?!cũ\)|mới\))[^)]*\)\s*$/, "") : l.field) : { k: "chip", s: l.s, bad: l.bad });
     at = r.end;
   }
   if (at < text.length) out.push(v(show(text.slice(at))));
@@ -195,15 +196,17 @@ interface Cond { mode?: string; match?: string; rules?: Rule[]; formula?: string
 /** One condition as a sentence: "Vốn lớn hơn 1.000.000"; `short` keeps the first rule and counts the rest. */
 const BRIEF_OP: Record<string, string> = { eq: "là", neq: "khác", gt: "trên", gte: "từ", lt: "dưới", lte: "tối đa", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "có giá trị", in: "thuộc" };
 /** `brief`: for chips and the story: "Giá trị từ 500 triệu" (the field's name, a short word for the comparison, a number as people say it). */
-export function conditionSegs(c: unknown, flow: Flow, lk: Lookups, short: boolean, brief = false): Seg[] {
+/** `card`: the line under a step's name on the canvas: signs for the comparison ("Giá trị ≥ 500 triệu"). */
+const CARD_OP: Record<string, string> = { eq: "=", neq: "≠", gt: ">", gte: "≥", lt: "<", lte: "≤", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "có giá trị", in: "thuộc" };
+export function conditionSegs(c: unknown, flow: Flow, lk: Lookups, short: boolean, brief = false, card = false): Seg[] {
   const cond = (c ?? {}) as Cond;
   if (cond.mode === "formula") return [t("thoả công thức đã nhập")];
   const rules = cond.rules ?? [];
   if (rules.length === 0) return [t("(chưa có điều kiện)")];
-  const word = (op: string | undefined) => (brief ? BRIEF_OP : OP_LABEL)[op ?? "eq"] ?? "";
+  const word = (op: string | undefined) => (card ? CARD_OP : brief ? BRIEF_OP : OP_LABEL)[op ?? "eq"] ?? "";
   const one = (r: Rule): Seg[] => {
     const noRight = r.op === "empty" || r.op === "not_empty";
-    return [...templateSegs(r.left ?? "", flow, lk, false, brief), t(` ${word(r.op)}${noRight ? "" : " "}`), ...(noRight ? [] : templateSegs(r.right ?? "", flow, lk, false, brief))];
+    return [...templateSegs(r.left ?? "", flow, lk, false, brief, card), t(` ${word(r.op)}${noRight ? "" : " "}`), ...(noRight ? [] : templateSegs(r.right ?? "", flow, lk, false, brief, card))];
   };
   const joiner = cond.match === "any" ? " hoặc " : " và ";
   if (short || rules.length === 1) {
@@ -233,18 +236,46 @@ const recipientSegs = (r: Record<string, unknown>, flow: Flow, lk: Lookups): Seg
 void recipientSegs;
 
 /** What a step does, in one sentence. Never a code of a node, a column or a command. */
-export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { short?: boolean; /** chips and the story: no times, no "Step › Field", numbers as people say them */ brief?: boolean } = {}): Seg[] {
+export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { short?: boolean; /** chips and the story: no times, no "Step › Field", numbers as people say them */ brief?: boolean; /** the one short line under the name of a card: brief, no chips, signs for comparisons, the main fact of the step */ card?: boolean } = {}): Seg[] {
   const c = node.config as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const short = opts.short ?? true;
   const tb = (id: unknown) => v(lk.table(id));
-  const brief = !!opts.brief;
-  const T = (x: unknown) => templateSegs(x, flow, lk, false, brief);
-  const cond = (x: unknown) => conditionSegs(x, flow, lk, short, brief);
+  const card = !!opts.card;
+  const brief = !!opts.brief || card;
+  const T = (x: unknown) => templateSegs(x, flow, lk, false, brief, card);
+  const cond = (x: unknown) => conditionSegs(x, flow, lk, short || card, brief, card);
   const cols = (keys: unknown, tid: unknown): Seg[] => (Array.isArray(keys) && keys.length ? [t(" (cột "), v(keys.map((k) => lk.column(tid, String(k))).join(", ")), t(")")] : []);
   const written = (): Seg[] => {
     const keys = Object.keys((c.values ?? {}) as object);
     return keys.length ? [t(": "), v(keys.map((k) => lk.column(c.table_id, k)).join(", "))] : [];
   };
+  if (card) {
+    const dot = (parts: Seg[][]): Seg[] => parts.filter((p) => p.length).flatMap((p, i) => (i ? [t(" · "), ...p] : p));
+    const textOf = (x: unknown): Seg[] => (x === undefined || x === null || x === "" ? [] : T(x));
+    switch (node.type) {
+      case "logic.condition":
+      case "logic.filter": return cond(c.condition);
+      case "notify.send": {
+        const rs = Array.isArray(c.recipients) ? c.recipients : [];
+        return [t("→ "), ...(rs.length ? rs.map((r: Record<string, unknown>) => recipientSegs(r, flow, lk)).flatMap((s: Seg, i: number) => (i ? [t(", "), s] : [s])) : [v("…")])];
+      }
+      case "task.create": {
+        const who = c.assignee_id ? (isId(c.assignee_id) ? [v(lk.person(c.assignee_id))] : T(c.assignee_id)) : [];
+        const spec = (c.due_at ?? null) as { mode?: string; value?: unknown; formula?: string } | null;
+        const days = spec?.mode === "formula" ? /^\s*(?:TODAY|NOW)\(\)\s*\+\s*(\d+)\s*$/i.exec(spec.formula ?? "") : null;
+        const due: Seg[] = !spec ? [] : days ? [t(`hạn ${days[1]} ngày`)] : spec.mode === "formula" ? [t("hạn theo công thức")] : [t("hạn "), ...textOf(spec.value)];
+        return dot([textOf(c.title), who.length ? [t("giao "), ...who] : [], due]);
+      }
+      case "data.row.find_one":
+      case "data.row.find_many":
+      case "data.row.delete": return [tb(c.table_id)];
+      case "data.row.create":
+      case "data.row.update":
+      case "data.row.upsert": return dot([[tb(c.table_id)], written().slice(1)]);
+      case "http.request": return [v(String(c.method ?? "GET")), t(" "), v(host(c.url))];
+      default: break;
+    }
+  }
   switch (node.type) {
     case "trigger.row.created": {
       // The Deals table of a tree reads as deals (a person thinks "a new deal", not "a new row of the table Deals").
