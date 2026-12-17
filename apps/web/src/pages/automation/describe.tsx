@@ -145,9 +145,10 @@ export const stepName = (node: FlowNode, cat: Catalog | undefined, lk?: Lookups)
   (node.label && node.label !== node.id ? node.label : "") || (node.type === "operation.call" && typeof node.config.operation === "string" ? opInfo(node.config.operation, cat)?.title ?? "" : "") || (node.type === "trigger.row.created" && lk?.dealTree?.(node.config.table_id) ? "Có deal mới" : "") || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
 
 /** The label of a field of a step's output ("Vốn", "Giá trị cũ"); the code of a column is turned into its name. */
-function fieldLabel(fields: OutputField[], path: string, config: Record<string, unknown>, lk: Lookups): string | null {
+/** `free`: the name is only what the sender called the field (a key of a webhook body, a JSON answer, a script output), not a name the app knows. */
+function fieldLabelOf(fields: OutputField[], path: string, config: Record<string, unknown>, lk: Lookups): { s: string; free: boolean } | null {
   for (const f of fields) {
-    if (f.path === path) return f.label;
+    if (f.path === path) return { s: f.label, free: false };
     if (!path.startsWith(f.path + ".")) continue;
     const rest = path.slice(f.path.length + 1).split(".");
     const d = f.dynamic;
@@ -155,21 +156,23 @@ function fieldLabel(fields: OutputField[], path: string, config: Record<string, 
       const tid = d.table_id ?? config.table_id;
       const name = typeof tid === "string" ? lk.column(tid, rest[0]!) : /^c_[0-9a-f]+$/.test(rest[0]!) ? "cột của deal" : rest[0]!;
       const tail = rest[1] === "old" ? " (cũ)" : rest[1] === "new" ? " (mới)" : "";
-      return name + tail;
+      return { s: name + tail, free: false };
     }
-    if (f.children) { const hit = fieldLabel(f.children, path, config, lk); if (hit) return hit; }
-    return rest[rest.length - 1] ?? null;
+    if (f.children) { const hit = fieldLabelOf(f.children, path, config, lk); if (hit) return hit; }
+    const last = rest[rest.length - 1];
+    return last ? { s: last, free: true } : null;
   }
   return null;
 }
 
 /** "Tên bước › Trường" for a variable of the text. */
-export function varLabel(flow: Flow, lk: Lookups, nodeId: string, path: string): { s: string; bad: boolean; field: string } {
+export function varLabel(flow: Flow, lk: Lookups, nodeId: string, path: string): { s: string; bad: boolean; field: string; free: boolean } {
   const node = flow.nodes.find((n) => n.id === nodeId);
-  if (!node) return { s: "biến không còn", bad: true, field: path };
+  if (!node) return { s: "biến không còn", bad: true, field: path, free: false };
   const def = lk.catalog?.nodes.find((n) => n.type === node.type);
-  const field = fieldLabel(def?.output_fields ?? [], path, node.config, lk) ?? path.split(".").pop() ?? path;
-  return { s: `${stepName(node, lk.catalog)} › ${field}`, bad: false, field };
+  const hit = fieldLabelOf(def?.output_fields ?? [], path, node.config, lk);
+  const field = hit?.s ?? path.split(".").pop() ?? path;
+  return { s: `${stepName(node, lk.catalog)} › ${field}`, bad: false, field, free: hit?.free ?? true };
 }
 
 /** Text that may hold variables, as pieces: the words stay, each {id.path} becomes a chip. */
@@ -183,9 +186,9 @@ export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = f
   for (const r of refs) {
     if (r.start > at) out.push(v(show(text.slice(at, r.start))));
     const l = varLabel(flow, lk, r.nodeId, r.path);
-    // Brief: a variable is just the name of its field ("Giá trị"), not "Step › Field".
+    // Brief: a variable is just the name of its field ("Giá trị"), not "Step › Field"; a field the app has no name for (a key the sender chose, such as `gia_tri`) keeps its step: "Có deal mới › gia_tri".
     // Card: also without a note in brackets ("Mốc thứ mấy (từ 0)" -> "Mốc thứ mấy"); "(cũ)" and "(mới)" say which value, so they stay.
-    out.push(brief && !l.bad ? v(card ? l.field.replace(/\s*\((?!cũ\)|mới\))[^)]*\)\s*$/, "") : l.field) : { k: "chip", s: l.s, bad: l.bad });
+    out.push(brief && !l.bad && l.free ? v(l.s) : brief && !l.bad ? v(card ? l.field.replace(/\s*\((?!cũ\)|mới\))[^)]*\)\s*$/, "") : l.field) : { k: "chip", s: l.s, bad: l.bad });
     at = r.end;
   }
   if (at < text.length) out.push(v(show(text.slice(at))));

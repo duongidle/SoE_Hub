@@ -15,3 +15,13 @@ describe("sentence of one rule (collapsed card)", () => {
   });
   it("date text stays as typed", () => expect(one({ left: "{t1.row.c_1}", op: "lt", right: "2026-12-31" })).toBe("Giá trị dưới 2026-12-31"));
 });
+
+describe("a field the sender named (webhook body)", () => {
+  const hook = { nodes: [{ id: "t1", type: "trigger.webhook", label: "Có deal mới", config: {} }], edges: [] } as unknown as Flow;
+  const lkHook = { catalog: { groups: [], nodes: [{ type: "trigger.webhook", output_fields: [{ path: "body", label: "Dữ liệu gửi tới", type: "json" }] }] }, table: () => "", column: (_t: string, k: string) => k } as unknown as Lookups;
+  const sentence = (card: boolean) => plain(conditionSegs({ mode: "rules", match: "all", rules: [{ left: "{t1.body.gia_tri}", op: "gte", right: "500000000" }] }, hook, lkHook, true, true, card));
+  it("keeps its step, so the key is not taken for a column", () => {
+    expect(sentence(false)).toBe("Có deal mới › gia_tri từ 500 triệu");
+    expect(sentence(true)).toBe("Có deal mới › gia_tri ≥ 500 triệu");
+  });
+});
