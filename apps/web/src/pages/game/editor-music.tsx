@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { FormConfig } from "@/pages/form/model";
 import { audioProblem, audioTypeOf, type GameSettings, MUSIC_SLOTS, type Music, musicLabel, parseMusicLink, SLOT_LABEL, type MusicSlot, trackKey } from "./music";
 import { MusicPlayer, type Source } from "./music-player";
+import { ThemeDecor } from "./decor";
 import { THEME_IDS, THEMES, themeGradient, themeOf } from "./theme";
 
 export const settingsOf = (cfg: FormConfig): GameSettings => (cfg.game ?? {}) as GameSettings;
@@ -53,8 +54,7 @@ function SlotRow({ slot, value, playing, problem, busy, onSet, onClear, onPlay, 
         <div className="flex flex-wrap items-center gap-2">
           <Input value={text} placeholder="Dán link YouTube hoặc link tệp nhạc" aria-label={`Link nhạc ${SLOT_LABEL[slot]}`} data-testid={`music-link-${slot}`} className="min-w-0 flex-1 basis-56"
             onChange={(e) => setText(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t.trim()) { e.preventDefault(); commit(t); } }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(text); } }} />
-          <Button variant="secondary" onClick={() => commit(text)} disabled={!text.trim()} data-testid={`music-add-${slot}`}>Thêm</Button>
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(text); } }} onBlur={() => commit(text)} />
           <Button variant="secondary" onClick={() => file.current?.click()} loading={busy} data-testid={`music-upload-${slot}`}><Upload size={14} aria-hidden /> Tải tệp</Button>
           <input ref={file} type="file" accept=".mp3,.m4a,.ogg,.oga,audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg" className="sr-only" tabIndex={-1} data-testid={`music-file-${slot}`}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(f); }} />
@@ -65,7 +65,7 @@ function SlotRow({ slot, value, playing, problem, busy, onSet, onClear, onPlay, 
   );
 }
 
-export function MusicDialog({ cfg, onChange, onClose }: { cfg: FormConfig; onChange: (c: FormConfig) => void; onClose: () => void }) {
+export function MusicDialog({ formId, cfg, onChange, onClose }: { formId: string; cfg: FormConfig; onChange: (c: FormConfig) => void; onClose: () => void }) {
   const g = settingsOf(cfg);
   const theme = themeOf(g.theme).id;
   const [playing, setPlaying] = useState<MusicSlot | null>(null);
@@ -113,7 +113,7 @@ export function MusicDialog({ cfg, onChange, onClose }: { cfg: FormConfig; onCha
       if (m.kind === "youtube") src = { key: trackKey(m), kind: "youtube", video_id: m.video_id, start: m.start };
       else if (m.kind === "url") src = { key: trackKey(m), kind: "audio", url: m.url };
       else {
-        const url = local.current[m.file_id] ?? storageAddress((await api<{ url: string }>("GET", `/files/${m.file_id}/download-url`)).url);
+        const url = local.current[m.file_id] ?? storageAddress((await api<{ url: string }>("GET", `/game/games/${formId}/files/${m.file_id}/download-url`)).url);
         src = { key: trackKey(m), kind: "audio", url };
       }
     } catch {
@@ -135,7 +135,8 @@ export function MusicDialog({ cfg, onChange, onClose }: { cfg: FormConfig; onCha
               <button key={id} type="button" role="radio" aria-checked={theme === id} data-testid={`theme-${id}`} data-selected={theme === id ? "1" : undefined}
                 onClick={() => onChange(withSettings(cfg, { theme: id }))}
                 className={cn("flex cursor-pointer flex-col gap-1.5 rounded-xl border p-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary", theme === id ? "border-primary bg-primary-soft/50" : "border-border-soft hover:border-primary-border")}>
-                <span className="relative block h-12 w-full rounded-lg" style={{ background: themeGradient(id) }}>
+                <span className="relative block h-12 w-full rounded-lg" style={{ background: themeGradient(id), ["--u" as string]: "2.6px" }}>
+                  <span className="absolute inset-0 overflow-hidden rounded-lg"><ThemeDecor theme={id} mini /></span>
                   <span className="absolute bottom-1.5 left-1.5 flex gap-1" aria-hidden>
                     {["#e21b3c", "#1368ce", "#d89e00", "#26890c"].map((c) => <i key={c} className="block size-3 rounded-sm" style={{ background: c }} />)}
                   </span>

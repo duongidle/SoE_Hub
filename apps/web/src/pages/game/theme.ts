@@ -3,7 +3,7 @@
 // Every value is checked in test/game-theme.test.ts: white text on the three stops of the background, and the ink on white.
 import type { CSSProperties } from "react";
 
-export const THEME_IDS = ["soe", "ocean", "forest", "sunset", "night", "tet"] as const;
+export const THEME_IDS = ["soe", "ocean", "forest", "sunset", "night", "red", "tet"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export interface Theme {
@@ -20,6 +20,8 @@ export interface Theme {
   ink2: string;
   /** A very light wash of the theme (a selected option). */
   wash: string;
+  /** Drawn pieces in the corners (`ThemeDecor`); only the Tết look has them. */
+  decor?: "tet";
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -28,7 +30,8 @@ export const THEMES: Record<ThemeId, Theme> = {
   forest: { id: "forest", label: "Xanh lá", bg: "#052e16", stops: ["#14532d", "#166534", "#15803d"], hi: "#4ade80", ink: "#166534", ink2: "#14532d", wash: "#f0fdf4" },
   sunset: { id: "sunset", label: "Cam", bg: "#431407", stops: ["#7c2d12", "#9a3412", "#c2410c"], hi: "#fb923c", ink: "#9a3412", ink2: "#7c2d12", wash: "#fff7ed" },
   night: { id: "night", label: "Tối", bg: "#020617", stops: ["#0f172a", "#1e293b", "#334155"], hi: "#64748b", ink: "#1e293b", ink2: "#0f172a", wash: "#f1f5f9" },
-  tet: { id: "tet", label: "Tết", bg: "#2a0505", stops: ["#7f1d1d", "#991b1b", "#b91c1c"], hi: "#fbbf24", ink: "#991b1b", ink2: "#7f1d1d", wash: "#fef2f2" },
+  red: { id: "red", label: "Đỏ", bg: "#2a0505", stops: ["#7f1d1d", "#991b1b", "#b91c1c"], hi: "#fbbf24", ink: "#991b1b", ink2: "#7f1d1d", wash: "#fef2f2" },
+  tet: { id: "tet", label: "Tết", bg: "#3b0a06", stops: ["#7a1410", "#9b1c14", "#b8321a"], hi: "#fcd34d", ink: "#9b1c14", ink2: "#7a1410", wash: "#fff7e6", decor: "tet" },
 };
 
 /** An id the server did not send (or an old room) reads as the default look. */

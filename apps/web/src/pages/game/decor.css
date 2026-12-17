@@ -1,0 +1,42 @@
+/* The Tết look (14I): warm background with a gold coin pattern, and the drawn corner pieces of decor.tsx. */
+.gh-root[data-theme-id="tet"] .gh-stage,
+.gp-root[data-theme-id="tet"],
+[data-theme-id="tet"] .ge-stage { --gp-tet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23fcd34d' stroke-opacity='.1' stroke-width='3'%3E%3Ccircle cx='55' cy='55' r='24'/%3E%3Ccircle cx='55' cy='55' r='10'/%3E%3Ccircle cx='165' cy='165' r='24'/%3E%3Ccircle cx='165' cy='165' r='10'/%3E%3Cpath d='M165 28q14-14 28 0t-28 28q-28-14 0-28zM55 138q14-14 28 0t-28 28q-28-14 0-28z'/%3E%3C/svg%3E"), radial-gradient(ellipse at 50% 0%, rgba(252, 211, 77, 0.2), transparent 62%), linear-gradient(140deg, var(--gt-1) 0%, var(--gt-2) 55%, var(--gt-3) 100%); background-image: var(--gp-tet); background-size: 220px 220px, cover, cover; background-color: var(--gt-1); }
+
+.gp-root[data-theme-id="tet"].ok, .gp-root[data-theme-id="tet"].bad { background-image: none; }
+
+/* Answer tiles keep their colours; on a red room the red one gets a light edge so it stays visible. */
+[data-theme-id="red"] .gh-tile, [data-theme-id="tet"] .gh-tile { border: 0.2cqw solid rgba(255, 255, 255, 0.8); }
+[data-theme-id="red"] .gp-tile, [data-theme-id="tet"] .gp-tile { border: 2px solid rgba(255, 255, 255, 0.8); }
+[data-theme-id="red"] .ge-tile, [data-theme-id="tet"] .ge-tile { border: 2px solid rgba(255, 255, 255, 0.8); }
+
+.gh-stage .gd { --u: 1cqw; }
+.ge-stage .gd { --u: 1cqw; }
+.gp-root .gd { --u: min(2.6vw, 11px); }
+.gp-root.ok .gd, .gp-root.bad .gd { display: none; }
+.gp-root .gd-lan, .gp-root .gd-env, .gp-root .gd-cloud { display: none; }
+.gp-root .gd-dao, .gp-root .gd-mai { top: calc(var(--u) * -7); width: calc(var(--u) * 12); }
+.gp-root[data-theme-id="tet"] .gp-col { position: relative; z-index: 1; }
+.ge-stage { position: relative; }
+[data-theme-id="tet"] .ge-stage > :not(.gd) { position: relative; z-index: 1; }
+
+.gd { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.gd > span { position: absolute; display: block; }
+.gd svg { display: block; width: 100%; height: auto; }
+.gd-dao { top: calc(var(--u) * -5); left: calc(var(--u) * -4); width: calc(var(--u) * 14); }
+.gd-mai { top: calc(var(--u) * -5); right: calc(var(--u) * -4); width: calc(var(--u) * 14); transform: scaleX(-1); }
+.gd-low { bottom: calc(var(--u) * -4); left: calc(var(--u) * -3); width: calc(var(--u) * 15); transform: scaleY(-1); }
+.gd-lan { top: 0; width: calc(var(--u) * 3.6); }
+.gd-lan-l { left: calc(var(--u) * 24); transform-origin: 50% 0; animation: gd-swing 5s ease-in-out infinite; }
+.gd-lan-r { right: calc(var(--u) * 40); transform-origin: 50% 0; animation: gd-swing 6s ease-in-out infinite reverse; }
+.gd-env { bottom: calc(var(--u) * -1); left: calc(var(--u) * 11); width: calc(var(--u) * 9); opacity: 0.95; }
+.gd-cloud { bottom: calc(var(--u) * 0.5); right: calc(var(--u) * 1); width: calc(var(--u) * 15); }
+.gd-mini .gd-dao, .gd-mini .gd-mai { top: 0; width: calc(var(--u) * 15); }
+.gd-mini .gd-dao { left: 0; }
+.gd-mini .gd-mai { right: 0; }
+.gd-p { position: absolute; top: -3%; display: block; background: #fbb6ce; border-radius: 100% 0 100% 0; opacity: 0.8; animation: gd-fall 18s linear infinite; }
+@keyframes gd-fall { 0% { transform: translate(0, -5cqh) rotate(0deg); } 50% { transform: translate(calc(var(--u) * 2), 55cqh) rotate(180deg); } 100% { transform: translate(calc(var(--u) * -1), 108cqh) rotate(360deg); } }
+@keyframes gd-swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .gd-p { display: none; } .gd-lan { animation: none; } }
+[data-reduced="1"] .gd-p { display: none; }
+[data-reduced="1"] .gd-lan { animation: none; }

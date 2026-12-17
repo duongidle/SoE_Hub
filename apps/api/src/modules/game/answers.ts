@@ -4,7 +4,9 @@ import { AppError } from "@soe/shared";
 import type { Executor } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
-import { GAME_MUSIC_SLOTS } from "../form/config";
+import { GAME_MUSIC_SLOTS, gameQuestions, gameSettingsOf, type FormConfig } from "../form/config";
+import { canEditForm } from "../form/editors";
+import { loadFormRow } from "../form/shared";
 import { Id } from "../form/shared";
 import { assertFileDownload } from "../system/file-gate";
 import type { Config } from "../../config";
@@ -197,6 +199,29 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
     }),
 
     defineQuery({
+      name: "game.game.file_url",
+      summary: "Link tải có hạn của một tệp đang gắn vào game (ảnh câu hỏi hoặc tệp nhạc), cho chủ và đồng tổ chức dù ai tải lên. Tệp không gắn vào bản nháp của game thì không cấp.",
+      description: "Trình soạn và danh sách game dùng lệnh này thay cho link tệp riêng của người tải. Không ghi nhật ký mỗi lần.",
+      ...HOST,
+      aiAllowed: false,
+      audit: "none",
+      input: z.object({ form_id: Id, file_id: Id }),
+      output: z.object({ url: z.string(), expires_at: z.string() }),
+      http: { method: "GET", path: "/game/games/:form_id/files/:file_id/download-url" },
+      handler: async (ctx, i) => {
+        const f = await loadFormRow(ctx.db, sql`id = ${i.form_id}::uuid`);
+        if (!f || f.kind !== "game" || !(await canEditForm(ctx.db, f.id, ctx.actor.userId))) throw new AppError("not_found", "Không tìm thấy game.");
+        const used = gameFileIds(f.draft);
+        if (!used.has(i.file_id)) throw new AppError("not_found", "Không tìm thấy file.");
+        const r = (await ctx.db.execute(sql`/*scope:system*/ SELECT storage_key, filename, content_type FROM files WHERE id = ${i.file_id}::uuid AND status = 'ready' AND deleted_at IS NULL`)).rows[0] as { storage_key: string; filename: string; content_type: string } | undefined;
+        if (!r) throw new AppError("not_found", "Không tìm thấy file.");
+        await assertFileDownload(ctx, i.file_id);
+        const d = await storage.createDownloadUrl({ key: r.storage_key, filename: r.filename, contentType: r.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
+        return { url: d.url, expires_at: d.expiresAt.toISOString() };
+      },
+    }),
+
+    defineQuery({
       name: "game.room.media",
       summary: "Link tải có hạn của ảnh một câu (câu đang hỏi hoặc câu kế tiếp). Chỉ host. Không có ảnh hoặc ảnh đã bị xoá thì `url` rỗng.",
       description: "Tín hiệu của phòng không mang ảnh; màn host gọi lệnh này khi vào phần giới thiệu câu. Không ghi nhật ký mỗi lần.",
@@ -260,6 +285,18 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
       },
     }),
   ];
+}
+
+/** The files a game draft points at: pictures of the questions and uploaded music. */
+function gameFileIds(cfg: FormConfig): Set<string> {
+  const ids = new Set<string>();
+  for (const q of gameQuestions(cfg)) if (typeof q.image === "string" && q.image) ids.add(q.image);
+  const music = gameSettingsOf(cfg).music;
+  for (const s of GAME_MUSIC_SLOTS) {
+    const m = music[s];
+    if (m?.kind === "file") ids.add(m.file_id);
+  }
+  return ids;
 }
 
 export const RESULT_PLAYERS_MAX = 500;

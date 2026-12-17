@@ -6,6 +6,7 @@ import { ArrowRight, FlaskConical, Gamepad2, History, MoreHorizontal, Pencil, Pl
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { FilterCard, FilterSpacer } from "@/components/ui/filter-bar";
 import { Segmented } from "@/components/ui/segmented";
 import { Button, errorMessage, ErrorText, Field, Input, Modal, PageTitle } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -139,7 +140,7 @@ function HistoryDialog({ game, onClose }: { game: GameBrief; onClose: () => void
 
 /** The cover of a card: the picture of the first question that has one, else the SoE Play gradient. */
 function Cover({ g }: { g: GameBrief }) {
-  const link = useQuery({ queryKey: ["game-image", g.cover_image], enabled: !!g.cover_image, staleTime: 4 * 60_000, retry: false, queryFn: () => api<{ url: string }>("GET", `/files/${g.cover_image}/download-url`) });
+  const link = useQuery({ queryKey: ["game-image", g.id, g.cover_image], enabled: !!g.cover_image, staleTime: 4 * 60_000, retry: false, queryFn: () => api<{ url: string }>("GET", `/game/games/${g.id}/files/${g.cover_image}/download-url`) });
   const src = link.data ? storageAddress(link.data.url) : null;
   return (
     <Link to="/gamification/$id" params={{ id: g.id }} className="gl-cover" style={themeVars(g.theme)} data-theme-id={g.theme} tabIndex={-1} aria-hidden>
@@ -208,16 +209,15 @@ export function GamesPage() {
   const shown = scope === "mine" ? mine : scope === "shared" ? items.filter((g) => g.role === "editor") : items;
   return (
     <div className="flex flex-col gap-5">
-      <PageTitle>Gamification</PageTitle>
-      <JoinBand />
+      <PageTitle actions={denied ? undefined : <Button onClick={() => setCreating(true)} data-testid="new-game"><Plus size={14} aria-hidden /> Tạo game</Button>}>Gamification</PageTitle>
       {!denied && (
-        <div className="flex flex-wrap items-center gap-3">
+        <FilterCard>
           <Segmented label="Lọc game" value={scope} onChange={(v) => setScope(v as Scope)} testid="game-scope"
             items={[{ value: "all", label: "Tất cả", count: items.length }, { value: "mine", label: "Của tôi", count: mine.length }, { value: "shared", label: "Được chia sẻ", count: items.length - mine.length }]} />
-          <span className="flex-1" />
-          <Button onClick={() => setCreating(true)} data-testid="new-game"><Plus size={14} aria-hidden /> Tạo game</Button>
-        </div>
+          <FilterSpacer />
+        </FilterCard>
       )}
+      <JoinBand />
       {q.isLoading ? (
         <div className="gl-grid" aria-busy="true" aria-label="Đang tải danh sách game">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-60" />)}</div>
       ) : denied ? (

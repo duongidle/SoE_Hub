@@ -1,47 +1,49 @@
 // Co-organisers of a form or a game (design module14 8a, Module 7 section 9): the owner shares the editing with other people. The owner adds and
-// removes; a co-organiser sees the list and can leave. One component for the share tab of a form, the dialog of a game and the games list.
+// removes; a co-organiser sees the list and can leave. Built from the share box parts of the datahub (`datahub/share-parts.tsx`), the same look as every
+// other share box: one component for the share tab of a form, the dialog of a game and the games list.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { UserPlus, X } from "lucide-react";
 import { useState } from "react";
-import { Button, ConfirmDialog, errorMessage, Modal } from "@/components/ui/form";
-import { PeoplePicker } from "@/components/ui/people-picker";
-import { Avatar } from "@/components/ui/person";
+import { ConfirmDialog, ErrorText, errorMessage } from "@/components/ui/form";
+import type { PersonInfo } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import type { PersonInfo } from "@/lib/people";
+import { AccessList, AccessSummary, AddPeopleRow, OwnerRow, PersonAccess, ShareFrame } from "@/pages/datahub/share-parts";
 
 export interface EditorPerson { user_id: string; name: string; email: string | null; added_at: string | null }
 export interface EditorList { role: "owner" | "editor"; owner: EditorPerson; editors: EditorPerson[] }
 export const editorKeys = { one: (formId: string) => ["form-editors", formId] as const };
 
-function Row({ p, note, onRemove, removeLabel }: { p: EditorPerson; note?: string; onRemove?: () => void; removeLabel?: string }) {
-  return (
-    <li className="flex min-h-11 items-center gap-3 py-1.5" data-testid="editor-row">
-      <Avatar name={p.name} id={p.user_id} size="md" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{p.name}</span>
-        {p.email && <span className="block truncate text-xs text-muted-foreground">{p.email}</span>}
-      </span>
-      {note && <span className="text-xs text-muted-foreground">{note}</span>}
-      {onRemove && <Button variant="ghost" className="!px-2" onClick={onRemove} aria-label={removeLabel ?? `Bỏ ${p.name}`} data-testid="editor-remove"><X size={16} aria-hidden /></Button>}
-    </li>
-  );
-}
+const ROLE = [{ value: "editor", label: "Đồng tổ chức" }];
 
-/** The list and the buttons. `me` is the id of the person looking (to let a co-organiser leave). */
+/** The summary, the add row (owner only) and the list. `me` is the id of the person looking (to let a co-organiser leave). */
 export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: string; onLeft?: () => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: editorKeys.one(formId), queryFn: () => api<EditorList>("GET", `/forms/${formId}/editors`) });
-  const [adding, setAdding] = useState(false);
+  const [people, setPeople] = useState<PersonInfo[]>([]);
+  const [failure, setFailure] = useState<unknown>(null);
   const [leaving, setLeaving] = useState<EditorPerson | null>(null);
   const [drop, setDrop] = useState<EditorPerson | null>(null);
   const put = (r: EditorList) => qc.setQueryData(editorKeys.one(formId), r);
   const add = useMutation({
-    mutationFn: async (people: PersonInfo[]) => { let last: EditorList | null = null; for (const p of people) last = await api<EditorList>("POST", `/forms/${formId}/editors`, { user_id: p.id }); return last; },
-    onSuccess: (r) => { if (r) put(r); setAdding(false); notify.ok("Đã chia sẻ"); },
-    onError: (e) => { notify.error(errorMessage(e)); void qc.invalidateQueries({ queryKey: editorKeys.one(formId) }); },
+    mutationFn: async () => {
+      const failed: PersonInfo[] = [];
+      let first: unknown = null;
+      let last: EditorList | null = null;
+      for (const p of people) {
+        try { last = await api<EditorList>("POST", `/forms/${formId}/editors`, { user_id: p.id }); } catch (e) { failed.push(p); first ??= e; }
+      }
+      return { failed, first, last };
+    },
+    onSuccess: ({ failed, first, last }) => {
+      if (last) put(last);
+      void qc.invalidateQueries({ queryKey: editorKeys.one(formId) });
+      const done = people.length - failed.length;
+      if (done > 0) notify.ok(done === 1 ? `Đã chia sẻ cho ${people.find((p) => !failed.includes(p))!.full_name}` : `Đã chia sẻ cho ${done} người`);
+      setPeople(failed);
+      setFailure(failed.length ? first : null);
+    },
   });
   const remove = useMutation({
     mutationFn: (p: EditorPerson) => api<EditorList>("DELETE", `/forms/${formId}/editors/${p.user_id}`),
@@ -52,22 +54,50 @@ export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: str
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data!;
   const owner = d.role === "owner";
+  const noted = Object.fromEntries(d.editors.map((p) => [p.user_id, "Đã là đồng tổ chức"]));
   return (
-    <div className="flex flex-col gap-2" data-testid="co-editors">
-      <ul className="flex flex-col divide-y divide-border-soft">
-        <Row p={d.owner} note="Chủ" />
-        {d.editors.map((p) => (
-          <Row key={p.user_id} p={p} note={p.user_id === me ? "Bạn" : undefined}
-            onRemove={owner ? () => setDrop(p) : p.user_id === me ? () => setLeaving(p) : undefined} removeLabel={p.user_id === me ? "Rút khỏi" : undefined} />
-        ))}
-      </ul>
-      {d.editors.length === 0 && <p className="py-1 text-sm text-muted-foreground">Chưa có đồng tổ chức.</p>}
-      {owner && <div><Button variant="secondary" onClick={() => setAdding(true)} data-testid="editor-add"><UserPlus size={14} aria-hidden /> Thêm người</Button></div>}
-      {adding && (
-        <Modal title="Thêm đồng tổ chức" open onClose={() => setAdding(false)} maxWidth="max-w-md">
-          <PeoplePicker value={[]} teams={false} doneLabel="Thêm" excludeIds={[d.owner.user_id, ...d.editors.map((p) => p.user_id)]} accept={(p) => !p.roles?.includes("guest")} onDone={(people) => (people.length ? add.mutate(people) : setAdding(false))} onCancel={() => setAdding(false)} />
-        </Modal>
+    <div className="flex flex-col gap-4" data-testid="co-editors">
+      <AccessSummary total={d.editors.length + 1} parts={[{ n: 1, label: "chủ sở hữu" }, ...(d.editors.length ? [{ n: d.editors.length, label: "đồng tổ chức" }] : [])]} />
+      {owner && (
+        <AddPeopleRow
+          people={people}
+          onPeople={setPeople}
+          excludeIds={[d.owner.user_id]}
+          noted={noted}
+          teams={false}
+          accept={(p) => !p.roles?.includes("guest")}
+          submitLabel={people.length > 1 ? `Chia sẻ cho ${people.length} người` : "Chia sẻ"}
+          onSubmit={() => add.mutate()}
+          pending={add.isPending}
+          error={<ErrorText error={add.error ?? failure} />}
+          pickedTestid="editor-picked"
+          submitTestid="editor-add"
+        />
       )}
+      <AccessList testid="editor-list">
+        <OwnerRow id={d.owner.user_id} name={d.owner.name} />
+        {d.editors.map((p) => {
+          const mine = p.user_id === me;
+          return (
+            <PersonAccess
+              key={p.user_id}
+              testid="editor-row"
+              person={{ id: p.user_id, full_name: p.name, email: p.email }}
+              permissions={ROLE}
+              grant={{
+                permission: "editor",
+                menuLabel: `Vai trò của ${p.name}`,
+                busy: remove.isPending && remove.variables?.user_id === p.user_id,
+                readonly: !owner && !mine,
+                revokeLabel: mine && !owner ? "Rút khỏi" : "Bỏ đồng tổ chức",
+                onPermission: () => undefined,
+                onRevoke: () => (mine && !owner ? setLeaving(p) : setDrop(p)),
+              }}
+            />
+          );
+        })}
+      </AccessList>
+      {d.editors.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa có đồng tổ chức</p>}
       {drop && <ConfirmDialog title="Bỏ đồng tổ chức" message={`${drop.name} không còn sửa được nữa.`} confirmLabel="Bỏ" busy={remove.isPending} onConfirm={() => remove.mutate(drop)} onClose={() => setDrop(null)} />}
       {leaving && <ConfirmDialog title="Rút khỏi" message="Bạn không còn sửa được nữa." confirmLabel="Rút khỏi" busy={remove.isPending} onConfirm={() => remove.mutate(leaving)} onClose={() => setLeaving(null)} />}
     </div>
@@ -77,8 +107,8 @@ export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: str
 /** A dialog around the panel (the games list and the editor of a game). */
 export function CoEditorsDialog({ formId, me, name, onClose, onLeft }: { formId: string; me: string; name: string; onClose: () => void; onLeft?: () => void }) {
   return (
-    <Modal title={`Chia sẻ: ${name}`} open onClose={onClose} maxWidth="max-w-lg">
+    <ShareFrame title={`Chia sẻ "${name}"`} onClose={onClose}>
       <CoEditorsPanel formId={formId} me={me} onLeft={() => { onClose(); onLeft?.(); }} />
-    </Modal>
+    </ShareFrame>
   );
 }

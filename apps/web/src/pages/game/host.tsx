@@ -12,6 +12,7 @@ import { useNow, prefersReducedMotion } from "./host-live";
 import { useHostRoom } from "./host-live";
 import { SoundContext, useHostSound } from "./host-audio";
 import { type HostPlayer, phaseOf, remainingMs, REVEAL_DELAY_MS } from "./host-model";
+import { ThemeDecor } from "./decor";
 import { themeVars } from "./theme";
 import { BoardScreen, Closed, ConfirmDialog, IntroScreen, LobbyScreen, OfflineBanner, PodiumScreen, QuestionScreen, RevealScreen } from "./host-screens";
 
@@ -85,6 +86,7 @@ export function HostPage() {
     <div className="gh-root" data-testid="host-frame" data-phase={phase} data-theme-id={s.theme} style={themeVars(s.theme)} data-reduced={prefersReducedMotion() ? "1" : undefined}>
       <SoundContext.Provider value={sound}>
       <div className="gh-stage">
+        <ThemeDecor theme={s.theme} />
         <div className="gh-screen" key={`${phase}-${s.question_index}`}>{screen}</div>
         {!model.online && <OfflineBanner />}
         {writing && !dialog && <div className="gh-toast" data-testid="host-writing">Đang ghi…</div>}

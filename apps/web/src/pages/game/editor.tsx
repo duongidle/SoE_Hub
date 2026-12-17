@@ -27,6 +27,7 @@ import "./editor.css";
 import { MusicDialog, musicCount } from "./editor-music";
 import { tileLook } from "./host-model";
 import { Shape } from "./host-screens";
+import { ThemeDecor } from "./decor";
 import { themeVars } from "./theme";
 import {
   GAME_LIMITS, KINDS, POINT_CHOICES, TIME_CHOICES, acceptedOf, addOption, canAddAccepted, canAddOption, canRemoveOption, changeKind, duplicateQuestion, gameKeys, imageProblem, isGameQuestion, kindOf, minTime, newQuestion,
@@ -47,9 +48,9 @@ export function GameEditorPage() {
 }
 
 /** The picture of a question, in the middle of the stage: a link with an expiry, asked when the question is shown; a picture just chosen shows from the browser. */
-function StageImage({ q, local, onPick, onClear }: { q: Question; local: Local; onPick: (f: File) => void; onClear: () => void }) {
+function StageImage({ formId, q, local, onPick, onClear }: { formId: string; q: Question; local: Local; onPick: (f: File) => void; onClear: () => void }) {
   const fileId = typeof q.image === "string" ? q.image : null;
-  const link = useQuery({ queryKey: ["game-image", fileId], enabled: !!fileId && !local, staleTime: 4 * 60_000, retry: false, queryFn: () => api<{ url: string }>("GET", `/files/${fileId}/download-url`) });
+  const link = useQuery({ queryKey: ["game-image", formId, fileId], enabled: !!fileId && !local, staleTime: 4 * 60_000, retry: false, queryFn: () => api<{ url: string }>("GET", `/game/games/${formId}/files/${fileId}/download-url`) });
   const src = local?.url ?? (link.data ? storageAddress(link.data.url) : null);
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(f); };
   const input = <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={pick} data-testid="game-image-input" />;
@@ -90,16 +91,17 @@ function Tile({ q, i, onChange }: { q: Question; i: number; onChange: (q: Questi
 }
 
 /** The question as the players get it: the question box, the picture, the answer tiles. */
-function Stage({ q, onChange, local, onPickImage, onClearImage }: { q: Question; onChange: (q: Question) => void; local: Local; onPickImage: (f: File) => void; onClearImage: () => void }) {
+function Stage({ theme, formId, q, onChange, local, onPickImage, onClearImage }: { theme?: string; formId: string; q: Question; onChange: (q: Question) => void; local: Local; onPickImage: (f: File) => void; onClearImage: () => void }) {
   const kind = kindOf(q);
   const accepted = acceptedOf(q);
   return (
     <div className="ge-stage" data-testid="question-form">
+      <ThemeDecor theme={theme} />
       <div className="ge-q">
         <textarea rows={2} value={q.label} maxLength={GAME_LIMITS.label} placeholder="Nhập câu hỏi" aria-label="Câu hỏi" onChange={(e) => onChange(setLabel(q, e.target.value))} data-testid="question-label" />
         <span className={cn("cnt", q.label.length >= GAME_LIMITS.label && "full")}>{q.label.length}/{GAME_LIMITS.label}</span>
       </div>
-      <StageImage q={q} local={local} onPick={onPickImage} onClear={onClearImage} />
+      <StageImage formId={formId} q={q} local={local} onPick={onPickImage} onClear={onClearImage} />
       {kind === "type_answer" ? (
         <div className="ge-accept">
           <span className="ge-chip">Đáp án chấp nhận</span>
@@ -392,7 +394,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
 
         <section aria-label="Câu hỏi" className="min-w-0" data-testid="question-panel">
           {current ? (
-            <Stage key={current.id} q={current} onChange={patch} local={local[current.id]} onPickImage={(f) => pickImage.mutate({ q: current, f })} onClearImage={() => clearImage(current)} />
+            <Stage key={current.id} theme={cfg.game?.theme} formId={id} q={current} onChange={patch} local={local[current.id]} onPickImage={(f) => pickImage.mutate({ q: current, f })} onClearImage={() => clearImage(current)} />
           ) : (
             <div className="ge-stage empty"><p>{questions.length === 0 ? "Thêm câu hỏi đầu tiên" : "Chọn một câu để sửa"}</p>
               {questions.length === 0 && <Button onClick={() => setAdding(true)}><Plus size={14} aria-hidden /> Thêm câu</Button>}</div>
@@ -409,7 +411,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
         </section>
       </div>
 
-      {musicOpen && <MusicDialog cfg={cfg} onChange={change} onClose={() => setMusicOpen(false)} />}
+      {musicOpen && <MusicDialog formId={id} cfg={cfg} onChange={change} onClose={() => setMusicOpen(false)} />}
       {adding && <AddKindDialog onPick={add} onClose={() => setAdding(false)} />}
       {dropping && <ConfirmDialog title="Xoá câu hỏi" message={`Xoá câu ${num(dropping)}?`} confirmLabel="Xoá" onConfirm={() => remove(dropping)} onClose={() => setDropping(null)} />}
       {sharing && me && <CoEditorsDialog formId={id} me={me.user.id} name={name} onClose={() => setSharing(false)} onLeft={() => void nav({ to: "/gamification" })} />}

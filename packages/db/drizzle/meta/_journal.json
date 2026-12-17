@@ -540,6 +540,13 @@
       "when": 1798755400000,
       "tag": "0076_game_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797549606078,
+      "tag": "0077_game_theme_red",
+      "breakpoints": true
     }
   ]
 }

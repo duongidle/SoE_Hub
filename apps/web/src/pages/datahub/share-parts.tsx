@@ -39,7 +39,7 @@ export function FoldSection({ label, testid, defaultOpen, children }: { label: s
  * The add row of a share box: one field "Thêm người hoặc team" that opens the people picker; once someone is chosen the chips and one row
  * of extra fields (children) with the main button show up. Nothing is shown for an empty choice.
  */
-export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLabel, onSubmit, pending, error, pickedTestid, submitTestid, noted }: {
+export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLabel, onSubmit, pending, error, pickedTestid, submitTestid, noted, teams, accept }: {
   people: PersonInfo[];
   onPeople: (p: PersonInfo[]) => void;
   excludeIds: readonly string[];
@@ -52,6 +52,10 @@ export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLab
   submitTestid?: string;
   /** People who already have access here (id to the permission they have): shown in the picker as taken, not offered. */
   noted?: Record<string, string>;
+  /** `false` = no "Chọn cả team" (a role that is for named people). */
+  teams?: boolean;
+  /** Drops people the role may not be given to. */
+  accept?: (p: PersonInfo) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -72,6 +76,8 @@ export function AddPeopleRow({ people, onPeople, excludeIds, children, submitLab
           value={people}
           excludeIds={excludeIds}
           noted={noted}
+          teams={teams}
+          accept={accept}
           onDone={(list) => {
             onPeople(list);
             setOpen(false);
@@ -147,7 +153,7 @@ export function OwnerRow({ id, name }: { id: string; name?: string | null }) {
 
 type PermOption<P extends string> = { value: P; label: string };
 
-function PermMenu<P extends string>({ permission, permissions, menuLabel, busy, onPermission, onRevoke }: { permission: P; permissions: PermOption<P>[]; menuLabel: string; busy?: boolean; onPermission: (p: P) => void; onRevoke: () => void }) {
+function PermMenu<P extends string>({ permission, permissions, menuLabel, busy, onPermission, onRevoke, revokeLabel }: { permission: P; permissions: PermOption<P>[]; menuLabel: string; busy?: boolean; onPermission: (p: P) => void; onRevoke: () => void; revokeLabel?: string }) {
   const cur = permissions.find((x) => x.value === permission)?.label ?? permission;
   return (
     <Menu trigger={<MenuButton label={menuLabel} disabled={busy}>{cur}</MenuButton>}>
@@ -155,7 +161,7 @@ function PermMenu<P extends string>({ permission, permissions, menuLabel, busy, 
         <MenuCheckItem key={p.value} checked={p.value === permission} onSelect={() => p.value !== permission && onPermission(p.value)}>{p.label}</MenuCheckItem>
       ))}
       <MenuSeparator />
-      <MenuItem danger onSelect={onRevoke}>Thu hồi quyền</MenuItem>
+      <MenuItem danger onSelect={onRevoke}>{revokeLabel ?? "Thu hồi quyền"}</MenuItem>
     </Menu>
   );
 }
@@ -173,6 +179,10 @@ export interface Grant<P extends string> {
   menuLabel: string;
   busy?: boolean;
   inherited?: string;
+  /** A role that cannot be changed from here (no menu): its name as plain text. */
+  readonly?: boolean;
+  /** The text of the last menu item (default "Thu hồi quyền"). */
+  revokeLabel?: string;
   /** The wider grant is stronger than this one, so the person really has it: shown as a small note. */
   stronger?: string;
   onPermission: (p: P) => void;
@@ -189,14 +199,14 @@ export function PersonAccess<P extends string>({ person, grant, permissions, tes
         <PersonChip person={person} avatarClassName="size-7" className="text-[13px] font-medium" />
         <div className="min-h-4 truncate pl-9 text-xs text-muted-foreground" title={email}>{email}</div>
       </div>
-      {grant.inherited ? (
+      {grant.inherited || grant.readonly ? (
         <div className="flex shrink-0 flex-col items-end px-2 text-[13px] text-muted-foreground">
           <span>{label}</span>
-          <span className="text-[11px]">{grant.inherited}</span>
+          {grant.inherited && <span className="text-[11px]">{grant.inherited}</span>}
         </div>
       ) : (
         <div className="flex shrink-0 flex-col items-end">
-          <PermMenu permission={grant.permission} permissions={permissions} menuLabel={grant.menuLabel} busy={grant.busy} onPermission={grant.onPermission} onRevoke={grant.onRevoke} />
+          <PermMenu permission={grant.permission} permissions={permissions} menuLabel={grant.menuLabel} busy={grant.busy} onPermission={grant.onPermission} onRevoke={grant.onRevoke} revokeLabel={grant.revokeLabel} />
           {grant.stronger && <span className="px-2 text-[11px] text-muted-foreground">{grant.stronger}</span>}
         </div>
       )}

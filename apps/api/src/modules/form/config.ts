@@ -356,7 +356,7 @@ export const GAME_AUDIO_MAX_BYTES = 10 * 1024 * 1024;
 /** MP3, M4A, OGG: the types a browser reports for them (M4A shows as either `audio/mp4` or `audio/x-m4a`). */
 export const GAME_AUDIO_TYPES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/ogg"] as const;
 /** Ready-made looks (design module14, "nhạc và theme"): the ids the screens know. The first is the default. */
-export const GAME_THEMES = ["soe", "ocean", "forest", "sunset", "night", "tet"] as const;
+export const GAME_THEMES = ["soe", "ocean", "forest", "sunset", "night", "red", "tet"] as const;
 export type GameTheme = (typeof GAME_THEMES)[number];
 export const GAME_MUSIC_SLOTS = ["lobby", "question", "podium"] as const;
 export type GameMusicSlot = (typeof GAME_MUSIC_SLOTS)[number];

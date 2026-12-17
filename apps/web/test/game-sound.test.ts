@@ -58,8 +58,11 @@ describe("the music of a phase", () => {
 });
 
 describe("themes", () => {
-  it("has the six looks, the first is the default", () => {
-    expect(THEME_IDS).toHaveLength(6);
+  it("has the seven looks, the first is the default; only Tết has drawings and the old red is its own look", () => {
+    expect(THEME_IDS).toHaveLength(7);
+    expect(THEME_IDS.filter((id) => THEMES[id].decor)).toEqual(["tet"]);
+    expect(THEMES.red.label).toBe("Đỏ");
+    expect(THEMES.red.stops).toEqual(["#7f1d1d", "#991b1b", "#b91c1c"]);
     expect(themeOf("nope").id).toBe("soe");
     expect(themeOf(undefined).id).toBe("soe");
     expect(themeVars("soe")).toMatchObject({ "--gt-1": "#3b1a8c", "--gt-2": "#5b21b6", "--gt-3": "#6d28d9", "--gt-bg": "#1b0b4a" });

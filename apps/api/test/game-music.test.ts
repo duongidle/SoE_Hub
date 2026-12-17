@@ -10,12 +10,14 @@ let t: TestApp;
 let org: Org;
 let host: ReturnType<typeof as>;
 let p1: ReturnType<typeof as>;
+let coorg: ReturnType<typeof as>;
 
 beforeAll(async () => {
   t = await makeApp({}, { sse: true });
   org = await seedOrg(t);
   host = as(t, org.userA1.id, "web");
   p1 = as(t, org.userA2.id, "web");
+  coorg = as(t, org.leaderA.id, "web");
 });
 afterAll(async () => {
   await t.close();
@@ -74,6 +76,40 @@ describe("music slots and themes in checkGame", () => {
   it("turns a YouTube link pasted as a url into a youtube slot", () => {
     expect(normalizeMusic({ kind: "url", url: "https://youtu.be/dQw4w9WgXcQ?t=7" })).toEqual({ ok: true, music: { kind: "youtube", video_id: "dQw4w9WgXcQ", start: 7 } });
     expect(gameSettingsOf(FormConfigSchema.parse(raw({ theme: "nope" }))).theme).toBe("soe");
+  });
+});
+
+describe("files of a co-organiser (14I)", () => {
+  it("a co-organiser attaches a picture and music; either of them publishes; the host and the editors get links, a stranger does not", async () => {
+    const g = await host("game.game.create", { name: `Game chung ${randomUUID().slice(0, 6)}` });
+    await host("form.editor.add", { form_id: g.id, user_id: org.leaderA.id });
+    const pic = await fileRow(org.leaderA.id, "image/png", 1000);
+    const song = await fileRow(org.leaderA.id, "audio/mpeg", 1000);
+    const stray = await fileRow(org.leaderA.id, "audio/mpeg", 1000);
+    const cfg = { ...raw({ music: { lobby: { kind: "file", file_id: song } } }), blocks: [{ ...QUESTIONS[0], image: pic }] };
+    const ver = async () => (await coorg("form.form.get", { form_id: g.id })).version;
+    await coorg("form.form.save_draft", { form_id: g.id, config: cfg, version: await ver() });
+    await coorg("form.form.publish", { form_id: g.id });
+    await host("form.form.publish", { form_id: g.id });
+    // the owner and the other editor both get a link for a file the other one uploaded
+    for (const who of [host, coorg]) {
+      expect(typeof (await who("game.game.file_url", { form_id: g.id, file_id: pic })).url).toBe("string");
+      expect(typeof (await who("game.game.file_url", { form_id: g.id, file_id: song })).url).toBe("string");
+    }
+    expect((await fails(p1("game.game.file_url", { form_id: g.id, file_id: pic }))).code).toBe("not_found");
+    expect((await fails(host("game.game.file_url", { form_id: g.id, file_id: stray }))).code).toBe("not_found");
+    // the owner opens a room: the music and the picture reach the host screen
+    const r = await host("game.room.open", { form_id: g.id });
+    expect(typeof (await host("game.room.audio", { room_id: r.state.room_id })).slots.lobby.url).toBe("string");
+    expect(typeof (await host("game.room.media", { room_id: r.state.room_id, question_index: 0 })).url).toBe("string");
+    // the editor opens a room of her own: the owner's files work for her, a stranger cannot read the audio
+    const r2 = await coorg("game.room.open", { form_id: g.id });
+    expect(typeof (await coorg("game.room.audio", { room_id: r2.state.room_id })).slots.lobby.url).toBe("string");
+    expect((await fails(p1("game.room.audio", { room_id: r2.state.room_id }))).code).toBe("not_found");
+    // a file of a stranger is still refused
+    const alien = await fileRow(org.userA2.id, "audio/mpeg", 10);
+    await coorg("form.form.save_draft", { form_id: g.id, config: raw({ music: { podium: { kind: "file", file_id: alien } } }), version: await ver() });
+    expect((await fails(coorg("form.form.publish", { form_id: g.id }))).message).toContain("không còn");
   });
 });
 

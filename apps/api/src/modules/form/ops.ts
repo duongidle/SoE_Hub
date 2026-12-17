@@ -14,7 +14,7 @@ import { updateColumn } from "../datahub/columns";
 import { TableSchema } from "../datahub/table-schema";
 import { AUTO_INPUTS, avgScoreSql, ensureQuizColumns, isGraded, isManual, round } from "./quiz";
 import { noteOpened } from "../home/recent";
-import { asOwner, loadEditableForm } from "./editors";
+import { asOwner, editorIds, loadEditableForm } from "./editors";
 import {
   AudienceSchema, FORM_ACCESS, FORM_STATUSES, Id, OptionsSchema, VERSION_COLUMN_NAME, fillable, formFromDb, latestConfig, liveColumns, loadFormRow, loadOwnForm, newCode,
   responseCount, stableJson, stateOf, tableAlive, type FormRow, type LiveColumn,
@@ -403,7 +403,7 @@ export async function publishForm(ctx: Ctx, formId: string): Promise<{ id: strin
 
 /** Publishes a game (Module 14): the rules of `checkGame` and its pictures instead of the table checks. The status stays `draft` (a game is never filled through the form endpoints); `published_version` is what makes it playable. */
 async function publishGame(ctx: Ctx, f: FormRow): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
-  const issues = [...checkGame(f.draft), ...(await checkGameFiles(ctx.db, f.ownerId, f.draft))];
+  const issues = [...checkGame(f.draft), ...(await checkGameFiles(ctx.db, [f.ownerId, ctx.actor.userId, ...(await editorIds(ctx.db, f.id))], f.draft))];
   if (issues.length) throw new AppError("validation_error", `Chưa phát hành được: ${issues[0]!.message}`, { issues });
   const next = f.publishedVersion + 1;
   await ctx.db.execute(sql`INSERT INTO form_versions (form_id, version, config, published_by) VALUES (${f.id}::uuid, ${next}::int, ${JSON.stringify(f.draft)}::jsonb, ${ctx.actor.userId}::uuid)`);

@@ -8,6 +8,7 @@ import "./play.css";
 import { prefersReducedMotion, useNow } from "./host-live";
 import { type PublicState, phaseOf, serverTime } from "./host-model";
 import { usePlayerRoom } from "./play-live";
+import { ThemeDecor } from "./decor";
 import { themeVars } from "./theme";
 import { cleanNickname, cleanPin, isPin, type JoinOut, joinErrorText, NICKNAME_MAX, readMemory, resultOf, roomMemoryKey, storedAnswer } from "./play-model";
 import { Bar, BoardScreen, FinalScreen, IntroScreen, KickedIcon, LobbyScreen, NoticeScreen, PBtn, QuestionScreen, ResultScreen, WaitingScreen } from "./play-screens";
@@ -101,7 +102,7 @@ export function PlayPage() {
       </>
     );
   }
-  return <div className={`gp-root ${joined ? tone : ""}`} style={themeVars(joined ? (theme ?? joined.state.theme) : null)} data-theme-id={joined ? (theme ?? joined.state.theme) : undefined} data-testid="play-frame" data-reduced={prefersReducedMotion() ? "1" : undefined}><div className="gp-col">{body}</div></div>;
+  return <div className={`gp-root ${joined ? tone : ""}`} style={themeVars(joined ? (theme ?? joined.state.theme) : null)} data-theme-id={joined ? (theme ?? joined.state.theme) : undefined} data-testid="play-frame" data-reduced={prefersReducedMotion() ? "1" : undefined}>{joined && <ThemeDecor theme={theme ?? joined.state.theme} />}<div className="gp-col">{body}</div></div>;
 }
 
 function Room({ joined, onLeave, onTone, onTheme }: { joined: Joined; onLeave: () => void; onTone: (t: string) => void; onTheme: (t: string | null) => void }) {
