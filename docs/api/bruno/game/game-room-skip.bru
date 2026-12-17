@@ -1,0 +1,28 @@
+meta {
+  name: game.room.skip
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/skip
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "seq": 1
+  }
+}
+
+docs {
+  Bỏ câu đang hỏi: không tính điểm, sang bảng xếp hạng.
+  Quyền: `form:form:create`.
+}

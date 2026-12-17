@@ -79,7 +79,7 @@ async function datahubsAndTables(ctx: Ctx, q: string, limit: number, want: Set<s
 }
 
 async function forms(ctx: Ctx, q: string, limit: number): Promise<SearchItemT[]> {
-  const r = (await ctx.db.execute(sql`SELECT f.id, f.name FROM forms f WHERE /*scope:system*/ f.owner_id = ${ctx.actor.userId}::uuid AND f.deleted_at IS NULL AND ${nameLike(sql`f.name`, likeOf(q))} ORDER BY f.updated_at DESC, f.id LIMIT ${limit}`)).rows as { id: string; name: string }[];
+  const r = (await ctx.db.execute(sql`SELECT f.id, f.name FROM forms f WHERE /*scope:system*/ f.kind = 'form' AND f.owner_id = ${ctx.actor.userId}::uuid AND f.deleted_at IS NULL AND ${nameLike(sql`f.name`, likeOf(q))} ORDER BY f.updated_at DESC, f.id LIMIT ${limit}`)).rows as { id: string; name: string }[];
   return r.map((x) => ({ kind: "form", id: x.id, title: x.name, subtitle: "Form của tôi", path: `/form/${idToPath(x.id)}` }));
 }
 

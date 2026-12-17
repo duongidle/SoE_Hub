@@ -1,0 +1,29 @@
+meta {
+  name: game.room.open
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "form_id": "{{formId}}",
+    "trial": false
+  }
+}
+
+docs {
+  Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử.
+  Quyền: `form:form:create`.
+}

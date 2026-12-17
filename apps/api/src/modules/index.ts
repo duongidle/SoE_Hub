@@ -15,6 +15,7 @@ import { dueRuleOperations, cycleOperations, dealDashboardOperations, policyDiff
 import { authOperations } from "./auth/operations";
 import { tokenOperations } from "./auth/tokens";
 import { formOperations } from "./form";
+import { gameOperations } from "./game";
 import { onboardingEvents, onboardingOperations } from "./onboarding";
 import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
@@ -54,6 +55,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...reminderOperations,
     ...announcementOperations,
     ...formOperations(deps.config, deps.storage),
+    ...gameOperations(),
     ...onboardingOperations,
     ...publishOperations(deps.config, deps.storage),
     ...knowledgeOperations(deps.config, deps.storage),

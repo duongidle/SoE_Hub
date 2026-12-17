@@ -902,3 +902,24 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Test: `apps/api/test/automation-13fc.test.ts`.
 - **Hộp chọn bước (13J-D):** `step-picker.tsx` `StepList` (lưới ứng dụng, trong ứng dụng, tìm) dùng cho `PickerPanel` và `tray.tsx`; gom ứng dụng ở `apps.ts` `appsOf`/`searchApps`; `app`/`app_label` của lệnh do `policy.ts` `operationApp`. Chọn lệnh registry: `configOfPick` rồi `insert`/`changeType`. Không tự gom ứng dụng ở nơi khác.
 - Panel bước 13K-K: `node-panel.tsx` một vùng cuộn, `on-error-row`, `ResultLine` (một dòng kết quả chạy thử) và `ResultDialog` ("Xem dữ liệu", `Modal`); không còn tab. Esc đóng panel ở `builder.tsx`. Bảng thuật ngữ câu chữ: `module13-quyet-dinh-khi-code.md` mục 13K-K.
+
+## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE)
+
+**Chỗ gọi vào**
+- Module: `apps/api/src/modules/game/` (đăng ký ở `apps/api/src/modules/index.ts` qua `gameOperations`; bảng `game_rooms`, `game_players`, `game_answers` đăng ký ở `apps/api/src/modules/game/index.ts`, schema `packages/db/src/schema/game.ts`, migration `0074_game_rooms.sql`). Game là form có `forms.kind = 'game'`.
+- Lệnh phòng: `apps/api/src/modules/game/rooms.ts` `roomOperations` (`game.game.list|create`, `game.room.open|join|state|start|reveal|next|skip|lock|kick|end`). Mọi lệnh host đi qua `hostRoom` (khoá dòng phòng, kiểm host, kiểm `seq`) và `move` (đổi trạng thái, tăng `seq`, gửi tín hiệu). Muốn thêm lệnh host: viết theo `game.room.skip`.
+- Trạng thái: `apps/api/src/modules/game/state.ts` = `effective` (trạng thái theo đồng hồ: `intro` sang `question` khi tới `answers_open_at`; hết giờ khi qua `deadline` + `GRACE_MS`), `publicState` (cái duy nhất trả cho tín hiệu và `game.room.state`; KHÔNG chứa đáp án khi câu còn mở), `hostExtras` (chỉ host: danh sách người, số người đã trả lời), `rankings` / `podium` (hạng: bằng điểm thì chung hạng), `revealOf`, `notifyRoom` (`pg_notify` trong giao dịch của lệnh).
+- Chấm điểm một câu: `apps/api/src/modules/game/scoring.ts` `scoreQuestion` (14A là chỗ trống, 14B điền; `game.room.reveal` gọi trong cùng giao dịch).
+- Luồng SSE: `apps/api/src/modules/game/stream.ts` `registerGameStream` (route `GET /api/v1/game/rooms/:room_id/stream`, gắn ở `apps/api/src/http/app.ts`); kênh `soe_game` do `apps/api/src/http/sse.ts` `SseHub` nghe (`subscribeGame`; nối lại thì mọi luồng gửi `reload`).
+- Luật game: `apps/api/src/modules/form/config.ts` `checkGame` (một chỗ duy nhất; ảnh ở `apps/api/src/modules/game/files.ts` `checkGameFiles`), `gameKindOf`, `gameQuestions`, `GAME_DEFAULTS`. Phát hành game: `form.form.publish` → `apps/api/src/modules/form/ops.ts` `publishGame` (trạng thái form giữ `draft`, `stateOf` luôn coi game là nháp nên không điền được qua mã link).
+- Quyền: người chơi `game:room:play` (mọi thành viên, không Guest; `packages/shared/src/permissions.ts`); soạn, mở phòng, dẫn: `form:form:create`.
+
+**Mẫu làm theo**
+- Câu hỏi của phòng là bản chụp `SnapQuestion` (`state.ts`) tạo ở `rooms.ts` `snapshot`; đáp án đúng chỉ nằm trong bản chụp, không bao giờ vào `PublicQuestion`.
+- Test: `apps/api/test/game-rooms.test.ts`; đo tải: `apps/api/test/load/game-signals.load.ts` (`vitest.load.config.ts`).
+
+**Luật cấm**
+- Không gửi đáp án, link ảnh hay tên người chơi (trừ tín hiệu `players`/`kick` tới host hoặc cả phòng) trong tín hiệu; không tự dựng trạng thái ở nơi khác ngoài `publicState`.
+- Lệnh host phải đi qua `hostRoom` (kiểm `seq`) và `move`; không UPDATE `game_rooms.status` ở nơi khác.
+- Truy vấn `game_*` mang dấu `/*scope:system*/` sau khi đã kiểm host hoặc người chơi (`roleIn`).
+- Điểm một câu chỉ tính ở `scoring.ts` `scoreQuestion`.

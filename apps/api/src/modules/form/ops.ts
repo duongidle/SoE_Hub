@@ -6,7 +6,8 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { loadDatahubAccess, loadTableAccess, type TableAccess } from "../datahub/access";
 import { createColumn } from "../datahub/columns";
-import { columnTypeOf, compatibleTypes, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, questionsOf, type FormConfig, type Question } from "./config";
+import { checkGameFiles } from "../game/files";
+import { checkGame, columnTypeOf, compatibleTypes, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, questionsOf, type FormConfig, type Question } from "./config";
 import { STRUCTURE_EVENT } from "../datahub/shared";
 import { createTableIn } from "../datahub/structure";
 import { updateColumn } from "../datahub/columns";
@@ -379,6 +380,7 @@ function checkQuiz(cfg: FormConfig, access: string | undefined, disabled: Set<st
 export async function publishForm(ctx: Ctx, formId: string): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
   await ctx.db.execute(sql`/*scope:system*/ SELECT 1 FROM forms WHERE id = ${formId}::uuid FOR UPDATE`);
   const f = await loadOwnForm(ctx.db, ctx.actor.userId, formId);
+  if (f.kind === "game") return publishGame(ctx, f);
   const cols = await liveColumns(ctx.db, f.tableId);
   if (f.tableId && !(await tableAlive(ctx.db, f.tableId))) throw new AppError("conflict", "Bảng đích đã bị xoá. Khôi phục bảng trước khi xuất bản.", { reason: "table_deleted" });
   const issues = checkPublish(f.draft, cols, !!f.tableId, f.access);
@@ -396,8 +398,19 @@ export async function publishForm(ctx: Ctx, formId: string): Promise<{ id: strin
   return { id: f.id, published_version: next, status };
 }
 
+/** Publishes a game (Module 14): the rules of `checkGame` and its pictures instead of the table checks. The status stays `draft` (a game is never filled through the form endpoints); `published_version` is what makes it playable. */
+async function publishGame(ctx: Ctx, f: FormRow): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
+  const issues = [...checkGame(f.draft), ...(await checkGameFiles(ctx.db, f.ownerId, f.draft))];
+  if (issues.length) throw new AppError("validation_error", `Chưa phát hành được: ${issues[0]!.message}`, { issues });
+  const next = f.publishedVersion + 1;
+  await ctx.db.execute(sql`INSERT INTO form_versions (form_id, version, config, published_by) VALUES (${f.id}::uuid, ${next}::int, ${JSON.stringify(f.draft)}::jsonb, ${ctx.actor.userId}::uuid)`);
+  await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET published_version = ${next}::int, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${f.id}::uuid`);
+  ctx.audit({ type: "form", id: f.id, details: { name: f.name, published_version: next } });
+  return { id: f.id, published_version: next, status: f.status };
+}
+
 /** Creates a form (a new table in `datahub_id`, or the owner's own table `table_id`, or none) with an optional first draft. Returns the id. */
-export async function createFormIn(ctx: Ctx, i: { name: string; datahub_id?: string; table_id?: string }, draft?: FormConfig): Promise<string> {
+export async function createFormIn(ctx: Ctx, i: { name: string; datahub_id?: string; table_id?: string; kind?: "form" | "game" }, draft?: FormConfig): Promise<string> {
   if (i.datahub_id && i.table_id) throw new AppError("validation_error", "Chọn một trong hai: bảng có sẵn hoặc datahub để tạo bảng mới.");
   let acc: TableAccess | null = null;
   if (i.table_id) acc = await ownTable(ctx, i.table_id);
@@ -413,7 +426,7 @@ export async function createFormIn(ctx: Ctx, i: { name: string; datahub_id?: str
     if (clash.rows.length === 0) break;
     code = newCode();
   }
-  await ctx.db.execute(sql`INSERT INTO forms (id, owner_id, name, table_id, code, draft, created_by, updated_by) VALUES (${id}::uuid, ${ctx.actor.userId}::uuid, ${i.name}, ${acc?.tableId ?? null}::uuid, ${code}, ${JSON.stringify(draft ?? emptyConfig(i.name))}::jsonb, ${ctx.actor.userId}::uuid, ${ctx.actor.userId}::uuid)`);
+  await ctx.db.execute(sql`INSERT INTO forms (id, owner_id, name, table_id, code, draft, kind, created_by, updated_by) VALUES (${id}::uuid, ${ctx.actor.userId}::uuid, ${i.name}, ${acc?.tableId ?? null}::uuid, ${code}, ${JSON.stringify(draft ?? emptyConfig(i.name))}::jsonb, ${i.kind ?? "form"},  ${ctx.actor.userId}::uuid, ${ctx.actor.userId}::uuid)`);
   if (acc) await ensureVersionColumn(ctx, acc);
   ctx.audit({ type: "form", id, details: { name: i.name } });
   return id;
@@ -475,7 +488,7 @@ export const formManageOperations = [
       const rows = await ctx.db.execute(sql`SELECT f.*, (SELECT count(*)::int FROM form_responses r WHERE r.form_id = f.id) AS responses,
           (SELECT max(r.created_at) FROM form_responses r WHERE r.form_id = f.id) AS last_at, t.name AS table_name, t.datahub_id AS table_datahub_id, (t.deleted_at IS NULL AND d.deleted_at IS NULL) AS table_alive
         FROM forms f LEFT JOIN dh_tables t ON t.id = f.table_id LEFT JOIN dh_datahubs d ON d.id = t.datahub_id
-        WHERE /*scope:system*/ f.owner_id = ${ctx.actor.userId}::uuid AND ${trashed ? sql`f.deleted_at IS NOT NULL` : sql`f.deleted_at IS NULL`} ORDER BY f.created_at DESC, f.id`);
+        WHERE /*scope:system*/ f.kind = 'form' AND f.owner_id = ${ctx.actor.userId}::uuid AND ${trashed ? sql`f.deleted_at IS NOT NULL` : sql`f.deleted_at IS NULL`} ORDER BY f.created_at DESC, f.id`);
       const forms = (rows.rows as Raw[]).map((r) => ({ r, f: formFromDb(r) }));
       // The numbers of the cards (7 days, quiz) for all forms of the page in one statement.
       const stats = await formStats(ctx.db, forms.map((x) => x.f));

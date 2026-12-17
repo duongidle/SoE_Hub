@@ -1,0 +1,20 @@
+meta {
+  name: game.room.state
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/state
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Trạng thái công khai của phòng (host và người chơi). Không có đáp án khi câu còn mở.
+  Quyền: `game:room:play`.
+}

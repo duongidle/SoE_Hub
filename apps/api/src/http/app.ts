@@ -24,6 +24,7 @@ import { AccessContext, scopeIncludes } from "../auth/access";
 import type { HttpResponder } from "../core/types";
 import { registerGoogleRoutes } from "../modules/auth/google";
 import { registerHookRoutes } from "../modules/automation";
+import { registerGameStream } from "../modules/game/stream";
 import { registerGoogleLinkRoutes } from "../modules/workspace/google/ops";
 import type { SseHub, SseSignal } from "./sse";
 import { invalidateMetricCache } from "../modules/metrics";
@@ -258,6 +259,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // ---- SSE ----------------------------------------------------------------------------------------
   deps.sse?.subscribeCache((m) => invalidateMetricCache(m as InvalidateMessage));
+  registerGameStream(app as unknown as FastifyInstance, { sse: deps.sse, db: deps.db.db, requireAccess });
   app.get("/api/v1/events", async (req, reply) => {
     const actor = await requireAccess(req, "events:subscribe", "events.subscribe");
     if (!deps.sse) throw new AppError("unavailable", "Luồng sự kiện chưa bật.");

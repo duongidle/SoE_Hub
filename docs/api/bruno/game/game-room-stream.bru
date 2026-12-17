@@ -1,0 +1,21 @@
+meta {
+  name: game.room.stream (SSE)
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/stream
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: text/event-stream
+}
+
+docs {
+  Luồng tín hiệu của một phòng (SSE). Mở được khi là host hoặc người chơi chưa bị mời ra. Sự kiện: ready, state, players (chỉ host), answered (chỉ host), kick, reload. Mỗi tín hiệu có seq; thấy seq nhảy cóc hoặc nhận reload thì gọi game.room.state.
+  Quyền: `game:room:play`.
+}

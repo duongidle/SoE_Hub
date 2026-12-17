@@ -41,6 +41,8 @@ export const forms = pgTable(
     linkEnabled: boolean("link_enabled").notNull().default(true),
     /** V1-S2: when the owner last reminded the people who had not filled (one reminder per form per 24 hours). */
     lastNudgeAt: timestamp("last_nudge_at", { withTimezone: true, mode: "date" }),
+    /** Module 14: `form` (a normal form) or `game` (a live quiz played in a room). A game never takes responses through the form endpoints. */
+    kind: text("kind").notNull().default("form"),
   },
   (t) => [uniqueIndex("forms_code_uq").on(t.code), index("forms_owner_idx").on(t.ownerId, t.createdAt.desc()), index("forms_table_idx").on(t.tableId)],
 );

@@ -14,6 +14,7 @@ export * from "./grants";
 export * from "./datahub";
 export * from "./metrics";
 export * from "./forms";
+export * from "./game";
 export * from "./posts";
 export * from "./prefs";
 export * from "./feedback";

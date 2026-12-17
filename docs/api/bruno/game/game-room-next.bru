@@ -1,0 +1,28 @@
+meta {
+  name: game.room.next
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/next
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "seq": 2
+  }
+}
+
+docs {
+  Đi tiếp: công bố sang bảng xếp hạng; bảng xếp hạng sang câu sau hoặc kết thúc.
+  Quyền: `form:form:create`.
+}

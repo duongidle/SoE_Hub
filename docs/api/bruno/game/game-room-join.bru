@@ -1,0 +1,29 @@
+meta {
+  name: game.room.join
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/join
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "pin": "{{pin}}",
+    "nickname": "Hà Vy"
+  }
+}
+
+docs {
+  Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng trong phòng). Guest không vào được.
+  Quyền: `game:room:play`.
+}

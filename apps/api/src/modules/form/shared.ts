@@ -61,6 +61,8 @@ export interface FormRow {
   notifyNewResponse: boolean;
   /** The public link takes responses (V1-S2). */
   linkEnabled: boolean;
+  /** Module 14: `form` or `game`. */
+  kind: "form" | "game";
   lastNudgeAt: string | null;
   draft: FormConfig;
   publishedVersion: number;
@@ -83,6 +85,7 @@ export function formFromDb(r: Raw): FormRow {
     options: (r.options ?? {}) as FormOptions,
     notifyNewResponse: !!r.notify_new_response,
     linkEnabled: r.link_enabled === undefined ? true : !!r.link_enabled,
+    kind: r.kind === "game" ? "game" : "form",
     lastNudgeAt: r.last_nudge_at ? new Date(r.last_nudge_at as string | Date).toISOString() : null,
     draft: FormConfigSchema.parse(Object.keys((r.draft as object) ?? {}).length ? r.draft : emptyConfig(r.name as string)),
     publishedVersion: r.published_version as number,
@@ -148,7 +151,8 @@ export type FormState = { state: "draft" | "open" | "paused" | "closed" | "not_s
 
 /** What people meet (design module7 1.3, 3.2): the status the owner chose, then the dates, the response limit and the state of the table. */
 export function stateOf(f: FormRow, o: { now: Date; responses: number; tableAlive: boolean }): FormState {
-  if (f.status === "draft" || f.publishedVersion === 0) return { state: "draft" };
+  // A game is played in a room, never filled through the form endpoints (Module 14).
+  if (f.kind === "game" || f.status === "draft" || f.publishedVersion === 0) return { state: "draft" };
   if (f.status === "closed") return { state: "closed", reason: "owner" };
   if (f.status === "paused") return { state: "paused", reason: "owner" };
   if (f.tableId && !o.tableAlive) return { state: "paused", reason: "table_deleted" };

@@ -51,6 +51,10 @@ export const QuestionSchema = z.looseObject({
   match_accents: z.boolean().optional(),
   /** Hand-graded question: criteria with a scale, a weight and a floor (design module7 6.2). */
   rubric: z.array(z.looseObject({ id: BlockId, label: z.string().max(200).default(""), min: z.number().min(0).max(100).default(1), max: z.number().min(1).max(100).default(5), weight: z.number().min(0).max(1000).default(1), floor: z.number().min(0).max(100).optional() })).max(30).optional(),
+  /** Game only (Module 14, `forms.kind = 'game'`): seconds to answer (5-240; a typed answer at least 20), 0 | 1000 | 2000 points, the picture of the question (a file id). Unset = the defaults of `GAME_DEFAULTS`. */
+  time_limit: z.number().int().min(5).max(240).optional(),
+  points_mode: z.union([z.literal(0), z.literal(1000), z.literal(2000)]).optional(),
+  image: z.uuid().nullable().optional(),
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
@@ -336,4 +340,85 @@ export function publicConfig(cfg: FormConfig, disabled: Set<string>): Record<str
       });
   const { quiz: _quiz, ...rest } = cfg as FormConfig & { quiz?: unknown };
   return { ...rest, blocks: clean(cfg.blocks) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Game (Module 14): a form with `kind = 'game'`. The ONE place the rules of a game are checked (design module14 4).
+// ---------------------------------------------------------------------------------------------
+
+export const GAME_DEFAULTS = { time_limit: 20, points_mode: 1000 } as const;
+export const GAME_LIMITS = { questions: 100, label: 120, option: 75, accepted: 20, options_min: 2, options_max: 6, accepted_max: 4, time_min: 5, time_max: 240, time_min_typed: 20 } as const;
+export const GAME_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const GAME_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+
+export interface GameIssue {
+  code: string;
+  message: string;
+  block_id?: string;
+}
+
+/** The kind of a game question, as the screens name it. A poll has no right answer; a quiz or typed answer may have 0 points. */
+export type GameKind = "quiz" | "multi" | "true_false" | "poll" | "type_answer";
+export function gameKindOf(q: Question): GameKind {
+  if (q.input === "text") return "type_answer";
+  if (q.answer === undefined || q.answer === null) return "poll";
+  if (q.input === "multi_select") return "multi";
+  const labels = (q.options ?? []).map((o) => o.label.trim().toLowerCase());
+  return labels.length === 2 && labels.includes("đúng") && labels.includes("sai") ? "true_false" : "quiz";
+}
+
+/** The questions of a game (the blocks that are questions, in reading order). A game config has no groups, so no flattening is needed. */
+export const gameQuestions = (cfg: FormConfig): Question[] => cfg.blocks.filter((b): b is Question => b.type === "question");
+
+/** Rules of a game config, run when it is published. Returns the issues (empty = fine). Image files are checked apart (they need the database): `checkGameFiles` in `modules/game/files.ts`. */
+export function checkGame(cfg: FormConfig): GameIssue[] {
+  const issues: GameIssue[] = [];
+  const add = (code: string, message: string, block_id?: string) => issues.push({ code, message, block_id });
+  const qs: Question[] = [];
+  for (const b of cfg.blocks) {
+    if (b.type === "group" || b.type === "page_break") add("game_flat", "Game chỉ có các câu hỏi liền nhau, không dùng nhóm hay ngắt trang.", b.id);
+    else if (b.type === "question") qs.push(b as Question);
+  }
+  if (qs.length === 0) add("game_empty", "Game chưa có câu hỏi nào.");
+  if (qs.length > GAME_LIMITS.questions) add("game_too_many", `Game tối đa ${GAME_LIMITS.questions} câu.`);
+  const seen = new Set<string>();
+  for (const q of qs) {
+    const bad = (code: string, message: string) => add(code, `Câu "${q.label || q.id}": ${message}`, q.id);
+    if (seen.has(q.id)) bad("game_duplicate_id", "mã câu bị trùng.");
+    seen.add(q.id);
+    if (q.show_if || q.reveal) bad("game_condition", "game không dùng điều kiện hiện hay ẩn.");
+    if (q.column_id) bad("game_column", "game không nối vào cột bảng.");
+    if (!["single_select", "multi_select", "text"].includes(q.input)) {
+      bad("game_input", "loại câu này chưa dùng được trong game.");
+      continue;
+    }
+    if (!q.label.trim()) bad("game_label", "câu hỏi chưa có nội dung.");
+    else if (q.label.length > GAME_LIMITS.label) bad("game_label", `câu hỏi tối đa ${GAME_LIMITS.label} ký tự.`);
+    const typed = q.input === "text";
+    const time = q.time_limit ?? GAME_DEFAULTS.time_limit;
+    if (time < (typed ? GAME_LIMITS.time_min_typed : GAME_LIMITS.time_min) || time > GAME_LIMITS.time_max) bad("game_time", typed ? "thời gian từ 20 đến 240 giây." : "thời gian từ 5 đến 240 giây.");
+    const points = q.points_mode ?? GAME_DEFAULTS.points_mode;
+    const hasAnswer = q.answer !== undefined && q.answer !== null;
+    if (typed) {
+      const list = Array.isArray(q.answer) ? q.answer : [];
+      if (list.length < 1 || list.length > GAME_LIMITS.accepted_max || !list.every((x) => typeof x === "string" && x.trim() !== "" && x.length <= GAME_LIMITS.accepted)) bad("game_answer", `cần 1 đến ${GAME_LIMITS.accepted_max} đáp án chấp nhận, mỗi đáp án tối đa ${GAME_LIMITS.accepted} ký tự.`);
+      continue;
+    }
+    const opts = q.options ?? [];
+    if (opts.length < GAME_LIMITS.options_min || opts.length > GAME_LIMITS.options_max) bad("game_options", `cần từ ${GAME_LIMITS.options_min} đến ${GAME_LIMITS.options_max} đáp án.`);
+    const ids = new Set<string>();
+    for (const o of opts) {
+      if (!o.id) bad("game_option_id", "mỗi đáp án cần một mã.");
+      else if (ids.has(o.id)) bad("game_option_id", "mã đáp án bị trùng.");
+      else ids.add(o.id);
+      if (o.label.length > GAME_LIMITS.option) bad("game_option_label", `đáp án tối đa ${GAME_LIMITS.option} ký tự.`);
+    }
+    if (hasAnswer) {
+      const list = Array.isArray(q.answer) ? q.answer : [q.answer];
+      const known = list.length > 0 && list.every((x) => typeof x === "string" && ids.has(x));
+      if (q.input === "single_select" && (Array.isArray(q.answer) || !known)) bad("game_answer", "chọn một đáp án đúng trong các đáp án của câu.");
+      else if (q.input === "multi_select" && !known) bad("game_answer", "chọn ít nhất một đáp án đúng trong các đáp án của câu.");
+    } else if (points !== 0) bad("game_points", "câu có điểm phải có đáp án đúng. Câu bình chọn dùng mức 0 điểm.");
+  }
+  return issues;
 }

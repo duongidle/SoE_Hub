@@ -1,0 +1,29 @@
+meta {
+  name: game.room.end
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/end
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "seq": 1,
+    "cancel": false
+  }
+}
+
+docs {
+  Kết thúc phòng sớm hoặc huỷ (`cancel`). Phòng chơi thử bị xoá ngay.
+  Quyền: `form:form:create`.
+}

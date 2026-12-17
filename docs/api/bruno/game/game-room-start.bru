@@ -1,0 +1,28 @@
+meta {
+  name: game.room.start
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/start
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "seq": 0
+  }
+}
+
+docs {
+  Từ sảnh sang câu 1 (cần ít nhất một người chơi).
+  Quyền: `form:form:create`.
+}

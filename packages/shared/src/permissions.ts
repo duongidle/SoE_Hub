@@ -80,6 +80,7 @@ export const PERMISSIONS = {
   "datahub:template:write": "Tạo và sửa bảng template Quản lý Deal (Manager cho cây, Leader cho team)",
   "form:form:create": "Tạo form",
   "form:response:submit": "Điền và gửi form (người điền)",
+  "game:room:play": "Vào phòng game và chơi (mọi thành viên, không phải Guest)",
   "knowledge:article:read": "Đọc Knowledge",
   "knowledge:article:post": "Đăng bài Knowledge",
   "knowledge:article:review": "Duyệt Knowledge",
@@ -101,7 +102,7 @@ export function isPermission(s: string): s is Permission {
 /** Every signed-in person, guests included (module1 section 3.4). */
 const SIGNED_IN: Permission[] = ["system:whoami", "system:setting:read", "file:read", "file:write", "events:subscribe", "auth:self", "notification:read", "notification:manage", "form:response:submit", "feedback:feedback:read", "feedback:feedback:write"];
 /** Every signed-in person except guests. */
-const MEMBER: Permission[] = [...SIGNED_IN, "docs:read", "org:member:read", "knowledge:article:read", "aihub:skill:read", "datahub:datahub:use", "onboarding:path:read", "automation:automation:use"];
+const MEMBER: Permission[] = [...SIGNED_IN, "docs:read", "org:member:read", "knowledge:article:read", "aihub:skill:read", "datahub:datahub:use", "onboarding:path:read", "automation:automation:use", "game:room:play"];
 /** Work every member role can do with their own data (module1 section 3.2). */
 const OWN_WORK: Permission[] = ["deal:deal:read", "datahub:datahub:create", "form:form:create", "knowledge:article:post", "aihub:skill:post", "workspace:task:read", "workspace:task:write", "workspace:list:read", "workspace:list:write"];
 

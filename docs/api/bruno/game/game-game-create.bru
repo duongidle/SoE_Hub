@@ -1,0 +1,28 @@
+meta {
+  name: game.game.create
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/games
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "Quiz sản phẩm tháng 12"
+  }
+}
+
+docs {
+  Tạo game mới (form loại game, chưa có câu hỏi). Soạn bằng form.form.save_draft, phát hành bằng form.form.publish.
+  Quyền: `form:form:create`.
+}

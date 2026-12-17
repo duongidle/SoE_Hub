@@ -6,6 +6,8 @@ import type { Audience } from "../core/events";
 export const SSE_CHANNEL = "soe_sse";
 /** Cache-clearing messages for the api processes (metrics answer cache); never sent to clients. */
 export const CACHE_CHANNEL = "soe_metric_cache";
+/** Live game signals (Module 14): sent by `pg_notify` inside the command, never through the outbox. */
+export const GAME_CHANNEL = "soe_game";
 
 export interface SseSignal {
   id: string;
@@ -19,6 +21,8 @@ export interface SseSignal {
 
 type Listener = (s: SseSignal) => void;
 type CacheListener = (message: unknown) => void;
+/** A game signal (`modules/game/state.ts` `GameSignal`), or `null` when the listening connection was lost and came back: signals sent meanwhile are gone, every stream tells its client to reload. */
+type GameListener = (signal: Record<string, unknown> | null) => void;
 
 /**
  * Receives signals published by the worker (`pg_notify`) and fans them out to open SSE connections in this process.
@@ -28,6 +32,8 @@ export class SseHub {
   private client: pg.Client | null = null;
   private readonly listeners = new Map<string, Listener>();
   private readonly cacheListeners = new Set<CacheListener>();
+  private readonly gameListeners = new Set<GameListener>();
+  private connectedOnce = false;
   private stopped = false;
   private retryTimer: NodeJS.Timeout | null = null;
 
@@ -46,6 +52,12 @@ export class SseHub {
   subscribeCache(fn: CacheListener): () => void {
     this.cacheListeners.add(fn);
     return () => this.cacheListeners.delete(fn);
+  }
+
+  /** Listens to the game signals of every room (a stream picks its own room). Called with `null` after the connection came back. */
+  subscribeGame(fn: GameListener): () => void {
+    this.gameListeners.add(fn);
+    return () => this.gameListeners.delete(fn);
   }
 
   get size(): number {
@@ -67,6 +79,15 @@ export class SseHub {
           for (const fn of this.cacheListeners) fn(m);
         } catch (e) {
           this.log.warn({ err: e }, "bad cache payload");
+        }
+        return;
+      }
+      if (msg.channel === GAME_CHANNEL) {
+        try {
+          const s = JSON.parse(msg.payload) as Record<string, unknown>;
+          for (const fn of this.gameListeners) fn(s);
+        } catch (e) {
+          this.log.warn({ err: e }, "bad game payload");
         }
         return;
       }
@@ -94,6 +115,9 @@ export class SseHub {
     await client.connect();
     await client.query(`LISTEN ${SSE_CHANNEL}`);
     await client.query(`LISTEN ${CACHE_CHANNEL}`);
+    await client.query(`LISTEN ${GAME_CHANNEL}`);
+    if (this.connectedOnce) for (const fn of this.gameListeners) fn(null);
+    this.connectedOnce = true;
     // Notifications sent while this connection was down are lost: drop every cached answer rather than serve a stale one.
     for (const fn of this.cacheListeners) fn({ all: true });
     this.client = client;

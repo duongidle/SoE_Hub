@@ -1,0 +1,28 @@
+meta {
+  name: game.room.lock
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/lock
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "locked": true
+  }
+}
+
+docs {
+  Khoá hoặc mở cửa vào phòng.
+  Quyền: `form:form:create`.
+}

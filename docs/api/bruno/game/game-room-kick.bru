@@ -1,0 +1,28 @@
+meta {
+  name: game.room.kick
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/kick
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "user_id": "{{userId}}"
+  }
+}
+
+docs {
+  Mời một người chơi ra khỏi phòng. Người đó không vào lại được.
+  Quyền: `form:form:create`.
+}

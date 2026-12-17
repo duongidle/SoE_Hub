@@ -1,0 +1,28 @@
+meta {
+  name: game.room.reveal
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/reveal
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "seq": 1
+  }
+}
+
+docs {
+  Đóng câu đang hỏi, chấm và công bố đáp án.
+  Quyền: `form:form:create`.
+}
