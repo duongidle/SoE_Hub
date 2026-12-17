@@ -12,8 +12,8 @@ import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, T
 import { conditionSegs, enumLabel, ENUM_LABELS, opInfo, plain, type Lookups } from "./describe";
 import { FormulaInput } from "./formula-input";
 import { kindOfRef, refOf, useScope, useScopeItems, VarInput, VarPicker } from "./variables";
-import { ChoiceSelect, DateVarInput, FieldHead, TypedValue, ValueBox, VarSelect, dateKindOf, dateKindOfColumn } from "./value-box";
-import { entryOf, fixedChoicesOf, keepOp, kindOfColumn, opsOf, sameKind, TEXT_KIND, wantOfKey } from "./field-kinds";
+import { ChoiceSelect, DateVarInput, FieldHead, RefSelect, TypedValue, ValueBox, VarSelect, dateKindOf, dateKindOfColumn } from "./value-box";
+import { DEAL_LINK, entryOf, fixedChoicesOf, keepOp, kindOfColumn, opsOf, sameKind, TEXT_KIND, wantOfKey } from "./field-kinds";
 import { isShown } from "./shown-when";
 
 type Obj = Record<string, unknown>;
@@ -25,13 +25,13 @@ const LABELS: Record<string, string> = {
   unit: "Đơn vị", at_time: "Giờ chạy (hh:mm)", more: "Mốc thêm (tối đa 4)", frequency: "Tần suất", minute: "Phút", time: "Giờ (hh:mm)", weekday: "Thứ", day_of_month: "Ngày trong tháng",
   sample: "JSON mẫu (dán để chọn biến)", sync: "Chạy đồng bộ", idempotency_field: "Trường chống chạy trùng", match: "Khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
   formula: "Công thức", source: "Lặp theo", list: "Danh sách", count: "Số lần", mode: "Kiểu", until: "Chạy tiếp lúc", variables: "Biến", name: "Tên", value: "Giá trị", status: "Trạng thái",
-  message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Mã dòng", key_column: "Cột khoá", external_id: "Mã ngoài", participants: "Người tham gia",
+  message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Dòng", key_column: "Cột khoá", external_id: "Mã ngoài", participants: "Người tham gia",
   email: "Email", role: "Vai trò", revenue_percent: "% doanh thu", com_percent: "% com", reference: "Nội dung chuyển khoản", payer_name: "Tên người chuyển", account_no: "Số tài khoản",
-  tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Mã đợt", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
-  due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Mã việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
+  tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Đợt thanh toán", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
+  due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
   method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC (cần chọn Kết nối)",
   response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Giới hạn thời gian (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
-  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Mã đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp khi có nhiều thông báo", over: "Gộp khi nhiều hơn (thông báo)",
+  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp khi có nhiều thông báo", over: "Gộp khi nhiều hơn (thông báo)",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
   "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
 };
@@ -113,8 +113,9 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   if (fixed) return <ChoiceSelect options={fixed} value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   // Data of an earlier step, never typed: the list a loop goes through, the id of a row / task / instalment.
   if (k === "list" && ctx.type === "logic.loop") return <VarSelect value={str} onChange={onChange} want="list" label={label} required={required} />;
-  const want = wantOfKey(k);
-  if (want) return <VarSelect value={str} onChange={(v) => onChange(v === undefined && required ? "" : v)} want={want} label={label} required={required} />;
+  const want = wantOfKey(k, ctx.parent);
+  if (want) return <RefSelect value={str} onChange={(v) => onChange(v === undefined && required ? "" : v)} want={want} label={label} required={required} />;
+  if (k === "link" && ctx.type === "notify.send") return <LinkInput value={str} onChange={(v) => onChange(v === "" ? undefined : v)} label={label} />;
   if (k === "table_id" || k === "row_table_id") return <TablePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "list_id") return <ListPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "template_id") return <TemplatePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
@@ -187,6 +188,17 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
       {props.map(([k, s]) => {
         // "Tạo việc": the table and the row it hangs on go together in one fold, closed until used.
         if (ctx.type === "task.create" && k === "row_id") return null;
+        // "Gửi thông báo": the thing to do is optional; its fields show once a kind is chosen.
+        if (ctx.type === "notify.send" && k === "action") return <ActionFold key={k} schema={s} value={asObj(value[k])} onChange={(v) => set(k, v)} ctx={ctx} error={errors?.[k]} />;
+        // The row of a recipient (the deal of the trigger) is told as one line, without a label of its own.
+        if (ctx.type === "notify.send" && k === "row_id") {
+          return (
+            <div key={k} className="flex flex-col gap-1">
+              <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />
+              {errors?.[k] && <span role="alert" className="text-xs text-bad">{errors[k]}</span>}
+            </div>
+          );
+        }
         if (ctx.type === "task.create" && k === "row_table_id") {
           const hung = ["row_table_id", "row_id"].filter((x) => schema.properties?.[x]);
           return (
@@ -225,6 +237,43 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
       })}
     </div>
   );
+}
+
+/** "Gắn việc cần xử lý (tuỳ chọn)": a fold; with no kind chosen there is no action at all (nothing is saved). */
+function ActionFold({ schema, value, onChange, ctx, error }: { schema: JsonSchema; value: Obj; onChange: (v: unknown) => void; ctx: Ctx; error?: string }) {
+  const ro = !!useScope()?.readOnly;
+  const kinds = schema.properties?.object_type?.enum ?? [];
+  const chosen = text(value.object_type);
+  return (
+    <FoldGroup title="Gắn việc cần xử lý (tuỳ chọn)" startOpen={chosen !== "" || !!error}>
+      <Field label="Loại việc">
+        <Select value={chosen} onChange={(e) => onChange(e.target.value === "" ? undefined : { ...value, object_type: e.target.value })} aria-label="Loại việc" disabled={ro}>
+          <option value="">Không gắn</option>
+          {kinds.map((e) => <option key={e} value={e}>{enumLabel(e)}</option>)}
+        </Select>
+      </Field>
+      {chosen !== "" && isShown(ctx.type, "object_id", value) && (
+        <Field label={labelOf(ctx.type, "object_id")} required error={error} flag={!!error}>
+          <FieldInput k="object_id" schema={schema.properties!.object_id!} value={value.object_id} onChange={(v) => onChange({ ...value, object_id: v })} ctx={{ ...ctx, parent: value }} required />
+        </Field>
+      )}
+    </FoldGroup>
+  );
+}
+
+/** A link of a notice: a path to the page of the Deals table is told as a name; the raw path shows only once the person asks to change it or typed their own. */
+function LinkInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const ro = !!useScope()?.readOnly;
+  const [raw, setRaw] = useState(false);
+  if (DEAL_LINK.test(value) && !raw) {
+    return (
+      <div className="flex items-center gap-2 text-sm" data-testid="link-line" aria-label={label}>
+        <span className="rounded-full border border-primary-border bg-primary-soft px-2 text-xs leading-[18px] text-primary">Trang Quản lý Deal</span>
+        {!ro && <button type="button" onClick={() => setRaw(true)} data-testid="link-change" className="text-xs font-medium text-primary hover:underline">Đổi</button>}
+      </div>
+    );
+  }
+  return <VarInput value={value} onChange={onChange} label={label} />;
 }
 
 /** A fold with a title: the fields inside show when it is open. */

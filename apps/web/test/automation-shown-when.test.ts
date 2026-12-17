@@ -25,5 +25,10 @@ describe("isShown", () => {
     expect(isShown("http.request", "body", { method: "POST", body_mode: "json" })).toBe(true);
     expect(isShown("http.request", "body", { method: "GET", body_mode: "json" })).toBe(false);
   });
+  it("notify: the instalment only after a kind of work is chosen", () => {
+    expect(isShown("notify.send", "object_id", {})).toBe(false);
+    expect(isShown("notify.send", "object_id", { object_type: "" })).toBe(false);
+    expect(isShown("notify.send", "object_id", { object_type: "deal_payment" })).toBe(true);
+  });
   it("other fields are always shown", () => { expect(isShown("logic.delay", "mode", {})).toBe(true); });
 });

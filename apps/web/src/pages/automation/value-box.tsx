@@ -1,13 +1,14 @@
 import { Braces, ListChecks, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input, Select } from "@/components/ui/form";
 import { DatePickerPanel, DatePopover, todayIso } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { fixedToFormula, formulaToFixed, pickerValue, shownDate, type DateKind } from "./date-text";
 import { FormulaInput } from "./formula-input";
-import { entryOf, joinChoices, splitChoices, withCurrent, type Choice, type Entry, type ValueKind, type Want } from "./field-kinds";
+import { entryOf, joinChoices, refPrefix, soleRef, splitChoices, withCurrent, type Choice, type Entry, type ValueKind, type Want } from "./field-kinds";
+import { varLabel } from "./describe";
 import { PersonPicker } from "./pickers";
-import { useScope, VarInput, VarPicker } from "./variables";
+import { fittingRefs, refOf, useScope, useScopeItems, VarInput, VarPicker } from "./variables";
 
 type Obj = Record<string, unknown>;
 
@@ -200,6 +201,37 @@ export function VarSelect({ value, onChange, want, label, required }: { value: s
       <div className="min-w-0 flex-1"><VarPicker variant="field" want={want} value={value} onPick={(n, p) => onChange(`{${n}.${p}}`)} /></div>
       {!ro && !required && value !== "" && (
         <button type="button" aria-label={`Bỏ ${label}`} title="Bỏ" data-testid="var-select-clear" onClick={() => onChange(undefined)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary"><X size={15} aria-hidden /></button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The row, the task or the instalment a step works on, picked from the data above (never typed). When exactly one thing fits (the deal the trigger is
+ * about) and the box is empty, it is filled in by itself and shown as one short line, "Của: Deal", with a small "Đổi" link; with several, a list of what fits.
+ * `autofill`: only for a box that must be filled (an optional one stays empty until the person picks).
+ */
+export function RefSelect({ value, onChange, want, label, required, autofill = required }: { value: string; onChange: (v: string | undefined) => void; want: Want; label: string; required?: boolean; autofill?: boolean }) {
+  const scope = useScope();
+  const items = useScopeItems(scope);
+  const ro = !!scope?.readOnly;
+  const sole = soleRef(fittingRefs(items, want).filter((c, i, all) => all.findIndex((x) => x.nodeId === c.nodeId && x.path === c.path) === i));
+  const soleValue = sole ? `{${sole.nodeId}.${sole.path}}` : "";
+  useEffect(() => {
+    if (!ro && autofill && value === "" && soleValue) onChange(soleValue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ro, autofill, value, soleValue]);
+  const ref = value && scope ? refOf(value) : null;
+  if (!ref || !scope) return <VarSelect value={value} onChange={onChange} want={want} label={label} required={required} />;
+  const l = varLabel(scope.flow, scope.lk, ref.nodeId, ref.path);
+  const node = scope.flow.nodes.find((n) => n.id === ref.nodeId);
+  const name = node?.type.startsWith("trigger.") ? l.field : l.s;
+  return (
+    <div className="flex items-center gap-2 text-sm" data-testid="ref-line" aria-label={label}>
+      <span className={cn("min-w-0 truncate", l.bad ? "text-bad" : "text-foreground")} title={l.s}>{refPrefix(want) && `${refPrefix(want)}: `}<span className="font-medium">{name}</span></span>
+      {!ro && <VarPicker variant="link" want={want} value={value} onPick={(n, p) => onChange(`{${n}.${p}}`)} />}
+      {!ro && !required && (
+        <button type="button" aria-label={`Bỏ ${label}`} title="Bỏ" data-testid="var-select-clear" onClick={() => onChange(undefined)} className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary"><X size={13} aria-hidden /></button>
       )}
     </div>
   );

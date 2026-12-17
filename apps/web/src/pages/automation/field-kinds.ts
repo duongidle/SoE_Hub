@@ -98,8 +98,21 @@ const ID_WANTS: Record<string, string[]> = {
   payment_id: ["payment_id", "strong_payment_id"],
   object_id: ["payment_id", "strong_payment_id"],
 };
-/** The `want` of a field by its key ("Mã dòng", "Mã việc", "Mã đợt"); undefined: any data. */
-export const wantOfKey = (key: string): Want | undefined => (ID_WANTS[key] ? { ids: ID_WANTS[key]! } : undefined);
+const DEAL_RECIPIENTS = new Set(["deal_leading", "deal_participants", "deal_leader"]);
+/** The `want` of a field by its key (the row, the task, the instalment); undefined: any data. `parent`: the object the field sits in (a recipient of a deal wants a deal, not any row). */
+export const wantOfKey = (key: string, parent?: Record<string, unknown>): Want | undefined => {
+  if (key === "row_id" && typeof parent?.kind === "string" && DEAL_RECIPIENTS.has(parent.kind)) return { ids: ["deal_id"] };
+  return ID_WANTS[key] ? { ids: ID_WANTS[key]! } : undefined;
+};
+/** The small word before the name of what is picked: "Của: Deal" for a row or deal; a task or an instalment is told by its own name ("Việc", "Đợt thanh toán"). */
+export const refPrefix = (want: Want | undefined): string => {
+  if (!want || typeof want === "string") return "Của";
+  return want.ids.includes("task_id") || want.ids.includes("payment_id") ? "" : "Của";
+};
+/** The one variable to fill in by itself: only when exactly one fits (with several the person chooses). */
+export const soleRef = <T,>(candidates: T[]): T | undefined => (candidates.length === 1 ? candidates[0] : undefined);
+/** A link to the page of the Deals table, which a sample puts in a notice: shown as a name, not as a path. */
+export const DEAL_LINK = /^\/quan-ly-deal\/[^/{}\s]+$/;
 
 /** Does a field handed on by an earlier step fit what the box wants. The element of a loop (`item`) fits an id (a loop over rows or tasks). */
 export function fieldFits(f: { path: string; type: string }, want: Want): boolean {

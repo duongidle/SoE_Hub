@@ -129,6 +129,11 @@ export const refOf = (value: string): { nodeId: string; path: string } | null =>
 const fitting = (fields: OutputField[], want: Want, needle: string): OutputField[] =>
   fields.flatMap((f) => (fieldFits(f, want) ? (!needle || f.label.toLowerCase().includes(needle) ? [f] : []) : f.children?.length ? fitting(f.children, want, needle) : []));
 
+/** Every variable above the node that fits what the box wants (flat), with the step it comes from. */
+export function fittingRefs(items: ScopeItem[], want: Want): { nodeId: string; path: string; trigger: boolean }[] {
+  return items.flatMap((it) => fitting(it.fields, want, "").map((f) => ({ nodeId: it.node.id, path: f.path, trigger: it.node.type.startsWith("trigger.") })));
+}
+
 const flat = (fields: OutputField[], needle: string): OutputField[] => fields.flatMap((f) => (f.children?.length ? [f, ...flat(f.children, needle)] : [f])).filter((f) => !needle || f.label.toLowerCase().includes(needle));
 
 /** The value the sample row gives a field (from the last trial run), and the sentence that says whose it is; null value: the sample has nothing there. */
@@ -163,7 +168,7 @@ function FieldTree({ fields, onPick, nodeId, sample, depth = 0 }: { fields: Outp
 }
 
 /** The "{ } Chèn dữ liệu" link: a list of the steps above the node, each with the fields it hands on, with a search box; with a sample row chosen, each field shows its value. */
-export function VarPicker({ onPick, variant = "icon", value, invalid, want }: { onPick: (nodeId: string, path: string) => void; variant?: "icon" | "field"; value?: string; invalid?: boolean; /** Offer only the data that fits (a list, a date, an id); "Hiện tất cả" opens the rest. */ want?: Want }) {
+export function VarPicker({ onPick, variant = "icon", value, invalid, want }: { onPick: (nodeId: string, path: string) => void; variant?: "icon" | "field" | "link"; value?: string; invalid?: boolean; /** Offer only the data that fits (a list, a date, an id); "Hiện tất cả" opens the rest. */ want?: Want }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const sample = useContext(SampleContext);
@@ -186,13 +191,15 @@ export function VarPicker({ onPick, variant = "icon", value, invalid, want }: { 
       }}
       label="Chọn dữ liệu"
       width="w-80"
-      align={variant === "icon" ? "end" : "start"}
+      align={variant === "icon" || variant === "link" ? "end" : "start"}
       trigger={
         // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
         variant === "icon" ? (
           <span ref={trig} role="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} data-testid="var-insert" aria-label="Chèn dữ liệu" title="Chèn dữ liệu" className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
             <Braces size={15} aria-hidden />
           </span>
+        ) : variant === "link" ? (
+          <span ref={trig} role="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} data-testid="var-change" className="cursor-pointer text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:underline">Đổi</span>
         ) : (
           <span ref={trig} role="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} data-testid="var-pick-field" aria-label="Chọn dữ liệu" className={cn("flex min-h-9 w-full cursor-pointer items-center gap-1 rounded-[9px] border bg-card px-3 text-sm hover:border-primary-border focus-visible:outline-none focus-visible:border-primary", invalid ? "border-bad" : "border-border")}>
             {pickedLabel ? <span className="max-w-full truncate rounded-full border border-primary-border bg-primary-soft px-2 text-xs leading-[18px] text-primary" title={pickedLabel.s} data-testid="var-chip">{pickedLabel.field}</span> : value ? <span className="truncate">{value}</span> : <span className="text-faint">Chọn dữ liệu</span>}

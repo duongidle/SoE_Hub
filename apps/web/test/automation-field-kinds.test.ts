@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryOf, fieldFits, fixedChoicesOf, joinChoices, keepOp, kindOfColumn, kindOfOutputType, opsOf, sameKind, splitChoices, wantOfKey, withCurrent } from "../src/pages/automation/field-kinds";
+import { entryOf, fieldFits, fixedChoicesOf, joinChoices, keepOp, kindOfColumn, kindOfOutputType, opsOf, sameKind, splitChoices, wantOfKey, withCurrent, soleRef, refPrefix, DEAL_LINK } from "../src/pages/automation/field-kinds";
 
 const select = (names: string[], type = "single_select") => kindOfColumn({ type, config: { options: names.map((name) => ({ name })) } });
 
@@ -66,5 +66,20 @@ describe("kind of a value (13K-E)", () => {
     expect(fieldFits({ path: "deal_id", type: "text" }, wantOfKey("row_id")!)).toBe(true);
     expect(fieldFits({ path: "item", type: "json" }, wantOfKey("row_id")!)).toBe(true);
     expect(fieldFits({ path: "deal_name", type: "text" }, wantOfKey("row_id")!)).toBe(false);
+  });
+  it("a recipient of a deal wants a deal; fills in only when exactly one fits (13K-I)", () => {
+    expect(wantOfKey("row_id", { kind: "deal_leading" })).toEqual({ ids: ["deal_id"] });
+    expect(wantOfKey("row_id", { kind: "column" })).toEqual({ ids: ["row_id", "deal_id"] });
+    expect(soleRef(["{t1.deal_id}"])).toBe("{t1.deal_id}");
+    expect(soleRef(["a", "b"])).toBeUndefined();
+    expect(soleRef([])).toBeUndefined();
+    expect(refPrefix(wantOfKey("task_id"))).toBe("");
+    expect(refPrefix(wantOfKey("payment_id"))).toBe("");
+    expect(refPrefix(wantOfKey("row_id"))).toBe("Của");
+  });
+  it("tells a link to the Deals page by name, a typed path stays raw", () => {
+    expect(DEAL_LINK.test("/quan-ly-deal/0355v2v7tChd39gjLcAxwy")).toBe(true);
+    expect(DEAL_LINK.test("/quan-ly-deal/{t1.deal_id}")).toBe(false);
+    expect(DEAL_LINK.test("/workhub/abc")).toBe(false);
   });
 });

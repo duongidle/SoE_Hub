@@ -15,6 +15,8 @@ const SHOWN_WHEN: Record<string, (value: Obj) => boolean> = {
   "trigger.schedule.time": (v) => v.frequency === "daily" || v.frequency === "weekly" || v.frequency === "monthly",
   "trigger.schedule.weekday": (v) => v.frequency === "weekly",
   "trigger.schedule.day_of_month": (v) => v.frequency === "monthly",
+  // "Gắn việc cần xử lý" is optional: the instalment is asked only once a kind of work is chosen.
+  "notify.send.object_id": (v) => typeof v.object_type === "string" && v.object_type !== "",
   // A GET sends no body; the kind of body only matters when there is one.
   "http.request.body_mode": (v) => (v.method ?? "GET") !== "GET",
   "http.request.body": (v) => (v.method ?? "GET") !== "GET" && (v.body_mode ?? "none") !== "none",

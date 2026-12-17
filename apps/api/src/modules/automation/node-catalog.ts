@@ -86,9 +86,9 @@ const JsonSample = z.unknown().optional();
 const f = (path: string, label: string, type: OutputType, extra: Partial<OutputField> = {}): OutputField => ({ path, label, type, ...extra });
 const tableId = (c: Record<string, unknown>): string | null => (typeof c.table_id === "string" ? c.table_id : null);
 const rowFields = (c: Record<string, unknown>): OutputField[] => [
-  f("row_id", "Mã dòng", "text"),
+  f("row_id", "Dòng", "text"),
   f("row_title", "Tên dòng", "text"),
-  f("row", "Dòng", "json", { dynamic: { kind: "table_columns", table_id: tableId(c) } }),
+  f("row", "Các cột của dòng", "json", { dynamic: { kind: "table_columns", table_id: tableId(c) } }),
 ];
 const changeFields = (c: Record<string, unknown>): OutputField[] => [
   ...rowFields(c),
@@ -116,9 +116,9 @@ def("trigger.row.changed", "trigger", rowTrigger("Dòng mới hoặc thay đổi
 def("trigger.row.deleted", "trigger", { ...rowTrigger("Dòng bị xoá", "Chạy khi một dòng bị xoá."), outputSchema: rowFields });
 
 const dealFields = (): OutputField[] => [
-  f("deal_id", "Mã deal", "text"),
+  f("deal_id", "Deal", "text"),
   f("deal_name", "Tên công ty của deal", "text"),
-  f("deal", "Deal", "json", { dynamic: { kind: "table_columns", table_id: null } }),
+  f("deal", "Các cột của deal", "json", { dynamic: { kind: "table_columns", table_id: null } }),
   f("status", "Trạng thái (nghĩa)", "text"),
   f("status_name", "Trạng thái (tên)", "text"),
 ];
@@ -132,7 +132,7 @@ def("trigger.deal.payment_confirmed", "trigger", {
   label: "Tiền về một đợt",
   description: "Chạy khi một đợt thanh toán được xác nhận.",
   config: z.object({}),
-  outputSchema: () => [...dealFields(), f("payment_id", "Mã đợt", "text"), f("amount", "Số tiền", "number")],
+  outputSchema: () => [...dealFields(), f("payment_id", "Đợt thanh toán", "text"), f("amount", "Số tiền", "number")],
 });
 def("trigger.deal.participants_changed", "trigger", {
   label: "Người tham gia deal đổi",
@@ -144,10 +144,10 @@ def("trigger.form.submitted", "trigger", {
   label: "Có phiếu nộp",
   description: "Chạy khi có người nộp một form.",
   config: z.object({ form_id: Id }),
-  outputSchema: () => [f("response_id", "Mã phiếu", "text"), f("answers", "Câu trả lời", "json"), f("score", "Điểm", "number"), f("submitter_id", "Người nộp", "person")],
+  outputSchema: () => [f("response_id", "Phiếu nộp", "text"), f("answers", "Câu trả lời", "json"), f("score", "Điểm", "number"), f("submitter_id", "Người nộp", "person")],
 });
 const taskFields = (): OutputField[] => [
-  f("task_id", "Mã việc", "text"),
+  f("task_id", "Việc", "text"),
   f("title", "Tiêu đề", "text"),
   f("status", "Trạng thái", "text"),
   f("assignee_id", "Người làm", "person"),
@@ -189,7 +189,7 @@ def("trigger.date_offset", "trigger", {
     more: z.array(z.object({ direction: z.enum(["before", "after"]), amount: z.number().int().min(0).max(3650), unit: z.enum(["minute", "hour", "day"]).default("day") })).max(4).default([]),
     condition: RowCondition,
   }),
-  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime"), f("date_vn", "Ngày của cột (dd/mm/yyyy)", "text"), f("offset_index", "Mốc thứ mấy (từ 0)", "number"), f("deal_id", "Mã deal (bảng Deals hoặc Đợt thanh toán)", "text"), f("deal_name", "Tên công ty của deal", "text")],
+  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime"), f("date_vn", "Ngày của cột (dd/mm/yyyy)", "text"), f("offset_index", "Mốc thứ mấy (từ 0)", "number"), f("deal_id", "Deal", "text"), f("deal_name", "Tên công ty của deal", "text")],
 });
 def("trigger.schedule", "trigger", {
   label: "Lịch định kỳ",
@@ -293,7 +293,7 @@ def("data.row.upsert", "data", {
   config: z.object({ table_id: Id, key_column: Text, values: Values }),
   outputSchema: (c) => [...rowFields(c), f("created", "Là dòng mới", "boolean")],
 });
-def("data.row.delete", "data", { label: "Xoá dòng", description: "Xoá một dòng.", config: z.object({ table_id: Id, row_id: Var }), outputSchema: () => [f("row_id", "Mã dòng", "text")] });
+def("data.row.delete", "data", { label: "Xoá dòng", description: "Xoá một dòng.", config: z.object({ table_id: Id, row_id: Var }), outputSchema: () => [f("row_id", "Dòng", "text")] });
 
 // deal
 def("deal.upsert", "deal", {
@@ -306,7 +306,7 @@ def("deal.upsert", "deal", {
     /** Replaces the people of the deal when not empty (by email); the cap of the % com still holds. Percent as people write it, 0-100. */
     participants: z.array(z.object({ email: Var, role: z.string().trim().min(1).max(40).optional(), revenue_percent: z.number().min(0).max(100).optional(), com_percent: z.number().min(0).max(100).optional() })).default([]),
   }),
-  outputSchema: () => [f("deal_id", "Mã deal", "text"), f("created", "Là deal mới", "boolean")],
+  outputSchema: () => [f("deal_id", "Deal", "text"), f("created", "Là deal mới", "boolean")],
 });
 def("payment.match", "deal", {
   label: "Gợi ý ghép tiền về",
@@ -329,7 +329,7 @@ def("payment.confirm", "deal", {
     account_no: Var.optional(),
     reference: Var.optional(),
   }),
-  outputSchema: () => [f("payment_id", "Mã đợt", "text"), f("confirmed", "Đã xác nhận", "boolean"), f("receipt_id", "Mã dòng Tiền về", "text"), f("won", "Deal thành Won", "boolean")],
+  outputSchema: () => [f("payment_id", "Đợt thanh toán", "text"), f("confirmed", "Đã xác nhận", "boolean"), f("receipt_id", "Dòng Tiền về", "text"), f("won", "Deal thành Won", "boolean")],
 });
 
 // workhub
@@ -345,7 +345,7 @@ def("task.create", "workhub", {
     row_table_id: Id.optional(),
     row_id: Var.optional(),
   }),
-  outputSchema: () => [f("task_id", "Mã việc", "text")],
+  outputSchema: () => [f("task_id", "Việc", "text")],
 });
 def("task.apply_template", "workhub", {
   label: "Áp mẫu list vào dòng",
@@ -353,8 +353,8 @@ def("task.apply_template", "workhub", {
   config: z.object({ template_id: Id, row_table_id: Id, row_id: Var, assignee_id: z.string().trim().min(1).optional() }),
   outputSchema: () => [f("task_ids", "Các việc đã tạo", "list"), f("count", "Số việc", "number")],
 });
-def("task.set_status", "workhub", { label: "Đổi trạng thái việc", description: "Đổi trạng thái của một việc.", config: z.object({ task_id: Var, status: Text, reason: z.string().optional() }), outputSchema: () => [f("task_id", "Mã việc", "text"), f("status", "Trạng thái", "text")] });
-def("comment.create", "workhub", { label: "Bình luận", description: "Thêm một bình luận vào việc.", config: z.object({ task_id: Var, body: Text }), outputSchema: () => [f("comment_id", "Mã bình luận", "text")] });
+def("task.set_status", "workhub", { label: "Đổi trạng thái việc", description: "Đổi trạng thái của một việc.", config: z.object({ task_id: Var, status: Text, reason: z.string().optional() }), outputSchema: () => [f("task_id", "Việc", "text"), f("status", "Trạng thái", "text")] });
+def("comment.create", "workhub", { label: "Bình luận", description: "Thêm một bình luận vào việc.", config: z.object({ task_id: Var, body: Text }), outputSchema: () => [f("comment_id", "Bình luận", "text")] });
 
 // notify, operation
 def("notify.send", "notify", {
