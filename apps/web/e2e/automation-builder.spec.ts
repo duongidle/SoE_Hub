@@ -181,3 +181,36 @@ test("điều kiện dạng thẻ: một thẻ mở, và/hoặc, lỗi sau khi r
   await expect(page.getByTestId("rule-summary")).toHaveCount(2);
   await expect(page.getByTestId("rule-join")).toContainText("hoặc");
 });
+
+test("ô ngày tự mở lịch dưới ô: chọn ngày, chọn giờ, lưu và mở lại vẫn đúng", async () => {
+  const page = s.page;
+  await page.getByTestId("edge-plus").last().click();
+  await page.getByTestId("node-list").getByRole("textbox").fill("Trì hoãn");
+  await page.getByTestId("node-list").getByText("Trì hoãn").first().click();
+  await page.getByRole("combobox", { name: /Kiểu/ }).click();
+  await page.getByRole("option", { name: "Chờ tới một giờ" }).click();
+  // Bấm vào chính ô: lịch hiện ngay dưới ô, không có nút lịch riêng.
+  await page.getByTestId("date-field").locator("[contenteditable]").click();
+  await expect(page.getByTestId("date-picker")).toBeVisible();
+  await page.getByTestId("date-picker").getByLabel(/^\d{2}\/\d{2}\/\d{4}$/).nth(24).click();
+  await page.getByTestId("date-time").click();
+  await page.getByRole("option", { name: "08:30" }).click();
+  await expect(page.getByTestId("date-field")).toContainText(/\d{2}\/\d{2}\/\d{4} 08:30/);
+  const shown = ((await page.getByTestId("date-field").innerText()) ?? "").trim();
+  // Esc đóng lịch, không đóng panel (đợi danh sách giờ đóng hẳn: nó là lớp trên cùng cho tới lúc đó).
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("date-picker")).toHaveCount(0);
+  await expect(page.getByTestId("node-panel")).toBeVisible();
+  await expect(page.getByText(/Đã lưu/).first()).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByTestId("flow-node").filter({ hasText: "Chờ tới" }).click();
+  await expect(page.getByTestId("date-field")).toContainText(shown);
+  // Gõ tay dd/mm/yyyy vẫn được và lịch nhảy tới ngày đó.
+  const box = page.getByTestId("date-field").locator("[contenteditable]");
+  await box.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("15/01/2027 09:00");
+  await expect(page.getByTestId("date-picker")).toContainText("Tháng 1/2027");
+});

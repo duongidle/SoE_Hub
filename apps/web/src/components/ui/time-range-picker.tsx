@@ -59,7 +59,7 @@ function Nav({ title, onPrev, onNext, prevLabel, nextLabel, hidePrev, hideNext }
   );
 }
 
-function MonthCalendar({ year, month, from, to, onPick, onPrev, onNext, nextPhoneOnly }: { year: number; month: number; from: string | null; to: string | null; onPick: (iso: string) => void; onPrev?: () => void; onNext?: () => void; nextPhoneOnly?: boolean }) {
+export function MonthCalendar({ year, month, from, to, onPick, onPrev, onNext, nextPhoneOnly }: { year: number; month: number; from: string | null; to: string | null; onPick: (iso: string) => void; onPrev?: () => void; onNext?: () => void; nextPhoneOnly?: boolean }) {
   const arrow = "!min-h-7 !min-w-7 !px-0 sm:!min-h-7";
   return (
     <div className="flex min-w-0 flex-1 flex-col">

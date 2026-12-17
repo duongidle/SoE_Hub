@@ -1,4 +1,5 @@
-import { CalendarDays } from "lucide-react";
+import { useRef, useState } from "react";
+import { DatePickerPanel, DatePopover, todayIso } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { fixedToFormula, formulaToFixed, pickerValue, shownDate, type DateKind } from "./date-text";
 import { FormulaInput } from "./formula-input";
@@ -16,25 +17,38 @@ export function dateKindOf(type: string, key: string, format?: string): DateKind
 }
 export const dateKindOfColumn = (columnType: string | undefined): DateKind | undefined => (columnType === "date" ? "date" : columnType === "datetime" ? "datetime" : undefined);
 
-/** A text field that takes variables and, for a date, also opens the calendar. A picked day is kept as yyyy-mm-dd (a date-time as yyyy-mm-ddThh:mm) and shown as dd/mm/yyyy. */
+/**
+ * A text field that takes variables and knows it is a date: focus or a click on the field opens the calendar under it (a time list too for a date-time).
+ * A picked day is kept as yyyy-mm-dd (a date-time as yyyy-mm-ddThh:mm) and shown as dd/mm/yyyy; typing dd/mm/yyyy works as before, and a day picked over a variable replaces it.
+ */
 export function DateVarInput({ value, onChange, label, kind, placeholder }: { value: string; onChange: (v: string) => void; label: string; kind: DateKind; placeholder?: string }) {
   const ro = !!useScope()?.readOnly;
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const picked = pickerValue(kind, value);
+  const day = picked ? picked.slice(0, 10) : null;
+  const time = picked.length > 10 ? picked.slice(11, 16) : "00:00";
+  const openOnField = (e: React.SyntheticEvent) => { if (!ro && (e.target as Element).closest("[contenteditable]")) setOpen(true); };
   return (
-    <div className="flex items-start gap-1.5">
-      <div className="min-w-0 flex-1"><VarInput value={shownDate(value)} onChange={onChange} label={label} placeholder={placeholder ?? (kind === "date" ? "dd/mm/yyyy" : "dd/mm/yyyy hh:mm")} /></div>
-      <span className={cn("relative inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground", !ro && "hover:border-primary-border hover:text-primary")}>
-        <CalendarDays size={16} aria-hidden />
-        <input
-          type={kind === "date" ? "date" : "datetime-local"}
-          data-testid="date-pick"
-          aria-label={`Chọn ngày: ${label}`}
-          disabled={ro}
-          value={pickerValue(kind, value)}
-          onChange={(e) => { if (e.target.value) onChange(e.target.value); }}
-          className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
-        />
-      </span>
-    </div>
+    <DatePopover
+      open={open && !ro}
+      onOpenChange={setOpen}
+      label={label}
+      keepOpenOn={box}
+      anchor={
+        <div ref={box} data-testid="date-field" onFocusCapture={openOnField} onClick={openOnField}>
+          <VarInput value={shownDate(value)} onChange={onChange} label={label} placeholder={placeholder ?? (kind === "date" ? "dd/mm/yyyy" : "dd/mm/yyyy hh:mm")} />
+        </div>
+      }
+    >
+      <DatePickerPanel
+        day={day}
+        time={kind === "datetime" ? time : undefined}
+        onPick={(iso) => { onChange(kind === "date" ? iso : `${iso}T${time}`); if (kind === "date") setOpen(false); }}
+        onTime={kind === "datetime" ? (t) => onChange(`${day ?? todayIso()}T${t}`) : undefined}
+        onDone={() => setOpen(false)}
+      />
+    </DatePopover>
   );
 }
 
