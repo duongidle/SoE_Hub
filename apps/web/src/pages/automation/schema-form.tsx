@@ -231,7 +231,7 @@ function FoldGroup({ title, startOpen, children }: { title: string; startOpen: b
   return (
     <div className="flex flex-col gap-3" data-testid="fold-group">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 self-start text-xs font-medium text-muted-foreground hover:text-primary">
-        <ChevronDown size={13} aria-hidden className={cn("transition-transform", !open && "-rotate-90")} />
+        <ChevronDown size={13} aria-hidden className={cn(!open && "-rotate-90")} />
         {title}
       </button>
       {open && children}

@@ -1,6 +1,6 @@
 import { CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { pickerValue, shownDate, type DateKind } from "./date-text";
+import { fixedToFormula, formulaToFixed, pickerValue, shownDate, type DateKind } from "./date-text";
 import { FormulaInput } from "./formula-input";
 import { useScope, VarInput } from "./variables";
 
@@ -59,7 +59,7 @@ export function ValueBox({ value, onChange, title, label, date, required, error,
               aria-pressed={formula}
               aria-label={formula ? "Nhập giá trị" : "Dùng công thức"}
               title={formula ? "Nhập giá trị" : "Dùng công thức"}
-              onClick={() => onChange(formula ? { mode: "fixed", value: shown } : { mode: "formula", formula: shown })}
+              onClick={() => onChange(formula ? { mode: "fixed", value: formulaToFixed(shown) } : { mode: "formula", formula: fixedToFormula(shown, date) })}
               className={cn("inline-flex h-6 min-w-7 items-center justify-center rounded-md px-1.5 font-mono text-xs font-semibold", formula ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")}
             >
               fx

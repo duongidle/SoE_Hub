@@ -26,3 +26,45 @@ export function pickerValue(kind: DateKind, v: string): string {
   if (m && d && Number(m[4]) < 24 && Number(m[5]) < 60) return `${d}T${p2(m[4]!)}:${m[5]}`;
   return day ? `${day}T00:00` : "";
 }
+
+const VARIABLE = /\{([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\}/g;
+const quoted = (s: string) => `"${s.replace(/"/g, '""')}"`;
+
+/**
+ * The formula that gives the same value as a fixed one, for the "fx" switch: a day becomes DATE(y, m, d); a date-time with a time stays the
+ * quoted text (the formula language has no date-time constructor); a number stays a number; a text is quoted, its variables become references
+ * joined with &; nothing stays nothing.
+ */
+export function fixedToFormula(value: string, kind?: DateKind): string {
+  const s = value.trim();
+  if (s === "") return "";
+  const only = /^\{([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\}$/.exec(s);
+  if (only) return `[${only[1]}.${only[2]}]`;
+  if (kind && !s.includes("{")) {
+    const day = parseLocaleDate(s);
+    if (day) return `DATE(${Number(day.slice(0, 4))}, ${Number(day.slice(5, 7))}, ${Number(day.slice(8, 10))})`;
+    const picked = pickerValue(kind, s);
+    if (picked) return quoted(picked);
+  }
+  if (!s.includes("{") && /^-?\d+(\.\d+)?$/.test(s) && String(Number(s)) === s) return s;
+  const parts: string[] = [];
+  let at = 0;
+  for (const m of s.matchAll(VARIABLE)) {
+    if (m.index > at) parts.push(quoted(s.slice(at, m.index)));
+    parts.push(`[${m[1]}.${m[2]}]`);
+    at = m.index + m[0].length;
+  }
+  if (at < s.length) parts.push(quoted(s.slice(at)));
+  return parts.join(" & ");
+}
+
+/** The fixed value a formula stands for, when it is one of the shapes `fixedToFormula` makes (a day, a quoted text, a single reference); otherwise the formula text is kept. */
+export function formulaToFixed(formula: string): string {
+  const s = formula.trim();
+  const d = /^DATE\(\s*(\d{1,4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)$/i.exec(s);
+  if (d) return `${d[1]!.padStart(4, "0")}-${d[2]!.padStart(2, "0")}-${d[3]!.padStart(2, "0")}`;
+  const q = /^"((?:[^"]|"")*)"$/.exec(s);
+  if (q) return q[1]!.replace(/""/g, '"');
+  const r = /^\[([A-Za-z][A-Za-z0-9_-]{0,31})\.([A-Za-z0-9_.[\]-]+)\]$/.exec(s);
+  return r ? `{${r[1]}.${r[2]}}` : s;
+}
