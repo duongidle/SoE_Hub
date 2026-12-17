@@ -88,14 +88,15 @@ function StepCard({ id }: NodeProps) {
   const segs = c.describe(id, true);
   const full = plain(c.describe(id));
   const summary = plain(segs);
-  // The name a person gave; without one the card's name is the short sentence of the step (or the kind's name when the step is still empty).
+  // Always the same shape: the name is what the person gave, or else the kind of step; the line under it is the kind when the step is named,
+  // or else the short sentence of what the step does (empty while the step has nothing set).
   const named = !!node.label && node.label !== id;
   const title = c.title(id);
   const placeholder = segs.length === 1 && segs[0]!.k === "dim";
-  const heading = !isTrigger && !named && !placeholder && summary && summary !== "…" ? summary : title;
+  const heading = title;
   const kind = def?.label ?? "Bước";
-  // The line under the name is the kind of step (Base's cards); a trigger that is named like its kind shows what it waits for instead.
-  const sub = kind !== heading ? kind : isTrigger && summary && summary !== "…" ? summary : "";
+  const said = !placeholder && summary && summary !== "…" && summary !== heading ? summary : "";
+  const sub = named ? (kind !== heading ? kind : said) : said;
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   // The same sentences the panel shows under each field (one place: splitIssues); the card shows the first and counts the rest.

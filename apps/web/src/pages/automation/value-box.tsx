@@ -53,6 +53,34 @@ export function DateVarInput({ value, onChange, label, kind, placeholder }: { va
 }
 
 /**
+ * The head of a field that can take its value from two sources: the label once, and at the right corner one small button that switches to the other
+ * source ("fx" for a formula, "{ }" for data of an earlier step, a person icon to go back). The box of the active source goes right under it.
+ */
+export function FieldHead({ title, required, corner, head }: { title: string; required?: boolean; corner?: { label: string; on?: boolean; testid: string; onClick: () => void; children: React.ReactNode; mono?: boolean }; head?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="min-w-0 truncate text-xs font-medium text-foreground">{title}{required && <span className="text-bad" aria-hidden> *</span>}</span>
+      <span className="flex shrink-0 items-center gap-1">
+        {corner && (
+          <button
+            type="button"
+            data-testid={corner.testid}
+            aria-pressed={corner.on}
+            aria-label={corner.label}
+            title={corner.label}
+            onClick={corner.onClick}
+            className={cn("inline-flex h-6 min-w-7 items-center justify-center rounded-md px-1.5 text-xs font-semibold", corner.mono && "font-mono", corner.on ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")}
+          >
+            {corner.children}
+          </button>
+        )}
+        {head}
+      </span>
+    </div>
+  );
+}
+
+/**
  * A value that is typed once or worked out by a formula (the "Cố định" / "Công thức" of a step): the label once, the box right under it, a small
  * "fx" at the corner of the label that switches to a formula and back. A date field also has the calendar. An older draft holding a bare text is a fixed value.
  */
@@ -63,25 +91,12 @@ export function ValueBox({ value, onChange, title, label, date, required, error,
   const shown = formula ? String(cell?.formula ?? "") : cell ? String(cell.value ?? "") : typeof value === "string" ? value : value == null ? "" : String(value);
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid="value-box" data-invalid={error ? true : undefined}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-xs font-medium text-foreground">{title ?? label}{required && <span className="text-bad" aria-hidden> *</span>}</span>
-        <span className="flex shrink-0 items-center gap-1">
-          {!ro && (
-            <button
-              type="button"
-              data-testid="value-fx"
-              aria-pressed={formula}
-              aria-label={formula ? "Nhập giá trị" : "Dùng công thức"}
-              title={formula ? "Nhập giá trị" : "Dùng công thức"}
-              onClick={() => onChange(formula ? { mode: "fixed", value: formulaToFixed(shown) } : { mode: "formula", formula: fixedToFormula(shown, date) })}
-              className={cn("inline-flex h-6 min-w-7 items-center justify-center rounded-md px-1.5 font-mono text-xs font-semibold", formula ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")}
-            >
-              fx
-            </button>
-          )}
-          {head}
-        </span>
-      </div>
+      <FieldHead
+        title={title ?? label}
+        required={required}
+        corner={ro ? undefined : { label: formula ? "Nhập giá trị" : "Dùng công thức", on: formula, testid: "value-fx", onClick: () => onChange(formula ? { mode: "fixed", value: formulaToFixed(shown) } : { mode: "formula", formula: fixedToFormula(shown, date) }), children: "fx", mono: true }}
+        head={head}
+      />
       {formula ? (
         <FormulaInput value={shown} onChange={(x) => onChange({ mode: "formula", formula: x })} label={label} />
       ) : date ? (

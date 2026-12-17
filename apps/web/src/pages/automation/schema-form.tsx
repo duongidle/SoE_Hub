@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2, UserRound } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
@@ -12,7 +12,7 @@ import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, T
 import { conditionSegs, opInfo, plain, type Lookups } from "./describe";
 import { FormulaInput } from "./formula-input";
 import { useScope, VarInput, VarPicker } from "./variables";
-import { DateVarInput, ValueBox, dateKindOf, dateKindOfColumn } from "./value-box";
+import { DateVarInput, FieldHead, ValueBox, dateKindOf, dateKindOfColumn } from "./value-box";
 
 type Obj = Record<string, unknown>;
 
@@ -56,6 +56,13 @@ function discriminator(variants: JsonSchema[]): string | null {
   if (!first) return null;
   return Object.keys(first).find((k) => variants.every((v) => v.properties?.[k]?.const !== undefined)) ?? null;
 }
+/** Fields that only make sense for one value of a sibling field (by `type.key`): the delay waits for a span or until a time, never both. */
+const SHOWN_WHEN: Record<string, (value: Obj) => boolean> = {
+  "logic.delay.amount": (v) => v.mode === "duration",
+  "logic.delay.unit": (v) => v.mode === "duration",
+  "logic.delay.until": (v) => v.mode === "until",
+};
+
 /** A value typed once or worked out by a formula (`{ mode: "fixed" | "formula" }`). */
 const isValueSpec = (s: JsonSchema): boolean => {
   const vs = s.oneOf ?? s.anyOf;
@@ -171,7 +178,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
 /** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). `errors` (top level only) marks a field red with one line under it. */
 export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string; errors?: Record<string, string> }) {
   const scopeRo = !!useScope()?.readOnly;
-  const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip);
+  const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip && (SHOWN_WHEN[`${ctx.type}.${k}`]?.(value) ?? true));
   const req = new Set(schema.required ?? []);
   const set = (k: string, v: unknown) => {
     const next = { ...value };
@@ -206,6 +213,7 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
             </Field>
           );
         }
+        if (k === "assignee_id" && s.type === "string") return <PersonOrVariable key={k} value={text(value[k])} onChange={(v) => set(k, v)} label={labelOf(ctx.type, k)} required={req.has(k)} />;
         if (isValueSpec(s)) return <ValueBox key={k} value={value[k]} onChange={(v) => set(k, v)} label={labelOf(ctx.type, k)} date={dateKindOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} />;
         const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
         const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
@@ -576,14 +584,22 @@ function JsonInput({ value, onChange, label, json }: { value: unknown; onChange:
   );
 }
 
-/** A person: picked from the list, or a variable (the person of a column) typed or inserted. */
-function PersonOrVariable({ value, onChange, label }: { value: string; onChange: (v: unknown) => void; label: string }) {
+/** A person: picked from the list (the box under the label), or data of an earlier step (the "{ }" at the corner of the label switches; the person icon goes back). */
+function PersonOrVariable({ value, onChange, label, required }: { value: string; onChange: (v: unknown) => void; label: string; required?: boolean }) {
+  const ro = !!useScope()?.readOnly;
   const isVar = value.includes("{");
   const [mode, setMode] = useState<"pick" | "var">(isVar ? "var" : "pick");
+  const toVar = mode === "var";
   return (
-    <div className="flex flex-col gap-2">
-      <Segmented role="radio" label={`${label}: cách chọn`} fill value={mode} onChange={(m) => { setMode(m); if (m === "pick" && isVar) onChange(undefined); }} items={[{ value: "pick", label: "Chọn người" }, { value: "var", label: "Dùng biến" }]} />
-      {mode === "pick" ? <PersonPicker value={isVar ? "" : value} onChange={(v) => onChange(v || undefined)} label={label} /> : <VarInput value={value} onChange={(v) => onChange(v || undefined)} label={label} />}
+    <div className="flex flex-col gap-1" data-testid="person-or-var">
+      <FieldHead
+        title={label}
+        required={required}
+        corner={ro ? undefined : toVar
+          ? { label: "Chọn người từ danh sách", testid: "person-pick", onClick: () => { setMode("pick"); if (isVar) onChange(undefined); }, children: <UserRound size={14} aria-hidden /> }
+          : { label: "Dùng dữ liệu của bước trước", testid: "person-var", onClick: () => setMode("var"), children: "{ }", mono: true }}
+      />
+      {toVar ? <VarInput value={value} onChange={(v) => onChange(v || undefined)} label={label} /> : <PersonPicker value={isVar ? "" : value} onChange={(v) => onChange(v || undefined)} label={label} />}
     </div>
   );
 }
