@@ -97,13 +97,50 @@ const ROW_KINDS: Record<string, TriggerKind> = {
   "trigger.row.deleted": "row.deleted",
 };
 
-let index: Index | null = null;
-let dirty = true;
-let loading: Promise<Index> | null = null;
+/**
+ * A value built from the database that goes stale: `get` returns a build that began AFTER the last `markDirty`. A build already in flight when `markDirty` was called
+ * read the database before that change, so it is never handed to a caller that came later (it would be: the first row after switching an automation on was missed
+ * when a build begun by another lane was still running; 13K-L). The stale build still serves the callers that were waiting for it.
+ */
+export function staleLoader<T>(build: () => Promise<T>): { get(): Promise<T>; markDirty(): void } {
+  let value: { v: T } | null = null;
+  let dirty = true;
+  let epoch = 0;
+  let building: { epoch: number; p: Promise<T> } | null = null;
+  return {
+    markDirty() {
+      dirty = true;
+      epoch++;
+    },
+    get() {
+      if (value && !dirty) return Promise.resolve(value.v);
+      if (!building || building.epoch !== epoch) {
+        const e = epoch;
+        dirty = false;
+        const p: Promise<T> = build()
+          .then((v) => {
+            // A build that went stale keeps nothing: the dirty mark is already set by markDirty, and a newer build may be running.
+            if (epoch === e) value = { v };
+            return v;
+          })
+          .catch((err) => {
+            if (epoch === e) dirty = true;
+            throw err;
+          })
+          .finally(() => {
+            if (building?.p === p) building = null;
+          });
+        building = { epoch: e, p };
+      }
+      return building.p;
+    },
+  };
+}
+let indexLoader: ReturnType<typeof staleLoader<Index>> | null = null;
 
 /** The index is rebuilt at the next event after any automation was published, switched or deleted. */
 export function markIndexDirty(): void {
-  dirty = true;
+  indexLoader?.markDirty();
 }
 
 /**
@@ -170,21 +207,11 @@ async function buildIndex(db: Db): Promise<Index> {
   return { byTable, byEvent, count };
 }
 
-export async function getIndex(db: Db): Promise<Index> {
-  if (index && !dirty) return index;
-  if (!loading) {
-    dirty = false;
-    loading = buildIndex(db)
-      .then((i) => (index = i))
-      .catch((e) => {
-        dirty = true;
-        throw e;
-      })
-      .finally(() => {
-        loading = null;
-      });
-  }
-  return loading;
+let indexDb: Db | null = null;
+export function getIndex(db: Db): Promise<Index> {
+  indexDb = db;
+  indexLoader ??= staleLoader(() => buildIndex(indexDb!));
+  return indexLoader.get();
 }
 
 type History = Map<string, { op: string; changes: Record<string, { old: unknown; new: unknown }> }>;
