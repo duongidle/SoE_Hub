@@ -24,6 +24,7 @@ import { beginPick, type DragItem } from "./drag";
 import { StepTray } from "./tray";
 import { NodePanel, type SampleCard } from "./node-panel";
 import { SettingsTab } from "./settings-tab";
+import { liveIssues } from "./live-issues";
 import { sampleText, subjectOf, trialOf, valueAt } from "./trial";
 import { SampleContext, type SampleValues } from "./variables";
 import { STORY_W, StoryCard } from "./story";
@@ -90,6 +91,8 @@ function Builder({ detail }: { detail: AutoDetail }) {
 
   const [flow, setFlow] = useState<Flow>(() => (detail.draft && Array.isArray(detail.draft.nodes) ? detail.draft : EMPTY_FLOW));
   const flowRef = useRef(flow);
+  /** The draft the latest check was made on: a complaint about a field is dropped once the field has been changed since (`liveIssues`). */
+  const [checked, setChecked] = useState<Flow>(flow);
   useEffect(() => { flowRef.current = flow; }, [flow]);
   const etag = useRef(detail.draft_etag);
   const [dialog, setDialog] = useState<"versions" | "settings" | null>(() => LEGACY_DIALOG[tabState.tab] ?? null);
@@ -131,7 +134,8 @@ function Builder({ detail }: { detail: AutoDetail }) {
       const r = await saveDraft(id, etag.current, flowRef.current);
       etag.current = r.etag;
       setSaveState("saved");
-      void qc.invalidateQueries({ queryKey: auKeys.check(id) });
+      const sent = flowRef.current;
+      void qc.invalidateQueries({ queryKey: auKeys.check(id) }).then(() => setChecked(sent));
       return true;
     } catch (e) {
       dirty.current = true;
@@ -171,7 +175,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
 
 
   // ---- what the flow shows ---------------------------------------------------------------------------------------------------------------
-  const issues = checkQ.data?.issues ?? [];
+  const issues = useMemo(() => liveIssues(checkQ.data?.issues ?? [], checked, flow), [checkQ.data, checked, flow]);
   const marks = useMemo(() => marksOf(result), [result]);
   const numbers = useMemo(() => stepNumbers(flow, catalog), [flow, catalog]);
   const trial = useMemo(() => trialOf(flow, catalog, result), [flow, catalog, result]);
