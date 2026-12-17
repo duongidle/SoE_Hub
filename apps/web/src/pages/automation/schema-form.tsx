@@ -1,12 +1,15 @@
-import { Plus, Trash2 } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { Flow } from "@soe/shared";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { cn } from "@/lib/utils";
 import { Button, Field, Select, Textarea } from "@/components/ui/form";
 import { Input } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useCatalog, useOperationDetail, useTableColumns, type JsonSchema } from "./api";
 import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, TablePicker, TemplatePicker } from "./pickers";
-import { opInfo } from "./describe";
+import { conditionSegs, opInfo, plain, type Lookups } from "./describe";
 import { FormulaInput } from "./formula-input";
 import { useScope, VarInput, VarPicker } from "./variables";
 
@@ -235,54 +238,137 @@ const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", 
 /** Problems of single rules, by "<row>.<left|right>", for the rule list below them (set by ConfigForm from the check of the step). */
 const RowIssuesContext = createContext<Record<string, string>>({});
 const ROW_ISSUE = /(?:^|\.)rules\.(\d+)\.(left|right)$/;
-const ROW_MESSAGE = { left: "Chưa chọn dữ liệu để so", right: "Chưa điền giá trị" } as const;
+const ROW_MESSAGE = { left: "Chưa chọn dữ liệu", right: "Chưa điền giá trị" } as const;
+/** A way to leave a card that does not count as "outside": what the pickers draw in a portal. */
+const PORTAL = "[data-radix-popper-content-wrapper], [role=listbox], [role=menu], [role=dialog]";
+const rowSentence = (r: Obj, match: string, flow: Flow, lk: Lookups, brief: boolean): string => plain(conditionSegs({ mode: "rules", match, rules: [r] }, flow, lk, true, brief));
+const needsRight = (r: Obj) => r.op !== "empty" && r.op !== "not_empty";
+
 /**
- * The rule list of a condition: one row per rule, "[Chọn dữ liệu] [so sánh] [giá trị { }]", "và"/"hoặc" in front of the next rows, a delete
- * button on hover, "Thêm điều kiện" below. A problem sits on its own box with one line under the row.
+ * The rule list of a condition, as cards: each rule is a thin card; only one is open to edit (Chọn dữ liệu, so sánh, Giá trị stacked), the others
+ * read as one sentence ("Giá trị từ 500 triệu"). Between two cards "và ▾" / "hoặc ▾" sets how they join (one setting for the block). A problem
+ * shows on a card only after it was left; the card being filled in stays calm.
  */
 function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: Obj | undefined) => void; required?: boolean }) {
   const scope = useScope();
   const ro = !!scope?.readOnly;
   const rowIssues = useContext(RowIssuesContext);
   const rules = (Array.isArray(value.rules) ? value.rules : []) as Obj[];
+  const emptyAtStart = !!required && rules.length === 1 && text(rules[0]!.left).trim() === "";
+  const [open, setOpen] = useState<number | null>(emptyAtStart ? 0 : null);
+  // The card that has not been left since it was made (or opened empty): no problem is shown on it yet.
+  const [fresh, setFresh] = useState<number | null>(emptyAtStart ? 0 : null);
+  const box = useRef<HTMLDivElement>(null);
   const setRules = (r: Obj[]) => onChange({ ...value, rules: r });
   const patchRule = (i: number, p: Obj) => setRules(rules.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const any = text(value.match) === "any";
-  // The last row of a condition that may be left out goes away with the whole condition; a required one is only blanked.
+  const close = () => { setOpen(null); setFresh(null); };
+
+  useEffect(() => {
+    if (open === null) return;
+    const down = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el || box.current?.contains(el) || el.closest(PORTAL)) return;
+      close();
+    };
+    const esc = (e: KeyboardEvent) => {
+      // Esc folds the open card (focus may have fallen to the page when the card changed); a picker in a portal handles its own Esc.
+      const el = e.target as Element | null;
+      if (e.key !== "Escape" || el?.closest(PORTAL)) return;
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      close();
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", esc, true); };
+  }, [open]);
+
+  const openCard = (i: number) => { if (ro) return; setOpen(i); setFresh((f) => (f === i ? f : null)); };
   const removeRow = (i: number) => {
-    if (rules.length > 1) setRules(rules.filter((_, j) => j !== i));
-    else if (required) setRules([{ left: "", op: "eq", right: "" }]);
-    else onChange(undefined);
+    // The last row of a condition that may be left out goes away with the whole condition; a required one is only blanked.
+    if (rules.length > 1) {
+      setRules(rules.filter((_, j) => j !== i));
+      setOpen((o) => (o === null || o === i ? null : o > i ? o - 1 : o));
+      setFresh((f) => (f === null || f === i ? null : f > i ? f - 1 : f));
+    } else if (required) {
+      setRules([{ left: "", op: "eq", right: "" }]);
+      setOpen(0);
+      setFresh(0);
+    } else {
+      onChange(undefined);
+      close();
+    }
   };
-  const lastRequired = required && rules.length === 1;
+  const add = () => {
+    setRules([...rules, { left: "", op: "eq", right: "" }]);
+    setOpen(rules.length);
+    setFresh(rules.length);
+    const at = rules.length;
+    requestAnimationFrame(() => box.current?.querySelectorAll<HTMLElement>('[data-testid="rule"]')[at]?.querySelector<HTMLElement>('[data-testid="var-pick-field"]')?.focus());
+  };
+  const lastRequired = !!required && rules.length === 1;
+  const del = (i: number) => (
+    <Button variant="ghost" className="!min-h-9 !px-1.5" aria-label={lastRequired ? "Xoá trắng điều kiện" : "Xoá điều kiện"} title={lastRequired ? "Xoá trắng" : "Xoá điều kiện"} data-testid="rule-remove" onClick={(e) => { e.stopPropagation(); removeRow(i); }}><Trash2 size={15} aria-hidden /></Button>
+  );
+  const join = any ? "hoặc" : "và";
   return (
-    <div className="flex flex-col gap-2">
-      {rules.length > 1 && (
-        <Segmented role="radio" label="Cách khớp" value={any ? "any" : "all"} onChange={(m) => onChange({ ...value, match: m })} items={[{ value: "all", label: "Tất cả điều kiện đúng", disabled: ro }, { value: "any", label: "Một điều kiện đúng", disabled: ro }]} />
-      )}
+    <div
+      ref={box}
+      className="flex flex-col gap-1.5"
+    >
       {rules.map((r, i) => {
-        const noRight = r.op === "empty" || r.op === "not_empty";
-        const eL = rowIssues[`${i}.left`];
-        const eR = noRight ? undefined : rowIssues[`${i}.right`];
+        const isOpen = open === i && !ro;
+        const noRight = !needsRight(r);
+        const emptyLeft = text(r.left).trim() === "";
+        const shown = i !== open && i !== fresh;
+        const eL = shown && !emptyLeft ? rowIssues[`${i}.left`] : undefined;
+        const eR = shown && !noRight && !emptyLeft ? rowIssues[`${i}.right`] : undefined;
+        const bad = !!(eL || eR) || (shown && emptyLeft);
         return (
-          <div key={i} className="flex flex-col gap-1" data-testid="rule">
-            {i > 0 && <span className="px-0.5 text-xs font-medium text-faint">{any ? "hoặc" : "và"}</span>}
-            <div className="flex items-start gap-1.5">
-              <div className="min-w-0 flex-[3_1_0]"><VarPicker variant="field" value={text(r.left)} invalid={!!eL} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} /></div>
-              <div className="w-[124px] shrink-0">
-                <Select value={text(r.op) || "eq"} onChange={(e) => patchRule(i, { op: e.target.value })} aria-label={`So sánh của điều kiện ${i + 1}`} disabled={ro} className="!min-h-9 !px-2.5 !text-sm">
-                  {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
-                </Select>
-              </div>
-              {!ro && <Button variant="ghost" className="!min-h-9 !px-1.5" aria-label={lastRequired ? "Xoá trắng điều kiện" : "Xoá điều kiện"} title={lastRequired ? "Xoá trắng" : "Xoá điều kiện"} data-testid="rule-remove" onClick={() => removeRow(i)}><Trash2 size={15} aria-hidden /></Button>}
+          <div key={i} className="flex flex-col gap-1.5">
+            {i > 0 && (
+              ro ? <span className="px-0.5 text-xs font-medium text-faint">{join}</span> : (
+                <Menu trigger={<button type="button" data-testid="rule-join" className="inline-flex items-center gap-0.5 self-start rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft">{join} <ChevronDown size={12} aria-hidden /></button>}>
+                  <MenuItem data-testid="join-all" onSelect={() => onChange({ ...value, match: "all" })}>và: mọi điều kiện đều đúng</MenuItem>
+                  <MenuItem data-testid="join-any" onSelect={() => onChange({ ...value, match: "any" })}>hoặc: chỉ cần một điều kiện đúng</MenuItem>
+                </Menu>
+              )
+            )}
+            <div data-testid="rule" data-open={isOpen || undefined} className={cn("rounded-[12px] border bg-card", bad ? "border-bad" : "border-border-soft", isOpen ? "flex flex-col gap-2 p-2" : !ro && "hover:border-primary-border")}>
+              {isOpen ? (
+                <>
+                  <div className="flex items-start gap-1.5">
+                    <div className="min-w-0 flex-1"><VarPicker variant="field" value={text(r.left)} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} /></div>
+                    {del(i)}
+                  </div>
+                  <Select value={text(r.op) || "eq"} onChange={(e) => patchRule(i, { op: e.target.value })} aria-label={`So sánh của điều kiện ${i + 1}`} className="!min-h-9 !px-2.5 !text-sm">
+                    {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
+                  </Select>
+                  {!noRight && <VarInput value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
+                </>
+              ) : (
+                <div className="flex items-start gap-1 pl-3 pr-1">
+                  <div
+                    role={ro ? undefined : "button"}
+                    tabIndex={ro ? undefined : 0}
+                    data-testid="rule-summary"
+                    title={emptyLeft || !scope ? undefined : rowSentence(r, any ? "any" : "all", scope.flow, scope.lk, false)}
+                    onClick={() => openCard(i)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCard(i); } }}
+                    className={cn("min-w-0 flex-1 py-2 text-sm [overflow-wrap:anywhere]", !ro && "cursor-pointer")}
+                  >
+                    <span className={cn("line-clamp-2", emptyLeft && "text-faint")}>{emptyLeft || !scope ? "Chưa chọn dữ liệu" : rowSentence(r, any ? "any" : "all", scope.flow, scope.lk, true)}</span>
+                    {bad && <span role="alert" className="mt-0.5 block text-xs text-bad">{eL ?? eR}</span>}
+                  </div>
+                  {!ro && del(i)}
+                </div>
+              )}
             </div>
-            {eL && <span role="alert" className="text-xs text-bad">{eL}</span>}
-            {!noRight && <VarInput invalid={!!eR} value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
-            {eR && <span role="alert" className="text-xs text-bad">{eR}</span>}
           </div>
         );
       })}
-      {!ro && <div><Button variant="ghost" className="!px-2 text-primary" onClick={() => setRules([...rules, { left: "", op: "eq", right: "" }])}><Plus size={14} aria-hidden /> Thêm điều kiện</Button></div>}
+      {!ro && <div><Button variant="ghost" className="!px-2 text-primary" onClick={add}><Plus size={14} aria-hidden /> Thêm điều kiện</Button></div>}
     </div>
   );
 }

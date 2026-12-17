@@ -18,7 +18,7 @@ describe("splitIssues", () => {
   it("sends a problem of one rule to its row, not to the whole condition", () => {
     const sch = { type: "object", properties: { condition: { type: "object" } } } as never;
     const r = splitIssues("logic.condition", sch, [i("condition.rules.1.left", "Ô này không được để trống."), i("condition.rules.0.right", "Ô này không được để trống.")]);
-    expect(r.rows).toEqual({ "1.left": "Chưa chọn dữ liệu để so", "0.right": "Chưa điền giá trị" });
+    expect(r.rows).toEqual({ "1.left": "Chưa chọn dữ liệu", "0.right": "Chưa điền giá trị" });
     expect(r.fields).toEqual({});
   });
   it("leaves the syntax of a formula to the formula box", () => {

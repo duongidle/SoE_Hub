@@ -99,8 +99,8 @@ test("khối Điều kiện: bấm Chọn dữ liệu, ô giá trị, nút { } k
   await page.getByTestId("var-field").first().click();
   await expect(page.getByTestId("var-pick-field").getByTestId("var-chip")).toBeVisible();
   await expect(sw).toHaveText("Dùng công thức");
-  // Kiểm thật của máy chủ (không giả phản hồi): chọn xong thì dòng đỏ "Chưa chọn dữ liệu để so" phải mất.
-  await expect(page.getByText("Chưa chọn dữ liệu để so")).toHaveCount(0, { timeout: 15000 });
+  // Kiểm thật của máy chủ (không giả phản hồi): chọn xong thì dòng đỏ "Chưa chọn dữ liệu" phải mất.
+  await expect(page.getByText("Chưa chọn dữ liệu")).toHaveCount(0, { timeout: 15000 });
   // Ô giá trị và nút "{ }" cũng không đổi chế độ.
   await page.getByTestId("var-field-input").first().click();
   await page.getByTestId("var-insert").first().click();
@@ -125,4 +125,52 @@ test("điều kiện tuỳ chọn của trigger: xoá được cả hàng cuối
   await page.getByTestId("rule-remove").click();
   await expect(page.getByTestId("rule")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Thêm điều kiện" })).toBeVisible();
+});
+
+test("điều kiện dạng thẻ: một thẻ mở, và/hoặc, lỗi sau khi rời thẻ, Esc không đóng panel", async () => {
+  const page = s.page;
+  await page.getByTestId("edge-plus").first().click();
+  await page.getByTestId("node-list").getByRole("textbox").fill("điều kiện");
+  await page.getByTestId("node-list").getByText("Điều kiện", { exact: true }).first().click();
+  const rules = page.getByTestId("rule");
+  // Khối bắt buộc còn trống: thẻ đầu mở sẵn, chưa báo lỗi.
+  await expect(page.getByTestId("union-switch")).toBeVisible();
+  if ((await rules.count()) === 0) await page.getByRole("button", { name: "Thêm điều kiện" }).click();
+  await expect(rules).toHaveCount(1);
+  await expect(rules.first()).toHaveAttribute("data-open", "true");
+  await expect(page.getByRole("alert").filter({ hasText: "Chưa chọn dữ liệu" })).toHaveCount(0);
+  // Chọn dữ liệu qua popover không làm thẻ thu sớm.
+  await page.getByTestId("var-pick-field").click();
+  await page.getByTestId("var-field").first().click();
+  await expect(rules.first()).toHaveAttribute("data-open", "true");
+  // Thêm điều kiện: thẻ mới mở, thẻ đầu thu thành một câu.
+  await page.getByRole("button", { name: "Thêm điều kiện" }).click();
+  await expect(rules).toHaveCount(2);
+  await expect(rules.nth(1)).toHaveAttribute("data-open", "true");
+  await expect(page.getByTestId("rule-summary")).toHaveCount(1);
+  await page.getByTestId("var-pick-field").click();
+  await page.getByTestId("var-field").first().click();
+  // "và" -> "hoặc" bằng menu giữa hai thẻ.
+  await page.getByTestId("rule-join").click();
+  await page.getByTestId("join-any").click();
+  await expect(page.getByTestId("rule-join")).toContainText("hoặc");
+  // Thẻ thứ ba để trống; rời đi thì mới báo lỗi, một dòng.
+  await page.getByRole("button", { name: "Thêm điều kiện" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Chưa chọn dữ liệu" })).toHaveCount(0);
+  await page.getByTestId("rule-summary").first().click();
+  await expect(page.getByTestId("rule-summary").last()).toContainText("Chưa chọn dữ liệu");
+  await expect(page.getByTestId("rule").last()).toHaveClass(/border-bad/);
+  // Esc thu thẻ đang mở, không đóng panel.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("rule").and(page.locator("[data-open]"))).toHaveCount(0);
+  await expect(page.getByTestId("node-panel")).toBeVisible();
+  // Xoá thẻ trống, đợi lưu, tải lại: còn hai thẻ nối "hoặc".
+  await page.getByTestId("rule-remove").nth(2).click();
+  await expect(rules).toHaveCount(2);
+  await expect(page.getByText(/Đã lưu/).first()).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByTestId("flow-node").nth(1).click();
+  await expect(page.getByTestId("rule-summary")).toHaveCount(2);
+  await expect(page.getByTestId("rule-join")).toContainText("hoặc");
 });

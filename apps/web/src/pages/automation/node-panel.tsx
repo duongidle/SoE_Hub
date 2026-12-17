@@ -204,7 +204,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-muted-foreground" data-testid="node-crumb">{crumbOf({ group, groupLabel: catalog?.groups.find((g) => g.key === group)?.label ?? "", number, typeLabel: def?.label ?? "", name: node.label })}</p>
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
-              <input ref={nameRef} value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="min-w-[3ch] max-w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-base font-semibold text-foreground outline-none [field-sizing:content] placeholder:text-foreground hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
+              <input ref={nameRef} value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="-ml-[5px] min-w-[3ch] max-w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-base font-semibold text-foreground outline-none [field-sizing:content] placeholder:text-foreground hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
               {!readOnly && <button type="button" aria-label="Đổi tên bước" onClick={() => nameRef.current?.focus()} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint hover:bg-muted hover:text-foreground"><Pencil size={14} aria-hidden /></button>}
             </div>
           </div>
@@ -216,7 +216,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
             <CheckTab node={node} flow={flow} lk={lk} step={step} sample={sample} onChangeSample={onChangeSample} canTest={!readOnly} canApply={!readOnly && !!def?.on_error && !isTrigger} rest={restIssues} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} onApply={() => { onPatch({ on_error: { mode: "skip", retries: onErr.retries ?? 3 } }); notify.ok("Đã áp dụng. Chạy thử lại để xem kết quả"); }} />
           ) : (
             <>
-              <ConfigForm type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} errors={fieldErrors} rows={rowErrors} />
+              <ConfigForm key={node.id} type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} errors={fieldErrors} rows={rowErrors} />
               {node.type === "trigger.webhook" && <WebhookBox automationId={automationId} nodeId={node.id} published={published} secret={secret} onSecret={onSecret} readOnly={readOnly} />}
               {def?.on_error && !isTrigger && (
                 <div className="flex flex-col gap-2 border-t border-border-soft pt-4"><Field label="Khi bước này lỗi">
