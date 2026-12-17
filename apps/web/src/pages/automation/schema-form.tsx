@@ -140,7 +140,11 @@ export function splitIssues<I extends { path: string; code: string; message: str
     // A formula is checked while it is typed, under the box (FormulaInput): the server's second opinion on its syntax and references is not shown again.
     if (/(^|\.)formula$/.test(i.path) && ["formula_invalid", "variable_unknown_node", "variable_not_above"].includes(i.code)) continue;
     const rm = ROW_ISSUE.exec(i.path);
-    if (rm && i.code === "config_invalid") { rows[`${rm[1]}.${rm[2]}`] ??= ROW_MESSAGE[rm[2] as "left" | "right"]; continue; }
+    if (rm) {
+      // What is missing in a rule (no data chosen) is worked out from the rule itself (ruleProblem); only another complaint of the server is kept, in its own words.
+      if (!(i.code === "config_invalid" && /^Ô này/.test(i.message))) rows[`${rm[1]}.${rm[2]}`] ??= i.message;
+      continue;
+    }
     const k = i.path.split(".")[0] ?? "";
     const s = schema?.properties?.[k];
     if (!k || !s) { rest.push(i); continue; }
@@ -238,7 +242,15 @@ const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", 
 /** Problems of single rules, by "<row>.<left|right>", for the rule list below them (set by ConfigForm from the check of the step). */
 const RowIssuesContext = createContext<Record<string, string>>({});
 const ROW_ISSUE = /(?:^|\.)rules\.(\d+)\.(left|right)$/;
-const ROW_MESSAGE = { left: "Chưa chọn dữ liệu", right: "Chưa điền giá trị" } as const;
+/**
+ * The one problem of a rule, if any. "Missing" is worked out at once from the rule itself: no data chosen (the server rejects an empty left; it takes an empty
+ * right for any comparison, so that is never a problem). Any other complaint of the last check (a column that is gone, a wrong form) is shown in the server's words,
+ * and only while the rule is as it was when checked (`stale`).
+ */
+export function ruleProblem(rule: { left?: unknown }, server: string | undefined, stale: boolean): string | undefined {
+  if (text(rule.left).trim() === "") return "Chưa chọn dữ liệu";
+  return stale ? undefined : server;
+}
 /** A way to leave a card that does not count as "outside": what the pickers draw in a portal. */
 const PORTAL = "[data-radix-popper-content-wrapper], [role=listbox], [role=menu], [role=dialog]";
 const rowSentence = (r: Obj, match: string, flow: Flow, lk: Lookups, brief: boolean): string => plain(conditionSegs({ mode: "rules", match, rules: [r] }, flow, lk, true, brief));
@@ -259,8 +271,13 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
   // The card that has not been left since it was made (or opened empty): no problem is shown on it yet.
   const [fresh, setFresh] = useState<number | null>(emptyAtStart ? 0 : null);
   const box = useRef<HTMLDivElement>(null);
+  // Rules changed since the last check: the server's complaint about them is old news. A new check (new `rowIssues`) clears the list.
+  const [changed, setChanged] = useState<{ of: Record<string, string>; rows: number[] | "all" }>({ of: rowIssues, rows: [] });
+  if (changed.of !== rowIssues) setChanged({ of: rowIssues, rows: [] });
+  const isStale = (i: number) => changed.rows === "all" || changed.rows.includes(i);
+  const markChanged = (i: number | "all") => setChanged((c) => ({ of: c.of, rows: i === "all" || c.rows === "all" ? "all" : c.rows.includes(i) ? c.rows : [...c.rows, i] }));
   const setRules = (r: Obj[]) => onChange({ ...value, rules: r });
-  const patchRule = (i: number, p: Obj) => setRules(rules.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const patchRule = (i: number, p: Obj) => { markChanged(i); setRules(rules.map((x, j) => (j === i ? { ...x, ...p } : x))); };
   const any = text(value.match) === "any";
   const close = () => { setOpen(null); setFresh(null); };
 
@@ -287,6 +304,7 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
   const openCard = (i: number) => { if (ro) return; setOpen(i); setFresh((f) => (f === i ? f : null)); };
   const removeRow = (i: number) => {
     // The last row of a condition that may be left out goes away with the whole condition; a required one is only blanked.
+    markChanged("all");
     if (rules.length > 1) {
       setRules(rules.filter((_, j) => j !== i));
       setOpen((o) => (o === null || o === i ? null : o > i ? o - 1 : o));
@@ -321,15 +339,14 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
         const isOpen = open === i && !ro;
         const noRight = !needsRight(r);
         const emptyLeft = text(r.left).trim() === "";
-        const shown = i !== open && i !== fresh;
-        const eL = shown && !emptyLeft ? rowIssues[`${i}.left`] : undefined;
-        const eR = shown && !noRight && !emptyLeft ? rowIssues[`${i}.right`] : undefined;
-        const bad = !!(eL || eR) || (shown && emptyLeft);
+        // A card still being filled in (new, or opened empty) says nothing; any other card shows its problem, open or not.
+        const problem = i === fresh ? undefined : ruleProblem(r, rowIssues[`${i}.left`] ?? rowIssues[`${i}.right`], isStale(i));
+        const bad = !!problem;
         return (
           <div key={i} className="flex flex-col gap-1.5">
             {i > 0 && (
               ro ? <span className="px-0.5 text-xs font-medium text-faint">{join}</span> : (
-                <Menu trigger={<button type="button" data-testid="rule-join" className="inline-flex items-center gap-0.5 self-start rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft">{join} <ChevronDown size={12} aria-hidden /></button>}>
+                <Menu align="start" trigger={<button type="button" data-testid="rule-join" className="inline-flex items-center gap-0.5 self-start rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft">{join} <ChevronDown size={12} aria-hidden /></button>}>
                   <MenuItem data-testid="join-all" onSelect={() => onChange({ ...value, match: "all" })}>và: mọi điều kiện đều đúng</MenuItem>
                   <MenuItem data-testid="join-any" onSelect={() => onChange({ ...value, match: "any" })}>hoặc: chỉ cần một điều kiện đúng</MenuItem>
                 </Menu>
@@ -339,7 +356,7 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
               {isOpen ? (
                 <>
                   <div className="flex items-start gap-1.5">
-                    <div className="min-w-0 flex-1"><VarPicker variant="field" value={text(r.left)} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} /></div>
+                    <div className="min-w-0 flex-1"><VarPicker variant="field" value={text(r.left)} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} />{problem && <span role="alert" className="mt-1 block text-xs text-bad">{problem}</span>}</div>
                     {del(i)}
                   </div>
                   <Select value={text(r.op) || "eq"} onChange={(e) => patchRule(i, { op: e.target.value })} aria-label={`So sánh của điều kiện ${i + 1}`} className="!min-h-9 !px-2.5 !text-sm">
@@ -359,7 +376,7 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
                     className={cn("min-w-0 flex-1 py-2 text-sm [overflow-wrap:anywhere]", !ro && "cursor-pointer")}
                   >
                     <span className={cn("line-clamp-2", emptyLeft && "text-faint")}>{emptyLeft || !scope ? "Chưa chọn dữ liệu" : rowSentence(r, any ? "any" : "all", scope.flow, scope.lk, true)}</span>
-                    {bad && <span role="alert" className="mt-0.5 block text-xs text-bad">{eL ?? eR}</span>}
+                    {bad && !emptyLeft && <span role="alert" className="mt-0.5 block text-xs text-bad">{problem}</span>}
                   </div>
                   {!ro && del(i)}
                 </div>

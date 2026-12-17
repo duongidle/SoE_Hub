@@ -453,3 +453,10 @@ Mockup: `design/SoE HUB_giao dien v1/mockups/mockup-automation-v1.1.html` (Danh 
 - Mở panel: mọi thẻ thu; khối bắt buộc còn trống thì thẻ đầu mở. Xoá hàng cuối giữ luật 13I-9. Chỉ xem: thẻ thu, không xoá, không mở.
 - `ConfigForm` có `key={node.id}` để trạng thái mở/thu không rơi sang bước khác. Tên bước ở đầu panel dịch trái 5px (`-ml-[5px]`) cho thẳng mép.
 - Test: `automation-rules.test.ts` (câu một điều kiện), e2e `automation-builder` (thẻ, và/hoặc, lỗi sau khi rời thẻ, Esc, lưu rồi tải lại). Chạy với DB `soe_hub_e2e_13i11`, cổng 3121/5291.
+
+### 13I-11 sửa sau rà (Opus)
+
+- Lỗi thẻ tính từ giá trị hiện tại: `ruleProblem(rule, server, stale)` trong schema-form.tsx. Thiếu (Chọn dữ liệu trống) báo ngay; ô Giá trị trống không bao giờ là lỗi (server: `right` là `z.string().optional()`, mọi phép so).
+- Lỗi khác của server (cột không còn, sai dạng) hiện đúng lời server, chỉ khi hàng chưa đổi từ lần kiểm gần nhất. Sửa, xoá hoặc đổi hàng đánh dấu cũ; một lần kiểm mới (`rows` mới của `splitIssues`, trình biên dịch React giữ một object mỗi lần kiểm) xoá đánh dấu. `splitIssues` không còn gán cứng "Chưa chọn dữ liệu"/"Chưa điền giá trị" theo chỉ số hàng.
+- Mở lại thẻ từng lỗi: viền đỏ và dòng lỗi ngay dưới ô Chọn dữ liệu; chỉ thẻ mới (`fresh`) im. Thẻ trống thu lại chỉ viền đỏ, không render span alert rỗng.
+- Menu và/hoặc dùng `Menu align="start"` (có sẵn), nằm trong panel.

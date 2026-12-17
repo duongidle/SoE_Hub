@@ -150,6 +150,9 @@ test("điều kiện dạng thẻ: một thẻ mở, và/hoặc, lỗi sau khi r
   await expect(page.getByTestId("rule-summary")).toHaveCount(1);
   await page.getByTestId("var-pick-field").click();
   await page.getByTestId("var-field").first().click();
+  // Bấm ra ngoài khi đã chọn xong: không dòng đỏ nào (lỗi cũ của lần kiểm trước không bám vào thẻ đã sửa).
+  await page.getByTestId("node-crumb").click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
   // "và" -> "hoặc" bằng menu giữa hai thẻ.
   await page.getByTestId("rule-join").click();
   await page.getByTestId("join-any").click();
@@ -159,6 +162,10 @@ test("điều kiện dạng thẻ: một thẻ mở, và/hoặc, lỗi sau khi r
   await expect(page.getByRole("alert").filter({ hasText: "Chưa chọn dữ liệu" })).toHaveCount(0);
   await page.getByTestId("rule-summary").first().click();
   await expect(page.getByTestId("rule-summary").last()).toContainText("Chưa chọn dữ liệu");
+  await expect(page.getByTestId("rule").last()).toHaveClass(/border-bad/);
+  // Mở lại thẻ lỗi: viền đỏ và dòng lỗi nằm ngay dưới ô Chọn dữ liệu.
+  await page.getByTestId("rule-summary").last().click();
+  await expect(page.getByTestId("rule").last().getByRole("alert")).toContainText("Chưa chọn dữ liệu");
   await expect(page.getByTestId("rule").last()).toHaveClass(/border-bad/);
   // Esc thu thẻ đang mở, không đóng panel.
   await page.keyboard.press("Escape");

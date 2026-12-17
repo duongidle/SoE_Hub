@@ -192,6 +192,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const tone = toneOf(group);
   const nameRef = useRef<HTMLInputElement>(null);
   const mine = issues.filter((i) => i.node_id === node.id);
+  // The compiler keeps one `rowErrors` object per check (not per render): the rule cards tell "as checked" from "edited since" by it.
   const { fields: fieldErrors, rows: rowErrors, rest: restIssues } = splitIssues(node.type, def?.config_schema ?? null, mine);
   const fieldCount = Object.keys(fieldErrors).length + (Object.keys(rowErrors).length > 0 ? 1 : 0);
   const onErr = node.on_error ?? { mode: "stop" as const, retries: 3 };
