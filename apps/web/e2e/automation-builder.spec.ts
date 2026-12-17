@@ -83,3 +83,30 @@ test("cài đặt và tab phiên bản", async () => {
   await expect(page.getByText("Chưa có phiên bản")).toBeVisible();
   await page.keyboard.press("Escape");
 });
+
+test("khối Điều kiện: bấm Chọn dữ liệu, ô giá trị, nút { } không đổi sang chế độ công thức", async () => {
+  const page = s.page;
+  await page.getByTestId("edge-plus").first().click();
+  await page.getByTestId("node-list").getByRole("textbox").fill("điều kiện");
+  await page.getByTestId("node-list").getByText("Điều kiện", { exact: true }).first().click();
+  const sw = page.getByTestId("union-switch");
+  await expect(sw).toHaveText("Dùng công thức");
+  if ((await page.getByTestId("var-pick-field").count()) === 0) await page.getByRole("button", { name: "Thêm điều kiện" }).click();
+  // Nút "Chọn dữ liệu" mở hộp chọn, không đụng tới nút đổi chế độ (nó nằm trong một nhãn: bấm vào nhãn từng chuyển bấm nút đầu tiên).
+  await page.getByTestId("var-pick-field").click();
+  await expect(page.getByTestId("var-field").first()).toBeVisible();
+  await expect(sw).toHaveText("Dùng công thức");
+  await page.getByTestId("var-field").first().click();
+  await expect(page.getByTestId("var-pick-field").getByTestId("var-chip")).toBeVisible();
+  await expect(sw).toHaveText("Dùng công thức");
+  // Ô giá trị và nút "{ }" cũng không đổi chế độ.
+  await page.getByTestId("var-field-input").first().click();
+  await page.getByTestId("var-insert").first().click();
+  await page.keyboard.press("Escape");
+  await expect(sw).toHaveText("Dùng công thức");
+  await expect(page.getByTestId("formula-box")).toHaveCount(0);
+  // Chỉ bấm "Dùng công thức" mới đổi.
+  await sw.click();
+  await expect(page.getByTestId("formula-box")).toBeVisible();
+  await expect(sw).toHaveText("Dùng bộ lọc");
+});

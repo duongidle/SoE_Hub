@@ -47,7 +47,7 @@ function StepBlock({ s, flow, nodeId, lk }: { s: RunStepOut; flow: Flow | null; 
       </div>
       {s.error != null && <StepError error={s.error} />}
       <UnderlineTabs label="Dữ liệu của bước" value={tab} onChange={setTab} items={[{ value: "in", label: "Đầu vào" }, { value: "out", label: "Đầu ra" }]} />
-      <IoTable value={tab === "in" ? s.input : s.output} nodeId={nodeId} flow={flow} lk={lk} testid={tab === "in" ? "step-input" : "step-output"} />
+      <IoTable kind={tab === "in" ? "input" : undefined} value={tab === "in" ? s.input : s.output} nodeId={nodeId} flow={flow} lk={lk} testid={tab === "in" ? "step-input" : "step-output"} />
     </section>
   );
 }

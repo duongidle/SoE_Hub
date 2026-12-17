@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Flow } from "@soe/shared";
 import { cn } from "@/lib/utils";
 import { varLabel, type Lookups } from "./describe";
+import { labelOf } from "./schema-form";
 
 const pretty = (v: unknown): string => {
   try { return JSON.stringify(v, null, 2) ?? ""; } catch { return String(v); }
@@ -32,11 +33,31 @@ function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookup
   });
 }
 
+/** Settings the runner adds for itself: not something a person set, so not in the table (still in "Xem JSON"). */
+const HIDDEN_INPUT = new Set(["labels"]);
+const NAME_OF: Record<string, (lk: Lookups, v: unknown) => string> = {
+  table_id: (lk, v) => lk.table(v), row_table_id: (lk, v) => lk.table(v), list_id: (lk, v) => lk.list(v), form_id: (lk, v) => lk.form(v),
+  template_id: (lk, v) => lk.template(v), connection_id: (lk, v) => lk.connection(v), user_id: (lk, v) => lk.person(v), assignee_id: (lk, v) => lk.person(v),
+};
+
+/** Rows of the input of a step: the names the person sees in the panel (table, column, list, person), never their codes. */
+export function inputRows(type: string, v: unknown, lk: Lookups, tableId: unknown = isObj(v) ? v.table_id : undefined, prefix = "", depth = 0): { label: string; value: string }[] {
+  if (!isObj(v)) return [];
+  return Object.entries(v).flatMap(([k, val]) => {
+    if (depth === 0 && HIDDEN_INPUT.has(k)) return [];
+    if (isObj(val) && depth < 2 && Object.keys(val).length > 0) return inputRows(type, val, lk, tableId, k === "values" ? prefix : `${prefix}${labelOf(type, k)} › `, depth + 1);
+    const label = /^c_[A-Za-z0-9]+$/.test(k) ? lk.column(tableId, k) : `${prefix}${labelOf(type, k)}`;
+    const named = NAME_OF[k];
+    return [{ label, value: named && typeof val === "string" && val ? named(lk, val) : cell(val) }];
+  });
+}
+
 /** A step's input or output as a table of field and value; "Xem JSON" shows the raw text for the people who want it. */
-export function IoTable({ value, nodeId, flow, lk, testid }: { value: unknown; nodeId: string | null; flow: Flow | null; lk: Lookups | null; testid?: string }) {
+export function IoTable({ value, nodeId, flow, lk, testid, kind }: { value: unknown; nodeId: string | null; flow: Flow | null; lk: Lookups | null; testid?: string; kind?: "input" }) {
   const [raw, setRaw] = useState(false);
   if (value == null) return <p className="text-xs text-muted-foreground" data-testid={testid}>Không có dữ liệu.</p>;
-  const rows = rowsOf(isObj(value) ? value : { "Giá trị": value }, nodeId, flow, lk);
+  const type = flow?.nodes.find((n) => n.id === nodeId)?.type;
+  const rows = kind === "input" && lk && type ? inputRows(type, value, lk) : rowsOf(isObj(value) ? value : { "Giá trị": value }, nodeId, flow, lk);
   return (
     <div className="flex flex-col gap-1.5" data-testid={testid}>
       {raw ? (

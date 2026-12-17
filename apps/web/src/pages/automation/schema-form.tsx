@@ -159,7 +159,7 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
         const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
         const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
         return bare && s.type === "boolean" ? <div key={k}>{input}</div> : (
-          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} flag={!!errors?.[k]}>
+          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} flag={!!errors?.[k]} group={!!bare || s.type === "array" || s.type === "object"}>
             {input}
           </Field>
         );
@@ -248,7 +248,7 @@ function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => voi
               {!ro && rules.length > 1 && <Button variant="ghost" className="!min-h-9 !px-1.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" aria-label={`Xoá điều kiện ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
             </div>
             {eL && <span role="alert" className="text-xs text-bad">{eL}</span>}
-            {!noRight && <VarInput inlinePicker invalid={!!eR} value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
+            {!noRight && <VarInput invalid={!!eR} value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
             {eR && <span role="alert" className="text-xs text-bad">{eR}</span>}
           </div>
         );

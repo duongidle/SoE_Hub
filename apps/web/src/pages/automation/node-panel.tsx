@@ -134,7 +134,7 @@ function CheckTab({ node, flow, lk, step, sample, onChangeSample, canTest, canAp
           )}
           {failed ? <PlannedTable node={node} input={step.input} lk={lk} /> : (
             <>
-              <section className="flex flex-col gap-1.5"><h3 className="text-xs font-medium text-muted-foreground">Đầu vào</h3><IoTable value={step.input} nodeId={node.id} flow={flow} lk={lk} /></section>
+              <section className="flex flex-col gap-1.5"><h3 className="text-xs font-medium text-muted-foreground">Đầu vào</h3><IoTable kind="input" value={step.input} nodeId={node.id} flow={flow} lk={lk} /></section>
               <section className="flex flex-col gap-1.5"><h3 className="text-xs font-medium text-muted-foreground">Đầu ra</h3><IoTable value={step.output} nodeId={node.id} flow={flow} lk={lk} testid="node-output" /></section>
             </>
           )}
