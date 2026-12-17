@@ -284,11 +284,11 @@ const dataFind = (many: boolean): Def => ({
 });
 def("data.row.find_one", "data", dataFind(false));
 def("data.row.find_many", "data", dataFind(true));
-def("data.row.create", "data", { label: "Thêm dòng", description: "Thêm một dòng vào bảng.", config: z.object({ table_id: Id, values: Values }), outputSchema: rowFields });
-def("data.row.update", "data", { label: "Sửa dòng", description: "Sửa các cột của một dòng.", config: z.object({ table_id: Id, row_id: Var, values: Values }), outputSchema: rowFields });
+def("data.row.create", "data", { label: "Thêm dòng", description: "Luôn tạo một dòng mới.", config: z.object({ table_id: Id, values: Values }), outputSchema: rowFields });
+def("data.row.update", "data", { label: "Sửa dòng", description: "Sửa một dòng đã biết, như dòng vừa kích hoạt hoặc vừa tìm được.", config: z.object({ table_id: Id, row_id: Var, values: Values }), outputSchema: rowFields });
 def("data.row.upsert", "data", {
   label: "Thêm hoặc sửa dòng",
-  description: "Có dòng rồi thì sửa, chưa có thì thêm.",
+  description: "Tìm theo cột khoá: có thì sửa, chưa có thì thêm, không tạo dòng trùng.",
   config: z.object({ table_id: Id, key_column: Text, values: Values }),
   outputSchema: (c) => [...rowFields(c), f("created", "Là dòng mới", "boolean")],
 });
