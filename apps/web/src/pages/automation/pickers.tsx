@@ -1,6 +1,6 @@
 import { PeopleField } from "@/components/ui/people-field";
 import { Select } from "@/components/ui/form";
-import { useConnections, useDatahubTables, useFormList, useMyLists, useTableColumns, useTemplates } from "./api";
+import { useConnections, useDatahubTables, useTableNames, useFormList, useMyLists, useTableColumns, useTemplates } from "./api";
 
 const none = <option value="">Chọn</option>;
 /** A value that is no longer in the list (a deleted table) stays visible so the person sees what is saved. */
@@ -9,6 +9,10 @@ const keep = (value: string, known: boolean) => (value && !known ? <option value
 export function TablePicker({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
   const q = useDatahubTables();
   const items = q.data ?? [];
+  // A table the person cannot list (the Deals table of a tree, seen by an Admin) is still named by the server when an automation they see uses it.
+  const unlisted = !!value && !q.isLoading && !items.some((t) => t.id === value);
+  const served = useTableNames(unlisted ? [value] : []);
+  const servedName = unlisted ? served.data?.find((t) => t.id === value)?.name : undefined;
   const groups = [...new Set(items.map((t) => t.datahub))];
   return (
     <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
@@ -18,7 +22,8 @@ export function TablePicker({ value, onChange, label, disabled }: { value: strin
           {items.filter((t) => t.datahub === g).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </optgroup>
       ))}
-      {keep(value, items.some((t) => t.id === value) || q.isLoading)}
+      {servedName && <option value={value}>{servedName}</option>}
+      {keep(value, items.some((t) => t.id === value) || q.isLoading || !!servedName || (unlisted && served.isLoading))}
     </Select>
   );
 }

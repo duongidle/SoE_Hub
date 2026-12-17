@@ -169,7 +169,6 @@ export function VarPicker({ onPick, variant = "icon", value, invalid, want }: { 
   const sample = useContext(SampleContext);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [gap, setGap] = useState<number | null>(null);
   const [all, setAll] = useState(false);
   const trig = useRef<HTMLSpanElement>(null);
   const needle = q.trim().toLowerCase();
@@ -184,17 +183,10 @@ export function VarPicker({ onPick, variant = "icon", value, invalid, want }: { 
       onOpenChange={(o) => {
         setOpen(o);
         if (!o) { setQ(""); setAll(false); }
-        else {
-          // Beside the step's panel, over the canvas (not over its fields), when there is room on the left; else under the link as usual.
-          const panel = trig.current?.closest<HTMLElement>('[data-testid="node-panel"]')?.getBoundingClientRect();
-          const me = trig.current?.getBoundingClientRect();
-          setGap(panel && me && panel.left >= 276 ? Math.round(me.left - panel.left) + 8 : null);
-        }
       }}
       label="Chọn dữ liệu"
-      width={gap != null ? "w-[260px]" : "w-80"}
-      side={gap != null ? "left" : undefined}
-      sideOffset={gap ?? 4}
+      width="w-80"
+      align={variant === "icon" ? "end" : "start"}
       trigger={
         // A span, not a button: the field sits inside a <label>, and a click anywhere in a label is passed to its first button (it would open this list by itself).
         variant === "icon" ? (

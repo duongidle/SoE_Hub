@@ -513,3 +513,9 @@ Mockup: `design/SoE HUB_giao dien v1/mockups/mockup-automation-v1.1.html` (Danh 
 - Chân thẻ có lỗi cấu hình: dòng lỗi chiếm cả chân (nhãn nhóm ẩn), `title` liệt kê mọi lỗi, "+N" là viên riêng không bị cắt.
 - Test chập chờn `automation-drag`/`automation-canvas`: không phải lỗi mã. Log Vite có "page reload src/router.tsx" trùng lúc fail: file nguồn được lưu khi spec chạy làm trang tải lại, builder mất flow chưa lưu (tự lưu sau 700ms). Sửa ở gốc môi trường: `vite.config.ts` đặt `server.watch: null` khi có `E2E_WEB_URL` (chỉ `run.mjs`). Không tăng thời gian chờ.
 - Tắt automation đang chạy (công tắc ở danh sách và ở builder) hỏi trước bằng `ConfirmDialog` (`confirm-pause.tsx`); bật thì không hỏi; huỷ/Esc giữ nguyên công tắc. Server khi tắt: không đổi các lượt; lượt xếp hàng hoặc đang chờ (bước Trì hoãn) bị huỷ ("Automation đang tạm dừng") lúc tới lượt, lượt đang chạy chạy nốt (`runner.ts executeRun` chỉ kiểm trạng thái lúc bắt đầu).
+
+## 13K-G (17/12/2026): bảng của Admin hiện đúng tên, hộp chạy thử khi không đọc được, bộ chọn biến bám ô
+
+- **"Mục đã bị xoá" ở ô Bảng:** nguyên nhân gốc là `TablePicker` chỉ biết bảng trong Datahub của người xem; bảng Deals của cây không nằm ở đó với Admin. Nay bảng không có trong danh sách thì hỏi `automation.automation.table_names` (`useTableNames`), có tên thì hiện tên; chỉ khi server cũng không biết mới hiện "Mục đã bị xoá". Không mở thêm quyền đọc.
+- **Chạy thử khi không đọc được dòng:** `RowPicker` nhận lỗi 403/404 của server khi đọc dòng, hiện một câu trong hộp, nút Chạy thử tắt (`onBlocked`, testid `sample-blocked`). Web không đoán quyền.
+- **Bộ chọn biến:** bỏ cách mở lệch sang trái canvas; mở ngay dưới ô (ô đầy: canh trái; nút { } : canh phải) bằng `Popover` chung.
