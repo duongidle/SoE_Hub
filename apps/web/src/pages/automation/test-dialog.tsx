@@ -58,7 +58,7 @@ export function TestDialog({ flow, dealsTableId, onClose, onRun, busy, error }: 
   return (
     <Modal title="Chạy thử" open onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ready) onRun(kind.kind === "row" ? { row_id: rowId } : kind.kind === "payload" ? { payload: json.trim() ? JSON.parse(json) : {} } : {}); }}>
-        {kind.kind === "row" && <Field label="Dòng mẫu" required><RowPicker tableId={kind.tableId} value={rowId} onChange={setRowId} onBlocked={setBlocked} /></Field>}
+        {kind.kind === "row" && (<div className="flex flex-col gap-1">{!blocked && <span className="text-xs font-medium text-foreground">Dòng mẫu<span className="text-bad" aria-hidden> *</span></span>}<RowPicker tableId={kind.tableId} value={rowId} onChange={setRowId} onBlocked={setBlocked} /></div>)}
         {kind.kind === "payload" && (
           <Field label="Dữ liệu mẫu (JSON)" error={bad ? "Không phải JSON hợp lệ." : null}>
             <Textarea value={json} rows={8} onChange={(e) => setJson(e.target.value)} className="font-mono !text-[12px]" aria-label="Nội dung webhook" placeholder='{"ma": "A001"}' />
