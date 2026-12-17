@@ -11,6 +11,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Switch } from "@/components/ui/switch";
+import { Tip } from "@/components/ui/tooltip";
 import { notify } from "@/components/ui/toast";
 import { RowMenu, SectionTitle } from "@/components/ui/v2";
 import { api } from "@/lib/api";
@@ -32,7 +33,8 @@ const fold = (v: string) => v.normalize("NFC").toLowerCase();
 const URL_DEFAULT = { scope: "all", status: "all", q: "" };
 const SHOW_CHAINS = 80;
 const STRIP = 20;
-const COLS = "grid-cols-[minmax(0,1fr)_auto_36px] md:grid-cols-[minmax(0,1fr)_220px_116px_170px_124px_36px]";
+/** The one grid of the table: the header and every row use it, so a column is the same width and starts at the same place everywhere (name, trigger, last 20 runs, health, status, menu). */
+const COLS = "gap-3 grid-cols-[minmax(0,1fr)_auto_36px] md:gap-6 md:grid-cols-[minmax(0,1fr)_220px_132px_180px_72px_36px]";
 /** The group of a template's tile (its colour), from the kind of its trigger. */
 const TEMPLATE_GROUP = (type: string | null): string => (type?.startsWith("trigger.deal") ? "deal" : type?.startsWith("trigger.task") || type?.startsWith("trigger.form") ? "workhub" : type?.startsWith("trigger.row") ? "data" : type === "trigger.schedule" || type === "trigger.date_offset" ? "notify" : "trigger");
 
@@ -162,12 +164,12 @@ export function AutomationListPage() {
     const chain = chains.get(a.id);
     const draft = !a.published_version;
     return (
-      <div key={a.id} role="row" data-testid="automation-row" data-status={a.status} className={cn("group relative grid min-h-[68px] items-center gap-3 border-b border-border-soft px-4 py-2.5 last:border-b-0 hover:bg-primary-soft/40 md:h-[68px] md:gap-4", COLS)}>
+      <div key={a.id} role="row" data-testid="automation-row" data-status={a.status} className={cn("group relative grid min-h-[68px] items-center border-b border-border-soft px-4 py-2.5 last:border-b-0 hover:bg-primary-soft/40 md:h-[68px]", COLS)}>
         <div role="cell" className="flex min-w-0 items-center gap-3">
           <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] max-sm:hidden", draft ? "bg-muted text-muted-foreground" : toneOf("trigger").tile)}>{a.trigger ? <NodeIcon type={a.trigger.type} group="trigger" size={18} /> : <Workflow size={18} />}</span>
-          <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="flex min-w-0 flex-col gap-1 after:absolute after:inset-0">
+          <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="flex min-w-0 flex-1 flex-col gap-1 after:absolute after:inset-0">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-sm font-semibold">{a.name}</span>
+              <span className="min-w-0 truncate text-sm font-semibold" title={a.name}>{a.name}</span>
               {a.from_sample && <Badge tone="muted" className="shrink-0" data-testid="row-sample">Mẫu của cây</Badge>}
             </span>
             <ChainLine chain={chain} nodeCount={a.node_count} />
@@ -177,22 +179,20 @@ export function AutomationListPage() {
           </Link>
         </div>
         <span role="cell" className="min-w-0 max-md:hidden"><TriggerCell type={a.trigger?.type} chain={chain} /></span>
-        {draft ? (
-          <span role="cell" className="flex items-center gap-2 text-xs max-md:hidden md:col-span-2">
-            <Badge tone="warn">Nháp</Badge>
-            <span className="text-muted-foreground" data-testid="row-draft-note">{draftNote(a)}</span>
-          </span>
-        ) : (
-          <>
-            <span role="cell" className="max-md:hidden"><RunStrip runs={a.recent_runs} /></span>
-            <span role="cell" className="min-w-0 max-md:hidden"><Health a={a} /></span>
-          </>
-        )}
-        <span role="cell" className="relative z-10">
+        <span role="cell" className="min-w-0 max-md:hidden">{draft ? <span aria-hidden className="block h-3.5 w-[118px] rounded-[1.5px] bg-muted/60" /> : <RunStrip runs={a.recent_runs} />}</span>
+        <span role="cell" className="min-w-0 max-md:hidden">
           {draft ? (
-            <Button variant="secondary" className="!min-h-7 whitespace-nowrap !px-2.5 text-xs" onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })} data-testid="row-continue">Tiếp tục dựng</Button>
+            <span className="flex min-w-0 items-center gap-2 text-xs" title={draftNote(a)}>
+              <Badge tone="warn" className="shrink-0">Nháp</Badge>
+              <span className="truncate text-muted-foreground" data-testid="row-draft-note">{draftNote(a)}</span>
+            </span>
+          ) : <Health a={a} />}
+        </span>
+        <span role="cell" className="relative z-10 flex justify-center">
+          {draft ? (
+            <Tip label="Phát hành để bật"><span onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })} className="cursor-pointer"><Switch checked={false} onChange={() => undefined} disabled label={<span className="sr-only">Bật/Tắt {a.name}</span>} testid="row-switch" className="!min-h-0 !items-center !justify-center !gap-0 !py-0" /></span></Tip>
           ) : (
-            <Switch checked={a.status === "active"} onChange={() => toggle.mutate(a)} disabled={toggle.isPending} label={<span className="text-xs font-normal text-muted-foreground max-sm:sr-only"><span className="sr-only">{a.name}: </span>{a.status === "active" ? "Đang chạy" : "Tạm dừng"}</span>} testid="row-switch" className="!min-h-0 !flex-row-reverse !items-center !justify-end !gap-2 !py-0" />
+            <Switch checked={a.status === "active"} onChange={() => toggle.mutate(a)} disabled={toggle.isPending} label={<span className="sr-only">Bật/Tắt {a.name}</span>} testid="row-switch" className="!min-h-0 !items-center !justify-center !gap-0 !py-0" />
           )}
         </span>
         <span role="cell" className="relative z-10">
@@ -270,7 +270,7 @@ export function AutomationListPage() {
               </div>
               <div role="table" aria-label={`Automation ${KIND_LABEL[g.kind]}`} className="overflow-hidden rounded-card bg-card shadow-surface">
                 <div role="row" className={cn(LIST_HEAD_CLS, COLS, "max-md:[&>:nth-child(n+2):nth-child(-n+4)]:hidden")}>
-                  <span role="columnheader">Automation làm gì</span><span role="columnheader">Kích hoạt</span><span role="columnheader">20 lượt gần nhất</span><span role="columnheader">Tình hình</span><span role="columnheader">Trạng thái</span><span />
+                  <span role="columnheader">Automation làm gì</span><span role="columnheader">Kích hoạt</span><span role="columnheader">20 lượt gần nhất</span><span role="columnheader">Tình hình</span><span role="columnheader" className="justify-self-center">Bật</span><span />
                 </div>
                 {g.rows.map(row)}
               </div>

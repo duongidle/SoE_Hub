@@ -473,4 +473,5 @@ Mockup: `design/SoE HUB_giao dien v1/mockups/mockup-automation-v1.1.html` (Danh 
 - Nhãn nhánh: viên nhỏ trên đường nối, cách đáy thẻ cha khoảng 32px, icon (đúng xanh, sai đỏ, xong lặp xám); nhánh `body` không vẽ nhãn vì khung "Lặp" đã nói. "+" của cạnh có nhãn nằm sát trên thẻ con (`low`), không chồng nhãn.
 - Khung Lặp: `FRAME_PAD` 16 (lồng 3 tầng vẫn nhỏ hơn `COL_GAP` 56), `FRAME_TOP` 56 (chừa chỗ cho nhãn và đoạn ngang của cạnh). Thân rỗng thì khung bao viên "Kết thúc". Loop gập thì không có khung. Màu khung theo nhóm của node lặp (`GROUP_TONE.line`).
 - Chấm nền canvas: màu `gray-dot` trộn 55% với `border`, cỡ 1.4.
+- Danh sách: một hằng `COLS` (list.tsx) cho cả header và hàng, gap 24px; cột "Bật" chỉ có công tắc (aria-label "Bật/Tắt <tên>"); hàng nháp có công tắc mờ (bấm vào mở builder), không còn nút "Tiếp tục dựng"; chữ "Đang tạm dừng"/"Nháp · Còn N ô" nằm ở cột Tình hình.
 - Cột Kích hoạt: nhãn loại và màu ở `meta.tsx` `TRIGGER_KIND` (một nơi; loại mới chưa có thì hiện "Khác"). Hàng cao cố định 68px ở máy tính.
