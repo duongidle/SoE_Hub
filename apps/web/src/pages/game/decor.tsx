@@ -18,22 +18,22 @@ function Flower({ x, y, r, rot, petal, edge, heart }: { x: number; y: number; r:
   );
 }
 
-const FLOWERS = [[168, 112, 11, 10], [132, 92, 13, 40], [96, 78, 10, 0], [112, 52, 12, 25], [66, 40, 9, 60], [48, 66, 12, 15], [24, 22, 9, 30]] as const;
-const BUDS = [[150, 70, 4], [82, 100, 4], [38, 40, 3.5], [10, 52, 3.5]] as const;
+const FLOWERS = [[100, 70, 11, 10], [124, 84, 13, 40], [152, 100, 14, 0], [176, 122, 12, 25], [78, 60, 9, 60], [134, 112, 10, 15], [108, 104, 11, 50], [170, 86, 10, 30]] as const;
+const BUDS = [[88, 86, 4], [146, 72, 4], [160, 132, 4], [64, 74, 3.5], [186, 100, 3.5], [120, 124, 3.5]] as const;
 
-/** A branch coming in from the top-left corner (viewBox 200x140). Đào = pink, mai = yellow. */
+/** A branch coming in from the top corner (viewBox 200x140): the trunk runs along the edge, the flowers sit lower so they stay clear of the top bar. Đào = pink, mai = yellow. */
 function Branch({ kind }: { kind: "dao" | "mai" }) {
   const p = kind === "dao" ? { petal: "#fbb6ce", edge: "#f472b6", heart: "#db2777", bud: "#f472b6" } : { petal: "#fcd34d", edge: "#f59e0b", heart: "#b45309", bud: "#f59e0b" };
   return (
     <svg viewBox="0 0 200 140" aria-hidden focusable="false">
       <g fill="none" stroke="#5b3a29" strokeLinecap="round">
-        <path d="M-4 6 C40 14 80 40 124 92 S168 112 176 118" strokeWidth={5} />
-        <path d="M60 28 C80 24 100 40 112 52" strokeWidth={3} />
-        <path d="M44 22 C40 40 44 52 48 66" strokeWidth={2.4} />
-        <path d="M96 66 C100 74 98 84 96 78" strokeWidth={2.2} />
-        <path d="M120 88 C134 84 140 90 150 70" strokeWidth={2.4} />
-        <path d="M30 14 C28 20 26 22 24 22" strokeWidth={2} />
-        <path d="M70 52 C76 70 80 90 82 100" strokeWidth={2.2} />
+        <path d="M-4 4 C30 8 66 24 100 56 S160 106 190 130" strokeWidth={5} />
+        <path d="M100 56 C96 70 90 78 88 86" strokeWidth={2.6} />
+        <path d="M124 78 C130 92 134 102 134 112" strokeWidth={2.6} />
+        <path d="M70 34 C76 46 78 54 78 60" strokeWidth={2.4} />
+        <path d="M150 96 C160 90 168 88 170 86" strokeWidth={2.2} />
+        <path d="M120 96 C116 108 112 112 108 104" strokeWidth={2} />
+        <path d="M160 112 C160 122 160 128 160 132" strokeWidth={2} />
       </g>
       {BUDS.map(([x, y, r]) => <circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={p.bud} />)}
       {FLOWERS.map(([x, y, r, rot]) => <Flower key={`${x}${y}`} x={x} y={y} r={r} rot={rot} petal={p.petal} edge={p.edge} heart={p.heart} />)}
@@ -99,11 +99,11 @@ export function ThemeDecor({ theme, mini }: { theme: string | null | undefined; 
       <span className="gd-mai"><Branch kind="mai" /></span>
       {!mini && (
         <>
-          <span className="gd-low"><Branch kind="mai" /></span>
           <span className="gd-lan gd-lan-l"><Lantern /></span>
           <span className="gd-lan gd-lan-r"><Lantern /></span>
           <span className="gd-env"><Envelopes /></span>
           <span className="gd-cloud"><Cloud /></span>
+          <span className="gd-cloud2"><Cloud /></span>
           {PETALS.map(([left, delay, dur, size], i) => <i key={i} className="gd-p" style={{ left: `${left}%`, animationDelay: `-${delay}s`, animationDuration: `${dur}s`, width: `calc(var(--u) * ${size / 10})`, height: `calc(var(--u) * ${size / 10})` }} />)}
         </>
       )}

@@ -31,7 +31,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   sunset: { id: "sunset", label: "Cam", bg: "#431407", stops: ["#7c2d12", "#9a3412", "#c2410c"], hi: "#fb923c", ink: "#9a3412", ink2: "#7c2d12", wash: "#fff7ed" },
   night: { id: "night", label: "Tối", bg: "#020617", stops: ["#0f172a", "#1e293b", "#334155"], hi: "#64748b", ink: "#1e293b", ink2: "#0f172a", wash: "#f1f5f9" },
   red: { id: "red", label: "Đỏ", bg: "#2a0505", stops: ["#7f1d1d", "#991b1b", "#b91c1c"], hi: "#fbbf24", ink: "#991b1b", ink2: "#7f1d1d", wash: "#fef2f2" },
-  tet: { id: "tet", label: "Tết", bg: "#3b0a06", stops: ["#7a1410", "#9b1c14", "#b8321a"], hi: "#fcd34d", ink: "#9b1c14", ink2: "#7a1410", wash: "#fff7e6", decor: "tet" },
+  tet: { id: "tet", label: "Tết", bg: "#3b0a06", stops: ["#7a1410", "#a02015", "#c0431a"], hi: "#fcd34d", ink: "#9b1c14", ink2: "#7a1410", wash: "#fff7e6", decor: "tet" },
 };
 
 /** An id the server did not send (or an old room) reads as the default look. */
