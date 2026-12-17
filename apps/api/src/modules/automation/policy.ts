@@ -35,4 +35,16 @@ export function operationLabel(summary: string): string {
   return cut ? cut[0]!.toUpperCase() + cut.slice(1) : summary.slice(0, 70);
 }
 /** The group of an operation = the menu it belongs to ("Quản lý Deal", "Datahub", "Workspace"…). */
+/**
+ * The "app" of an operation in the step picker (13J-D): the group of the step kinds when the menu is the same thing under another name (Quản lý Deal, Dữ liệu, Workhub, Thông báo),
+ * otherwise the menu itself (Knowledge, AI Hub, Onboarding...). One place, so the picker only groups by `app`.
+ */
+const MENU_APP: Partial<Record<MenuRef, { key: string; label: string }>> = {
+  deal: { key: "deal", label: "Quản lý Deal" },
+  datahub: { key: "data", label: "Dữ liệu" },
+  by_target: { key: "data", label: "Dữ liệu" },
+  workspace: { key: "workhub", label: "Workhub" },
+  notify: { key: "notify", label: "Thông báo" },
+};
+export const operationApp = (menu: MenuRef): { key: string; label: string } => MENU_APP[menu] ?? { key: menu, label: operationGroupLabel(menu) };
 export const operationGroupLabel = (menu: MenuRef): string => (menu === "none" ? "Khác" : menu === "by_target" ? MENU_LABELS.datahub : MENU_LABELS[menu]);

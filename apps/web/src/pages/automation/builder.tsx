@@ -27,7 +27,7 @@ import { SettingsTab } from "./settings-tab";
 import { sampleText, subjectOf, trialOf, valueAt } from "./trial";
 import { SampleContext, type SampleValues } from "./variables";
 import { STORY_W, StoryCard } from "./story";
-import { PickerPanel } from "./step-picker";
+import { configOfPick, PickerPanel, type Pick } from "./step-picker";
 import { RunsTab, VersionsTab } from "./version-tabs";
 import { sampleKindOf, TestDialog } from "./test-dialog";
 import { downloadExport } from "./transfer";
@@ -196,9 +196,9 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const unpublished = detail.published_version ? (currentQ.data ? stable(currentQ.data.flow) !== stable(flow) : false) : flow.nodes.length > 0;
 
   const select = (nid: string | null) => { setSelected(nid); if (nid) setPicker(null); setPanelTab(result && nid && marks.has(nid) ? "check" : "setup"); };
-  const insert = (parent: string, slot: string, type: NodeType) => {
+  const insert = (parent: string, slot: string, pick: Pick) => {
     const nid = newNodeId(flow);
-    const n: FlowNode = { id: nid, type, label: "", config: {} };
+    const n: FlowNode = { id: nid, type: pick.type, label: "", config: configOfPick(pick) };
     edit((f) => insertAt(f, catalog, parent, slot, n));
     setPicker(null);
     setSelected(nid);
@@ -414,7 +414,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
       {!canEdit && <p className="mx-4 mt-3 rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground sm:mx-6" data-testid="readonly-note">{detail.kind === "tree" ? "Chỉ Admin hoặc chủ cây sửa được." : "Chỉ người tạo sửa được."}</p>}
       {tab === "flow" && (
         <div className="flex min-h-0 flex-1">
-          {trig && trayOpen && !readOnly && <StepTray catalog={catalog} slots={traySlots} onDrop={(type, s) => insert(s.parent, s.slot, type as NodeType)} onClose={() => setTrayOpen(false)} />}
+          {trig && trayOpen && !readOnly && <StepTray catalog={catalog} slots={traySlots} onDrop={(pick, s) => insert(s.parent, s.slot, pick)} onClose={() => setTrayOpen(false)} />}
           <div className="flex min-h-[420px] min-w-0 flex-1 flex-col">
           <div data-flow-stage className="relative min-h-0 flex-1 overflow-hidden bg-workspace">
             {trig ? (
@@ -452,9 +452,9 @@ function Builder({ detail }: { detail: AutoDetail }) {
               exclude={pickerNode?.type}
               onClose={() => setPicker(null)}
               onPick={(t) => {
-                if (picker.kind === "trigger") addTrigger(t);
+                if (picker.kind === "trigger") addTrigger(t.type);
                 else if (picker.kind === "insert") insert(picker.parent, picker.slot, t);
-                else { const nid = picker.id; setPicker(null); edit((f) => changeType(f, catalog, nid, t)); setSelected(nid); setPanelTab("setup"); }
+                else { const nid = picker.id; setPicker(null); edit((f) => changeType(f, catalog, nid, t.type, configOfPick(t))); setSelected(nid); setPanelTab("setup"); }
               }}
             />
           ) : panelNode ? (

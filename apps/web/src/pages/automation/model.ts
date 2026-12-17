@@ -110,10 +110,10 @@ export function removeNode(flow: Flow, id: string, branches: boolean): Flow {
 export const hasBranches = (flow: Flow, id: string): boolean => (kidsOf(flow).get(id)?.size ?? 0) > 1;
 
 /** Changes the type of a node: the config starts empty; branches that no longer exist are cut with what hung under them. */
-export function changeType(flow: Flow, cat: Catalog | undefined, id: string, type: NodeType): Flow {
+export function changeType(flow: Flow, cat: Catalog | undefined, id: string, type: NodeType, config: Record<string, unknown> = {}): Flow {
   const slots = new Set(slotsOf(cat, type));
   const kids = kidsOf(flow).get(id) ?? new Map<string, string>();
-  let next: Flow = { nodes: flow.nodes.map((n) => (n.id === id ? { ...n, type, config: {}, on_error: undefined } : n)), edges: flow.edges };
+  let next: Flow = { nodes: flow.nodes.map((n) => (n.id === id ? { ...n, type, config, on_error: undefined } : n)), edges: flow.edges };
   const first = [...slots][0]!;
   const lone = kids.size === 1 && !slots.has([...kids.keys()][0]!) ? [...kids.entries()][0]! : null;
   for (const [slot, child] of kids) {
@@ -215,8 +215,8 @@ export function validSlots(flow: Flow, cat: Catalog | undefined, id: string, nam
 }
 
 /** A new step from the tray dropped on a slot: the same insert as the "+" button. */
-export function insertFromPalette(flow: Flow, cat: Catalog | undefined, type: NodeType, to: Slot, id: string = newNodeId(flow)): { flow: Flow; id: string } {
-  return { flow: insertAt(flow, cat, to.parent, to.slot, { id, type, label: "", config: {} }), id };
+export function insertFromPalette(flow: Flow, cat: Catalog | undefined, type: NodeType, to: Slot, id: string = newNodeId(flow), config: Record<string, unknown> = {}): { flow: Flow; id: string } {
+  return { flow: insertAt(flow, cat, to.parent, to.slot, { id, type, label: "", config }), id };
 }
 
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processQueuedRuns, type RunnerDeps } from "../src/modules/automation";
+import { nodeDef } from "../src/modules/automation/node-catalog";
 import { operationLabel } from "../src/modules/automation/policy";
 import { eventSentence } from "../src/modules/automation/run-view";
 import { as, drainOutbox, makeTable, unlimit } from "./dh-helpers";
@@ -62,6 +63,18 @@ describe("words from the server (13F-C 1)", () => {
       expect(o.group_label.length).toBeGreaterThan(0);
     }
     expect(ops.find((o) => o.name === "workspace.task.create")!.group_label).toBe("Workspace");
+    // 13J-D: the app of an operation is the group of the step kinds when it is the same thing (Workspace = Workhub), else its own menu.
+    const apps = ops as unknown as { name: string; app: string; app_label: string }[];
+    expect(apps.find((o) => o.name === "workspace.task.create")).toMatchObject({ app: "workhub", app_label: "Workhub" });
+    for (const o of apps) { expect(o.app.length).toBeGreaterThan(0); expect(o.app_label.length).toBeGreaterThan(0); }
+    expect(new Set(apps.map((o) => o.app))).toContain("knowledge");
+  });
+
+  it("a step that calls an operation takes a name of two parts too (review.queue) and refuses a bare word", () => {
+    const cfg = nodeDef("operation.call")!.config;
+    expect(cfg.safeParse({ operation: "review.queue" }).success).toBe(true);
+    expect(cfg.safeParse({ operation: "knowledge.article.save" }).success).toBe(true);
+    expect(cfg.safeParse({ operation: "queue" }).success).toBe(false);
   });
 
   it("operationLabel takes the first clause of the summary", () => {

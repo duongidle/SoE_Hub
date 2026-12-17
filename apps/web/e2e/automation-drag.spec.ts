@@ -25,7 +25,18 @@ const card = (page: Page, id: string): Locator => page.locator(`[data-testid="fl
 const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `j-${name}.png`) }); };
 
 /** Presses on a card (left part, away from its menu) and carries it to a point. */
+/** The picture glides to its place after a panel opens or closes (13J-B): press only once the card stands still. */
+async function still(page: Page, id: string) {
+  let prev = JSON.stringify(await card(page, id).boundingBox());
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(120);
+    const now = JSON.stringify(await card(page, id).boundingBox());
+    if (now === prev) return;
+    prev = now;
+  }
+}
 async function carry(page: Page, id: string) {
+  await still(page, id);
   const b = (await card(page, id).boundingBox())!;
   await page.mouse.move(b.x + 60, b.y + 18);
   await page.mouse.down();
@@ -125,6 +136,7 @@ test("khay bước: kéo một loại vào khe thì chèn bước mới và mở
   await page.getByTestId("tray-toggle").click();
   await expect(page.getByTestId("step-tray")).toBeVisible();
   await shot(page, "khay-mo");
+  await page.getByTestId("step-tray").getByTestId("app-notify").click();
   const item = page.getByTestId("step-tray").getByTestId("pick-notify.send");
   await item.scrollIntoViewIfNeeded();
   const ib = (await item.boundingBox())!;

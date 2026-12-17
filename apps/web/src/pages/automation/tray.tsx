@@ -3,10 +3,11 @@ import { Button } from "@/components/ui/form";
 import type { Catalog } from "./api";
 import { beginPointerDrag } from "./drag";
 import type { Slot, SlotState } from "./model";
-import { StepList } from "./step-picker";
+import { appToneKey } from "./meta";
+import { StepList, type Pick } from "./step-picker";
 
-/** The tray at the left of the picture: the kinds of step by group; carry one onto a lit slot to add it there ("+" on an edge still works). */
-export function StepTray({ catalog, slots, onDrop, onClose }: { catalog: Catalog | undefined; /** Every slot of the flow (all are open to a new step). */ slots: () => SlotState[]; onDrop: (type: string, slot: Slot) => void; onClose: () => void }) {
+/** The tray at the left of the picture: the same apps and operations as the step list; carry one onto a lit slot to add it there ("+" on an edge still works). */
+export function StepTray({ catalog, slots, onDrop, onClose }: { catalog: Catalog | undefined; /** Every slot of the flow (all are open to a new step). */ slots: () => SlotState[]; onDrop: (pick: Pick, slot: Slot) => void; onClose: () => void }) {
   return (
     <aside aria-label="Khay bước" data-testid="step-tray" className="flex h-full w-[264px] shrink-0 flex-col gap-3 overflow-hidden border-r border-border-soft bg-card p-4">
       <header className="flex items-center justify-between">
@@ -18,7 +19,8 @@ export function StepTray({ catalog, slots, onDrop, onClose }: { catalog: Catalog
         triggers={false}
         autoFocus={false}
         onPick={() => undefined}
-        onPress={(e, n) => beginPointerDrag(e, { kind: "new", type: n.type, title: n.label, group: n.group }, slots, (s) => onDrop(n.type, s))}
+        onClose={onClose}
+        onPress={(e, n) => beginPointerDrag(e, { kind: "new", type: n.type, title: n.label, group: n.operation ? appToneKey(n.group) : n.group }, slots, (s) => onDrop({ type: n.type, operation: n.operation }, s))}
       />
     </aside>
   );

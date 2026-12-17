@@ -376,7 +376,7 @@ def("notify.send", "notify", {
 def("operation.call", "operation", {
   label: "Gọi thao tác",
   description: "Làm một việc khác trong hệ thống.",
-  config: z.object({ operation: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,3}$/, "Chọn một thao tác."), input: z.record(z.string(), z.unknown()).default({}) }),
+  config: z.object({ operation: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/, "Chọn một thao tác."), input: z.record(z.string(), z.unknown()).default({}) }),
   outputSchema: (c) => [f("result", "Kết quả", "json", { dynamic: { kind: "operation_output", operation: typeof c.operation === "string" ? c.operation : null } })],
 });
 

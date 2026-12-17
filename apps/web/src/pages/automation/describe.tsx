@@ -141,7 +141,7 @@ const UNIT: Record<string, string> = { minute: "phút", hour: "giờ", day: "ng�
 const WEEKDAY = ["Chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"];
 
 export const stepName = (node: FlowNode, cat: Catalog | undefined, lk?: Lookups): string =>
-  (node.label && node.label !== node.id ? node.label : "") || (node.type === "trigger.row.created" && lk?.dealTree?.(node.config.table_id) ? "Có deal mới" : "") || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
+  (node.label && node.label !== node.id ? node.label : "") || (node.type === "operation.call" && typeof node.config.operation === "string" ? opInfo(node.config.operation, cat)?.title ?? "" : "") || (node.type === "trigger.row.created" && lk?.dealTree?.(node.config.table_id) ? "Có deal mới" : "") || cat?.nodes.find((n) => n.type === node.type)?.label || "Bước";
 
 /** The label of a field of a step's output ("Vốn", "Giá trị cũ"); the code of a column is turned into its name. */
 function fieldLabel(fields: OutputField[], path: string, config: Record<string, unknown>, lk: Lookups): string | null {
@@ -275,6 +275,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
       case "data.row.update":
       case "data.row.upsert": return dot([[tb(c.table_id)], written().slice(1)]);
       case "http.request": return [v(String(c.method ?? "GET")), t(" "), v(host(c.url))];
+      case "operation.call": { const o = typeof c.operation === "string" ? opInfo(c.operation, lk.catalog) : null; return [v(o ? o.title : c.operation ? PENDING : "…")]; }
       default: break;
     }
   }

@@ -890,3 +890,4 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - `AutoSummary.trigger` (danh sách), `ConnectionBrief.used_by`, `template.list[].trigger_type`.
 - Web: `run-text.tsx` `EventText`; `attention.tsx` `FailedCard({group})`; `canvas.tsx` quy tắc khung nhìn (`MIN_ZOOM` 0,8; mở ở 100% neo vào trigger; bật/tắt panel giữ nguyên zoom).
 - Test: `apps/api/test/automation-13fc.test.ts`.
+- **Hộp chọn bước (13J-D):** `step-picker.tsx` `StepList` (lưới ứng dụng, trong ứng dụng, tìm) dùng cho `PickerPanel` và `tray.tsx`; gom ứng dụng ở `apps.ts` `appsOf`/`searchApps`; `app`/`app_label` của lệnh do `policy.ts` `operationApp`. Chọn lệnh registry: `configOfPick` rồi `insert`/`changeType`. Không tự gom ứng dụng ở nơi khác.

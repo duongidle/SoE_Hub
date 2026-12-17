@@ -1,4 +1,4 @@
-import { Bell, Braces, CalendarClock, ClipboardCheck, ClipboardList, Clock, Code2, Cog, FilePlus2, Filter, Globe, GitBranch, Handshake, ListChecks, ListPlus, MessageSquare, MousePointerClick, PenLine, Play, Plus, Repeat, RefreshCw, Reply, Replace, ScanSearch, BadgeCheck, Search, Table2, Timer, Trash2, UserRoundCog, Users, Variable, Webhook, OctagonX, LayoutTemplate, Banknote, CircleCheckBig, type LucideIcon } from "lucide-react";
+import { BookOpen, ShieldCheck, Sparkles, UserPlus, Workflow, Bell, Braces, CalendarClock, ClipboardCheck, ClipboardList, Clock, Code2, Cog, FilePlus2, Filter, Globe, GitBranch, Handshake, ListChecks, ListPlus, MessageSquare, MousePointerClick, PenLine, Play, Plus, Repeat, RefreshCw, Reply, Replace, ScanSearch, BadgeCheck, Search, Table2, Timer, Trash2, UserRoundCog, Users, Variable, Webhook, OctagonX, LayoutTemplate, Banknote, CircleCheckBig, type LucideIcon } from "lucide-react";
 
 /** Colour of each group of steps: a soft tile (tokens only). */
 export const GROUP_TONE: Record<string, { dot: string; chip: string; tile: string }> = {
@@ -58,6 +58,16 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   "webhook.respond": Reply,
   "code.js": Braces,
 };
+/** The icon of an app of the step picker: the group icon, or one of its own (Knowledge, AI Hub...). */
+const APP_ICON: Record<string, LucideIcon> = { form: ClipboardList, knowledge: BookOpen, aihub: Sparkles, onboarding: UserPlus, feedback: MessageSquare, automation: Workflow, admin: ShieldCheck, workspace: ListChecks };
+/** The colour of an app: its group's, or one of the free tones picked by its name (the same app is always the same colour). */
+const FREE_TONES = ["operation", "workhub", "deal", "external", "data", "notify"] as const;
+export const appToneKey = (key: string): string => (GROUP_TONE[key] ? key : FREE_TONES[[...key].reduce((n, c) => n + c.charCodeAt(0), 0) % FREE_TONES.length]!);
+/** The icon of an app as an element (a component picked at render time cannot be written inline). */
+export function AppIcon({ app, size }: { app: string; size: number }) {
+  const Icon = GROUP_ICON[app] ?? APP_ICON[app] ?? Cog;
+  return <Icon size={size} />;
+}
 export const iconOf = (type: string, group?: string): LucideIcon => TYPE_ICON[type] ?? GROUP_ICON[group ?? type.split(".")[0] ?? ""] ?? ClipboardList;
 
 /** The icon of a step type as an element (a component picked at render time cannot be written inline). */

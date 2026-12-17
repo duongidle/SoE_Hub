@@ -88,7 +88,7 @@ export interface Catalog {
   limits: { max_nodes: number };
   nodes: CatalogNode[];
   /** `label` and `group_label` are Vietnamese, made by the server (the menu the operation belongs to). */
-  operations: { name: string; summary: string; kind: string; label: string; group: string; group_label: string }[];
+  operations: { name: string; summary: string; kind: string; label: string; group: string; group_label: string; /** The app of the step picker: a group of the step kinds when it is the same thing (Workhub), else the menu (Knowledge). */ app: string; app_label: string }[];
   operation_detail?: { name: string; summary: string; input_schema: JsonSchema | null; output_schema: JsonSchema | null } | null;
   output_fields?: OutputField[] | null;
 }
