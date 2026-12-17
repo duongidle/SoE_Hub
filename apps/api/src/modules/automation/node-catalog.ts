@@ -10,7 +10,7 @@ export const NODE_GROUPS = ["trigger", "logic", "data", "deal", "workhub", "noti
 export type NodeGroup = (typeof NODE_GROUPS)[number];
 /** The group names people read (design module13-giao-dien 1): the web shows these as they are. */
 export const NODE_GROUP_LABELS: Record<NodeGroup, string> = {
-  trigger: "Khi nào chạy",
+  trigger: "Kích hoạt",
   logic: "Điều kiện và lặp",
   data: "Dữ liệu",
   deal: "Quản lý Deal",

@@ -53,7 +53,7 @@ describe("words from the server (13F-C 1)", () => {
   it("the catalog names groups for people and gives every operation a label and a menu name", async () => {
     const c = await userA1("automation.node_catalog.list", {});
     const g = Object.fromEntries((c.groups as { key: string; label: string }[]).map((x) => [x.key, x.label]));
-    expect(g.trigger).toBe("Khi nào chạy");
+    expect(g.trigger).toBe("Kích hoạt");
     expect(g.logic).toBe("Điều kiện và lặp");
     expect(g.code).toBe("Mã JavaScript");
     const ops = c.operations as { name: string; label: string; group: string; group_label: string }[];

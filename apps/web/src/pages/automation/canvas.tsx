@@ -12,7 +12,7 @@ import { NodeIcon, toneOf } from "./meta";
 import { splitIssues } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
-import { boxOf, CARD_BODY_TOP, CARD_FOOT, CARD_HEAD, CARD_MAX_ROWS, CARD_MORE, CARD_PAD, CARD_ROW, CARD_ROW_GAP, cardHeight, defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, foldScope, loopFrames, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
+import { boxOf, CARD_BODY_TOP, CARD_FOOT, CARD_HEAD, CARD_LABEL_W, CARD_MAX_ROWS, CARD_PAD, CARD_ROW, CARD_ROW_GAP, cardHeight, defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, foldScope, loopFrames, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
 import { usePrefersReducedMotion, useFolded, useSlide } from "./canvas-motion";
 import { RUN_LABEL } from "./status";
 
@@ -109,9 +109,8 @@ function StepCard({ id }: NodeProps) {
   const heading = title;
   const all = c.rows.get(id) ?? [];
   const rows = all.slice(0, CARD_MAX_ROWS);
-  const more = all.length - rows.length;
   const height = c.heights.get(id) ?? NODE_H;
-  const groupLabel = isTrigger ? "Khi nào chạy" : c.catalog?.groups.find((g) => g.key === group)?.label ?? def?.label ?? "";
+  const groupLabel = isTrigger ? "Kích hoạt" : c.catalog?.groups.find((g) => g.key === group)?.label ?? def?.label ?? "";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   // The same sentences the panel shows under each field (one place: splitIssues); the card shows the first and counts the rest.
@@ -157,18 +156,17 @@ function StepCard({ id }: NodeProps) {
         <Tip label={(number != null ? `Bước ${number}: ` : "") + full}>
           <div className="flex flex-col px-3" style={{ paddingTop: CARD_PAD }}>
             <div className="flex items-center gap-3" style={{ height: CARD_HEAD }}>
-              <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
+              <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[9px]", tone.tile)}><NodeIcon type={node.type} group={group} size={16} /></span>
               <p data-testid="step-title" className="line-clamp-2 min-w-0 flex-1 pr-5 text-sm font-semibold leading-5 text-foreground">{heading}</p>
             </div>
             {rows.length > 0 && (
               <div className="flex flex-col" style={{ marginTop: CARD_BODY_TOP, gap: CARD_ROW_GAP }}>
                 {rows.map((r) => (
-                  <div key={r.label} data-testid="card-row" className="min-w-0 overflow-hidden" style={{ height: CARD_ROW }}>
-                    <p className="truncate text-xs leading-4 text-muted-foreground">{r.label}</p>
-                    <p className="truncate text-sm leading-5 text-foreground"><CardValue segs={r.segs} /></p>
+                  <div key={r.label} data-testid="card-row" className="flex min-w-0 items-center gap-2 overflow-hidden" style={{ height: CARD_ROW }}>
+                    <p className="shrink-0 truncate text-xs text-muted-foreground" style={{ width: CARD_LABEL_W }}>{r.label}</p>
+                    <p className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-foreground [&_[data-testid=desc-chip]]:leading-4"><CardValue segs={r.segs} /></p>
                   </div>
                 ))}
-                {more > 0 && <p className="text-xs leading-4 text-muted-foreground" style={{ height: CARD_MORE - CARD_ROW_GAP, marginTop: 0 }}>+{more} nữa</p>}
               </div>
             )}
           </div>
@@ -466,7 +464,7 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
   const lkFlows = useMemo(() => [api.flow], [api.flow]);
   const lk = useLookups(lkFlows, api.catalog);
   const rows = useMemo(() => new Map(api.flow.nodes.map((n) => [n.id, cardRows(n, api.flow, lk)] as const)), [api.flow, lk]);
-  const heights = useMemo(() => new Map([...rows].map(([id, r]) => [id, cardHeight(Math.min(r.length, CARD_MAX_ROWS), r.length > CARD_MAX_ROWS)] as const)), [rows]);
+  const heights = useMemo(() => new Map([...rows].map(([id, r]) => [id, cardHeight(Math.min(r.length, CARD_MAX_ROWS))] as const)), [rows]);
   const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog, folded, heights), [api.flow, api.catalog, folded, heights]);
   const placedRef = useRef(placed);
   useEffect(() => { placedRef.current = placed; });

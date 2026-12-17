@@ -222,26 +222,28 @@ export function insertFromPalette(flow: Flow, cat: Catalog | undefined, type: No
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
 
 export const NODE_W = 280;
-// A card is as tall as what it holds, from numbers only (nothing is measured in the page): the head (icon and a name of up to two lines), the body (0 to 3
-// label / value pairs and a "+N nữa" line) and the foot (a thin line and one line of text).
+// A card is as tall as what it holds, from numbers only (nothing is measured in the page): the head (icon and a name of up to two lines), the body (0 to 2
+// pairs, each one line: label on the left, value on the right) and the foot (a thin line and one line of text).
 export const CARD_PAD = 12;
-export const CARD_HEAD = 40;
+export const CARD_PAD_B = 8;
+export const CARD_HEAD = 32;
+/** The width of the label column of a body line. */
+export const CARD_LABEL_W = 72;
 export const CARD_LINE = 20;
-export const CARD_ROW = 36;
-export const CARD_ROW_GAP = 6;
-export const CARD_BODY_TOP = 10;
-export const CARD_MORE = 22;
-export const CARD_FOOT = 33;
-export const CARD_MAX_ROWS = 3;
-/** The height of a card: `rows` pairs shown (0..3), `more` when a "+N nữa" line follows, `titleLines` 1 or 2. */
-export function cardHeight(rows: number, more: boolean, titleLines = 1): number {
+export const CARD_ROW = 18;
+export const CARD_ROW_GAP = 2;
+export const CARD_BODY_TOP = 6;
+export const CARD_FOOT = 28;
+export const CARD_MAX_ROWS = 2;
+/** The height of a card: `rows` pairs shown (0..2), `titleLines` 1 or 2. */
+export function cardHeight(rows: number, titleLines = 1): number {
   const shown = Math.max(0, Math.min(CARD_MAX_ROWS, rows));
   const head = Math.max(CARD_HEAD, titleLines * CARD_LINE);
-  const body = shown > 0 ? CARD_BODY_TOP + shown * CARD_ROW + (shown - 1) * CARD_ROW_GAP + (more ? CARD_MORE : 0) : 0;
-  return CARD_PAD + head + body + CARD_PAD + CARD_FOOT;
+  const body = shown > 0 ? CARD_BODY_TOP + shown * CARD_ROW + (shown - 1) * CARD_ROW_GAP : 0;
+  return CARD_PAD + head + body + CARD_PAD_B + CARD_FOOT;
 }
 /** The height of a card that holds nothing but its head and foot: what a step without a known height is given. */
-export const NODE_H = cardHeight(0, false);
+export const NODE_H = cardHeight(0);
 export const COL_GAP = 56;
 /** The one vertical rhythm: the room between two cards in a row (the "+" sits in the middle), everywhere (plain flow, in a loop, under a loop frame). */
 export const ROW_GAP = 64;

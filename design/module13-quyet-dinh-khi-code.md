@@ -519,3 +519,8 @@ Mockup: `design/SoE HUB_giao dien v1/mockups/mockup-automation-v1.1.html` (Danh 
 - **"Mục đã bị xoá" ở ô Bảng:** nguyên nhân gốc là `TablePicker` chỉ biết bảng trong Datahub của người xem; bảng Deals của cây không nằm ở đó với Admin. Nay bảng không có trong danh sách thì hỏi `automation.automation.table_names` (`useTableNames`), có tên thì hiện tên; chỉ khi server cũng không biết mới hiện "Mục đã bị xoá". Không mở thêm quyền đọc.
 - **Chạy thử khi không đọc được dòng:** `RowPicker` nhận lỗi 403/404 của server khi đọc dòng, hiện một câu trong hộp, nút Chạy thử tắt (`onBlocked`, testid `sample-blocked`). Web không đoán quyền.
 - **Bộ chọn biến:** bỏ cách mở lệch sang trái canvas; mở ngay dưới ô (ô đầy: canh trái; nút { } : canh phải) bằng `Popover` chung.
+
+## 13K-H (17/12/2026): thẻ bước gọn một dòng mỗi cặp; nhãn nhóm trigger "Kích hoạt"
+
+- **Thẻ:** ô icon 32px (icon 16) canh giữa với tên; thân tối đa 2 cặp, mỗi cặp một dòng (nhãn xám cột 72px bên trái, giá trị bên phải cắt "…", chip biến vừa một dòng); bỏ dòng "+N nữa" (rê chuột đã có câu đầy đủ). Hằng số một nơi ở `model.ts`: `CARD_HEAD` 32, `CARD_ROW` 18, `CARD_ROW_GAP` 2, `CARD_BODY_TOP` 6, `CARD_PAD` 12 / `CARD_PAD_B` 8, `CARD_FOOT` 28, `CARD_MAX_ROWS` 2, `CARD_LABEL_W` 72. `cardHeight(rows, titleLines = 1)` (bỏ tham số `more`): 0 dòng thân 80px, 1 dòng 104px, 2 dòng 124px (trước: 3 cặp + "+N nữa" 197px). Thứ tự ưu tiên giữ ở `cardRows` (Tạo việc: Tiêu đề, Giao cho).
+- **Nhãn nhóm trigger:** Dương chốt 17/12: "Khi nào chạy" đổi thành "Kích hoạt" ở mọi chỗ (nguồn `node-catalog.ts`; chân thẻ `canvas.tsx`, đầu panel, test). Không đụng `module7-dynamic-form.md` (chữ đó của Module 7, nghĩa khác). Các dòng cũ ở mục 13I/13K-C trên đây giữ nguyên chữ cũ vì là lịch sử.

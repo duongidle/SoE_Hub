@@ -5,7 +5,7 @@ import { appsOf, searchApps } from "@/pages/automation/apps";
 const node = (type: string, group: string, label: string, description = "Mô tả. Câu hai.") => ({ type, group, label, description, handles: [], on_error: false, retryable: false, config_schema: null, output_fields: [] });
 const op = (name: string, label: string, app: string, app_label: string) => ({ name, summary: label + ". Thêm.", kind: "write", label, group: app, group_label: app_label, app, app_label });
 const catalog = {
-  groups: [{ key: "trigger", label: "Khi nào chạy" }, { key: "logic", label: "Điều kiện và lặp" }, { key: "workhub", label: "Workhub" }, { key: "operation", label: "Thao tác khác" }, { key: "code", label: "Mã JavaScript" }],
+  groups: [{ key: "trigger", label: "Kích hoạt" }, { key: "logic", label: "Điều kiện và lặp" }, { key: "workhub", label: "Workhub" }, { key: "operation", label: "Thao tác khác" }, { key: "code", label: "Mã JavaScript" }],
   limits: { max_nodes: 50 },
   nodes: [node("trigger.manual", "trigger", "Bấm nút"), node("logic.condition", "logic", "Điều kiện"), node("task.create", "workhub", "Tạo việc"), node("operation.call", "operation", "Gọi thao tác"), node("code.js", "code", "Chạy JavaScript")],
   operations: [op("workspace.task.create", "Tạo việc", "workhub", "Workhub"), op("workspace.task.comment", "Bình luận việc", "workhub", "Workhub"), op("knowledge.article.list", "Xem bài", "knowledge", "Knowledge")],

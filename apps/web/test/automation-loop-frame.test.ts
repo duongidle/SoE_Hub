@@ -13,32 +13,32 @@ const frames = (flow: Flow, folded: ReadonlySet<string> = new Set(), heights?: R
 const simple = { nodes: [n("t", "trigger.manual"), n("L", "logic.loop"), n("a"), n("b"), n("z")], edges: [e("t", "L"), e("L", "a", "body"), e("a", "b"), e("L", "z", "done")] } as unknown as Flow;
 
 describe("cardHeight", () => {
-  it('grows with the rows shown (at most three) and the +N line', () => {
-    expect(cardHeight(0, false)).toBe(NODE_H);
-    expect(cardHeight(1, false)).toBeGreaterThan(cardHeight(0, false));
-    expect(cardHeight(3, false)).toBeGreaterThan(cardHeight(2, false));
-    expect(cardHeight(9, false)).toBe(cardHeight(3, false));
-    expect(cardHeight(3, true)).toBeGreaterThan(cardHeight(3, false));
+  it("grows with the rows shown (at most two)", () => {
+    expect(cardHeight(0)).toBe(NODE_H);
+    expect(cardHeight(1)).toBeGreaterThan(cardHeight(0));
+    expect(cardHeight(2)).toBeGreaterThan(cardHeight(1));
+    expect(cardHeight(9)).toBe(cardHeight(2));
+    expect(cardHeight(2)).toBeLessThanOrEqual(130);
   });
 });
 
 describe("layoutFlow with cards of different heights", () => {
   it("puts the next step under a card at its own height plus the gap", () => {
     const flow = { nodes: [n("t", "trigger.manual"), n("a"), n("b")], edges: [e("t", "a"), e("a", "b")] } as unknown as Flow;
-    const h = new Map([["t", cardHeight(1, false)], ["a", cardHeight(3, true)]]);
+    const h = new Map([["t", cardHeight(1)], ["a", cardHeight(2)]]);
     const { placed } = lay(flow, new Set(), h);
     const at = (id: string) => placed.find((p) => p.id === id)!;
-    expect(at("a").y).toBe(at("t").y + cardHeight(1, false) + ROW_GAP);
-    expect(at("b").y).toBe(at("a").y + cardHeight(3, true) + ROW_GAP);
-    expect(at("a").h).toBe(cardHeight(3, true));
+    expect(at("a").y).toBe(at("t").y + cardHeight(1) + ROW_GAP);
+    expect(at("b").y).toBe(at("a").y + cardHeight(2) + ROW_GAP);
+    expect(at("a").h).toBe(cardHeight(2));
     expect(at("b").h).toBe(NODE_H);
   });
   it("puts the branches of a condition side by side, each child under the tallest parent bottom", () => {
     const flow = { nodes: [n("t", "trigger.manual"), n("k", "logic.condition"), n("x"), n("y")], edges: [e("t", "k"), e("k", "x", "true"), e("k", "y", "false")] } as unknown as Flow;
-    const h = new Map([["k", cardHeight(2, false)]]);
+    const h = new Map([["k", cardHeight(2)]]);
     const { placed } = lay(flow, new Set(), h);
     const k = placed.find((p) => p.id === "k")!;
-    expect(placed.find((p) => p.id === "x")!.y).toBe(k.y + cardHeight(2, false) + ROW_GAP);
+    expect(placed.find((p) => p.id === "x")!.y).toBe(k.y + cardHeight(2) + ROW_GAP);
     expect(placed.find((p) => p.id === "x")!.x).toBeLessThan(placed.find((p) => p.id === "y")!.x);
   });
 });
@@ -100,13 +100,13 @@ describe("loop layout and frames", () => {
     expect(placed.find((p) => p.id === "z")!.y).toBeGreaterThan(outer.y + outer.h);
   });
   it("keeps frames and positions right when the cards have different heights", () => {
-    const h = new Map([["L", cardHeight(3, true)], ["a", cardHeight(2, false)], ["b", cardHeight(1, false)], ["z", cardHeight(3, false)]]);
+    const h = new Map([["L", cardHeight(2)], ["a", cardHeight(2)], ["b", cardHeight(1)], ["z", cardHeight(2)]]);
     const { placed } = lay(simple, new Set(), h);
     const at = (id: string) => placed.find((p) => p.id === id)!;
-    expect(at("a").y).toBe(at("L").y + cardHeight(3, true) + ROW_GAP);
-    expect(at("b").y).toBe(at("a").y + cardHeight(2, false) + ROW_GAP);
+    expect(at("a").y).toBe(at("L").y + cardHeight(2) + ROW_GAP);
+    expect(at("b").y).toBe(at("a").y + cardHeight(2) + ROW_GAP);
     const [f] = loopFrames(simple, placed);
-    expect(f!.y + f!.h).toBeGreaterThan(at("b").y + cardHeight(1, false));
+    expect(f!.y + f!.h).toBeGreaterThan(at("b").y + cardHeight(1));
     expect(at("z").y).toBe(f!.y + f!.h + ROW_GAP);
   });
   it("a folded loop keeps its frame around the card alone; the steps after it stay", () => {

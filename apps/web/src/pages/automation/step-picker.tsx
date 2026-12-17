@@ -58,7 +58,7 @@ function AppTile({ g, onOpen, wide }: { g: AppGroup; onOpen: () => void; wide?: 
   );
 }
 
-/** The old flat list, kept for the triggers ("Khi nào chạy" is one group). */
+/** The old flat list, kept for the triggers ("Kích hoạt" is one group). */
 function TriggerList({ catalog, exclude, onPick, q }: { catalog: Catalog | undefined; exclude?: NodeType; onPick: (p: Pick) => void; q: string }) {
   const needle = fold(q.trim());
   const nodes = (catalog?.nodes ?? []).filter((n) => n.group === "trigger" && n.type !== exclude && (!needle || fold(n.label + " " + n.description).includes(needle)));
