@@ -59,10 +59,17 @@ export function RunsList({ automationId }: { automationId?: string }) {
   });
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   const filtered = url.status !== "all" || url.range !== "all" || !!url.auto || url.nomatch === "1";
+  // Nothing matches the filters: is it because the filters cut everything, or because there is no run at all?
+  const anyRun = useQuery({
+    queryKey: auKeys.runList({ automation_id: auto, any: true }),
+    enabled: !q.isLoading && !q.error && items.length === 0 && filtered,
+    queryFn: () => apiList<RunOut>(`/automation-runs${qs({ automation_id: auto, include_no_match: true, limit: 1 })}`).then((p) => p.data.length > 0),
+  });
+  const noRunAtAll = filtered && items.length === 0 && anyRun.data === false;
   const cols = "grid-cols-[44px_minmax(0,1fr)_110px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1.4fr)_90px_110px_150px]";
   return (
-    <div className="flex flex-col gap-3" data-testid="runs-list">
-      <FilterCard>
+    <div className="flex flex-col" data-testid="runs-list">
+      <FilterCard inline={!!automationId}>
         <Segmented role="tab" label="Thời gian" value={range.value} onChange={(r) => setUrl({ range: r })} items={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
         <FilterDivider />
         <Select value={url.status} onChange={(e) => setUrl({ status: e.target.value })} aria-label="Lọc theo trạng thái" className="!w-44">
@@ -77,15 +84,16 @@ export function RunsList({ automationId }: { automationId?: string }) {
         )}
         <Switch checked={url.nomatch === "1"} onChange={(v) => setUrl({ nomatch: v ? "1" : "0" })} label="Hiện lượt không khớp" testid="runs-nomatch" className="!min-h-0 !py-0 !gap-3" />
       </FilterCard>
+      <div className={cn("flex flex-col gap-3", automationId ? "px-4 py-4 sm:px-6" : "pt-3")}>
       {q.isLoading ? (
         <div className="flex flex-col gap-2" aria-busy="true" aria-label="Đang tải lượt chạy">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-11" />)}</div>
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : items.length === 0 ? (
-        filtered ? (
-          <div className="flex items-center gap-3 rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">Không có lượt chạy khớp.<Button variant="secondary" onClick={() => setUrl({ ...URL_DEFAULT, range: "all" })}>Xoá lọc</Button></div>
+        filtered && !noRunAtAll ? (
+          anyRun.isLoading ? <Skeleton className="h-16" /> : <div className="flex items-center gap-3 rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">Không có lượt chạy khớp.<Button variant="secondary" onClick={() => setUrl({ ...URL_DEFAULT, range: "all" })}>Xoá lọc</Button></div>
         ) : (
-          <EmptyState title="Chưa có lượt chạy" />
+          <EmptyState title="Chưa có lượt chạy nào" />
         )
       ) : (
         <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="overflow-hidden rounded-card bg-card shadow-surface">
@@ -112,6 +120,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CircleAlert, Copy, Download, FlaskConical, History, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { CircleAlert, Copy, Download, FlaskConical, History, MoreHorizontal, Plus, RotateCcw, Settings, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_FLOW, type Flow, type FlowNode, type NodeType } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Modal, PageTitle } from "@/components/ui/form";
@@ -30,7 +30,9 @@ import { RunsTab, VersionsTab } from "./version-tabs";
 import { sampleKindOf, TestDialog } from "./test-dialog";
 import { downloadExport } from "./transfer";
 
-const TABS = [{ value: "flow", label: "Luồng" }, { value: "runs", label: "Lượt chạy" }, { value: "versions", label: "Phiên bản" }, { value: "settings", label: "Cài đặt" }] as const;
+const TABS = [{ value: "flow", label: "Luồng" }, { value: "runs", label: "Lượt chạy" }] as const;
+/** Old links (?tab=versions, ?tab=settings or their Vietnamese slugs) open the flow with the matching popup. */
+const LEGACY_DIALOG: Record<string, "versions" | "settings"> = { versions: "versions", "phien-ban": "versions", settings: "settings", "cai-dat": "settings" };
 type Tab = (typeof TABS)[number]["value"];
 const TAB_DEFAULT = { tab: "flow" as string, step: "", status: "all" as string };
 
@@ -88,6 +90,8 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const flowRef = useRef(flow);
   useEffect(() => { flowRef.current = flow; }, [flow]);
   const etag = useRef(detail.draft_etag);
+  const [dialog, setDialog] = useState<"versions" | "settings" | null>(() => LEGACY_DIALOG[tabState.tab] ?? null);
+  useEffect(() => { if (LEGACY_DIALOG[tabState.tab]) setTab({ tab: "flow" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [selected, setSelected] = useState<string | null>(() => (tabState.step && detail.draft?.nodes?.some((n) => n.id === tabState.step) ? tabState.step : null));
   const [picker, setPicker] = useState<Picker>(null);
   const [panelTab, setPanelTab] = useState<"setup" | "check">("setup");
@@ -298,6 +302,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
     setResult(null);
     dirty.current = true;
     if (await save()) notify.ok("Đã khôi phục thành bản nháp");
+    setDialog(null);
     setTab({ tab: "flow" });
   };
   const trig = triggerOf(flow);
@@ -312,6 +317,9 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const actions = (
     <>
       <Menu trigger={<Button variant="ghost" className="!px-2" aria-label="Thêm tuỳ chọn" data-testid="auto-more"><MoreHorizontal size={20} aria-hidden /></Button>}>
+        <MenuItem onSelect={() => setDialog("versions")} data-testid="menu-versions"><History size={16} aria-hidden /> Phiên bản</MenuItem>
+        <MenuItem onSelect={() => setDialog("settings")} data-testid="menu-settings"><Settings size={16} aria-hidden /> Cài đặt</MenuItem>
+        <MenuSeparator />
         <MenuItem onSelect={() => void downloadExport(id, detail.name)}><Download size={16} aria-hidden /> Xuất JSON</MenuItem>
         <MenuItem disabled={readOnly} onSelect={() => dup.mutate()}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
         <MenuSeparator />
@@ -343,11 +351,11 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <UnderlineTabs className="!border-b-0 [&>button]:sm:!min-h-12" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.value === "runs" && detail.fail_streak > 0 ? <>{t.label}<span className="rounded-full bg-bad-bg px-1.5 text-xs font-medium text-bad" data-testid="tab-runs-fails">{detail.fail_streak} lỗi</span></> : t.label, testid: `tab-${t.value}` }))} />
         <div className="flex items-center gap-3 pb-2.5">
           {cur.published_version != null && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="auto-version-note">
+            <button type="button" onClick={() => setDialog("versions")} className="inline-flex items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground" data-testid="auto-version-note" aria-label="Mở các phiên bản">
               <History size={14} aria-hidden />
               <span>{cur.status === "active" ? "Đang chạy" : "Phát hành"} bản {cur.published_version}
               {unpublished && <span> · có thay đổi chưa phát hành</span>}</span>
-            </span>
+            </button>
           )}
           {cur.status !== "draft" && <Switch checked={cur.status === "active"} onChange={(v) => status.mutate(v ? "active" : "paused")} disabled={readOnly || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Tạm dừng"} testid="auto-switch" className="!min-h-0 !items-center !py-0 !gap-2.5" />}
         </div>
@@ -427,19 +435,23 @@ function Builder({ detail }: { detail: AutoDetail }) {
               testing={run.isPending}
               tab={panelTab}
               onTab={setPanelTab}
-              onHint={(a) => (a === "settings" ? setTab({ tab: "settings" }) : a === "connections" ? void nav({ to: "/automation/ket-noi" }) : undefined)}
+              onHint={(a) => (a === "settings" ? setDialog("settings") : a === "connections" ? void nav({ to: "/automation/ket-noi" }) : undefined)}
             />
             </SampleContext.Provider>
           ) : null}
         </div>
       )}
       {tab !== "flow" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6">
-          {tab === "versions" && <VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} />}
-          {tab === "runs" && <RunsTab automationId={id} />}
-          {tab === "settings" && <SettingsTab detail={cur} canEdit={canEdit} />}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <RunsTab automationId={id} />
         </div>
       )}
+      <Modal title="Phiên bản" open={dialog === "versions"} onClose={() => setDialog(null)} fixedHeader maxWidth="max-w-5xl">
+        <div className="flex h-[min(70dvh,640px)] min-h-0 flex-col"><VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} /></div>
+      </Modal>
+      <Modal title="Cài đặt" open={dialog === "settings"} onClose={() => setDialog(null)} fixedHeader maxWidth="max-w-2xl">
+        <SettingsTab detail={cur} canEdit={canEdit} />
+      </Modal>
 
       {testOpen && <TestDialog flow={flow} onClose={() => setTestOpen(false)} busy={run.isPending} error={run.error} onRun={(sample) => run.mutate({ sample })} />}
       {removing && <ConfirmDialog title="Xoá bước và các nhánh" message="Bước này có nhiều nhánh. Xoá sẽ xoá cả các bước nằm trong nhánh." confirmLabel="Xoá cả nhánh" onConfirm={() => { doRemove(removing, true); setRemoving(null); }} onClose={() => setRemoving(null)} />}

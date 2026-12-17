@@ -72,10 +72,14 @@ test("nhân bản, xoá node và hoàn tác", async () => {
 
 test("cài đặt và tab phiên bản", async () => {
   const page = s.page;
-  await page.getByRole("tab", { name: "Cài đặt" }).click();
+  await page.getByTestId("auto-more").click();
+  await page.getByTestId("menu-settings").click();
   await expect(page.getByTestId("settings-tab")).toBeVisible();
   await page.getByTestId("setting-cap").fill("500");
   await expect(page.getByTestId("setting-state")).toHaveText("Đã lưu"); // tự lưu sau một lúc
-  await page.getByRole("tab", { name: "Phiên bản" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("auto-more").click();
+  await page.getByTestId("menu-versions").click();
   await expect(page.getByText("Chưa có phiên bản")).toBeVisible();
+  await page.keyboard.press("Escape");
 });

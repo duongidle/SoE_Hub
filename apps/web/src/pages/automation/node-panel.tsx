@@ -13,7 +13,7 @@ import { stepName, type Lookups } from "./describe";
 import { IoTable, stepErrorText } from "./io-table";
 import { plannedRows } from "./trial";
 import { NodeIcon, toneOf } from "./meta";
-import { ConfigForm, labelOf } from "./schema-form";
+import { ConfigForm, labelOf, splitIssues } from "./schema-form";
 import { ScopeContext } from "./variables";
 
 const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => notify.ok("Đã chép"));
@@ -110,10 +110,15 @@ export interface SampleCard {
   source: string;
 }
 
-function CheckTab({ node, flow, lk, step, sample, onChangeSample, canTest, canApply, onHint, onApply }: { node: FlowNode; flow: Flow; lk: Lookups; step: TestStep | null; sample: SampleCard | null; onChangeSample: () => void; canTest: boolean; canApply: boolean; onHint: (a: FixAction) => void; onApply: (a: FixApply) => void }) {
+function CheckTab({ node, flow, lk, step, sample, onChangeSample, canTest, canApply, onHint, onApply, rest }: { rest: FlowIssue[]; node: FlowNode; flow: Flow; lk: Lookups; step: TestStep | null; sample: SampleCard | null; onChangeSample: () => void; canTest: boolean; canApply: boolean; onHint: (a: FixAction) => void; onApply: (a: FixApply) => void }) {
   const failed = step?.status === "failed";
   return (
     <div className="flex flex-col gap-4" data-testid="node-check">
+      {rest.length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-[10px] border border-bad-border bg-bad-bg px-3 py-2 text-xs text-bad" data-testid="node-issues">
+          {rest.map((i, n) => <li key={n} className="flex gap-1.5"><CircleAlert size={13} aria-hidden className="mt-0.5 shrink-0" /> {i.message}</li>)}
+        </ul>
+      )}
       {!step ? (
         <p className="text-sm text-muted-foreground">Chưa có kết quả chạy thử cho bước này.</p>
       ) : (
@@ -185,6 +190,8 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const group = def?.group ?? "logic";
   const tone = toneOf(group);
   const mine = issues.filter((i) => i.node_id === node.id);
+  const { fields: fieldErrors, rest: restIssues } = splitIssues(node.type, def?.config_schema ?? null, mine);
+  const fieldCount = Object.keys(fieldErrors).length;
   const onErr = node.on_error ?? { mode: "stop" as const, retries: 3 };
   const isTrigger = group === "trigger";
   return (
@@ -193,7 +200,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
         <header className="flex items-start gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-muted-foreground" data-testid="node-crumb">{number != null ? `Bước ${number} · ` : ""}{catalog?.groups.find((g) => g.key === group)?.label ?? ""} › {def?.label ?? ""}</p>
+            <p className="truncate text-xs text-muted-foreground" data-testid="node-crumb">{number != null && group !== "trigger" ? `Bước ${number} · ` : ""}{catalog?.groups.find((g) => g.key === group)?.label ?? ""} › {def?.label ?? ""}</p>
             <div className="relative mt-0.5">
               <input value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="-ml-1 w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-6 text-base font-semibold outline-none hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
               {!readOnly && <Pencil size={14} aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-faint" />}
@@ -201,18 +208,13 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
           </div>
           <Button variant="ghost" className="!px-2" aria-label="Đóng cấu hình" onClick={onClose}><X size={18} aria-hidden /></Button>
         </header>
-        <UnderlineTabs className="px-4" label="Phần của bước" value={tab} onChange={onTab} items={[{ value: "setup", label: "Thiết lập", testid: "panel-tab-setup" }, { value: "check", label: <>Kiểm tra{step?.status === "failed" && <span aria-label="Bước này lỗi" data-testid="panel-check-dot" className="size-1.5 rounded-full bg-bad-dot" />}</>, testid: "panel-tab-check" }]} />
+        <UnderlineTabs className="px-4" label="Phần của bước" value={tab} onChange={onTab} items={[{ value: "setup", label: <>Thiết lập{fieldCount > 0 && <span aria-label={`${fieldCount} ô chưa đúng`} data-testid="panel-setup-dot" className="size-1.5 rounded-full bg-bad-dot" />}</>, testid: "panel-tab-setup" }, { value: "check", label: <>Kiểm tra{(step?.status === "failed" || restIssues.length > 0) && <span aria-label="Bước này lỗi" data-testid="panel-check-dot" className="size-1.5 rounded-full bg-bad-dot" />}</>, testid: "panel-tab-check" }]} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
           {tab === "check" ? (
-            <CheckTab node={node} flow={flow} lk={lk} step={step} sample={sample} onChangeSample={onChangeSample} canTest={!readOnly} canApply={!readOnly && !!def?.on_error && !isTrigger} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} onApply={() => { onPatch({ on_error: { mode: "skip", retries: onErr.retries ?? 3 } }); notify.ok("Đã áp dụng. Chạy thử lại để xem kết quả"); }} />
+            <CheckTab node={node} flow={flow} lk={lk} step={step} sample={sample} onChangeSample={onChangeSample} canTest={!readOnly} canApply={!readOnly && !!def?.on_error && !isTrigger} rest={restIssues} onHint={(a) => (a === "setup" ? onTab("setup") : a === "retry" ? onTestNode() : onHint?.(a))} onApply={() => { onPatch({ on_error: { mode: "skip", retries: onErr.retries ?? 3 } }); notify.ok("Đã áp dụng. Chạy thử lại để xem kết quả"); }} />
           ) : (
             <>
-              {mine.length > 0 && (
-                <ul className="flex flex-col gap-1 rounded-[10px] border border-bad-border bg-bad-bg px-3 py-2 text-xs text-bad" data-testid="node-issues">
-                  {mine.map((i, n) => <li key={n} className="flex gap-1.5"><CircleAlert size={13} aria-hidden className="mt-0.5 shrink-0" /> {i.message}</li>)}
-                </ul>
-              )}
-              <ConfigForm type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} />
+              <ConfigForm type={node.type} schema={def?.config_schema ?? null} config={node.config} onChange={(config) => onPatch({ config })} errors={fieldErrors} />
               {node.type === "trigger.webhook" && <WebhookBox automationId={automationId} nodeId={node.id} published={published} secret={secret} onSecret={onSecret} readOnly={readOnly} />}
               {def?.on_error && !isTrigger && (
                 <div className="flex flex-col gap-2 border-t border-border-soft pt-4"><Field label="Khi bước này lỗi">

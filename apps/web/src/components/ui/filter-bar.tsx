@@ -13,14 +13,22 @@ export const FilterStripContext = React.createContext(false);
  * The filter strip of a list page (V1-U22): inside the shell it is portaled into the strip right under the top bar (full width, card
  * background, a thin line below, fixed while the page scrolls, 48px). Outside the shell it stays a plain row where it is written.
  */
-export function FilterCard({ children, className, testid }: { children: ReactNode; className?: string; testid?: string }) {
+export function FilterCard({ children, className, testid, inline }: { children: ReactNode; className?: string; testid?: string; inline?: boolean }) {
   const chrome = usePageChrome();
   const add = chrome?.addStrip;
   React.useLayoutEffect(() => {
-    if (!add) return;
+    if (!add || inline) return;
     add(1);
     return () => add(-1);
-  }, [add]);
+  }, [add, inline]);
+  if (inline) {
+    // A page that has its own tab bar keeps the strip under it, so switching tabs never moves the tab bar.
+    return (
+      <FilterStripContext.Provider value>
+        <section className={cn("flex min-h-12 flex-wrap items-center gap-3 border-b border-border-soft bg-card px-4 py-1.5 sm:px-6", className)} data-testid={testid}>{children}</section>
+      </FilterStripContext.Provider>
+    );
+  }
   if (chrome?.stripEl) {
     return createPortal(<FilterStripContext.Provider value><div data-testid={testid} className="contents">{children}</div></FilterStripContext.Provider>, chrome.stripEl);
   }

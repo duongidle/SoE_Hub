@@ -69,9 +69,9 @@ export function Textarea({ className, ...props }: React.ComponentProps<"textarea
   return <textarea className={cn("w-full rounded-[9px] border border-border bg-card px-3 py-1.5 text-[16px] outline-none transition-colors placeholder:text-faint hover:border-primary-border focus:border-primary disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-bad sm:text-sm", className)} {...props} />;
 }
 
-export function Field({ label, hint, error, required, name, children }: { label: string; hint?: string; error?: string | null; required?: boolean; name?: string; children: React.ReactNode }) {
+export function Field({ label, hint, error, required, name, flag, children }: { flag?: boolean; label: string; hint?: string; error?: string | null; required?: boolean; name?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-sm" data-field={name}>
+    <label className={cn("flex flex-col gap-1 text-sm", flag && "[&_input]:!border-bad [&_textarea]:!border-bad [&_select]:!border-bad [&_[role=combobox]]:!border-bad")} data-field={name} data-invalid={flag || undefined}>
       <span className="text-xs font-medium text-foreground">{label}{required && <span className="text-bad" aria-hidden> *</span>}</span>
       {children}
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}

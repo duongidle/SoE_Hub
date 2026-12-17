@@ -115,8 +115,29 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={NO_VARS.has(k)} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
 }
 
-/** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). */
-export function ObjectFields({ schema, value, onChange, ctx, skip }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string }) {
+const GENERIC_ISSUE = /^(Ô này chưa điền|Ô này còn trống|Chọn một mục|Giá trị chưa đúng kiểu)/;
+/**
+ * The problems the publish check found in one step, sorted by where they belong: `fields` maps a top-level key of the config to one short
+ * sentence about that field ("Chưa chọn bảng"); `rest` are the problems that point at no field (shown in the tab "Kiểm tra").
+ */
+export function splitIssues<I extends { path: string; code: string; message: string }>(type: string, schema: JsonSchema | null, issues: I[]): { fields: Record<string, string>; rest: I[] } {
+  const fields: Record<string, string> = {};
+  const rest: I[] = [];
+  for (const i of issues) {
+    const k = i.path.split(".")[0] ?? "";
+    const s = schema?.properties?.[k];
+    if (!k || !s) { rest.push(i); continue; }
+    if (fields[k]) continue;
+    const label = labelOf(type, k).toLowerCase();
+    const nested = i.path.includes(".");
+    const choose = s.enum || /_id$/.test(k) || k === "column" || k === "key_column" || k === "operation";
+    fields[k] = i.code === "config_invalid" && GENERIC_ISSUE.test(i.message) ? (nested ? `Chưa điền đủ ${label}` : `${choose ? "Chưa chọn" : "Chưa điền"} ${label}`) : i.message;
+  }
+  return { fields, rest };
+}
+
+/** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). `errors` (top level only) marks a field red with one line under it. */
+export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string; errors?: Record<string, string> }) {
   const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip);
   const req = new Set(schema.required ?? []);
   const set = (k: string, v: unknown) => {
@@ -131,7 +152,7 @@ export function ObjectFields({ schema, value, onChange, ctx, skip }: { schema: J
         const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
         const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
         return bare && s.type === "boolean" ? <div key={k}>{input}</div> : (
-          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)}>
+          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} flag={!!errors?.[k]}>
             {input}
           </Field>
         );
@@ -406,7 +427,7 @@ function OperationInput({ value, onChange, operation }: { value: Obj; onChange: 
 }
 
 /** The form of a node, built from the JSON Schema of its config: the fields in the order the schema lists them. */
-export function ConfigForm({ type, schema, config, onChange }: { type: string; schema: JsonSchema | null; config: Obj; onChange: (c: Obj) => void }) {
+export function ConfigForm({ type, schema, config, onChange, errors }: { type: string; schema: JsonSchema | null; config: Obj; onChange: (c: Obj) => void; errors?: Record<string, string> }) {
   if (!schema?.properties || Object.keys(schema.properties).length === 0) return <p className="text-sm text-muted-foreground">Bước này không có gì để cấu hình.</p>;
-  return <ObjectFields schema={schema} value={config} onChange={onChange} ctx={{ type, root: config, parent: config }} />;
+  return <ObjectFields schema={schema} value={config} onChange={onChange} ctx={{ type, root: config, parent: config }} errors={errors} />;
 }

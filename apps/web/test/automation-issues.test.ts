@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { splitIssues } from "../src/pages/automation/schema-form";
+
+const schema = { type: "object", properties: { table_id: { type: "string" }, title: { type: "string" }, mode: { type: "string", enum: ["a", "b"] } } } as never;
+const i = (path: string, message: string, code = "config_invalid") => ({ node_id: "n1", path, code, message });
+
+describe("splitIssues", () => {
+  it("puts a problem under its own field with a sentence that names the field", () => {
+    const r = splitIssues("trigger.row_created", schema, [i("table_id", "Chọn một mục từ danh sách."), i("title", "Ô này chưa điền."), i("mode", "Chọn một mục trong danh sách.")]);
+    expect(r.fields).toEqual({ table_id: "Chưa chọn bảng", title: "Chưa điền tiêu đề", mode: "Chưa chọn kiểu" });
+    expect(r.rest).toEqual([]);
+  });
+  it("keeps a specific server sentence and sends the problems with no field to the rest", () => {
+    const r = splitIssues("x", schema, [i("title", "Tiêu đề quá dài."), i("", "Bước ghi dữ liệu không tự thử lại.", "retry_not_allowed"), i("khong_co", "Lạ")]);
+    expect(r.fields).toEqual({ title: "Tiêu đề quá dài." });
+    expect(r.rest).toHaveLength(2);
+  });
+  it("says the field is incomplete when the problem is deeper than the field", () => {
+    expect(splitIssues("x", schema, [i("title.0.left", "Ô này chưa điền.")]).fields.title).toBe("Chưa điền đủ tiêu đề");
+  });
+});
