@@ -102,6 +102,8 @@ export interface FlowIssue {
   path: string;
   code: string;
   message: string;
+  /** Set by the server for a field left empty, not chosen or of the wrong kind. */
+  reason?: "blank" | "pick" | "type";
 }
 export interface RunBrief {
   id: string;

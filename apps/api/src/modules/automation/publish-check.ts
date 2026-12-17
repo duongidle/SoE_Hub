@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AUTOMATION_MAX_NODES, configReferences, FlowSchema, isTriggerType, type Flow, type FlowNode } from "@soe/shared";
 import type { Operation } from "../../core/types";
 import { checkFormula, formulaNodeIds } from "./expressions";
-import { nodeDef, viIssue } from "./node-catalog";
+import { issueReason, nodeDef, viIssue, type IssueReason } from "./node-catalog";
 import { isOperationOfferedToAutomation } from "./policy";
 
 /** One problem of a flow. `node_id` is null for a problem of the whole flow; `path` points into the node config (`values.c_ab12`). */
@@ -11,13 +11,17 @@ export interface FlowIssue {
   path: string;
   code: string;
   message: string;
+  /** For a field left empty, not chosen or of the wrong kind: lets the page word it itself (see `issueReason`). */
+  reason?: IssueReason;
 }
 
 export interface CheckEnv {
   operation(name: string): Operation | undefined;
 }
 
-const issue = (node_id: string | null, code: string, message: string, path = ""): FlowIssue => ({ node_id, path, code, message });
+/** What a person calls a branch (the same words as the canvas). */
+const HANDLE_WORDS: Record<string, string> = { true: "Nếu đúng", false: "Nếu không", body: "Với mỗi phần tử", done: "Sau khi lặp xong" };
+const issue = (node_id: string | null, code: string, message: string, path = "", reason?: IssueReason): FlowIssue => ({ node_id, path, code, message, ...(reason ? { reason } : {}) });
 
 /** Structure only (what saving a draft needs): known types, ids, at most 60 nodes. Returns the parsed flow or the problems. */
 export function parseFlowStructure(raw: unknown): { ok: true; flow: Flow } | { ok: false; issues: FlowIssue[] } {
@@ -67,9 +71,9 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     inbound.set(dst.id, (inbound.get(dst.id) ?? 0) + 1);
     const handles = nodeDef(src.type)?.handles ?? [];
     const key = e.handle ?? "";
-    if (handles.length === 0 ? e.handle !== null : e.handle === null || !handles.includes(e.handle)) issues.push(issue(src.id, "edge_handle", `Nhánh "${e.handle ?? "thường"}" không dùng được cho bước này.`));
+    if (handles.length === 0 ? e.handle !== null : e.handle === null || !handles.includes(e.handle)) issues.push(issue(src.id, "edge_handle", handles.length === 0 ? "Bước này không có nhánh để nối." : e.handle === null ? "Đường nối ra khỏi bước này chưa thuộc nhánh nào." : `Bước này không có nhánh ${HANDLE_WORDS[e.handle] ?? e.handle}.`));
     const used = outHandles.get(src.id) ?? new Set<string>();
-    if (used.has(key)) issues.push(issue(src.id, "edge_duplicate", handles.length ? `Nhánh "${key}" chỉ nối được một bước.` : "Bước này chỉ nối được một bước kế tiếp."));
+    if (used.has(key)) issues.push(issue(src.id, "edge_duplicate", handles.length ? `Nhánh ${HANDLE_WORDS[key] ?? key} chỉ nối được một bước.` : "Bước này chỉ nối được một bước kế tiếp."));
     used.add(key);
     outHandles.set(src.id, used);
   }
@@ -100,7 +104,7 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     const d = nodeDef(n.type);
     if (!d) continue;
     const cfg = d.config.safeParse(n.config);
-    if (!cfg.success) for (const i of cfg.error.issues) issues.push(issue(n.id, "config_invalid", viIssue(i), i.path.join(".")));
+    if (!cfg.success) for (const i of cfg.error.issues) issues.push(issue(n.id, "config_invalid", viIssue(i), i.path.join("."), issueReason(i)));
     if (n.on_error?.mode === "retry" && !d.retryable) issues.push(issue(n.id, "retry_not_allowed", "Bước ghi dữ liệu không thử lại được. Chọn Dừng hoặc Bỏ qua."));
     if (n.on_error && !d.onError) issues.push(issue(n.id, "on_error_not_allowed", "Kích hoạt không có mục Khi bước này lỗi."));
     for (const r of referencesOf(n.config)) {
@@ -123,4 +127,4 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
   return issues;
 }
 
-export const FlowIssueSchema = z.object({ node_id: z.string().nullable(), path: z.string(), code: z.string(), message: z.string() });
+export const FlowIssueSchema = z.object({ node_id: z.string().nullable(), path: z.string(), code: z.string(), message: z.string(), reason: z.enum(["blank", "pick", "type"]).optional() });

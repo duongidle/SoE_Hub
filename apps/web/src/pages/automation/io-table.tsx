@@ -40,13 +40,17 @@ function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookup
 /** Settings the runner adds for itself: not something a person set, so not in the table (still in "Xem JSON"). */
 const HIDDEN_INPUT = new Set(["labels"]);
 
+/** The name of one field of a step's settings: a column code becomes the name of the column in the table the step writes to; any other key is labelled like the form. */
+export const COLUMN_KEY = /^c_[A-Za-z0-9]+$/;
+export const fieldLabel = (type: string, key: string, lk: Lookups, tableId: unknown, prefix = ""): string => (COLUMN_KEY.test(key) ? lk.column(tableId, key) : `${prefix}${labelOf(type, key)}`);
+
 /** Rows of the input of a step: the names the person sees in the panel (table, column, list, person), never their codes. */
 export function inputRows(type: string, v: unknown, lk: Lookups, tableId: unknown = isObj(v) ? v.table_id : undefined, prefix = "", depth = 0): { label: string; value: string }[] {
   if (!isObj(v)) return [];
   return Object.entries(v).flatMap(([k, val]) => {
     if (depth === 0 && HIDDEN_INPUT.has(k)) return [];
     if (isObj(val) && depth < 2 && Object.keys(val).length > 0) return inputRows(type, val, lk, tableId, k === "values" ? prefix : `${prefix}${labelOf(type, k)} › `, depth + 1);
-    const label = /^c_[A-Za-z0-9]+$/.test(k) ? lk.column(tableId, k) : `${prefix}${labelOf(type, k)}`;
+    const label = fieldLabel(type, k, lk, tableId, prefix);
     const named = typeof val === "string" && val ? namedValue(type, k, val, lk) : null;
     return [{ label, value: named ?? cell(val) }];
   });

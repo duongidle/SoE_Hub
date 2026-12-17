@@ -320,7 +320,7 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
     case "data.row.create":
     case "data.row.update": table("Bảng", c.table_id); written(); break;
     case "data.row.upsert": table("Bảng", c.table_id); if (filled(c.key_column)) row("Theo cột", [v(lk.column(c.table_id, String(c.key_column)))]); written(); break;
-    case "deal.upsert": val("Mã ngoài", c.external_id); if (filled(c.source)) row("Nguồn", [v(String(c.source))]); break;
+    case "deal.upsert": val("Mã deal ngoài", c.external_id); if (filled(c.source)) row("Nguồn", [v(String(c.source))]); break;
     case "payment.match": val("Số tiền", c.amount); break;
     case "payment.confirm": val("Số tiền", c.amount); val("Đợt", c.payment_id); break;
     case "task.create": {

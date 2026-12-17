@@ -9,11 +9,11 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { auKeys, type Catalog, type FlowIssue, type TestStep, type WebhookInfo } from "./api";
 import { namedValue, stepName, type Lookups } from "./describe";
-import { IoTable, stepErrorText } from "./io-table";
+import { fieldLabel, IoTable, stepErrorText } from "./io-table";
 import { plannedRows } from "./trial";
 import { NodeIcon, toneOf } from "./meta";
 import { crumbOf } from "./node-header";
-import { ConfigForm, labelOf, splitIssues } from "./schema-form";
+import { ConfigForm, splitIssues } from "./schema-form";
 import { ScopeContext } from "./variables";
 
 const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => notify.ok("Đã chép"));
@@ -60,6 +60,9 @@ const HINT_BUTTON: Partial<Record<FixAction, string>> = { setup: "Sửa bước"
 function PlannedTable({ node, input, lk }: { node: FlowNode; input: unknown; lk: Lookups }) {
   const rows = plannedRows(input).filter((r) => r.label !== "on_error");
   if (rows.length === 0) return null;
+  // The cells a writing step sets are keyed by column code ("values.c_1a2b"): the name comes from the table the step writes to (its input, else its settings).
+  const inObj = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const tableId = inObj.table_id ?? inObj.row_table_id ?? node.config.table_id;
   return (
     <section className="flex flex-col gap-2" data-testid="step-planned">
       <h3 className="text-sm font-medium">Cấu hình của bước</h3>
@@ -69,7 +72,7 @@ function PlannedTable({ node, input, lk }: { node: FlowNode; input: unknown; lk:
           const value = r.value ? namedValue(node.type, last, r.value, lk, true) ?? r.value : r.value;
           return (
             <div key={r.label} className={cn("flex gap-3 border-b border-border-soft px-3 py-2 last:border-b-0", value === null && "bg-bad-bg")}>
-              <dt className="w-2/5 shrink-0 truncate text-muted-foreground" title={r.label}>{labelOf(node.type, last)}</dt>
+              <dt className="w-2/5 shrink-0 truncate text-muted-foreground" title={r.label}>{fieldLabel(node.type, last, lk, tableId)}</dt>
               <dd className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", value === null && "font-medium text-bad")}>{value ?? "trống"}</dd>
             </div>
           );

@@ -48,9 +48,11 @@ export interface NodeTypeDef {
 
 // ---- shared pieces of configuration ------------------------------------------------------------------------------------------------
 
-const Id = z.uuid("Chọn một mục từ danh sách.");
-const Text = z.string().trim().min(1, "Ô này không được để trống.");
-const Var = z.string().trim().min(1, "Ô này không được để trống.");
+export const MSG_BLANK = "Chưa điền";
+export const MSG_PICK = "Chưa chọn";
+const Id = z.uuid(MSG_PICK);
+const Text = z.string().trim().min(1, MSG_BLANK);
+const Var = z.string().trim().min(1, MSG_BLANK);
 /** A cell: a fixed value (text may hold variables) or a formula. */
 export const ValueSpecSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("fixed"), value: z.unknown() }),
@@ -75,7 +77,8 @@ const Recipient = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("leader") }),
   z.object({ kind: z.literal("manager") }),
 ]);
-const RowCondition = ConditionSchema.optional();
+/** The optional condition of a trigger or a reading step. A condition with no rule in it is the same as none (the page may leave one behind), not a problem. */
+const RowCondition = z.preprocess((v) => (v && typeof v === "object" && (v as { mode?: unknown }).mode === "rules" && Array.isArray((v as { rules?: unknown }).rules) && (v as { rules: unknown[] }).rules.length === 0 ? undefined : v), ConditionSchema.optional());
 const ColumnCodes = z.array(Text).optional();
 const MEANINGS = ["open", "won", "lost", "disqualified", "converted", "cancelled"] as const;
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp lệ.");
@@ -421,15 +424,26 @@ def("code.js", "code", {
 
 for (const t of NODE_TYPES) if (!defs.has(t)) throw new Error(`Danh mục node thiếu ${t}.`);
 
-/** A validation message in Vietnamese. Our own schemas carry Vietnamese messages already; the ones zod makes itself ("Invalid input: expected string, received undefined") are turned into plain words. */
+/** Why a field is wrong in the plainest terms: nothing typed ("blank"), nothing chosen ("pick") or a value of the wrong kind ("type"). Sent with the issue as `reason`, so the page words it by the code, never by comparing text. */
+export type IssueReason = "blank" | "pick" | "type";
+const ZOD_OWN = /^(Invalid|Too (small|big)|Unrecognized|Input not)/;
+export function issueReason(i: { code: string; message: string }): IssueReason | undefined {
+  if (!ZOD_OWN.test(i.message)) return i.message === MSG_PICK ? "pick" : i.message === MSG_BLANK ? "blank" : undefined;
+  if (i.code === "invalid_type") return /received undefined/.test(i.message) ? "blank" : "type";
+  if (i.code === "too_small") return "blank";
+  if (i.code === "invalid_value" || i.code === "invalid_union") return "pick";
+  return undefined;
+}
+/** A validation message in Vietnamese: a short noun phrase. Our own schemas carry Vietnamese messages already; the ones zod makes itself ("Invalid input: expected string, received undefined") are turned into plain words. */
 export function viIssue(i: { code: string; message: string }): string {
-  if (!/^(Invalid|Too (small|big)|Unrecognized|Input not)/.test(i.message)) return i.message;
-  if (i.code === "invalid_type") return /received undefined/.test(i.message) ? "Ô này chưa điền." : "Giá trị chưa đúng kiểu.";
-  if (i.code === "too_small") return "Ô này còn trống hoặc quá ngắn.";
-  if (i.code === "too_big") return "Giá trị vượt giới hạn.";
-  if (i.code === "invalid_value" || i.code === "invalid_union") return "Chọn một mục trong danh sách.";
-  if (i.code === "invalid_format") return "Định dạng không hợp lệ.";
-  return "Giá trị không hợp lệ.";
+  if (!ZOD_OWN.test(i.message)) return i.message;
+  const r = issueReason(i);
+  if (r === "blank") return MSG_BLANK;
+  if (r === "pick") return MSG_PICK;
+  if (r === "type") return "Sai kiểu giá trị";
+  if (i.code === "too_big") return "Vượt giới hạn";
+  if (i.code === "invalid_format") return "Sai định dạng";
+  return "Giá trị không hợp lệ";
 }
 /** What a person calls a step in a sentence: the name they gave it, else the name of its type ("Gửi thông báo"), never its id. */
 export const stepName = (node: { label?: string | null; type: string; id: string }): string => node.label?.trim() || nodeDef(node.type)?.label || node.id;

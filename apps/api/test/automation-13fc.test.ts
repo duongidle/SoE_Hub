@@ -127,7 +127,9 @@ describe("check messages in Vietnamese (13F-C)", () => {
     const msgs = (c.issues as { message: string }[]).map((x) => x.message);
     expect(msgs.length).toBeGreaterThan(0);
     for (const m of msgs) expect(m).not.toMatch(/Invalid|expected|received|Too small/);
-    expect(msgs).toContain("Ô này chưa điền.");
+    expect(msgs).toContain("Chưa điền");
+    const reasons = (c.issues as { reason?: string }[]).map((x) => x.reason);
+    expect(reasons).toContain("blank");
   });
 });
 

@@ -25,10 +25,10 @@ type Obj = Record<string, unknown>;
 const LABELS: Record<string, string> = {
   table_id: "Bảng", row_table_id: "Gắn vào", condition: "Điều kiện", only_when_becomes_match: "Chỉ khi dòng vừa khớp", columns: "Chỉ khi các cột này đổi",
   to: "Chuyển sang", from: "Từ trạng thái", form_id: "Form", list_id: "List", to_status: "Trạng thái mới", decision: "Quyết định", column: "Cột ngày", direction: "Thời điểm", amount: "Số lượng",
-  unit: "Đơn vị", at_time: "Giờ", more: "Mốc thêm", frequency: "Tần suất", minute: "Phút", time: "Giờ", weekday: "Thứ", day_of_month: "Ngày trong tháng",
-  sample: "JSON mẫu", sync: "Chạy đồng bộ", idempotency_field: "Trường chống trùng", match: "Khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
+  unit: "Đơn vị", at_time: "Giờ", more: "Mốc nhắc thêm", frequency: "Tần suất", minute: "Phút", time: "Giờ", weekday: "Thứ", day_of_month: "Ngày trong tháng",
+  sample: "JSON mẫu", sync: "Trả lời sau khi chạy xong", idempotency_field: "Trường định danh", match: "Kiểu khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
   formula: "Công thức", source: "Lặp theo", list: "Danh sách", count: "Số lần", mode: "Kiểu", until: "Thời điểm chạy tiếp", variables: "Biến", name: "Tên", value: "Giá trị", status: "Trạng thái",
-  message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Dòng", key_column: "Cột khoá", external_id: "Mã ngoài", participants: "Người tham gia",
+  message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Dòng", key_column: "Cột khoá", external_id: "Mã deal ngoài", participants: "Người tham gia",
   email: "Email", role: "Vai trò", revenue_percent: "% doanh thu", com_percent: "% com", reference: "Nội dung chuyển khoản", payer_name: "Tên người chuyển", account_no: "Số tài khoản",
   tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Đợt thanh toán", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
   due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
@@ -143,12 +143,11 @@ const hasCondition = (c: unknown): boolean => {
   return o.mode === "formula" ? text(o.formula).trim() !== "" : Array.isArray(o.rules) && o.rules.length > 0;
 };
 
-const GENERIC_ISSUE = /^(Ô này chưa điền|Ô này không được để trống|Ô này còn trống|Chọn một mục|Giá trị chưa đúng kiểu)/;
 /**
  * The problems the publish check found in one step, sorted by where they belong: `fields` maps a top-level key of the config to one short
  * sentence about that field ("Chưa chọn bảng"); `rest` are the problems that point at no field (shown in the tab "Kiểm tra").
  */
-export function splitIssues<I extends { path: string; code: string; message: string }>(type: string, schema: JsonSchema | null, issues: I[]): { fields: Record<string, string>; rows: Record<string, string>; rest: I[] } {
+export function splitIssues<I extends { path: string; code: string; message: string; reason?: "blank" | "pick" | "type" }>(type: string, schema: JsonSchema | null, issues: I[]): { fields: Record<string, string>; rows: Record<string, string>; rest: I[] } {
   const fields: Record<string, string> = {};
   const rows: Record<string, string> = {};
   const rest: I[] = [];
@@ -158,7 +157,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
     const rm = ROW_ISSUE.exec(i.path);
     if (rm) {
       // What is missing in a rule (no data chosen) is worked out from the rule itself (ruleProblem); only another complaint of the server is kept, in its own words.
-      if (!(i.code === "config_invalid" && /^Ô này/.test(i.message))) rows[`${rm[1]}.${rm[2]}`] ??= i.message;
+      if (!(i.code === "config_invalid" && i.reason)) rows[`${rm[1]}.${rm[2]}`] ??= i.message;
       continue;
     }
     const k = i.path.split(".")[0] ?? "";
@@ -168,7 +167,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
     const label = labelOf(type, k).toLowerCase();
     const nested = i.path.includes(".");
     const choose = s.enum || /_id$/.test(k) || k === "column" || k === "key_column" || k === "operation";
-    fields[k] = i.code === "config_invalid" && GENERIC_ISSUE.test(i.message) ? (nested ? `Chưa điền đủ ${label}` : `${choose ? "Chưa chọn" : "Chưa điền"} ${label}`) : i.message;
+    fields[k] = i.code === "config_invalid" && i.reason ? (i.reason === "type" ? `Sai kiểu ${label}` : nested ? `Chưa điền đủ ${label}` : `${choose || i.reason === "pick" ? "Chưa chọn" : "Chưa điền"} ${label}`) : i.message;
   }
   return { fields, rows, rest };
 }
