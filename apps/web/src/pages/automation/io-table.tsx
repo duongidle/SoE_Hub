@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { formatDate, formatDateTime, idToPath, type Flow } from "@soe/shared";
 import { cn } from "@/lib/utils";
-import { varLabel, type Lookups } from "./describe";
+import { namedValue, varLabel, type Lookups } from "./describe";
 import { labelOf } from "./schema-form";
 
 const pretty = (v: unknown): string => {
@@ -39,10 +39,6 @@ function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookup
 
 /** Settings the runner adds for itself: not something a person set, so not in the table (still in "Xem JSON"). */
 const HIDDEN_INPUT = new Set(["labels"]);
-const NAME_OF: Record<string, (lk: Lookups, v: unknown) => string> = {
-  table_id: (lk, v) => lk.table(v), row_table_id: (lk, v) => lk.table(v), list_id: (lk, v) => lk.list(v), form_id: (lk, v) => lk.form(v),
-  template_id: (lk, v) => lk.template(v), connection_id: (lk, v) => lk.connection(v), user_id: (lk, v) => lk.person(v), assignee_id: (lk, v) => lk.person(v),
-};
 
 /** Rows of the input of a step: the names the person sees in the panel (table, column, list, person), never their codes. */
 export function inputRows(type: string, v: unknown, lk: Lookups, tableId: unknown = isObj(v) ? v.table_id : undefined, prefix = "", depth = 0): { label: string; value: string }[] {
@@ -51,8 +47,8 @@ export function inputRows(type: string, v: unknown, lk: Lookups, tableId: unknow
     if (depth === 0 && HIDDEN_INPUT.has(k)) return [];
     if (isObj(val) && depth < 2 && Object.keys(val).length > 0) return inputRows(type, val, lk, tableId, k === "values" ? prefix : `${prefix}${labelOf(type, k)} › `, depth + 1);
     const label = /^c_[A-Za-z0-9]+$/.test(k) ? lk.column(tableId, k) : `${prefix}${labelOf(type, k)}`;
-    const named = NAME_OF[k];
-    return [{ label, value: named && typeof val === "string" && val ? named(lk, val) : cell(val) }];
+    const named = typeof val === "string" && val ? namedValue(type, k, val, lk) : null;
+    return [{ label, value: named ?? cell(val) }];
   });
 }
 

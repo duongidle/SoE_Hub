@@ -3,6 +3,7 @@ import type { AutomationKind, AutomationSettings, AutomationStatus, EdgeHandle, 
 import { api, apiList, qs } from "@/lib/api";
 import { getTable, listDatahubs } from "@/lib/datahub/api";
 import { listForms } from "../form/model";
+import type { ValueKind } from "./field-kinds";
 import { useMyLists, useTemplates } from "../workhub/api";
 
 /** Every automation query key starts with this, so one invalidate refreshes the screen. */
@@ -54,6 +55,8 @@ export interface OutputField {
   label: string;
   type: string;
   children?: OutputField[];
+  /** Made by the web from the type of a column (the server only knows `type`): how a value of this field is entered. */
+  kind?: ValueKind;
   dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
 }
 export interface JsonSchema {
@@ -278,9 +281,21 @@ export const useTableNames = (ids: string[]) =>
     queryKey: [AU, "table-names", ids.join()],
     enabled: ids.length > 0,
     staleTime: 60_000,
-    queryFn: () => api<{ tables: { id: string; name: string; deal_tree: string | null; columns: { key: string; name: string }[] }[] }>("GET", `/automation-table-names?table_ids=${ids.join(",")}`).then((r) => r.tables),
+    queryFn: () => api<{ tables: { id: string; name: string; deal_tree: string | null; columns: { key: string; name: string; type: string; options: string[] }[] }[] }>("GET", `/automation-table-names?table_ids=${ids.join(",")}`).then((r) => r.tables),
   });
-export const useTableColumns = (tableId: string | null | undefined) => useQuery({ queryKey: [AU, "columns", tableId], enabled: !!tableId, staleTime: 60_000, queryFn: () => getTable(tableId!).then((t) => t.columns) });
+/**
+ * The columns of a table as the forms need them (key, name, type, the options of a select). A table the person cannot open (the Deals table of a tree seen by an Admin)
+ * is read from the names of the tables the visible automations use, so a rule on its status column still offers its options.
+ */
+export async function loadColumns(tableId: string): Promise<{ key: string; name: string; type: string; config: { options: { name: string }[] } }[]> {
+  try {
+    return (await getTable(tableId)).columns as never;
+  } catch {
+    const r = await api<{ tables: { id: string; columns: { key: string; name: string; type: string; options: string[] }[] }[] }>("GET", `/automation-table-names?table_ids=${tableId}`);
+    return (r.tables[0]?.columns ?? []).map((c) => ({ key: c.key, name: c.name, type: c.type, config: { options: c.options.map((name) => ({ name })) } }));
+  }
+}
+export const useTableColumns = (tableId: string | null | undefined) => useQuery({ queryKey: [AU, "columns", tableId], enabled: !!tableId, staleTime: 60_000, queryFn: () => loadColumns(tableId!) });
 export const useFormList = () => useQuery({ queryKey: [AU, "forms"], staleTime: 60_000, queryFn: () => listForms(false) });
 export { useMyLists, useTemplates };
 

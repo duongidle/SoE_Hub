@@ -9,10 +9,11 @@ import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useCatalog, useOperationDetail, useTableColumns, type JsonSchema } from "./api";
 import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, TablePicker, TemplatePicker } from "./pickers";
-import { conditionSegs, opInfo, plain, type Lookups } from "./describe";
+import { conditionSegs, enumLabel, ENUM_LABELS, opInfo, plain, type Lookups } from "./describe";
 import { FormulaInput } from "./formula-input";
-import { useScope, VarInput, VarPicker } from "./variables";
-import { DateVarInput, FieldHead, ValueBox, dateKindOf, dateKindOfColumn } from "./value-box";
+import { kindOfRef, refOf, useScope, useScopeItems, VarInput, VarPicker } from "./variables";
+import { ChoiceSelect, DateVarInput, FieldHead, TypedValue, ValueBox, VarSelect, dateKindOf, dateKindOfColumn } from "./value-box";
+import { entryOf, fixedChoicesOf, keepOp, kindOfColumn, opsOf, sameKind, TEXT_KIND, wantOfKey } from "./field-kinds";
 import { isShown } from "./shown-when";
 
 type Obj = Record<string, unknown>;
@@ -33,14 +34,6 @@ const LABELS: Record<string, string> = {
   action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Mã đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp khi có nhiều thông báo", over: "Gộp khi nhiều hơn (thông báo)",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
   "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
-};
-const ENUM_LABELS: Record<string, string> = {
-  eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng",
-  empty: "để trống", not_empty: "không trống", in: "nằm trong", all: "Tất cả điều kiện", any: "Một trong các điều kiện", before: "Trước", after: "Sau", minute: "Phút", hour: "Giờ", day: "Ngày", week: "Tuần", month: "Tháng",
-  hourly: "Mỗi giờ", daily: "Mỗi ngày", weekly: "Mỗi tuần", monthly: "Mỗi tháng", list: "Một danh sách", count: "Số lần cố định", duration: "Chờ một khoảng", until: "Chờ tới một giờ", succeeded: "Thành công",
-  failed: "Thất bại", open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "Được duyệt", returned: "Bị trả lại", none: "Không có", json: "JSON", form: "Form",
-  rules: "Bộ lọc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người trong cột Người dùng", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
-  deal_leader: "Leader của deal", deal_payment: "Đợt thanh toán", leader: "Leader của người chạy", manager: "Manager",
 };
 /** Fields that hold a name or a fixed format, never a variable. */
 const NO_VARS = new Set(["idempotency_field", "at_time", "time"]);
@@ -98,7 +91,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
       <Select value={v} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)} aria-label={label} disabled={ro}>
         {!required && schema.default === undefined && <option value="">Không chọn</option>}
         {required && v === "" && <option value="">Chọn</option>}
-        {schema.enum.map((e) => <option key={e} value={e}>{ENUM_LABELS[e] ?? e}</option>)}
+        {schema.enum.map((e) => <option key={e} value={e}>{enumLabel(e)}</option>)}
       </Select>
     );
   }
@@ -116,6 +109,12 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
     );
   }
   // strings: the key tells which picker to use
+  const fixed = fixedChoicesOf(ctx.type, k);
+  if (fixed) return <ChoiceSelect options={fixed} value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  // Data of an earlier step, never typed: the list a loop goes through, the id of a row / task / instalment.
+  if (k === "list" && ctx.type === "logic.loop") return <VarSelect value={str} onChange={onChange} want="list" label={label} required={required} />;
+  const want = wantOfKey(k);
+  if (want) return <VarSelect value={str} onChange={(v) => onChange(v === undefined && required ? "" : v)} want={want} label={label} required={required} />;
   if (k === "table_id" || k === "row_table_id") return <TablePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "list_id") return <ListPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "template_id") return <TemplatePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
@@ -263,10 +262,10 @@ function UnionInput({ schema, variants, value, onChange, ctx, label, required }:
   return (
     <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
       {consts.length <= 3 ? (
-        <Segmented role="radio" label={label} fill value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: ENUM_LABELS[c] ?? c, disabled: !!scope?.readOnly }))} />
+        <Segmented role="radio" label={label} fill value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: enumLabel(c), disabled: !!scope?.readOnly }))} />
       ) : (
         <Select value={picked} onChange={(e) => choose(e.target.value)} aria-label={label} disabled={!!scope?.readOnly}>
-          {consts.map((c) => <option key={c} value={c}>{ENUM_LABELS[c] ?? c}</option>)}
+          {consts.map((c) => <option key={c} value={c}>{enumLabel(c)}</option>)}
         </Select>
       )}
       <RulesOrFields variant={variant} disc={disc} value={{ ...cur, [disc]: picked }} onChange={onChange} ctx={ctx} />
@@ -281,7 +280,6 @@ function RulesOrFields({ variant, disc, value, onChange, ctx, required }: { requ
 }
 
 const NO_ROWS: Record<string, string> = {};
-const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", "starts_with", "ends_with", "empty", "not_empty", "in"];
 /** Problems of single rules, by "<row>.<left|right>", for the rule list below them (set by ConfigForm from the check of the step). */
 const RowIssuesContext = createContext<Record<string, string>>({});
 const ROW_ISSUE = /(?:^|\.)rules\.(\d+)\.(left|right)$/;
@@ -297,7 +295,6 @@ export function ruleProblem(rule: { left?: unknown }, server: string | undefined
 /** A way to leave a card that does not count as "outside": what the pickers draw in a portal. */
 const PORTAL = "[data-radix-popper-content-wrapper], [role=listbox], [role=menu], [role=dialog]";
 const rowSentence = (r: Obj, match: string, flow: Flow, lk: Lookups, brief: boolean): string => plain(conditionSegs({ mode: "rules", match, rules: [r] }, flow, lk, true, brief));
-const needsRight = (r: Obj) => r.op !== "empty" && r.op !== "not_empty";
 
 /**
  * The rule list of a condition, as cards: each rule is a thin card; only one is open to edit (Chọn dữ liệu, so sánh, Giá trị stacked), the others
@@ -306,6 +303,9 @@ const needsRight = (r: Obj) => r.op !== "empty" && r.op !== "not_empty";
  */
 function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: Obj | undefined) => void; required?: boolean }) {
   const scope = useScope();
+  const items = useScopeItems(scope);
+  // What the left side stands for (a select, a date, a person, a number...) decides which comparisons are offered and how the right side is entered.
+  const kindOf = (left: unknown) => { const ref = refOf(text(left)); return ref ? kindOfRef(items, ref.nodeId, ref.path) : TEXT_KIND; };
   const ro = !!scope?.readOnly;
   const rowIssues = useContext(RowIssuesContext);
   const rules = (Array.isArray(value.rules) ? value.rules : []) as Obj[];
@@ -386,7 +386,9 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
     >
       {rules.map((r, i) => {
         const isOpen = open === i && !ro;
-        const noRight = !needsRight(r);
+        const kind = kindOf(r.left);
+        const op = text(r.op) || "eq";
+        const entry = entryOf(kind, op);
         const emptyLeft = text(r.left).trim() === "";
         // A card still being filled in (new, or opened empty) says nothing; any other card shows its problem, open or not.
         const problem = i === fresh ? undefined : ruleProblem(r, rowIssues[`${i}.left`] ?? rowIssues[`${i}.right`], isStale(i));
@@ -405,14 +407,14 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
               {isOpen ? (
                 <>
                   <div className="flex items-start gap-1.5">
-                    <div className="min-w-0 flex-1"><VarPicker variant="field" value={text(r.left)} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} />{problem && <span role="alert" className="mt-1 block text-xs text-bad">{problem}</span>}</div>
+                    <div className="min-w-0 flex-1"><VarPicker variant="field" value={text(r.left)} onPick={(n, p) => { const next = kindOfRef(items, n, p); patchRule(i, { left: `{${n}.${p}}`, ...(sameKind(kind, next) ? {} : { op: keepOp(next, op), right: "" }) }); }} />{problem && <span role="alert" className="mt-1 block text-xs text-bad">{problem}</span>}</div>
                     {del(i)}
                   </div>
                   <div className="flex items-start gap-2">
-                    <Menu align="start" trigger={<button type="button" data-testid="rule-op" aria-label={`So sánh của điều kiện ${i + 1}`} className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-sm font-medium text-primary hover:bg-primary-soft">{ENUM_LABELS[text(r.op) || "eq"]} <ChevronDown size={13} aria-hidden /></button>}>
-                      {OPS.map((o) => <MenuCheckItem key={o} checked={(text(r.op) || "eq") === o} data-testid={`op-${o}`} onSelect={() => patchRule(i, { op: o })}>{ENUM_LABELS[o]}</MenuCheckItem>)}
+                    <Menu align="start" trigger={<button type="button" data-testid="rule-op" aria-label={`So sánh của điều kiện ${i + 1}`} className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-sm font-medium text-primary hover:bg-primary-soft">{ENUM_LABELS[op]} <ChevronDown size={13} aria-hidden /></button>}>
+                      {opsOf(kind, op).map((o) => <MenuCheckItem key={o} checked={op === o} data-testid={`op-${o}`} onSelect={() => patchRule(i, { op: o, ...(entryOf(kind, o) === entry ? {} : { right: "" }) })}>{ENUM_LABELS[o]}</MenuCheckItem>)}
                     </Menu>
-                    {!noRight && <div className="min-w-0 flex-1"><VarInput value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" /></div>}
+                    {entry !== "none" && <div className="min-w-0 flex-1"><TypedValue key={`${kind.kind}-${entry}`} kind={kind} entry={entry} value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} /></div>}
                   </div>
                 </>
               ) : (
@@ -455,7 +457,7 @@ function ArrayInput({ k, schema, value, onChange, ctx, label }: { k: string; sch
         {item.enum.map((e) => (
           <label key={e} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs has-[:checked]:border-primary-border has-[:checked]:bg-primary-soft has-[:checked]:text-primary">
             <input type="checkbox" className="sr-only" checked={cur.has(e)} disabled={ro} onChange={() => { const n = new Set(cur); if (n.has(e)) n.delete(e); else n.add(e); onChange([...n]); }} />
-            {ENUM_LABELS[e] ?? e}
+            {enumLabel(e)}
           </label>
         ))}
       </div>
@@ -523,6 +525,7 @@ function ValuesInput({ value, onChange, tableId }: { value: Obj; onChange: (v: O
             title={cols.find((c) => c.key === k)?.name ?? k}
             label={`Giá trị cột ${cols.find((c) => c.key === k)?.name ?? k}`}
             date={dateKindOfColumn((cols.find((c) => c.key === k) as { type?: string } | undefined)?.type)}
+            kind={kindOfColumn(cols.find((c) => c.key === k))}
             head={!ro && <Button variant="ghost" className="!min-h-6 !px-1" aria-label={`Bỏ cột ${cols.find((c) => c.key === k)?.name ?? k}`} onClick={() => { const n = { ...value }; delete n[k]; onChange(n); }}><Trash2 size={14} aria-hidden /></Button>}
           />
         </div>

@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { AU, useConnections, useDatahubTables, useMyLists, useTableNames, useTemplates, type Catalog, type OutputField } from "./api";
 import { usePeopleByIds } from "../workhub/api";
 import { shownDate } from "./date-text";
+import { STATUS_LABEL } from "../workhub/model";
+import { fixedChoicesOf } from "./field-kinds";
 
 /** A sentence in pieces: plain words, a value (bold), a variable (chip). */
 export type Seg = { k: "t"; s: string } | { k: "v"; s: string } | { k: "chip"; s: string; bad?: boolean } | { k: "dim"; s: string };
@@ -137,6 +139,34 @@ export const compactNumber = (s: string): string | null => {
 };
 
 const ENUM: Record<string, string> = { open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "được duyệt", returned: "bị trả lại" };
+/** Names of the fixed words a step holds (a comparison, a status, a kind of recipient...): the one table every screen reads, never the code. */
+export const ENUM_LABELS: Record<string, string> = {
+  eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng",
+  empty: "để trống", not_empty: "không trống", in: "nằm trong", all: "Tất cả điều kiện", any: "Một trong các điều kiện", before: "Trước", after: "Sau", minute: "Phút", hour: "Giờ", day: "Ngày", week: "Tuần", month: "Tháng",
+  hourly: "Mỗi giờ", daily: "Mỗi ngày", weekly: "Mỗi tuần", monthly: "Mỗi tháng", list: "Một danh sách", count: "Số lần cố định", duration: "Chờ một khoảng", until: "Chờ tới một giờ", succeeded: "Thành công",
+  failed: "Thất bại", open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "Được duyệt", returned: "Bị trả lại", none: "Không có", json: "JSON", form: "Form",
+  rules: "Bộ lọc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người trong cột Người dùng", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
+  deal_leader: "Leader của deal", deal_payment: "Đợt thanh toán", leader: "Leader của người chạy", manager: "Manager", closed: "Đã đóng", reopen: "Mở lại", true: "Có", false: "Không",
+};
+
+/** The words for a code: the table above, then the statuses of Workhub (a task), else the code itself. */
+export const enumLabel = (code: string): string => ENUM_LABELS[code] ?? STATUS_LABEL[code] ?? code;
+/** Keys of a step that hold one of those words. */
+const ENUM_KEYS = new Set(["status", "to_status", "decision", "kind", "unit", "direction", "mode", "frequency", "match", "body_mode", "op"]);
+/**
+ * A value of a step as a person reads it, for the screens that list settings (the tab "Kiểm tra", "Bước này đã định làm"): the name of a table, a list, a person...
+ * for an id, the title of an operation, the words of a status. null: nothing special, the value shows as it is.
+ */
+export function namedValue(type: string, key: string, val: string, lk: Lookups, uuidOnly = false): string | null {
+  const by: Record<string, (id: unknown) => string> = { table_id: lk.table, row_table_id: lk.table, list_id: lk.list, form_id: lk.form, template_id: lk.template, connection_id: lk.connection, user_id: lk.person, assignee_id: lk.person };
+  if (by[key] && !val.includes("{") && (!uuidOnly || isId(val))) return by[key]!(val);
+  if (key === "operation") return opInfo(val, lk.catalog)?.title ?? null;
+  const fixed = fixedChoicesOf(type, key)?.find((c) => c.value === val);
+  if (fixed) return fixed.label;
+  if (ENUM_KEYS.has(key) || key === "status") { const l = enumLabel(val); return l !== val ? l : null; }
+  return null;
+}
+const fixedWord = (type: string, key: string, x: unknown): unknown => (typeof x === "string" ? fixedChoicesOf(type, key)?.find((ch) => ch.value === x)?.label ?? x : x);
 export const OP_LABEL: Record<string, string> = { eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "không trống", in: "nằm trong" };
 const UNIT: Record<string, string> = { minute: "phút", hour: "giờ", day: "ngày", week: "tuần", month: "tháng" };
 const WEEKDAY = ["Chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"];
@@ -253,6 +283,7 @@ export interface CardRow { label: string; segs: Seg[] }
 export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
   const c = node.config as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const out: CardRow[] = [];
+  const word = (key: string, x: unknown): unknown => fixedWord(node.type, key, x);
   const filled = (x: unknown): boolean => x !== undefined && x !== null && x !== "" && !(Array.isArray(x) && x.length === 0);
   const row = (label: string, segs: Seg[]): void => { if (segs.length && plain(segs).trim() !== "") out.push({ label, segs }); };
   const val = (label: string, x: unknown): void => { if (filled(x)) row(label, templateSegs(x, flow, lk)); };
@@ -269,7 +300,7 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
     case "trigger.deal.status_changed": if (Array.isArray(c.to) && c.to.length) row("Chuyển sang", [v(c.to.map((x: string) => ENUM[x] ?? x).join(", "))]); break;
     case "trigger.form.submitted": if (filled(c.form_id)) row("Form", [v(lk.form(c.form_id))]); break;
     case "trigger.task.created": if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
-    case "trigger.task.status_changed": if (filled(c.to_status)) row("Chuyển sang", [v(String(c.to_status))]); if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
+    case "trigger.task.status_changed": if (filled(c.to_status)) row("Chuyển sang", [v(String(word("to_status", c.to_status)))]); if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
     case "trigger.task.decided": row("Kết quả", [v(c.decision === "approved" ? "Được duyệt" : c.decision === "returned" ? "Bị trả lại" : "Duyệt hoặc trả lại")]); break;
     case "trigger.date_offset": table("Bảng", c.table_id); sentence("Mốc"); break;
     case "trigger.schedule": sentence("Chạy"); break;
@@ -306,7 +337,7 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
       break;
     }
     case "task.apply_template": if (filled(c.template_id)) row("Mẫu", [v(lk.template(c.template_id))]); table("Bảng", c.row_table_id); break;
-    case "task.set_status": val("Trạng thái", c.status); break;
+    case "task.set_status": val("Trạng thái", word("status", c.status)); break;
     case "comment.create": val("Nội dung", c.body); break;
     case "notify.send": {
       const rs = Array.isArray(c.recipients) ? c.recipients : [];
@@ -380,7 +411,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     case "trigger.deal.participants_changed": return [t("Khi người tham gia deal đổi")];
     case "trigger.form.submitted": return [t("Khi có người nộp form "), v(lk.form(c.form_id))];
     case "trigger.task.created": return [t("Khi có việc mới"), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
-    case "trigger.task.status_changed": return [t("Khi việc chuyển sang "), v(c.to_status ? String(c.to_status) : "trạng thái khác"), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
+    case "trigger.task.status_changed": return [t("Khi việc chuyển sang "), v(c.to_status ? String(fixedWord(node.type, "to_status", c.to_status)) : "trạng thái khác"), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
     case "trigger.task.decided": return [t("Khi việc "), v(c.decision === "approved" ? "được duyệt" : c.decision === "returned" ? "bị trả lại" : "được duyệt hoặc trả lại")];
     case "trigger.date_offset": {
       const n = Number(c.amount ?? 0);
@@ -419,7 +450,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     case "payment.confirm": return [t("Xác nhận tiền về "), ...T(c.amount ?? ""), t(" cho đợt "), ...T(c.payment_id ?? "")];
     case "task.create": return [t("Tạo việc "), ...T(c.title ?? ""), ...(c.assignee_id ? [t(" cho "), ...(isId(c.assignee_id) ? [v(lk.person(c.assignee_id))] : T(c.assignee_id))] : []), ...(c.list_id ? [t(" ở "), v(lk.list(c.list_id))] : [])];
     case "task.apply_template": return [t("Áp mẫu "), v(lk.template(c.template_id)), t(" vào dòng ở "), tb(c.row_table_id)];
-    case "task.set_status": return [t("Đổi trạng thái việc thành "), ...T(c.status ?? "")];
+    case "task.set_status": return [t("Đổi trạng thái việc thành "), ...T(fixedWord(node.type, "status", c.status) ?? "")];
     case "comment.create": return [t("Bình luận vào việc: "), ...T(c.body ?? "")];
     case "notify.send": {
       const rs = Array.isArray(c.recipients) ? c.recipients : [];

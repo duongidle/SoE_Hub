@@ -5,11 +5,11 @@ import type { Flow, FlowNode } from "@soe/shared";
 import { Input, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { api, qs } from "@/lib/api";
-import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
-import { auKeys, type Catalog, type JsonSchema, type OutputField } from "./api";
+import { auKeys, loadColumns, type Catalog, type JsonSchema, type OutputField } from "./api";
 import { ancestorsOf, defOf, stepNumbers } from "./model";
 import { stepName, varLabel, type Lookups } from "./describe";
+import { fieldFits, kindOfColumn, kindOfOutputType, TEXT_KIND, type Want, type ValueKind } from "./field-kinds";
 
 /** What a field of the panel needs to offer variables: the flow, the node being edited and the catalog. */
 export interface ScopeValue {
@@ -57,7 +57,7 @@ export function fieldsFromSchema(s: JsonSchema | null | undefined, prefix = "", 
 }
 
 interface ExpandLookups {
-  columns: Map<string, { key: string; name: string }[]>;
+  columns: Map<string, { key: string; name: string; type?: string; config?: { options?: { name: string }[] } }[]>;
   operations: Map<string, JsonSchema | null>;
 }
 
@@ -72,9 +72,13 @@ function expand(fields: OutputField[], config: Record<string, unknown>, look: Ex
       const t = d.table_id ?? (typeof config.table_id === "string" ? config.table_id : null);
       const cols = t ? (look.columns.get(t) ?? []) : [];
       const isChanges = f.path === "changes";
+      // A column keeps its kind (a select knows its options, a date its calendar): the rules and the boxes that take its value ask for it.
       return {
         ...rest,
-        children: cols.map((c) => (isChanges ? { path: `changes.${c.key}`, label: c.name, type: "json", children: [{ path: `changes.${c.key}.old`, label: "Giá trị cũ", type: "text" }, { path: `changes.${c.key}.new`, label: "Giá trị mới", type: "text" }] } : { path: `${f.path}.${c.key}`, label: c.name, type: "text" })),
+        children: cols.map((c) => {
+          const kind = kindOfColumn(c);
+          return isChanges ? { path: `changes.${c.key}`, label: c.name, type: "json", children: [{ path: `changes.${c.key}.old`, label: "Giá trị cũ", type: "text", kind }, { path: `changes.${c.key}.new`, label: "Giá trị mới", type: "text", kind }] } : { path: `${f.path}.${c.key}`, label: c.name, type: "text", kind };
+        }),
       };
     }
     if (d.kind === "json_sample") {
@@ -94,7 +98,7 @@ export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
   const nodes = ids.map((id) => scope!.flow.nodes.find((n) => n.id === id)).filter((n): n is FlowNode => !!n);
   const tableIds = [...new Set(nodes.map((n) => (typeof n.config.table_id === "string" ? n.config.table_id : null)).filter((x): x is string => !!x))];
   const opNames = [...new Set(nodes.map((n) => (n.type === "operation.call" && typeof n.config.operation === "string" ? n.config.operation : null)).filter((x): x is string => !!x))];
-  const cols = useQueries({ queries: tableIds.map((id) => ({ queryKey: ["automation", "columns", id], staleTime: 60_000, queryFn: () => getTable(id).then((t) => t.columns) })) });
+  const cols = useQueries({ queries: tableIds.map((id) => ({ queryKey: ["automation", "columns", id], staleTime: 60_000, queryFn: () => loadColumns(id) })) });
   const ops = useQueries({ queries: opNames.map((n) => ({ queryKey: auKeys.operation(n), staleTime: 5 * 60_000, queryFn: () => api<Catalog>("GET", `/automation-node-catalog${qs({ operation: n })}`).then((c) => c.operation_detail ?? null) })) });
   const colSig = cols.map((c) => c.dataUpdatedAt).join();
   const opSig = ops.map((c) => c.dataUpdatedAt).join();
@@ -111,6 +115,19 @@ export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
   }, [scope?.flow, scope?.nodeId, scope?.catalog, colSig, opSig]);
 }
 
+
+/** The kind of the value a variable `{step.path}` stands for (text when it is not known): what a rule compares it with is entered by that kind. */
+export function kindOfRef(items: ScopeItem[], nodeId: string, path: string): ValueKind {
+  const find = (fs: OutputField[]): OutputField | undefined => { for (const f of fs) { if (f.path === path) return f; const k = f.children ? find(f.children) : undefined; if (k) return k; } return undefined; };
+  const it = items.find((i) => i.node.id === nodeId);
+  const f = it ? find(it.fields) : undefined;
+  return f ? (f.kind ?? kindOfOutputType(f.type)) : TEXT_KIND;
+}
+/** The step and the path of a value that is exactly one variable. */
+export const refOf = (value: string): { nodeId: string; path: string } | null => { const m = REF_ONE.exec(value); return m ? { nodeId: m[1]!, path: m[2]! } : null; };
+/** The fields that fit what the box wants, flat; a field that fits is not opened (a list is one choice, not its columns). */
+const fitting = (fields: OutputField[], want: Want, needle: string): OutputField[] =>
+  fields.flatMap((f) => (fieldFits(f, want) ? (!needle || f.label.toLowerCase().includes(needle) ? [f] : []) : f.children?.length ? fitting(f.children, want, needle) : []));
 
 const flat = (fields: OutputField[], needle: string): OutputField[] => fields.flatMap((f) => (f.children?.length ? [f, ...flat(f.children, needle)] : [f])).filter((f) => !needle || f.label.toLowerCase().includes(needle));
 
@@ -146,15 +163,17 @@ function FieldTree({ fields, onPick, nodeId, sample, depth = 0 }: { fields: Outp
 }
 
 /** The "{ } Chèn dữ liệu" link: a list of the steps above the node, each with the fields it hands on, with a search box; with a sample row chosen, each field shows its value. */
-export function VarPicker({ onPick, variant = "icon", value, invalid }: { onPick: (nodeId: string, path: string) => void; variant?: "icon" | "field"; value?: string; invalid?: boolean }) {
+export function VarPicker({ onPick, variant = "icon", value, invalid, want }: { onPick: (nodeId: string, path: string) => void; variant?: "icon" | "field"; value?: string; invalid?: boolean; /** Offer only the data that fits (a list, a date, an id); "Hiện tất cả" opens the rest. */ want?: Want }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const sample = useContext(SampleContext);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [gap, setGap] = useState<number | null>(null);
+  const [all, setAll] = useState(false);
   const trig = useRef<HTMLSpanElement>(null);
   const needle = q.trim().toLowerCase();
+  const narrow = !!want && !all;
   const numbers = useMemo(() => (scope ? stepNumbers(scope.flow, scope.catalog) : new Map<string, number>()), [scope?.flow, scope?.catalog]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref1 = value ? REF_ONE.exec(value) : null;
   const pickedLabel = ref1 && scope ? varLabel(scope.flow, scope.lk, ref1[1]!, ref1[2]!) : null;
@@ -164,7 +183,7 @@ export function VarPicker({ onPick, variant = "icon", value, invalid }: { onPick
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) setQ("");
+        if (!o) { setQ(""); setAll(false); }
         else {
           // Beside the step's panel, over the canvas (not over its fields), when there is room on the left; else under the link as usual.
           const panel = trig.current?.closest<HTMLElement>('[data-testid="node-panel"]')?.getBoundingClientRect();
@@ -198,8 +217,10 @@ export function VarPicker({ onPick, variant = "icon", value, invalid }: { onPick
           <p className="px-1 py-2 text-xs text-muted-foreground">Chưa có bước nào phía trên để lấy dữ liệu.</p>
         ) : (
           <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+            {narrow && items.every((it) => fitting(it.fields, want!, needle).length === 0) && <p className="px-1 py-2 text-xs text-muted-foreground" data-testid="var-none-fit">Chưa có dữ liệu phù hợp ở các bước phía trên.</p>}
             {items.map((it) => {
-              const shown = needle ? flat(it.fields, needle) : it.fields;
+              const shown = narrow ? fitting(it.fields, want!, needle) : needle ? flat(it.fields, needle) : it.fields;
+              if (narrow && shown.length === 0) return null;
               if (needle && shown.length === 0 && !it.title.toLowerCase().includes(needle)) return null;
               const isTrigger = it.node.type.startsWith("trigger.");
               const pick = (p: string) => { onPick(it.node.id, p); setOpen(false); };
@@ -210,12 +231,13 @@ export function VarPicker({ onPick, variant = "icon", value, invalid }: { onPick
                     <span className="truncate text-foreground">{it.title}</span>
                     {sample && !sample.has(it.node.id) && <span className="ml-auto shrink-0 font-normal text-faint">không có dữ liệu</span>}
                   </h4>
-                  {shown.length === 0 ? <p className="px-2 pb-1 text-xs text-faint">Bước này chưa có trường nào để chọn.</p> : needle ? shown.map((f) => <FieldRow key={f.path} f={f} depth={0} nodeId={it.node.id} sample={sample} onPick={pick} />) : <FieldTree fields={it.fields} nodeId={it.node.id} sample={sample} onPick={pick} />}
+                  {shown.length === 0 ? <p className="px-2 pb-1 text-xs text-faint">Bước này chưa có trường nào để chọn.</p> : needle || narrow ? shown.map((f) => <FieldRow key={f.path} f={f} depth={0} nodeId={it.node.id} sample={sample} onPick={pick} />) : <FieldTree fields={it.fields} nodeId={it.node.id} sample={sample} onPick={pick} />}
                 </section>
               );
             })}
           </div>
         )}
+        {want && items.length > 0 && <button type="button" onClick={() => setAll((a) => !a)} data-testid="var-all" className="self-start px-1 text-xs font-medium text-primary hover:underline">{all ? "Chỉ hiện dữ liệu phù hợp" : "Hiện tất cả dữ liệu"}</button>}
         {sample && <p className="border-t border-border-soft px-1 pt-2 text-xs text-muted-foreground" data-testid="var-sample-note">{sample.note}</p>}
       </div>
     </Popover>
@@ -248,7 +270,7 @@ function serialize(root: Node): string {
  * A text field whose variables are chips ("Có dòng mới › Vốn"), not codes: the value stays the plain text with {id.path} (or [id.path] for a
  * formula); the chips are drawn over it. The `{ }` button at the corner puts a chip at the cursor.
  */
-export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur, invalid }: { invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
+export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur, invalid, want }: { want?: Want; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
   const scope = useScope();
   const disabled = !!scope?.readOnly;
   if (noVars) {
@@ -256,10 +278,10 @@ export function VarInput({ value, onChange, multiline, mono, placeholder, bracke
       ? <Textarea value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-sm", mono && "font-mono")} />
       : <Input value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-sm", mono && "font-mono")} />;
   }
-  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} invalid={invalid} />;
+  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} invalid={invalid} want={want} />;
 }
 
-function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur, invalid }: { invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
+function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur, invalid, want }: { want?: Want; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const ref = useRef<HTMLDivElement>(null);
@@ -346,7 +368,7 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
         onPaste={(e) => { e.preventDefault(); const txt = e.clipboardData.getData("text/plain"); document.execCommand("insertText", false, multiline ? txt : txt.replace(/\s*\n\s*/g, " ")); }}
         className={cn("w-full whitespace-pre-wrap rounded-[9px] border border-border bg-card px-3 py-[7px] text-sm leading-[1.45] outline-none transition-colors [overflow-wrap:anywhere] hover:border-primary-border focus:border-primary data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]", !multiline && "min-h-9", disabled && "bg-muted text-muted-foreground")}
       />
-      {!disabled && <div className="absolute right-1 top-1"><VarPicker onPick={insert} variant="icon" /></div>}
+      {!disabled && <div className="absolute right-1 top-1"><VarPicker onPick={insert} variant="icon" want={want} /></div>}
     </div>
   );
 }

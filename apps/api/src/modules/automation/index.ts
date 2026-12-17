@@ -294,12 +294,12 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       permission: PERM,
       aiAllowed: true,
       input: z.object({ table_ids: z.string().min(1).max(2000) }),
-      output: z.object({ tables: z.array(z.object({ id: z.string(), name: z.string(), deal_tree: z.string().nullable(), columns: z.array(z.object({ key: z.string(), name: z.string() })) })) }),
+      output: z.object({ tables: z.array(z.object({ id: z.string(), name: z.string(), deal_tree: z.string().nullable(), columns: z.array(z.object({ key: z.string(), name: z.string(), type: z.string(), options: z.array(z.string()) })) })) }),
       http: { method: "GET", path: "/automation-table-names" },
       handler: async (ctx, i) => {
         const w = await who(ctx);
         const ids = [...new Set(i.table_ids.split(",").map((x) => x.trim()).filter((x) => Id.safeParse(x).success))].slice(0, 50);
-        const tables: { id: string; name: string; deal_tree: string | null; columns: { key: string; name: string }[] }[] = [];
+        const tables: { id: string; name: string; deal_tree: string | null; columns: { key: string; name: string; type: string; options: string[] }[] }[] = [];
         for (const id of ids) {
           const like = `%${id}%`;
           const used = await ctx.db.execute(sql`SELECT 1 FROM automations WHERE /*scope:system*/ automations.deleted_at IS NULL AND ${visibleSql(w)} AND (automations.draft::text LIKE ${like} OR EXISTS (SELECT 1 FROM automation_versions v WHERE v.id = automations.published_version_id AND v.flow::text LIKE ${like})) LIMIT 1`);
@@ -307,8 +307,9 @@ export const automationOperations = (registry: () => Registry, config: Config) =
           // A table made from a tree's "Deals" template (role set `deals`) is that tree's Deals table: `deal_tree` is the Manager's name.
           const t = (await ctx.db.execute(sql`SELECT t.name, mu.full_name AS deal_tree FROM dh_tables t LEFT JOIN dh_templates tp ON tp.id = t.template_id AND tp.role_set = 'deals' AND tp.kind = 'shared' AND tp.scope = 'tree' LEFT JOIN users mu ON mu.id = tp.manager_id WHERE /*scope:system*/ t.id = ${id}::uuid AND t.deleted_at IS NULL`)).rows[0] as { name: string; deal_tree: string | null } | undefined;
           if (!t) continue;
-          const cols = (await ctx.db.execute(sql`SELECT key, name FROM dh_columns WHERE /*scope:system*/ table_id = ${id}::uuid AND deleted_at IS NULL ORDER BY position, id`)).rows as { key: string; name: string }[];
-          tables.push({ id, name: t.name, deal_tree: t.deal_tree, columns: cols });
+          // The type and the names of the options go with the name: a rule on a select column offers its options, even to a person who cannot open the table itself.
+          const cols = (await ctx.db.execute(sql`SELECT key, name, type, config FROM dh_columns WHERE /*scope:system*/ table_id = ${id}::uuid AND deleted_at IS NULL ORDER BY position, id`)).rows as { key: string; name: string; type: string; config: { options?: { name?: unknown }[] } | null }[];
+          tables.push({ id, name: t.name, deal_tree: t.deal_tree, columns: cols.map((c) => ({ key: c.key, name: c.name, type: c.type, options: (c.config?.options ?? []).map((o) => o.name).filter((n): n is string => typeof n === "string") })) });
         }
         return { tables };
       },

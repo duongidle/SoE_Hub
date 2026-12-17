@@ -74,10 +74,12 @@ describe("table names for the sentences (13I-3)", () => {
     const mine = await table(userA1);
     const other = await table(userA1);
     await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: mine.tableId })], edges: [] });
-    const names = async (who: Who, ids: string[]) => (await who("automation.automation.table_names", { table_ids: ids.join(",") })) as { tables: { id: string; name: string; columns: { key: string; name: string }[] }[] };
+    const names = async (who: Who, ids: string[]) => (await who("automation.automation.table_names", { table_ids: ids.join(",") })) as { tables: { id: string; name: string; columns: { key: string; name: string; type: string; options: string[] }[] }[] };
     const a = await names(userA1, [mine.tableId, other.tableId]);
     expect(a.tables.map((x) => x.id)).toEqual([mine.tableId]);
     expect(a.tables[0]!.columns.map((c) => c.name)).toEqual(expect.arrayContaining(["Tên", "Ghi chú"]));
+    // 13K-E: the type and the options go with the name, so a rule on a select column offers its options even to a person who cannot open the table
+    expect(a.tables[0]!.columns.find((c) => c.name === "Tên")).toMatchObject({ type: "text", options: [] });
     expect((await names(userB1, [mine.tableId])).tables).toEqual([]);
     expect((await names(userA1, ["not-an-id"])).tables).toEqual([]);
   });

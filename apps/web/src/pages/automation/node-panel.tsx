@@ -9,7 +9,7 @@ import { UnderlineTabs } from "@/components/ui/v2";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { auKeys, type Catalog, type FlowIssue, type TestStep, type WebhookInfo } from "./api";
-import { stepName, type Lookups } from "./describe";
+import { namedValue, stepName, type Lookups } from "./describe";
 import { IoTable, stepErrorText } from "./io-table";
 import { plannedRows } from "./trial";
 import { NodeIcon, toneOf } from "./meta";
@@ -57,8 +57,6 @@ function WebhookBox({ automationId, nodeId, published, secret, onSecret, readOnl
 /** "Kiểm tra": what this step did in the last trial run. */
 const HINT_BUTTON: Partial<Record<FixAction, string>> = { setup: "Mở thiết lập", retry: "Chạy thử lại", connections: "Mở Kết nối", settings: "Mở Cài đặt" };
 
-const ID_LOOKUP: Record<string, keyof Lookups> = { list_id: "list", table_id: "table", row_table_id: "table", assignee_id: "person", user_id: "person", form_id: "form", template_id: "template", connection_id: "connection" };
-const isUuid = (x: string): boolean => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(x);
 
 /** The settings a step meant to use, labelled like the form and with names instead of codes; an empty one is flagged in red. */
 function PlannedTable({ node, input, lk }: { node: FlowNode; input: unknown; lk: Lookups }) {
@@ -70,8 +68,7 @@ function PlannedTable({ node, input, lk }: { node: FlowNode; input: unknown; lk:
       <dl className="overflow-hidden rounded-[9px] border border-border-soft text-sm">
         {rows.map((r) => {
           const last = r.label.split(".").pop() ?? r.label;
-          const look = ID_LOOKUP[last];
-          const value = r.value && look && isUuid(r.value) ? (lk[look] as (id: unknown) => string)(r.value) : r.value;
+          const value = r.value ? namedValue(node.type, last, r.value, lk, true) ?? r.value : r.value;
           return (
             <div key={r.label} className={cn("flex gap-3 border-b border-border-soft px-3 py-2 last:border-b-0", value === null && "bg-bad-bg")}>
               <dt className="w-2/5 shrink-0 truncate text-muted-foreground" title={r.label}>{labelOf(node.type, last)}</dt>
