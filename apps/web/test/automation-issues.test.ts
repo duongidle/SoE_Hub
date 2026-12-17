@@ -21,6 +21,11 @@ describe("splitIssues", () => {
     expect(r.rows).toEqual({ "1.left": "Chưa chọn dữ liệu để so", "0.right": "Chưa điền giá trị" });
     expect(r.fields).toEqual({});
   });
+  it("leaves the syntax of a formula to the formula box", () => {
+    const sch = { type: "object", properties: { condition: { type: "object" } } } as never;
+    const r = splitIssues("logic.condition", sch, [i("condition.formula", "Không mong đợi ','.", "formula_invalid"), i("condition.formula", "Ô này không được để trống.")]);
+    expect(r.fields).toEqual({ condition: "Ô này không được để trống." });
+  });
   it("says the field is incomplete when the problem is deeper than the field", () => {
     expect(splitIssues("x", schema, [i("title.0.left", "Ô này chưa điền.")]).fields.title).toBe("Chưa điền đủ tiêu đề");
   });

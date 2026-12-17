@@ -1,12 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Braces, BookOpen, Sigma } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Select } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formulaFunctions, previewFormula } from "@/lib/datahub/api";
 import { RESULT_TYPES } from "@/lib/datahub/column-config";
-import { activeCall, applySuggestion, FORMULA_SAMPLES, fillSample, previewText, sampleReady, segments, suggest, syntaxParts, type FnInfo, type Sample, type SampleSlot } from "@/lib/datahub/formula-assist";
+import { FormulaBox, type FormulaBoxHandle } from "@/components/formula-box";
+import { FORMULA_SAMPLES, fillSample, previewText, sampleReady, suggest, type FnInfo, type Sample, type SampleSlot } from "@/lib/datahub/formula-assist";
 import { nameKey } from "@/lib/datahub/cells";
 import type { Column, TableDetail } from "@/lib/datahub/types";
 import { cn } from "@/lib/utils";
@@ -21,8 +22,6 @@ const useDebounced = <T,>(value: T, ms: number): T => {
   return v;
 };
 
-const BOX = "w-full rounded-xl border px-3.5 py-3 font-mono text-base leading-6 sm:text-[12px] [overflow-wrap:anywhere] whitespace-pre-wrap";
-
 /**
  * The formula box (design module2 section 6.3). Suggestions for functions and `[names]` while typing, the syntax of the function the caret is
  * in, the errors the server finds (underlined where they are), the first five rows as a preview, a picker for references and the library of
@@ -32,29 +31,8 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
   const { scope, ensure, columnsOf } = useFormulaScope(table, column?.key);
   const fq = useQuery({ queryKey: ["dh-formula-functions"], queryFn: formulaFunctions, staleTime: Infinity });
   const fns: FnInfo[] = useMemo(() => fq.data?.functions ?? [], [fq.data]);
-  const area = useRef<HTMLTextAreaElement>(null);
-  const [caret, setCaret] = useState(value.length);
-  const [focused, setFocused] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const [mark, setMark] = useState({ i: 0, key: "" });
-
-  const sug = useMemo(() => (focused && !dismissed ? suggest(value, caret, scope, fns) : null), [focused, dismissed, value, caret, scope, fns]);
-  useEffect(() => {
-    if (sug?.needs) ensure(sug.needs);
-  }, [sug?.needs, ensure]);
-  const sugKey = `${sug?.from}:${sug?.items.length}`;
-  const active = mark.key === sugKey ? mark.i : 0;
-  const setActive = (f: number | ((a: number) => number)) => setMark({ i: typeof f === "function" ? f(active) : f, key: sugKey });
-  const call = useMemo(() => activeCall(value, caret), [value, caret]);
-  const callFn = call ? fns.find((f) => f.name === call.name) : undefined;
-
-  // The box grows with its text, so the underlay (same text, same size) lines up with it.
-  useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + 2}px`;
-  }, [value]);
+  const box = useRef<FormulaBoxHandle>(null);
+  const suggestAt = useCallback((text: string, caret: number) => suggest(text, caret, scope, fns), [scope, fns]);
 
   const sent = value.startsWith("=") ? value : `=${value}`;
   const offset = value.startsWith("=") ? 0 : 1;
@@ -69,140 +47,33 @@ export function FormulaEditor({ table, column, value, onChange, resultType, onRe
   });
   const fresh = pq.data && debounced === sent;
   const issues = useMemo(() => (fresh && pq.data && !pq.data.ok ? pq.data.errors : []), [fresh, pq.data]);
-  const parts = useMemo(() => segments(value, issues, offset), [value, issues, offset]);
-
-  // The caret goes to `pos` only while the box still holds `text` (what was put in). If the person has typed since (a slow frame), moving the caret would scramble what they typed.
-  const focusLater = (pos: number, text: string) =>
-    requestAnimationFrame(() => {
-      const el = area.current;
-      if (!el || el.value !== text) return;
-      el.focus();
-      el.setSelectionRange(pos, pos);
-      setCaret(pos);
-    });
-
-  const pick = (i: number) => {
-    if (!sug || !sug.items[i]) return;
-    const r = applySuggestion(value, sug, sug.items[i]!);
-    onChange(r.text);
-    setDismissed(false);
-    focusLater(r.caret, r.text);
-  };
-
-  /** Puts text at the caret (or over the selection) and leaves the caret after it. */
-  const insert = (text: string) => {
-    const el = area.current;
-    const a = el?.selectionStart ?? value.length;
-    const b = el?.selectionEnd ?? value.length;
-    const base = value.trim() === "" ? "=" : value;
-    const from = value.trim() === "" ? 1 : a;
-    const to = value.trim() === "" ? 1 : b;
-    const next = base.slice(0, from) + text + base.slice(to);
-    onChange(next);
-    focusLater(from + text.length, next);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (sug && sug.items.length) {
-      if (e.key === "ArrowDown") setActive((a) => Math.min(sug.items.length - 1, a + 1));
-      else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
-      else if (e.key === "Enter" || e.key === "Tab") pick(active);
-      else if (e.key === "Escape") setDismissed(true);
-      else return;
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    // A formula is one line of thought but may be laid out on several lines; Enter breaks the line like in the spreadsheet.
-  };
+  const insert = (text: string) => box.current?.insert(text);
 
   const resultLabel = RESULT_TYPES.find((r) => r.value === (pq.data?.result_type ?? ""))?.label;
-  const listId = `${id}-sug`;
 
   return (
     <div className="flex flex-col gap-2" data-field="formula">
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Công cụ công thức">
         <FunctionPicker fns={fns} loading={fq.isLoading} onPick={(f) => insert(f.max_args === 0 ? `${f.name}()` : `${f.name}(`)} />
         <RefPicker table={table} scope={scope} ensure={ensure} columnsOf={columnsOf} onInsert={insert} />
-        <SamplePicker table={table} scope={scope} ensure={ensure} columnsOf={columnsOf} hasFormula={value.trim().replace(/^=/, "") !== ""} onUse={(f) => { onChange(f); focusLater(f.length, f); }} />
+        <SamplePicker table={table} scope={scope} ensure={ensure} columnsOf={columnsOf} hasFormula={value.trim().replace(/^=/, "") !== ""} onUse={(f) => box.current?.replace(f)} />
       </div>
 
-      <div className="relative">
-        <div aria-hidden className={cn(BOX, "pointer-events-none absolute inset-0 overflow-hidden border-transparent text-transparent")}>
-          {parts.map((s, i) =>
-            s.issue ? <mark key={i} className="bg-bad/15 text-transparent underline decoration-bad decoration-wavy underline-offset-4">{s.text}</mark> : <span key={i}>{s.text}</span>,
-          )}
-          {"​"}
-        </div>
-        <textarea
-          ref={area}
-          id={id}
-          rows={2}
-          value={value}
-          spellCheck={false}
-          autoComplete="off"
-          autoCapitalize="off"
-          aria-label="Công thức"
-          aria-invalid={!!error || issues.length > 0}
-          aria-autocomplete="list"
-          aria-controls={sug ? listId : undefined}
-          aria-describedby={`${id}-help`}
-          placeholder={'=IF([Doanh thu] > 1000000000, "Trên 1 tỷ", "Dưới 1 tỷ")'}
-          onChange={(e) => {
-            onChange(e.target.value);
-            setCaret(e.target.selectionStart);
-            setDismissed(false);
-          }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-          onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
-          onClick={(e) => setCaret(e.currentTarget.selectionStart)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => setFocused(false), 150)}
-          onKeyDown={onKeyDown}
-          className={cn(BOX, "relative block min-h-20 resize-none overflow-hidden bg-transparent outline-none", error || issues.length ? "border-bad" : "border-border")}
-        />
-      </div>
-
-      {sug && (
-        <div className="rounded-md border border-border bg-card text-sm shadow-sm">
-          {sug.items.length === 0 ? (
-            <p className="px-3 py-2 text-muted-foreground">Đang tải danh sách cột…</p>
-          ) : (
-            <ul id={listId} role="listbox" aria-label="Gợi ý" className="contain-scroll-y max-h-48 overflow-y-auto p-1">
-              {sug.items.map((s, i) => (
-                <li key={`${s.kind}-${s.label}`} role="option" aria-selected={i === active}>
-                  <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(i)} onMouseMove={() => setActive(i)} className={cn("flex min-h-9 w-full items-baseline gap-2 rounded px-2 py-1 text-left", i === active && "bg-muted")}>
-                    <span className="shrink-0 font-medium [overflow-wrap:anywhere]">{s.label}</span>
-                    {s.detail && <span className="min-w-0 truncate text-xs text-muted-foreground">{s.detail}</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
-      <div id={`${id}-help`} className="flex flex-col gap-1 text-xs text-muted-foreground">
-        {callFn && call ? (
-          <p>
-            <span className="font-medium text-foreground">
-              {syntaxParts(callFn.syntax, call.arg).map((p, i) => (p.active ? <b key={i} className="rounded bg-selected px-0.5">{p.text}</b> : <span key={i}>{p.text}</span>))}
-            </span>{" "}
-            {callFn.description} Ví dụ: <code>{callFn.example}</code>
-          </p>
-        ) : (
-          <p>Bắt đầu bằng dấu =. Gõ [ để chọn cột, bảng hoặc datahub; gõ tên hàm để xem gợi ý.</p>
-        )}
-      </div>
-
-      {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-      {issues.length > 0 && (
-        <ul role="alert" className="flex flex-col gap-1 text-sm text-bad">
-          {issues.map((i, k) => (
-            <li key={k} className="[overflow-wrap:anywhere]">{i.message}</li>
-          ))}
-        </ul>
-      )}
+      <FormulaBox
+        ref={box}
+        id={id}
+        value={value}
+        onChange={onChange}
+        fns={fns}
+        suggest={suggestAt}
+        onNeeds={ensure}
+        issues={issues}
+        offset={offset}
+        error={error}
+        placeholder={'=IF([Doanh thu] > 1000000000, "Trên 1 tỷ", "Dưới 1 tỷ")'}
+        emptyPrefix="="
+        help="Bắt đầu bằng dấu =. Gõ [ để chọn cột, bảng hoặc datahub; gõ tên hàm để xem gợi ý."
+      />
 
       <div className="flex flex-col gap-3 rounded-lg border border-border-soft bg-muted/50 p-3.5 text-[13px]">
         <div className="flex flex-wrap items-center justify-between gap-2">

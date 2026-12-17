@@ -41,6 +41,8 @@ export interface FormulaScope {
 export interface Suggestion {
   kind: "function" | "column" | "table" | "datahub";
   label: string;
+  /** A heading the list shows above the first item of each group (the step of an automation). */
+  group?: string;
   detail?: string;
   /** Text that replaces `from..to`. */
   insert: string;
@@ -60,7 +62,7 @@ const MAX_ITEMS = 40;
 const IDENT = /[A-Za-z_][A-Za-z0-9_]*/;
 
 /** The open `[` the caret is inside, and the bracket names written before it (`[A].[B].[` gives ["A", "B"]). */
-function openBracket(text: string, caret: number): { start: number; chain: string[] } | null {
+export function openBracket(text: string, caret: number): { start: number; chain: string[] } | null {
   const open = text.lastIndexOf("[", caret - 1);
   if (open < 0 || text.slice(open, caret).includes("]")) return null;
   // A `[` inside a string is not a reference.

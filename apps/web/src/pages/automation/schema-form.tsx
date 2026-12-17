@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCatalog, useOperationDetail, useTableColumns, type JsonSchema } from "./api";
 import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, TablePicker, TemplatePicker } from "./pickers";
 import { opInfo } from "./describe";
+import { FormulaInput } from "./formula-input";
 import { useScope, VarInput, VarPicker } from "./variables";
 
 type Obj = Record<string, unknown>;
@@ -111,6 +112,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   if (k === "assignee_id") return <PersonOrVariable value={str} onChange={onChange} label={label} />;
   if (k === "operation" && ctx.type === "operation.call") return <OperationPicker value={str} onChange={onChange} />;
   if (k === "code") return <VarInput value={str} onChange={onChange} multiline rows={10} mono noVars label={label} placeholder="return { ket_qua: input.so_tien * 2 };" />;
+  if (k === "formula") return <FormulaInput value={str} onChange={onChange} label={label} />;
   const long = ["body", "description", "message", "reason"].includes(k);
   return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={NO_VARS.has(k)} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
 }
@@ -125,6 +127,8 @@ export function splitIssues<I extends { path: string; code: string; message: str
   const rows: Record<string, string> = {};
   const rest: I[] = [];
   for (const i of issues) {
+    // A formula is checked while it is typed, under the box (FormulaInput): the server's second opinion on its syntax and references is not shown again.
+    if (/(^|\.)formula$/.test(i.path) && ["formula_invalid", "variable_unknown_node", "variable_not_above"].includes(i.code)) continue;
     const rm = ROW_ISSUE.exec(i.path);
     if (rm && i.code === "config_invalid") { rows[`${rm[1]}.${rm[2]}`] ??= ROW_MESSAGE[rm[2] as "left" | "right"]; continue; }
     const k = i.path.split(".")[0] ?? "";
@@ -325,7 +329,7 @@ function CellInput({ value, onChange, label }: { value: unknown; onChange: (v: u
   return (
     <div className="flex flex-col gap-1">
       {!ro && <button type="button" onClick={() => onChange(formula ? { mode: "fixed", value: shown } : { mode: "formula", formula: shown })} className="self-end text-xs font-medium text-primary hover:underline">{formula ? "Nhập giá trị" : "Dùng công thức"}</button>}
-      <VarInput value={shown} bracket={formula} onChange={(x) => onChange(formula ? { mode: "formula", formula: x } : { mode: "fixed", value: x })} label={label} placeholder={formula ? "Công thức" : "Giá trị"} />
+      {formula ? <FormulaInput value={shown} onChange={(x) => onChange({ mode: "formula", formula: x })} label={label} /> : <VarInput value={shown} onChange={(x) => onChange({ mode: "fixed", value: x })} label={label} placeholder="Giá trị" />}
     </div>
   );
 }
