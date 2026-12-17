@@ -259,3 +259,15 @@ Các bước con đợt 1 (mỗi bước ≤ 5 việc):
 Ước token đợt 1 (ước, chưa đo): khoảng 2–3 triệu token cho 8 bước (thêm Datahub 2 bảng chạy nền, ảnh câu hỏi và phần hiệu ứng) nếu mỗi bước đọc lại đúng phần code liên quan. Bước 1 rẻ nhất, bước 3 và 6 tốn nhất.
 
 Chưa đọc hết khi viết bản này: `ban-do-code.md` (chỉ tra theo từ khoá), các file `*-quyet-dinh-khi-code.md` lớn (chỉ đọc mục liên quan Module 0, 7). Trước khi code phải đọc phần Module 7 trong `ban-do-code.md`.
+
+## Dương chốt 18/12/2026: nhạc nền và theme (bước 14H)
+
+- **Nhạc nền do host gắn, không đưa nhạc vào repo.** Mỗi game có 3 ô: Sảnh chờ, Lúc trả lời câu hỏi, Bục vinh danh. Mỗi ô nhận một trong ba nguồn:
+  - Tệp tải lên (MP3, M4A, OGG, tối đa 10 MB), dùng kho tệp S3 như ảnh câu hỏi. Link tải có hạn, lấy lại khi vào phòng (như `game.room.media`).
+  - Link file nhạc trực tiếp.
+  - **Link YouTube** (Dương cần). Phát bằng YouTube IFrame Player API, khung ẩn. Biết trước các giới hạn: có thể có quảng cáo, video chặn nhúng thì không phát. Phải phát hiện lỗi (`onError`) và báo ngay ở nút nghe thử khi soạn. Lúc chơi thì im lặng, không chặn game.
+  - Ô trống thì phần đó im lặng.
+- Nhạc chỉ phát ở màn host, tự lặp, nhỏ dần khi chuyển màn, có nút tắt/bật tiếng. Trình duyệt chặn tự phát thì hiện nút "Bật tiếng". Điện thoại không phát nhạc.
+- Tiếng hiệu ứng ngắn (có người vào, tích tắc 5 giây cuối, chốt câu, đúng/sai, bục) tạo bằng Web Audio, không cần tệp.
+- **Theme dựng sẵn** chọn theo game: 4–6 theme (tím SoE Play mặc định, xanh biển, xanh lá, cam, nền tối, Tết). Áp cho màn host và màn điện thoại. Không cho tải ảnh nền riêng (chữ khó đọc trên máy chiếu).
+- Nhạc và theme lưu trong cài đặt của game, bản chụp lúc mở phòng giữ nguyên.
