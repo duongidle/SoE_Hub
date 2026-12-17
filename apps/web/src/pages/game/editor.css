@@ -3,9 +3,6 @@
 @import "@fontsource/nunito/800.css";
 @import "@fontsource/nunito/900.css";
 
-.ge-title { field-sizing: content; min-width: 8rem; max-width: 100%; flex: 0 1 auto; border-radius: 10px; border: 1px solid transparent; background: transparent; padding: 4px 8px; font-size: 1.125rem; font-weight: 600; color: inherit; text-overflow: ellipsis; }
-.ge-title:hover { border-color: var(--color-border-soft, #e5e7eb); }
-.ge-title:focus { outline: none; border-color: var(--color-primary, #6d28d9); background: var(--color-card, #fff); }
 
 .ge-stage {
   container-type: inline-size;
@@ -18,7 +15,7 @@
   color: #fff;
   font-family: Nunito, "Be Vietnam Pro", system-ui, sans-serif;
   font-weight: 800;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='white' fill-opacity='.07'%3E%3Cpath d='M40 18l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z'/%3E%3Cpath d='M160 30l22 13v25l-22 13-22-13V43z'/%3E%3Ccircle cx='60' cy='160' r='20'/%3E%3Crect x='145' y='140' width='34' height='34' rx='6' transform='rotate(20 162 157)'/%3E%3C/svg%3E"), linear-gradient(140deg, #3b1a8c 0%, #5b21b6 55%, #6d28d9 100%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='white' fill-opacity='.07'%3E%3Cpath d='M40 18l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z'/%3E%3Cpath d='M160 30l22 13v25l-22 13-22-13V43z'/%3E%3Ccircle cx='60' cy='160' r='20'/%3E%3Crect x='145' y='140' width='34' height='34' rx='6' transform='rotate(20 162 157)'/%3E%3C/svg%3E"), linear-gradient(140deg, var(--gt-1, #3b1a8c) 0%, var(--gt-2, #5b21b6) 55%, var(--gt-3, #6d28d9) 100%);
   background-size: 220px 220px, cover;
 }
 .ge-stage.empty { align-items: center; justify-content: center; gap: 12px; }
@@ -72,7 +69,7 @@
 .ge-thumb .side { display: flex; width: 20px; flex: none; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px; }
 .ge-thumb .num { font-size: 12px; font-weight: 600; color: var(--color-muted-foreground, #6b7280); }
 .ge-thumb .wrap { position: relative; flex: 1; min-width: 0; }
-.ge-slide { position: relative; display: flex; width: 100%; aspect-ratio: 16 / 10; cursor: pointer; flex-direction: column; gap: 4px; overflow: hidden; border: 2px solid transparent; border-radius: 10px; padding: 6px; text-align: left; color: #fff; font-family: Nunito, "Be Vietnam Pro", system-ui, sans-serif; background: linear-gradient(140deg, #3b1a8c, #6d28d9); }
+.ge-slide { position: relative; display: flex; width: 100%; aspect-ratio: 16 / 10; cursor: pointer; flex-direction: column; gap: 4px; overflow: hidden; border: 2px solid transparent; border-radius: 10px; padding: 6px; text-align: left; color: #fff; font-family: Nunito, "Be Vietnam Pro", system-ui, sans-serif; background: linear-gradient(140deg, var(--gt-1, #3b1a8c), var(--gt-3, #6d28d9)); }
 .ge-slide:hover { filter: brightness(1.08); }
 .ge-slide.on { border-color: #fff; box-shadow: 0 0 0 3px var(--color-primary, #6d28d9); }
 .ge-slide.bad { box-shadow: 0 0 0 3px #dc2626; }

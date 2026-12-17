@@ -25,7 +25,7 @@ export const kindLabel = (k: GameKind) => KINDS.find((x) => x.kind === k)!.label
 /** What a game list row says (`game.game.list`). */
 export interface GameBrief {
   id: string; name: string; question_count: number; published_version: number; has_unpublished: boolean; live_room_id: string | null;
-  updated_at: string; role: "owner" | "editor"; owner_name: string; cover_image: string | null; last_played_at: string | null;
+  updated_at: string; role: "owner" | "editor"; owner_name: string; cover_image: string | null; last_played_at: string | null; theme?: string;
 }
 export const gameKeys = { list: ["games"] as const, one: (id: string) => ["game", id] as const, rooms: (id: string) => ["game", id, "rooms"] as const, results: (roomId: string) => ["game-results", roomId] as const };
 export const listGames = async (): Promise<GameBrief[]> => (await apiList<GameBrief>("/game/games")).data;

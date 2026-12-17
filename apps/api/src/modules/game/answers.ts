@@ -253,7 +253,7 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
           }
           await assertFileDownload(ctx, m.file_id);
           const d = await storage.createDownloadUrl({ key: f.storage_key, filename: f.filename, contentType: f.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
-          slots[s] = { kind: "file", url: d.url };
+          slots[s] = { kind: "file", file_id: m.file_id, url: d.url };
           if (!expires || d.expiresAt < expires) expires = d.expiresAt;
         }
         return { theme: room.settings.theme, slots, expires_at: expires ? expires.toISOString() : null };

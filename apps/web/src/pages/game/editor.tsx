@@ -8,9 +8,8 @@ import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useS
 import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ChartColumn, Check, CheckCheck, CircleAlert, CircleDot, Copy, FlaskConical, GripVertical, ImagePlus, ListChecks, Plus, RefreshCw, Share2, ToggleLeft, Trash2, Type, X } from "lucide-react";
+import { ChartColumn, Check, CheckCheck, CircleAlert, CircleDot, Copy, FlaskConical, GripVertical, ImagePlus, ListChecks, Music2, Plus, RefreshCw, Share2, ToggleLeft, Trash2, Type, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button, ConfirmDialog, errorMessage, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,14 +17,17 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { uploadFile, storageAddress } from "@/lib/datahub/api";
+import { useLeafChip } from "@/lib/page-chrome";
 import { useReportSave } from "@/lib/save-status";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { CoEditorsDialog, editorKeys, type EditorList } from "@/pages/form/co-editors";
 import { type FormConfig, type FormDetail, formKeys, type PublishIssue, type Question } from "@/pages/form/model";
 import "./editor.css";
+import { MusicDialog, musicCount } from "./editor-music";
 import { tileLook } from "./host-model";
 import { Shape } from "./host-screens";
+import { themeVars } from "./theme";
 import {
   GAME_LIMITS, KINDS, POINT_CHOICES, TIME_CHOICES, acceptedOf, addOption, canAddAccepted, canAddOption, canRemoveOption, changeKind, duplicateQuestion, gameKeys, imageProblem, isGameQuestion, kindOf, minTime, newQuestion,
   pointsOf, removeOption, reorderQuestion, rightIds, saveBlocker, setAccepted, setLabel, setOptionLabel, setPoints, setTime, tidyConfig, timeOf, toggleRight, type GameKind,
@@ -208,6 +210,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   const [sharing, setSharing] = useState(false);
   const [dropping, setDropping] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
   const [local, setLocal] = useState<Record<string, { url: string; name: string; size: number }>>({});
   const [name, setName] = useState(d.name);
   const verRef = useRef(d.version);
@@ -218,6 +221,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   useReportSave(`game-${id}`, blocked ? "error" : save, { prefix: "Đã lưu nháp lúc" });
   const ed = useQuery({ queryKey: editorKeys.one(id), queryFn: () => api<EditorList>("GET", `/forms/${id}/editors`), retry: false });
   const owner = ed.data?.role === "owner";
+  useLeafChip(d.published_version > 0 ? "Đã phát hành" : "Bản nháp", d.published_version > 0 ? "ok" : "muted");
 
   const run = useCallback(async () => {
     try {
@@ -340,25 +344,19 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   };
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const dragEnd = (e: DragEndEvent) => { if (e.over && e.active.id !== e.over.id) change(reorderQuestion(cfg, String(e.active.id), String(e.over.id))); };
-  const saveText = conflict || save === "error" || blocked ? "Chưa lưu" : save === "saving" ? "Đang lưu…" : save === "saved" ? "Đã lưu" : "";
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle>{name}</PageTitle>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="game-bar">
-        {owner ? (
-          <input value={name} maxLength={200} aria-label="Tên game" data-testid="game-title" className="ge-title" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-            onBlur={() => { const n = name.trim(); if (n && n !== d.name) rename.mutate(n); else setName(d.name); }} />
-        ) : <p className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</p>}
-        <Badge tone={published ? "ok" : "muted"}>{published ? "Đã phát hành" : "Bản nháp"}</Badge>
-        <span className={cn("num text-xs", saveText === "Chưa lưu" ? "text-warn" : "text-muted-foreground")} role="status" data-testid="game-save">{saveText}</span>
-        <span className="flex-1" />
-        <Button variant="ghost" onClick={() => setSharing(true)} data-testid="game-share"><Share2 size={14} aria-hidden /> Chia sẻ</Button>
-        {published && <Button variant="secondary" onClick={() => trial.mutate()} loading={trial.isPending} data-testid="game-trial"><FlaskConical size={14} aria-hidden /> Chơi thử</Button>}
-        <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={conflict || (published && !hasUnpub)} data-testid="game-publish">
-          {published && !hasUnpub ? <CheckCheck size={14} aria-hidden /> : <Check size={14} aria-hidden />}{published && !hasUnpub ? "Đã phát hành" : "Phát hành"}
-        </Button>
-      </div>
+    <div className="flex flex-col gap-4" style={themeVars(cfg.game?.theme)} data-theme-id={cfg.game?.theme ?? "soe"}>
+      <PageTitle rename={owner ? (n) => { const t = n.trim(); if (t && t !== d.name) rename.mutate(t); } : undefined} actions={
+        <>
+          <Button variant="ghost" onClick={() => setSharing(true)} data-testid="game-share"><Share2 size={14} aria-hidden /> Chia sẻ</Button>
+          <Button variant="ghost" onClick={() => setMusicOpen(true)} data-testid="game-music"><Music2 size={14} aria-hidden /> Nhạc và giao diện{musicCount(cfg) > 0 ? ' (' + musicCount(cfg) + ')' : ""}</Button>
+          {published && <Button variant="secondary" onClick={() => trial.mutate()} loading={trial.isPending} data-testid="game-trial"><FlaskConical size={14} aria-hidden /> Chơi thử</Button>}
+          <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={conflict || (published && !hasUnpub)} data-testid="game-publish">
+            {published && !hasUnpub ? <CheckCheck size={14} aria-hidden /> : <Check size={14} aria-hidden />}{published && !hasUnpub ? "Đã phát hành" : "Phát hành"}
+          </Button>
+        </>
+      }>{name}</PageTitle>
 
       {conflict && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-warn-bg p-3 text-sm text-warn" data-testid="game-conflict">
@@ -411,6 +409,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
         </section>
       </div>
 
+      {musicOpen && <MusicDialog cfg={cfg} onChange={change} onClose={() => setMusicOpen(false)} />}
       {adding && <AddKindDialog onPick={add} onClose={() => setAdding(false)} />}
       {dropping && <ConfirmDialog title="Xoá câu hỏi" message={`Xoá câu ${num(dropping)}?`} confirmLabel="Xoá" onConfirm={() => remove(dropping)} onClose={() => setDropping(null)} />}
       {sharing && me && <CoEditorsDialog formId={id} me={me.user.id} name={name} onClose={() => setSharing(false)} onLeft={() => void nav({ to: "/gamification" })} />}

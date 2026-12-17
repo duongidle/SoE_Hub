@@ -1,7 +1,8 @@
 // The screens of the host (design module14 3, 6, 7; mockup soe-play-mockup-v4.html). All text and sizes follow the mockup; the state comes from host-model.
-import { ArrowRight, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, X, Zap } from "lucide-react";
+import { ArrowRight, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, Volume2, VolumeX, X, Zap } from "lucide-react";
 import qrcode from "qrcode-generator";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { SoundContext } from "./host-audio";
 import { prefersReducedMotion, useCountUp } from "./host-live";
 import {
   acceptedAnswers, answerSize, barHeights, introCount, introProgress, isRightOption, KIND_TEXT, type GameKind, type HostPlayer, type PublicQuestion, type PublicState,
@@ -19,6 +20,18 @@ export const Brand = () => (
   <div className="gh-brand"><Sparkles aria-hidden />SoE Play</div>
 );
 
+/** The sound switch of the host screen (mute, and "Bật tiếng" while the browser keeps the music closed). */
+function SoundPills() {
+  const sound = useContext(SoundContext);
+  if (!sound) return null;
+  return (
+    <>
+      {sound.blocked && <button type="button" className="gh-pill warn" onClick={sound.resume} data-testid="host-sound-on"><Volume2 aria-hidden />Bật tiếng</button>}
+      <button type="button" className="gh-pill icon" aria-label={sound.muted ? "Bật tiếng" : "Tắt tiếng"} aria-pressed={sound.muted} onClick={sound.toggle} data-testid="host-sound">{sound.muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}</button>
+    </>
+  );
+}
+
 function Top({ s, brand, extra }: { s: PublicState; brand?: boolean; extra?: ReactNode }) {
   const full = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -31,6 +44,7 @@ function Top({ s, brand, extra }: { s: PublicState; brand?: boolean; extra?: Rea
       {s.trial && <span className="gh-pill warn" data-testid="host-trial">Chơi thử</span>}
       {extra}
       {!brand && <span className="gh-pill" data-testid="host-pin-pill">PIN {pinText(s.pin)}</span>}
+      <SoundPills />
       <button type="button" className="gh-pill icon" aria-label="Toàn màn hình" onClick={full}><Maximize aria-hidden /></button>
     </div>
   );
@@ -309,6 +323,7 @@ export function PodiumScreen({ s, busy, onExport, onResults, onClose }: { s: Pub
         <span className="gh-sp" />
         {s.trial && <span className="gh-pill warn" data-testid="host-trial">Chơi thử</span>}
         <span className="gh-pill">Kết thúc · {s.player_count} người chơi</span>
+        <SoundPills />
       </div>
       <p className="gh-title">Bục vinh danh</p>
       <div className="gh-pod" data-testid="host-podium">

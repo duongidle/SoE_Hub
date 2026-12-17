@@ -106,6 +106,7 @@ describe("publish, room snapshot and game.room.audio", () => {
     expect(a.theme).toBe("ocean");
     expect(a.slots.lobby.kind).toBe("file");
     expect(typeof a.slots.lobby.url).toBe("string");
+    expect(a.slots.lobby.file_id).toBe(ok);
     expect(a.slots.question).toEqual({ kind: "youtube", video_id: "dQw4w9WgXcQ" });
     expect(a.slots.podium).toBeNull();
     expect((await fails(p1("game.room.audio", { room_id: id }))).code).toBe("not_found");

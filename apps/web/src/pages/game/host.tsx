@@ -10,7 +10,9 @@ import "./host.css";
 import { ExportDialog, ResultsDialog, useExportJob } from "./host-export";
 import { useNow, prefersReducedMotion } from "./host-live";
 import { useHostRoom } from "./host-live";
-import { type HostPlayer, phaseOf, REVEAL_DELAY_MS } from "./host-model";
+import { SoundContext, useHostSound } from "./host-audio";
+import { type HostPlayer, phaseOf, remainingMs, REVEAL_DELAY_MS } from "./host-model";
+import { themeVars } from "./theme";
 import { BoardScreen, Closed, ConfirmDialog, IntroScreen, LobbyScreen, OfflineBanner, PodiumScreen, QuestionScreen, RevealScreen } from "./host-screens";
 
 type Confirm = { kind: "kick"; player: HostPlayer } | { kind: "cancel" } | { kind: "end" };
@@ -25,6 +27,8 @@ export function HostPage() {
   const sNow = serverNow(now);
   const phase = s ? phaseOf(s, sNow) : null;
   const q = s?.question ?? null;
+
+  const sound = useHostSound({ roomId, phase, secLeft: s && phase === "question" ? Math.ceil(remainingMs(s, sNow) / 1000) : null, joined: s?.player_count ?? 0 });
 
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [dialog, setDialog] = useState<"export" | "results" | null>(null);
@@ -78,7 +82,8 @@ export function HostPage() {
   else screen = <Closed title="Phòng đã huỷ" onClose={close} />;
 
   return (
-    <div className="gh-root" data-testid="host-frame" data-phase={phase} data-reduced={prefersReducedMotion() ? "1" : undefined}>
+    <div className="gh-root" data-testid="host-frame" data-phase={phase} data-theme-id={s.theme} style={themeVars(s.theme)} data-reduced={prefersReducedMotion() ? "1" : undefined}>
+      <SoundContext.Provider value={sound}>
       <div className="gh-stage">
         <div className="gh-screen" key={`${phase}-${s.question_index}`}>{screen}</div>
         {!model.online && <OfflineBanner />}
@@ -89,6 +94,7 @@ export function HostPage() {
         {dialog === "results" && <ResultsDialog roomId={roomId} onClose={() => setDialog(null)} />}
         {dialog === "export" && <ExportDialog roomId={roomId} jobId={jobId} job={job} onStart={setJobId} onClose={() => setDialog(null)} />}
       </div>
+      </SoundContext.Provider>
     </div>
   );
 }

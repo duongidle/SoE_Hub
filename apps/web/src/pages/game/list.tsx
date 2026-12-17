@@ -17,6 +17,7 @@ import { useMe } from "@/lib/session";
 import { CoEditorsDialog } from "@/pages/form/co-editors";
 import "./list.css";
 import { type GameBrief, gameKeys, listGames } from "./model";
+import { themeVars } from "./theme";
 
 const ROOM_STATUS: Record<string, string> = { lobby: "Đang chờ người chơi", intro: "Đang chơi", question: "Đang chơi", reveal: "Đang chơi", leaderboard: "Đang chơi", ended: "Đã kết thúc", cancelled: "Đã huỷ" };
 const isLive = (s: string) => !["ended", "cancelled"].includes(s);
@@ -141,7 +142,7 @@ function Cover({ g }: { g: GameBrief }) {
   const link = useQuery({ queryKey: ["game-image", g.cover_image], enabled: !!g.cover_image, staleTime: 4 * 60_000, retry: false, queryFn: () => api<{ url: string }>("GET", `/files/${g.cover_image}/download-url`) });
   const src = link.data ? storageAddress(link.data.url) : null;
   return (
-    <Link to="/gamification/$id" params={{ id: g.id }} className="gl-cover" tabIndex={-1} aria-hidden>
+    <Link to="/gamification/$id" params={{ id: g.id }} className="gl-cover" style={themeVars(g.theme)} data-theme-id={g.theme} tabIndex={-1} aria-hidden>
       {src ? <img src={src} alt="" loading="lazy" /> : <Gamepad2 aria-hidden />}
       <span className="gl-count">{g.question_count} câu</span>
     </Link>

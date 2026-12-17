@@ -8,6 +8,7 @@ import "./play.css";
 import { prefersReducedMotion, useNow } from "./host-live";
 import { type PublicState, phaseOf, serverTime } from "./host-model";
 import { usePlayerRoom } from "./play-live";
+import { themeVars } from "./theme";
 import { cleanNickname, cleanPin, isPin, type JoinOut, joinErrorText, NICKNAME_MAX, readMemory, resultOf, roomMemoryKey, storedAnswer } from "./play-model";
 import { Bar, BoardScreen, FinalScreen, IntroScreen, KickedIcon, LobbyScreen, NoticeScreen, PBtn, QuestionScreen, ResultScreen, WaitingScreen } from "./play-screens";
 import { Ban } from "lucide-react";
@@ -40,6 +41,7 @@ export function PlayPage() {
   const [joined, setJoined] = useState<Joined | null>(null);
   const auto = useRef("");
   const [tone, setTone] = useState("");
+  const [theme, setTheme] = useState<string | null>(null);
 
   const take = (r: { joined: Joined } | { error: string }) => {
     setBusy(false);
@@ -72,7 +74,7 @@ export function PlayPage() {
   };
 
   let body: React.ReactNode;
-  if (joined) body = <Room key={joined.roomId} joined={joined} onLeave={leave} onTone={setTone} />;
+  if (joined) body = <Room key={joined.roomId} joined={joined} onLeave={leave} onTone={setTone} onTheme={setTheme} />;
   else if (!pin) {
     body = (
       <>
@@ -99,10 +101,10 @@ export function PlayPage() {
       </>
     );
   }
-  return <div className={`gp-root ${joined ? tone : ""}`} data-testid="play-frame" data-reduced={prefersReducedMotion() ? "1" : undefined}><div className="gp-col">{body}</div></div>;
+  return <div className={`gp-root ${joined ? tone : ""}`} style={themeVars(joined ? (theme ?? joined.state.theme) : null)} data-theme-id={joined ? (theme ?? joined.state.theme) : undefined} data-testid="play-frame" data-reduced={prefersReducedMotion() ? "1" : undefined}><div className="gp-col">{body}</div></div>;
 }
 
-function Room({ joined, onLeave, onTone }: { joined: Joined; onLeave: () => void; onTone: (t: string) => void }) {
+function Room({ joined, onLeave, onTone, onTheme }: { joined: Joined; onLeave: () => void; onTone: (t: string) => void; onTheme: (t: string | null) => void }) {
   const nav = useNavigate();
   const me0 = useMe().data;
   const { model, me, fatal, kicked, sent, sending, problem, closedAt, submit } = usePlayerRoom(joined.roomId, me0?.user.id ?? null, { state: joined.state, t0: joined.t0, t1: joined.t1 });
@@ -136,6 +138,10 @@ function Room({ joined, onLeave, onTone }: { joined: Joined; onLeave: () => void
     onTone(cls);
     return () => onTone("");
   }, [cls, onTone]);
+  const theme = s?.theme ?? null;
+  useEffect(() => {
+    onTheme(theme);
+  }, [theme, onTheme]);
 
   return (
     <div className="gp-room" data-testid="play-room" data-phase={phase ?? "loading"} data-seq={s?.seq}>

@@ -25,6 +25,8 @@ export interface PublicState {
   status: RoomStatus;
   time_up: boolean;
   trial: boolean;
+  /** The look of the screens (a theme id of theme.ts). */
+  theme?: string;
   lock_join: boolean;
   server_now: string;
   question_index: number;

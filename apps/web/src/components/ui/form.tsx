@@ -108,10 +108,10 @@ export function Notice({ children }: { children: React.ReactNode }) {
  * Page title. Inside the shell the breadcrumb already names the page, so the h1 stays only for screen readers (sr-only)
  * and the title becomes the last breadcrumb when the menu does not already say it. `actions` move to the top bar.
  */
-export function PageTitle({ children, actions, items }: { children: React.ReactNode; actions?: React.ReactNode; items?: readonly PageAction[] }) {
+export function PageTitle({ children, actions, items, rename }: { children: React.ReactNode; actions?: React.ReactNode; items?: readonly PageAction[]; rename?: (name: string) => void }) {
   const chrome = usePageChrome();
   const text = typeof children === "string" ? children : null;
-  useCrumbs(text);
+  useCrumbs(text, rename);
   const add = chrome?.addActions;
   const has = !!actions || !!items?.length;
   const node = has ? <>{actions}{items?.length ? <PageActionBar items={items} /> : null}</> : null;
