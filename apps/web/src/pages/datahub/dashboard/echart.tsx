@@ -23,6 +23,9 @@ export interface ChartExport {
 export default function EChart({ option, onPick, label, exportRef }: { option: EChartsOption; onPick?: (pick: PickInfo) => void; label: string; exportRef?: { current: ChartExport | null } }) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
+  // The click handler is registered inside the init effect, so it is removed before the chart is disposed (ECharts warns on off() after dispose).
+  const pick = useRef(onPick);
+  useEffect(() => { pick.current = onPick; }, [onPick]);
 
   useEffect(() => {
     const el = box.current!;
@@ -31,10 +34,16 @@ export default function EChart({ option, onPick, label, exportRef }: { option: E
     // Browser tests find the drawn marks through this handle (only in the dev build).
     if (import.meta.env.DEV) (el as HTMLDivElement & { __echart?: unknown }).__echart = c;
     if (exportRef) exportRef.current = { png: () => c.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: token("--card") }) };
-    const ro = new ResizeObserver(() => c.resize());
+    const ro = new ResizeObserver(() => { if (!c.isDisposed()) c.resize(); });
     ro.observe(el);
+    const h = (p: { data?: unknown }) => {
+      const picked = (p.data as { pick?: PickInfo } | null | undefined)?.pick;
+      if (picked) pick.current?.(picked);
+    };
+    c.on("click", h);
     return () => {
       ro.disconnect();
+      c.off("click", h);
       c.dispose();
       chart.current = null;
       if (exportRef) exportRef.current = null;
@@ -47,17 +56,6 @@ export default function EChart({ option, onPick, label, exportRef }: { option: E
     c.setOption(option, { notMerge: true });
     box.current?.setAttribute("data-chart-ready", "true");
   }, [option]);
-
-  useEffect(() => {
-    const c = chart.current;
-    if (!c || !onPick) return;
-    const h = (p: { data?: unknown }) => {
-      const pick = (p.data as { pick?: PickInfo } | null | undefined)?.pick;
-      if (pick) onPick(pick);
-    };
-    c.on("click", h);
-    return () => void c.off("click", h);
-  }, [onPick]);
 
   return <div ref={box} role="img" aria-label={label} className="h-full min-h-0 w-full" />;
 }
