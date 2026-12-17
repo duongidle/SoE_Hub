@@ -15,7 +15,9 @@ import { ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError, fmtTime } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useMe } from "@/lib/session";
 import { AudiencePicker } from "./audience-picker";
+import { CoEditorsPanel } from "./co-editors";
 import type { FormDetail } from "./model";
 
 /** A white card with a 15px/600 title. */
@@ -193,6 +195,7 @@ function FilledCard({ form }: { form: FormDetail }) {
 }
 
 export function ShareTab({ form, reload }: { form: FormDetail; reload: () => void }) {
+  const me = useMe().data;
   const [rotate, setRotate] = useState(false);
   const [qr, setQr] = useState(false);
   const whyId = useId();
@@ -255,6 +258,7 @@ export function ShareTab({ form, reload }: { form: FormDetail; reload: () => voi
             </SettingsRow>
           </div>
         </Card>
+        {me && <Card title="Đồng tổ chức" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card>}
       </div>
       <FilledCard form={form} />
       {rotate && <ConfirmDialog title="Tạo link mới" message="Link cũ và mã QR cũ ngừng dùng ngay. Người đang giữ link cũ phải nhận link mới." confirmLabel="Tạo link mới" busy={rot.isPending} onConfirm={() => rot.mutate()} onClose={() => setRotate(false)} />}

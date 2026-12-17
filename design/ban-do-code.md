@@ -905,7 +905,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - **Hộp chọn bước (13J-D):** `step-picker.tsx` `StepList` (lưới ứng dụng, trong ứng dụng, tìm) dùng cho `PickerPanel` và `tray.tsx`; gom ứng dụng ở `apps.ts` `appsOf`/`searchApps`; `app`/`app_label` của lệnh do `policy.ts` `operationApp`. Chọn lệnh registry: `configOfPick` rồi `insert`/`changeType`. Không tự gom ứng dụng ở nơi khác.
 - Panel bước 13K-K: `node-panel.tsx` một vùng cuộn, `on-error-row`, `ResultLine` (một dòng kết quả chạy thử) và `ResultDialog` ("Xem dữ liệu", `Modal`); không còn tab. Esc đóng panel ở `builder.tsx`. Bảng thuật ngữ câu chữ: `module13-quyet-dinh-khi-code.md` mục 13K-K.
 
-## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE; 14B: chấm điểm, trả lời, kết quả, ghi Datahub, đồng tổ chức)
+## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE; 14B: chấm điểm, trả lời, kết quả, ghi Datahub, đồng tổ chức; 14C: web menu, trình soạn, đồng tổ chức)
 
 **Chỗ gọi vào**
 - Module: `apps/api/src/modules/game/` (đăng ký ở `apps/api/src/modules/index.ts` qua `gameOperations`; bảng `game_rooms`, `game_players`, `game_answers` đăng ký ở `apps/api/src/modules/game/index.ts`, schema `packages/db/src/schema/game.ts`, migration `0074_game_rooms.sql`). Game là form có `forms.kind = 'game'`.
@@ -932,3 +932,11 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - Công bố câu chỉ qua `revealRoom`; kết thúc phòng chỉ qua `finish` (phát sự kiện `game.room.ended`).
 - Cột "Người chơi" của hai bảng kết quả là chữ (họ tên), không dùng kiểu Người dùng: ô Người dùng chỉ nhận thành viên của bảng, mà người chơi không được thành thành viên.
 - Không UPDATE `dh_shares` có `source_form_id` ở nơi khác ngoài `apps/api/src/modules/form/editors.ts`.
+
+**Web (14C)**
+- Menu và route: `apps/web/src/pages/shell.tsx` `NAV` (mục Gamification, quyền `game:room:play`), `ROUTE_PERMISSIONS` (`/gamification`, `/play`); route ở `apps/web/src/router.tsx` (`/gamification`, `/gamification/$id` soạn, `/gamification/rooms/$roomId/host` màn host của 14D, `/play` màn điện thoại của 14E).
+- Danh sách game: `apps/web/src/pages/game/list.tsx` `GamesPage` (game của tôi và được chia sẻ, Vào phòng bằng PIN, Tạo game, Mở phòng, Chơi thử, lịch sử và kết quả phòng; 4 trạng thái). Mở phòng và chơi thử đều gọi `POST /game/rooms` rồi chuyển tới `/gamification/rooms/:roomId/host`.
+- Trình soạn: `apps/web/src/pages/game/editor.tsx` `GameEditorPage` (màn riêng, không dùng trình soạn Dynamic Form; đọc bằng `GET /forms/:id`, lưu bằng `PUT /forms/:id/draft` kèm `version`, phát hành bằng `POST /forms/:id/publish`, ảnh bằng `apps/web/src/lib/datahub/api.ts` `uploadFile`). Mọi logic thuần (loại câu, giới hạn, chuyển loại, làm sạch trước khi lưu) nằm một chỗ ở `apps/web/src/pages/game/model.ts` `changeKind`, `tidyConfig`, `saveBlocker`; test `apps/web/test/game-model.test.ts`.
+- Đồng tổ chức: `apps/web/src/pages/form/co-editors.tsx` `CoEditorsPanel` (một thành phần cho thẻ "Đồng tổ chức" ở tab Chia sẻ của form `apps/web/src/pages/form/share.tsx`, hộp chia sẻ của game `CoEditorsDialog`; chỉ chủ thấy thêm và bỏ).
+- Khung chờ của đợt sau: `apps/web/src/pages/game/host.tsx` `HostPage` (14D thay), `apps/web/src/pages/game/play.tsx` `PlayPage` (14E thay).
+- Luật cấm: không chép giới hạn game ra chỗ khác ngoài `model.ts` `GAME_LIMITS` (số ở `apps/api/src/modules/form/config.ts` `GAME_LIMITS`, luật phát hành chỉ do server kiểm); lưu game luôn gửi `version`; không xoá tệp ảnh khi bỏ ảnh khỏi câu (phòng đã mở còn dùng).

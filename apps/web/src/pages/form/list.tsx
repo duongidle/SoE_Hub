@@ -14,7 +14,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
-import { api } from "@/lib/api";
+import { api, apiList } from "@/lib/api";
 import { homeKeys, listPins, savePins } from "@/lib/home";
 import { cn } from "@/lib/utils";
 import { type FormBrief, type FormListStats, formKeys, listForms } from "./model";
@@ -68,6 +68,23 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 const fold = (v: string) => v.normalize("NFC").toLowerCase();
 
 type Tab = "all" | "open" | "draft" | "closed" | "pinned";
+
+/** Forms other people shared the editing of with me (the list above has only my own). */
+function SharedWithMe() {
+  const q = useQuery({ queryKey: ["forms", "shared-with-me"], queryFn: async () => (await apiList<{ id: string; name: string; kind: "form" | "game"; owner_name: string }>("/forms/shared-with-me")).data });
+  const items = (q.data ?? []).filter((x) => x.kind === "form");
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-label="Form được chia sẻ" data-testid="form-shared">
+      <h2 className="text-base font-semibold">Được chia sẻ với tôi</h2>
+      <ul className="flex flex-col divide-y divide-border-soft overflow-hidden rounded-card bg-card shadow-surface">
+        {items.map((f) => (
+          <li key={f.id}><Link to="/form/$id" params={{ id: f.id }} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/40"><span className="min-w-0 flex-1 truncate font-medium">{f.name}</span><span className="shrink-0 text-xs text-muted-foreground">Chủ: {f.owner_name}</span></Link></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** Icon and soft colour by kind of form (quiz, public, the rest). */
 const KIND_ICON = {
@@ -298,6 +315,7 @@ export function FormListPage() {
               </ul>
             )}
           </section>
+          <SharedWithMe />
         </>
       )}
       {creating && <CreateDialog onClose={() => setCreating(false)} />}

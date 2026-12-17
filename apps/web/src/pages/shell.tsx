@@ -4,7 +4,7 @@ import { SaveStatus } from "@/components/ui/save-status";
 import { ThemeDecor } from "@/assets/themes/theme-decor";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronLeft, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
+import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronLeft, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Gamepad2, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
@@ -42,6 +42,7 @@ const NAV: NavItem[] = [
   { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
   { to: "/form", label: "Dynamic Form", icon: FileText, permission: "form:form:create" },
   { to: "/automation", label: "Automation", icon: Workflow, permission: "automation:automation:use", noGuest: true },
+  { to: "/gamification", label: "Gamification", icon: Gamepad2, permission: "game:room:play" },
   { to: "/knowledge", label: "Knowledge", icon: Book, permission: "knowledge:article:read" },
   { to: "/ai-hub", label: "AI Hub", icon: Sparkles, permission: "aihub:skill:read" },
 ];
@@ -80,6 +81,8 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: "/form/bai-lam", permission: "form:response:submit" },
   { prefix: "/form", permission: "form:form:create" },
   { prefix: "/onboarding", permission: "onboarding:path:read" },
+  { prefix: "/gamification", permission: "game:room:play" },
+  { prefix: "/play", permission: "game:room:play" },
   { prefix: "/automation", permission: "automation:automation:use" },
   { prefix: "/knowledge/soan", permission: "knowledge:article:post" },
   { prefix: "/knowledge", permission: "knowledge:article:read" },
