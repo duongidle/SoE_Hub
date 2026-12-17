@@ -162,6 +162,22 @@ describe("deal.status.changed and the deal triggers", () => {
   });
 });
 
+describe("the trial run of a deal trigger", () => {
+  it("starts as the real run does: the trigger hands on the deal, and the detail names the Deals table the sample is picked from", async () => {
+    const d = await mgrA("deal.upsert", { source: "bpm", external_id: "T-TRIAL", data: { "Tên công ty": "Công ty Chạy thử", "Loại deal": "POD bán mới", "Start date": "2026-06-10", "Nguồn lead": "ML", "Level BC": "Level 1", "Performance BC": "KPI" } });
+    const flow = {
+      nodes: [node("t1", "trigger.deal.status_changed", { to: [], from: [] }), node("o1", "operation.call", { operation: "workspace.row.tasks", input: { table_id: tables["Deals"]!, row_id: "{t1.deal_id}", status: "open" } })],
+      edges: [edge("t1", "o1")],
+    };
+    const a = await mgrA("automation.automation.create", { kind: "tree", name: `D ${Math.random().toString(36).slice(2, 8)}`, flow });
+    expect(a.deals_table_id).toBe(tables["Deals"]);
+    const r = await mgrA("automation.draft.test", { id: a.id, sample: { row_id: d.deal_id } });
+    expect(r.steps.find((s: any) => s.node_id === "t1").output).toMatchObject({ deal_id: d.deal_id, deal_name: "Công ty Chạy thử" });
+    expect(r.steps.find((s: any) => s.node_id === "o1").input).toMatchObject({ input: { row_id: d.deal_id } });
+    expect(r.status).toBe("succeeded");
+  });
+});
+
 describe("what a deal automation may and may not do", () => {
   const feedFlow = (feed: { tableId: string; cols: Record<string, { key: string }> }, lines: Record<string, unknown> = {}) => ({
     nodes: [

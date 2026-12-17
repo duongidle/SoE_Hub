@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { loadPrincipal } from "../../auth/access";
 import type { ActorRef } from "@soe/shared";
-import { automationRuns, newId, type AutomationRow, type Db, type OutboxRow } from "@soe/db";
+import { automationRuns, newId, type AutomationRow, type Db, type Executor, type OutboxRow } from "@soe/db";
 import type { Subscriber } from "../../core/outbox-dispatcher";
 import { nodeDef } from "./node-catalog";
 import { MAX_CHAIN_DEPTH, loadActive, settingsOf, wakeRunner, type RunTrigger, type TriggerKind } from "./run-model";
@@ -123,6 +123,11 @@ async function dealsTableOf(db: Db, a: AutomationRow, cache: Map<string, { table
   }
   cache.set(manager, out);
   return out;
+}
+
+/** The Deals table of the tree an automation belongs to (the one a deal trigger watches); the trial run picks its sample deal from it. Null: the tree has none. */
+export async function dealsTableIdOf(db: Executor, a: AutomationRow): Promise<string | null> {
+  return (await dealsTableOf(db as Db, a, new Map()))?.table ?? null;
 }
 
 async function buildIndex(db: Db): Promise<Index> {

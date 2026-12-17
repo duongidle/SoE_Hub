@@ -27,6 +27,7 @@ for (const t of ["automations", "automation_versions", "automation_runs", "autom
 export { AUTOMATION_SETTINGS };
 export { canManage };
 export { automationMatcher } from "./matcher";
+import { dealsTableIdOf } from "./matcher";
 export { automationRunOperations, bindAutomationExecutor } from "./run-ops";
 import { NO_MATCH_REASON } from "./runner";
 export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomationLoop, type LaneSizes, type RunnerDeps } from "./runner";
@@ -121,7 +122,7 @@ const Summary = z.object({
   /** The next time a running automation with a schedule trigger fires (null: not scheduled, paused or draft). */
   next_run_at: z.string().nullable(),
 });
-const Detail = Summary.extend({ settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
+const Detail = Summary.extend({ deals_table_id: z.string().nullable(), settings: AutomationSettingsSchema, draft: z.unknown(), draft_etag: z.string() });
 
 type TriggerOut = { id: string; type: string; label?: string; config: Record<string, unknown> };
 const OUTLINE_STEPS = 2;
@@ -218,7 +219,7 @@ async function recentRuns(db: Executor, ids: string[]): Promise<Map<string, RunS
 }
 async function detail(db: Executor, a: AutomationRow) {
   const [s] = await summaries(db, [a]);
-  return { ...s!, settings: AutomationSettingsSchema.parse(a.settings ?? {}), draft: a.draft, draft_etag: a.draftEtag };
+  return { ...s!, deals_table_id: await dealsTableIdOf(db, a), settings: AutomationSettingsSchema.parse(a.settings ?? {}), draft: a.draft, draft_etag: a.draftEtag };
 }
 
 /** Connections never travel in an export or an import (they belong to a scope); a draft keeps its own. */

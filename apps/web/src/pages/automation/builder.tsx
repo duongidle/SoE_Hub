@@ -304,7 +304,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
     },
   });
   const testNode = (nid: string) => {
-    if (!lastSample && sampleKindOf(flow).kind !== "none") { setTestOpen(true); return; }
+    if (!lastSample && sampleKindOf(flow, detail.deals_table_id).kind !== "none") { setTestOpen(true); return; }
     run.mutate({ sample: lastSample ?? {}, node_id: nid });
   };
   const pub = useMutation({
@@ -502,7 +502,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <SettingsTab detail={cur} canEdit={canEdit} />
       </Modal>
 
-      {testOpen && <TestDialog flow={flow} onClose={() => setTestOpen(false)} busy={run.isPending} error={run.error} onRun={(sample) => run.mutate({ sample })} />}
+      {testOpen && <TestDialog flow={flow} dealsTableId={detail.deals_table_id} onClose={() => setTestOpen(false)} busy={run.isPending} error={run.error} onRun={(sample) => run.mutate({ sample })} />}
       {removing && <ConfirmDialog title="Xoá bước và các nhánh" message="Bước này có nhiều nhánh. Xoá sẽ xoá cả các bước nằm trong nhánh." confirmLabel="Xoá cả nhánh" onConfirm={() => { doRemove(removing, true); setRemoving(null); }} onClose={() => setRemoving(null)} />}
       {deleting && <ConfirmDialog title="Xoá automation" message={`Xoá "${detail.name}"? Các lượt chạy cũ vẫn còn trong lịch sử.`} confirmLabel="Xoá" busy={del.isPending} onConfirm={() => del.mutate()} onClose={() => setDeleting(false)} />}
       {published && (

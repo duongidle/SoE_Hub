@@ -9,10 +9,12 @@ import { useTableColumns } from "./api";
 
 /** What the trial run needs from the person, by the trigger: a row of the table, a pasted JSON, or nothing. */
 export type SampleKind = { kind: "row"; tableId: string } | { kind: "payload"; sample: unknown } | { kind: "none" };
-export function sampleKindOf(flow: Flow): SampleKind {
+export function sampleKindOf(flow: Flow, dealsTableId?: string | null): SampleKind {
   const t = flow.nodes.find((n) => n.type.startsWith("trigger."));
   if (!t) return { kind: "none" };
   if (t.type === "trigger.webhook") return { kind: "payload", sample: t.config.sample };
+  // A deal trigger has no table of its own: its sample is a deal of the tree's Deals table.
+  if (t.type.startsWith("trigger.deal.")) return dealsTableId ? { kind: "row", tableId: dealsTableId } : { kind: "none" };
   if (typeof t.config.table_id === "string" && t.config.table_id) return { kind: "row", tableId: t.config.table_id };
   return { kind: "none" };
 }
@@ -42,8 +44,8 @@ export function RowPicker({ tableId, value, onChange }: { tableId: string; value
 }
 
 /** The trial run box: the sample, then "Chạy thử". Reads and writes run for real inside one transaction that is rolled back; HTTP is not called. */
-export function TestDialog({ flow, onClose, onRun, busy, error }: { flow: Flow; onClose: () => void; onRun: (sample: { row_id?: string; payload?: unknown }) => void; busy: boolean; error: unknown }) {
-  const kind = sampleKindOf(flow);
+export function TestDialog({ flow, dealsTableId, onClose, onRun, busy, error }: { flow: Flow; dealsTableId?: string | null; onClose: () => void; onRun: (sample: { row_id?: string; payload?: unknown }) => void; busy: boolean; error: unknown }) {
+  const kind = sampleKindOf(flow, dealsTableId);
   const [rowId, setRowId] = useState("");
   const [json, setJson] = useState(kind.kind === "payload" && kind.sample ? JSON.stringify(kind.sample, null, 2) : "");
   const bad = kind.kind === "payload" && json.trim() !== "" && (() => { try { JSON.parse(json); return false; } catch { return true; } })();

@@ -43,6 +43,8 @@ export interface AutoSummary {
   next_run_at: string | null;
 }
 export interface AutoDetail extends AutoSummary {
+  /** The Deals table of the tree (a deal trigger's sample row comes from it); null: none. */
+  deals_table_id: string | null;
   settings: AutomationSettings;
   draft: Flow;
   draft_etag: string;
