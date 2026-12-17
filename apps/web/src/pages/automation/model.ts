@@ -222,7 +222,7 @@ export function insertFromPalette(flow: Flow, cat: Catalog | undefined, type: No
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
 
 export const NODE_W = 280;
-export const NODE_H = 88;
+export const NODE_H = 68;
 export const COL_GAP = 56;
 export const ROW_GAP = 80;
 export const END_H = 32;
@@ -249,6 +249,53 @@ export interface Link {
   target: string;
   parent: string;
   slot: string;
+}
+
+/** The dashed frame around the steps of a loop body: room kept around them, and above them for the tag "Lặp". */
+export const FRAME_PAD = 16;
+export const FRAME_TOP = 56;
+export interface LoopFrame {
+  id: string;
+  loop: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+interface Boxed { id: string; kind: "step" | "end" | "fold"; x: number; y: number; parent?: string }
+/**
+ * One frame per loop whose body is drawn: it wraps every step of the body (the ones that hang under its "body" branch, with their end and fold markers) and the frames of the loops inside it.
+ * Pure: it reads the places the layout gave (or the ones the cards are sliding through), so a folded step or an empty body is framed as it is drawn.
+ */
+export function loopFrames(flow: Flow, placed: readonly Boxed[]): LoopFrame[] {
+  const kids = kidsOf(flow);
+  const sizeOf = (p: Boxed) => ({ w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96, h: p.kind === "step" ? NODE_H : END_H });
+  const loops = flow.nodes
+    .filter((n) => n.type === "logic.loop")
+    .map((n) => {
+      const first = kids.get(n.id)?.get("body");
+      return { id: n.id, body: first ? subtreeOf(flow, first) : new Set<string>() };
+    })
+    .sort((a, b) => a.body.size - b.body.size);
+  const out: LoopFrame[] = [];
+  for (const l of loops) {
+    const mine = placed.filter((p) => (p.kind === "step" ? l.body.has(p.id) : p.id === `end:${l.id}:body` || (p.parent !== undefined && l.body.has(p.parent))));
+    if (mine.length === 0) continue;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    const take = (x: number, y: number, w: number, h: number): void => {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x + w);
+      y1 = Math.max(y1, y + h);
+    };
+    for (const p of mine) take(p.x, p.y, sizeOf(p).w, sizeOf(p).h);
+    for (const f of out) if (l.body.has(f.loop)) take(f.x, f.y, f.w, f.h);
+    out.push({ id: `loop:${l.id}`, loop: l.id, x: x0 - FRAME_PAD, y: y0 - FRAME_TOP, w: x1 - x0 + 2 * FRAME_PAD, h: y1 - y0 + FRAME_TOP + FRAME_PAD });
+  }
+  return out;
 }
 
 /** The width of a subtree in columns: a branching node is as wide as its branches side by side. */

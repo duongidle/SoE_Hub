@@ -1,19 +1,20 @@
 import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, getSmoothStepPath, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Ban, Check, ChevronDown, Circle, CircleAlert, ClipboardPaste, Copy, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
+import { Ban, Check, ChevronDown, Circle, CircleAlert, ClipboardPaste, Copy, CornerDownRight, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat, Repeat2, Trash2, X, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
-import { Describe, plain, type Seg } from "./describe";
+import { plain, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
 import { splitIssues } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
-import { defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
+import { defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, loopFrames, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
 import { usePrefersReducedMotion, useFolded, useSlide } from "./canvas-motion";
+import { RUN_LABEL } from "./status";
 
 export { GROUP_TONE, toneOf } from "./meta";
 
@@ -61,6 +62,16 @@ const useCanvas = (): CanvasCtx => {
 };
 
 
+/** The result of a real run on a card: a small round badge on the right (the trial run's own line is under the card). */
+function MarkBadge({ mark }: { mark: RunMark }) {
+  const tone = mark === "succeeded" ? "bg-ok-bg text-ok" : mark === "failed" ? "bg-bad-bg text-bad" : mark === "running" ? "bg-primary-soft text-primary" : "bg-gray-bg text-gray";
+  return (
+    <span data-testid="node-mark" data-mark={mark} aria-label={RUN_LABEL[mark] ?? String(mark)} title={RUN_LABEL[mark] ?? String(mark)} className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full", tone)}>
+      {mark === "succeeded" ? <Check size={14} aria-hidden /> : mark === "failed" ? <CircleAlert size={14} aria-hidden /> : mark === "running" ? <Circle size={10} aria-hidden className="animate-pulse fill-current" /> : <Minus size={14} aria-hidden />}
+    </span>
+  );
+}
+
 function StepCard({ id }: NodeProps) {
   const c = useCanvas();
   const carried = useCarried(id);
@@ -83,6 +94,8 @@ function StepCard({ id }: NodeProps) {
   const placeholder = segs.length === 1 && segs[0]!.k === "dim";
   const heading = !isTrigger && !named && !placeholder && summary && summary !== "…" ? summary : title;
   const kind = def?.label ?? "Bước";
+  // The line under the name is the kind of step (Base's cards); a trigger that is named like its kind shows what it waits for instead.
+  const sub = kind !== heading ? kind : isTrigger && summary && summary !== "…" ? summary : "";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   // The same sentences the panel shows under each field (one place: splitIssues); the card shows the first and counts the rest.
@@ -117,26 +130,15 @@ function StepCard({ id }: NodeProps) {
       )}
     >
       <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
-      <div style={{ height: NODE_H }} className="flex items-start gap-3 px-3 py-3">
-        <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={node.type} group={group} size={18} /></span>
-        <div className="min-w-0 flex-1">
-          {isTrigger ? (
-            <div className="flex items-center gap-1.5 pr-7">
-              <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold leading-4 tracking-wide text-primary">KHI</span>
-              <span data-testid="step-title" className="truncate text-sm font-semibold text-foreground">{heading}</span>
-            </div>
-          ) : (
-            <>
-              <p data-testid="step-kicker" className="truncate pr-7 text-xs font-medium uppercase leading-4 tracking-wide text-muted-foreground">{kind} · <span data-testid="step-number" className="tabular-nums">{number}</span></p>
-              <p data-testid="step-title" className="mt-0.5 truncate text-sm font-semibold text-foreground">{heading}</p>
-            </>
-          )}
-          {(isTrigger || named || placeholder) && summary && (
-            <Tip label={full}>
-              <p data-testid="step-sentence" className="mt-0.5 truncate text-sm leading-5 text-muted-foreground"><Describe segs={segs} /></p>
-            </Tip>
-          )}
-        </div>
+      <div style={{ height: NODE_H }} className="flex items-center gap-3 px-3">
+        <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
+        <Tip label={(number != null ? `Bước ${number}: ` : "") + full}>
+          <div className="min-w-0 flex-1">
+            <p data-testid="step-title" className="truncate text-sm font-semibold text-foreground">{heading}</p>
+            {sub && <p data-testid="step-kind" className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</p>}
+          </div>
+        </Tip>
+        {mark && !tr && <MarkBadge mark={mark} />}
       </div>
       {showIssue && (
         <Tip label={lines.join(" · ")}>
@@ -153,8 +155,8 @@ function StepCard({ id }: NodeProps) {
         </div>
       )}
       {!c.readOnly && (
-        <span className="nodrag nopan absolute right-2 top-2.5" onClick={(e) => e.stopPropagation()}>
-          <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${title}`} data-testid="node-menu" className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
+        <span className="nodrag nopan absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()}>
+          <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${title}`} data-testid="node-menu" className="inline-flex size-6 items-center justify-center rounded-md bg-card text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
             <MenuItem data-testid="node-change" onSelect={() => c.onChange(id)}><Repeat2 size={16} aria-hidden /> Đổi bước</MenuItem>
             <MenuItem data-testid="node-move" disabled={isTrigger || !c.onPickMove} onSelect={() => c.onPickMove?.(id)}><Move size={16} aria-hidden /> Chuyển tới…</MenuItem>
             <MenuItem data-testid="node-duplicate" disabled={isTrigger} onSelect={() => c.onDuplicate(id)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
@@ -192,9 +194,9 @@ function GhostCard({ id }: NodeProps) {
   return (
     <div style={{ width: NODE_W, height: NODE_H }} className="pointer-events-none rounded-[14px] border border-border-soft bg-card shadow-surface">
       <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
-      <div className="flex items-start gap-3 px-3 py-3">
-        <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={r.type} group={r.group} size={18} /></span>
-        <span className="mt-1.5 truncate text-sm font-semibold text-foreground">{r.title}</span>
+      <div className="flex h-full items-center gap-3 px-3">
+        <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={r.type} group={r.group} size={20} /></span>
+        <span className="truncate text-sm font-semibold text-foreground">{r.title}</span>
       </div>
       <Handle type="source" position={Position.Bottom} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
     </div>
@@ -220,6 +222,21 @@ function FoldPill({ data }: NodeProps) {
   );
 }
 
+/** The dashed frame around the body of a loop, with a small tag "Lặp" on its top left corner (nesting loops give frames inside frames). Only drawn: the pointer goes through it. */
+function LoopFrameBox({ data }: NodeProps) {
+  const c = useCanvas();
+  const loop = (data as { loop: string }).loop;
+  const type = c.flow.nodes.find((n) => n.id === loop)?.type ?? "logic.loop";
+  const tone = toneOf(defOf(c.catalog, type)?.group ?? "logic");
+  return (
+    <div data-testid="loop-frame" data-loop={loop} className={cn("pointer-events-none relative size-full rounded-[22px] border-[1.5px] border-dashed", tone.line)}>
+      <span className={cn("absolute -top-[11px] left-4 inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs font-medium", tone.line, tone.text)}>
+        <Repeat size={12} aria-hidden /> Lặp
+      </span>
+    </div>
+  );
+}
+
 function EndPill() {
   return (
     <div style={{ width: 96, height: END_H }} data-testid="flow-end" className="flex items-center justify-center rounded-full border border-border bg-card text-xs text-muted-foreground">
@@ -229,8 +246,26 @@ function EndPill() {
   );
 }
 
+const BRANCH_ICON: Record<string, { Icon: LucideIcon; cls: string }> = {
+  true: { Icon: Check, cls: "text-ok" },
+  false: { Icon: X, cls: "text-bad" },
+  done: { Icon: CornerDownRight, cls: "text-muted-foreground" },
+};
+/** The name of a branch (Nếu đúng, Nếu không...): a small round tag on the line right under its parent, a little icon and a name cut with "…". */
+function BranchPill({ slot, label, x, y }: { slot: string; label: string; x: number; y: number }) {
+  const ic = BRANCH_ICON[slot];
+  return (
+    <div className="nodrag nopan pointer-events-none absolute" style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}>
+      <span title={label} data-testid="branch-label" className="inline-flex max-w-[150px] items-center gap-1 rounded-full border border-border-soft bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground shadow-sm">
+        {ic && <ic.Icon size={12} aria-hidden className={cn("shrink-0", ic.cls)} />}
+        <span className="truncate">{label}</span>
+      </span>
+    </div>
+  );
+}
+
 /** The "+" on an edge: asks the builder to open the step list in the side panel for this slot. */
-function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; walked?: boolean; dashed?: boolean; toEnd?: boolean }>>) {
+function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; /** the "+" sits just above the next step (the label of the branch is on the line under the parent) */ low?: boolean; walked?: boolean; dashed?: boolean; toEnd?: boolean }>>) {
   const c = useCanvas();
   const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 28 });
   const calm = usePrefersReducedMotion();
@@ -256,8 +291,8 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
         </circle>
       )}
       <EdgeLabelRenderer>
-        <div className="nodrag nopan absolute flex items-center gap-1.5" onMouseEnter={enter} onMouseLeave={out} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}>
-          {branch && <span className="rounded-full border border-border-soft bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="branch-label">{branch}</span>}
+        {branch && <BranchPill slot={data?.slot ?? ""} label={branch} x={lx} y={ly - 8} />}
+        <div className="nodrag nopan absolute flex items-center gap-1.5" onMouseEnter={enter} onMouseLeave={out} style={{ transform: `translate(-50%, -50%) translate(${data?.low ? targetX : lx}px, ${data?.low ? targetY - 18 : ly}px)`, pointerEvents: "all" }}>
           {zone && drag ? (
             <span
               data-slot-id={id}
@@ -345,7 +380,7 @@ const GUTTER = 56;
 /** The trigger sits this far under the top edge of the canvas when the picture opens. */
 const TOP_MARGIN = 32;
 const END_W = 96;
-const nodeTypes = { step: StepCard, end: EndPill, fold: FoldPill, ghost: GhostCard };
+const nodeTypes = { step: StepCard, end: EndPill, fold: FoldPill, ghost: GhostCard, frame: LoopFrameBox };
 const edgeTypes = { plus: PlusEdge };
 
 /** The minimap: only when part of the flow is out of the frame. Colours come from the theme tokens. */
@@ -373,7 +408,7 @@ function FlowMap({ placed, wrap }: { placed: Placed[]; wrap: RefObject<HTMLDivEl
       position="bottom-right"
       ariaLabel="Bản đồ thu nhỏ của luồng"
       style={{ width: 168, height: 120, margin: 16, background: "var(--color-card)", border: "1px solid var(--color-border-soft)", borderRadius: 12, boxShadow: "var(--shadow-surface)" }}
-      nodeColor="var(--color-primary-border)"
+      nodeColor={(n) => (n.type === "frame" ? "transparent" : "var(--color-primary-border)")}
       nodeBorderRadius={3}
       maskColor="color-mix(in srgb, var(--color-foreground) 8%, transparent)"
       maskStrokeColor="var(--color-primary)"
@@ -403,7 +438,8 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
     }
   });
   const shown = useSlide(placed);
-  const nodes: Node[] = useMemo(() => shown.map((p) => ({
+  const frames = useMemo(() => loopFrames(api.flow, shown.filter((p) => !p.exiting)), [api.flow, shown]);
+  const nodes: Node[] = useMemo(() => [...frames.map((f): Node => ({ id: f.id, type: "frame", position: { x: f.x, y: f.y }, data: { loop: f.loop }, style: { width: f.w, height: f.h }, zIndex: -1, draggable: false, selectable: false, connectable: false, focusable: false })), ...shown.map((p) => ({
     id: p.id,
     type: p.exiting && p.kind === "step" ? "ghost" : p.kind,
     position: { x: p.x, y: p.y },
@@ -412,8 +448,8 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
     selectable: false,
     connectable: false,
     ...(p.kind === "step" ? { style: { width: NODE_W, ...(p.alpha < 1 ? { opacity: p.alpha } : {}) } } : p.alpha < 1 ? { style: { opacity: p.alpha } } : {}),
-  })), [shown]);
-  const edges: Edge[] = useMemo(() => links.filter((l) => shown.some((s) => s.id === l.target)).map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null, walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target), toEnd: l.target.startsWith("end:") } })), [links, shown, api.walked, api.trial]);
+  }))], [shown, frames]);
+  const edges: Edge[] = useMemo(() => links.filter((l) => shown.some((s) => s.id === l.target)).map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: l.slot === "body" ? null : HANDLE_LABEL[l.slot] ?? null, low: !!HANDLE_LABEL[l.slot], walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target), toEnd: l.target.startsWith("end:") } })), [links, shown, api.walked, api.trial]);
   const numbers = useMemo(() => stepNumbers(api.flow, api.catalog), [api.flow, api.catalog]);
   const count = api.flow.nodes.length;
   const fitted = useRef(false);
@@ -534,7 +570,7 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
         proOptions={{ hideAttribution: true }}
         aria-label="Luồng automation"
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--color-border)" />
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1.4} color="color-mix(in srgb, var(--color-gray-dot) 55%, var(--color-border))" />
         <FlowMap placed={placed} wrap={wrap} />
         <ZoomBar trayOpen={api.trayOpen} onToggleTray={api.onToggleTray} onFit={() => place.current(true, 200)} />
         <DragEffects wrap={wrap} />

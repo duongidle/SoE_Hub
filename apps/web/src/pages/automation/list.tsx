@@ -18,7 +18,7 @@ import { formatClock, formatUpcoming, formatWhen } from "@/lib/format-date";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 import { attentionCount, AU, auKeys, getAutomation, listAutomations, setStatus, useAttention, useCatalog, useHealth, useTemplateList, type AutoDetail, type AutoSummary, type TemplateInfo } from "./api";
-import { ChainLine } from "./chain";
+import { ChainLine, TriggerCell } from "./chain";
 import { FailedCard, PausedCard } from "./attention";
 import { CreateDialog, useTreeRights } from "./create-dialog";
 import { NodeIcon, toneOf } from "./meta";
@@ -32,7 +32,7 @@ const fold = (v: string) => v.normalize("NFC").toLowerCase();
 const URL_DEFAULT = { scope: "all", status: "all", q: "" };
 const SHOW_CHAINS = 80;
 const STRIP = 20;
-const COLS = "grid-cols-[minmax(0,1fr)_auto_36px] md:grid-cols-[minmax(0,1fr)_116px_180px_124px_36px]";
+const COLS = "grid-cols-[minmax(0,1fr)_auto_36px] md:grid-cols-[minmax(0,1fr)_220px_116px_170px_124px_36px]";
 /** The group of a template's tile (its colour), from the kind of its trigger. */
 const TEMPLATE_GROUP = (type: string | null): string => (type?.startsWith("trigger.deal") ? "deal" : type?.startsWith("trigger.task") || type?.startsWith("trigger.form") ? "workhub" : type?.startsWith("trigger.row") ? "data" : type === "trigger.schedule" || type === "trigger.date_offset" ? "notify" : "trigger");
 
@@ -162,7 +162,7 @@ export function AutomationListPage() {
     const chain = chains.get(a.id);
     const draft = !a.published_version;
     return (
-      <div key={a.id} role="row" data-testid="automation-row" data-status={a.status} className={cn("group relative grid min-h-[64px] items-center gap-3 border-b border-border-soft px-4 py-2.5 last:border-b-0 hover:bg-primary-soft/40 md:gap-4", COLS)}>
+      <div key={a.id} role="row" data-testid="automation-row" data-status={a.status} className={cn("group relative grid min-h-[68px] items-center gap-3 border-b border-border-soft px-4 py-2.5 last:border-b-0 hover:bg-primary-soft/40 md:h-[68px] md:gap-4", COLS)}>
         <div role="cell" className="flex min-w-0 items-center gap-3">
           <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] max-sm:hidden", draft ? "bg-muted text-muted-foreground" : toneOf("trigger").tile)}>{a.trigger ? <NodeIcon type={a.trigger.type} group="trigger" size={18} /> : <Workflow size={18} />}</span>
           <Link to="/automation/$id" params={{ id: a.id }} aria-label={`Mở ${a.name}`} className="flex min-w-0 flex-col gap-1 after:absolute after:inset-0">
@@ -176,6 +176,7 @@ export function AutomationListPage() {
             ) : <Health a={a} className="md:hidden" />}
           </Link>
         </div>
+        <span role="cell" className="min-w-0 max-md:hidden"><TriggerCell type={a.trigger?.type} chain={chain} /></span>
         {draft ? (
           <span role="cell" className="flex items-center gap-2 text-xs max-md:hidden md:col-span-2">
             <Badge tone="warn">Nháp</Badge>
@@ -268,8 +269,8 @@ export function AutomationListPage() {
                 <span className="text-xs text-muted-foreground">· {caption(g.kind)}</span>
               </div>
               <div role="table" aria-label={`Automation ${KIND_LABEL[g.kind]}`} className="overflow-hidden rounded-card bg-card shadow-surface">
-                <div role="row" className={cn(LIST_HEAD_CLS, COLS, "max-md:[&>:nth-child(2)]:hidden max-md:[&>:nth-child(3)]:hidden")}>
-                  <span role="columnheader">Automation làm gì</span><span role="columnheader">20 lượt gần nhất</span><span role="columnheader">Tình hình</span><span role="columnheader">Trạng thái</span><span />
+                <div role="row" className={cn(LIST_HEAD_CLS, COLS, "max-md:[&>:nth-child(n+2):nth-child(-n+4)]:hidden")}>
+                  <span role="columnheader">Automation làm gì</span><span role="columnheader">Kích hoạt</span><span role="columnheader">20 lượt gần nhất</span><span role="columnheader">Tình hình</span><span role="columnheader">Trạng thái</span><span />
                 </div>
                 {g.rows.map(row)}
               </div>

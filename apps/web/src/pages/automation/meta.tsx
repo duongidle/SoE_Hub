@@ -1,16 +1,16 @@
 import { BookOpen, ShieldCheck, Sparkles, UserPlus, Workflow, Bell, Braces, CalendarClock, ClipboardCheck, ClipboardList, Clock, Code2, Cog, FilePlus2, Filter, Globe, GitBranch, Handshake, ListChecks, ListPlus, MessageSquare, MousePointerClick, PenLine, Play, Plus, Repeat, RefreshCw, Reply, Replace, ScanSearch, BadgeCheck, Search, Table2, Timer, Trash2, UserRoundCog, Users, Variable, Webhook, OctagonX, LayoutTemplate, Banknote, CircleCheckBig, type LucideIcon } from "lucide-react";
 
 /** Colour of each group of steps: a soft tile (tokens only). */
-export const GROUP_TONE: Record<string, { dot: string; chip: string; tile: string }> = {
-  trigger: { dot: "bg-primary", chip: "bg-primary-soft text-primary", tile: "bg-primary-soft text-primary" },
-  logic: { dot: "bg-gray-dot", chip: "bg-gray-bg text-gray", tile: "bg-gray-bg text-gray" },
-  data: { dot: "bg-info-dot", chip: "bg-info-bg text-info", tile: "bg-info-bg text-info" },
-  deal: { dot: "bg-warn-dot", chip: "bg-warn-bg text-warn", tile: "bg-warn-bg text-warn" },
-  workhub: { dot: "bg-ai-dot", chip: "bg-ai-bg text-ai", tile: "bg-ai-bg text-ai" },
-  notify: { dot: "bg-ok-dot", chip: "bg-ok-bg text-ok", tile: "bg-ok-bg text-ok" },
-  operation: { dot: "bg-teal-dot", chip: "bg-teal-bg text-teal", tile: "bg-teal-bg text-teal" },
-  external: { dot: "bg-pink-dot", chip: "bg-pink-bg text-pink", tile: "bg-pink-bg text-pink" },
-  code: { dot: "bg-yellow-dot", chip: "bg-yellow-bg text-yellow", tile: "bg-yellow-bg text-yellow" },
+export const GROUP_TONE: Record<string, { dot: string; chip: string; tile: string; /** a soft border line and its text colour (the frame of a loop) */ line: string; text: string }> = {
+  trigger: { dot: "bg-primary", chip: "bg-primary-soft text-primary", tile: "bg-primary-soft text-primary", line: "border-primary/40", text: "text-primary" },
+  logic: { dot: "bg-gray-dot", chip: "bg-gray-bg text-gray", tile: "bg-gray-bg text-gray", line: "border-gray-dot/50", text: "text-gray" },
+  data: { dot: "bg-info-dot", chip: "bg-info-bg text-info", tile: "bg-info-bg text-info", line: "border-info-dot/50", text: "text-info" },
+  deal: { dot: "bg-warn-dot", chip: "bg-warn-bg text-warn", tile: "bg-warn-bg text-warn", line: "border-warn-dot/50", text: "text-warn" },
+  workhub: { dot: "bg-ai-dot", chip: "bg-ai-bg text-ai", tile: "bg-ai-bg text-ai", line: "border-ai-dot/50", text: "text-ai" },
+  notify: { dot: "bg-ok-dot", chip: "bg-ok-bg text-ok", tile: "bg-ok-bg text-ok", line: "border-ok-dot/50", text: "text-ok" },
+  operation: { dot: "bg-teal-dot", chip: "bg-teal-bg text-teal", tile: "bg-teal-bg text-teal", line: "border-teal-dot/50", text: "text-teal" },
+  external: { dot: "bg-pink-dot", chip: "bg-pink-bg text-pink", tile: "bg-pink-bg text-pink", line: "border-pink-dot/50", text: "text-pink" },
+  code: { dot: "bg-yellow-dot", chip: "bg-yellow-bg text-yellow", tile: "bg-yellow-bg text-yellow", line: "border-yellow-dot/50", text: "text-yellow" },
 };
 
 export const toneOf = (group: string) => GROUP_TONE[group] ?? GROUP_TONE.logic!;
@@ -75,3 +75,22 @@ export function NodeIcon({ type, group, size }: { type: string; group?: string; 
   const Icon = TYPE_ICON[type] ?? GROUP_ICON[group ?? type.split(".")[0] ?? ""] ?? ClipboardList;
   return <Icon size={size} />;
 }
+
+/** What makes an automation start, in one or two words, with its own soft colour (a tone of the step groups): one place for the list and anything else that names the way an automation starts. */
+export const TRIGGER_KIND: Record<string, { label: string; tone: string }> = {
+  "trigger.schedule": { label: "Định kỳ", tone: "data" },
+  "trigger.date_offset": { label: "Mốc theo ngày", tone: "data" },
+  "trigger.manual": { label: "Thủ công", tone: "logic" },
+  "trigger.row.created": { label: "Dòng mới", tone: "notify" },
+  "trigger.row.updated": { label: "Dòng thay đổi", tone: "deal" },
+  "trigger.row.changed": { label: "Dòng mới hoặc thay đổi", tone: "operation" },
+  "trigger.row.deleted": { label: "Dòng bị xoá", tone: "external" },
+  "trigger.webhook": { label: "Webhook", tone: "code" },
+  "trigger.form.submitted": { label: "Form gửi", tone: "workhub" },
+  "trigger.deal.status_changed": { label: "Deal đổi trạng thái", tone: "deal" },
+  "trigger.deal.payment_confirmed": { label: "Tiền về", tone: "deal" },
+  "trigger.deal.participants_changed": { label: "Deal đổi người tham gia", tone: "deal" },
+  "trigger.task.created": { label: "Việc mới", tone: "workhub" },
+  "trigger.task.status_changed": { label: "Việc đổi trạng thái", tone: "workhub" },
+  "trigger.task.decided": { label: "Việc được quyết", tone: "workhub" },
+};
