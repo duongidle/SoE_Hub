@@ -29,8 +29,10 @@ type Joined = { roomId: string; nickname: string; state: PublicState; t0: number
 
 export function PlayPage() {
   const nav = useNavigate();
-  const search = useSearch({ strict: false }) as { pin?: string };
-  const pin = isPin(search.pin ?? "") ? search.pin! : "";
+  // The router reads `?pin=123456` as a number (JSON), so the value is made a string again before it is judged.
+  const search = useSearch({ strict: false }) as { pin?: string | number };
+  const raw = search.pin === undefined ? "" : String(search.pin);
+  const pin = isPin(raw) ? raw : "";
   const [pinText, setPinText] = useState(pin);
   const [nick, setNick] = useState("");
   const [error, setError] = useState<string | null>(null);

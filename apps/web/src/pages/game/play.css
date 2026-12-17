@@ -9,7 +9,8 @@
   z-index: 60;
   display: flex;
   justify-content: center;
-  background: var(--gp);
+  background-color: #3b1a8c;
+  background-image: var(--gp);
   background-size: 220px 220px, cover;
   color: #fff;
   font-family: Nunito, "Be Vietnam Pro", system-ui, sans-serif;
@@ -22,8 +23,8 @@
   overscroll-behavior: none;
   transition: background-color 0.4s;
 }
-.gp-root.ok { background: #15803d; }
-.gp-root.bad { background: #e11d48; }
+.gp-root.ok { background-color: #15803d; background-image: none; }
+.gp-root.bad { background-color: #e11d48; background-image: none; }
 .gp-col, .gp-room { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 480px; height: 100%; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); overflow-y: auto; }
 .gp-room { position: relative; padding: 0; }
 .gp-result { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }

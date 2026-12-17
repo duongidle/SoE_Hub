@@ -66,7 +66,7 @@ export function QuestionScreen(p: QuestionProps) {
   const meter = <div className="gp-time" aria-hidden><i style={{ width: `${Math.min(100, (left / (q.time_limit * 1000)) * 100)}%` }} /></div>;
 
   if (sent !== null) {
-    const ids = Array.isArray(sent) ? sent : [];
+    const ids = Array.isArray(sent) ? sent : [sent]; // a single-choice answer is one id
     return (
       <>
         {bar}
