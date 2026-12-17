@@ -19,6 +19,9 @@ export const formTransferHandler: TransferHandler = {
     const items = [];
     for (const r of res.rows as Raw[]) {
       await ex.execute(sql`UPDATE forms SET owner_id = ${to}::uuid, version = version + 1, updated_at = now(), updated_by = ${actor.userId}::uuid WHERE /*scope:system*/ id = ${r.id as string}::uuid`);
+      // The new owner is no longer a co-organiser (and needs no share of the tables they own now); the other co-organisers stay (design module14 8a).
+      await ex.execute(sql`/*scope:system*/ DELETE FROM form_editors WHERE form_id = ${r.id as string}::uuid AND user_id = ${to}::uuid`);
+      await ex.execute(sql`/*scope:system*/ DELETE FROM dh_shares WHERE source_form_id = ${r.id as string}::uuid AND grantee_id = ${to}::uuid`);
       items.push({ type: "form", id: r.id as string, label: `${r.name as string}${r.deleted_at ? " (trong thùng rác)" : ""}`, action: "move" as const });
     }
     return items;

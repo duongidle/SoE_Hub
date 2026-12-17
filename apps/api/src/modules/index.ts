@@ -55,7 +55,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...reminderOperations,
     ...announcementOperations,
     ...formOperations(deps.config, deps.storage),
-    ...gameOperations(),
+    ...gameOperations(deps.config, deps.storage),
     ...onboardingOperations,
     ...publishOperations(deps.config, deps.storage),
     ...knowledgeOperations(deps.config, deps.storage),

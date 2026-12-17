@@ -537,6 +537,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
   - E2E: `apps/web/e2e/stage7.spec.ts`, `stage12e1.spec.ts`, `stage12e2.spec.ts`, `workhub-google.spec.ts`, `stage12h47.spec.ts`.
 - Muốn thêm kiểu câu hỏi ở web → `model.ts` `QUESTION_KINDS` + `renderer.tsx` `QuestionInput` + (nếu có lựa chọn riêng) `props.tsx`.
 - Server thêm cho web: `form.form.target_tables` (`ops.ts`, `GET /forms/target-tables`).
+- **Đồng tổ chức (Module 14 8a, đổi Module 7)**: `apps/api/src/modules/form/editors.ts` = `canEditForm`, `loadEditableForm` (chủ hoặc đồng tổ chức; nơi nào chủ và đồng tổ chức cùng làm được thì dùng hàm này, việc chỉ của chủ vẫn `loadOwnForm`), `asOwner` (các bước chạm bảng của chủ chạy dưới quyền chủ, như `publishForm`), `shareResultTables` / `unshareResultTables` (chia sẻ bảng kết quả ở mức `edit_data`, dấu `dh_shares.source_form_id`), lệnh `form.editor.list|add|remove|mine`. Luật cấm: không INSERT `dh_shares` cho đồng tổ chức ở nơi khác; không dùng `loadEditableForm` cho xoá, đổi người được điền, đổi bảng đích hay chấm bài.
 
 **7B2 (mã lựa chọn, trang điền)**
 - Lựa chọn lưu **mã**: `config.ts` `optionIdOf` / `canonValue` (giá trị gửi lên -> mã) / `labelValue` (mã -> tên để hiện) / `remapOptionRefs` (đổi tham chiếu khi lựa chọn nhận mã của cột) / `conditionLeaves`. `visibleBlocks` tự đổi tên -> mã nên mọi nơi tính (nộp bài, chấm) thấy mã. Kiểm xuất bản ở `ops.ts` (`condition_option`, `reveal_option`). Luật cấm: không so sánh lựa chọn bằng tên ở chỗ mới, đi qua `optionIdOf`.
@@ -903,23 +904,30 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - **Hộp chọn bước (13J-D):** `step-picker.tsx` `StepList` (lưới ứng dụng, trong ứng dụng, tìm) dùng cho `PickerPanel` và `tray.tsx`; gom ứng dụng ở `apps.ts` `appsOf`/`searchApps`; `app`/`app_label` của lệnh do `policy.ts` `operationApp`. Chọn lệnh registry: `configOfPick` rồi `insert`/`changeType`. Không tự gom ứng dụng ở nơi khác.
 - Panel bước 13K-K: `node-panel.tsx` một vùng cuộn, `on-error-row`, `ResultLine` (một dòng kết quả chạy thử) và `ResultDialog` ("Xem dữ liệu", `Modal`); không còn tab. Esc đóng panel ở `builder.tsx`. Bảng thuật ngữ câu chữ: `module13-quyet-dinh-khi-code.md` mục 13K-K.
 
-## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE)
+## Module 14: Gamification (14A: bảng, phòng, trạng thái, tín hiệu, luồng SSE; 14B: chấm điểm, trả lời, kết quả, ghi Datahub, đồng tổ chức)
 
 **Chỗ gọi vào**
 - Module: `apps/api/src/modules/game/` (đăng ký ở `apps/api/src/modules/index.ts` qua `gameOperations`; bảng `game_rooms`, `game_players`, `game_answers` đăng ký ở `apps/api/src/modules/game/index.ts`, schema `packages/db/src/schema/game.ts`, migration `0074_game_rooms.sql`). Game là form có `forms.kind = 'game'`.
 - Lệnh phòng: `apps/api/src/modules/game/rooms.ts` `roomOperations` (`game.game.list|create`, `game.room.open|join|state|start|reveal|next|skip|lock|kick|end`). Mọi lệnh host đi qua `hostRoom` (khoá dòng phòng, kiểm host, kiểm `seq`) và `move` (đổi trạng thái, tăng `seq`, gửi tín hiệu). Muốn thêm lệnh host: viết theo `game.room.skip`.
 - Trạng thái: `apps/api/src/modules/game/state.ts` = `effective` (trạng thái theo đồng hồ: `intro` sang `question` khi tới `answers_open_at`; hết giờ khi qua `deadline` + `GRACE_MS`), `publicState` (cái duy nhất trả cho tín hiệu và `game.room.state`; KHÔNG chứa đáp án khi câu còn mở), `hostExtras` (chỉ host: danh sách người, số người đã trả lời), `rankings` / `podium` (hạng: bằng điểm thì chung hạng), `revealOf`, `notifyRoom` (`pg_notify` trong giao dịch của lệnh).
-- Chấm điểm một câu: `apps/api/src/modules/game/scoring.ts` `scoreQuestion` (14A là chỗ trống, 14B điền; `game.room.reveal` gọi trong cùng giao dịch).
+- Chấm điểm một câu: `apps/api/src/modules/game/scoring.ts` `scoreQuestion` (`revealRoom` ở `rooms.ts` gọi trong cùng giao dịch với đổi trạng thái; cả `game.room.reveal` của host lẫn lần công bố tự động khi mọi người đã trả lời đều đi qua `revealRoom`). `gamePoints` = công thức điểm Kahoot; đúng sai do `form/quiz.ts` `isRightAnswer` (chung với bài kiểm tra của form, không chép logic).
+- Trả lời và số liệu: `apps/api/src/modules/game/answers.ts` (`game.answer.submit`, `game.player.me`, `game.room.results`, `game.room.history`, `game.room.media`; `answerOperations(cfg, storage)`). Quyền xem phòng: `rooms.ts` `roleIn` (host, người chơi, hoặc người thuộc ban tổ chức của game không chơi trong phòng thì là host), `isRoomHost`, `manages` (host hoặc ban tổ chức: xem kết quả, ghi Datahub).
+- Ghi Datahub: `apps/api/src/modules/game/export.ts` (`game.room.export` tạo việc `dh_jobs.kind = 'game_export'`; bộ chạy `runGameExport` đăng ký bằng `registerJobRunner`, chạy ở worker dưới quyền chủ game, ghi bằng `datahub.row.batch` kiểu upsert theo cột "Khoá game"). Hai bảng nhớ ở `forms.table_id` (Tổng kết) và `forms.options.game_detail_table_id` (Chi tiết).
+- Dọn phòng: `apps/api/src/modules/game/maintenance.ts` `sweepGameRooms` (job `game-rooms-sweep` ở `apps/api/src/jobs/index.ts`: xoá phòng xong quá 60 ngày, kết thúc phòng treo 6 giờ).
+- Đồng tổ chức: xem mục Module 7 (`form/editors.ts`). Sự kiện outbox: `game.room.ended` (`finish` ở `rooms.ts`), `game.room.exported` (cuối `runGameExport`); khai báo ở `modules/notification/index.ts`. Menu AI `gamification` (`core/ai-policy.ts`; soạn game bằng `form.form.*` thuộc menu `form`).
 - Luồng SSE: `apps/api/src/modules/game/stream.ts` `registerGameStream` (route `GET /api/v1/game/rooms/:room_id/stream`, gắn ở `apps/api/src/http/app.ts`); kênh `soe_game` do `apps/api/src/http/sse.ts` `SseHub` nghe (`subscribeGame`; nối lại thì mọi luồng gửi `reload`).
 - Luật game: `apps/api/src/modules/form/config.ts` `checkGame` (một chỗ duy nhất; ảnh ở `apps/api/src/modules/game/files.ts` `checkGameFiles`), `gameKindOf`, `gameQuestions`, `GAME_DEFAULTS`. Phát hành game: `form.form.publish` → `apps/api/src/modules/form/ops.ts` `publishGame` (trạng thái form giữ `draft`, `stateOf` luôn coi game là nháp nên không điền được qua mã link).
 - Quyền: người chơi `game:room:play` (mọi thành viên, không Guest; `packages/shared/src/permissions.ts`); soạn, mở phòng, dẫn: `form:form:create`.
 
 **Mẫu làm theo**
 - Câu hỏi của phòng là bản chụp `SnapQuestion` (`state.ts`) tạo ở `rooms.ts` `snapshot`; đáp án đúng chỉ nằm trong bản chụp, không bao giờ vào `PublicQuestion`.
-- Test: `apps/api/test/game-rooms.test.ts`; đo tải: `apps/api/test/load/game-signals.load.ts` (`vitest.load.config.ts`).
+- Test: `apps/api/test/game-rooms.test.ts`, `game-answers.test.ts` (chấm, trả lời, kết quả, dọn), `game-export.test.ts` (ghi Datahub, 100 người x 20 câu, đồng tổ chức); đo tải: `apps/api/test/load/game-signals.load.ts` (`vitest.load.config.ts`).
 
 **Luật cấm**
 - Không gửi đáp án, link ảnh hay tên người chơi (trừ tín hiệu `players`/`kick` tới host hoặc cả phòng) trong tín hiệu; không tự dựng trạng thái ở nơi khác ngoài `publicState`.
 - Lệnh host phải đi qua `hostRoom` (kiểm `seq`) và `move`; không UPDATE `game_rooms.status` ở nơi khác.
 - Truy vấn `game_*` mang dấu `/*scope:system*/` sau khi đã kiểm host hoặc người chơi (`roleIn`).
-- Điểm một câu chỉ tính ở `scoring.ts` `scoreQuestion`.
+- Điểm một câu chỉ tính ở `scoring.ts` `scoreQuestion`; đúng sai một câu chỉ do `isRightAnswer`.
+- Công bố câu chỉ qua `revealRoom`; kết thúc phòng chỉ qua `finish` (phát sự kiện `game.room.ended`).
+- Cột "Người chơi" của hai bảng kết quả là chữ (họ tên), không dùng kiểu Người dùng: ô Người dùng chỉ nhận thành viên của bảng, mà người chơi không được thành thành viên.
+- Không UPDATE `dh_shares` có `source_form_id` ở nơi khác ngoài `form/editors.ts`.

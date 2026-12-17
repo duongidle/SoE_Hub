@@ -1,0 +1,20 @@
+meta {
+  name: form.editor.list
+  type: http
+  seq: 40
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/{{formId}}/editors
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Đồng tổ chức của form hoặc game: chủ và người được chia sẻ quyền sửa.
+  Quyền: `form:form:create`.
+}

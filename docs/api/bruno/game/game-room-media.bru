@@ -1,0 +1,20 @@
+meta {
+  name: game.room.media
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/media
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Link tải có hạn của ảnh một câu. Chỉ host.
+  Quyền: `form:form:create`.
+}

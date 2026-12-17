@@ -526,6 +526,13 @@
       "when": 1798755200000,
       "tag": "0074_game_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798755300000,
+      "tag": "0075_game_coedit",
+      "breakpoints": true
     }
   ]
 }

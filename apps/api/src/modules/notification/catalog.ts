@@ -501,26 +501,29 @@ interface JobRow {
   tableId: string | null;
   resultName: string | null;
   sourceName: string | null;
+  params?: unknown;
 }
 
 /** Called by the job runner when an import or export ends. The person who started it is told, whatever the outcome (never by value). */
 export async function notifyJobEnd(db: Db, job: JobRow): Promise<void> {
-  if (job.kind !== "import" && job.kind !== "export") return;
+  if (job.kind !== "import" && job.kind !== "export" && job.kind !== "game_export") return;
   if (job.status === "cancelled") return;
   const link = job.datahubId ? (job.tableId ? `/datahub/bang/${idToPath(job.tableId)}` : `/datahub/${idToPath(job.datahubId)}`) : "/datahub";
   const sheets = ((job.report as { sheets?: { error_count?: number; created?: number; updated?: number }[] } | null)?.sheets ?? []).filter((s) => typeof s.error_count === "number");
   const errors = sheets.reduce((n, s) => n + (s.error_count ?? 0), 0);
   const type = job.kind === "import" ? NOTIFICATION_TYPES.importDone : NOTIFICATION_TYPES.exportDone;
-  const what = job.kind === "import" ? "Nhập" : "Xuất";
-  const name = job.kind === "import" ? job.sourceName : job.resultName;
+  const what = job.kind === "import" ? "Nhập" : job.kind === "game_export" ? "Ghi kết quả game" : "Xuất";
+  const name = job.kind === "import" ? job.sourceName : job.kind === "game_export" ? ((job.params as { game_name?: string } | null)?.game_name ?? null) : job.resultName;
   await notify.send(db, {
     type,
     recipients: [job.ownerId],
     object: { type: "dh_job", id: job.id },
     sourceEventId: stableId("job.end", job.id),
     render: () => {
+      if (job.status === "failed" && job.kind === "game_export") return { title: "Ghi kết quả game bị lỗi", body: `Không ghi được kết quả game: ${job.error ?? "lỗi không rõ"}.`, link };
       if (job.status === "failed") return { title: `${what} dữ liệu bị lỗi`, body: `${what} ${name ? `"${name}"` : "file"} không xong: ${job.error ?? "lỗi không rõ"}.`, link };
       if (errors > 0) return { title: `${what} xong, có dòng lỗi`, body: `${what} ${name ? `"${name}"` : "file"} xong, ${errors} dòng lỗi không vào được. Mở báo cáo để xem.`, link };
+      if (job.kind === "game_export") return { title: "Ghi kết quả game xong", body: `Kết quả game ${name ? `"${name}" ` : ""}đã ghi vào Datahub.`, link };
       return { title: `${what} dữ liệu xong`, body: `${what} ${name ? `"${name}"` : "file"} đã xong.`, link };
     },
   });

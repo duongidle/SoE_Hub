@@ -51,6 +51,7 @@ export interface RoomRow {
   skipped: number[];
   createdAt: Date;
   endedAt: Date | null;
+  exportedAt: Date | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -74,6 +75,7 @@ export function roomFromDb(r: Raw): RoomRow {
     skipped: ((r.skipped ?? []) as number[]).map(Number),
     createdAt: toDate(r.created_at)!,
     endedAt: toDate(r.ended_at),
+    exportedAt: toDate(r.exported_at),
   };
 }
 

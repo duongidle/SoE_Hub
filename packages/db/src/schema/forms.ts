@@ -144,3 +144,22 @@ export const formScores = pgTable(
   },
   (t) => [index("form_scores_form_idx").on(t.formId, t.result), index("form_scores_user_idx").on(t.formId, t.userId)],
 );
+
+/**
+ * Co-organisers of a form or a game (design module14 8a, Module 7 changed by Module 14): people the owner shared the editing with. They edit the
+ * draft, publish, and (games) try, open and run a room. Only the owner adds or removes them, deletes the form, or changes who may fill it.
+ */
+export const formEditors = pgTable(
+  "form_editors",
+  {
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => forms.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    addedBy: uuid("added_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.userId] }), index("form_editors_user_idx").on(t.userId)],
+);

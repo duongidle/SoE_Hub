@@ -324,6 +324,8 @@ export const dhShares = pgTable(
     createdBy: uuid("created_by").references(() => users.id),
     /** Made by the template sync (module4 3.5, Stage 4.1c): follows the organization tree, removed when the person leaves the scope. */
     auto: boolean("auto").notNull().default(false),
+    /** Made by the co-organisers of a form or a game (Module 14 8a): removed with that co-organiser, never touches a share the owner of the table made. */
+    sourceFormId: uuid("source_form_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
@@ -496,7 +498,7 @@ export const dhJobs = pgTable(
   (t) => [
     index("dh_jobs_owner_idx").on(t.ownerId, t.createdAt),
     index("dh_jobs_pending_idx").on(t.status, t.createdAt),
-    check("dh_jobs_kind_chk", sql`${t.kind} IN ('import', 'export')`),
+    check("dh_jobs_kind_chk", sql`${t.kind} IN ('import', 'export', 'game_export')`),
     check("dh_jobs_status_chk", sql`${t.status} IN ('draft', 'pending', 'running', 'done', 'failed', 'cancelled')`),
   ],
 );

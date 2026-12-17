@@ -1,0 +1,21 @@
+meta {
+  name: form.editor.remove
+  type: http
+  seq: 42
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/forms/{{formId}}/editors/{{userId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Thôi chia sẻ quyền sửa với một người; gỡ đúng những chia sẻ bảng do form tạo.
+  Quyền: `form:form:create`.
+}

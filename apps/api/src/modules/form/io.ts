@@ -7,6 +7,7 @@ import { STRUCTURE_EVENT } from "../datahub/shared";
 import { compatibleTypes, flatten, FormConfigSchema, FORM_SCHEMA, isSelect, publicConfig, questionsOf, remapOptionRefs, type Block, type FormConfig, type Question } from "./config";
 import { canFill } from "./fill";
 import { createColumnsFor, createFormIn, disabledIds, ownTable, saveDraft } from "./ops";
+import { loadEditableForm } from "./editors";
 import { Id, fillable, latestConfig, liveColumns, loadFormRow, loadOwnForm, VERSION_COLUMN_NAME } from "./shared";
 
 type Ctx = HandlerCtx;
@@ -205,7 +206,8 @@ export const formIoOperations = [
     output: z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })), has_unpublished: z.literal(true) }),
     http: { method: "PUT", path: "/forms/:form_id/json" },
     handler: async (ctx, i) => {
-      const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
+      const f = await loadEditableForm(ctx.db, ctx.actor.userId, i.form_id);
+      if (f.tableId && f.ownerId !== ctx.actor.userId) throw new AppError("forbidden", "Form có bảng đích chỉ chủ form ghi JSON được.", { reason: "owner_only" });
       const cfg = parseFormJson(i.json);
       let next = { ...cfg, blocks: stripColumns(cfg.blocks) } as FormConfig;
       let unmatched: Unmatched[] = [];

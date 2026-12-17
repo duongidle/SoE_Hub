@@ -2,6 +2,7 @@
 
 > Trạng thái: **Đã chốt** · 19/11/2026 (sau nhiều vòng phản biện trong ngày, xem mục 13)
 > Đổi bởi [Module 10](module10-workspace.md) (chốt 09/12/2026): Tuỳ chọn "Mỗi phiếu gửi tạo một việc" theo form; việc onboard có form thì nộp xong mới Xong (Module 10 mục 5.2, 5.3).
+> **Đổi bởi [Module 14](module14-gamification.md) (Dương chốt 17/12/2026):** form có **đồng tổ chức** (mục 9): chủ chia sẻ quyền sửa cho người khác; bảng kết quả được chia sẻ kèm ở mức Sửa dữ liệu.
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, actor, file, endpoint công khai), [Module 1](module1-tai-khoan-phan-quyen.md) (chủ sở hữu, đối tượng chia sẻ), [Module 2](module2-datahub.md) (bảng, kiểu cột, kiểm tra giá trị, lịch sử dòng), [Module 3](module3-metric-dashboard.md) (biểu đồ tóm tắt phản hồi), [Module 4](module4-quan-ly-deal.md) (Form không ghi vào Quản lý Deal), [Module 5](module5-ket-noi-ai.md) (menu Form, tool `form_get`, `form_save`, `form_responses`), [Module 6](module6-thong-bao.md) (loại thông báo của Form).
 > Để module sau: gắn bài test vào lộ trình, ai chấm bài của nhân sự onboard, số lần thi lại theo lộ trình (Module 9).
 
@@ -392,10 +393,10 @@ Bật chế độ **Bài kiểm tra** cho một form. Chỉ dùng được với
 
 - Tạo form: Manager, Leader, User (`form:form:create`). Admin và Guest không tạo (Admin không có quyền nghiệp vụ).
 - Không giới hạn số form (brief). Phản hồi tính vào số dòng của bảng (không giới hạn) và file tính vào dung lượng của chủ.
-- Chỉ chủ sửa form. Muốn người khác xem phản hồi thì chia sẻ bảng đích (Module 2 mục 10).
+- ~~Chỉ chủ sửa form.~~ **Đổi bởi Module 14 (Dương chốt 17/12):** chủ chia sẻ quyền sửa cho người khác (đồng tổ chức, `form.editor.add|remove|list|mine`, bảng `form_editors`). Đồng tổ chức xem, sửa bản nháp, lưu nháp, bỏ thay đổi, ghi JSON (form không có bảng đích), xuất bản (các bước chạm bảng chạy dưới quyền chủ); với game còn chơi thử, mở phòng, dẫn phòng. Chỉ chủ: thêm hoặc bớt đồng tổ chức, xoá và khôi phục form, đổi người được điền, trạng thái, link, bảng đích, nhắc người chưa điền, chấm bài. Đồng tổ chức tự rút được. Chia sẻ form thì bảng kết quả (`forms.table_id`, game thêm bảng Chi tiết) được chia sẻ kèm ở mức Sửa dữ liệu qua `dh_shares` (cột `source_form_id` đánh dấu nguồn; bỏ một đồng tổ chức chỉ gỡ đúng những dòng share có dấu của form đó, không gỡ share chủ bảng tự cấp). Lưu bản nháp của game bắt buộc gửi `version` (lỗi "Đã có người sửa, tải lại."); form thường vẫn để tuỳ chọn. Muốn người khác xem phản hồi mà không sửa form thì chia sẻ bảng đích (Module 2 mục 10).
 - Xoá form: form vào thùng rác (7 ngày như mọi thứ khác), link ngừng nhận phản hồi; bảng đích và phản hồi đã có **giữ nguyên**.
 - **Nhân bản form** (cho Module 9: nhân bản lộ trình kèm bài test): tạo form mới; chọn ghi vào bảng mới cùng cấu trúc (mặc định) hoặc bảng có sẵn.
-- Chuyển giao (Module 1 mục 8): form đổi chủ cùng datahub.
+- Chuyển giao (Module 1 mục 8): form đổi chủ cùng datahub; danh sách đồng tổ chức giữ nguyên (người nhận chủ mới thôi là đồng tổ chức).
 - MCP (Module 5, menu Form): `form_get`, `form_save`, `form_responses`; nộp form thường qua `soe_call`; nộp bài kiểm tra bị cấm (mục 6.5).
 
 ## 10. Giao diện tối thiểu (Stage 7)
@@ -430,6 +431,7 @@ Bật chế độ **Bài kiểm tra** cho một form. Chỉ dùng được với
 | Form không ghi vào Deals (Module 4 mục 15) | Form không ghi vào và không đọc từ **mọi bảng** của datahub "Quản lý Deal" | Module 4, CLAUDE.md |
 | Bảng chỉ có cột do người tạo | Bật Bài kiểm tra thì hệ thống thêm các cột kết quả và tự quản lý chúng (mục 6.4); bảng có form thêm cột Phiên bản form (mục 2.2) | Module 2 |
 | Endpoint không cần đăng nhập chỉ gồm đăng nhập, quên mật khẩu, OAuth, form công khai (Module 0 mục 16) | Giữ nguyên, nhưng "form công khai" nay gồm cả lời gọi nguồn dữ liệu của form đó; server SoE Hub gọi ra API bên ngoài thay người dùng form | Module 0 |
+| Chỉ chủ form sửa form (mục 9) | Chủ chia sẻ quyền sửa cho đồng tổ chức; bảng kết quả chia sẻ kèm (Module 14 mục 8a, Dương chốt 17/12) | Module 7, Module 14, `dh_shares.source_form_id`, migration 0075 |
 | Cột mỗi bảng mặc định 70, trần 200 (Module 2 mục 11) | Bảng có form: **150** (cài đặt `form.table_max_columns`), trần 200 giữ nguyên (mục 1.1a) | Module 2, CLAUDE.md |
 
 ## 13. Quyết định của Dương

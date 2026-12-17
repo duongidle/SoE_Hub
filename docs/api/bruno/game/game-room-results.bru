@@ -1,0 +1,20 @@
+meta {
+  name: game.room.results
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/results
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Kết quả cả phòng: từng người và từng câu.
+  Quyền: `form:form:create`.
+}

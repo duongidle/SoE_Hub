@@ -14,6 +14,7 @@ import { syncAllCalendars } from "../modules/workspace/google/calendar";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
 import { purgeRuns, runDateOffsetTick, runScheduleTick } from "../modules/automation";
+import { sweepGameRooms } from "../modules/game";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
 
 /** The internal system account (a row of `users`, kind `system`, created by migration 0003). */
@@ -143,6 +144,15 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await purgeNotifications(db);
       logger.info({ job: "notification-purge", purged: n }, "notifications purged");
+    },
+  },
+  {
+    name: "game-rooms-sweep",
+    cron: "7 * * * *",
+    description: "Mỗi giờ dọn phòng Gamification: xoá phòng đã kết thúc quá 60 ngày (kèm người chơi và câu trả lời), kết thúc phòng không có động tĩnh quá 6 giờ, xoá phòng chơi thử treo.",
+    async run({ db, logger }) {
+      const r = await sweepGameRooms(db);
+      logger.info({ job: "game-rooms-sweep", ...r }, "game rooms swept");
     },
   },
   {

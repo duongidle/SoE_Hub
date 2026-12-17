@@ -39,7 +39,7 @@ export const JOB_RESULT_TTL_HOURS = 24;
 
 export const JobOut = z.object({
   id: Id,
-  kind: z.enum(["import", "export"]),
+  kind: z.enum(["import", "export", "game_export"]),
   status: z.enum(["draft", "pending", "running", "done", "failed", "cancelled"]),
   phase: z.string().nullable(),
   progress: z.object({ done: z.number().int(), total: z.number().int() }),
@@ -58,7 +58,7 @@ export const JobOut = z.object({
 export function jobOut(j: JobRow) {
   return {
     id: j.id,
-    kind: j.kind as "import" | "export",
+    kind: j.kind as "import" | "export" | "game_export",
     status: j.status as z.infer<typeof JobOut>["status"],
     phase: j.phase,
     progress: { done: j.progressDone, total: j.progressTotal },
@@ -92,7 +92,7 @@ export async function assertJobRoom(db: Executor, ownerId: string): Promise<void
 
 export type Runner = (env: JobEnv, job: JobRow) => Promise<void>;
 const runners = new Map<string, Runner>();
-export const registerJobRunner = (kind: "import" | "export", run: Runner) => runners.set(kind, run);
+export const registerJobRunner = (kind: "import" | "export" | "game_export", run: Runner) => runners.set(kind, run);
 
 /** Marks the job running and returns it, or null when nothing is waiting. Safe with several workers. */
 async function takeNext(db: Db): Promise<JobRow | null> {
@@ -164,7 +164,7 @@ export async function processJobs(env: JobEnv): Promise<number> {
 
 /** A job left `running` by a crash: an export is simply queued again, an import (which may have written rows) is failed with a clear message. */
 export async function resetRunningJobs(db: Db): Promise<void> {
-  await db.execute(sql`UPDATE dh_jobs SET status = 'pending', phase = NULL, updated_at = now() WHERE status = 'running' AND kind = 'export'`);
+  await db.execute(sql`UPDATE dh_jobs SET status = 'pending', phase = NULL, updated_at = now() WHERE status = 'running' AND kind IN ('export', 'game_export')`);
   await db.execute(sql`UPDATE dh_jobs SET status = 'failed', error = 'Máy chủ dừng giữa chừng khi đang nhập. Một phần dòng có thể đã vào bảng; kiểm tra bảng rồi nhập lại phần còn thiếu.', finished_at = now(), updated_at = now() WHERE status = 'running' AND kind = 'import'`);
 }
 

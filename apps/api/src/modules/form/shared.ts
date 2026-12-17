@@ -33,6 +33,8 @@ export const OptionsSchema = z.strictObject({
   daily_limit: z.number().int().min(1).max(DAILY_LIMIT_MAX).optional(),
   file_max_bytes: z.number().int().min(1).max(10 * 1024 * 1024).optional(),
   files_per_question: z.number().int().min(1).max(5).optional(),
+  /** Module 14: the "Chi tiết" table the game writes its answers into (the "Tổng kết" table is `forms.table_id`). Set by `game.room.export`, not by hand. */
+  game_detail_table_id: Id.optional(),
   /** People the owner named to grade the quiz (the owner always may). */
   graders: z.array(Id).max(50).optional(),
   /** "Mỗi phiếu gửi tạo một việc" (design module10 5.3): off by default. The task is given by the owner of the form to `assignee_id`. */

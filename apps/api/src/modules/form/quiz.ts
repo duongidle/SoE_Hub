@@ -39,39 +39,58 @@ export function normText(s: unknown, accents: boolean): string {
 }
 
 /** The option a value (id or name) stands for, as an id; unknown values stay as typed. */
-function optionId(q: Question, v: unknown): string {
+function optionId(q: { options?: { id?: string; label: string }[] }, v: unknown): string {
   const s = String(v ?? "").trim();
   const o = (q.options ?? []).find((x) => x.id === s || x.label.trim().toLowerCase() === s.toLowerCase());
   return o?.id ?? s.toLowerCase();
+}
+
+/** What the right answer of a question is judged by: a form question and a game question (design module14 3) both fit. */
+export interface AnswerSpec {
+  input: string;
+  options?: { id?: string; label: string }[];
+  answer?: unknown;
+  match_accents?: boolean;
+}
+
+/**
+ * Is `given` the right answer? (all or nothing, no partial points). The ONE judge of one question: the quiz of a form (`autoPoints`) and the
+ * live game (`game/scoring.ts`) both call it, so a typed answer or a multiple choice is judged the same way in both.
+ */
+export function isRightAnswer(q: AnswerSpec, given: unknown): boolean {
+  if (isEmptyAnswer(given)) return false;
+  const key = q.answer;
+  if (q.input === "single_select") return optionId(q, asList(given)[0]) === optionId(q, asList(key)[0] ?? key);
+  if (q.input === "multi_select") {
+    const want = new Set(asList(key).map((x) => optionId(q, x)));
+    const have = new Set(asList(given).map((x) => optionId(q, x)));
+    return [...have].every((x) => want.has(x)) && want.size === have.size;
+  }
+  if (NUMERIC.has(q.input)) {
+    const v = num(given);
+    if (v === null) return false;
+    const k = key as unknown;
+    return typeof k === "object" && k !== null ? (num((k as { min?: unknown }).min) ?? -Infinity) <= v && v <= (num((k as { max?: unknown }).max) ?? Infinity) : num(k) !== null && Math.abs(v - (num(k) as number)) < 1e-9;
+  }
+  // short text: a list of accepted answers
+  const acc = !!q.match_accents;
+  const got = normText(given, acc);
+  return asList(key).some((a) => normText(a, acc) === got);
 }
 
 /** Points of one auto-graded question. */
 function autoPoints(q: Question, given: unknown): { points: number; correct: boolean } {
   const max = q.points ?? 0;
   if (isEmptyAnswer(given)) return { points: 0, correct: false };
-  const key = q.answer;
-  if (q.input === "single_select") return optionId(q, asList(given)[0]) === optionId(q, key) ? { points: max, correct: true } : { points: 0, correct: false };
-  if (q.input === "multi_select") {
-    const want = new Set(asList(key).map((x) => optionId(q, x)));
+  if (isRightAnswer(q, given)) return { points: max, correct: true };
+  if (q.input === "multi_select" && q.partial) {
+    const want = new Set(asList(q.answer).map((x) => optionId(q, x)));
     const have = new Set(asList(given).map((x) => optionId(q, x)));
     const hit = [...have].filter((x) => want.has(x)).length;
     const wrong = have.size - hit;
-    if (hit === want.size && wrong === 0) return { points: max, correct: true };
-    if (q.partial && want.size > 0) return { points: Math.max(0, (hit - wrong) / want.size) * max, correct: false };
-    return { points: 0, correct: false };
+    if (want.size > 0) return { points: Math.max(0, (hit - wrong) / want.size) * max, correct: false };
   }
-  if (NUMERIC.has(q.input)) {
-    const v = num(given);
-    if (v === null) return { points: 0, correct: false };
-    const k = key as unknown;
-    const ok = typeof k === "object" && k !== null ? (num((k as { min?: unknown }).min) ?? -Infinity) <= v && v <= (num((k as { max?: unknown }).max) ?? Infinity) : num(k) !== null && Math.abs(v - (num(k) as number)) < 1e-9;
-    return ok ? { points: max, correct: true } : { points: 0, correct: false };
-  }
-  // short text: a list of accepted answers
-  const acc = !!q.match_accents;
-  const got = normText(given, acc);
-  const ok = asList(key).some((a) => normText(a, acc) === got);
-  return ok ? { points: max, correct: true } : { points: 0, correct: false };
+  return { points: 0, correct: false };
 }
 
 export interface Graded {

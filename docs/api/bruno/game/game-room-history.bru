@@ -1,0 +1,20 @@
+meta {
+  name: game.room.history
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/games/{{formId}}/rooms
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các phòng đã chơi của một game (không có phòng chơi thử).
+  Quyền: `form:form:create`.
+}

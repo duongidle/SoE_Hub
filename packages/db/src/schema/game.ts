@@ -38,6 +38,8 @@ export const gameRooms = pgTable(
     skipped: integer("skipped").array().notNull().default(sql`'{}'::integer[]`),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true, mode: "date" }),
+    /** When the result was last written to the Datahub tables (`game.room.export`); null = never. */
+    exportedAt: timestamp("exported_at", { withTimezone: true, mode: "date" }),
   },
   (t) => [
     uniqueIndex("game_rooms_pin_live_uq").on(t.pin).where(sql`status NOT IN ('ended', 'cancelled')`),

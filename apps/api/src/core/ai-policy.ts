@@ -10,7 +10,7 @@
  */
 import type { OperationKind } from "./types";
 
-export const AI_MENUS = ["deal", "datahub", "form", "knowledge", "aihub", "workspace", "onboarding", "notify", "feedback", "automation", "admin"] as const;
+export const AI_MENUS = ["deal", "datahub", "form", "gamification", "knowledge", "aihub", "workspace", "onboarding", "notify", "feedback", "automation", "admin"] as const;
 export type AiMenu = (typeof AI_MENUS)[number];
 export type MenuRef = AiMenu | "none" | "by_target";
 export const AI_LEVELS = ["read", "write", "full"] as const;
@@ -23,6 +23,7 @@ export const MENU_LABELS: Record<AiMenu, string> = {
   deal: "Quản lý Deal",
   datahub: "Datahub",
   form: "Form",
+  gamification: "Gamification",
   knowledge: "Knowledge",
   aihub: "AI Hub",
   workspace: "Workspace",
@@ -80,6 +81,7 @@ const RULES: Rule[] = [
   { match: /^(notification|reminder|announcement)\./, menu: "notify" },
   { match: /^file\./, menu: "datahub" },
   { match: /^form\./, menu: "form" },
+  { match: /^game\./, menu: "gamification" },
   { match: /^feedback\./, menu: "feedback" },
   { match: /^automation\./, menu: "automation" },
   { match: /^workspace\./, menu: "workspace" },

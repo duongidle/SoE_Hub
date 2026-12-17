@@ -45,7 +45,7 @@ const QUESTIONS = [
 
 async function newGame(blocks: unknown[] = QUESTIONS, who = host) {
   const g = await who("game.game.create", { name: `Game ${randomUUID().slice(0, 6)}` });
-  await who("form.form.save_draft", { form_id: g.id, config: raw(blocks) });
+  await who("form.form.save_draft", { form_id: g.id, config: raw(blocks), version: 1 });
   await who("form.form.publish", { form_id: g.id });
   return g.id as string;
 }
@@ -121,7 +121,7 @@ describe("games and forms", () => {
   });
   it("publishing a bad game fails with the issues; the game stays unpublished", async () => {
     const g = await host("game.game.create", { name: "Hỏng" });
-    await host("form.form.save_draft", { form_id: g.id, config: raw([q("x", "single_select", { options: opts(3), points_mode: 1000 })]) });
+    await host("form.form.save_draft", { form_id: g.id, config: raw([q("x", "single_select", { options: opts(3), points_mode: 1000 })]), version: 1 });
     const e = await fails(host("form.form.publish", { form_id: g.id }));
     expect(e.code).toBe("validation_error");
     expect(e.details.issues[0].code).toBe("game_points");
@@ -130,7 +130,7 @@ describe("games and forms", () => {
   });
   it("a picture must be a ready image file of the owner", async () => {
     const g = await host("game.game.create", { name: "Ảnh" });
-    await host("form.form.save_draft", { form_id: g.id, config: raw([q("x", "single_select", { options: opts(2), answer: "o1", image: randomUUID() })]) });
+    await host("form.form.save_draft", { form_id: g.id, config: raw([q("x", "single_select", { options: opts(2), answer: "o1", image: randomUUID() })]), version: 1 });
     expect((await fails(host("form.form.publish", { form_id: g.id }))).details.issues[0].code).toBe("game_image_missing");
   });
   it("a game is never open to fill through its code", async () => {

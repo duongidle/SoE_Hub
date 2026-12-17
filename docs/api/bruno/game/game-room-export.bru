@@ -1,0 +1,28 @@
+meta {
+  name: game.room.export
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/export
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "datahub_id": "{{datahubId}}"
+  }
+}
+
+docs {
+  Ghi kết quả phòng đã kết thúc ra hai bảng Datahub (Tổng kết, Chi tiết). Chạy nền; hỏi tiến độ bằng datahub.job.get.
+  Quyền: `form:form:create`.
+}

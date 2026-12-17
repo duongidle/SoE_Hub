@@ -1,0 +1,20 @@
+meta {
+  name: form.editor.mine
+  type: http
+  seq: 43
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/shared-with-me
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Form và game người khác chia sẻ quyền sửa cho tôi.
+  Quyền: `form:form:create`.
+}

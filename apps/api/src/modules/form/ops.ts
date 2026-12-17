@@ -14,6 +14,7 @@ import { updateColumn } from "../datahub/columns";
 import { TableSchema } from "../datahub/table-schema";
 import { AUTO_INPUTS, avgScoreSql, ensureQuizColumns, isGraded, isManual, round } from "./quiz";
 import { noteOpened } from "../home/recent";
+import { asOwner, loadEditableForm } from "./editors";
 import {
   AudienceSchema, FORM_ACCESS, FORM_STATUSES, Id, OptionsSchema, VERSION_COLUMN_NAME, fillable, formFromDb, latestConfig, liveColumns, loadFormRow, loadOwnForm, newCode,
   responseCount, stableJson, stateOf, tableAlive, type FormRow, type LiveColumn,
@@ -379,16 +380,18 @@ function checkQuiz(cfg: FormConfig, access: string | undefined, disabled: Set<st
 /** Publishes the draft of a form of the caller (the body of `form.form.publish`; `onboarding.plan.clone` publishes the copy of a published form with it). */
 export async function publishForm(ctx: Ctx, formId: string): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
   await ctx.db.execute(sql`/*scope:system*/ SELECT 1 FROM forms WHERE id = ${formId}::uuid FOR UPDATE`);
-  const f = await loadOwnForm(ctx.db, ctx.actor.userId, formId);
+  const f = await loadEditableForm(ctx.db, ctx.actor.userId, formId);
   if (f.kind === "game") return publishGame(ctx, f);
   const cols = await liveColumns(ctx.db, f.tableId);
   if (f.tableId && !(await tableAlive(ctx.db, f.tableId))) throw new AppError("conflict", "Bảng đích đã bị xoá. Khôi phục bảng trước khi xuất bản.", { reason: "table_deleted" });
   const issues = checkPublish(f.draft, cols, !!f.tableId, f.access);
   if (issues.length) throw new AppError("validation_error", `Chưa xuất bản được: ${issues[0]!.message}`, { issues });
   if (f.tableId) {
-    const acc = await ownTable(ctx, f.tableId);
-    await ensureVersionColumn(ctx, acc);
-    if (f.draft.quiz?.enabled) await ensureQuizColumns(ctx, acc, await liveColumns(ctx.db, f.tableId));
+    // A co-organiser publishes too: the columns are the OWNER's table, so the table steps run as the owner (design module14 8a).
+    const oc = asOwner(ctx, f);
+    const acc = await ownTable(oc, f.tableId);
+    await ensureVersionColumn(oc, acc);
+    if (f.draft.quiz?.enabled) await ensureQuizColumns(oc, acc, await liveColumns(ctx.db, f.tableId));
   }
   const next = f.publishedVersion + 1;
   await ctx.db.execute(sql`INSERT INTO form_versions (form_id, version, config, published_by) VALUES (${f.id}::uuid, ${next}::int, ${JSON.stringify(f.draft)}::jsonb, ${ctx.actor.userId}::uuid)`);
@@ -533,7 +536,7 @@ export const formManageOperations = [
     output: FormOut.extend({ draft: z.unknown(), published: z.unknown(), disabled_question_ids: z.array(z.string()), max_columns: z.number().int().nullable() }),
     http: { method: "GET", path: "/forms/:form_id" },
     handler: async (ctx, i) => {
-      const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
+      const f = await loadEditableForm(ctx.db, ctx.actor.userId, i.form_id);
       await noteOpened(ctx, "form", f.id);
       const cols = await liveColumns(ctx.db, f.tableId);
       const pub = await latestConfig(ctx.db, f);
@@ -591,8 +594,10 @@ export const formManageOperations = [
     output: z.object({ id: Id, version: z.number().int(), has_unpublished: z.boolean() }),
     http: { method: "PUT", path: "/forms/:form_id/draft" },
     handler: async (ctx, i) => {
-      const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
-      if (i.version !== undefined && i.version !== f.version) throw new AppError("conflict", undefined, { current_version: f.version, sent_version: i.version });
+      const f = await loadEditableForm(ctx.db, ctx.actor.userId, i.form_id);
+      // A game is edited by several people (design module14 8a): the version is required, and the one who saves second is told.
+      if (f.kind === "game" && i.version === undefined) throw new AppError("validation_error", "Lưu game cần gửi `version` đã tải.", { reason: "version_required", current_version: f.version });
+      if (i.version !== undefined && i.version !== f.version) throw new AppError("conflict", f.kind === "game" ? "Đã có người sửa, tải lại." : undefined, { reason: "stale_version", current_version: f.version, sent_version: i.version });
       const ids = flatten(i.config.blocks).map((x) => x.block.id);
       if (new Set(ids).size !== ids.length) throw new AppError("validation_error", "Mã khối trong form bị trùng.", { reason: "duplicate_id" });
       await saveDraft(ctx, f, i.config);
@@ -718,7 +723,7 @@ export const formManageOperations = [
     output: z.object({ id: Id, draft: z.unknown() }),
     http: { method: "POST", path: "/forms/:form_id/discard-draft" },
     handler: async (ctx, i) => {
-      const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
+      const f = await loadEditableForm(ctx.db, ctx.actor.userId, i.form_id);
       const cfg = (await latestConfig(ctx.db, f)) ?? emptyConfig(f.name);
       await saveDraft(ctx, f, cfg);
       touch(ctx, f);

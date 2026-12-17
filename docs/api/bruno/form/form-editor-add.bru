@@ -1,0 +1,28 @@
+meta {
+  name: form.editor.add
+  type: http
+  seq: 41
+}
+
+post {
+  url: {{baseUrl}}/api/v1/forms/{{formId}}/editors
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "user_id": "{{userId}}"
+  }
+}
+
+docs {
+  Chia sẻ quyền sửa form hoặc game cho một người. Bảng kết quả được chia sẻ kèm ở mức Sửa dữ liệu. Chỉ chủ.
+  Quyền: `form:form:create`.
+}

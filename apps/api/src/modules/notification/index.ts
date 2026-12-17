@@ -100,6 +100,20 @@ export const notificationEvents: EventDef[] = [
     schema: z.object({ form_id: z.uuid(), response_id: z.uuid() }),
     audience: () => null,
   },
+  {
+    name: "game.room.ended",
+    version: 1,
+    description: "Một phòng Gamification (SoE Play) kết thúc sau câu cuối hoặc host kết thúc sớm. Không phát cho phòng chơi thử và phòng bị huỷ. Để gắn automation hay thông báo sau này.",
+    schema: z.object({ room_id: z.uuid(), form_id: z.uuid(), host_id: z.uuid(), players: z.number().int(), questions: z.number().int() }),
+    audience: () => null,
+  },
+  {
+    name: "game.room.exported",
+    version: 1,
+    description: "Kết quả một phòng Gamification đã ghi ra hai bảng Datahub (Tổng kết và Chi tiết). Ghi lại lần hai cùng phòng cũng phát sự kiện này.",
+    schema: z.object({ room_id: z.uuid(), form_id: z.uuid(), summary_table_id: z.uuid(), detail_table_id: z.uuid(), players: z.number().int(), detail_rows: z.number().int() }),
+    audience: () => null,
+  },
   // Events that only exist to be turned into notifications: no SSE signal (the notification itself raises the bell).
   {
     name: "auth.account.locked",

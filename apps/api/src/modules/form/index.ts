@@ -7,6 +7,7 @@ import { formManageOperations } from "./ops";
 import { gradeOperations } from "./grade";
 import { formIoOperations } from "./io";
 import { formShareOperations } from "./share";
+import { formEditorOperations } from "./editors";
 import "./transfer";
 
 export { fillToken, resetSpamState, SPAM } from "./fill";
@@ -14,8 +15,8 @@ export { checkPublish, columnNameFor } from "./ops";
 
 /** Module 7 (Stage 7A1): forms, versions, fill drafts, submissions, the public endpoints. */
 export function formOperations(cfg: Config, storage: StorageDriver) {
-  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations];
+  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations, ...formEditorOperations];
 }
 void registerSettings;
 
-for (const t of ["forms", "form_versions", "form_drafts", "form_responses", "form_uploads", "form_scores"]) registerOwnedTable(t);
+for (const t of ["forms", "form_versions", "form_drafts", "form_responses", "form_uploads", "form_scores", "form_editors"]) registerOwnedTable(t);
