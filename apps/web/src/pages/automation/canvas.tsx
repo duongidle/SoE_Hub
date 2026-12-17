@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
 import { Describe, plain, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
-import { labelOf } from "./schema-form";
+import { splitIssues } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
 import { defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
@@ -61,15 +61,6 @@ const useCanvas = (): CanvasCtx => {
 };
 
 
-/** The red line under a step that is not filled in: "Người nhận chưa điền" (the field's name), or the server's message when it says more than "empty". */
-function issueLine(type: string, i: FlowIssue): string {
-  const key = i.path.split(".").find((p) => p && !/^\d+$/.test(p)) ?? "";
-  const label = key ? labelOf(type, key) : "";
-  const named = label && label !== key;
-  if (/chưa điền/i.test(i.message)) return named ? `${label} chưa điền` : i.message;
-  return named ? `${label}: ${i.message}` : i.message;
-}
-
 function StepCard({ id }: NodeProps) {
   const c = useCanvas();
   const carried = useCarried(id);
@@ -93,6 +84,9 @@ function StepCard({ id }: NodeProps) {
   const kind = def?.label ?? "Bước";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
+  // The same sentences the panel shows under each field (one place: splitIssues); the card shows the first and counts the rest.
+  const sorted = splitIssues(node.type, def?.config_schema ?? null, bad);
+  const lines = [...Object.values(sorted.fields), ...Object.values(sorted.rows), ...sorted.rest.map((r) => r.message)];
   const draggable = !c.readOnly && !isTrigger && !!c.onMoveTo && !!c.slotsFor;
   const canFold = slotsOf(c.catalog, node.type).length > 1 && subtreeOf(c.flow, id).size > 1;
   const isFolded = c.folded.has(id);
@@ -144,10 +138,10 @@ function StepCard({ id }: NodeProps) {
         </div>
       </div>
       {showIssue && (
-        <Tip label={bad.map((b) => b.message).join(" ")}>
+        <Tip label={lines.join(" · ")}>
           <div data-testid="node-issue" className="flex items-center gap-1.5 rounded-b-[13px] border-t border-bad-border bg-bad-bg px-3 py-1.5 text-sm font-medium text-bad">
             <CircleAlert size={14} aria-hidden className="shrink-0" />
-            <span className="truncate">{issueLine(node.type, bad[0]!)}{bad.length > 1 ? ` (+${bad.length - 1})` : ""}</span>
+            <span className="truncate">{lines[0] ?? bad[0]!.message}{lines.length > 1 ? ` (+${lines.length - 1})` : ""}</span>
           </div>
         </Tip>
       )}

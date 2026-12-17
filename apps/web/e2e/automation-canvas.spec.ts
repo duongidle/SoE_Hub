@@ -51,6 +51,9 @@ test("luồng to hơn khung: có bản đồ thu nhỏ; vừa khung thì ẩn", 
   await page.goto(`/automation/${big}`);
   await expect(page.getByTestId("flow-node")).toHaveCount(9);
   await expect(page.locator(".react-flow__minimap")).toBeVisible();
+  // The red line of a card says the same as the panel under the field ("Chưa điền người nhận"), not the server's general sentence.
+  await expect(page.getByTestId("node-issue").nth(1)).toContainText(/Chưa (chọn|điền) .+ \(\+\d+\)|Chưa (chọn|điền) /);
+  await expect(page.getByTestId("node-issue").nth(1)).not.toContainText("chưa điền (");
   await shot("ban-do");
   await page.getByRole("button", { name: "Vừa khung" }).click();
   await page.waitForTimeout(600);
