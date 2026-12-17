@@ -416,7 +416,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <div className="flex min-h-0 flex-1">
           {trig && trayOpen && !readOnly && <StepTray catalog={catalog} slots={traySlots} onDrop={(type, s) => insert(s.parent, s.slot, type as NodeType)} onClose={() => setTrayOpen(false)} />}
           <div className="flex min-h-[420px] min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1 overflow-hidden bg-workspace">
+          <div data-flow-stage className="relative min-h-0 flex-1 overflow-hidden bg-workspace">
             {trig ? (
               <>
                 <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} foldKey={id} focus={jump} fitKey={`${sidePanel}-${!!result}-${trayOpen}`} inset={trayOpen ? 0 : STORY_W + 32} /></div>

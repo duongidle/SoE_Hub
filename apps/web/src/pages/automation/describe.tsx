@@ -7,7 +7,7 @@ import { AU, useConnections, useDatahubTables, useMyLists, useTableNames, useTem
 import { usePeopleByIds } from "../workhub/api";
 
 /** A sentence in pieces: plain words, a value (bold), a variable (chip). */
-export type Seg = { k: "t"; s: string } | { k: "v"; s: string } | { k: "chip"; s: string; bad?: boolean };
+export type Seg = { k: "t"; s: string } | { k: "v"; s: string } | { k: "chip"; s: string; bad?: boolean } | { k: "dim"; s: string };
 const t = (s: string): Seg => ({ k: "t", s });
 const v = (s: string): Seg => ({ k: "v", s });
 
@@ -18,7 +18,7 @@ export function Describe({ segs, className }: { segs: Seg[]; className?: string 
   return (
     <span className={className}>
       {segs.map((s, i) =>
-        s.k === "t" ? <span key={i}>{s.s}</span> : s.k === "v" ? <b key={i} className={cn("font-medium text-foreground", s.s === "…" && "text-faint")}>{s.s}</b> : (
+        s.k === "t" ? <span key={i}>{s.s}</span> : s.k === "dim" ? <i key={i} data-testid="desc-dim" className="text-faint">{s.s}</i> : s.k === "v" ? <b key={i} className={cn("font-medium text-foreground", s.s === "…" && "text-faint")}>{s.s}</b> : (
           <span key={i} data-testid="desc-chip" className={cn("mx-px inline-block max-w-full rounded-full border px-1.5 align-baseline text-xs leading-[18px]", s.bad ? "border-bad-border bg-bad-bg text-bad" : "border-primary-border bg-primary-soft text-primary")}>{s.s}</span>
         ),
       )}
@@ -200,9 +200,11 @@ const BRIEF_OP: Record<string, string> = { eq: "là", neq: "khác", gt: "trên",
 const CARD_OP: Record<string, string> = { eq: "=", neq: "≠", gt: ">", gte: "≥", lt: "<", lte: "≤", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng", empty: "trống", not_empty: "có giá trị", in: "thuộc" };
 export function conditionSegs(c: unknown, flow: Flow, lk: Lookups, short: boolean, brief = false, card = false): Seg[] {
   const cond = (c ?? {}) as Cond;
-  if (cond.mode === "formula") return [t("thoả công thức đã nhập")];
-  const rules = cond.rules ?? [];
-  if (rules.length === 0) return [t("(chưa có điều kiện)")];
+  // A condition nobody filled in says so (one sentence for the card, the story and the list), never "(trống) = (trống)".
+  const unfilled: Seg[] = card ? [{ k: "dim", s: "Chưa chọn điều kiện" }] : [t("(điều kiện chưa điền)")];
+  if (cond.mode === "formula") return (cond.formula ?? "").trim() ? [t("thoả công thức đã nhập")] : unfilled;
+  const rules = (cond.rules ?? []).filter((r) => (r.left ?? "").trim() !== "");
+  if (rules.length === 0) return unfilled;
   const word = (op: string | undefined) => (card ? CARD_OP : brief ? BRIEF_OP : OP_LABEL)[op ?? "eq"] ?? "";
   const one = (r: Rule): Seg[] => {
     const noRight = r.op === "empty" || r.op === "not_empty";

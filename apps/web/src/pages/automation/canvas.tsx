@@ -80,7 +80,8 @@ function StepCard({ id }: NodeProps) {
   // The name a person gave; without one the card's name is the short sentence of the step (or the kind's name when the step is still empty).
   const named = !!node.label && node.label !== id;
   const title = c.title(id);
-  const heading = !isTrigger && !named && summary && summary !== "…" ? summary : title;
+  const placeholder = segs.length === 1 && segs[0]!.k === "dim";
+  const heading = !isTrigger && !named && !placeholder && summary && summary !== "…" ? summary : title;
   const kind = def?.label ?? "Bước";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
@@ -130,7 +131,7 @@ function StepCard({ id }: NodeProps) {
               <p data-testid="step-title" className="mt-0.5 truncate text-sm font-semibold text-foreground">{heading}</p>
             </>
           )}
-          {(isTrigger || named) && summary && (
+          {(isTrigger || named || placeholder) && summary && (
             <Tip label={full}>
               <p data-testid="step-sentence" className="mt-0.5 truncate text-sm leading-5 text-muted-foreground"><Describe segs={segs} /></p>
             </Tip>
@@ -285,7 +286,7 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
 }
 
 /** "− 100% + ⤢": one row at the bottom left of the picture. */
-function ZoomBar({ trayOpen, onToggleTray }: { trayOpen?: boolean; onToggleTray?: () => void }) {
+function ZoomBar({ trayOpen, onToggleTray, onFit }: { trayOpen?: boolean; onToggleTray?: () => void; onFit: () => void }) {
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const btn = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground";
@@ -295,7 +296,7 @@ function ZoomBar({ trayOpen, onToggleTray }: { trayOpen?: boolean; onToggleTray?
         <button type="button" className={btn} aria-label="Thu nhỏ" onClick={() => void rf.zoomOut({ duration: 150 })}><Minus size={16} aria-hidden /></button>
         <span className="min-w-12 text-center text-sm tabular-nums text-muted-foreground" data-testid="zoom-percent">{Math.round(zoom * 100)}%</span>
         <button type="button" className={btn} aria-label="Phóng to" onClick={() => void rf.zoomIn({ duration: 150 })}><Plus size={16} aria-hidden /></button>
-        <button type="button" className={btn} aria-label="Vừa khung" onClick={() => void rf.fitView({ maxZoom: 1, padding: 0.15, duration: 200 })}><Maximize2 size={16} aria-hidden /></button>
+        <button type="button" className={btn} aria-label="Vừa khung" onClick={onFit}><Maximize2 size={16} aria-hidden /></button>
       </div>
       {onToggleTray && (
         <button type="button" onClick={onToggleTray} aria-pressed={!!trayOpen} data-testid="tray-toggle" className={cn("inline-flex h-10 items-center gap-1.5 rounded-[12px] border bg-card px-3 text-sm font-medium shadow-surface hover:border-primary-border", trayOpen ? "border-primary text-primary" : "border-border-soft text-muted-foreground hover:text-foreground")}>
@@ -341,6 +342,9 @@ function DragEffects({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
 const MIN_ZOOM = 0.8;
 /** Width kept free on the left for the zoom buttons. */
 const GUTTER = 56;
+/** The trigger sits this far under the top edge of the canvas when the picture opens. */
+const TOP_MARGIN = 32;
+const END_W = 96;
 const nodeTypes = { step: StepCard, end: EndPill, fold: FoldPill, ghost: GhostCard };
 const edgeTypes = { plus: PlusEdge };
 
@@ -357,7 +361,7 @@ function FlowMap({ placed, wrap }: { placed: Placed[]; wrap: RefObject<HTMLDivEl
   for (const p of placed) {
     minX = Math.min(minX, p.x);
     minY = Math.min(minY, p.y);
-    maxX = Math.max(maxX, p.x + (p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96));
+    maxX = Math.max(maxX, p.x + (p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : END_W));
     maxY = Math.max(maxY, p.y + (p.kind === "step" ? NODE_H : END_H));
   }
   const out = minX * zoom + tx < 0 || minY * zoom + ty < 0 || maxX * zoom + tx > w || maxY * zoom + ty > h;
@@ -414,44 +418,63 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
   const count = api.flow.nodes.length;
   const fitted = useRef(false);
   const lastCount = useRef(count);
-  // The picture is fitted again when the number of steps or the side panel changes. Text is never shrunk below 80% to make a long flow fit (it opens at 100%, the first
-  // step at the top, the rest a scroll away). The left strip (GUTTER) is kept free for the zoom buttons. When only the side panel opened or closed the picture keeps its
-  // zoom and height (the chosen step stays where the person sees it) and is only centred again in the new width; a chosen step is always brought into the frame.
+  // The opening view (also the button ⤢): the flow at the biggest zoom up to 100% (never below 80% to make a long flow fit: a long flow is a scroll away), the trigger
+  // 32px under the top edge (not centred in height), centred across the canvas, or across what the "Luồng này làm gì" card leaves free when that card really covers a step.
+  // When only the side panel or the window changes size the picture keeps its zoom and height and is centred again in the new width (nothing jumps while the person works);
+  // a chosen step is always brought into the frame.
   const selectedRef = useRef(api.selected);
   useEffect(() => { selectedRef.current = api.selected; }, [api.selected]);
+  const place = useRef<(reset: boolean, duration: number) => void>(() => undefined);
   useEffect(() => {
-    const tm = setTimeout(() => {
+    place.current = (reset, duration) => {
       const el = wrap.current;
       // Where the cards are going (they may still be sliding there), without the ones that are fading out.
       const goal = new Map(placedRef.current.map((p) => [p.id, p]));
       const nodesNow = rf.getNodes().filter((n) => goal.has(n.id)).map((n) => ({ ...n, position: { x: goal.get(n.id)!.x, y: goal.get(n.id)!.y } }));
-      const initial = !fitted.current;
-      fitted.current = true;
-      const duration = initial ? 0 : 200;
-      const sameSteps = !initial && lastCount.current === count;
-      lastCount.current = count;
       if (!el || nodesNow.length === 0) { void rf.fitView({ duration, maxZoom: 1, padding: 0.15 }); return; }
-      const b = rf.getNodesBounds(nodesNow);
+      // The bounds come from the layout itself (sizes are known), so they are right before the cards are measured.
+      const sizeOf = (p: Placed) => ({ w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : END_W, h: p.kind === "step" ? NODE_H : END_H });
+      const bx0 = Math.min(...placedRef.current.map((p) => p.x));
+      const by0 = Math.min(...placedRef.current.map((p) => p.y));
+      const bx1 = Math.max(...placedRef.current.map((p) => p.x + sizeOf(p).w));
+      const by1 = Math.max(...placedRef.current.map((p) => p.y + sizeOf(p).h));
+      const bnd = { x: bx0, y: by0, width: bx1 - bx0, height: by1 - by0 };
       const w = el.clientWidth;
       const h = el.clientHeight;
-      // A card laid over the left of the canvas (the builder's story) keeps its strip free too, unless the canvas is too narrow to give it up.
-      const left = inset > 0 && w >= inset + 560 ? inset : GUTTER;
-      const room = w - left - 24;
-      const whole = Math.min(room / b.width, (h - 60) / b.height);
-      const fitW = room / b.width;
+      const room = w - 2 * GUTTER;
+      const whole = Math.min(room / bnd.width, (h - 60) / bnd.height);
+      const fitW = room / bnd.width;
       const cur = rf.getViewport();
       let zoom: number;
       let y: number;
-      if (whole >= MIN_ZOOM) {
-        zoom = Math.min(1, whole);
-        y = Math.max(24, (h - b.height * zoom) / 2) - b.y * zoom;
+      if (!reset) {
+        zoom = cur.zoom;
+        y = cur.y;
       } else {
-        zoom = sameSteps ? cur.zoom : fitW >= MIN_ZOOM ? Math.min(1, fitW) : 1;
-        y = sameSteps ? cur.y : 32 - b.y * zoom;
+        zoom = whole >= MIN_ZOOM ? Math.min(1, whole) : fitW >= MIN_ZOOM ? Math.min(1, fitW) : 1;
+        y = TOP_MARGIN - bnd.y * zoom;
       }
-      const top = nodesNow.find((n) => n.type === "step") ?? nodesNow[0]!;
-      const cx = b.width * zoom <= room ? b.x + b.width / 2 : top.position.x + NODE_W / 2;
-      const x = left + 12 + room / 2 - cx * zoom;
+      const top = nodesNow.find((n) => n.id === placedRef.current[0]?.id) ?? nodesNow[0]!;
+      const centre = (left: number, width: number): number => {
+        const cx = bnd.width * zoom <= width - 24 ? bnd.x + bnd.width / 2 : top.position.x + NODE_W / 2;
+        return left + width / 2 - cx * zoom;
+      };
+      let x = centre(0, w);
+      // The card laid over the canvas: only when it really covers a step is the flow centred in what is left of the width.
+      const rect = el.getBoundingClientRect();
+      const card = el.closest("[data-flow-stage]")?.querySelector("[data-testid='flow-story']")?.getBoundingClientRect();
+      if (card && inset > 0 && w >= inset + 560) {
+        const covered = (px: number) => nodesNow.some((n) => {
+          const nw = n.measured?.width ?? NODE_W;
+          const nh = n.measured?.height ?? NODE_H;
+          const l = rect.left + n.position.x * zoom + px;
+          const t = rect.top + n.position.y * zoom + y;
+          return l < card.right + 8 && l + nw * zoom > card.left && t < card.bottom + 8 && t + nh * zoom > card.top;
+        });
+        if (covered(x)) x = centre(inset, w - inset);
+      }
+      // A flow wider than the frame is never cut on its left (its right is a scroll away): the first step on the left stays whole.
+      x = Math.max(x, 24 - bnd.x * zoom);
       const sel = selectedRef.current ? nodesNow.find((n) => n.id === selectedRef.current) : undefined;
       if (sel) {
         const topPx = sel.position.y * zoom + y;
@@ -460,9 +483,32 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
         else if (bottomPx > h - 24) y -= bottomPx - (h - 24);
       }
       void rf.setViewport({ x, y, zoom }, { duration });
+    };
+  });
+  useEffect(() => {
+    const tm = setTimeout(() => {
+      const initial = !fitted.current;
+      fitted.current = true;
+      const sameSteps = !initial && lastCount.current === count;
+      lastCount.current = count;
+      place.current(!sameSteps, initial ? 0 : 200);
     }, 30);
     return () => clearTimeout(tm);
   }, [count, fitKey, rf, wrap, inset]);
+  // A new window size: centred again, zoom and height kept.
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let tm: ReturnType<typeof setTimeout> | undefined;
+    let first = true;
+    const ro = new ResizeObserver(() => {
+      if (first) { first = false; return; }
+      clearTimeout(tm);
+      tm = setTimeout(() => place.current(false, 0), 150);
+    });
+    ro.observe(el);
+    return () => { clearTimeout(tm); ro.disconnect(); };
+  }, [wrap]);
   useEffect(() => {
     if (focus) void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1, padding: 1.4 });
   }, [focus, rf]);
@@ -490,7 +536,7 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--color-border)" />
         <FlowMap placed={placed} wrap={wrap} />
-        <ZoomBar trayOpen={api.trayOpen} onToggleTray={api.onToggleTray} />
+        <ZoomBar trayOpen={api.trayOpen} onToggleTray={api.onToggleTray} onFit={() => place.current(true, 200)} />
         <DragEffects wrap={wrap} />
       </ReactFlow>
     </Ctx.Provider>

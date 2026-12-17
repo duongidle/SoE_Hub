@@ -82,3 +82,17 @@ describe("healthOf: one short sentence per automation, from the server's numbers
     expect(healthOf(base)).toEqual({ text: "Chưa chạy lần nào", tone: "muted" });
   });
 });
+
+describe("a condition nobody filled in", () => {
+  const empty = n("k", "logic.condition", { condition: { mode: "rules", match: "all", rules: [{ left: "", op: "eq", right: "" }] } });
+  const flow = { nodes: [empty], edges: [] } as unknown as Flow;
+  it("says so once, never (trống) = (trống)", () => {
+    expect(plain(describeNode(empty, flow, lk, { card: true }))).toBe("Chưa chọn điều kiện");
+    expect(plain(describeNode(empty, flow, lk, { brief: true }))).toBe("(điều kiện chưa điền)");
+    expect(plain(describeNode(empty, flow, lk))).toBe("Nếu (điều kiện chưa điền)");
+  });
+  it("skips a half-empty rule and keeps the filled ones", () => {
+    const two = n("k", "logic.condition", { condition: { mode: "rules", match: "all", rules: [{ left: "", op: "eq", right: "" }, { left: "Giá trị", op: "gte", right: "500000000" }] } });
+    expect(plain(describeNode(two, flow, lk, { card: true }))).toBe("Giá trị ≥ 500 triệu");
+  });
+});

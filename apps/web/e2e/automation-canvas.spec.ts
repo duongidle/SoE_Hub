@@ -55,12 +55,38 @@ test("luồng to hơn khung: có bản đồ thu nhỏ; vừa khung thì ẩn", 
   await expect(page.getByTestId("node-issue").nth(1)).toContainText(/Chưa (chọn|điền) .+ \(\+\d+\)|Chưa (chọn|điền) /);
   await expect(page.getByTestId("node-issue").nth(1)).not.toContainText("chưa điền (");
   await shot("ban-do");
-  await page.getByRole("button", { name: "Vừa khung" }).click();
-  await page.waitForTimeout(600);
-  await page.getByRole("button", { name: "Thu nhỏ" }).click();
+  // ⤢ goes back to the opening view; zooming out until the flow is whole in the frame hides the map.
+  for (let i = 0; i < 4; i++) { await page.getByRole("button", { name: "Thu nhỏ" }).click(); await page.waitForTimeout(250); }
+  await page.mouse.move(1000, 300);
+  await page.mouse.wheel(0, 350);
   await page.waitForTimeout(500);
-  await shot("ban-do-fit");
+  await shot("view-thu-nho");
   await expect(page.locator(".react-flow__minimap")).toHaveCount(0);
+});
+
+test("mở lần đầu: trigger sát trên (lề 32px), luồng nhỏ căn giữa cả canvas, nút ⤢ về lại khung đầu", async () => {
+  const page = s.page;
+  const t = await usr.call<{ id: string }>("POST", "/automations", { kind: "personal", name: `Nhỏ ${RUN}`, flow: { nodes: [node("t1", "trigger.row.created", {}), node("a1", "notify.send", {}), node("a2", "notify.send", {})], edges: [edge("t1", "a1"), edge("a1", "a2")] } });
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(`/automation/${t.id}`);
+  await expect(page.getByTestId("flow-node")).toHaveCount(3);
+  await page.waitForTimeout(400);
+  const canvas = (await page.getByTestId("flow-canvas").boundingBox())!;
+  const first = (await page.locator('[data-testid="flow-node"][data-node-id="t1"]').boundingBox())!;
+  expect(Math.abs(first.y - canvas.y - 32)).toBeLessThan(4);
+  expect(Math.abs(first.x + first.width / 2 - (canvas.x + canvas.width / 2))).toBeLessThan(4);
+  await shot("view-nho");
+  await page.mouse.wheel(0, 300);
+  await page.getByRole("button", { name: "Vừa khung" }).click();
+  await page.waitForTimeout(500);
+  const again = (await page.locator('[data-testid="flow-node"][data-node-id="t1"]').boundingBox())!;
+  expect(Math.abs(again.y - first.y)).toBeLessThan(3);
+  // The side panel opens: the picture keeps its height and is centred again in what is left.
+  await page.locator('[data-testid="flow-node"][data-node-id="a1"]').click();
+  await page.waitForTimeout(500);
+  const withPanel = (await page.locator('[data-testid="flow-node"][data-node-id="t1"]').boundingBox())!;
+  expect(Math.abs(withPanel.y - first.y)).toBeLessThan(8);
+  await shot("view-panel");
 });
 
 test("gập nhánh điều kiện: viên 'N bước đã gập', nhớ trên máy, mở lại", async () => {
