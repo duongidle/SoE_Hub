@@ -4,6 +4,7 @@ Cập nhật: 16/12/2026
 
 ## Trạng thái
 
+- 17/12 Cuộn trang: router mang vị trí cuộn của trang vừa rời sang hộp cuộn cùng đường dẫn DOM ở trang mới (thanh trái Knowledge ↔ AI Hub). `router.tsx` `scrollBoxes` (mọi hộp cuộn trong `#noi-dung` + shell-main vào `scrollToTopSelectors` khi đổi pathname): mở trang bằng link thì về đầu, Back về chỗ cũ, đổi search param trong trang giữ nguyên. e2e `scroll-restore` (fail trước sửa, pass sau); typecheck, eslint sạch.
 - 17/12 ECharts: `echart.tsx` gỡ handler click trong cùng effect với dispose (trước đó `off()` chạy sau `dispose()` nên báo "Instance … has been disposed" mỗi lần rời trang có biểu đồ); ResizeObserver kiểm `isDisposed`. typecheck, eslint sạch. Màn trắng Knowledge: Dương xác nhận không phải lỗi (tab Chrome cũ).
 - 16/12 Giao diện: viên chọn trong `Segmented` (có khay) bo 7px, đồng tâm với khay 10px/đệm 3px. `typecheck`, eslint sạch.
 

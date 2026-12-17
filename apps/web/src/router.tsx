@@ -84,10 +84,32 @@ const legacy = <P extends string>(path: P, names: string[], to: string, keep: st
 const moved = <P extends string>(path: P, to: string, search?: Record<string, string>): PlainRoute<P> =>
   createRoute({ getParentRoute: () => rootRoute, path, beforeLoad: () => { throw redirect({ to: to as never, search: search as never, replace: true }); } } as never);
 
+/**
+ * The scroll boxes of the page (the Shell's box, and every box inside the page content). The router carries saved scroll positions from the page you leave to the elements at the same DOM path
+ * on the page you open (a path is the only name most boxes have), so a box scrolled on Workhub scrolled the box of Knowledge that sits at that path.
+ * Boxes in this list are not carried: a new page opens them at the top, and Back puts back what that page saved for itself. The list is read on
+ * every navigation, so it is an iterable and not a fixed array.
+ */
+let shownPath = "";
+const scrollBoxes = {
+  *[Symbol.iterator](): Iterator<() => Element> {
+    const main = document.querySelector("[data-scroll-restoration-id='shell-main']");
+    if (main) yield () => main;
+    // A change of the search params inside one page (a tab, a filter, a row opened) keeps the boxes where they are.
+    const samePage = location.pathname === shownPath;
+    shownPath = location.pathname;
+    if (samePage) return;
+    for (const el of document.querySelectorAll("#noi-dung *")) {
+      const { overflowY, overflowX } = getComputedStyle(el);
+      if (overflowY !== "visible" || overflowX !== "visible") yield () => el;
+    }
+  },
+};
+
 export const router = createRouter({
-  // Back or forward returns to the old scroll position; a new page opens at the top. The scrolling box is the Shell's (data-scroll-restoration-id).
+  // Back or forward returns to the old scroll position; a new page opens at the top (every scroll box, see scrollBoxes).
   scrollRestoration: true,
-  scrollToTopSelectors: ["[data-scroll-restoration-id='shell-main']"],
+  scrollToTopSelectors: scrollBoxes as never,
   routeTree: rootRoute.addChildren([
     r("/", Home),
     r("/dang-nhap", LoginPage),
