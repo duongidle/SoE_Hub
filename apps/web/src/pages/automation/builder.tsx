@@ -419,7 +419,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
           <div className="relative min-h-0 flex-1 overflow-hidden bg-workspace">
             {trig ? (
               <>
-                <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}-${trayOpen}`} inset={trayOpen ? 0 : STORY_W + 32} /></div>
+                <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} foldKey={id} focus={jump} fitKey={`${sidePanel}-${!!result}-${trayOpen}`} inset={trayOpen ? 0 : STORY_W + 32} /></div>
                 {!trayOpen && <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs", status: "failed" })} />}
                 {result && (
                   <div className={cn("absolute right-4 top-4 z-10 flex min-h-10 flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-4 py-1.5 text-sm shadow-surface", trayOpen ? "left-4" : "left-[292px]")} data-testid="test-banner" role="status">

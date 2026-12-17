@@ -1,7 +1,7 @@
-import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, getSmoothStepPath, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, getSmoothStepPath, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Ban, Check, Circle, CircleAlert, ClipboardPaste, Copy, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { Ban, Check, ChevronDown, Circle, CircleAlert, ClipboardPaste, Copy, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
@@ -12,7 +12,8 @@ import { NodeIcon, toneOf } from "./meta";
 import { labelOf } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
-import { defOf, END_H, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W, slotsOf, subtreeOf, type Slot, type SlotState } from "./model";
+import { defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
+import { usePrefersReducedMotion, useFolded, useSlide } from "./canvas-motion";
 
 export { GROUP_TONE, toneOf } from "./meta";
 
@@ -49,7 +50,9 @@ export interface CanvasApi {
   trayOpen?: boolean;
   onToggleTray?: () => void;
 }
-type CanvasCtx = CanvasApi & { numbers: Map<string, number> };
+type CanvasCtx = CanvasApi & { numbers: Map<string, number>; folded: Set<string>; toggleFold: (id: string) => void; remembered: { current: Map<string, Remembered> } };
+/** What a removed step looked like, so its card can fade out after the flow forgot it. */
+interface Remembered { title: string; type: string; group: string }
 const Ctx = createContext<CanvasCtx | null>(null);
 const useCanvas = (): CanvasCtx => {
   const c = useContext(Ctx);
@@ -85,6 +88,8 @@ function StepCard({ id }: NodeProps) {
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   const draggable = !c.readOnly && !isTrigger && !!c.onMoveTo && !!c.slotsFor;
+  const canFold = slotsOf(c.catalog, node.type).length > 1 && subtreeOf(c.flow, id).size > 1;
+  const isFolded = c.folded.has(id);
   return (
     <div
       data-testid="flow-node"
@@ -147,8 +152,59 @@ function StepCard({ id }: NodeProps) {
           </Menu>
         </span>
       )}
+      {canFold && (
+        <Tip label={isFolded ? "Mở nhánh" : "Gập nhánh"}>
+          <button
+            type="button"
+            data-testid="node-fold"
+            aria-expanded={!isFolded}
+            aria-label={isFolded ? `Mở nhánh của bước ${title}` : `Gập nhánh của bước ${title}`}
+            onClick={(e) => { e.stopPropagation(); c.toggleFold(id); }}
+            className="nodrag nopan absolute -bottom-3 left-1/2 z-10 inline-flex size-6 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:border-primary-border hover:text-primary"
+          >
+            <ChevronDown size={14} aria-hidden className={cn("transition-transform duration-200", isFolded && "-rotate-90")} />
+          </button>
+        </Tip>
+      )}
       <Handle type="source" position={Position.Bottom} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
     </div>
+  );
+}
+
+/** A step that was just removed: its card fades out (the flow has already forgotten it, so only its title and kind are drawn). */
+function GhostCard({ id }: NodeProps) {
+  const c = useCanvas();
+  const r = c.remembered.current.get(id);
+  if (!r) return null;
+  const tone = toneOf(r.group);
+  return (
+    <div style={{ width: NODE_W, height: NODE_H }} className="pointer-events-none rounded-[14px] border border-border-soft bg-card shadow-surface">
+      <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
+      <div className="flex items-start gap-3 px-3 py-3">
+        <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", tone.tile)}><NodeIcon type={r.type} group={r.group} size={18} /></span>
+        <span className="mt-1.5 truncate text-sm font-semibold text-foreground">{r.title}</span>
+      </div>
+      <Handle type="source" position={Position.Bottom} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
+    </div>
+  );
+}
+
+/** "3 bước đã gập": the branches of a folded step; a click opens them again. */
+function FoldPill({ data }: NodeProps) {
+  const c = useCanvas();
+  const d = data as { parent: string; count: number };
+  return (
+    <button
+      type="button"
+      data-testid="fold-pill"
+      onClick={(e) => { e.stopPropagation(); c.toggleFold(d.parent); }}
+      style={{ width: FOLD_W, height: END_H }}
+      className="nopan flex items-center justify-center gap-1.5 rounded-full border border-dashed border-border bg-card text-xs font-medium text-muted-foreground shadow-sm hover:border-primary-border hover:text-primary"
+    >
+      <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
+      <ChevronDown size={12} aria-hidden className="-rotate-90" />
+      {d.count} bước đã gập
+    </button>
   );
 }
 
@@ -162,9 +218,17 @@ function EndPill() {
 }
 
 /** The "+" on an edge: asks the builder to open the step list in the side panel for this slot. */
-function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; walked?: boolean; dashed?: boolean }>>) {
+function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; walked?: boolean; dashed?: boolean; toEnd?: boolean }>>) {
   const c = useCanvas();
-  const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 12 });
+  const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 28 });
+  const calm = usePrefersReducedMotion();
+  // The "+" shows when the pointer is on the line (or the "+" itself), while its step list is open, for keyboard focus, on a touch screen, and at the end of a branch (where the next step goes).
+  const [hot, setHot] = useState(false);
+  const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enter = (): void => { if (leave.current) clearTimeout(leave.current); setHot(true); };
+  const out = (): void => { leave.current = setTimeout(() => setHot(false), 120); };
+  useEffect(() => () => { if (leave.current) clearTimeout(leave.current); }, []);
+  const addable = data?.slot !== FOLD_SLOT;
   const branch = data?.branch ?? null;
   const on = !!data && c.adding?.parent === data.parent && c.adding.slot === data.slot;
   const drag = useDrag();
@@ -173,8 +237,14 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   return (
     <>
       <BaseEdge id={id} path={path} style={{ stroke: data?.walked ? "var(--color-ok-dot)" : "var(--color-border)", strokeWidth: data?.walked ? 2 : 1.5, ...(data?.dashed ? { strokeDasharray: "5 4" } : {}) }} />
+      {addable && !c.readOnly && !drag && <path d={path} fill="none" stroke="transparent" strokeWidth={28} style={{ pointerEvents: "stroke" }} onMouseEnter={enter} onMouseLeave={out} />}
+      {data?.walked && !calm && (
+        <circle r={4} fill="var(--color-ok-dot)" data-testid="edge-run-dot" style={{ filter: "drop-shadow(0 0 3px var(--color-ok-dot))" }}>
+          <animateMotion dur="1.6s" repeatCount="indefinite" path={path} />
+        </circle>
+      )}
       <EdgeLabelRenderer>
-        <div className="nodrag nopan absolute flex items-center gap-1.5" style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}>
+        <div className="nodrag nopan absolute flex items-center gap-1.5" onMouseEnter={enter} onMouseLeave={out} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}>
           {branch && <span className="rounded-full border border-border-soft bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="branch-label">{branch}</span>}
           {zone && drag ? (
             <span
@@ -192,8 +262,8 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
             >
               {zone.ok ? (drag.mode === "pick" ? "Đặt vào đây" : "Thả vào đây") : <Ban size={12} aria-label="Không thả được" />}
             </span>
-          ) : !c.readOnly && data && (
-            <button type="button" aria-label="Thêm bước vào đây" data-testid="edge-plus" onClick={() => c.onAdd(data.parent, data.slot)} className={cn("inline-flex size-6 items-center justify-center rounded-full border bg-card shadow-sm hover:border-primary-border hover:text-primary", on ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground" : "border-border text-muted-foreground")}>
+          ) : !c.readOnly && data && addable && (
+            <button type="button" aria-label="Thêm bước vào đây" data-testid="edge-plus" onClick={() => c.onAdd(data.parent, data.slot)} className={cn("inline-flex size-6 items-center justify-center rounded-full border bg-card shadow-sm transition-[opacity,transform] duration-150 hover:border-primary-border hover:text-primary focus-visible:opacity-100 [@media(hover:none)]:opacity-100", hot || on || data.toEnd ? "scale-100 opacity-100" : "scale-75 opacity-0", on ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground" : "border-border text-muted-foreground")}>
               <Plus size={13} aria-hidden />
             </button>
           )}
@@ -260,15 +330,76 @@ function DragEffects({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
 const MIN_ZOOM = 0.8;
 /** Width kept free on the left for the zoom buttons. */
 const GUTTER = 56;
-const nodeTypes = { step: StepCard, end: EndPill };
+const nodeTypes = { step: StepCard, end: EndPill, fold: FoldPill, ghost: GhostCard };
 const edgeTypes = { plus: PlusEdge };
 
-function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string; wrap: RefObject<HTMLDivElement | null>; inset: number }) {
+/** The minimap: only when part of the flow is out of the frame. Colours come from the theme tokens. */
+function FlowMap({ placed, wrap }: { placed: Placed[]; wrap: RefObject<HTMLDivElement | null> }) {
+  const { x: tx, y: ty, zoom } = useViewport();
+  const w = wrap.current?.clientWidth ?? 0;
+  const h = wrap.current?.clientHeight ?? 0;
+  if (!w || !h || placed.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of placed) {
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x + (p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96));
+    maxY = Math.max(maxY, p.y + (p.kind === "step" ? NODE_H : END_H));
+  }
+  const out = minX * zoom + tx < 0 || minY * zoom + ty < 0 || maxX * zoom + tx > w || maxY * zoom + ty > h;
+  if (!out) return null;
+  return (
+    <MiniMap
+      pannable
+      zoomable
+      position="bottom-right"
+      ariaLabel="Bản đồ thu nhỏ của luồng"
+      style={{ width: 168, height: 120, margin: 16, background: "var(--color-card)", border: "1px solid var(--color-border-soft)", borderRadius: 12, boxShadow: "var(--shadow-surface)" }}
+      nodeColor="var(--color-primary-border)"
+      nodeBorderRadius={3}
+      maskColor="color-mix(in srgb, var(--color-foreground) 8%, transparent)"
+      maskStrokeColor="var(--color-primary)"
+      maskStrokeWidth={1}
+    />
+  );
+}
+
+function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string; wrap: RefObject<HTMLDivElement | null>; inset: number; foldKey?: string }) {
   const rf = useReactFlow();
-  const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog), [api.flow, api.catalog]);
-  const nodes: Node[] = useMemo(() => placed.map((p) => ({ id: p.id, type: p.kind, position: { x: p.x, y: p.y }, data: {}, draggable: false, selectable: false, connectable: false, ...(p.kind === "step" ? { style: { width: NODE_W } } : {}) })), [placed]);
-  const edges: Edge[] = useMemo(() => links.map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null, walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target) } })), [links, api.walked, api.trial]);
-  const numbers = useMemo(() => { const m = new Map<string, number>(); let n = 0; for (const p of placed) if (p.kind === "step") m.set(p.id, n++); return m; }, [placed]);
+  const { folded, toggle: toggleFold, open: openFolds } = useFolded(foldKey);
+  const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog, folded), [api.flow, api.catalog, folded]);
+  const placedRef = useRef(placed);
+  useEffect(() => { placedRef.current = placed; });
+  // A step the person is looking at (chosen, or jumped to) is never left inside a fold.
+  const wanted = focus?.id ?? api.selected;
+  useEffect(() => {
+    if (!wanted || folded.size === 0) return;
+    const hide = [...folded].filter((f) => f !== wanted && subtreeOf(api.flow, f).has(wanted));
+    if (hide.length) openFolds(hide);
+  }, [wanted, folded, api.flow, openFolds]);
+  const remembered = useRef(new Map<string, Remembered>());
+  useEffect(() => {
+    for (const p of placed) if (p.kind === "step") {
+      const n = api.flow.nodes.find((x) => x.id === p.id);
+      if (n) remembered.current.set(p.id, { title: api.title(p.id), type: n.type, group: defOf(api.catalog, n.type)?.group ?? "logic" });
+    }
+  });
+  const shown = useSlide(placed);
+  const nodes: Node[] = useMemo(() => shown.map((p) => ({
+    id: p.id,
+    type: p.exiting && p.kind === "step" ? "ghost" : p.kind,
+    position: { x: p.x, y: p.y },
+    data: p.kind === "fold" ? { parent: p.parent, count: p.count } : {},
+    draggable: false,
+    selectable: false,
+    connectable: false,
+    ...(p.kind === "step" ? { style: { width: NODE_W, ...(p.alpha < 1 ? { opacity: p.alpha } : {}) } } : p.alpha < 1 ? { style: { opacity: p.alpha } } : {}),
+  })), [shown]);
+  const edges: Edge[] = useMemo(() => links.filter((l) => shown.some((s) => s.id === l.target)).map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: HANDLE_LABEL[l.slot] ?? null, walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target), toEnd: l.target.startsWith("end:") } })), [links, shown, api.walked, api.trial]);
+  const numbers = useMemo(() => stepNumbers(api.flow, api.catalog), [api.flow, api.catalog]);
   const count = api.flow.nodes.length;
   const fitted = useRef(false);
   const lastCount = useRef(count);
@@ -280,7 +411,9 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
   useEffect(() => {
     const tm = setTimeout(() => {
       const el = wrap.current;
-      const nodesNow = rf.getNodes();
+      // Where the cards are going (they may still be sliding there), without the ones that are fading out.
+      const goal = new Map(placedRef.current.map((p) => [p.id, p]));
+      const nodesNow = rf.getNodes().filter((n) => goal.has(n.id)).map((n) => ({ ...n, position: { x: goal.get(n.id)!.x, y: goal.get(n.id)!.y } }));
       const initial = !fitted.current;
       fitted.current = true;
       const duration = initial ? 0 : 200;
@@ -323,7 +456,7 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
     if (focus) void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1, padding: 1.4 });
   }, [focus, rf]);
   return (
-    <Ctx.Provider value={{ ...api, numbers }}>
+    <Ctx.Provider value={{ ...api, numbers, folded, toggleFold, remembered }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -336,6 +469,8 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
         minZoom={0.3}
         maxZoom={1.5}
         panOnScroll
+        zoomOnPinch
+        zoomActivationKeyCode={["Control", "Meta"]}
         zoomOnDoubleClick={false}
         onNodeClick={(_, n) => { if (n.type === "step") api.onSelect(n.id); }}
         onPaneClick={() => api.onSelect(null)}
@@ -343,6 +478,7 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
         aria-label="Luồng automation"
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--color-border)" />
+        <FlowMap placed={placed} wrap={wrap} />
         <ZoomBar trayOpen={api.trayOpen} onToggleTray={api.onToggleTray} />
         <DragEffects wrap={wrap} />
       </ReactFlow>
@@ -355,12 +491,12 @@ export interface FocusRequest {
   id: string;
   n: number;
 }
-export function FlowCanvas({ api, focus, fitKey = "", inset = 0 }: { api: CanvasApi; focus: FocusRequest | null; /** A change of this value fits the picture again (the side panel opens or closes). */ fitKey?: string; /** Width of a card laid over the left of the canvas; the picture is fitted to the right of it. */ inset?: number }): ReactNode {
+export function FlowCanvas({ api, focus, fitKey = "", inset = 0, foldKey }: { api: CanvasApi; /** The automation (or run) this picture belongs to: what is folded is kept on this machine under it. */ foldKey?: string; focus: FocusRequest | null; /** A change of this value fits the picture again (the side panel opens or closes). */ fitKey?: string; /** Width of a card laid over the left of the canvas; the picture is fitted to the right of it. */ inset?: number }): ReactNode {
   const wrap = useRef<HTMLDivElement>(null);
   return (
     <div ref={wrap} className="h-full min-h-[420px] w-full" data-testid="flow-canvas">
       <ReactFlowProvider>
-        <Inner api={api} focus={focus} fitKey={fitKey} wrap={wrap} inset={inset} />
+        <Inner api={api} focus={focus} fitKey={fitKey} wrap={wrap} inset={inset} foldKey={foldKey} />
       </ReactFlowProvider>
     </div>
   );

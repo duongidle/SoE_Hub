@@ -27,7 +27,7 @@ export function FlowViewer({ flow, catalog, automationId }: { flow: Flow; catalo
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft">
       <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden bg-workspace">
-        {triggerOf(flow) ? <FlowCanvas api={api} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
+        {triggerOf(flow) ? <FlowCanvas api={api} foldKey={automationId} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
       </div>
       {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} number={stepNumbers(flow, catalog).get(node.id) ?? null} sample={null} onChangeSample={noop} step={null} onTestNode={noop} testing={false} tab={tab} onTab={setTab} />}
     </div>

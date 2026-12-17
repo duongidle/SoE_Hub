@@ -138,7 +138,7 @@ export function RunDetailPage() {
       {canvasApi && flow && triggerOf(flow) ? (
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-card border border-border-soft bg-workspace" data-testid="run-canvas">
-            <FlowCanvas api={canvasApi} focus={null} />
+            <FlowCanvas api={canvasApi} foldKey={run.automation_id} focus={null} />
           </div>
           {node && <StepsPanel nodeId={node.id} title={nodeTitle} steps={run.steps.filter((s) => s.node_id === node.id)} flow={flow} lk={lk} onClose={() => setSel(null)} />}
         </div>

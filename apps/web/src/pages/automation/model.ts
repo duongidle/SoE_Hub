@@ -226,16 +226,22 @@ export const NODE_H = 88;
 export const COL_GAP = 56;
 export const ROW_GAP = 80;
 export const END_H = 32;
+export const FOLD_W = 148;
+/** The slot name of the edge that leads to a fold pill (not a place a step can be added to). */
+export const FOLD_SLOT = "fold";
+const NONE: ReadonlySet<string> = new Set();
 const TOP = 16;
 
 export interface Placed {
   id: string;
-  kind: "step" | "end";
+  kind: "step" | "end" | "fold";
   x: number;
   y: number;
   /** For an end marker: the slot it closes. */
   parent?: string;
   slot?: string;
+  /** For a fold pill: how many steps are hidden under the folded step. */
+  count?: number;
 }
 export interface Link {
   id: string;
@@ -246,22 +252,23 @@ export interface Link {
 }
 
 /** The width of a subtree in columns: a branching node is as wide as its branches side by side. */
-function widthOf(flow: Flow, cat: Catalog | undefined, kids: Kids, byId: Map<string, FlowNode>, id: string): number {
+function widthOf(flow: Flow, cat: Catalog | undefined, kids: Kids, byId: Map<string, FlowNode>, id: string, folded: ReadonlySet<string>): number {
   const n = byId.get(id);
-  if (!n) return 1;
+  if (!n || folded.has(id)) return 1;
   const slots = slotsOf(cat, n.type);
   if (slots.length === 1 && slots[0] === NO_HANDLE) {
     const c = kids.get(id)?.get(NO_HANDLE);
-    return c ? widthOf(flow, cat, kids, byId, c) : 1;
+    return c ? widthOf(flow, cat, kids, byId, c, folded) : 1;
   }
   return slots.reduce((sum, s) => {
     const c = kids.get(id)?.get(s);
-    return sum + (c ? widthOf(flow, cat, kids, byId, c) : 1);
+    return sum + (c ? widthOf(flow, cat, kids, byId, c, folded) : 1);
   }, 0);
 }
 
 /** A simple tree layout: the trigger on top, plain steps one under the other, the branches of a node in side-by-side columns. */
-export function layoutFlow(flow: Flow, cat: Catalog | undefined): { placed: Placed[]; links: Link[] } {
+/** `folded`: branching steps whose branches are shown as one pill ("N bước đã gập"); the flow itself is not changed. */
+export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: ReadonlySet<string> = NONE): { placed: Placed[]; links: Link[] } {
   const placed: Placed[] = [];
   const links: Link[] = [];
   const trigger = triggerOf(flow);
@@ -275,13 +282,19 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined): { placed: Plac
     seen.add(id);
     const n = byId.get(id);
     if (!n) return;
-    const w = widthOf(flow, cat, kids, byId, id);
+    const w = widthOf(flow, cat, kids, byId, id, folded);
     placed.push({ id, kind: "step", x: (left + w / 2 - 0.5) * COL, y: top });
     const slots = slotsOf(cat, n.type);
+    if (folded.has(id) && slots.length > 1 && kids.get(id)?.size) {
+      const pill = `fold:${id}`;
+      placed.push({ id: pill, kind: "fold", x: (left + w / 2 - 0.5) * COL + (NODE_W - FOLD_W) / 2, y: top + NODE_H + ROW_GAP, parent: id, count: subtreeOf(flow, id).size - 1 });
+      links.push({ id: `${id}:fold`, source: id, target: pill, parent: id, slot: FOLD_SLOT });
+      return;
+    }
     let at = left;
     for (const s of slots) {
       const c = kids.get(id)?.get(s);
-      const cw = c ? widthOf(flow, cat, kids, byId, c) : 1;
+      const cw = c ? widthOf(flow, cat, kids, byId, c, folded) : 1;
       const childTop = top + NODE_H + ROW_GAP;
       if (c && byId.has(c)) {
         links.push({ id: `${id}:${s}`, source: id, target: c, parent: id, slot: s });
