@@ -77,7 +77,7 @@ function CardValue({ segs }: { segs: Seg[] }) {
 }
 
 /** What the foot of a card says on the right: the result of a run, or the first thing the step still lacks. */
-function FootState({ mark, tr, issue }: { mark: RunMark | undefined; tr: NodeTrial | undefined; issue: string | null }) {
+function FootState({ mark, tr }: { mark: RunMark | undefined; tr: NodeTrial | undefined }) {
   const ok = "text-ok";
   const bad = "text-bad";
   if (tr) {
@@ -88,7 +88,6 @@ function FootState({ mark, tr, issue }: { mark: RunMark | undefined; tr: NodeTri
     const Icon = mark === "succeeded" ? Check : mark === "failed" ? X : Circle;
     return <span data-testid="node-mark" data-mark={mark} className={cn("inline-flex min-w-0 items-center gap-1 font-medium", mark === "succeeded" ? ok : mark === "failed" ? bad : "text-muted-foreground")}><Icon size={12} aria-hidden className="shrink-0" />{RUN_LABEL[mark] ?? String(mark)}</span>;
   }
-  if (issue) return <span data-testid="node-issue" className="inline-flex min-w-0 items-center gap-1 font-medium text-bad"><CircleAlert size={12} aria-hidden className="shrink-0" /><span className="truncate">{issue}</span></span>;
   return <span className="inline-flex items-center gap-1 text-muted-foreground"><Circle size={12} aria-hidden className="shrink-0" />Chưa thử</span>;
 }
 
@@ -175,8 +174,19 @@ function StepCard({ id }: NodeProps) {
           </div>
         </Tip>
         <div className="mt-auto flex items-center justify-between gap-2 rounded-b-[13px] border-t border-border-soft px-3 text-xs" style={{ height: CARD_FOOT }}>
-          <span data-testid="step-group" className={cn("shrink-0 truncate text-xs font-semibold uppercase tracking-wide", tone.text)}>{groupLabel}</span>
-          <FootState mark={mark} tr={tr} issue={showIssue ? `${lines[0] ?? bad[0]!.message}${lines.length > 1 ? ` (+${lines.length - 1})` : ""}` : null} />
+          {showIssue ? (
+            // A config error takes the whole foot (the group tag steps aside): the first line is cut with "…", the rest is a "+N".
+            <span data-testid="node-issue" title={[...lines, ...(lines.length ? [] : [bad[0]!.message])].join("\n")} className="inline-flex min-w-0 flex-1 items-center gap-1 font-medium text-bad">
+              <CircleAlert size={12} aria-hidden className="shrink-0" />
+              <span className="min-w-0 truncate">{lines[0] ?? bad[0]!.message}</span>
+              {lines.length > 1 && <span className="shrink-0 rounded-full bg-bad-bg px-1.5 text-[11px] leading-[18px]">+{lines.length - 1}</span>}
+            </span>
+          ) : (
+            <>
+              <span data-testid="step-group" className={cn("shrink-0 truncate text-xs font-semibold uppercase tracking-wide", tone.text)}>{groupLabel}</span>
+              <FootState mark={mark} tr={tr} />
+            </>
+          )}
         </div>
       </div>
       {!c.readOnly && (
@@ -265,7 +275,7 @@ function LoopFrameBox({ data }: NodeProps) {
 function EndPill({ data }: NodeProps) {
   if ((data as { tail?: boolean }).tail) {
     return (
-      <div style={{ width: 8, height: 8 }} data-testid="flow-tail" className="rounded-full bg-gray-dot/50">
+      <div style={{ width: 2, height: 2 }} data-testid="flow-tail" aria-hidden>
         <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
       </div>
     );

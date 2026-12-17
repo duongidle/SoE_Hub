@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { formatClock, formatUpcoming, formatWhen } from "@/lib/format-date";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
+import { useConfirmedStatus } from "./confirm-pause";
 import { attentionCount, AU, auKeys, getAutomation, listAutomations, setStatus, useAttention, useCatalog, useHealth, useTemplateList, type AutoDetail, type AutoSummary, type TemplateInfo } from "./api";
 import { ChainLine, TriggerCell } from "./chain";
 import { FailedCard, PausedCard } from "./attention";
@@ -128,6 +129,7 @@ export function AutomationListPage() {
   const health = useHealth().data;
   const refresh = () => { void qc.invalidateQueries({ queryKey: [AU, "list"] }); void qc.invalidateQueries({ queryKey: auKeys.health }); };
   const toggle = useMutation({ mutationFn: (a: AutoSummary) => setStatus(a.id, a.status === "active" ? "paused" : "active"), onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: auKeys.attention }); }, onError: (e) => notify.error(errorMessage(e)) });
+  const confirmStatus = useConfirmedStatus<AutoSummary>((_to, a) => toggle.mutate(a), toggle.isPending);
   const dup = useMutation({ mutationFn: (a: AutoSummary) => api<AutoDetail>("POST", `/automations/${a.id}/duplicate`, {}), onSuccess: (d) => { notify.ok("Đã nhân bản"); void nav({ to: "/automation/$id", params: { id: d.id } }); }, onError: (e) => notify.error(errorMessage(e)) });
   const rm = useMutation({
     mutationFn: async (a: AutoSummary) => api("DELETE", `/automations/${a.id}?version=${(await getAutomation(a.id)).version}`),
@@ -192,7 +194,7 @@ export function AutomationListPage() {
           {draft ? (
             <Tip label="Phát hành để bật"><span onClick={() => void nav({ to: "/automation/$id", params: { id: a.id } })} className="cursor-pointer"><Switch checked={false} onChange={() => undefined} disabled label={<span className="sr-only">Bật/Tắt {a.name}</span>} testid="row-switch" className="!min-h-0 !items-center !justify-center !gap-0 !py-0" /></span></Tip>
           ) : (
-            <Switch checked={a.status === "active"} onChange={() => toggle.mutate(a)} disabled={toggle.isPending} label={<span className="sr-only">Bật/Tắt {a.name}</span>} testid="row-switch" className="!min-h-0 !items-center !justify-center !gap-0 !py-0" />
+            <Switch checked={a.status === "active"} onChange={(v) => confirmStatus.request(a.name, v ? "active" : "paused", a)} disabled={toggle.isPending} label={<span className="sr-only">Bật/Tắt {a.name}</span>} testid="row-switch" className="!min-h-0 !items-center !justify-center !gap-0 !py-0" />
           )}
         </span>
         <span role="cell" className="relative z-10">
@@ -280,6 +282,7 @@ export function AutomationListPage() {
       )}
       {all.length > 0 && <QuickStart templates={tpl.data ?? []} />}
       {creating && <CreateDialog initialKind={scope === "tree" && tree ? "tree" : "personal"} onClose={() => setCreating(false)} />}
+      {confirmStatus.dialog}
       {del && <ConfirmDialog title="Xoá automation" message={`Xoá "${del.name}"? Các lượt chạy cũ vẫn còn trong lịch sử.`} confirmLabel="Xoá" busy={rm.isPending} onConfirm={() => rm.mutate(del)} onClose={() => setDel(null)} />}
     </div>
   );

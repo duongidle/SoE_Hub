@@ -243,7 +243,8 @@ export function cardHeight(rows: number, more: boolean, titleLines = 1): number 
 /** The height of a card that holds nothing but its head and foot: what a step without a known height is given. */
 export const NODE_H = cardHeight(0, false);
 export const COL_GAP = 56;
-export const ROW_GAP = 80;
+/** The one vertical rhythm: the room between two cards in a row (the "+" sits in the middle), everywhere (plain flow, in a loop, under a loop frame). */
+export const ROW_GAP = 64;
 export const END_H = 32;
 export const FOLD_W = 148;
 /** The slot name of the edge that leads to a fold pill (not a place a step can be added to). */
@@ -267,7 +268,7 @@ export interface Placed {
   tail?: boolean;
 }
 /** The box of a placed thing. */
-export const boxOf = (p: { kind: "step" | "end" | "fold"; h?: number; tail?: boolean }): { w: number; h: number } => (p.kind === "end" && p.tail ? { w: 8, h: 8 } : { w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96, h: p.kind === "step" ? p.h ?? NODE_H : END_H });
+export const boxOf = (p: { kind: "step" | "end" | "fold"; h?: number; tail?: boolean }): { w: number; h: number } => (p.kind === "end" && p.tail ? { w: 2, h: 2 } : { w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96, h: p.kind === "step" ? p.h ?? NODE_H : END_H });
 export interface Link {
   id: string;
   source: string;
@@ -281,9 +282,11 @@ export interface Link {
  * The steps after the loop ("done" branch) hang under the frame, on the same axis. `FRAME_PAD` is the room around what is inside, `FRAME_TOP` the room above the loop's card (the tag "Lặp" sits on the border).
  */
 export const FRAME_PAD = 20;
-export const FRAME_TOP = 30;
-/** The end of a body is a small dot (a loop does not "end" there: it goes back to the start). */
-export const TAIL = 8;
+export const FRAME_TOP = 28;
+/** The room between the last card of a loop body and the bottom border of its frame (the "+" sits in the middle; the line ends on the border). */
+export const TAIL_GAP = 48;
+/** The end of a body is not drawn (a loop does not "end" there): an invisible point on the bottom border of the frame, where the line of the "+" stops. */
+export const TAIL = 2;
 export interface LoopFrame {
   id: string;
   loop: string;
@@ -321,10 +324,12 @@ export function loopFrames(flow: Flow, placed: readonly Boxed[]): LoopFrame[] {
       x1 = Math.max(x1, x + w);
       y1 = Math.max(y1, y + h);
     };
-    for (const p of mine) take(p.x, p.y, sizeOf(p).w, sizeOf(p).h);
+    // The invisible end of the body sits ON the bottom border, so nothing is added under it.
+    const onBorder = (p: Boxed): boolean => p.kind === "end" && !!p.tail;
+    for (const p of mine) take(p.x, p.y, sizeOf(p).w, onBorder(p) ? 0 : sizeOf(p).h);
     for (const f of out) if (l.body.has(f.loop)) take(f.x, f.y, f.w, f.h);
     const own = placed.find((p) => p.id === l.id)!;
-    out.push({ id: `loop:${l.id}`, loop: l.id, x: x0 - FRAME_PAD, y: own.y - FRAME_TOP, w: x1 - x0 + 2 * FRAME_PAD, h: y1 - own.y + FRAME_TOP + FRAME_PAD });
+    out.push({ id: `loop:${l.id}`, loop: l.id, x: x0 - FRAME_PAD, y: own.y - FRAME_TOP, w: x1 - x0 + 2 * FRAME_PAD, h: y1 - own.y + FRAME_TOP + (mine.some((p) => onBorder(p) && p.y === y1) ? 0 : FRAME_PAD) });
   }
   return out;
 }
@@ -366,14 +371,16 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: Readonl
   const byId = nodeMap(flow);
   const COL = NODE_W + COL_GAP;
   const seen = new Set<string>();
+  const body0 = (id: string): boolean => { const b = kids.get(id)?.get("body"); return !!b && byId.has(b); };
   const wOf = (id: string): number => widthOf(flow, cat, kids, byId, id, folded);
   /** An open end of a slot: "Kết thúc" at the end of the flow, a dot at the end of a loop body. */
-  const endAt = (parent: string, slot: string, axis: number, top: number, tail: boolean): number => {
+  const endAt = (parent: string, slot: string, axis: number, base: number, tail: boolean): number => {
+    const top = base + (tail ? TAIL_GAP : ROW_GAP);
     const endId = `end:${parent}:${slot}`;
     const size = tail ? TAIL : 96;
     placed.push({ id: endId, kind: "end", x: axis + (NODE_W - size) / 2, y: top, parent, slot, ...(tail ? { tail: true } : {}) });
     links.push({ id: `${parent}:${slot}`, source: parent, target: endId, parent, slot });
-    return top + (tail ? TAIL : END_H);
+    return top + (tail ? 0 : END_H);
   };
   /** Places a step and everything under it; returns the lowest y of what was placed. `tail`: inside the body of a loop. */
   const put = (id: string, left: number, top: number, tail: boolean): number => {
@@ -386,21 +393,23 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: Readonl
     placed.push({ id, kind: "step", x: axis, y: top, h: own });
     const childTop = top + own + ROW_GAP;
     if (n.type === "logic.loop") {
+      // The body ends on the bottom border of the frame (the "+" in the middle of the last line); a folded loop is framed around its card with the usual padding.
+      const open = !folded.has(id) || !body0(id);
       const body = kids.get(id)?.get("body");
       const done = kids.get(id)?.get("done");
       let inner = top + own;
-      if (!folded.has(id) || !body || !byId.has(body)) {
+      if (open) {
         if (body && byId.has(body)) {
           links.push({ id: `${id}:body`, source: id, target: body, parent: id, slot: "body" });
           inner = put(body, left + (w - wOf(body)) / 2, childTop, true);
-        } else inner = endAt(id, "body", axis, childTop, true);
+        } else inner = endAt(id, "body", axis, top + own, true);
       }
-      const doneTop = inner + FRAME_PAD + ROW_GAP;
+      const doneTop = inner + (open ? 0 : FRAME_PAD) + ROW_GAP;
       if (done && byId.has(done)) {
         links.push({ id: `${id}:done`, source: id, target: done, parent: id, slot: "done" });
         return put(done, left + (w - wOf(done)) / 2, doneTop, tail);
       }
-      return endAt(id, "done", axis, doneTop, tail);
+      return endAt(id, "done", axis, doneTop - ROW_GAP, tail);
     }
     const slots = slotsOf(cat, n.type);
     if (folded.has(id) && slots.length > 1 && kids.get(id)?.size) {
@@ -417,7 +426,7 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: Readonl
       if (c && byId.has(c)) {
         links.push({ id: `${id}:${s}`, source: id, target: c, parent: id, slot: s });
         low = Math.max(low, put(c, at, childTop, tail));
-      } else low = Math.max(low, endAt(id, s, (at + cw / 2 - 0.5) * COL, childTop, tail));
+      } else low = Math.max(low, endAt(id, s, (at + cw / 2 - 0.5) * COL, top + own, tail));
       at += cw;
     }
     return low;

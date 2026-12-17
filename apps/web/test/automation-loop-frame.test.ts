@@ -1,7 +1,7 @@
 import type { Flow } from "@soe/shared";
 import { describe, expect, it } from "vitest";
 import type { Catalog } from "@/pages/automation/api";
-import { boxOf, cardHeight, END_H, foldScope, FRAME_PAD, FRAME_TOP, layoutFlow, loopFrames, NODE_H, ROW_GAP, TAIL } from "@/pages/automation/model";
+import { boxOf, cardHeight, END_H, foldScope, FRAME_PAD, FRAME_TOP, layoutFlow, loopFrames, NODE_H, ROW_GAP, TAIL, TAIL_GAP } from "@/pages/automation/model";
 
 const def = (type: string, group: string, handles: unknown[] = []) => ({ type, group, label: type, description: "", handles, on_error: true, retryable: false, config_schema: null, output_fields: [] });
 const catalog = { groups: [], limits: { max_nodes: 50 }, operations: [], nodes: [def("trigger.manual", "trigger"), def("logic.loop", "logic", ["body", "done"]), def("logic.condition", "logic", ["true", "false"]), def("notify.send", "notify")] } as unknown as Catalog;
@@ -61,7 +61,8 @@ describe("loop layout and frames", () => {
     const tail = placed.find((p) => p.kind === "end" && p.parent === "b")!;
     expect(tail.tail).toBe(true);
     expect(f!.y).toBe(at("L").y - FRAME_TOP);
-    expect(f!.y + f!.h).toBe(tail.y + TAIL + FRAME_PAD);
+    expect(f!.y + f!.h).toBe(tail.y);
+    expect(tail.y).toBe(at("b").y + NODE_H + TAIL_GAP);
     // the step after the loop starts under the frame, a gap lower
     expect(at("z").y).toBe(f!.y + f!.h + ROW_GAP);
     expect(f!.y + f!.h).toBeLessThan(at("z").y);
@@ -78,7 +79,7 @@ describe("loop layout and frames", () => {
     expect(done.tail).toBeUndefined();
     expect(boxOf(done).h).toBe(END_H);
     const [f] = frames(flow);
-    expect(f!.y + f!.h).toBe(body.y + TAIL + FRAME_PAD);
+    expect(f!.y + f!.h).toBe(body.y);
     expect(done.y).toBe(f!.y + f!.h + ROW_GAP);
   });
   it("nests: the frame of the outer loop holds the frame of the inner one, indented", () => {

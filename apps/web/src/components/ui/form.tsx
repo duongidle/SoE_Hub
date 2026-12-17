@@ -218,12 +218,12 @@ export function Modal({ title, open, onClose, children, dirty, wide, maxWidth, h
 }
 
 /** Confirmation of a destructive action: the danger button is apart from the safe one. */
-export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose, busy }: { title: string; message: React.ReactNode; confirmLabel: string; onConfirm: () => void; onClose: () => void; busy?: boolean }) {
+export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose, busy, cancelLabel = "Giữ lại" }: { title: string; message: React.ReactNode; confirmLabel: string; onConfirm: () => void; onClose: () => void; busy?: boolean; cancelLabel?: string }) {
   return (
     <Modal title={title} open onClose={onClose}>
       <div className="text-sm [overflow-wrap:anywhere]">{message}</div>
       <div className="mt-5 flex flex-wrap justify-between gap-2">
-        <Button variant="secondary" onClick={onClose}>Giữ lại</Button>
+        <Button variant="secondary" onClick={onClose}>{cancelLabel}</Button>
         <Button variant="danger" loading={busy} onClick={onConfirm}>{confirmLabel}</Button>
       </div>
     </Modal>

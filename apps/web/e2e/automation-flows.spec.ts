@@ -252,6 +252,7 @@ test("(d) Manager chủ cây: automation mẫu của cây, tắt rồi bật 'Nh
   const sw = page.getByTestId("auto-switch");
   if (sample.status === "active") {
     await sw.click();
+    await page.getByRole("button", { name: "Tắt automation" }).click();
     await expect.poll(async () => (await mgr.call<{ status: string }>("GET", `/automations/${sample.id}`)).status).toBe("paused");
   }
   await sw.click();

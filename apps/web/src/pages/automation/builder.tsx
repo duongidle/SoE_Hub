@@ -16,6 +16,7 @@ import { useReportSave, type SaveState } from "@/lib/save-status";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
+import { useConfirmedStatus } from "./confirm-pause";
 import { AU, auKeys, checkPublish, getAutomation, publish, saveDraft, setStatus, testDraft, useCatalog, type AutoDetail, type PublishResult, type TestResult } from "./api";
 import { FlowCanvas, type CanvasApi, type FocusRequest, type RunMark } from "./canvas";
 import { describeNode, stepName, useLookups } from "./describe";
@@ -331,6 +332,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
     onError: (e) => notify.error(errorMessage(e)),
   });
   const cur = detail;
+  const confirmStatus = useConfirmedStatus<undefined>((to) => status.mutate(to), status.isPending);
   const del = useMutation({
     mutationFn: async () => { const fresh = await getAutomation(id); return api("DELETE", `/automations/${id}?version=${fresh.version}`); },
     onSuccess: () => { notify.ok("Đã xoá automation"); void nav({ to: "/automation" }); },
@@ -404,9 +406,10 @@ function Builder({ detail }: { detail: AutoDetail }) {
               {unpublished && <span> · có thay đổi chưa phát hành</span>}</span>
             </button>
           )}
-          {cur.status !== "draft" && <Switch checked={cur.status === "active"} onChange={(v) => status.mutate(v ? "active" : "paused")} disabled={readOnly || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Tạm dừng"} testid="auto-switch" className="!min-h-0 !items-center !py-0 !gap-2.5" />}
+          {cur.status !== "draft" && <Switch checked={cur.status === "active"} onChange={(v) => confirmStatus.request(cur.name, v ? "active" : "paused", undefined)} disabled={readOnly || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Tạm dừng"} testid="auto-switch" className="!min-h-0 !items-center !py-0 !gap-2.5" />}
         </div>
       </div>
+      {confirmStatus.dialog}
       {conflict && (
         <div role="alert" className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn sm:mx-6" data-testid="conflict">
           Bản nháp đã được sửa ở nơi khác, nên bản của bạn chưa lưu.
