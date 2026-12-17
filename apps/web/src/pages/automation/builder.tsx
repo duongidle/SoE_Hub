@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CircleAlert, Copy, Download, FlaskConical, History, MoreHorizontal, Plus, RotateCcw, Settings, Trash2 } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Copy, Download, FlaskConical, History, MoreHorizontal, Plus, RotateCcw, Settings, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_FLOW, type Flow, type FlowNode, type NodeType } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Modal, PageTitle } from "@/components/ui/form";
@@ -384,9 +384,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const panelNode = node && wide && !(picker && !readOnly) ? node : null;
   const pickerNode = picker?.kind === "change" ? flow.nodes.find((n) => n.id === picker.id) : null;
   const sidePanel = !!panelNode || (!!picker && !readOnly);
-  const failedStep = result?.steps.find((s) => s.status === "failed");
-  const failedNode = failedStep ? flow.nodes.find((n) => n.id === failedStep.node_id) : undefined;
-  const testText = result ? (result.status === "failed" ? (trial.failedNumber != null ? `Dừng ở bước ${trial.failedNumber}` : "Có bước bị lỗi") : result.status === "skipped" ? "Luồng dừng sớm" : "Các bước đều chạy xong") : "";
+  const testText = result ? (result.status === "failed" ? (trial.failedNumber != null ? `Lỗi ở bước ${trial.failedNumber}` : "Có bước bị lỗi") : result.status === "skipped" ? "Luồng dừng sớm" : "Chạy thử xong") : "";
   const sampleCard: SampleCard | null = sampleSubject ? { name: sampleSubject, source: trig?.type === "trigger.webhook" ? "Nội dung mẫu của webhook" : `Dòng mẫu của bảng ${typeof trig?.config.table_id === "string" ? lk.table(trig.config.table_id) : "…"}` } : null;
 
   return (
@@ -420,15 +418,16 @@ function Builder({ detail }: { detail: AutoDetail }) {
             {trig ? (
               <>
                 <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} foldKey={id} focus={jump} fitKey={`${sidePanel}-${!!result}-${trayOpen}`} inset={trayOpen ? 0 : STORY_W + 32} /></div>
-                {!trayOpen && <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs", status: "failed" })} />}
+                {!trayOpen && <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} onSeeRuns={() => setTab({ tab: "runs", status: "failed" })} />}
                 {result && (
-                  <div className={cn("absolute right-4 top-4 z-10 flex min-h-10 flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-4 py-1.5 text-sm shadow-surface", trayOpen ? "left-4" : "left-[292px]")} data-testid="test-banner" role="status">
-                    <span className="min-w-0 truncate">Chạy thử với <b className="font-medium">{sampleSubject ?? "dữ liệu mẫu"}</b>, không lưu dữ liệu</span>
-                    <span className={cn("shrink-0 font-medium", result.status === "failed" ? "text-bad" : "text-ok")} data-testid="test-result-text">{testText}</span>
-                    {result.reason && !failedNode && <span className="min-w-0 truncate text-xs text-muted-foreground" title={result.reason}>{result.reason}</span>}
-                    <span className="ml-auto flex shrink-0 items-center gap-1">
-                      <Button variant="ghost" className="!min-h-8 text-primary" onClick={() => run.mutate({ sample: lastSample ?? {} })} loading={run.isPending} disabled={readOnly} data-testid="test-rerun"><RotateCcw size={14} aria-hidden /> Chạy lại</Button>
-                      <Button variant="ghost" className="!min-h-8" onClick={() => { setResult(null); setPanelTab("setup"); }} data-testid="test-close">Đóng</Button>
+                  <div className="absolute left-1/2 top-3 z-10 flex h-10 max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-2 rounded-full border border-border-soft bg-card pl-3.5 pr-1.5 text-sm shadow-surface" data-testid="test-banner" role="status" title={result.reason ?? undefined}>
+                    {result.status === "failed" ? <CircleX size={16} aria-hidden className="shrink-0 text-bad" /> : <CircleCheck size={16} aria-hidden className={cn("shrink-0", result.status === "skipped" ? "text-muted-foreground" : "text-ok")} />}
+                    <span className={cn("shrink-0 font-medium", result.status === "failed" ? "text-bad" : result.status === "skipped" ? "text-foreground" : "text-ok")} data-testid="test-result-text">{testText}</span>
+                    <span className="hidden min-w-0 max-w-[220px] truncate text-muted-foreground sm:inline" title={sampleSubject ?? undefined}>{sampleSubject ?? "dữ liệu mẫu"}</span>
+                    <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">· không lưu dữ liệu</span>
+                    <span className="flex shrink-0 items-center">
+                      <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50" onClick={() => run.mutate({ sample: lastSample ?? {} })} disabled={readOnly || run.isPending} aria-label="Chạy lại" title="Chạy lại" data-testid="test-rerun"><RotateCcw size={15} aria-hidden className={run.isPending ? "animate-spin" : undefined} /></button>
+                      <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => { setResult(null); setPanelTab("setup"); }} aria-label="Đóng kết quả chạy thử" title="Đóng" data-testid="test-close"><X size={15} aria-hidden /></button>
                     </span>
                   </div>
                 )}

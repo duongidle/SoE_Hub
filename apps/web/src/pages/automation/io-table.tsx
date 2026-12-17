@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Flow } from "@soe/shared";
+import { formatDate, formatDateTime, idToPath, type Flow } from "@soe/shared";
 import { cn } from "@/lib/utils";
 import { varLabel, type Lookups } from "./describe";
 import { labelOf } from "./schema-form";
@@ -15,20 +15,24 @@ const cell = (x: unknown): string => {
   if (x == null || x === "") return "(trống)";
   if (typeof x === "boolean") return x ? "Có" : "Không";
   if (typeof x === "number") return x.toLocaleString("vi-VN");
-  if (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x) && !Number.isNaN(Date.parse(x))) return new Date(x).toLocaleString("vi-VN");
+  if (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)) return formatDate(x);
+  if (typeof x === "string" && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(x) && !Number.isNaN(Date.parse(x))) return formatDateTime(x);
   if (typeof x === "string") return x.length > 140 ? x.slice(0, 140) + "…" : x;
   if (Array.isArray(x)) return x.length === 0 ? "(danh sách trống)" : `${x.length} mục`;
   return "…";
 };
 
 /** Rows of "field - value" from an object, two levels deep; the codes of columns become their names. */
-function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookups | null, prefix = "", depth = 0): { label: string; value: string }[] {
+export interface IoRow { label: string; value: string; href?: string }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function rowsOf(v: unknown, nodeId: string | null, flow: Flow | null, lk: Lookups | null, prefix = "", depth = 0): IoRow[] {
   if (!isObj(v)) return [];
   return Object.entries(v).flatMap(([k, val]) => {
     const path = prefix + k;
     if (isObj(val) && depth < 2 && Object.keys(val).length > 0) return rowsOf(val, nodeId, flow, lk, path + ".", depth + 1);
     const raw = nodeId && flow && lk ? varLabel(flow, lk, nodeId, path).field : k;
     const label = GENERIC[raw] ?? raw;
+    if (k === "task_id" && typeof val === "string" && UUID.test(val)) return [{ label, value: "Mở việc", href: `/workhub?viec=${idToPath(val)}` }];
     return [{ label, value: cell(val) }];
   });
 }
@@ -57,7 +61,7 @@ export function IoTable({ value, nodeId, flow, lk, testid, kind }: { value: unkn
   const [raw, setRaw] = useState(false);
   if (value == null) return <p className="text-xs text-muted-foreground" data-testid={testid}>Không có dữ liệu.</p>;
   const type = flow?.nodes.find((n) => n.id === nodeId)?.type;
-  const rows = kind === "input" && lk && type ? inputRows(type, value, lk) : rowsOf(isObj(value) ? value : { "Giá trị": value }, nodeId, flow, lk);
+  const rows: IoRow[] = kind === "input" && lk && type ? inputRows(type, value, lk) : rowsOf(isObj(value) ? value : { "Giá trị": value }, nodeId, flow, lk);
   return (
     <div className="flex flex-col gap-1.5" data-testid={testid}>
       {raw ? (
@@ -67,7 +71,9 @@ export function IoTable({ value, nodeId, flow, lk, testid, kind }: { value: unkn
           {rows.map((r, i) => (
             <div key={i} className="flex gap-3 border-b border-border-soft px-3 py-1.5 last:border-b-0">
               <dt className="w-2/5 shrink-0 truncate text-muted-foreground" title={r.label}>{r.label}</dt>
-              <dd className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.value}</dd>
+              <dd className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", UUID.test(r.value) && "truncate font-mono text-xs text-muted-foreground")} title={UUID.test(r.value) ? r.value : undefined}>
+                {r.href ? <a href={r.href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline" data-testid="io-open-task">{r.value}</a> : r.value}
+              </dd>
             </div>
           ))}
         </dl>

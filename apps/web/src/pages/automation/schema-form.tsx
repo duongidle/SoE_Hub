@@ -13,6 +13,7 @@ import { conditionSegs, opInfo, plain, type Lookups } from "./describe";
 import { FormulaInput } from "./formula-input";
 import { useScope, VarInput, VarPicker } from "./variables";
 import { DateVarInput, FieldHead, ValueBox, dateKindOf, dateKindOfColumn } from "./value-box";
+import { isShown } from "./shown-when";
 
 type Obj = Record<string, unknown>;
 
@@ -26,7 +27,7 @@ const LABELS: Record<string, string> = {
   message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Mã dòng", key_column: "Cột khoá", external_id: "Mã ngoài", participants: "Người tham gia",
   email: "Email", role: "Vai trò", revenue_percent: "% doanh thu", com_percent: "% com", reference: "Nội dung chuyển khoản", payer_name: "Tên người chuyển", account_no: "Số tài khoản",
   tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Mã đợt", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
-  due_at: "Hạn", template_id: "Mẫu list", task_id: "Mã việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
+  due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Mã việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
   method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC (cần chọn Kết nối)",
   response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Giới hạn thời gian (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
   action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Mã đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp khi có nhiều thông báo", over: "Gộp khi nhiều hơn (thông báo)",
@@ -56,12 +57,6 @@ function discriminator(variants: JsonSchema[]): string | null {
   if (!first) return null;
   return Object.keys(first).find((k) => variants.every((v) => v.properties?.[k]?.const !== undefined)) ?? null;
 }
-/** Fields that only make sense for one value of a sibling field (by `type.key`): the delay waits for a span or until a time, never both. */
-const SHOWN_WHEN: Record<string, (value: Obj) => boolean> = {
-  "logic.delay.amount": (v) => v.mode === "duration",
-  "logic.delay.unit": (v) => v.mode === "duration",
-  "logic.delay.until": (v) => v.mode === "until",
-};
 
 /** A value typed once or worked out by a formula (`{ mode: "fixed" | "formula" }`). */
 const isValueSpec = (s: JsonSchema): boolean => {
@@ -178,7 +173,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
 /** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). `errors` (top level only) marks a field red with one line under it. */
 export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string; errors?: Record<string, string> }) {
   const scopeRo = !!useScope()?.readOnly;
-  const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip && (SHOWN_WHEN[`${ctx.type}.${k}`]?.(value) ?? true));
+  const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip && isShown(ctx.type, k, value));
   const req = new Set(schema.required ?? []);
   const set = (k: string, v: unknown) => {
     const next = { ...value };

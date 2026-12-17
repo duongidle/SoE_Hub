@@ -480,3 +480,9 @@ Mockup: `design/SoE HUB_giao dien v1/mockups/mockup-automation-v1.1.html` (Danh 
 - Ô phụ thuộc: `schema-form.tsx` `SHOWN_WHEN` (khoá `type.key` → hàm trên giá trị các ô cùng cấp); Trì hoãn: Khoảng chờ/Đơn vị chỉ khi "Chờ một khoảng", Chạy tiếp lúc chỉ khi "Chờ tới một giờ". Dữ liệu lưu không đổi.
 - Thẻ bước: tiêu đề = tên người đặt, không thì tên loại bước (`c.title`); dòng dưới = loại bước (bước có tên) hoặc câu mô tả ngắn (bước chưa tên, rỗng khi chưa đặt gì). Áp cả trigger.
 - Không còn dải Segmented chọn nguồn giá trị trên một ô: `value-box.tsx` `FieldHead` (nhãn một lần + một nút góc: "fx" công thức; "{ }" dữ liệu bước trước; biểu tượng người để quay lại). Dùng cho `ValueBox` và `PersonOrVariable` (Người nhận việc). Giữ Segmented cho lựa chọn hành vi thật: "Nếu dòng đã khớp từ trước" (Vẫn chạy/Không chạy lại), "Khi bước này lỗi" (node-panel), "Báo lỗi" (cài đặt), "Phạm vi" (kết nối, tạo automation), bộ lọc/tab của danh sách và lượt chạy.
+
+## 13K-D (17/12, chỉ web)
+
+- Dải chạy thử là một viên nhỏ giữa trên canvas; canvas giữ đệm trên 56px khi đang xem kết quả để không che thẻ trigger. Thẻ "Luồng này làm gì" không còn dòng trạng thái chạy thử (viên đã nói).
+- Nhãn khoá trong bảng Đầu vào lấy từ `labelOf`; khoá runner ghi khác khoá cấu hình (`due_at` thành `due_date`) thì thêm cùng nhãn vào LABELS. Giá trị ngày hiện dd/mm/yyyy bằng hàm của `packages/shared/src/format.ts`.
+- Ô phụ thuộc chế độ khai ở một nơi, `apps/web/src/pages/automation/shown-when.ts`, theo hàm chạy ở server. Thêm node có chế độ kèm ô phụ thuộc thì thêm luật ở đó. Ô ẩn không xoá giá trị đã lưu. Mô hình union theo `mode`/`kind` (giá trị, điều kiện, người nhận) vẽ theo biến thể nên không cần luật.

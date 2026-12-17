@@ -1,5 +1,5 @@
 import type { Flow, FlowNode } from "@soe/shared";
-import { FlaskConical, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Catalog } from "./api";
 import { conditionSegs, describeNode, Describe, plain, type Lookups, type Seg } from "./describe";
@@ -99,10 +99,10 @@ function build(flow: Flow, catalog: Catalog | undefined, lk: Lookups): Seg[] {
 
 /**
  * "Luồng này làm gì": a card of fixed width over the canvas (the canvas keeps its picture to the right of it): the story as one paragraph of at most six lines
- * ("Xem thêm" opens the rest), a line, and the state under it: the failing runs (with "Xem") or, during a trial run, "Đang xem kết quả chạy thử".
+ * ("Xem thêm" opens the rest), a line, and the state under it: the failing runs (with "Xem").
  */
 export const STORY_W = 260;
-export function StoryCard({ flow, catalog, lk, failStreak, trialing, onSeeRuns }: { flow: Flow; catalog: Catalog | undefined; lk: Lookups; failStreak: number; trialing: boolean; onSeeRuns: () => void }) {
+export function StoryCard({ flow, catalog, lk, failStreak, onSeeRuns }: { flow: Flow; catalog: Catalog | undefined; lk: Lookups; failStreak: number; onSeeRuns: () => void }) {
   const segs = storyBrief(flow, catalog, lk);
   const text = plain(segs);
   const ref = useRef<HTMLParagraphElement>(null);
@@ -118,13 +118,9 @@ export function StoryCard({ flow, catalog, lk, failStreak, trialing, onSeeRuns }
       <h2 className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Sparkles size={16} aria-hidden className="text-primary" /> Luồng này làm gì</h2>
       <p ref={ref} className={open ? "mt-2 text-sm leading-5 text-muted-foreground" : "mt-2 line-clamp-6 text-sm leading-5 text-muted-foreground"} data-testid="flow-story-text"><Describe segs={segs} /></p>
       {(clipped || open) && <button type="button" onClick={() => setOpen((x) => !x)} className="mt-1 self-start text-xs font-medium text-primary hover:underline" data-testid="flow-story-more" aria-expanded={open}>{open ? "Thu gọn" : "Xem thêm"}</button>}
-      {(trialing || failStreak > 0) && (
+      {failStreak > 0 && (
         <div className="mt-3 flex items-center gap-1.5 border-t border-border-soft pt-3 text-xs">
-          {trialing ? (
-            <><FlaskConical size={16} aria-hidden className="shrink-0 text-primary" /><span className="text-muted-foreground" data-testid="flow-story-trial">Đang xem kết quả chạy thử</span></>
-          ) : (
-            <><span aria-hidden className="size-1.5 shrink-0 rounded-full bg-bad-dot" /><span className="text-bad" data-testid="flow-story-fails">{failStreak} lượt gần nhất bị lỗi</span><button type="button" onClick={onSeeRuns} className="ml-auto font-medium text-primary hover:underline" data-testid="flow-story-see">Xem</button></>
-          )}
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-bad-dot" /><span className="text-bad" data-testid="flow-story-fails">{failStreak} lượt gần nhất bị lỗi</span><button type="button" onClick={onSeeRuns} className="ml-auto font-medium text-primary hover:underline" data-testid="flow-story-see">Xem</button>
         </div>
       )}
     </section>

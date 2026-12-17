@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Copy, KeyRound, Lightbulb, Pencil, Play, Trash2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Copy, KeyRound, Lightbulb, MinusCircle, Pencil, Play, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FixAction, FixApply, FixHint, Flow, FlowNode } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Field, Input, Select } from "@/components/ui/form";
@@ -131,7 +131,7 @@ function CheckTab({ node, flow, lk, step, sample, onChangeSample, canTest, canAp
               {step.hint && <FixList hint={step.hint} onAction={onHint} onApply={onApply} canAct={canTest} canApply={canApply} />}
             </div>
           ) : (
-            <p className={cn("text-sm font-medium", step.status === "succeeded" ? "text-ok" : "text-muted-foreground")} data-testid="step-status">{step.status === "succeeded" ? "Xong" : step.status === "skipped" ? "Bỏ qua" : step.status}</p>
+            <p className={cn("inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-xs font-medium", step.status === "succeeded" ? "bg-ok-bg text-ok" : "bg-muted text-muted-foreground")} data-testid="step-status">{step.status === "succeeded" ? <CircleCheck size={14} aria-hidden /> : <MinusCircle size={14} aria-hidden />}{step.status === "succeeded" ? "Xong" : step.status === "skipped" ? "Bỏ qua" : step.status}</p>
           )}
           {failed ? <PlannedTable node={node} input={step.input} lk={lk} /> : (
             <>
