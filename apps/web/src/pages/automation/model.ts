@@ -222,7 +222,26 @@ export function insertFromPalette(flow: Flow, cat: Catalog | undefined, type: No
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
 
 export const NODE_W = 280;
-export const NODE_H = 68;
+// A card is as tall as what it holds, from numbers only (nothing is measured in the page): the head (icon and a name of up to two lines), the body (0 to 3
+// label / value pairs and a "+N nữa" line) and the foot (a thin line and one line of text).
+export const CARD_PAD = 12;
+export const CARD_HEAD = 40;
+export const CARD_LINE = 20;
+export const CARD_ROW = 36;
+export const CARD_ROW_GAP = 6;
+export const CARD_BODY_TOP = 10;
+export const CARD_MORE = 22;
+export const CARD_FOOT = 33;
+export const CARD_MAX_ROWS = 3;
+/** The height of a card: `rows` pairs shown (0..3), `more` when a "+N nữa" line follows, `titleLines` 1 or 2. */
+export function cardHeight(rows: number, more: boolean, titleLines = 1): number {
+  const shown = Math.max(0, Math.min(CARD_MAX_ROWS, rows));
+  const head = Math.max(CARD_HEAD, titleLines * CARD_LINE);
+  const body = shown > 0 ? CARD_BODY_TOP + shown * CARD_ROW + (shown - 1) * CARD_ROW_GAP + (more ? CARD_MORE : 0) : 0;
+  return CARD_PAD + head + body + CARD_PAD + CARD_FOOT;
+}
+/** The height of a card that holds nothing but its head and foot: what a step without a known height is given. */
+export const NODE_H = cardHeight(0, false);
 export const COL_GAP = 56;
 export const ROW_GAP = 80;
 export const END_H = 32;
@@ -242,7 +261,13 @@ export interface Placed {
   slot?: string;
   /** For a fold pill: how many steps are hidden under the folded step. */
   count?: number;
+  /** The height of a step card (`NODE_H` when the layout was not told). */
+  h?: number;
+  /** For an end marker inside the body of a loop: drawn as a small dot. */
+  tail?: boolean;
 }
+/** The box of a placed thing. */
+export const boxOf = (p: { kind: "step" | "end" | "fold"; h?: number; tail?: boolean }): { w: number; h: number } => (p.kind === "end" && p.tail ? { w: 8, h: 8 } : { w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96, h: p.kind === "step" ? p.h ?? NODE_H : END_H });
 export interface Link {
   id: string;
   source: string;
@@ -251,9 +276,14 @@ export interface Link {
   slot: string;
 }
 
-/** The dashed frame around the steps of a loop body: room kept around them, and above them for the tag "Lặp". */
-export const FRAME_PAD = 16;
-export const FRAME_TOP = 56;
+/**
+ * The dashed frame of a loop: it holds the loop's own card (on top), the steps of its body in one column under it, and the frames of the loops inside.
+ * The steps after the loop ("done" branch) hang under the frame, on the same axis. `FRAME_PAD` is the room around what is inside, `FRAME_TOP` the room above the loop's card (the tag "Lặp" sits on the border).
+ */
+export const FRAME_PAD = 20;
+export const FRAME_TOP = 30;
+/** The end of a body is a small dot (a loop does not "end" there: it goes back to the start). */
+export const TAIL = 8;
 export interface LoopFrame {
   id: string;
   loop: string;
@@ -262,16 +292,17 @@ export interface LoopFrame {
   w: number;
   h: number;
 }
-interface Boxed { id: string; kind: "step" | "end" | "fold"; x: number; y: number; parent?: string }
+interface Boxed { id: string; kind: "step" | "end" | "fold"; x: number; y: number; parent?: string; h?: number; tail?: boolean }
 /**
- * One frame per loop whose body is drawn: it wraps every step of the body (the ones that hang under its "body" branch, with their end and fold markers) and the frames of the loops inside it.
- * Pure: it reads the places the layout gave (or the ones the cards are sliding through), so a folded step or an empty body is framed as it is drawn.
+ * One frame per loop drawn: it wraps the card of the loop and every step of its body (the ones that hang under its "body" branch, with their end and fold markers) and the frames of the loops inside.
+ * Pure: it reads the places the layout gave (or the ones the cards are sliding through), so a folded loop (body hidden) is framed around its card alone.
  */
 export function loopFrames(flow: Flow, placed: readonly Boxed[]): LoopFrame[] {
   const kids = kidsOf(flow);
-  const sizeOf = (p: Boxed) => ({ w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : 96, h: p.kind === "step" ? NODE_H : END_H });
+  const sizeOf = boxOf;
+  const at = new Set(placed.map((p) => p.id));
   const loops = flow.nodes
-    .filter((n) => n.type === "logic.loop")
+    .filter((n) => n.type === "logic.loop" && at.has(n.id))
     .map((n) => {
       const first = kids.get(n.id)?.get("body");
       return { id: n.id, body: first ? subtreeOf(flow, first) : new Set<string>() };
@@ -279,8 +310,7 @@ export function loopFrames(flow: Flow, placed: readonly Boxed[]): LoopFrame[] {
     .sort((a, b) => a.body.size - b.body.size);
   const out: LoopFrame[] = [];
   for (const l of loops) {
-    const mine = placed.filter((p) => (p.kind === "step" ? l.body.has(p.id) : p.id === `end:${l.id}:body` || (p.parent !== undefined && l.body.has(p.parent))));
-    if (mine.length === 0) continue;
+    const mine = placed.filter((p) => (p.kind === "step" ? p.id === l.id || l.body.has(p.id) : p.id === `end:${l.id}:body` || (p.parent !== undefined && l.body.has(p.parent))));
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
@@ -293,29 +323,41 @@ export function loopFrames(flow: Flow, placed: readonly Boxed[]): LoopFrame[] {
     };
     for (const p of mine) take(p.x, p.y, sizeOf(p).w, sizeOf(p).h);
     for (const f of out) if (l.body.has(f.loop)) take(f.x, f.y, f.w, f.h);
-    out.push({ id: `loop:${l.id}`, loop: l.id, x: x0 - FRAME_PAD, y: y0 - FRAME_TOP, w: x1 - x0 + 2 * FRAME_PAD, h: y1 - y0 + FRAME_TOP + FRAME_PAD });
+    const own = placed.find((p) => p.id === l.id)!;
+    out.push({ id: `loop:${l.id}`, loop: l.id, x: x0 - FRAME_PAD, y: own.y - FRAME_TOP, w: x1 - x0 + 2 * FRAME_PAD, h: y1 - own.y + FRAME_TOP + FRAME_PAD });
   }
   return out;
 }
 
-/** The width of a subtree in columns: a branching node is as wide as its branches side by side. */
-function widthOf(flow: Flow, cat: Catalog | undefined, kids: Kids, byId: Map<string, FlowNode>, id: string, folded: ReadonlySet<string>): number {
-  const n = byId.get(id);
-  if (!n || folded.has(id)) return 1;
-  const slots = slotsOf(cat, n.type);
-  if (slots.length === 1 && slots[0] === NO_HANDLE) {
-    const c = kids.get(id)?.get(NO_HANDLE);
-    return c ? widthOf(flow, cat, kids, byId, c, folded) : 1;
+/** The steps a fold of `id` hides: everything under it, but for a loop only its body (the steps after the loop stay). */
+export function foldScope(flow: Flow, id: string): Set<string> {
+  const n = flow.nodes.find((x) => x.id === id);
+  if (n?.type === "logic.loop") {
+    const first = kidsOf(flow).get(id)?.get("body");
+    return first ? subtreeOf(flow, first) : new Set();
   }
-  return slots.reduce((sum, s) => {
-    const c = kids.get(id)?.get(s);
-    return sum + (c ? widthOf(flow, cat, kids, byId, c, folded) : 1);
-  }, 0);
+  return subtreeOf(flow, id);
 }
 
-/** A simple tree layout: the trigger on top, plain steps one under the other, the branches of a node in side-by-side columns. */
-/** `folded`: branching steps whose branches are shown as one pill ("N bước đã gập"); the flow itself is not changed. */
-export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: ReadonlySet<string> = NONE): { placed: Placed[]; links: Link[] } {
+/** The width of a subtree in columns: a branching node is as wide as its branches side by side; a loop is as wide as the wider of its body and what follows it (they are stacked). */
+function widthOf(flow: Flow, cat: Catalog | undefined, kids: Kids, byId: Map<string, FlowNode>, id: string, folded: ReadonlySet<string>): number {
+  const n = byId.get(id);
+  if (!n) return 1;
+  const of = (c: string | undefined): number => (c ? widthOf(flow, cat, kids, byId, c, folded) : 1);
+  if (n.type === "logic.loop") return Math.max(folded.has(id) ? 1 : of(kids.get(id)?.get("body")), of(kids.get(id)?.get("done")));
+  if (folded.has(id)) return 1;
+  const slots = slotsOf(cat, n.type);
+  if (slots.length === 1 && slots[0] === NO_HANDLE) return of(kids.get(id)?.get(NO_HANDLE));
+  return slots.reduce((sum, s) => sum + of(kids.get(id)?.get(s)), 0);
+}
+
+/**
+ * A simple tree layout: the trigger on top, plain steps one under the other, the branches of a condition in side-by-side columns.
+ * A loop is different: its body hangs in one column right under its card, all inside its frame, and what follows the loop starts under the frame, on the same axis.
+ * `heights`: the height of each step card (`cardHeight`); a step not in it is `NODE_H` tall.
+ * `folded`: a condition whose branches are shown as one pill ("N bước đã gập"), or a loop whose body is hidden (its frame holds the card alone); the flow itself is not changed.
+ */
+export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: ReadonlySet<string> = NONE, heights?: ReadonlyMap<string, number>): { placed: Placed[]; links: Link[] } {
   const placed: Placed[] = [];
   const links: Link[] = [];
   const trigger = triggerOf(flow);
@@ -324,37 +366,63 @@ export function layoutFlow(flow: Flow, cat: Catalog | undefined, folded: Readonl
   const byId = nodeMap(flow);
   const COL = NODE_W + COL_GAP;
   const seen = new Set<string>();
-  const put = (id: string, left: number, top: number): void => {
-    if (seen.has(id)) return;
-    seen.add(id);
+  const wOf = (id: string): number => widthOf(flow, cat, kids, byId, id, folded);
+  /** An open end of a slot: "Kết thúc" at the end of the flow, a dot at the end of a loop body. */
+  const endAt = (parent: string, slot: string, axis: number, top: number, tail: boolean): number => {
+    const endId = `end:${parent}:${slot}`;
+    const size = tail ? TAIL : 96;
+    placed.push({ id: endId, kind: "end", x: axis + (NODE_W - size) / 2, y: top, parent, slot, ...(tail ? { tail: true } : {}) });
+    links.push({ id: `${parent}:${slot}`, source: parent, target: endId, parent, slot });
+    return top + (tail ? TAIL : END_H);
+  };
+  /** Places a step and everything under it; returns the lowest y of what was placed. `tail`: inside the body of a loop. */
+  const put = (id: string, left: number, top: number, tail: boolean): number => {
     const n = byId.get(id);
-    if (!n) return;
-    const w = widthOf(flow, cat, kids, byId, id, folded);
-    placed.push({ id, kind: "step", x: (left + w / 2 - 0.5) * COL, y: top });
+    if (seen.has(id) || !n) return top;
+    seen.add(id);
+    const w = wOf(id);
+    const own = heights?.get(id) ?? NODE_H;
+    const axis = (left + w / 2 - 0.5) * COL;
+    placed.push({ id, kind: "step", x: axis, y: top, h: own });
+    const childTop = top + own + ROW_GAP;
+    if (n.type === "logic.loop") {
+      const body = kids.get(id)?.get("body");
+      const done = kids.get(id)?.get("done");
+      let inner = top + own;
+      if (!folded.has(id) || !body || !byId.has(body)) {
+        if (body && byId.has(body)) {
+          links.push({ id: `${id}:body`, source: id, target: body, parent: id, slot: "body" });
+          inner = put(body, left + (w - wOf(body)) / 2, childTop, true);
+        } else inner = endAt(id, "body", axis, childTop, true);
+      }
+      const doneTop = inner + FRAME_PAD + ROW_GAP;
+      if (done && byId.has(done)) {
+        links.push({ id: `${id}:done`, source: id, target: done, parent: id, slot: "done" });
+        return put(done, left + (w - wOf(done)) / 2, doneTop, tail);
+      }
+      return endAt(id, "done", axis, doneTop, tail);
+    }
     const slots = slotsOf(cat, n.type);
     if (folded.has(id) && slots.length > 1 && kids.get(id)?.size) {
       const pill = `fold:${id}`;
-      placed.push({ id: pill, kind: "fold", x: (left + w / 2 - 0.5) * COL + (NODE_W - FOLD_W) / 2, y: top + NODE_H + ROW_GAP, parent: id, count: subtreeOf(flow, id).size - 1 });
+      placed.push({ id: pill, kind: "fold", x: axis + (NODE_W - FOLD_W) / 2, y: childTop, parent: id, count: subtreeOf(flow, id).size - 1 });
       links.push({ id: `${id}:fold`, source: id, target: pill, parent: id, slot: FOLD_SLOT });
-      return;
+      return childTop + END_H;
     }
     let at = left;
+    let low = top + own;
     for (const s of slots) {
       const c = kids.get(id)?.get(s);
-      const cw = c ? widthOf(flow, cat, kids, byId, c, folded) : 1;
-      const childTop = top + NODE_H + ROW_GAP;
+      const cw = c ? wOf(c) : 1;
       if (c && byId.has(c)) {
         links.push({ id: `${id}:${s}`, source: id, target: c, parent: id, slot: s });
-        put(c, at, childTop);
-      } else {
-        const endId = `end:${id}:${s}`;
-        placed.push({ id: endId, kind: "end", x: (at + cw / 2 - 0.5) * COL + (NODE_W - 96) / 2, y: childTop, parent: id, slot: s });
-        links.push({ id: `${id}:${s}`, source: id, target: endId, parent: id, slot: s });
-      }
+        low = Math.max(low, put(c, at, childTop, tail));
+      } else low = Math.max(low, endAt(id, s, (at + cw / 2 - 0.5) * COL, childTop, tail));
       at += cw;
     }
+    return low;
   };
-  put(trigger.id, 0, TOP);
+  put(trigger.id, 0, TOP, false);
   return { placed, links };
 }
 

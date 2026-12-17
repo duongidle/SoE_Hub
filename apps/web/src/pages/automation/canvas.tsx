@@ -1,18 +1,18 @@
 import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, getSmoothStepPath, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Ban, Check, ChevronDown, Circle, CircleAlert, ClipboardPaste, Copy, CornerDownRight, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat, Repeat2, Trash2, X, type LucideIcon } from "lucide-react";
+import { Ban, Check, ChevronDown, ChevronsDown, ChevronsUp, Circle, CircleAlert, ClipboardPaste, Copy, CornerDownRight, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat, Repeat2, Trash2, X, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
-import { plain, type Seg } from "./describe";
+import { cardRows, plain, useLookups, type CardRow, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
 import { splitIssues } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
-import { defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, loopFrames, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
+import { boxOf, CARD_BODY_TOP, CARD_FOOT, CARD_HEAD, CARD_MAX_ROWS, CARD_MORE, CARD_PAD, CARD_ROW, CARD_ROW_GAP, cardHeight, defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, foldScope, loopFrames, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
 import { usePrefersReducedMotion, useFolded, useSlide } from "./canvas-motion";
 import { RUN_LABEL } from "./status";
 
@@ -51,7 +51,7 @@ export interface CanvasApi {
   trayOpen?: boolean;
   onToggleTray?: () => void;
 }
-type CanvasCtx = CanvasApi & { numbers: Map<string, number>; folded: Set<string>; toggleFold: (id: string) => void; remembered: { current: Map<string, Remembered> } };
+type CanvasCtx = CanvasApi & { rows: Map<string, CardRow[]>; heights: Map<string, number>; numbers: Map<string, number>; folded: Set<string>; toggleFold: (id: string) => void; remembered: { current: Map<string, Remembered> } };
 /** What a removed step looked like, so its card can fade out after the flow forgot it. */
 interface Remembered { title: string; type: string; group: string }
 const Ctx = createContext<CanvasCtx | null>(null);
@@ -62,14 +62,34 @@ const useCanvas = (): CanvasCtx => {
 };
 
 
-/** The result of a real run on a card: a small round badge on the right (the trial run's own line is under the card). */
-function MarkBadge({ mark }: { mark: RunMark }) {
-  const tone = mark === "succeeded" ? "bg-ok-bg text-ok" : mark === "failed" ? "bg-bad-bg text-bad" : mark === "running" ? "bg-primary-soft text-primary" : "bg-gray-bg text-gray";
+/** A chip "Step › Field": the step in the soft text, the field heavier. */
+function VarChip({ s, bad }: { s: string; bad?: boolean }) {
+  const at = s.lastIndexOf(" › ");
   return (
-    <span data-testid="node-mark" data-mark={mark} aria-label={RUN_LABEL[mark] ?? String(mark)} title={RUN_LABEL[mark] ?? String(mark)} className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full", tone)}>
-      {mark === "succeeded" ? <Check size={14} aria-hidden /> : mark === "failed" ? <CircleAlert size={14} aria-hidden /> : mark === "running" ? <Circle size={10} aria-hidden className="animate-pulse fill-current" /> : <Minus size={14} aria-hidden />}
+    <span data-testid="desc-chip" title={s} className={cn("inline-block max-w-full truncate rounded-full border px-1.5 align-middle text-xs leading-[18px]", bad ? "border-bad-border bg-bad-bg text-bad" : "border-primary-border bg-primary-soft text-primary/70")}>
+      {at < 0 ? s : <>{s.slice(0, at)} › <b className="font-semibold text-primary">{s.slice(at + 3)}</b></>}
     </span>
   );
+}
+/** The value of a row of a card: words as they are, a variable as a chip. */
+function CardValue({ segs }: { segs: Seg[] }) {
+  return <>{segs.map((x, i) => (x.k === "chip" ? <VarChip key={i} s={x.s} bad={x.bad} /> : <span key={i} className={x.k === "dim" ? "text-faint" : undefined}>{x.s}</span>))}</>;
+}
+
+/** What the foot of a card says on the right: the result of a run, or the first thing the step still lacks. */
+function FootState({ mark, tr, issue }: { mark: RunMark | undefined; tr: NodeTrial | undefined; issue: string | null }) {
+  const ok = "text-ok";
+  const bad = "text-bad";
+  if (tr) {
+    const Icon = tr.state === "ok" ? Check : tr.state === "failed" ? X : Circle;
+    return <Tip label={tr.line}><span data-testid="node-trial" data-state={tr.state} className={cn("inline-flex min-w-0 items-center gap-1 font-medium", tr.state === "ok" ? ok : tr.state === "failed" ? bad : "text-muted-foreground")}><Icon size={12} aria-hidden className="shrink-0" />{tr.state === "ok" ? "Xong" : tr.state === "failed" ? "Lỗi" : "Không chạy"}</span></Tip>;
+  }
+  if (mark) {
+    const Icon = mark === "succeeded" ? Check : mark === "failed" ? X : Circle;
+    return <span data-testid="node-mark" data-mark={mark} className={cn("inline-flex min-w-0 items-center gap-1 font-medium", mark === "succeeded" ? ok : mark === "failed" ? bad : "text-muted-foreground")}><Icon size={12} aria-hidden className="shrink-0" />{RUN_LABEL[mark] ?? String(mark)}</span>;
+  }
+  if (issue) return <span data-testid="node-issue" className="inline-flex min-w-0 items-center gap-1 font-medium text-bad"><CircleAlert size={12} aria-hidden className="shrink-0" /><span className="truncate">{issue}</span></span>;
+  return <span className="inline-flex items-center gap-1 text-muted-foreground"><Circle size={12} aria-hidden className="shrink-0" />Chưa thử</span>;
 }
 
 function StepCard({ id }: NodeProps) {
@@ -85,25 +105,22 @@ function StepCard({ id }: NodeProps) {
   const tr = c.trial?.get(id);
   const isTrigger = group === "trigger";
   const number = c.numbers.get(id);
-  const segs = c.describe(id, true);
   const full = plain(c.describe(id));
-  const summary = plain(segs);
-  // Always the same shape: the name is what the person gave, or else the kind of step; the line under it is the kind when the step is named,
-  // or else the short sentence of what the step does (empty while the step has nothing set).
-  const named = !!node.label && node.label !== id;
   const title = c.title(id);
-  const placeholder = segs.length === 1 && segs[0]!.k === "dim";
   const heading = title;
-  const kind = def?.label ?? "Bước";
-  const said = !placeholder && summary && summary !== "…" && summary !== heading ? summary : "";
-  const sub = named ? (kind !== heading ? kind : said) : said;
+  const all = c.rows.get(id) ?? [];
+  const rows = all.slice(0, CARD_MAX_ROWS);
+  const more = all.length - rows.length;
+  const height = c.heights.get(id) ?? NODE_H;
+  const groupLabel = isTrigger ? "Khi nào chạy" : c.catalog?.groups.find((g) => g.key === group)?.label ?? def?.label ?? "";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   // The same sentences the panel shows under each field (one place: splitIssues); the card shows the first and counts the rest.
   const sorted = splitIssues(node.type, def?.config_schema ?? null, bad);
   const lines = [...Object.values(sorted.fields), ...Object.values(sorted.rows), ...sorted.rest.map((r) => r.message)];
   const draggable = !c.readOnly && !isTrigger && !!c.onMoveTo && !!c.slotsFor;
-  const canFold = slotsOf(c.catalog, node.type).length > 1 && subtreeOf(c.flow, id).size > 1;
+  const isLoop = node.type === "logic.loop";
+  const canFold = isLoop ? foldScope(c.flow, id).size > 0 : slotsOf(c.catalog, node.type).length > 1 && subtreeOf(c.flow, id).size > 1;
   const isFolded = c.folded.has(id);
   return (
     <div
@@ -111,7 +128,7 @@ function StepCard({ id }: NodeProps) {
       data-node-id={id}
       data-type={node.type}
       data-mark={mark}
-      style={{ width: NODE_W }}
+      style={{ width: NODE_W, height }}
       onPointerDown={draggable ? (e) => {
         if ((e.target as HTMLElement).closest(".nodrag")) return;
         const dim = slotsOf(c.catalog, node.type).length > 1 ? subtreeOf(c.flow, id) : new Set([id]);
@@ -130,33 +147,40 @@ function StepCard({ id }: NodeProps) {
         !tr && mark === "failed" && "!border-bad-border",
       )}
     >
+      {isLoop && (
+        <>
+          <span aria-hidden className="pointer-events-none absolute inset-x-4 -top-[13px] -z-10 h-full rounded-[14px] border border-border bg-card" />
+          <span aria-hidden className="pointer-events-none absolute inset-x-2 -top-[7px] -z-10 h-full rounded-[14px] border border-border bg-card" />
+        </>
+      )}
       <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
-      <div style={{ height: NODE_H }} className="flex items-center gap-3 px-3">
-        <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
+      <div className="flex h-full flex-col">
         <Tip label={(number != null ? `Bước ${number}: ` : "") + full}>
-          <div className="min-w-0 flex-1">
-            <p data-testid="step-title" className="truncate text-sm font-semibold text-foreground">{heading}</p>
-            {sub && <p data-testid="step-kind" className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</p>}
+          <div className="flex flex-col px-3" style={{ paddingTop: CARD_PAD }}>
+            <div className="flex items-center gap-3" style={{ height: CARD_HEAD }}>
+              <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
+              <p data-testid="step-title" className="line-clamp-2 min-w-0 flex-1 pr-5 text-sm font-semibold leading-5 text-foreground">{heading}</p>
+            </div>
+            {rows.length > 0 && (
+              <div className="flex flex-col" style={{ marginTop: CARD_BODY_TOP, gap: CARD_ROW_GAP }}>
+                {rows.map((r) => (
+                  <div key={r.label} data-testid="card-row" className="min-w-0 overflow-hidden" style={{ height: CARD_ROW }}>
+                    <p className="truncate text-xs leading-4 text-muted-foreground">{r.label}</p>
+                    <p className="truncate text-sm leading-5 text-foreground"><CardValue segs={r.segs} /></p>
+                  </div>
+                ))}
+                {more > 0 && <p className="text-xs leading-4 text-muted-foreground" style={{ height: CARD_MORE - CARD_ROW_GAP, marginTop: 0 }}>+{more} nữa</p>}
+              </div>
+            )}
           </div>
         </Tip>
-        {mark && !tr && <MarkBadge mark={mark} />}
-      </div>
-      {showIssue && (
-        <Tip label={lines.join(" · ")}>
-          <div data-testid="node-issue" className="flex items-center gap-1.5 rounded-b-[13px] border-t border-bad-border bg-bad-bg px-3 py-1.5 text-sm font-medium text-bad">
-            <CircleAlert size={14} aria-hidden className="shrink-0" />
-            <span className="truncate">{lines[0] ?? bad[0]!.message}{lines.length > 1 ? ` (+${lines.length - 1})` : ""}</span>
-          </div>
-        </Tip>
-      )}
-      {tr && (
-        <div data-testid="node-trial" data-state={tr.state} className={cn("flex items-center gap-1.5 rounded-b-[13px] border-t px-3 py-1.5 text-sm font-medium", tr.state === "ok" && "border-ok-border bg-ok-bg text-ok", tr.state === "failed" && "border-bad-border bg-bad-bg text-bad", tr.state === "off" && "border-border-soft text-muted-foreground")}>
-          {tr.state === "ok" ? <Check size={14} aria-hidden className="shrink-0" /> : tr.state === "failed" ? <CircleAlert size={14} aria-hidden className="shrink-0" /> : <Circle size={14} aria-hidden className="shrink-0" />}
-          <span className="truncate">{tr.line}</span>
+        <div className="mt-auto flex items-center justify-between gap-2 rounded-b-[13px] border-t border-border-soft px-3 text-xs" style={{ height: CARD_FOOT }}>
+          <span data-testid="step-group" className={cn("shrink-0 truncate text-xs font-semibold uppercase tracking-wide", tone.text)}>{groupLabel}</span>
+          <FootState mark={mark} tr={tr} issue={showIssue ? `${lines[0] ?? bad[0]!.message}${lines.length > 1 ? ` (+${lines.length - 1})` : ""}` : null} />
         </div>
-      )}
+      </div>
       {!c.readOnly && (
-        <span className="nodrag nopan absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()}>
+        <span className={cn("nodrag nopan absolute top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100", isLoop ? "right-9" : "right-2")} onClick={(e) => e.stopPropagation()}>
           <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${title}`} data-testid="node-menu" className="inline-flex size-6 items-center justify-center rounded-md bg-card text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
             <MenuItem data-testid="node-change" onSelect={() => c.onChange(id)}><Repeat2 size={16} aria-hidden /> Đổi bước</MenuItem>
             <MenuItem data-testid="node-move" disabled={isTrigger || !c.onPickMove} onSelect={() => c.onPickMove?.(id)}><Move size={16} aria-hidden /> Chuyển tới…</MenuItem>
@@ -168,16 +192,16 @@ function StepCard({ id }: NodeProps) {
         </span>
       )}
       {canFold && (
-        <Tip label={isFolded ? "Mở nhánh" : "Gập nhánh"}>
+        <Tip label={isFolded ? "Mở thân vòng lặp" : "Gập thân vòng lặp"}>
           <button
             type="button"
             data-testid="node-fold"
             aria-expanded={!isFolded}
             aria-label={isFolded ? `Mở nhánh của bước ${title}` : `Gập nhánh của bước ${title}`}
             onClick={(e) => { e.stopPropagation(); c.toggleFold(id); }}
-            className="nodrag nopan absolute -bottom-3 left-1/2 z-10 inline-flex size-6 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:border-primary-border hover:text-primary"
+            className={cn("nodrag nopan z-10 inline-flex size-6 items-center justify-center text-muted-foreground hover:text-primary", isLoop ? "absolute right-2 top-2 rounded-md hover:bg-primary-soft" : "absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-card shadow-sm hover:border-primary-border")}
           >
-            <ChevronDown size={14} aria-hidden className={cn("transition-transform duration-200", isFolded && "-rotate-90")} />
+            {isLoop ? (isFolded ? <ChevronsDown size={14} aria-hidden /> : <ChevronsUp size={14} aria-hidden />) : <ChevronDown size={14} aria-hidden className={cn("transition-transform duration-200", isFolded && "-rotate-90")} />}
           </button>
         </Tip>
       )}
@@ -238,7 +262,14 @@ function LoopFrameBox({ data }: NodeProps) {
   );
 }
 
-function EndPill() {
+function EndPill({ data }: NodeProps) {
+  if ((data as { tail?: boolean }).tail) {
+    return (
+      <div style={{ width: 8, height: 8 }} data-testid="flow-tail" className="rounded-full bg-gray-dot/50">
+        <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
+      </div>
+    );
+  }
   return (
     <div style={{ width: 96, height: END_H }} data-testid="flow-end" className="flex items-center justify-center rounded-full border border-border bg-card text-xs text-muted-foreground">
       <Handle type="target" position={Position.Top} isConnectable={false} className="!size-1 !border-0 !bg-transparent" />
@@ -266,8 +297,9 @@ function BranchPill({ slot, label, x, y }: { slot: string; label: string; x: num
 }
 
 /** The "+" on an edge: asks the builder to open the step list in the side panel for this slot. */
-function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; /** the "+" sits just above the next step (the label of the branch is on the line under the parent) */ low?: boolean; walked?: boolean; dashed?: boolean; toEnd?: boolean }>>) {
+function PlusEdge({ id, sourceX, sourceY: cardY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<Edge<{ parent: string; slot: string; branch: string | null; /** the "+" sits just above the next step (the label of the branch is on the line under the parent) */ low?: boolean; /** the line starts lower than the card (under the frame of a loop) */ fromY?: number; walked?: boolean; dashed?: boolean; toEnd?: boolean }>>) {
   const c = useCanvas();
+  const sourceY = data?.fromY ?? cardY;
   const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 28 });
   const calm = usePrefersReducedMotion();
   // The "+" shows when the pointer is on the line (or the "+" itself), while its step list is open, for keyboard focus, on a touch screen, and at the end of a branch (where the next step goes).
@@ -380,7 +412,6 @@ const MIN_ZOOM = 0.8;
 const GUTTER = 56;
 /** The trigger sits this far under the top edge of the canvas when the picture opens. */
 const TOP_MARGIN = 32;
-const END_W = 96;
 const nodeTypes = { step: StepCard, end: EndPill, fold: FoldPill, ghost: GhostCard, frame: LoopFrameBox };
 const edgeTypes = { plus: PlusEdge };
 
@@ -397,8 +428,8 @@ function FlowMap({ placed, wrap }: { placed: Placed[]; wrap: RefObject<HTMLDivEl
   for (const p of placed) {
     minX = Math.min(minX, p.x);
     minY = Math.min(minY, p.y);
-    maxX = Math.max(maxX, p.x + (p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : END_W));
-    maxY = Math.max(maxY, p.y + (p.kind === "step" ? NODE_H : END_H));
+    maxX = Math.max(maxX, p.x + boxOf(p).w);
+    maxY = Math.max(maxY, p.y + boxOf(p).h);
   }
   const out = minX * zoom + tx < 0 || minY * zoom + ty < 0 || maxX * zoom + tx > w || maxY * zoom + ty > h;
   if (!out) return null;
@@ -421,14 +452,19 @@ function FlowMap({ placed, wrap }: { placed: Placed[]; wrap: RefObject<HTMLDivEl
 function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; focus: FocusRequest | null; fitKey: string; wrap: RefObject<HTMLDivElement | null>; inset: number; foldKey?: string }) {
   const rf = useReactFlow();
   const { folded, toggle: toggleFold, open: openFolds } = useFolded(foldKey);
-  const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog, folded), [api.flow, api.catalog, folded]);
+  // What each card holds (its label / value pairs come from describe.tsx), and so how tall it is: the layout is told the heights, nothing is measured.
+  const lkFlows = useMemo(() => [api.flow], [api.flow]);
+  const lk = useLookups(lkFlows, api.catalog);
+  const rows = useMemo(() => new Map(api.flow.nodes.map((n) => [n.id, cardRows(n, api.flow, lk)] as const)), [api.flow, lk]);
+  const heights = useMemo(() => new Map([...rows].map(([id, r]) => [id, cardHeight(Math.min(r.length, CARD_MAX_ROWS), r.length > CARD_MAX_ROWS)] as const)), [rows]);
+  const { placed, links } = useMemo(() => layoutFlow(api.flow, api.catalog, folded, heights), [api.flow, api.catalog, folded, heights]);
   const placedRef = useRef(placed);
   useEffect(() => { placedRef.current = placed; });
   // A step the person is looking at (chosen, or jumped to) is never left inside a fold.
   const wanted = focus?.id ?? api.selected;
   useEffect(() => {
     if (!wanted || folded.size === 0) return;
-    const hide = [...folded].filter((f) => f !== wanted && subtreeOf(api.flow, f).has(wanted));
+    const hide = [...folded].filter((f) => f !== wanted && foldScope(api.flow, f).has(wanted));
     if (hide.length) openFolds(hide);
   }, [wanted, folded, api.flow, openFolds]);
   const remembered = useRef(new Map<string, Remembered>());
@@ -444,13 +480,14 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
     id: p.id,
     type: p.exiting && p.kind === "step" ? "ghost" : p.kind,
     position: { x: p.x, y: p.y },
-    data: p.kind === "fold" ? { parent: p.parent, count: p.count } : {},
+    data: p.kind === "fold" ? { parent: p.parent, count: p.count } : p.kind === "end" ? { tail: !!p.tail } : {},
     draggable: false,
     selectable: false,
     connectable: false,
-    ...(p.kind === "step" ? { style: { width: NODE_W, ...(p.alpha < 1 ? { opacity: p.alpha } : {}) } } : p.alpha < 1 ? { style: { opacity: p.alpha } } : {}),
+    ...(p.kind === "step" ? { style: { width: NODE_W, height: p.h ?? NODE_H, ...(p.alpha < 1 ? { opacity: p.alpha } : {}) } } : p.alpha < 1 ? { style: { opacity: p.alpha } } : {}),
   }))], [shown, frames]);
-  const edges: Edge[] = useMemo(() => links.filter((l) => shown.some((s) => s.id === l.target)).map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: l.slot === "body" ? null : HANDLE_LABEL[l.slot] ?? null, low: !!HANDLE_LABEL[l.slot], walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target), toEnd: l.target.startsWith("end:") } })), [links, shown, api.walked, api.trial]);
+  const frameOf = useMemo(() => new Map(frames.map((f) => [f.loop, f.y + f.h] as const)), [frames]);
+  const edges: Edge[] = useMemo(() => links.filter((l) => shown.some((s) => s.id === l.target)).map((l) => ({ id: l.id, source: l.source, target: l.target, type: "plus", selectable: false, data: { parent: l.parent, slot: l.slot, branch: l.slot === "body" || l.slot === "done" ? null : HANDLE_LABEL[l.slot] ?? null, low: l.slot === "true" || l.slot === "false", ...(l.slot === "done" && frameOf.has(l.source) ? { fromY: frameOf.get(l.source)! } : {}), walked: !!api.walked?.has(l.target), dashed: !!api.trial?.size && !api.walked?.has(l.target), toEnd: l.target.startsWith("end:") } })), [links, shown, api.walked, api.trial, frameOf]);
   const numbers = useMemo(() => stepNumbers(api.flow, api.catalog), [api.flow, api.catalog]);
   const count = api.flow.nodes.length;
   const fitted = useRef(false);
@@ -470,7 +507,7 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
       const nodesNow = rf.getNodes().filter((n) => goal.has(n.id)).map((n) => ({ ...n, position: { x: goal.get(n.id)!.x, y: goal.get(n.id)!.y } }));
       if (!el || nodesNow.length === 0) { void rf.fitView({ duration, maxZoom: 1, padding: 0.15 }); return; }
       // The bounds come from the layout itself (sizes are known), so they are right before the cards are measured.
-      const sizeOf = (p: Placed) => ({ w: p.kind === "step" ? NODE_W : p.kind === "fold" ? FOLD_W : END_W, h: p.kind === "step" ? NODE_H : END_H });
+      const sizeOf = boxOf;
       const bx0 = Math.min(...placedRef.current.map((p) => p.x));
       const by0 = Math.min(...placedRef.current.map((p) => p.y));
       const bx1 = Math.max(...placedRef.current.map((p) => p.x + sizeOf(p).w));
@@ -515,7 +552,7 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
       const sel = selectedRef.current ? nodesNow.find((n) => n.id === selectedRef.current) : undefined;
       if (sel) {
         const topPx = sel.position.y * zoom + y;
-        const bottomPx = topPx + NODE_H * zoom;
+        const bottomPx = topPx + (goal.get(sel.id)?.h ?? NODE_H) * zoom;
         if (topPx < 24) y += 24 - topPx;
         else if (bottomPx > h - 24) y -= bottomPx - (h - 24);
       }
@@ -550,7 +587,7 @@ function Inner({ api, focus, fitKey, wrap, inset, foldKey }: { api: CanvasApi; f
     if (focus) void rf.fitView({ nodes: [{ id: focus.id }], duration: 300, maxZoom: 1, padding: 1.4 });
   }, [focus, rf]);
   return (
-    <Ctx.Provider value={{ ...api, numbers, folded, toggleFold, remembered }}>
+    <Ctx.Provider value={{ ...api, rows, heights, numbers, folded, toggleFold, remembered }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

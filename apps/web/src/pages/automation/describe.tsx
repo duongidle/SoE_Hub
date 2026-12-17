@@ -241,6 +241,88 @@ const recipientSegs = (r: Record<string, unknown>, flow: Flow, lk: Lookups): Seg
 };
 void recipientSegs;
 
+// ---- the body of a card on the canvas: label / value pairs (one place: the words come from here, the canvas only draws them) ----------------
+
+/** One line of the body of a card: a small grey label and the value under it (words, or a chip "Step › Field" for a variable). */
+export interface CardRow { label: string; segs: Seg[] }
+
+/**
+ * What a step has set, as label / value pairs in the order of importance (the card shows the first three and counts the rest).
+ * Only what is filled in: a step with nothing set has no rows. Never a code of a node, a column or a command, never an ISO date.
+ */
+export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
+  const c = node.config as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: CardRow[] = [];
+  const filled = (x: unknown): boolean => x !== undefined && x !== null && x !== "" && !(Array.isArray(x) && x.length === 0);
+  const row = (label: string, segs: Seg[]): void => { if (segs.length && plain(segs).trim() !== "") out.push({ label, segs }); };
+  const val = (label: string, x: unknown): void => { if (filled(x)) row(label, templateSegs(x, flow, lk)); };
+  const day = (label: string, x: unknown): void => { if (filled(x)) row(label, templateSegs(typeof x === "string" ? shownDate(x) : x, flow, lk)); };
+  const table = (label: string, id: unknown): void => { if (filled(id)) row(label, [v(lk.table(id))]); };
+  const columns = (label: string, keys: unknown, tid: unknown): void => { if (Array.isArray(keys) && keys.length) row(label, [v(keys.map((k) => lk.column(tid, String(k))).join(", "))]); };
+  const written = (): void => { const keys = Object.keys((c.values ?? {}) as object); if (keys.length) row("Ghi vào cột", [v(keys.map((k) => lk.column(c.table_id, k)).join(", "))]); };
+  const sentence = (label: string): void => row(label, describeNode(node, flow, lk, { brief: true }));
+  switch (node.type) {
+    case "trigger.row.created": table("Bảng", c.table_id); break;
+    case "trigger.row.updated":
+    case "trigger.row.changed": table("Bảng", c.table_id); columns("Cột", c.columns, c.table_id); break;
+    case "trigger.row.deleted": table("Bảng", c.table_id); break;
+    case "trigger.deal.status_changed": if (Array.isArray(c.to) && c.to.length) row("Chuyển sang", [v(c.to.map((x: string) => ENUM[x] ?? x).join(", "))]); break;
+    case "trigger.form.submitted": if (filled(c.form_id)) row("Form", [v(lk.form(c.form_id))]); break;
+    case "trigger.task.created": if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
+    case "trigger.task.status_changed": if (filled(c.to_status)) row("Chuyển sang", [v(String(c.to_status))]); if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
+    case "trigger.task.decided": row("Kết quả", [v(c.decision === "approved" ? "Được duyệt" : c.decision === "returned" ? "Bị trả lại" : "Duyệt hoặc trả lại")]); break;
+    case "trigger.date_offset": table("Bảng", c.table_id); sentence("Mốc"); break;
+    case "trigger.schedule": sentence("Chạy"); break;
+    case "trigger.manual": if (filled(c.table_id)) table("Bảng", c.table_id); break;
+    case "trigger.webhook":
+    case "trigger.deal.payment_confirmed":
+    case "trigger.deal.participants_changed": sentence("Chạy khi"); break;
+    case "logic.condition":
+    case "logic.filter": if (filled(c.condition) && c.condition?.mode !== undefined) row("Điều kiện", conditionSegs(c.condition, flow, lk, true, true, true).filter((s) => s.k !== "dim")); break;
+    case "logic.loop": if (c.source === "count") val("Số lần", c.count); else val("Lặp qua", c.list); break;
+    case "logic.delay": if (c.mode === "until") day("Chờ tới", c.until); else if (filled(c.amount)) row("Chờ", [v(`${c.amount} ${UNIT[String(c.unit)] ?? ""}`.trim())]); break;
+    case "logic.set_variable": { const names = Array.isArray(c.variables) ? c.variables.map((x: { name?: string }) => x.name).filter(Boolean) : []; if (names.length) row("Biến", [v(names.join(", "))]); break; }
+    case "logic.stop": row("Kết thúc", [v(c.status === "failed" ? "Báo lỗi" : "Thành công")]); break;
+    case "data.row.find_one":
+    case "data.row.find_many": table("Bảng", c.table_id); if (filled(c.filter)) row("Điều kiện", [v("Có lọc")]); break;
+    case "data.row.delete": table("Bảng", c.table_id); break;
+    case "data.row.create":
+    case "data.row.update": table("Bảng", c.table_id); written(); break;
+    case "data.row.upsert": table("Bảng", c.table_id); if (filled(c.key_column)) row("Theo cột", [v(lk.column(c.table_id, String(c.key_column)))]); written(); break;
+    case "deal.upsert": val("Mã ngoài", c.external_id); if (filled(c.source)) row("Nguồn", [v(String(c.source))]); break;
+    case "payment.match": val("Số tiền", c.amount); break;
+    case "payment.confirm": val("Số tiền", c.amount); val("Đợt", c.payment_id); break;
+    case "task.create": {
+      val("Tiêu đề", c.title);
+      if (filled(c.assignee_id)) row("Giao cho", isId(c.assignee_id) ? [v(lk.person(c.assignee_id))] : templateSegs(c.assignee_id, flow, lk));
+      const spec = (c.due_at ?? null) as { mode?: string; value?: unknown; formula?: string } | null;
+      if (spec) {
+        const days = spec.mode === "formula" ? /^\s*(?:TODAY|NOW)\(\)\s*\+\s*(\d+)\s*$/i.exec(spec.formula ?? "") : null;
+        if (days) row("Hạn", [v(`Sau ${days[1]} ngày`)]);
+        else if (spec.mode === "formula") row("Hạn", [v("Theo công thức")]);
+        else day("Hạn", spec.value);
+      }
+      if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]);
+      break;
+    }
+    case "task.apply_template": if (filled(c.template_id)) row("Mẫu", [v(lk.template(c.template_id))]); table("Bảng", c.row_table_id); break;
+    case "task.set_status": val("Trạng thái", c.status); break;
+    case "comment.create": val("Nội dung", c.body); break;
+    case "notify.send": {
+      const rs = Array.isArray(c.recipients) ? c.recipients : [];
+      if (rs.length) row("Người nhận", rs.map((r: Record<string, unknown>) => recipientSegs(r, flow, lk)).flatMap((s: Seg, i: number) => (i ? [t(", "), s] : [s])));
+      val("Tiêu đề", c.title);
+      break;
+    }
+    case "operation.call": { const o = typeof c.operation === "string" ? opInfo(c.operation, lk.catalog) : null; if (o) row("Thao tác", [v(o.title)]); break; }
+    case "http.request": if (filled(c.url)) row("Gọi", [v(String(c.method ?? "GET")), t(" "), v(host(c.url))]); break;
+    case "webhook.respond": row("Mã trả lời", [v(String(c.status ?? 200))]); break;
+    case "code.js": if (filled(c.code)) row("Mã", [v("JavaScript")]); break;
+    default: break;
+  }
+  return out;
+}
+
 /** What a step does, in one sentence. Never a code of a node, a column or a command. */
 export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { short?: boolean; /** chips and the story: no times, no "Step › Field", numbers as people say them */ brief?: boolean; /** the one short line under the name of a card: brief, no chips, signs for comparisons, the main fact of the step */ card?: boolean } = {}): Seg[] {
   const c = node.config as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

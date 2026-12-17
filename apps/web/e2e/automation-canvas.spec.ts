@@ -56,7 +56,9 @@ test("luồng to hơn khung: có bản đồ thu nhỏ; vừa khung thì ẩn", 
   await expect(page.getByTestId("node-issue").nth(1)).not.toContainText("chưa điền (");
   await shot("ban-do");
   // ⤢ goes back to the opening view; zooming out until the flow is whole in the frame hides the map.
-  for (let i = 0; i < 4; i++) { await page.getByRole("button", { name: "Thu nhỏ" }).click(); await page.waitForTimeout(250); }
+  // Cards are as tall as what they hold (13K-C), so a 9-step flow needs more steps of zoom to be whole in the frame.
+  const out = page.getByRole("button", { name: "Thu nhỏ" });
+  for (let i = 0; i < 10 && (await out.isEnabled()); i++) { await out.click(); await page.waitForTimeout(150); }
   await page.mouse.move(1000, 300);
   await page.mouse.wheel(0, 350);
   await page.waitForTimeout(500);
