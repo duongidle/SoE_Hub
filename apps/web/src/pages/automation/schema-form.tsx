@@ -117,6 +117,13 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={NO_VARS.has(k)} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
 }
 
+/** Triggers that see a row before and after a change: only there "the row already matched" means something. */
+const ROW_BOTH = new Set(["trigger.row.updated", "trigger.row.changed"]);
+const hasCondition = (c: unknown): boolean => {
+  const o = asObj(c);
+  return o.mode === "formula" ? text(o.formula).trim() !== "" : Array.isArray(o.rules) && o.rules.length > 0;
+};
+
 const GENERIC_ISSUE = /^(Ô này chưa điền|Ô này còn trống|Chọn một mục|Giá trị chưa đúng kiểu)/;
 /**
  * The problems the publish check found in one step, sorted by where they belong: `fields` maps a top-level key of the config to one short
@@ -152,11 +159,21 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
     const next = { ...value };
     if (v === undefined) delete next[k];
     else next[k] = v;
+    // With no condition left there is nothing to "already match": the flag goes back to its default.
+    if (k === "condition" && !hasCondition(next.condition)) delete next.only_when_becomes_match;
     onChange(next);
   };
   return (
     <div className="flex flex-col gap-3">
       {props.map(([k, s]) => {
+        if (k === "only_when_becomes_match") {
+          if (!ROW_BOTH.has(ctx.type) || !hasCondition(value.condition)) return null;
+          return (
+            <Field key={k} label="Nếu dòng đã khớp từ trước" group>
+              <Segmented role="radio" label="Nếu dòng đã khớp từ trước" fill value={value[k] === true ? "once" : "again"} onChange={(x) => set(k, x === "once" ? true : undefined)} items={[{ value: "again", label: "Vẫn chạy", disabled: scopeRo }, { value: "once", label: "Không chạy lại", disabled: scopeRo }]} />
+            </Field>
+          );
+        }
         const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
         const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
         const vs = (s.oneOf ?? s.anyOf) as JsonSchema[] | undefined;

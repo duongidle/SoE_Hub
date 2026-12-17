@@ -163,6 +163,26 @@ describe("trigger: a row changes (old -> new, condition, becomes true)", () => {
   });
 });
 
+describe("the flag only_when_becomes_match of an old draft", () => {
+  it("is ignored for a new row: it still runs", async () => {
+    const m = await table(userA1);
+    const st = key(m, "Trạng thái");
+    const id = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId, only_when_becomes_match: true, condition: { mode: "rules", match: "all", rules: [{ left: `{t1.row.${st}}`, op: "eq", right: "Open" }] } }), node("n1", "logic.stop", {})], edges: [edge("t1", "n1")] });
+    await userA1("datahub.row.create", { table_id: m.tableId, data: { [st]: "Open" } });
+    await settle();
+    expect((await runsOf(userA1, id)).map((r) => r.status)).toEqual(["succeeded"]);
+  });
+  it("is ignored for a deleted row: it still runs", async () => {
+    const m = await table(userA1);
+    const nm = key(m, "Tên");
+    const id = await publish(userA1, { nodes: [node("t1", "trigger.row.deleted", { table_id: m.tableId, only_when_becomes_match: true, condition: { mode: "rules", match: "all", rules: [{ left: `{t1.row.${nm}}`, op: "eq", right: "Sắp xoá" }] } }), node("n1", "logic.stop", {})], edges: [edge("t1", "n1")] });
+    const row = await userA1("datahub.row.create", { table_id: m.tableId, data: { [nm]: "Sắp xoá" } });
+    await userA1("datahub.row.delete", { table_id: m.tableId, row_id: row.id });
+    await settle();
+    expect((await runsOf(userA1, id)).map((r) => r.status)).toEqual(["succeeded"]);
+  });
+});
+
 describe("the queue", () => {
   it("runs of one automation and one record go one after the other, oldest first", async () => {
     const m = await table(userA1);

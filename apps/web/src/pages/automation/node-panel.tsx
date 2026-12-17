@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Copy, KeyRound, Lightbulb, Pencil, Play, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FixAction, FixApply, FixHint, Flow, FlowNode } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Field, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -13,6 +13,7 @@ import { stepName, type Lookups } from "./describe";
 import { IoTable, stepErrorText } from "./io-table";
 import { plannedRows } from "./trial";
 import { NodeIcon, toneOf } from "./meta";
+import { crumbOf } from "./node-header";
 import { ConfigForm, labelOf, splitIssues } from "./schema-form";
 import { ScopeContext } from "./variables";
 
@@ -189,6 +190,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const def = catalog?.nodes.find((n) => n.type === node.type);
   const group = def?.group ?? "logic";
   const tone = toneOf(group);
+  const nameRef = useRef<HTMLInputElement>(null);
   const mine = issues.filter((i) => i.node_id === node.id);
   const { fields: fieldErrors, rows: rowErrors, rest: restIssues } = splitIssues(node.type, def?.config_schema ?? null, mine);
   const fieldCount = Object.keys(fieldErrors).length + (Object.keys(rowErrors).length > 0 ? 1 : 0);
@@ -197,13 +199,13 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   return (
     <ScopeContext.Provider value={{ flow, nodeId: node.id, catalog, readOnly, lk }}>
       <aside aria-label="Cấu hình bước" data-testid="node-panel" className="flex h-full w-full flex-col overflow-hidden border-l border-border-soft bg-card lg:w-[380px] lg:shrink-0">
-        <header className="flex items-start gap-3 px-4 pb-0 pt-4">
+        <header className="flex items-center gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-muted-foreground" data-testid="node-crumb">{number != null && group !== "trigger" ? `Bước ${number} · ` : ""}{catalog?.groups.find((g) => g.key === group)?.label ?? ""} › {def?.label ?? ""}</p>
-            <div className="relative mt-0.5">
-              <input value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="-ml-1 w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-6 text-base font-semibold outline-none hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
-              {!readOnly && <Pencil size={14} aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-faint" />}
+            <p className="truncate text-xs text-muted-foreground" data-testid="node-crumb">{crumbOf({ group, groupLabel: catalog?.groups.find((g) => g.key === group)?.label ?? "", number, typeLabel: def?.label ?? "", name: node.label })}</p>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1">
+              <input ref={nameRef} value={node.label} disabled={readOnly} maxLength={120} onChange={(e) => onPatch({ label: e.target.value })} aria-label="Tên bước" placeholder={stepName({ ...node, label: "" }, catalog)} data-testid="node-label" className="min-w-[3ch] max-w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-base font-semibold text-foreground outline-none [field-sizing:content] placeholder:text-foreground hover:border-border focus:border-primary focus:bg-card disabled:hover:border-transparent" />
+              {!readOnly && <button type="button" aria-label="Đổi tên bước" onClick={() => nameRef.current?.focus()} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint hover:bg-muted hover:text-foreground"><Pencil size={14} aria-hidden /></button>}
             </div>
           </div>
           <Button variant="ghost" className="!px-2" aria-label="Đóng cấu hình" onClick={onClose}><X size={18} aria-hidden /></Button>

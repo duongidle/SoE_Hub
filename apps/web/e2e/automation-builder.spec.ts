@@ -99,6 +99,8 @@ test("khối Điều kiện: bấm Chọn dữ liệu, ô giá trị, nút { } k
   await page.getByTestId("var-field").first().click();
   await expect(page.getByTestId("var-pick-field").getByTestId("var-chip")).toBeVisible();
   await expect(sw).toHaveText("Dùng công thức");
+  // Kiểm thật của máy chủ (không giả phản hồi): chọn xong thì dòng đỏ "Chưa chọn dữ liệu để so" phải mất.
+  await expect(page.getByText("Chưa chọn dữ liệu để so")).toHaveCount(0, { timeout: 15000 });
   // Ô giá trị và nút "{ }" cũng không đổi chế độ.
   await page.getByTestId("var-field-input").first().click();
   await page.getByTestId("var-insert").first().click();

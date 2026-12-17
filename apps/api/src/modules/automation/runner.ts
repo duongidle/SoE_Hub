@@ -363,7 +363,8 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
       const now = evaluateCondition(cfg.condition, { [node.id]: out }, env.now);
       if (!now.ok) throw new StepError("formula_error", now.error.message, now.error);
       if (!now.value) return NO_MATCH_REASON;
-      if (cfg.only_when_becomes_match && t.kind !== "row.created") {
+      // A new row has no "before"; a deleted row has no changes, so "before" would equal "now" and the flag would stop every run: both ignore it.
+      if (cfg.only_when_becomes_match && t.kind !== "row.created" && t.kind !== "row.deleted") {
         const before = { ...out.row, ...Object.fromEntries(Object.entries(out.changes).map(([k, c]) => [k, (c as { old: unknown }).old])) };
         const was = evaluateCondition(cfg.condition, { [node.id]: { ...out, row: before } }, env.now);
         if (was.ok && was.value) return NO_MATCH_REASON;

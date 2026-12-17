@@ -103,15 +103,16 @@ function def(type: NodeType, group: NodeGroup, d: Def): void {
   defs.set(type, { type, group, handles: [], retryable: false, onError: group !== "trigger", ...d });
 }
 
-const rowTrigger = (label: string, description: string, cfg: z.ZodRawShape = {}) => ({
+/** `becomes`: the trigger sees the row before and after, so "do not run again for a row that already matched" makes sense (updated, changed). Old drafts that still hold the flag on created/deleted are accepted: the schema is not strict, the flag is dropped. */
+const rowTrigger = (label: string, description: string, cfg: z.ZodRawShape = {}, becomes = false) => ({
   label,
   description,
-  config: z.object({ table_id: Id, condition: RowCondition, only_when_becomes_match: z.boolean().default(false), ...cfg }),
+  config: z.object({ table_id: Id, condition: RowCondition, ...(becomes ? { only_when_becomes_match: z.boolean().default(false) } : {}), ...cfg }),
   outputSchema: changeFields,
 });
 def("trigger.row.created", "trigger", { ...rowTrigger("Có dòng mới", "Chạy khi một dòng được thêm vào bảng."), outputSchema: rowFields });
-def("trigger.row.updated", "trigger", rowTrigger("Dòng thay đổi", "Chạy khi một dòng thay đổi.", { columns: ColumnCodes }));
-def("trigger.row.changed", "trigger", rowTrigger("Dòng mới hoặc thay đổi", "Chạy khi một dòng được thêm hoặc đổi.", { columns: ColumnCodes }));
+def("trigger.row.updated", "trigger", rowTrigger("Dòng thay đổi", "Chạy khi một dòng thay đổi.", { columns: ColumnCodes }, true));
+def("trigger.row.changed", "trigger", rowTrigger("Dòng mới hoặc thay đổi", "Chạy khi một dòng được thêm hoặc đổi.", { columns: ColumnCodes }, true));
 def("trigger.row.deleted", "trigger", { ...rowTrigger("Dòng bị xoá", "Chạy khi một dòng bị xoá."), outputSchema: rowFields });
 
 const dealFields = (): OutputField[] => [

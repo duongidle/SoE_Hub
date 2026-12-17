@@ -139,7 +139,7 @@ async function buildIndex(db: Db): Promise<Index> {
     const rowKind = ROW_KINDS[node.type];
     if (rowKind) {
       const c = base.cfg as { table_id: string; columns?: string[]; condition?: unknown; only_when_becomes_match?: boolean };
-      byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), { ...base, kind: rowKind, tableId: c.table_id, columns: c.columns ?? [], needsMatch: !!c.condition || !!c.only_when_becomes_match, pre: rowKind === "row.deleted" ? null : prefilterOf(node.id, c.condition) }]);
+      byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), { ...base, kind: rowKind, tableId: c.table_id, columns: c.columns ?? [], needsMatch: !!c.condition, pre: rowKind === "row.deleted" ? null : prefilterOf(node.id, c.condition) }]);
       count++;
       continue;
     }
