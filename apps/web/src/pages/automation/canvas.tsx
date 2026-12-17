@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
 import { cardRows, plain, useLookups, type CardRow, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
-import { splitIssues } from "./schema-form";
+import { ruleProblem, splitIssues } from "./schema-form";
 import type { NodeTrial } from "./trial";
 import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
 import { boxOf, CARD_BODY_TOP, CARD_FOOT, CARD_HEAD, CARD_LABEL_W, CARD_MAX_ROWS, CARD_PAD, CARD_ROW, CARD_ROW_GAP, cardHeight, defOf, END_H, FOLD_SLOT, FOLD_W, HANDLE_LABEL, issuesOf, layoutFlow, foldScope, loopFrames, NODE_H, NODE_W, slotsOf, stepNumbers, subtreeOf, type Placed, type Slot, type SlotState } from "./model";
@@ -73,7 +73,9 @@ function VarChip({ s, bad }: { s: string; bad?: boolean }) {
 }
 /** The value of a row of a card: words as they are, a variable as a chip. */
 function CardValue({ segs }: { segs: Seg[] }) {
-  return <>{segs.map((x, i) => (x.k === "chip" ? <VarChip key={i} s={x.s} bad={x.bad} /> : <span key={i} className={x.k === "dim" ? "text-faint" : undefined}>{x.s}</span>))}</>;
+  const mixed = segs.some((x) => x.k === "chip") && segs.length > 1;
+  // Words and a chip share one line: the words keep their size and the chip gives way (it cuts itself with "…"), never the whole chip vanishing.
+  return <>{segs.map((x, i) => (x.k === "chip" ? <VarChip key={i} s={x.s} bad={x.bad} /> : <span key={i} className={cn(x.k === "dim" && "text-faint", mixed && "shrink-0 whitespace-pre")}>{x.s}</span>))}</>;
 }
 
 /** What the foot of a card says on the right: the result of a run, or the first thing the step still lacks. */
@@ -110,12 +112,21 @@ function StepCard({ id }: NodeProps) {
   const all = c.rows.get(id) ?? [];
   const rows = all.slice(0, CARD_MAX_ROWS);
   const height = c.heights.get(id) ?? NODE_H;
+  // The label column is as wide as the longest label of this card (at most CARD_LABEL_W), so a short label does not leave a gap before its value.
+  const labelW = Math.min(CARD_LABEL_W, Math.max(28, ...rows.map((r) => Math.ceil(r.label.length * 7.4) + 2)));
   const groupLabel = isTrigger ? "Kích hoạt" : c.catalog?.groups.find((g) => g.key === group)?.label ?? def?.label ?? "";
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
   // The same sentences the panel shows under each field (one place: splitIssues); the card shows the first and counts the rest.
   const sorted = splitIssues(node.type, def?.config_schema ?? null, bad);
   const lines = [...Object.values(sorted.fields), ...Object.values(sorted.rows), ...sorted.rest.map((r) => r.message)];
+  // Problems that sit inside the rules of a condition are sorted away by splitIssues (the panel words them from the rule itself, ruleProblem): the card does the same.
+  if (lines.length === 0 && (node.type === "logic.condition" || node.type === "logic.filter")) {
+    const cond = ((node.config as Record<string, unknown>).condition ?? {}) as { mode?: string; formula?: string; rules?: { left?: unknown }[] };
+    const rules = Array.isArray(cond.rules) ? cond.rules : [];
+    const own = cond.mode === "formula" ? ((cond.formula ?? "").trim() ? undefined : "Chưa nhập công thức") : rules.length === 0 ? "Chưa có điều kiện" : rules.map((r) => ruleProblem(r, undefined, false)).find(Boolean);
+    if (own) lines.push(own);
+  }
   const draggable = !c.readOnly && !isTrigger && !!c.onMoveTo && !!c.slotsFor;
   const isLoop = node.type === "logic.loop";
   const canFold = isLoop ? foldScope(c.flow, id).size > 0 : slotsOf(c.catalog, node.type).length > 1 && subtreeOf(c.flow, id).size > 1;
@@ -163,8 +174,8 @@ function StepCard({ id }: NodeProps) {
               <div className="flex flex-col" style={{ marginTop: CARD_BODY_TOP, gap: CARD_ROW_GAP }}>
                 {rows.map((r) => (
                   <div key={r.label} data-testid="card-row" className="flex min-w-0 items-center gap-2 overflow-hidden" style={{ height: CARD_ROW }}>
-                    <p className="shrink-0 truncate text-xs text-muted-foreground" style={{ width: CARD_LABEL_W }}>{r.label}</p>
-                    <p className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-foreground [&_[data-testid=desc-chip]]:leading-4"><CardValue segs={r.segs} /></p>
+                    <p className="shrink-0 truncate text-xs text-muted-foreground" style={{ width: labelW }}>{r.label}</p>
+                    <p className={cn("min-w-0 flex-1 text-[13px] leading-[18px] text-foreground [&_[data-testid=desc-chip]]:leading-4", r.segs.some((x) => x.k === "chip") && r.segs.length > 1 ? "flex items-center overflow-hidden [&_[data-testid=desc-chip]]:min-w-0" : "truncate")}><CardValue segs={r.segs} /></p>
                   </div>
                 ))}
               </div>
@@ -207,7 +218,7 @@ function StepCard({ id }: NodeProps) {
             aria-expanded={!isFolded}
             aria-label={isFolded ? `Mở nhánh của bước ${title}` : `Gập nhánh của bước ${title}`}
             onClick={(e) => { e.stopPropagation(); c.toggleFold(id); }}
-            className={cn("nodrag nopan z-10 inline-flex size-6 items-center justify-center text-muted-foreground hover:text-primary", isLoop ? "absolute right-2 top-2 rounded-md hover:bg-primary-soft" : "absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-card shadow-sm hover:border-primary-border")}
+            className={cn("nodrag nopan z-10 inline-flex size-6 items-center justify-center text-muted-foreground hover:text-primary", isLoop ? "absolute right-2 top-2 rounded-md hover:bg-primary-soft" : "absolute left-1/2 top-full mt-1 -translate-x-1/2 rounded-full border border-border bg-card shadow-sm hover:border-primary-border")}
           >
             {isLoop ? (isFolded ? <ChevronsDown size={14} aria-hidden /> : <ChevronsUp size={14} aria-hidden />) : <ChevronDown size={14} aria-hidden className={cn("transition-transform duration-200", isFolded && "-rotate-90")} />}
           </button>

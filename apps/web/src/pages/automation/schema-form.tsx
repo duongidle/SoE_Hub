@@ -139,7 +139,7 @@ const hasCondition = (c: unknown): boolean => {
   return o.mode === "formula" ? text(o.formula).trim() !== "" : Array.isArray(o.rules) && o.rules.length > 0;
 };
 
-const GENERIC_ISSUE = /^(Ô này chưa điền|Ô này còn trống|Chọn một mục|Giá trị chưa đúng kiểu)/;
+const GENERIC_ISSUE = /^(Ô này chưa điền|Ô này không được để trống|Ô này còn trống|Chọn một mục|Giá trị chưa đúng kiểu)/;
 /**
  * The problems the publish check found in one step, sorted by where they belong: `fields` maps a top-level key of the config to one short
  * sentence about that field ("Chưa chọn bảng"); `rest` are the problems that point at no field (shown in the tab "Kiểm tra").
