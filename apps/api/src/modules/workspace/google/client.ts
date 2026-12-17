@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { AppError } from "@soe/shared";
 import type { Config } from "../../../config";
 import { assertOutboundAllowed, isTestInstance } from "../../../core/outbound";
@@ -12,6 +13,10 @@ export const SCOPES = {
   calendar: "https://www.googleapis.com/auth/calendar.events",
   /** The scope the first version asked for (read only). A link that holds only this one has to connect again to write (`needs_reconsent`). */
   calendarReadonly: "https://www.googleapis.com/auth/calendar.readonly",
+  /** Look people up in the company directory (10U, 18/12: the "Tìm người" box; People API `searchDirectoryPeople`). */
+  directoryRead: "https://www.googleapis.com/auth/directory.readonly",
+  /** Free/busy of other people (`freebusy.query`; `calendar.events` does not cover it). */
+  calendarFreebusy: "https://www.googleapis.com/auth/calendar.events.freebusy",
   driveFile: "https://www.googleapis.com/auth/drive.file",
   driveMeta: "https://www.googleapis.com/auth/drive.metadata.readonly",
 } as const;
@@ -31,6 +36,46 @@ export interface GoogleEvent {
 export interface EventInput { summary: string; start: Date; end: Date; description: string; visibility: "private" | "default"; soeTaskId: string; soeUserId: string }
 export interface EventPatch { summary?: string; start?: Date; end?: Date; visibility?: "private" | "default" }
 export interface WrittenEvent { id: string; etag: string | null; updated: string | null; visibility: string | null }
+/** One side of an event time as Google keeps it: a date (all day) or an instant with the time zone it was set in. */
+export type EventWhen = { date: string } | { dateTime: string; timeZone?: string };
+export type ResponseStatus = "needsAction" | "declined" | "tentative" | "accepted";
+export interface Attendee { email: string; name: string | null; responseStatus: ResponseStatus; self: boolean; organizer: boolean; optional: boolean; resource: boolean }
+/** An event with everything the Lịch menu shows (10U). Read from Google when opened, never stored (the cache keeps hours, title, busy flag). */
+export interface EventDetail {
+  id: string; status: string; summary: string | null; description: string | null; location: string | null;
+  start: EventWhen; end: EventWhen; allDay: boolean;
+  attendees: Attendee[]; guestsCanModify: boolean; guestsCanInviteOthers: boolean; guestsCanSeeOtherGuests: boolean;
+  meetLink: string | null;
+  reminders: { useDefault: boolean; overrides: { method: "popup" | "email"; minutes: number }[] };
+  recurrence: string[]; recurringEventId: string | null;
+  /** For an instance of a series: the start it had in the series (before any move). */
+  originalStart: EventWhen | null;
+  colorId: string | null; busy: boolean; visibility: string | null;
+  organizer: { email: string | null; name: string | null; self: boolean } | null;
+  /** The caller may change this event (they made it, are the organizer, or guests may modify). */
+  canEdit: boolean;
+  etag: string | null; updated: string | null; htmlLink: string | null;
+  /** The id of the Workhub task when SoE Hub made this event (`soe_task`). */
+  soeTaskId: string | null;
+}
+/** What the Lịch menu writes. A field left out is not touched (patch) or default (create). `attendees` replaces the whole guest list. */
+export interface EventWrite {
+  summary?: string; description?: string; location?: string;
+  start?: EventWhen; end?: EventWhen;
+  attendees?: { email: string; optional?: boolean; responseStatus?: ResponseStatus }[];
+  guestsCanModify?: boolean; guestsCanInviteOthers?: boolean; guestsCanSeeOtherGuests?: boolean;
+  /** True: ask Google for a Meet link (`conferenceData.createRequest`). */
+  meet?: boolean;
+  reminders?: { useDefault: boolean; overrides?: { method: "popup" | "email"; minutes: number }[] };
+  recurrence?: string[];
+  /** `null` clears the colour. */
+  colorId?: string | null;
+  busy?: boolean;
+  visibility?: "default" | "public" | "private";
+}
+export type SendUpdates = "all" | "externalOnly" | "none";
+/** An instance of a series, as listed by Google. */
+export interface SeriesInstance { id: string; start: EventWhen; originalStart: EventWhen }
 export interface DriveMeta { id: string; name: string; mimeType: string; iconLink: string | null }
 export interface TokenSet { accessToken: string; refreshToken: string | null; scope: string; email: string | null; expiresIn: number }
 
@@ -52,6 +97,18 @@ export interface GoogleApi {
   /** A missing event counts as deleted. */
   deleteEvent(accessToken: string, calendarId: string, eventId: string): Promise<void>;
   driveFile(accessToken: string, fileId: string): Promise<DriveMeta | null>;
+  // ---- the Lịch menu (10U): full events, guests, Meet, series, replies --------------------------------------------------------------------------
+  /** One event with everything; `null` when it is gone (404, 410) or cancelled. */
+  getEventDetail(accessToken: string, calendarId: string, eventId: string): Promise<EventDetail | null>;
+  insertEvent(accessToken: string, calendarId: string, input: EventWrite, sendUpdates: SendUpdates): Promise<EventDetail>;
+  /** Patch (only the fields given). `null` when the event is gone. */
+  modifyEvent(accessToken: string, calendarId: string, eventId: string, patch: EventWrite, sendUpdates: SendUpdates): Promise<EventDetail | null>;
+  /** A missing event counts as deleted. */
+  removeEvent(accessToken: string, calendarId: string, eventId: string, sendUpdates: SendUpdates): Promise<void>;
+  /** The caller's own answer to an invitation (`self` attendee). `null` when the event is gone or the caller is not a guest. */
+  respondEvent(accessToken: string, calendarId: string, eventId: string, response: Exclude<ResponseStatus, "needsAction">, sendUpdates: SendUpdates): Promise<EventDetail | null>;
+  /** The instances of a series (not cancelled), from the first up to `before` (exclusive, by original start) when given. */
+  listInstances(accessToken: string, calendarId: string, masterId: string, before?: Date): Promise<SeriesInstance[]>;
 }
 
 export const googleConfigured = (cfg: Config): boolean => !!cfg.GOOGLE_CLIENT_ID && !!cfg.GOOGLE_CLIENT_SECRET;
@@ -81,6 +138,10 @@ function guardWrites(api: GoogleApi, cfg: Config): GoogleApi {
     createEvent: blocked("không tạo sự kiện lên Google Calendar"),
     patchEvent: blocked("không sửa sự kiện trên Google Calendar"),
     deleteEvent: blocked("không xoá sự kiện trên Google Calendar"),
+    insertEvent: blocked("không tạo sự kiện lên Google Calendar"),
+    modifyEvent: blocked("không sửa sự kiện trên Google Calendar"),
+    removeEvent: blocked("không xoá sự kiện trên Google Calendar"),
+    respondEvent: blocked("không trả lời lời mời trên Google Calendar"),
   };
 }
 export function googleApi(cfg: Config): GoogleApi {
@@ -123,6 +184,58 @@ function realApi(cfg: Config): GoogleApi {
     ...(o.description !== undefined ? { description: o.description } : {}),
     ...(o.soeTaskId ? { extendedProperties: { private: { soe_task: o.soeTaskId, soe_user: o.soeUserId ?? "" } } } : {}),
   });
+  // ---- full events (10U) ----
+  type RawFull = Raw & {
+    description?: string; location?: string; recurrence?: string[]; recurringEventId?: string; colorId?: string; hangoutLink?: string; htmlLink?: string;
+    originalStartTime?: { date?: string; dateTime?: string; timeZone?: string };
+    start?: { date?: string; dateTime?: string; timeZone?: string }; end?: { date?: string; dateTime?: string; timeZone?: string };
+    attendees?: { email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean; optional?: boolean; resource?: boolean }[];
+    guestsCanModify?: boolean; guestsCanInviteOthers?: boolean; guestsCanSeeOtherGuests?: boolean;
+    conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
+    reminders?: { useDefault?: boolean; overrides?: { method?: string; minutes?: number }[] };
+    organizer?: { email?: string; displayName?: string; self?: boolean }; creator?: { email?: string; self?: boolean };
+  };
+  const DETAIL_FIELDS = "id,status,summary,description,location,start,end,recurrence,recurringEventId,originalStartTime,colorId,transparency,visibility,etag,updated,htmlLink,hangoutLink,conferenceData/entryPoints,attendees,guestsCanModify,guestsCanInviteOthers,guestsCanSeeOtherGuests,reminders,organizer,creator,extendedProperties/private";
+  const whenOf = (w: { date?: string; dateTime?: string; timeZone?: string } | undefined): EventWhen => (w?.dateTime ? { dateTime: w.dateTime, ...(w.timeZone ? { timeZone: w.timeZone } : {}) } : { date: w?.date ?? "" });
+  const toDetail = (e: RawFull): EventDetail => {
+    const guestsCanModify = !!e.guestsCanModify;
+    return {
+      id: e.id, status: e.status ?? "confirmed", summary: e.summary ?? null, description: e.description ?? null, location: e.location ?? null,
+      start: whenOf(e.start), end: whenOf(e.end), allDay: !e.start?.dateTime,
+      attendees: (e.attendees ?? []).filter((a) => a.email).map((a) => ({ email: a.email!, name: a.displayName ?? null, responseStatus: (a.responseStatus as ResponseStatus | undefined) ?? "needsAction", self: !!a.self, organizer: !!a.organizer, optional: !!a.optional, resource: !!a.resource })),
+      guestsCanModify,
+      // Google's defaults: guests may invite others and see the list unless the organizer said no.
+      guestsCanInviteOthers: e.guestsCanInviteOthers !== false, guestsCanSeeOtherGuests: e.guestsCanSeeOtherGuests !== false,
+      meetLink: e.hangoutLink ?? e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri ?? null,
+      reminders: { useDefault: e.reminders?.useDefault ?? true, overrides: (e.reminders?.overrides ?? []).filter((o) => o.method === "popup" || o.method === "email").map((o) => ({ method: o.method as "popup" | "email", minutes: o.minutes ?? 0 })) },
+      recurrence: e.recurrence ?? [], recurringEventId: e.recurringEventId ?? null, originalStart: e.originalStartTime ? whenOf(e.originalStartTime) : null,
+      colorId: e.colorId ?? null, busy: e.transparency !== "transparent", visibility: e.visibility ?? null,
+      organizer: e.organizer ? { email: e.organizer.email ?? null, name: e.organizer.displayName ?? null, self: !!e.organizer.self } : null,
+      // No organizer = a private copy on the person's own calendar. Otherwise: organizer or creator is the caller, or guests may modify.
+      canEdit: !e.organizer || !!e.organizer.self || !!e.creator?.self || guestsCanModify,
+      etag: e.etag ?? null, updated: e.updated ?? null, htmlLink: e.htmlLink ?? null, soeTaskId: e.extendedProperties?.private?.soe_task ?? null,
+    };
+  };
+  const whenBody = (w: EventWhen) => ("date" in w ? { date: w.date } : { dateTime: w.dateTime, ...(w.timeZone ? { timeZone: w.timeZone } : {}) });
+  const writeBody = (w: EventWrite) => ({
+    ...(w.summary !== undefined ? { summary: w.summary } : {}),
+    ...(w.description !== undefined ? { description: w.description } : {}),
+    ...(w.location !== undefined ? { location: w.location } : {}),
+    ...(w.start ? { start: whenBody(w.start) } : {}),
+    ...(w.end ? { end: whenBody(w.end) } : {}),
+    ...(w.attendees ? { attendees: w.attendees.map((a) => ({ email: a.email, ...(a.optional ? { optional: true } : {}), ...(a.responseStatus ? { responseStatus: a.responseStatus } : {}) })) } : {}),
+    ...(w.guestsCanModify !== undefined ? { guestsCanModify: w.guestsCanModify } : {}),
+    ...(w.guestsCanInviteOthers !== undefined ? { guestsCanInviteOthers: w.guestsCanInviteOthers } : {}),
+    ...(w.guestsCanSeeOtherGuests !== undefined ? { guestsCanSeeOtherGuests: w.guestsCanSeeOtherGuests } : {}),
+    ...(w.meet ? { conferenceData: { createRequest: { requestId: randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
+    ...(w.reminders ? { reminders: { useDefault: w.reminders.useDefault, ...(w.reminders.useDefault ? {} : { overrides: w.reminders.overrides ?? [] }) } } : {}),
+    ...(w.recurrence ? { recurrence: w.recurrence } : {}),
+    ...(w.colorId !== undefined ? { colorId: w.colorId } : {}),
+    ...(w.busy !== undefined ? { transparency: w.busy ? "opaque" : "transparent" } : {}),
+    ...(w.visibility ? { visibility: w.visibility } : {}),
+  });
+  /** Query of a write: who is told (`sendUpdates`) and whether Meet may be made (`conferenceDataVersion`). */
+  const wq = (u: SendUpdates, meet?: boolean) => `?sendUpdates=${u}&conferenceDataVersion=${meet ? 1 : 0}&fields=${encodeURIComponent(DETAIL_FIELDS)}`;
   return {
     authUrl({ state, scopes, redirectUri }) {
       const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -189,6 +302,52 @@ function realApi(cfg: Config): GoogleApi {
       const res = await fetch(`${evUrl(calendarId, eventId)}?sendUpdates=none`, send(t, "DELETE"));
       if (res.ok || res.status === 404 || res.status === 410) return;
       writeFail(res, "xoá sự kiện");
+    },
+    async getEventDetail(t, calendarId, eventId) {
+      const res = await fetch(`${evUrl(calendarId, eventId)}?fields=${encodeURIComponent(DETAIL_FIELDS)}`, auth(t));
+      if (res.status === 404 || res.status === 410) return null;
+      const e = toDetail(await json<RawFull>(res, "đọc sự kiện"));
+      return e.status !== "cancelled" ? e : null;
+    },
+    async insertEvent(t, calendarId, input, sendUpdates) {
+      const res = await fetch(`${evUrl(calendarId)}${wq(sendUpdates, input.meet)}`, send(t, "POST", writeBody(input)));
+      if (!res.ok) return writeFail(res, "tạo sự kiện");
+      return toDetail((await res.json()) as RawFull);
+    },
+    async modifyEvent(t, calendarId, eventId, patch, sendUpdates) {
+      const res = await fetch(`${evUrl(calendarId, eventId)}${wq(sendUpdates, patch.meet)}`, send(t, "PATCH", writeBody(patch)));
+      if (res.status === 404 || res.status === 410) return null;
+      if (!res.ok) return writeFail(res, "sửa sự kiện");
+      return toDetail((await res.json()) as RawFull);
+    },
+    async removeEvent(t, calendarId, eventId, sendUpdates) {
+      const res = await fetch(`${evUrl(calendarId, eventId)}?sendUpdates=${sendUpdates}`, send(t, "DELETE"));
+      if (res.ok || res.status === 404 || res.status === 410) return;
+      writeFail(res, "xoá sự kiện");
+    },
+    async respondEvent(t, calendarId, eventId, response, sendUpdates) {
+      const cur = await fetch(`${evUrl(calendarId, eventId)}?fields=${encodeURIComponent("attendees,status")}`, auth(t));
+      if (cur.status === 404 || cur.status === 410) return null;
+      const e = await json<RawFull>(cur, "đọc lời mời");
+      if (e.status === "cancelled" || !e.attendees?.some((a) => a.self)) return null;
+      // Google replaces the whole list on a patch: send every guest back, only the caller's answer changes.
+      const attendees = e.attendees.map((a) => (a.self ? { ...a, responseStatus: response } : a));
+      const res = await fetch(`${evUrl(calendarId, eventId)}${wq(sendUpdates)}`, send(t, "PATCH", { attendees }));
+      if (res.status === 404 || res.status === 410) return null;
+      if (!res.ok) return writeFail(res, "trả lời lời mời");
+      return toDetail((await res.json()) as RawFull);
+    },
+    async listInstances(t, calendarId, masterId, before) {
+      const out: SeriesInstance[] = [];
+      let page: string | undefined;
+      do {
+        const u = new URL(`${evUrl(calendarId, masterId)}/instances`);
+        u.search = new URLSearchParams({ showDeleted: "false", maxResults: "250", fields: "nextPageToken,items(id,status,start,originalStartTime)", ...(before ? { timeMax: before.toISOString() } : {}), ...(page ? { pageToken: page } : {}) }).toString();
+        const r = await json<{ nextPageToken?: string; items?: RawFull[] }>(await fetch(u, auth(t)), "đọc các lần lặp");
+        for (const e of r.items ?? []) if (e.status !== "cancelled") out.push({ id: e.id, start: whenOf(e.start), originalStart: whenOf(e.originalStartTime ?? e.start) });
+        page = r.nextPageToken;
+      } while (page);
+      return out;
     },
     async driveFile(t, fileId) {
       const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?supportsAllDrives=true&fields=id,name,mimeType,iconLink`, auth(t));

@@ -13,6 +13,7 @@ import { assertGoogleConfigured, googleApi, googleConfigured, linkRedirectUri, S
 import { resolveDriveLink } from "./drive";
 import { AddDriveInput, addTaskDrive, DriveAttachOut, RemoveDriveInput, removeTaskDrive } from "./task-drive";
 import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasCalendarWrite, hasDriveScope, linkState, saveLink, scopesFor } from "./link";
+import { calendarEventOperations } from "./events";
 import { GcalOut, getTaskGcal, removeTaskGcal, setGcalVisibility, VISIBILITIES, writeTaskGcal } from "./task-calendar";
 
 /**
@@ -71,6 +72,7 @@ export const GoogleEvent = z.object({ id: Id, calendar_id: z.string(), title: z.
 export function workspaceGoogleOperations(cfg: Config) {
   const NO_AI = { aiAllowed: false, permission: WRITE } as const;
   return [
+    ...calendarEventOperations(cfg),
     defineQuery({
       name: "workspace.google.status",
       summary: "Trạng thái nối Google của tôi (Calendar, Drive) và việc máy chủ đã cấu hình Google chưa.",

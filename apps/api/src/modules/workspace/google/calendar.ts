@@ -21,6 +21,43 @@ export function eventBounds(e: Pick<GoogleEvent, "start" | "end" | "allDay">): {
   return { start: new Date(e.start), end: new Date(e.end) };
 }
 
+/** Puts one event into the cache (not the ones SoE wrote for a task: those are tasks already, 10T). Returns false when it was not kept. */
+export async function cacheEvent(db: Executor, userId: string, cal: string, e: GoogleEvent): Promise<boolean> {
+  if (e.soeTaskId || e.status === "cancelled") return false;
+  const b = eventBounds(e);
+  if (!(b.end > b.start)) return false;
+  await db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy) /*scope:system*/
+    VALUES (${newId()}::uuid, ${userId}::uuid, ${cal}, ${e.id}, ${(e.summary ?? "(Không có tiêu đề)").slice(0, 300)}, ${b.start.toISOString()}::timestamptz, ${b.end.toISOString()}::timestamptz, ${e.allDay}, ${e.busy})
+    ON CONFLICT (user_id, calendar_id, event_id) DO UPDATE SET title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, all_day = EXCLUDED.all_day, busy = EXCLUDED.busy, updated_at = now()`);
+  return true;
+}
+export async function uncacheEvent(db: Executor, userId: string, cal: string, eventId: string): Promise<void> {
+  await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal} AND event_id = ${eventId}`);
+}
+/** The cache of one calendar made equal to a list read from Google for the window: upsert all, delete what is no longer listed. Returns how many were kept. */
+export async function cacheCalendar(db: Executor, userId: string, cal: string, list: GoogleEvent[], min: Date, max: Date): Promise<number> {
+  const keep: string[] = [];
+  // An event SoE wrote is a task already (its hours are in the Workload by the task): it is not a [M] block and not cached, so the capacity is not cut twice.
+  for (const e of list) if (await cacheEvent(db, userId, cal, e)) keep.push(e.id);
+  await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal} AND starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz
+    AND NOT (event_id = ANY(${`{${keep.map((k) => `"${k.replace(/["\\]/g, "")}"`).join(",")}}`}::text[]))`);
+  return keep.length;
+}
+/** The calendars whose events the cache keeps for this person: the chosen ones, or the primary when none was chosen (`null` = the primary is not known without asking Google). */
+export function cachesCalendar(link: { calendar_on: boolean; calendar_ids: string[]; email: string | null }, cal: string): boolean | null {
+  if (!link.calendar_on) return false;
+  if (link.calendar_ids.length > 0) return link.calendar_ids.includes(cal);
+  if (cal === "primary") return true;
+  return link.email ? cal.toLowerCase() === link.email.toLowerCase() : null;
+}
+/** After a write to a series (or when it is not known if the calendar is cached): read that one calendar again for the window and make the cache equal to it. */
+export async function resyncCalendar(db: Executor, cfg: Config, userId: string, cal: string, token: string, now = new Date()): Promise<void> {
+  const min = new Date(now.getTime() - BACK_DAYS * DAY);
+  const max = new Date(now.getTime() + AHEAD_DAYS * DAY);
+  const list = (await googleApi(cfg).listEvents(token, cal, min, max)).filter((e) => e.status !== "cancelled");
+  await cacheCalendar(db, userId, cal, list, min, max);
+}
+
 export interface SyncResult { events: number; calendars: number }
 
 export async function syncUser(db: Executor, cfg: Config, userId: string, now = new Date()): Promise<SyncResult> {
@@ -41,19 +78,7 @@ export async function syncUser(db: Executor, cfg: Config, userId: string, now = 
     const list = (await api.listEvents(token, cal, min, max)).filter((e) => e.status !== "cancelled");
     listed.set(cal, list);
     if (!read.includes(cal)) continue;
-    const keep: string[] = [];
-    // An event SoE wrote is a task already (its hours are in the Workload by the task): it is not a [M] block and not cached, so the capacity is not cut twice.
-    for (const e of list.filter((x) => !x.soeTaskId)) {
-      const b = eventBounds(e);
-      if (!(b.end > b.start)) continue;
-      keep.push(e.id);
-      await db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy) /*scope:system*/
-        VALUES (${newId()}::uuid, ${userId}::uuid, ${cal}, ${e.id}, ${(e.summary ?? "(Không có tiêu đề)").slice(0, 300)}, ${b.start.toISOString()}::timestamptz, ${b.end.toISOString()}::timestamptz, ${e.allDay}, ${e.busy})
-        ON CONFLICT (user_id, calendar_id, event_id) DO UPDATE SET title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, all_day = EXCLUDED.all_day, busy = EXCLUDED.busy, updated_at = now()`);
-    }
-    total += keep.length;
-    await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal} AND starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz
-      AND NOT (event_id = ANY(${`{${keep.map((k) => `"${k.replace(/["\\]/g, "")}"`).join(",")}}`}::text[]))`);
+    total += await cacheCalendar(db, userId, cal, list, min, max);
   }
   await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND NOT (calendar_id = ANY(${`{${read.map((c) => `"${c.replace(/["\\]/g, "")}"`).join(",")}}`}::text[]))`);
   await reconcileUser(db, cfg, userId, listed, token, now);

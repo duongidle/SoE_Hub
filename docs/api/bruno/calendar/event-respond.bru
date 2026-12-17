@@ -1,0 +1,30 @@
+meta {
+  name: calendar.event.respond
+  type: http
+  seq: 240
+}
+
+post {
+  url: {{baseUrl}}/api/v1/calendar/events/{{event_id}}/respond
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "calendar_id": "{{calendar_id}}",
+    "response": "accepted",
+    "scope": "this"
+  }
+}
+
+docs {
+  Trả lời lời mời: accepted, declined, tentative.
+  Quyền: `workspace:task:write`. Menu AI: Lịch.
+}

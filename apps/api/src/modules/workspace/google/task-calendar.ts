@@ -10,7 +10,7 @@ import { taskLink } from "../notify";
 import { isOpen, loadTask, MEETING_DEFAULT_MIN, requireMember, updateTask, UpdateInput, vnDate, type Ctx, type TaskRow } from "../tasks";
 import { viewerOf } from "../visibility";
 import { googleApi, googleConfigured, type GoogleEvent } from "./client";
-import { accessTokenFor, getLink, hasCalendarWrite, linkState } from "./link";
+import { accessTokenFor, getLink, hasCalendarWrite, writeState } from "./link";
 
 /**
  * Tasks written into the person's own Google Calendar and kept in step both ways (design module10 8.2, 10T, Dương 12/12). One row of `ws_task_gcal` per (task, person).
@@ -89,7 +89,7 @@ type GcalOutT = z.infer<typeof GcalState>;
 async function stateOf(db: Executor, t: TaskRow, userId: string): Promise<GcalOutT> {
   const g = await getGcal(db, t.id, userId);
   const l = await getLink(db, userId);
-  const st = l ? linkState(l) : null;
+  const st = l ? writeState(l) : null;
   const blocked: GcalOutT["blocked"] = !l || (!hasCalendarWrite(l.scopes) && st !== "needs_reconsent") ? "not_linked" : st === "needs_reconsent" ? "needs_reconsent" : st === "revoked" ? "revoked" : !isOpen(t.status) ? "closed" : !timesOf(t) ? "no_time" : null;
   return { linked: !!g, visibility: g?.visibility ?? null, calendar_id: g?.calendar_id ?? null, last_error: g?.last_error ?? null, last_sync_at: g?.last_sync_at ? g.last_sync_at.toISOString() : null, can_write: blocked === null, blocked };
 }

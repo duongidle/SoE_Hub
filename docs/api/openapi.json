@@ -5005,6 +5005,7 @@
                         "knowledge",
                         "aihub",
                         "workspace",
+                        "calendar",
                         "onboarding",
                         "notify",
                         "feedback",
@@ -5374,6 +5375,7 @@
                         "knowledge",
                         "aihub",
                         "workspace",
+                        "calendar",
                         "onboarding",
                         "notify",
                         "feedback",
@@ -6345,6 +6347,7 @@
                         "knowledge",
                         "aihub",
                         "workspace",
+                        "calendar",
                         "onboarding",
                         "notify",
                         "feedback",
@@ -18836,20 +18839,9 @@
                                   "maximum": 240
                                 },
                                 "points_mode": {
-                                  "anyOf": [
-                                    {
-                                      "type": "number",
-                                      "const": 0
-                                    },
-                                    {
-                                      "type": "number",
-                                      "const": 1000
-                                    },
-                                    {
-                                      "type": "number",
-                                      "const": 2000
-                                    }
-                                  ]
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 2000
                                 },
                                 "image": {
                                   "anyOf": [
@@ -19125,20 +19117,9 @@
                                             "maximum": 240
                                           },
                                           "points_mode": {
-                                            "anyOf": [
-                                              {
-                                                "type": "number",
-                                                "const": 0
-                                              },
-                                              {
-                                                "type": "number",
-                                                "const": 1000
-                                              },
-                                              {
-                                                "type": "number",
-                                                "const": 2000
-                                              }
-                                            ]
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 2000
                                           },
                                           "image": {
                                             "anyOf": [
@@ -94839,6 +94820,2480 @@
           },
           "404": {
             "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/events/{event_id}": {
+      "get": {
+        "operationId": "calendar.event.get",
+        "summary": "Chi tiết một sự kiện Google Calendar của tôi: mô tả, địa điểm, khách và trả lời, link Meet, nhắc trước, quy tắc lặp, tôi có sửa được không. Đọc từ Google lúc gọi, không lưu.",
+        "description": "Cần đã nối Google (lỗi conflict google_not_linked, google_revoked). Sự kiện đã xoá: not_found, reason calendar_event_gone. `id` của một lần lặp có `recurring_event_id` trỏ về chuỗi.",
+        "tags": [
+          "calendar"
+        ],
+        "x-command-name": "calendar.event.get",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:read",
+        "parameters": [
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "calendar_id": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "all_day": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "attendees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "email": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "response_status": {
+                                "type": "string",
+                                "enum": [
+                                  "needsAction",
+                                  "declined",
+                                  "tentative",
+                                  "accepted"
+                                ]
+                              },
+                              "self": {
+                                "type": "boolean"
+                              },
+                              "organizer": {
+                                "type": "boolean"
+                              },
+                              "optional": {
+                                "type": "boolean"
+                              },
+                              "resource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "email",
+                              "name",
+                              "response_status",
+                              "self",
+                              "organizer",
+                              "optional",
+                              "resource"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "guests_can_modify": {
+                          "type": "boolean"
+                        },
+                        "guests_can_invite_others": {
+                          "type": "boolean"
+                        },
+                        "guests_can_see_other_guests": {
+                          "type": "boolean"
+                        },
+                        "meet_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reminders": {
+                          "type": "object",
+                          "properties": {
+                            "use_default": {
+                              "type": "boolean"
+                            },
+                            "overrides": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string",
+                                    "enum": [
+                                      "popup",
+                                      "email"
+                                    ]
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "minutes"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "use_default",
+                            "overrides"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "recurrence": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recurring_event_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "original_start": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "date": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "date_time": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "time_zone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "date",
+                                "date_time",
+                                "time_zone"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "color_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "busy": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "organizer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "email": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "self": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "email",
+                                "name",
+                                "self"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "can_edit": {
+                          "type": "boolean"
+                        },
+                        "html_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "soe_task_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "calendar_id",
+                        "id",
+                        "summary",
+                        "description",
+                        "location",
+                        "all_day",
+                        "start",
+                        "end",
+                        "attendees",
+                        "guests_can_modify",
+                        "guests_can_invite_others",
+                        "guests_can_see_other_guests",
+                        "meet_link",
+                        "reminders",
+                        "recurrence",
+                        "recurring_event_id",
+                        "original_start",
+                        "color_id",
+                        "busy",
+                        "visibility",
+                        "organizer",
+                        "can_edit",
+                        "html_link",
+                        "updated",
+                        "soe_task_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "calendar.event.update",
+        "summary": "Sửa sự kiện Google Calendar của tôi (chỉ các trường gửi lên). Sự kiện lặp chọn phạm vi: `this` (lần này), `following` (lần này và các lần sau), `all` (cả chuỗi).",
+        "description": "`attendees` thay cả danh sách khách (khách còn lại giữ trả lời cũ). `following`: Google cắt chuỗi cũ ngay trước lần này (UNTIL) và tạo chuỗi mới từ lần này, nên trả về sự kiện của chuỗi mới. `all` gọi từ một lần lặp: giờ trong ngày của chuỗi đổi theo, ngày bắt đầu của chuỗi giữ. Đổi `recurrence` chỉ với `following` hoặc `all`. Không có quyền sửa: forbidden, reason calendar_event_not_editable. Sự kiện việc do SoE Hub ghi (`soe_task_id`) nên sửa từ việc.",
+        "tags": [
+          "calendar"
+        ],
+        "x-command-name": "calendar.event.update",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "calendar_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "scope": {
+                    "default": "this",
+                    "type": "string",
+                    "enum": [
+                      "this",
+                      "following",
+                      "all"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 8000
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "start": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "date_time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      "time_zone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "date_time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      "time_zone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    }
+                  },
+                  "attendees": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "maxLength": 320,
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "email"
+                      ]
+                    }
+                  },
+                  "guests_can_modify": {
+                    "type": "boolean"
+                  },
+                  "guests_can_invite_others": {
+                    "type": "boolean"
+                  },
+                  "guests_can_see_other_guests": {
+                    "type": "boolean"
+                  },
+                  "meet": {
+                    "type": "boolean"
+                  },
+                  "reminders": {
+                    "type": "object",
+                    "properties": {
+                      "use_default": {
+                        "type": "boolean"
+                      },
+                      "overrides": {
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "popup",
+                                "email"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 40320
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "minutes"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "use_default"
+                    ]
+                  },
+                  "recurrence": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "pattern": "^(RRULE|EXRULE|RDATE|EXDATE)[:;]"
+                    }
+                  },
+                  "color_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "busy": {
+                    "type": "boolean"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "default",
+                      "public",
+                      "private"
+                    ]
+                  },
+                  "send_updates": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "externalOnly",
+                      "none"
+                    ]
+                  }
+                },
+                "required": [
+                  "calendar_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "calendar_id": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "all_day": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "attendees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "email": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "response_status": {
+                                "type": "string",
+                                "enum": [
+                                  "needsAction",
+                                  "declined",
+                                  "tentative",
+                                  "accepted"
+                                ]
+                              },
+                              "self": {
+                                "type": "boolean"
+                              },
+                              "organizer": {
+                                "type": "boolean"
+                              },
+                              "optional": {
+                                "type": "boolean"
+                              },
+                              "resource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "email",
+                              "name",
+                              "response_status",
+                              "self",
+                              "organizer",
+                              "optional",
+                              "resource"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "guests_can_modify": {
+                          "type": "boolean"
+                        },
+                        "guests_can_invite_others": {
+                          "type": "boolean"
+                        },
+                        "guests_can_see_other_guests": {
+                          "type": "boolean"
+                        },
+                        "meet_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reminders": {
+                          "type": "object",
+                          "properties": {
+                            "use_default": {
+                              "type": "boolean"
+                            },
+                            "overrides": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string",
+                                    "enum": [
+                                      "popup",
+                                      "email"
+                                    ]
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "minutes"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "use_default",
+                            "overrides"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "recurrence": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recurring_event_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "original_start": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "date": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "date_time": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "time_zone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "date",
+                                "date_time",
+                                "time_zone"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "color_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "busy": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "organizer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "email": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "self": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "email",
+                                "name",
+                                "self"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "can_edit": {
+                          "type": "boolean"
+                        },
+                        "html_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "soe_task_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "calendar_id",
+                        "id",
+                        "summary",
+                        "description",
+                        "location",
+                        "all_day",
+                        "start",
+                        "end",
+                        "attendees",
+                        "guests_can_modify",
+                        "guests_can_invite_others",
+                        "guests_can_see_other_guests",
+                        "meet_link",
+                        "reminders",
+                        "recurrence",
+                        "recurring_event_id",
+                        "original_start",
+                        "color_id",
+                        "busy",
+                        "visibility",
+                        "organizer",
+                        "can_edit",
+                        "html_link",
+                        "updated",
+                        "soe_task_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "calendar.event.delete",
+        "summary": "Xoá sự kiện Google Calendar của tôi. Sự kiện lặp chọn phạm vi `this`, `following`, `all` như khi sửa.",
+        "description": "`send_updates` quyết định có báo huỷ cho khách không. `following` cắt chuỗi bằng UNTIL (lần đầu của chuỗi thì xoá cả chuỗi). Thao tác khó hoàn tác.",
+        "tags": [
+          "calendar"
+        ],
+        "x-command-name": "calendar.event.delete",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "this",
+              "type": "string",
+              "enum": [
+                "this",
+                "following",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "send_updates",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "none",
+              "type": "string",
+              "enum": [
+                "all",
+                "externalOnly",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deleted": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/events": {
+      "post": {
+        "operationId": "calendar.event.create",
+        "summary": "Tạo sự kiện trên Google Calendar của tôi: tên, giờ (cả ngày hoặc có giờ), mô tả, địa điểm, khách, link Meet, lặp lại, nhắc trước.",
+        "description": "`calendar_id` bỏ trống thì dùng lịch chính. `start` và `end` bắt buộc, cùng kiểu: `{date}` (cả ngày, ngày kết thúc không tính) hoặc `{date_time (có múi giờ), time_zone?}`. `attendees` là email khách (người trong công ty lấy từ lệnh tìm người). `send_updates`: `all` gửi email mời cho mọi khách, `externalOnly` chỉ khách ngoài công ty, `none` (mặc định) không gửi. `meet: true` thêm link Google Meet. `recurrence` là dòng RRULE của Google, ví dụ [\"RRULE:FREQ=WEEKLY;BYDAY=MO,WE\"]. Lỗi: google_needs_reconsent (nối lại Google để có quyền mới), google_calendar_not_writable.",
+        "tags": [
+          "calendar"
+        ],
+        "x-command-name": "calendar.event.create",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "calendar_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 8000
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "start": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "date_time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      "time_zone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "date_time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      "time_zone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    }
+                  },
+                  "attendees": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "maxLength": 320,
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "email"
+                      ]
+                    }
+                  },
+                  "guests_can_modify": {
+                    "type": "boolean"
+                  },
+                  "guests_can_invite_others": {
+                    "type": "boolean"
+                  },
+                  "guests_can_see_other_guests": {
+                    "type": "boolean"
+                  },
+                  "meet": {
+                    "type": "boolean"
+                  },
+                  "reminders": {
+                    "type": "object",
+                    "properties": {
+                      "use_default": {
+                        "type": "boolean"
+                      },
+                      "overrides": {
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "popup",
+                                "email"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 40320
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "minutes"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "use_default"
+                    ]
+                  },
+                  "recurrence": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "pattern": "^(RRULE|EXRULE|RDATE|EXDATE)[:;]"
+                    }
+                  },
+                  "color_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "busy": {
+                    "type": "boolean"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "default",
+                      "public",
+                      "private"
+                    ]
+                  },
+                  "send_updates": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "externalOnly",
+                      "none"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "calendar_id": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "all_day": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "attendees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "email": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "response_status": {
+                                "type": "string",
+                                "enum": [
+                                  "needsAction",
+                                  "declined",
+                                  "tentative",
+                                  "accepted"
+                                ]
+                              },
+                              "self": {
+                                "type": "boolean"
+                              },
+                              "organizer": {
+                                "type": "boolean"
+                              },
+                              "optional": {
+                                "type": "boolean"
+                              },
+                              "resource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "email",
+                              "name",
+                              "response_status",
+                              "self",
+                              "organizer",
+                              "optional",
+                              "resource"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "guests_can_modify": {
+                          "type": "boolean"
+                        },
+                        "guests_can_invite_others": {
+                          "type": "boolean"
+                        },
+                        "guests_can_see_other_guests": {
+                          "type": "boolean"
+                        },
+                        "meet_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reminders": {
+                          "type": "object",
+                          "properties": {
+                            "use_default": {
+                              "type": "boolean"
+                            },
+                            "overrides": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string",
+                                    "enum": [
+                                      "popup",
+                                      "email"
+                                    ]
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "minutes"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "use_default",
+                            "overrides"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "recurrence": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recurring_event_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "original_start": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "date": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "date_time": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "time_zone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "date",
+                                "date_time",
+                                "time_zone"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "color_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "busy": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "organizer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "email": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "self": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "email",
+                                "name",
+                                "self"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "can_edit": {
+                          "type": "boolean"
+                        },
+                        "html_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "soe_task_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "calendar_id",
+                        "id",
+                        "summary",
+                        "description",
+                        "location",
+                        "all_day",
+                        "start",
+                        "end",
+                        "attendees",
+                        "guests_can_modify",
+                        "guests_can_invite_others",
+                        "guests_can_see_other_guests",
+                        "meet_link",
+                        "reminders",
+                        "recurrence",
+                        "recurring_event_id",
+                        "original_start",
+                        "color_id",
+                        "busy",
+                        "visibility",
+                        "organizer",
+                        "can_edit",
+                        "html_link",
+                        "updated",
+                        "soe_task_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/events/{event_id}/respond": {
+      "post": {
+        "operationId": "calendar.event.respond",
+        "summary": "Trả lời lời mời trong Google Calendar: Có (accepted), Không (declined), Có thể (tentative). Sự kiện lặp chọn một lần (this) hay cả chuỗi (all).",
+        "description": "Chỉ khi tôi nằm trong danh sách khách; không thì conflict calendar_cannot_respond. `send_updates` mặc định none (không báo người tổ chức qua email).",
+        "tags": [
+          "calendar"
+        ],
+        "x-command-name": "calendar.event.respond",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:write",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "calendar_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "response": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "declined",
+                      "tentative"
+                    ]
+                  },
+                  "scope": {
+                    "default": "this",
+                    "type": "string",
+                    "enum": [
+                      "this",
+                      "all"
+                    ]
+                  },
+                  "send_updates": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "externalOnly",
+                      "none"
+                    ]
+                  }
+                },
+                "required": [
+                  "calendar_id",
+                  "response"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "calendar_id": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "location": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "all_day": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "date_time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "time_zone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "date_time",
+                            "time_zone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "attendees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "email": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "response_status": {
+                                "type": "string",
+                                "enum": [
+                                  "needsAction",
+                                  "declined",
+                                  "tentative",
+                                  "accepted"
+                                ]
+                              },
+                              "self": {
+                                "type": "boolean"
+                              },
+                              "organizer": {
+                                "type": "boolean"
+                              },
+                              "optional": {
+                                "type": "boolean"
+                              },
+                              "resource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "email",
+                              "name",
+                              "response_status",
+                              "self",
+                              "organizer",
+                              "optional",
+                              "resource"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "guests_can_modify": {
+                          "type": "boolean"
+                        },
+                        "guests_can_invite_others": {
+                          "type": "boolean"
+                        },
+                        "guests_can_see_other_guests": {
+                          "type": "boolean"
+                        },
+                        "meet_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reminders": {
+                          "type": "object",
+                          "properties": {
+                            "use_default": {
+                              "type": "boolean"
+                            },
+                            "overrides": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string",
+                                    "enum": [
+                                      "popup",
+                                      "email"
+                                    ]
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "minutes"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "use_default",
+                            "overrides"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "recurrence": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recurring_event_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "original_start": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "date": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "date_time": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "time_zone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "date",
+                                "date_time",
+                                "time_zone"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "color_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "busy": {
+                          "type": "boolean"
+                        },
+                        "visibility": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "organizer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "email": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "self": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "email",
+                                "name",
+                                "self"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "can_edit": {
+                          "type": "boolean"
+                        },
+                        "html_link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "soe_task_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "calendar_id",
+                        "id",
+                        "summary",
+                        "description",
+                        "location",
+                        "all_day",
+                        "start",
+                        "end",
+                        "attendees",
+                        "guests_can_modify",
+                        "guests_can_invite_others",
+                        "guests_can_see_other_guests",
+                        "meet_link",
+                        "reminders",
+                        "recurrence",
+                        "recurring_event_id",
+                        "original_start",
+                        "color_id",
+                        "busy",
+                        "visibility",
+                        "organizer",
+                        "can_edit",
+                        "html_link",
+                        "updated",
+                        "soe_task_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
             "content": {
               "application/json": {
                 "schema": {

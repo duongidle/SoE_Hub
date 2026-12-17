@@ -1,0 +1,34 @@
+meta {
+  name: calendar.event.create
+  type: http
+  seq: 210
+}
+
+post {
+  url: {{baseUrl}}/api/v1/calendar/events
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "summary": "Họp tuần",
+    "start": { "date_time": "2026-12-21T09:00:00+07:00", "time_zone": "Asia/Ho_Chi_Minh" },
+    "end": { "date_time": "2026-12-21T10:00:00+07:00", "time_zone": "Asia/Ho_Chi_Minh" },
+    "attendees": [{ "email": "khach@example.com" }],
+    "meet": true,
+    "recurrence": ["RRULE:FREQ=WEEKLY;BYDAY=MO"],
+    "send_updates": "all"
+  }
+}
+
+docs {
+  Tạo sự kiện trên Google Calendar của tôi (khách, Meet, lặp lại). `calendar_id` bỏ trống thì dùng lịch chính.
+  Quyền: `workspace:task:write`. Menu AI: Lịch.
+}

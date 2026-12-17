@@ -1,0 +1,24 @@
+meta {
+  name: calendar.event.get
+  type: http
+  seq: 200
+}
+
+get {
+  url: {{baseUrl}}/api/v1/calendar/events/{{event_id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  calendar_id: {{calendar_id}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Chi tiết một sự kiện Google Calendar của tôi (đọc từ Google, không lưu).
+  Quyền: `workspace:task:read`. Menu AI: Lịch.
+}

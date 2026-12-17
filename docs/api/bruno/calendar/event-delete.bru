@@ -1,0 +1,27 @@
+meta {
+  name: calendar.event.delete
+  type: http
+  seq: 230
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/calendar/events/{{event_id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  calendar_id: {{calendar_id}}
+  scope: this
+  send_updates: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Xoá sự kiện; sự kiện lặp chọn `scope`.
+  Quyền: `workspace:task:write`. Menu AI: Lịch.
+}

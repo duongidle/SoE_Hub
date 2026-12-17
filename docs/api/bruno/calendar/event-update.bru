@@ -1,0 +1,31 @@
+meta {
+  name: calendar.event.update
+  type: http
+  seq: 220
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/calendar/events/{{event_id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "calendar_id": "{{calendar_id}}",
+    "scope": "following",
+    "summary": "Họp tuần (đổi tên)",
+    "send_updates": "none"
+  }
+}
+
+docs {
+  Sửa sự kiện: `scope` this | following | all cho sự kiện lặp.
+  Quyền: `workspace:task:write`. Menu AI: Lịch.
+}

@@ -67,6 +67,13 @@ const fake: GoogleApi = {
     if (state.driveDown) throw new Error("down");
     return state.files[id] ?? null;
   },
+  // The Lịch menu (10U) has its own test file (calendar-events.test.ts).
+  getEventDetail: async () => null,
+  insertEvent: async () => Promise.reject(new Error("not used")),
+  modifyEvent: async () => null,
+  removeEvent: async () => undefined,
+  respondEvent: async () => null,
+  listInstances: async () => [],
 };
 
 beforeAll(async () => {

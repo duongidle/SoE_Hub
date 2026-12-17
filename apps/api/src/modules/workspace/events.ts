@@ -204,6 +204,14 @@ export const workspaceEvents: EventDef[] = [
       return { users: [p.tree_id, ...(r.rows as { user_id: string }[]).map((x) => x.user_id)] };
     },
   },
+  {
+    name: "ws.calendar.changed",
+    version: 1,
+    description: "Lịch Google của một người đổi trong bộ đệm (SoE ghi, hoặc đồng bộ lại thấy khác). Tín hiệu chỉ báo màn Lịch và Lịch của Workhub của người đó tải lại; không mang dữ liệu sự kiện.",
+    schema: z.object({ user_id: Id }),
+    audience: (p: { user_id: string }) => ({ users: [p.user_id] }),
+    coalesce: true,
+  },
 ];
 
 const defOf = (name: string): EventDef => workspaceEvents.find((e) => e.name === name)!;
@@ -216,7 +224,7 @@ interface EmitCtx {
 
 async function write(ctx: EmitCtx, name: string, aggregateType: string, aggregateId: string, payload: Record<string, unknown>): Promise<void> {
   const def = defOf(name);
-  await enqueueOutbox(ctx.db, { event: name, eventVersion: def.version, aggregateType, aggregateId, payload: def.schema.parse(payload) as Record<string, unknown>, actor: toActorRef(ctx.actor), requestId: ctx.requestId });
+  await enqueueOutbox(ctx.db, { event: name, eventVersion: def.version, aggregateType, aggregateId, payload: def.schema.parse(payload) as Record<string, unknown>, actor: toActorRef(ctx.actor), requestId: ctx.requestId, coalesce: def.coalesce });
 }
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -282,6 +290,11 @@ export async function emitList(
     list_id: l.id, tree_id: l.treeId, owner_id: l.ownerId, kind: l.kind, name: l.name ?? "", change, actor_id: ctx.actor.userId,
     member_id: member?.userId ?? null, member_op: member?.op ?? null, member_role: member?.role ?? null,
   });
+}
+
+/** The calendar of this person changed (10U): every screen of theirs that shows it reloads. `coalesce`: a burst of writes sends one signal. */
+export async function emitCalendarChanged(ctx: EmitCtx, userId: string): Promise<void> {
+  await write(ctx, "ws.calendar.changed", "ws_calendar", userId, { user_id: userId });
 }
 
 export async function emitFolder(ctx: EmitCtx, f: { scope: "shared" | "personal"; treeId: string | null; ownerId: string | null; id: string | null }, change: string): Promise<void> {
