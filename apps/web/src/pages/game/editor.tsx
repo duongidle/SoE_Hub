@@ -129,10 +129,11 @@ function QuestionForm({ q, onChange, local, onPickImage, onClearImage, issues }:
         </div>
       )}
       <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-        <div>
+        <div className="w-44">
           <FieldHead label="Thời gian trả lời" />
-          <Segmented label="Thời gian trả lời" value={String(timeOf(q))} onChange={(v) => onChange(setTime(q, Number(v)))} testid="question-time"
-            items={TIME_CHOICES.map((s) => ({ value: String(s), label: s < 60 ? `${s} giây` : `${s / 60} phút`, disabled: s < minTime(kind) }))} />
+          <Select value={String(timeOf(q))} onChange={(e) => onChange(setTime(q, Number(e.target.value)))} aria-label="Thời gian trả lời" data-testid="question-time">
+            {TIME_CHOICES.map((s) => <option key={s} value={String(s)} disabled={s < minTime(kind)}>{s < 60 ? `${s} giây` : `${s / 60} phút`}</option>)}
+          </Select>
         </div>
         <div>
           <FieldHead label="Mức điểm" />

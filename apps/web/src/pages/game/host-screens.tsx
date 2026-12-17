@@ -8,7 +8,7 @@ import {
 } from "./host-model";
 
 const SHAPES = { star: Star, hexagon: Hexagon, moon: Moon, zap: Zap, cloud: Cloud, flower: Flower, check: Check, x: X } as const;
-function Shape({ shape }: { shape: TileShape }) {
+export function Shape({ shape }: { shape: TileShape }) {
   const I = SHAPES[shape];
   return <I aria-hidden className={shape === "check" || shape === "x" ? "line" : undefined} />;
 }

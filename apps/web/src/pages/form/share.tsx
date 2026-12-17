@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useMe } from "@/lib/session";
 import { AudiencePicker } from "./audience-picker";
 import { CoEditorsPanel } from "./co-editors";
+import { useIsOwner } from "./role";
 import type { FormDetail } from "./model";
 
 /** A white card with a 15px/600 title. */
@@ -194,7 +195,15 @@ function FilledCard({ form }: { form: FormDetail }) {
   );
 }
 
+/** A co-organiser sees only who shares the editing (and can leave); the audience, the link and the filled list are the owner's. */
 export function ShareTab({ form, reload }: { form: FormDetail; reload: () => void }) {
+  const owner = useIsOwner();
+  const me = useMe().data;
+  if (!owner) return me ? <div className="mx-auto w-full max-w-xl"><Card title="Đồng tổ chức" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card></div> : null;
+  return <OwnerShareTab form={form} reload={reload} />;
+}
+
+function OwnerShareTab({ form, reload }: { form: FormDetail; reload: () => void }) {
   const me = useMe().data;
   const [rotate, setRotate] = useState(false);
   const [qr, setQr] = useState(false);

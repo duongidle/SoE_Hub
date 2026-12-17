@@ -15,7 +15,9 @@ import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, moveBlock, type PublishIssue, type Question, removeBlock, rid, WIDTHS, ACCENTS } from "./model";
+import { editorKeys, type EditorList } from "./co-editors";
 import { FormRenderer } from "./renderer";
+import { type FormRole, FormRoleContext } from "./role";
 import { ResponsesTab } from "./responses";
 import { SettingsTab } from "./settings-sections";
 import { ShareTab } from "./share";
@@ -45,7 +47,14 @@ export function FormEditorPage() {
   const detailQ = useQuery({ queryKey: formKeys.one(id), queryFn: () => api<FormDetail>("GET", `/forms/${id}`) });
   if (detailQ.error) return <ErrorState error={detailQ.error} onRetry={() => void detailQ.refetch()} />;
   if (!detailQ.data) return <p className="text-muted-foreground">Đang tải…</p>;
-  return <EditorInner key={id} id={id} d={detailQ.data} refetch={() => void detailQ.refetch()} />;
+  return <RoleGate key={id} id={id} d={detailQ.data} refetch={() => void detailQ.refetch()} />;
+}
+
+/** The owner sees everything; a co-organiser (`form.editor.list` says so) loses the tabs and buttons only the owner can use. Until the answer comes the owner's view is shown. */
+function RoleGate({ id, d, refetch }: { id: string; d: FormDetail; refetch: () => void }) {
+  const roleQ = useQuery({ queryKey: editorKeys.one(id), queryFn: () => api<EditorList>("GET", `/forms/${id}/editors`) });
+  const role: FormRole = roleQ.data?.role === "editor" ? "editor" : "owner";
+  return <FormRoleContext.Provider value={role}><EditorInner id={id} d={d} refetch={refetch} owner={role === "owner"} /></FormRoleContext.Provider>;
 }
 
 const STEPS: { value: Step; label: string; icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }> }[] = [
@@ -55,7 +64,7 @@ const STEPS: { value: Step; label: string; icon: React.ComponentType<{ size?: nu
   { value: "responses", label: "Phản hồi", icon: MessageSquareText },
 ];
 
-function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: () => void }) {
+function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; refetch: () => void; owner: boolean }) {
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>("design");
   const [view, setView] = useState<"desktop" | "phone">("desktop");
@@ -153,12 +162,12 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
   const bar = (
     <FilterCard testid="publish-bar">
       <Stepper label="Các bước" value={step} onChange={setStep}
-        items={STEPS.map((s) => ({ value: s.value, label: s.label, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
+        items={STEPS.filter((s) => owner || s.value === "design" || s.value === "share").map((s) => ({ value: s.value, label: s.label, count: s.value === "responses" ? d.response_count : undefined, testid: `step-${s.value}` }))} />
     </FilterCard>
   );
   const topActions = (
     <>
-      <StatusMenu form={d} onChanged={refetch} />
+      {owner && <StatusMenu form={d} onChanged={refetch} />}
       {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       {showUnpub && <TopAction op="discard" onClick={() => setDiscard(true)} testid="discard-draft" />}
       <TopAction op="preview" hint="Xem trước form" onClick={() => { setStep("design"); setPreviewOpen(true); }} testid="preview-toggle" />
@@ -180,7 +189,7 @@ function EditorInner({ id, d, refetch }: { id: string; d: FormDetail; refetch: (
               <li key={n}>{i.block_id ? <button type="button" className="text-left underline" onClick={() => { setStep("design"); jump(i.block_id!); }}>{i.message}</button> : i.message}</li>
             ))}
           </ul>
-          {unlinked > 0 && <Button className="mt-2" onClick={() => makeColumns.mutate()} loading={makeColumns.isPending} data-testid="create-columns">Tạo cột mới cho {unlinked} câu</Button>}
+          {owner && unlinked > 0 && <Button className="mt-2" onClick={() => makeColumns.mutate()} loading={makeColumns.isPending} data-testid="create-columns">Tạo cột mới cho {unlinked} câu</Button>}
         </div>
       )}
       <ErrorText error={makeColumns.error ?? dropDraft.error} />

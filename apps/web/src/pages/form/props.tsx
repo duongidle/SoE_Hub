@@ -2,6 +2,7 @@
 // layout V1.2-F, mockup form-sidebar). Every group folds and says what it holds while closed; the data (`column_id`, `show_if`, `reveal`,
 // `answer`, `param`…) and the commands are the same as before.
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useIsOwner } from "./role";
 import { Check as CheckIcon, Database, Plus, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { Button, ConfirmDialog, ErrorText, Input, Select, Textarea } from "@/components/ui/form";
@@ -116,6 +117,7 @@ function RevealEditor({ q, set, after, nums }: { q: Question; set: Patch; after:
 
 /** "Ghi vào cột" (design module7 2.3a): the linked column as one line, or a warning with "Chọn cột có sẵn" and "Tạo cột mới". */
 function LinkSection({ formId, tableId, q, flush, reload }: { formId: string; tableId: string | null; q: Question; flush: () => Promise<void>; reload: () => Promise<void> }) {
+  const owner = useIsOwner();
   const [mode, setMode] = useState<"pick" | "create" | null>(null);
   const [pick, setPick] = useState("");
   const [name, setName] = useState("");
@@ -132,6 +134,7 @@ function LinkSection({ formId, tableId, q, flush, reload }: { formId: string; ta
     onError: (e, body) => { if (e instanceof ApiError && e.details?.reason === "option_missing") setAsk({ body, message: e.message }); },
   });
   if (!tableId) return <Hint>Form này chưa có bảng đích.</Hint>;
+  if (!owner) return <Hint>Chỉ chủ form nối được cột.</Hint>;
   const create = () => { setMode("create"); setName(q.label); };
   const typeName = linked ? QUESTION_KINDS.find((k) => k.input === linked.type)?.label : undefined;
   const lost = !!q.column_id && !linked && !!table.data && !table.isFetching; // a column made a moment ago is not in the old table yet
