@@ -5,6 +5,7 @@ import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { AU, useConnections, useDatahubTables, useMyLists, useTableNames, useTemplates, type Catalog, type OutputField } from "./api";
 import { usePeopleByIds } from "../workhub/api";
+import { shownDate } from "./date-text";
 
 /** A sentence in pieces: plain words, a value (bold), a variable (chip). */
 export type Seg = { k: "t"; s: string } | { k: "v"; s: string } | { k: "chip"; s: string; bad?: boolean } | { k: "dim"; s: string };
@@ -265,7 +266,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
         const who = c.assignee_id ? (isId(c.assignee_id) ? [v(lk.person(c.assignee_id))] : T(c.assignee_id)) : [];
         const spec = (c.due_at ?? null) as { mode?: string; value?: unknown; formula?: string } | null;
         const days = spec?.mode === "formula" ? /^\s*(?:TODAY|NOW)\(\)\s*\+\s*(\d+)\s*$/i.exec(spec.formula ?? "") : null;
-        const due: Seg[] = !spec ? [] : days ? [t(`hạn ${days[1]} ngày`)] : spec.mode === "formula" ? [t("hạn theo công thức")] : [t("hạn "), ...textOf(spec.value)];
+        const due: Seg[] = !spec ? [] : days ? [t(`hạn ${days[1]} ngày`)] : spec.mode === "formula" ? [t("hạn theo công thức")] : [t("hạn "), ...textOf(typeof spec.value === "string" ? shownDate(spec.value) : spec.value)];
         return dot([textOf(c.title), who.length ? [t("giao "), ...who] : [], due]);
       }
       case "data.row.find_one":
@@ -319,7 +320,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     case "logic.condition": return brief ? cond(c.condition) : [t("Nếu "), ...cond(c.condition)];
     case "logic.filter": return [t("Chỉ đi tiếp nếu "), ...cond(c.condition)];
     case "logic.loop": return c.source === "count" ? [t("Lặp "), v(String(c.count ?? "…")), t(" lần")] : [t("Với mỗi phần tử của "), ...T(c.list ?? "")];
-    case "logic.delay": return c.mode === "until" ? [t("Chờ tới "), ...T(c.until ?? "")] : [t("Chờ "), v(`${c.amount ?? "…"} ${UNIT[String(c.unit)] ?? ""}`.trim())];
+    case "logic.delay": return c.mode === "until" ? [t("Chờ tới "), ...T(typeof c.until === "string" ? shownDate(c.until) : c.until ?? "")] : [t("Chờ "), v(`${c.amount ?? "…"} ${UNIT[String(c.unit)] ?? ""}`.trim())];
     case "logic.set_variable": { const names = Array.isArray(c.variables) ? c.variables.map((x: { name?: string }) => x.name).filter(Boolean) : []; return [t("Đặt biến "), v(names.length ? names.join(", ") : "…")]; }
     case "logic.stop": return c.status === "failed" ? [t("Dừng lượt chạy và báo lỗi")] : [t("Kết thúc lượt chạy ở đây")];
     case "data.row.find_one": return [t("Tìm một dòng ở "), tb(c.table_id), ...(c.filter ? [t(" có điều kiện")] : [])];

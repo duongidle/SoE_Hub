@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { AppError, businessDate, isAppError, toActorRef, type Actor, type EdgeHandle, type FilterNode, type FlowNode } from "@soe/shared";
+import { AppError, businessDate, parseLocaleDate, parseLocaleDateTime, isAppError, toActorRef, type Actor, type EdgeHandle, type FilterNode, type FlowNode } from "@soe/shared";
 import type { AutomationRow, Db, Executor } from "@soe/db";
 import { loadPrincipal } from "../../auth/access";
 import type { Registry } from "../../core/registry";
@@ -333,13 +333,15 @@ const operationCall: StepFn = async (env, node, cfg, iteration) => {
   return { input: { operation: cfg.operation, input }, output: { result } };
 };
 
-const dayOf = (v: unknown): string | null => {
+/** A day from what a person typed (dd/mm/yyyy, yyyy-mm-dd) or a timestamp; throws `invalid_date` otherwise. */
+export const dayOf = (v: unknown): string | null => {
   if (v === null || v === undefined || v === "") return null;
-  const s = String(v);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const d = new Date(s);
-  if (Number.isNaN(d.getTime())) throw new StepError("invalid_date", `Hạn "${s}" không phải ngày.`);
-  return businessDate(d);
+  const s = String(v).trim();
+  const day = parseLocaleDate(s);
+  if (day) return day;
+  const at = parseLocaleDateTime(s);
+  if (!at) throw new StepError("invalid_date", `Hạn "${s}" không phải ngày.`);
+  return businessDate(new Date(at));
 };
 
 const taskCreate: StepFn = async (env, node, cfg, iteration) => {
@@ -419,9 +421,10 @@ export const MAX_LOOP_ITEMS = 500;
 export const MAX_ITERATION = 2_000_000_000;
 
 /** A date or a date-time from a variable: a date alone means the start of that day in Vietnam time. */
-function parseWhen(v: unknown): Date {
+export function parseWhen(v: unknown): Date {
   const s = String(v ?? "").trim();
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00+07:00`) : new Date(s);
+  const iso = s ? parseLocaleDateTime(s) : null;
+  const d = iso ? new Date(iso) : new Date(Number.NaN);
   if (!s || Number.isNaN(d.getTime())) throw new StepError("invalid_date", `"${s}" không phải ngày giờ.`);
   return d;
 }

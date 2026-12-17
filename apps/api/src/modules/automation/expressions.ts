@@ -1,5 +1,5 @@
 import { compileFormula, err, evaluate, FError, parseFormula, type CompiledFormula, type EvalContext, type Value } from "@soe/formula";
-import { findVariables } from "@soe/shared";
+import { findVariables, parseLocaleDateTime } from "@soe/shared";
 
 /**
  * Variables and expressions of an automation (design module13 6.6).
@@ -157,6 +157,15 @@ export type ConditionSpec = { mode: "rules"; match: "all" | "any"; rules: Condit
 const isBlank = (v: unknown): boolean => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 const numeric = (v: unknown): number | null => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
 
+/** A date or date-time written as dd/mm/yyyy, yyyy-mm-dd or an ISO timestamp, as milliseconds; null for anything else (plain numbers never count). */
+function timeOf(v: unknown): number | null {
+  if (typeof v !== "string") return v instanceof Date ? v.getTime() : null;
+  const s = v.trim();
+  if (!/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/.test(s)) return null;
+  const at = parseLocaleDateTime(s);
+  return at ? Date.parse(at) : null;
+}
+
 function compare(op: ConditionOp, l: unknown, r: unknown): boolean {
   switch (op) {
     case "empty":
@@ -176,7 +185,9 @@ function compare(op: ConditionOp, l: unknown, r: unknown): boolean {
     case "lte": {
       const ln = numeric(l);
       const rn = numeric(r);
-      const [a, b] = ln !== null && rn !== null ? [ln, rn] : [asText(l), asText(r)];
+      const ld = ln === null || rn === null ? timeOf(l) : null;
+      const rd = ld === null ? null : timeOf(r);
+      const [a, b] = ln !== null && rn !== null ? [ln, rn] : ld !== null && rd !== null ? [ld, rd] : [asText(l), asText(r)];
       return op === "gt" ? a > b : op === "gte" ? a >= b : op === "lt" ? a < b : a <= b;
     }
     case "contains":

@@ -1,0 +1,81 @@
+import { CalendarDays } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { pickerValue, shownDate, type DateKind } from "./date-text";
+import { FormulaInput } from "./formula-input";
+import { useScope, VarInput } from "./variables";
+
+type Obj = Record<string, unknown>;
+
+/** Which keys of a step are a date or a date-time (the column type decides for a column of a row). */
+export function dateKindOf(type: string, key: string, format?: string): DateKind | undefined {
+  if (format === "date") return "date";
+  if (format === "date-time") return "datetime";
+  if (key === "due_at" || key === "received_on") return "date";
+  if (key === "until" && type === "logic.delay") return "datetime";
+  return undefined;
+}
+export const dateKindOfColumn = (columnType: string | undefined): DateKind | undefined => (columnType === "date" ? "date" : columnType === "datetime" ? "datetime" : undefined);
+
+/** A text field that takes variables and, for a date, also opens the calendar. A picked day is kept as yyyy-mm-dd (a date-time as yyyy-mm-ddThh:mm) and shown as dd/mm/yyyy. */
+export function DateVarInput({ value, onChange, label, kind, placeholder }: { value: string; onChange: (v: string) => void; label: string; kind: DateKind; placeholder?: string }) {
+  const ro = !!useScope()?.readOnly;
+  return (
+    <div className="flex items-start gap-1.5">
+      <div className="min-w-0 flex-1"><VarInput value={shownDate(value)} onChange={onChange} label={label} placeholder={placeholder ?? (kind === "date" ? "dd/mm/yyyy" : "dd/mm/yyyy hh:mm")} /></div>
+      <span className={cn("relative inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground", !ro && "hover:border-primary-border hover:text-primary")}>
+        <CalendarDays size={16} aria-hidden />
+        <input
+          type={kind === "date" ? "date" : "datetime-local"}
+          data-testid="date-pick"
+          aria-label={`Chọn ngày: ${label}`}
+          disabled={ro}
+          value={pickerValue(kind, value)}
+          onChange={(e) => { if (e.target.value) onChange(e.target.value); }}
+          className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
+        />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * A value that is typed once or worked out by a formula (the "Cố định" / "Công thức" of a step): the label once, the box right under it, a small
+ * "fx" at the corner of the label that switches to a formula and back. A date field also has the calendar. An older draft holding a bare text is a fixed value.
+ */
+export function ValueBox({ value, onChange, title, label, date, required, error, head }: { value: unknown; onChange: (v: unknown) => void; title?: string; label: string; date?: DateKind; required?: boolean; error?: string | null; head?: React.ReactNode }) {
+  const ro = !!useScope()?.readOnly;
+  const cell: Obj | null = value && typeof value === "object" && !Array.isArray(value) ? (value as Obj) : null;
+  const formula = cell?.mode === "formula";
+  const shown = formula ? String(cell?.formula ?? "") : cell ? String(cell.value ?? "") : typeof value === "string" ? value : value == null ? "" : String(value);
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-testid="value-box" data-invalid={error ? true : undefined}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-xs font-medium text-foreground">{title ?? label}{required && <span className="text-bad" aria-hidden> *</span>}</span>
+        <span className="flex shrink-0 items-center gap-1">
+          {!ro && (
+            <button
+              type="button"
+              data-testid="value-fx"
+              aria-pressed={formula}
+              aria-label={formula ? "Nhập giá trị" : "Dùng công thức"}
+              title={formula ? "Nhập giá trị" : "Dùng công thức"}
+              onClick={() => onChange(formula ? { mode: "fixed", value: shown } : { mode: "formula", formula: shown })}
+              className={cn("inline-flex h-6 min-w-7 items-center justify-center rounded-md px-1.5 font-mono text-xs font-semibold", formula ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-primary-soft hover:text-primary")}
+            >
+              fx
+            </button>
+          )}
+          {head}
+        </span>
+      </div>
+      {formula ? (
+        <FormulaInput value={shown} onChange={(x) => onChange({ mode: "formula", formula: x })} label={label} />
+      ) : date ? (
+        <DateVarInput kind={date} value={shown} onChange={(x) => onChange({ mode: "fixed", value: x })} label={label} />
+      ) : (
+        <VarInput value={shown} onChange={(x) => onChange({ mode: "fixed", value: x })} label={label} placeholder="Giá trị" invalid={!!error} />
+      )}
+      {error && <span role="alert" className="text-xs text-bad">{error}</span>}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Flow } from "@soe/shared";
-import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { Button, Field, Select, Textarea } from "@/components/ui/form";
 import { Input } from "@/components/ui/form";
@@ -12,6 +12,7 @@ import { ColumnPicker, ConnectionPicker, FormPicker, ListPicker, PersonPicker, T
 import { conditionSegs, opInfo, plain, type Lookups } from "./describe";
 import { FormulaInput } from "./formula-input";
 import { useScope, VarInput, VarPicker } from "./variables";
+import { DateVarInput, ValueBox, dateKindOf, dateKindOfColumn } from "./value-box";
 
 type Obj = Record<string, unknown>;
 
@@ -55,6 +56,13 @@ function discriminator(variants: JsonSchema[]): string | null {
   if (!first) return null;
   return Object.keys(first).find((k) => variants.every((v) => v.properties?.[k]?.const !== undefined)) ?? null;
 }
+/** A value typed once or worked out by a formula (`{ mode: "fixed" | "formula" }`). */
+const isValueSpec = (s: JsonSchema): boolean => {
+  const vs = s.oneOf ?? s.anyOf;
+  if (!vs || discriminator(vs) !== "mode") return false;
+  const consts = vs.map((x) => x.properties!.mode!.const);
+  return consts.length === 2 && consts.includes("fixed") && consts.includes("formula");
+};
 const NEW_FOR: Record<string, Obj> = { formula: { formula: "" }, rules: { match: "all", rules: [{ left: "", op: "eq", right: "" }] }, fixed: { value: "" } };
 
 interface Ctx {
@@ -71,6 +79,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   const label = labelOf(ctx.type, k);
   const str = text(value);
   const variants = schema.oneOf ?? schema.anyOf;
+  if (isValueSpec(schema)) return <ValueBox value={value} onChange={onChange} label={label} date={dateKindOf(ctx.type, k)} required={required} />;
   if (variants && discriminator(variants)) return <UnionInput schema={schema} variants={variants} value={value} onChange={onChange} ctx={ctx} label={label} required={required} />;
   if (schema.type === "boolean") return <Switch checked={value === undefined ? schema.default === true : value === true} onChange={onChange} label={label} disabled={ro} />;
   if (schema.type === "array") return <ArrayInput k={k} schema={schema} value={value} onChange={onChange} ctx={ctx} label={label} />;
@@ -116,6 +125,8 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   if (k === "operation" && ctx.type === "operation.call") return <OperationPicker value={str} onChange={onChange} />;
   if (k === "code") return <VarInput value={str} onChange={onChange} multiline rows={10} mono noVars label={label} placeholder="return { ket_qua: input.so_tien * 2 };" />;
   if (k === "formula") return <FormulaInput value={str} onChange={onChange} label={label} />;
+  const dk = dateKindOf(ctx.type, k, schema.format);
+  if (dk) return <DateVarInput kind={dk} value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} label={label} />;
   const long = ["body", "description", "message", "reason"].includes(k);
   return <VarInput value={str} onChange={(v) => onChange(v === "" && !required ? undefined : v)} multiline={long} rows={3} label={label} bracket={k === "formula"} noVars={NO_VARS.has(k)} placeholder={k === "at_time" || k === "time" ? "08:30" : undefined} />;
 }
@@ -173,6 +184,20 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
   return (
     <div className="flex flex-col gap-3">
       {props.map(([k, s]) => {
+        // "Tạo việc": the table and the row it hangs on go together in one fold, closed until used.
+        if (ctx.type === "task.create" && k === "row_id") return null;
+        if (ctx.type === "task.create" && k === "row_table_id") {
+          const hung = ["row_table_id", "row_id"].filter((x) => schema.properties?.[x]);
+          return (
+            <FoldGroup key={k} title="Gắn với dòng (tuỳ chọn)" startOpen={hung.some((x) => text(value[x]) !== "" || !!errors?.[x])}>
+              {hung.map((x) => (
+                <Field key={x} label={labelOf(ctx.type, x)} required={req.has(x)} error={errors?.[x]} flag={!!errors?.[x]}>
+                  <FieldInput k={x} schema={schema.properties![x]!} value={value[x]} onChange={(v) => set(x, v)} ctx={{ ...ctx, parent: value }} required={req.has(x)} />
+                </Field>
+              ))}
+            </FoldGroup>
+          );
+        }
         if (k === "only_when_becomes_match") {
           if (!ROW_BOTH.has(ctx.type) || !hasCondition(value.condition)) return null;
           return (
@@ -181,6 +206,7 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
             </Field>
           );
         }
+        if (isValueSpec(s)) return <ValueBox key={k} value={value[k]} onChange={(v) => set(k, v)} label={labelOf(ctx.type, k)} date={dateKindOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} />;
         const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
         const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
         const vs = (s.oneOf ?? s.anyOf) as JsonSchema[] | undefined;
@@ -195,6 +221,20 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
           </Field>
         );
       })}
+    </div>
+  );
+}
+
+/** A fold with a title: the fields inside show when it is open. */
+function FoldGroup({ title, startOpen, children }: { title: string; startOpen: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <div className="flex flex-col gap-3" data-testid="fold-group">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 self-start text-xs font-medium text-muted-foreground hover:text-primary">
+        <ChevronDown size={13} aria-hidden className={cn("transition-transform", !open && "-rotate-90")} />
+        {title}
+      </button>
+      {open && children}
     </div>
   );
 }
@@ -319,11 +359,17 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
     }
   };
   const add = () => {
-    setRules([...rules, { left: "", op: "eq", right: "" }]);
-    setOpen(rules.length);
-    setFresh(rules.length);
-    const at = rules.length;
-    requestAnimationFrame(() => box.current?.querySelectorAll<HTMLElement>('[data-testid="rule"]')[at]?.querySelector<HTMLElement>('[data-testid="var-pick-field"]')?.focus());
+    // A card still blank is the one to fill in: a second blank card would only stack up red "Chưa chọn dữ liệu" lines.
+    const last = rules.length - 1;
+    const at = last >= 0 && text(rules[last]!.left).trim() === "" ? last : rules.length;
+    if (at === rules.length) setRules([...rules, { left: "", op: "eq", right: "" }]);
+    setOpen(at);
+    setFresh(at);
+    requestAnimationFrame(() => {
+      const card = box.current?.querySelectorAll<HTMLElement>('[data-testid="rule"]')[at];
+      card?.scrollIntoView({ block: "nearest" });
+      card?.querySelector<HTMLElement>('[data-testid="var-pick-field"]')?.focus();
+    });
   };
   const lastRequired = !!required && rules.length === 1;
   const del = (i: number) => (
@@ -359,10 +405,12 @@ function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: O
                     <div className="min-w-0 flex-1"><VarPicker variant="field" value={text(r.left)} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} />{problem && <span role="alert" className="mt-1 block text-xs text-bad">{problem}</span>}</div>
                     {del(i)}
                   </div>
-                  <Select value={text(r.op) || "eq"} onChange={(e) => patchRule(i, { op: e.target.value })} aria-label={`So sánh của điều kiện ${i + 1}`} className="!min-h-9 !px-2.5 !text-sm">
-                    {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
-                  </Select>
-                  {!noRight && <VarInput value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
+                  <div className="flex items-start gap-2">
+                    <Menu align="start" trigger={<button type="button" data-testid="rule-op" aria-label={`So sánh của điều kiện ${i + 1}`} className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-sm font-medium text-primary hover:bg-primary-soft">{ENUM_LABELS[text(r.op) || "eq"]} <ChevronDown size={13} aria-hidden /></button>}>
+                      {OPS.map((o) => <MenuCheckItem key={o} checked={(text(r.op) || "eq") === o} data-testid={`op-${o}`} onSelect={() => patchRule(i, { op: o })}>{ENUM_LABELS[o]}</MenuCheckItem>)}
+                    </Menu>
+                    {!noRight && <div className="min-w-0 flex-1"><VarInput value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" /></div>}
+                  </div>
                 </>
               ) : (
                 <div className="flex items-start gap-1 pl-3 pr-1">
@@ -451,21 +499,6 @@ function ColumnsInput({ tableId, value, onChange }: { tableId: string; value: st
     </div>
   );
 }
-/** The value of a column in a row: a fixed value (it takes variables) or a formula; the corner link switches between the two. Older drafts hold a bare text: it is a fixed value. */
-function CellInput({ value, onChange, label }: { value: unknown; onChange: (v: unknown) => void; label: string }) {
-  const scope = useScope();
-  const ro = !!scope?.readOnly;
-  const cell = value && typeof value === "object" && !Array.isArray(value) ? (value as Obj) : null;
-  const formula = cell?.mode === "formula";
-  const shown = formula ? text(cell?.formula) : cell ? text(cell.value) : text(value);
-  return (
-    <div className="flex flex-col gap-1">
-      {!ro && <button type="button" onClick={() => onChange(formula ? { mode: "fixed", value: shown } : { mode: "formula", formula: shown })} className="self-end text-xs font-medium text-primary hover:underline">{formula ? "Nhập giá trị" : "Dùng công thức"}</button>}
-      {formula ? <FormulaInput value={shown} onChange={(x) => onChange({ mode: "formula", formula: x })} label={label} /> : <VarInput value={shown} onChange={(x) => onChange({ mode: "fixed", value: x })} label={label} placeholder="Giá trị" />}
-    </div>
-  );
-}
-
 const useColumnsOf = (tableId: string) => (useTableColumns(tableId || null).data ?? []);
 
 /** Values of the columns of a row: one line per column, the value takes variables. */
@@ -480,12 +513,15 @@ function ValuesInput({ value, onChange, tableId }: { value: Obj; onChange: (v: O
     <div className="flex flex-col gap-2" data-testid="values">
       {!tableId && <p className="text-xs text-muted-foreground">Chọn bảng trước.</p>}
       {entries.map(([k, v]) => (
-        <div key={k} className="flex flex-col gap-1.5 rounded-[10px] border border-border-soft bg-muted/40 p-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-xs font-semibold">{cols.find((c) => c.key === k)?.name ?? k}</span>
-            {!ro && <Button variant="ghost" className="!px-2" aria-label={`Bỏ cột ${cols.find((c) => c.key === k)?.name ?? k}`} onClick={() => { const n = { ...value }; delete n[k]; onChange(n); }}><Trash2 size={14} aria-hidden /></Button>}
-          </div>
-          <CellInput value={v} onChange={(x) => onChange({ ...value, [k]: x })} label={`Giá trị cột ${cols.find((c) => c.key === k)?.name ?? k}`} />
+        <div key={k} className="rounded-[10px] border border-border-soft bg-muted/40 p-2">
+          <ValueBox
+            value={v}
+            onChange={(x) => onChange({ ...value, [k]: x })}
+            title={cols.find((c) => c.key === k)?.name ?? k}
+            label={`Giá trị cột ${cols.find((c) => c.key === k)?.name ?? k}`}
+            date={dateKindOfColumn((cols.find((c) => c.key === k) as { type?: string } | undefined)?.type)}
+            head={!ro && <Button variant="ghost" className="!min-h-6 !px-1" aria-label={`Bỏ cột ${cols.find((c) => c.key === k)?.name ?? k}`} onClick={() => { const n = { ...value }; delete n[k]; onChange(n); }}><Trash2 size={14} aria-hidden /></Button>}
+          />
         </div>
       ))}
       {!ro && tableId && (
